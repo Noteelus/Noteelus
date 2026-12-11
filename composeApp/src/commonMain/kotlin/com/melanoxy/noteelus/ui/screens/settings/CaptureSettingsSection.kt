@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.settings
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,11 +13,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Switch
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,6 +43,11 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.capture.CaptureAudioSource
@@ -111,6 +119,7 @@ internal fun CaptureSettingsSection() {
     var showDestNoteMenu by remember { mutableStateOf(false) }
     var showLinkedNoteMenu by remember { mutableStateOf(false) }
     var recordingAction by remember { mutableStateOf<CaptureShortcutAction?>(null) }
+    var shortcutsExpanded by remember { mutableStateOf(false) }
 
     Spacer(Modifier.height(8.dp))
     SettingsSectionHeader(stringResource(Res.string.settings_section_capture))
@@ -220,7 +229,7 @@ internal fun CaptureSettingsSection() {
                 },
             )
         },
-        // Maccy Clipboard History
+        // Local Clipboard History
         {
             SettingsSwitchRow(
                 label = stringResource(Res.string.capture_settings_clipboard_enabled),
@@ -298,7 +307,7 @@ internal fun CaptureSettingsSection() {
                 )
             }
         } else null,
-        // Linked Note option for Maccy clipboard
+        // Linked Note option for clipboard history
         if (state.clipboardEnabled) {
             {
                 SettingsSwitchRow(
@@ -369,19 +378,57 @@ internal fun CaptureSettingsSection() {
                 )
             }
         } else null,
-        // Global shortcuts
+        // Global shortcuts (expandable, compact Noteelus switches)
         {
-            SettingsRow(
-                label = stringResource(Res.string.capture_settings_shortcuts_title),
-                trailing = {
-                    SettingsAction(stringResource(Res.string.capture_settings_shortcuts_reset)) {
-                        recordingAction = null
-                        controller.resetShortcutsToDefaults()
-                    }
-                },
-                below = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val enabledCount = state.shortcuts.count { it.enabled }
+            Column(Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .clickable(role = Role.Button) {
+                            shortcutsExpanded = !shortcutsExpanded
+                            if (!shortcutsExpanded) recordingAction = null
+                        }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.capture_settings_shortcuts_title),
+                        style = NoteeStyle().copy(
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = Notee.colors.text,
+                        ),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "$enabledCount/${state.shortcuts.size}",
+                        style = NoteeStyle().copy(
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = Notee.colors.textMuted,
+                        ),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = if (shortcutsExpanded) "▾" else "▸",
+                        style = NoteeStyle().copy(
+                            fontSize = 11.sp,
+                            color = Notee.colors.textMuted,
+                        ),
+                    )
+                }
+
+                AnimatedVisibility(visible = shortcutsExpanded) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+                    ) {
                         state.shortcuts.forEach { sc ->
+                            HorizontalDivider(thickness = 0.5.dp, color = Notee.colors.border)
                             val label = shortcutDisplayName(sc.action)
                             val isRecording = recordingAction == sc.action
                             val focusReq = remember(sc.action) { FocusRequester() }
@@ -389,14 +436,22 @@ internal fun CaptureSettingsSection() {
                                 if (isRecording) runCatching { focusReq.requestFocus() }
                             }
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 6.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
                                     text = label,
-                                    style = NoteeStyle().copy(fontSize = 12.5.sp, color = Notee.colors.text),
-                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = NoteeStyle().copy(
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Normal,
+                                        color = if (sc.enabled) Notee.colors.text else Notee.colors.textMuted,
+                                    ),
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp),
                                 )
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -406,13 +461,14 @@ internal fun CaptureSettingsSection() {
                                         modifier = Modifier
                                             .focusRequester(focusReq)
                                             .focusable()
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(if (isRecording) Notee.colors.accent.copy(alpha = 0.16f) else Notee.colors.insetBg)
+                                            .clip(RoundedCornerShape(5.dp))
+                                            .background(if (isRecording) Notee.colors.accent.copy(alpha = 0.14f) else Notee.colors.insetBg)
                                             .border(
-                                                1.dp,
-                                                if (isRecording) Notee.colors.accent else Notee.colors.borderSoft,
-                                                RoundedCornerShape(6.dp),
+                                                0.5.dp,
+                                                if (isRecording) Notee.colors.accent else Notee.colors.border,
+                                                RoundedCornerShape(5.dp),
                                             )
+                                            .pointerHoverIcon(PointerIcon.Hand)
                                             .clickable { recordingAction = if (isRecording) null else sc.action }
                                             .onPreviewKeyEvent { ev ->
                                                 if (!isRecording || ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -420,11 +476,21 @@ internal fun CaptureSettingsSection() {
                                                     recordingAction = null
                                                     return@onPreviewKeyEvent true
                                                 }
-                                                val primary = if (KeychainPlatformActions.isMacOs) ev.isMetaPressed else ev.isCtrlPressed
+                                                val isMac = KeychainPlatformActions.isMacOs
+                                                val hasMainModifier = if (isMac) {
+                                                    ev.isMetaPressed || ev.isCtrlPressed || ev.isAltPressed
+                                                } else {
+                                                    ev.isCtrlPressed || ev.isAltPressed
+                                                }
                                                 val jvmCode = mapComposeKeyToJvm(ev.key)
-                                                if (jvmCode != null && (primary || ev.isShiftPressed || ev.isAltPressed)) {
+                                                if (jvmCode != null && hasMainModifier) {
                                                     var mods = 0
-                                                    if (primary) mods = mods or CaptureShortcutAction.MOD_PRIMARY
+                                                    if (isMac) {
+                                                        if (ev.isMetaPressed) mods = mods or CaptureShortcutAction.MOD_PRIMARY
+                                                        if (ev.isCtrlPressed) mods = mods or CaptureShortcutAction.MOD_CTRL
+                                                    } else {
+                                                        if (ev.isCtrlPressed) mods = mods or CaptureShortcutAction.MOD_PRIMARY
+                                                    }
                                                     if (ev.isShiftPressed) mods = mods or CaptureShortcutAction.MOD_SHIFT
                                                     if (ev.isAltPressed) mods = mods or CaptureShortcutAction.MOD_ALT
                                                     controller.setShortcut(sc.action, sc.enabled, jvmCode, mods)
@@ -433,28 +499,45 @@ internal fun CaptureSettingsSection() {
                                                 }
                                                 false
                                             }
-                                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                                            .padding(horizontal = 7.dp, vertical = 3.dp),
                                     ) {
                                         Text(
-                                            text = if (isRecording) "Touche…" else sc.displayLabel,
+                                            text = if (isRecording) "…" else sc.displayLabel,
                                             style = EditorStyle().copy(
                                                 fontSize = 11.sp,
+                                                fontWeight = FontWeight.Medium,
                                                 color = if (isRecording) Notee.colors.accent else Notee.colors.text,
                                             ),
                                         )
                                     }
-                                    Switch(
-                                        checked = sc.enabled,
-                                        onCheckedChange = { enabled ->
-                                            controller.setShortcut(sc.action, enabled, sc.keyCode, sc.modifiersMask)
-                                        },
-                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .toggleable(
+                                                value = sc.enabled,
+                                                role = Role.Switch,
+                                                onValueChange = { enabled ->
+                                                    controller.setShortcut(sc.action, enabled, sc.keyCode, sc.modifiersMask)
+                                                },
+                                            )
+                                            .pointerHoverIcon(PointerIcon.Hand),
+                                    ) {
+                                        SettingsSwitch(checked = sc.enabled)
+                                    }
                                 }
                             }
                         }
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                            contentAlignment = Alignment.CenterEnd,
+                        ) {
+                            SettingsAction(stringResource(Res.string.capture_settings_shortcuts_reset)) {
+                                recordingAction = null
+                                controller.resetShortcutsToDefaults()
+                            }
+                        }
                     }
-                },
-            )
+                }
+            }
         },
     )
 }

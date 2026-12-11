@@ -6,6 +6,25 @@ class DesktopCaptureSettings(
     private val settings: DeviceSettings,
     private val isMacOs: Boolean,
 ) {
+    init {
+        migrateLegacyShortcutsIfNeeded()
+    }
+
+    private fun migrateLegacyShortcutsIfNeeded() {
+        val currentVersion = settings.int(KEY_SHORTCUTS_SCHEMA) ?: 1
+        if (currentVersion >= CURRENT_SHORTCUTS_SCHEMA) return
+        CaptureShortcutAction.entries.forEach { action ->
+            val modsKey = "capture.shortcut.${action.prefKey}.mods"
+            val keyCodeKey = "capture.shortcut.${action.prefKey}.keyCode"
+            val savedMods = settings.int(modsKey)
+            val savedKey = settings.int(keyCodeKey) ?: action.defaultKeyCode
+            if (savedMods == CaptureShortcutAction.LEGACY_V1_DEFAULT_MODS && savedKey == action.defaultKeyCode) {
+                settings.setInt(modsKey, action.defaultModifiersMask(isMacOs))
+            }
+        }
+        settings.setInt(KEY_SHORTCUTS_SCHEMA, CURRENT_SHORTCUTS_SCHEMA)
+    }
+
     var trayEnabled: Boolean
         get() = settings.boolean(KEY_TRAY_ENABLED) ?: true
         set(value) = settings.setBoolean(KEY_TRAY_ENABLED, value)
@@ -85,7 +104,7 @@ class DesktopCaptureSettings(
         settings.int("capture.shortcut.${action.prefKey}.keyCode") ?: action.defaultKeyCode
 
     fun shortcutModifiers(action: CaptureShortcutAction): Int =
-        settings.int("capture.shortcut.${action.prefKey}.mods") ?: action.defaultModifiersMask
+        settings.int("capture.shortcut.${action.prefKey}.mods") ?: action.defaultModifiersMask(isMacOs)
 
     fun setShortcut(action: CaptureShortcutAction, enabled: Boolean, keyCode: Int, modifiersMask: Int) {
         settings.setBoolean("capture.shortcut.${action.prefKey}.enabled", enabled)
@@ -95,7 +114,7 @@ class DesktopCaptureSettings(
 
     fun resetShortcuts() {
         CaptureShortcutAction.entries.forEach { action ->
-            setShortcut(action, enabled = true, keyCode = action.defaultKeyCode, modifiersMask = action.defaultModifiersMask)
+            setShortcut(action, enabled = true, keyCode = action.defaultKeyCode, modifiersMask = action.defaultModifiersMask(isMacOs))
         }
     }
 
@@ -168,5 +187,7 @@ class DesktopCaptureSettings(
         private const val KEY_LINKED_NOTE_NEWEST_FIRST = "capture.clipboard.linkedNote.newestFirst"
         private const val KEY_LINKED_NOTE_SOURCE_APP = "capture.clipboard.linkedNote.includeSourceApp"
         private const val KEY_LINKED_NOTE_IMAGES = "capture.clipboard.linkedNote.includeImages"
+        private const val KEY_SHORTCUTS_SCHEMA = "capture.shortcuts.schemaVersion"
+        private const val CURRENT_SHORTCUTS_SCHEMA = 2
     }
 }
