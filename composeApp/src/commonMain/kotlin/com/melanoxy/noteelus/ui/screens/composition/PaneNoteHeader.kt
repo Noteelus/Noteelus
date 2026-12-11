@@ -65,11 +65,10 @@ import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ChevronDown
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.ui.icons.noteIconVector
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.FilePlus2
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
@@ -428,7 +427,7 @@ fun RowScope.PaneNoteHeader(
                                     add(
                                         NoteeMenuEntry.Action(
                                             label = newNoteLabel,
-                                            icon = NoteeIconPack.FilePlus2,
+                                            icon = ActionbarIconPack.Plus,
                                             onClick = {
                                                 lastDismissMark = null
                                                 controller.createNewNoteInCurrentPlace()
