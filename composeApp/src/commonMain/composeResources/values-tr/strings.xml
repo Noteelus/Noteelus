@@ -1750,4 +1750,57 @@
     <string name="external_import_unsupported">Desteklenmeyen biçim</string>
     <string name="settings_ask_import_destination">Açılan dosyaların nereye aktarılacağını sor</string>
     <string name="settings_ask_import_destination_description">Varsayılan olarak kapalıdır: Noteelus ile açılan dosyalar doğrudan etkin klasöre aktarılır.</string>
+
+    <!-- Webclip bloğu -->
+    <string name="webclip_open_url">Bağlantıyı aç</string>
+    <string name="webclip_refresh">Yenile</string>
+    <string name="webclip_refreshing">Yenileniyor…</string>
+    <string name="webclip_updated_at">Güncellendi %1$s</string>
+    <string name="webclip_mode_easel">Web kartı</string>
+    <string name="webclip_mode_bookmark">Yer imi</string>
+    <string name="webclip_mode_article">Makale</string>
+
+    <!-- Sistem Tepsisi, Yakalama ve Pano Geçmişi -->
+    <string name="settings_section_capture">Tepsi, Yakalama &amp; Pano</string>
+    <string name="capture_settings_tray_enabled">Sistem çubuğunda simgeyi göster</string>
+    <string name="capture_settings_tray_enabled_desc">Hızlı yakalama ve pano geçmişini tek tıkla elinizin altında tutun.</string>
+    <string name="capture_settings_close_to_tray">Pencere kapatıldığında tepside çalışmaya devam et</string>
+    <string name="capture_settings_close_to_tray_desc">Ana pencereyi kapatmak Noteelus’u tepsiye gizler; tamamen çıkmak için Çıkış veya Cmd/Ctrl+Q kullanın.</string>
+    <string name="capture_settings_destination">Varsayılan yakalama hedefi</string>
+    <string name="capture_settings_dest_inbox">Captures (Gelen Kutusu notu)</string>
+    <string name="capture_settings_dest_active">Etkin açık not</string>
+    <string name="capture_settings_dest_new">Yeni not</string>
+    <string name="capture_settings_dest_specific">Belirli bir not</string>
+    <string name="capture_settings_silent_save">Sessiz doğrudan kaydetme</string>
+    <string name="capture_settings_silent_save_desc">Yakalama sonrası önizleme kartını atlar ve doğrudan varsayılan hedefe kaydeder.</string>
+    <string name="capture_settings_video_format">Varsayılan video biçimi</string>
+    <string name="capture_settings_video_audio">Varsayılan kayıt sesi</string>
+    <string name="capture_settings_audio_none">Ses yok</string>
+    <string name="capture_settings_audio_mic">Mikrofon</string>
+    <string name="capture_settings_audio_system">Sistem sesi</string>
+    <string name="capture_settings_audio_both">Mikrofon + Sistem</string>
+    <string name="capture_settings_clipboard_enabled">Maccy pano geçmişini etkinleştir</string>
+    <string name="capture_settings_clipboard_enabled_desc">Son kopyaları yerel olarak saklar (Drive’a eşitlemez; parolalar her zaman yoksayılır).</string>
+    <string name="capture_settings_clipboard_max">Geçmiş sınırı</string>
+    <string name="capture_settings_clipboard_hide_locked">Noteelus kilitliyken pano geçmişini gizle</string>
+    <string name="capture_settings_clipboard_excluded_apps">Yoksayılan uygulamalar (virgülle ayrılmış)</string>
+    <string name="capture_settings_clipboard_clear">Geçmişi temizle</string>
+    <string name="capture_settings_clipboard_open">Paleti aç</string>
+    <string name="capture_settings_linked_note">Pano geçmişini bir nota bağla</string>
+    <string name="capture_settings_linked_note_desc">Zaman damgalı pano öğelerini özel bir nota ekler (yalnızca günlük, parola yazılmaz).</string>
+    <string name="capture_settings_linked_note_target">Bağlı not</string>
+    <string name="capture_settings_linked_note_none">Bir not seçin…</string>
+    <string name="capture_settings_linked_note_order">Ekleme konumu</string>
+    <string name="capture_settings_linked_note_top">En yeni üstte</string>
+    <string name="capture_settings_linked_note_bottom">En yeni altta</string>
+    <string name="capture_settings_linked_note_source">Kaynak uygulama adını ekle</string>
+    <string name="capture_settings_linked_note_images">Kopyalanan görselleri bağlı nota ekle</string>
+    <string name="capture_settings_shortcuts_title">Genel kısayollar</string>
+    <string name="capture_settings_shortcuts_reset">Varsayılanlara sıfırla</string>
+    <string name="capture_shortcut_clipboard">Pano geçmişi</string>
+    <string name="capture_shortcut_text">Hızlı metin yakalama</string>
+    <string name="capture_shortcut_screenshot">Ekran görüntüsü (alan / pencere)</string>
+    <string name="capture_shortcut_scroll">Kaydırmalı ekran görüntüsü (manuel)</string>
+    <string name="capture_shortcut_video">Video yakalama</string>
+    <string name="capture_shortcut_webclip">Webclip</string>
 </resources>

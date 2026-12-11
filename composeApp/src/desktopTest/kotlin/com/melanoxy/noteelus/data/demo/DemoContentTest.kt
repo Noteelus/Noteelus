@@ -215,6 +215,7 @@ class DemoContentTest {
         listOf(item) + when (item) {
             is CompositionItem.Details -> item.items.everyItem()
             is CompositionItem.Frame -> item.items.everyItem()
+            is CompositionItem.WebClip -> item.items.everyItem()
             else -> emptyList()
         }
     }
@@ -267,6 +268,7 @@ class DemoContentTest {
                 item.uiState.warnings.map { "link « ${item.uiState.title} »: warning ${it.text.key}" }
             is CompositionItem.Api -> listOfNotNull((item.uiState.status as? NoteeApiStatus.Failed)?.let { "api ${item.uiState.name} failed: ${it.text.key}" }.takeIf { "api.open-meteo.com" !in app.apiFetcher.offline })
             is CompositionItem.Divider -> emptyList()
+            is CompositionItem.WebClip -> emptyList()
         }
     }
 }

@@ -194,6 +194,15 @@ interface NoteRepository {
         content: String,
         beforeApply: suspend (NoteEntity) -> Unit = {},
     ): Boolean = false
+    suspend fun appendOrPrependNoteContent(
+        noteId: Long,
+        markdownSnippet: String,
+        prepend: Boolean = false,
+    ): Boolean = false
+    suspend fun transformNoteContent(
+        noteId: Long,
+        transform: (currentContent: String) -> String?,
+    ): Boolean = false
     suspend fun deleteNote(noteId: Long)
     fun getNotesAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteEntity>>
     fun getNoteById(noteId: Long): Flow<NoteEntity?>

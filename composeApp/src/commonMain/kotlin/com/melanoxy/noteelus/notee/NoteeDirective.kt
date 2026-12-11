@@ -16,8 +16,8 @@ val NOTEE_INLINE_DIRECTIVES = setOf("red", "green", "blue", "hl", "u")
 // The directives Notee 1 writes alone on their line, as ::var[Budget]{budget=80}
 val NOTEE_LINE_DIRECTIVES = setOf("var", "notee")
 
-// The directives Notee 1 writes around other lines, as :::details[Titre] … :::
-val NOTEE_CONTAINER_DIRECTIVES = setOf("details")
+// The directives Notee 1 writes around other lines, as :::details[Titre] … ::: and :::webclip[Titre]{...} … :::
+val NOTEE_CONTAINER_DIRECTIVES = setOf("details", "webclip")
 
 // The flag of a :::details that shows it open by default
 const val NOTEE_SECTION_OPEN = "open"

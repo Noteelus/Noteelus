@@ -306,6 +306,14 @@ val repositoryModule = module {
             appLock = getOrNull(),
         )
     }
+    single {
+        com.melanoxy.noteelus.data.capture.CaptureNoteWriter(
+            noteRepository = get(),
+            noteFiles = get(),
+            vault = getOrNull(),
+            appLock = getOrNull(),
+        )
+    }
 }
 
 val serviceModule = module {

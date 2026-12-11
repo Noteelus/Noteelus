@@ -1,0 +1,842 @@
+package com.melanoxy.noteelus.data.capture
+
+import com.melanoxy.noteelus.data.capture.clipboard.ClipboardEntry
+import com.melanoxy.noteelus.data.capture.clipboard.ClipboardHistoryMonitor
+import com.melanoxy.noteelus.data.capture.clipboard.ClipboardHistoryStore
+import com.melanoxy.noteelus.data.capture.clipboard.ClipboardItemKind
+import com.melanoxy.noteelus.data.drive.DriveSync
+import com.melanoxy.noteelus.data.keychain.DesktopAutoType
+import com.melanoxy.noteelus.data.keychain.KeychainPlatformActions
+import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
+import com.melanoxy.noteelus.data.lock.AppLock
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
+import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.data.services.MediaEditorEngine
+import com.melanoxy.noteelus.data.services.NoteeManager
+import com.melanoxy.noteelus.data.services.VideoPlayer
+import com.melanoxy.noteelus.data.services.appDataDirectory
+import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.notee.NoteeWebClipMode
+import com.melanoxy.noteelus.ui.capture.CaptureOverlayPurpose
+import com.melanoxy.noteelus.ui.capture.CapturedArtifact
+import com.melanoxy.noteelus.ui.capture.DesktopAnnotationEditorWindow
+import com.melanoxy.noteelus.ui.capture.DesktopClipboardPaletteWindow
+import com.melanoxy.noteelus.ui.capture.DesktopPostCaptureHudWindow
+import com.melanoxy.noteelus.ui.capture.DesktopQuickTextCaptureWindow
+import com.melanoxy.noteelus.ui.capture.DesktopRegionSelectorOverlay
+import com.melanoxy.noteelus.ui.capture.DesktopScrollCaptureOverlay
+import com.melanoxy.noteelus.ui.capture.DesktopSilentToastWindow
+import com.melanoxy.noteelus.ui.capture.DesktopTrayPopoverWindow
+import com.melanoxy.noteelus.ui.capture.DesktopVideoRecorderBar
+import com.melanoxy.noteelus.ui.capture.DesktopWebClipDialog
+import com.melanoxy.noteelus.ui.capture.RegionSelectionResult
+import com.melanoxy.noteelus.ui.capture.SilentCaptureToast
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.melanoxy.noteelus.utils.NativeText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.jetbrains.skia.Image as SkiaImage
+import org.koin.core.Koin
+import java.awt.GraphicsEnvironment
+import java.awt.Image
+import java.awt.Toolkit
+import java.awt.datatransfer.DataFlavor
+import java.awt.datatransfer.StringSelection
+import java.awt.datatransfer.Transferable
+import java.awt.datatransfer.UnsupportedFlavorException
+import java.io.File
+import javax.imageio.ImageIO
+
+data class DesktopCaptureUiState(
+    val popoverVisible: Boolean = false,
+    val popoverTab: Int = 0,
+    val popoverAnchor: TrayAnchorRect? = null,
+    val clipboardPaletteVisible: Boolean = false,
+    val quickTextVisible: Boolean = false,
+    val quickTextInitial: String = "",
+    val selectorPurpose: CaptureOverlayPurpose? = null,
+    val selectorWindows: List<CaptureWindowInfo> = emptyList(),
+    val scrollRegion: RegionSelectionResult? = null,
+    val hudArtifact: CapturedArtifact? = null,
+    val editingArtifact: CapturedArtifact? = null,
+    val webClipVisible: Boolean = false,
+    val webClipUrl: String = "",
+    val webClipTitle: String = "",
+    val pendingEaselUrl: String = "",
+    val pendingEaselTitle: String = "",
+    val pendingEaselDestKind: CaptureDestinationKind = CaptureDestinationKind.INBOX,
+    val silentToast: SilentCaptureToast? = null,
+)
+
+class DesktopCaptureCoordinator(
+    private val koin: Koin,
+    private val scope: CoroutineScope,
+    private val onOpenMainWindow: () -> Unit,
+    private val onOpenSettings: () -> Unit,
+    private val onQuitApp: () -> Unit,
+) : DesktopCaptureController {
+
+    private val isMacOs = KeychainPlatformActions.isMacOs
+    private val platform: DesktopCapturePlatform = koin.get()
+    private val deviceSettings: DeviceSettings = koin.get()
+    private val noteRepository: NoteRepository = koin.get()
+    private val noteWriter: CaptureNoteWriter = koin.get()
+    private val webClipService: DesktopWebClipService = koin.get()
+    private val noteeManager: NoteeManager = koin.get()
+    private val appLock: AppLock? = koin.getOrNull()
+    private val vault: ContainerVault? = koin.getOrNull()
+    private val driveSync: DriveSync? = koin.getOrNull()
+    private val storage: FileStorageManager = koin.get()
+    private val mediaEditorEngine: MediaEditorEngine = koin.get()
+    private val videoPlayer: VideoPlayer? = koin.getOrNull()
+
+    val settings = DesktopCaptureSettings(deviceSettings, isMacOs)
+    private val trayController = DesktopTrayController(platform, isMacOs)
+    private val hotkeyRegistry = DesktopGlobalHotkeyRegistry()
+    val clipboardStore = ClipboardHistoryStore(
+        baseDir = File(appDataDirectory(), "clipboard-history"),
+        maxUnpinnedItems = { settings.clipboardMaxItems },
+    )
+    private val clipboardMonitor = ClipboardHistoryMonitor(
+        platform = platform,
+        store = clipboardStore,
+        settings = settings,
+        noteWriter = noteWriter,
+        scope = scope,
+    )
+    val videoService = DesktopVideoCaptureService(platform, trayController, scope)
+
+    private val _uiState = MutableStateFlow(DesktopCaptureUiState())
+    val uiState: StateFlow<DesktopCaptureUiState> = _uiState.asStateFlow()
+
+    private var availableNotesCache: List<CaptureNoteSummary> = emptyList()
+    private var notesObserverJob: Job? = null
+    private var entriesObserverJob: Job? = null
+    private var toastDismissJob: Job? = null
+
+    fun isEnabledEnvironment(): Boolean =
+        !GraphicsEnvironment.isHeadless() && System.getProperty("noteelus.keystore") != "memory"
+
+    fun shouldCloseToTray(): Boolean =
+        isEnabledEnvironment() && settings.trayEnabled && settings.closeToTray
+
+    fun start() {
+        if (!isEnabledEnvironment()) return
+        DesktopCaptureBridge.attach(this, buildSnapshot())
+        syncTray()
+        syncHotkeys()
+        clipboardMonitor.start()
+
+        notesObserverJob = scope.launch {
+            noteRepository.getNotesTreeFlow().collectLatest { tree ->
+                availableNotesCache = tree.allNotes
+                    .filter { it.deletedAt == null }
+                    .map { note ->
+                        CaptureNoteSummary(
+                            noteId = note.id,
+                            title = note.title.ifBlank { "Sans titre" },
+                            isLocked = false,
+                        )
+                    }
+                publishSettingsSnapshot()
+            }
+        }
+        entriesObserverJob = scope.launch {
+            clipboardStore.entriesFlow.collectLatest {
+                publishSettingsSnapshot()
+            }
+        }
+    }
+
+    fun stop() {
+        notesObserverJob?.cancel()
+        entriesObserverJob?.cancel()
+        toastDismissJob?.cancel()
+        clipboardMonitor.stop()
+        hotkeyRegistry.stopAll()
+        trayController.dispose()
+        DesktopCaptureBridge.detach()
+    }
+
+    private fun syncTray() {
+        trayController.syncEnabled(
+            enabled = settings.trayEnabled,
+            openLabel = "Ouvrir Noteelus",
+            settingsLabel = "Réglages…",
+            quitLabel = "Quitter Noteelus",
+            onAction = { action ->
+                when (action) {
+                    TrayEventAction.TOGGLE_POPOVER -> togglePopover(0)
+                    TrayEventAction.OPEN_APP -> onOpenMainWindow()
+                    TrayEventAction.OPEN_SETTINGS -> {
+                        onOpenMainWindow()
+                        onOpenSettings()
+                    }
+                    TrayEventAction.QUIT_APP -> onQuitApp()
+                }
+            },
+        )
+    }
+
+    private fun syncHotkeys() {
+        val bindings = CaptureShortcutAction.entries.mapNotNull { action ->
+            if (!settings.isShortcutEnabled(action)) return@mapNotNull null
+            HotkeyBinding(
+                id = 100 + action.ordinal,
+                keyCode = settings.shortcutKeyCode(action),
+                modifiersMask = settings.shortcutModifiers(action),
+                onTrigger = { triggerCapture(action) },
+            )
+        }
+        hotkeyRegistry.setBindings(bindings)
+    }
+
+    private fun publishSettingsSnapshot() {
+        DesktopCaptureBridge.update(buildSnapshot())
+    }
+
+    private fun buildSnapshot(): DesktopCaptureSettingsSnapshot =
+        settings.toSnapshot(
+            clipboardCount = clipboardStore.entriesFlow.value.size,
+            availableNotes = availableNotesCache,
+        )
+
+    private fun togglePopover(tab: Int = 0) {
+        val cur = _uiState.value
+        if (cur.popoverVisible) {
+            _uiState.update { it.copy(popoverVisible = false) }
+        } else {
+            DesktopAutoType.capturePreviousTarget()
+            _uiState.update {
+                it.copy(
+                    popoverVisible = true,
+                    popoverTab = tab,
+                    popoverAnchor = trayController.anchorRect(),
+                    clipboardPaletteVisible = false,
+                )
+            }
+        }
+    }
+
+    override fun openClipboardPalette() {
+        DesktopAutoType.capturePreviousTarget()
+        _uiState.update {
+            it.copy(
+                clipboardPaletteVisible = !it.clipboardPaletteVisible,
+                popoverVisible = false,
+            )
+        }
+    }
+
+    override fun openCapturePopover() {
+        togglePopover(0)
+    }
+
+    override fun triggerCapture(action: CaptureShortcutAction) {
+        when (action) {
+            CaptureShortcutAction.CLIPBOARD_HISTORY -> openClipboardPalette()
+            CaptureShortcutAction.TEXT_CAPTURE -> openQuickTextCapture()
+            CaptureShortcutAction.SCREENSHOT_AREA -> launchSelector(CaptureOverlayPurpose.SCREENSHOT)
+            CaptureShortcutAction.SCROLL_SCREENSHOT -> launchSelector(CaptureOverlayPurpose.SCROLL_MANUAL)
+            CaptureShortcutAction.VIDEO_CAPTURE -> {
+                if (videoService.state.value.isRecording) {
+                    stopActiveVideoRecording()
+                } else {
+                    launchSelector(CaptureOverlayPurpose.VIDEO)
+                }
+            }
+            CaptureShortcutAction.WEBCLIP -> openWebClipDialog()
+        }
+    }
+
+    fun triggerOcrCapture() {
+        launchSelector(CaptureOverlayPurpose.OCR)
+    }
+
+    private fun openQuickTextCapture() {
+        DesktopAutoType.capturePreviousTarget()
+        _uiState.update {
+            it.copy(
+                quickTextVisible = true,
+                quickTextInitial = "",
+                popoverVisible = false,
+                clipboardPaletteVisible = false,
+            )
+        }
+    }
+
+    private fun openWebClipDialog() {
+        val ctx = webClipService.detectInitialWebContext()
+        _uiState.update {
+            it.copy(
+                webClipVisible = true,
+                webClipUrl = ctx.url,
+                webClipTitle = ctx.title,
+                popoverVisible = false,
+                clipboardPaletteVisible = false,
+            )
+        }
+    }
+
+    private fun launchSelector(purpose: CaptureOverlayPurpose) {
+        if (isMacOs && !platform.hasScreenCapturePermission()) {
+            platform.requestScreenCapturePermission()
+        }
+        val windows = runCatching { platform.listWindows() }.getOrDefault(emptyList())
+        _uiState.update {
+            it.copy(
+                popoverVisible = false,
+                clipboardPaletteVisible = false,
+                selectorPurpose = purpose,
+                selectorWindows = windows,
+            )
+        }
+    }
+
+    private fun onRegionSelected(purpose: CaptureOverlayPurpose, sel: RegionSelectionResult) {
+        _uiState.update { it.copy(selectorPurpose = null) }
+        when (purpose) {
+            CaptureOverlayPurpose.SCREENSHOT -> scope.launch(Dispatchers.IO) {
+                delay(120L) // allow selector overlay to disappear cleanly
+                val tmp = File.createTempFile("noteelus-shot-", ".png")
+                try {
+                    val res = platform.captureRectToPng(sel.x, sel.y, sel.width, sel.height, sel.windowId, tmp.absolutePath)
+                    if (res.isSuccess && tmp.isFile && tmp.length() > 0L) {
+                        val pngBytes = tmp.readBytes()
+                        val img = SkiaImage.makeFromEncoded(pngBytes)
+                        val artifact = CapturedArtifact.Image(
+                            pngBytes = pngBytes,
+                            width = img.width,
+                            height = img.height,
+                            fileName = "screenshot-${System.currentTimeMillis()}.png",
+                        )
+                        presentCapturedArtifact(artifact)
+                    } else {
+                        noteeManager.triggerNoteeSnackBar(
+                            NativeText.StringText(res.exceptionOrNull()?.message ?: "Capture d'écran impossible")
+                        )
+                    }
+                } finally {
+                    runCatching { tmp.delete() }
+                }
+            }
+            CaptureOverlayPurpose.OCR -> scope.launch(Dispatchers.IO) {
+                delay(120L)
+                val tmp = File.createTempFile("noteelus-ocr-", ".png")
+                try {
+                    val cap = platform.captureRectToPng(sel.x, sel.y, sel.width, sel.height, sel.windowId, tmp.absolutePath)
+                    if (cap.isFailure) {
+                        noteeManager.triggerNoteeSnackBar(NativeText.StringText(cap.exceptionOrNull()?.message ?: "Capture OCR impossible"))
+                        return@launch
+                    }
+                    val ocrRes = platform.ocrPng(tmp.absolutePath)
+                    val text = ocrRes.getOrElse {
+                        noteeManager.triggerNoteeSnackBar(NativeText.StringText(it.message ?: "OCR indisponible"))
+                        return@launch
+                    }
+                    _uiState.update {
+                        it.copy(
+                            quickTextVisible = true,
+                            quickTextInitial = text,
+                        )
+                    }
+                } finally {
+                    runCatching { tmp.delete() }
+                }
+            }
+            CaptureOverlayPurpose.SCROLL_MANUAL -> {
+                _uiState.update { it.copy(scrollRegion = sel) }
+            }
+            CaptureOverlayPurpose.VIDEO -> {
+                scope.launch {
+                    delay(120L)
+                    videoService.start(sel, settings.videoFps) { err ->
+                        noteeManager.triggerNoteeSnackBar(NativeText.StringText(err))
+                    }
+                }
+            }
+            CaptureOverlayPurpose.WEBCLIP_EASEL -> {
+                val cur = _uiState.value
+                val url = cur.pendingEaselUrl
+                val title = cur.pendingEaselTitle
+                val dest = destinationForKind(cur.pendingEaselDestKind)
+                scope.launch(Dispatchers.IO) {
+                    delay(120L)
+                    val res = webClipService.clipEaselRegion(url, title, sel, dest)
+                    if (res is CaptureWriteResult.Saved) {
+                        showToast(res.noteId, res.noteTitle, "Carte Webclip enregistrée")
+                    } else if (res is CaptureWriteResult.Error) {
+                        noteeManager.triggerNoteeSnackBar(NativeText.StringText(res.message))
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun presentCapturedArtifact(artifact: CapturedArtifact) {
+        if (settings.directSilentSave) {
+            val res = saveCapturedArtifact(artifact, settings.defaultDestinationKind, "")
+            if (res is CaptureWriteResult.Saved) {
+                showToast(res.noteId, res.noteTitle, "Enregistré dans ${res.noteTitle}")
+                return
+            }
+        }
+        _uiState.update { it.copy(hudArtifact = artifact) }
+    }
+
+    private fun stopActiveVideoRecording() {
+        scope.launch {
+            val res = videoService.stop()
+            if (res.isSuccess) {
+                val (file, snap) = res.getOrThrow()
+                val artifact = CapturedArtifact.Video(
+                    localPath = file.absolutePath,
+                    durationSeconds = snap.elapsedSeconds,
+                    isGif = snap.isGif,
+                    fileName = file.name,
+                )
+                presentCapturedArtifact(artifact)
+            } else {
+                noteeManager.triggerNoteeSnackBar(
+                    NativeText.StringText(res.exceptionOrNull()?.message ?: "Enregistrement vidéo échoué")
+                )
+            }
+        }
+    }
+
+    private suspend fun saveCapturedArtifact(
+        artifact: CapturedArtifact,
+        destKind: CaptureDestinationKind,
+        caption: String,
+    ): CaptureWriteResult {
+        val dest = destinationForKind(destKind)
+        val input = when (artifact) {
+            is CapturedArtifact.Image -> CaptureAttachmentInput(
+                fileName = artifact.fileName,
+                extension = artifact.extension,
+                bytes = artifact.pngBytes,
+                caption = caption,
+            )
+            is CapturedArtifact.Video -> CaptureAttachmentInput(
+                fileName = artifact.fileName,
+                extension = artifact.extension,
+                localFilePath = artifact.localPath,
+                caption = caption,
+            )
+        }
+        val res = noteWriter.writeMediaCapture(dest, input, caption)
+        if (res is CaptureWriteResult.Saved) {
+            if (artifact is CapturedArtifact.Video) {
+                runCatching { File(artifact.localPath).delete() }
+            }
+            driveSync?.flush()
+        }
+        return res
+    }
+
+    private fun copyArtifactToClipboard(artifact: CapturedArtifact) {
+        clipboardMonitor.ignoreNextChange()
+        val cb = Toolkit.getDefaultToolkit().systemClipboard
+        when (artifact) {
+            is CapturedArtifact.Image -> {
+                val img = runCatching { ImageIO.read(artifact.pngBytes.inputStream()) }.getOrNull() ?: return
+                cb.setContents(object : Transferable {
+                    override fun getTransferDataFlavors() = arrayOf(DataFlavor.imageFlavor)
+                    override fun isDataFlavorSupported(flavor: DataFlavor) = flavor == DataFlavor.imageFlavor
+                    override fun getTransferData(flavor: DataFlavor): Any =
+                        if (flavor == DataFlavor.imageFlavor) img else throw UnsupportedFlavorException(flavor)
+                }, null)
+            }
+            is CapturedArtifact.Video -> {
+                val file = File(artifact.localPath)
+                if (!file.isFile) return
+                cb.setContents(object : Transferable {
+                    override fun getTransferDataFlavors() = arrayOf(DataFlavor.javaFileListFlavor)
+                    override fun isDataFlavorSupported(flavor: DataFlavor) = flavor == DataFlavor.javaFileListFlavor
+                    override fun getTransferData(flavor: DataFlavor): Any =
+                        if (flavor == DataFlavor.javaFileListFlavor) listOf(file) else throw UnsupportedFlavorException(flavor)
+                }, null)
+            }
+        }
+        noteeManager.triggerNoteeSuccessSnackBar(NativeText.StringText("Copié dans le presse-papiers"))
+    }
+
+    private fun sendClipboardEntryToNoteelus(entry: ClipboardEntry) {
+        scope.launch {
+            val dest = settings.currentDestination()
+            val res = when (entry.kind) {
+                ClipboardItemKind.TEXT, ClipboardItemKind.URL ->
+                    noteWriter.writeTextCapture(
+                        destination = dest,
+                        text = entry.text.orEmpty(),
+                        sourceUrl = if (entry.kind == ClipboardItemKind.URL) entry.text else null,
+                    )
+                ClipboardItemKind.IMAGE -> {
+                    val file = clipboardStore.imageFileOf(entry)
+                    if (file == null) CaptureWriteResult.Error("Image introuvable")
+                    else noteWriter.writeMediaCapture(
+                        destination = dest,
+                        attachment = CaptureAttachmentInput(
+                            fileName = file.name,
+                            extension = "png",
+                            bytes = file.readBytes(),
+                        ),
+                    )
+                }
+                ClipboardItemKind.FILES ->
+                    noteWriter.writeTextCapture(dest, entry.filePaths.joinToString("\n"))
+            }
+            when (res) {
+                is CaptureWriteResult.Saved -> showToast(res.noteId, res.noteTitle, "Ajouté à ${res.noteTitle}")
+                is CaptureWriteResult.RequiresAppUnlock,
+                is CaptureWriteResult.RequiresVaultUnlock -> {
+                    onOpenMainWindow()
+                    noteeManager.triggerNoteeSnackBar(NativeText.StringText("Déverrouillez Noteelus pour enregistrer cette capture"))
+                }
+                is CaptureWriteResult.Error ->
+                    noteeManager.triggerNoteeSnackBar(NativeText.StringText(res.message))
+            }
+        }
+    }
+
+    private fun showToast(noteId: Long, noteTitle: String, summary: String) {
+        toastDismissJob?.cancel()
+        _uiState.update { it.copy(silentToast = SilentCaptureToast(noteId, noteTitle, summary)) }
+        toastDismissJob = scope.launch {
+            delay(4_000L)
+            _uiState.update { it.copy(silentToast = null) }
+        }
+    }
+
+    private fun destinationForKind(kind: CaptureDestinationKind): CaptureDestination = when (kind) {
+        CaptureDestinationKind.INBOX -> CaptureDestination.Inbox
+        CaptureDestinationKind.ACTIVE_NOTE -> CaptureDestination.ActiveNote
+        CaptureDestinationKind.SPECIFIC_NOTE -> settings.defaultDestinationNoteId?.let { CaptureDestination.SpecificNote(it) } ?: CaptureDestination.Inbox
+        CaptureDestinationKind.NEW_NOTE -> CaptureDestination.NewNote()
+    }
+
+    // ---- DesktopCaptureController implementation ----
+
+    override fun setTrayEnabled(enabled: Boolean) {
+        settings.trayEnabled = enabled
+        syncTray()
+        publishSettingsSnapshot()
+    }
+
+    override fun setCloseToTray(enabled: Boolean) {
+        settings.closeToTray = enabled
+        publishSettingsSnapshot()
+    }
+
+    override fun setDefaultDestination(kind: CaptureDestinationKind, noteId: Long?) {
+        settings.defaultDestinationKind = kind
+        if (noteId != null) settings.defaultDestinationNoteId = noteId
+        publishSettingsSnapshot()
+    }
+
+    override fun setDirectSilentSave(enabled: Boolean) {
+        settings.directSilentSave = enabled
+        publishSettingsSnapshot()
+    }
+
+    override fun setVideoFormat(format: CaptureVideoFormat) {
+        settings.videoFormat = format
+        publishSettingsSnapshot()
+    }
+
+    override fun setVideoFps(fps: Int) {
+        settings.videoFps = fps
+        publishSettingsSnapshot()
+    }
+
+    override fun setVideoAudioSource(source: CaptureAudioSource) {
+        settings.videoAudioSource = source
+        publishSettingsSnapshot()
+    }
+
+    override fun setClipboardEnabled(enabled: Boolean) {
+        settings.clipboardEnabled = enabled
+        publishSettingsSnapshot()
+    }
+
+    override fun setClipboardPaused(paused: Boolean) {
+        settings.clipboardPaused = paused
+        publishSettingsSnapshot()
+    }
+
+    override fun setClipboardMaxItems(maxItems: Int) {
+        settings.clipboardMaxItems = maxItems
+        clipboardStore.enforceLimit()
+        publishSettingsSnapshot()
+    }
+
+    override fun setClipboardHideWhenLocked(hide: Boolean) {
+        settings.clipboardHideWhenLocked = hide
+        publishSettingsSnapshot()
+    }
+
+    override fun setClipboardExcludedApps(appsCsv: String) {
+        settings.clipboardExcludedApps = appsCsv
+        publishSettingsSnapshot()
+    }
+
+    override fun clearClipboardHistory() {
+        clipboardStore.clearUnpinned()
+        publishSettingsSnapshot()
+    }
+
+    override fun setLinkedNoteEnabled(enabled: Boolean) {
+        settings.linkedNoteEnabled = enabled
+        publishSettingsSnapshot()
+    }
+
+    override fun setLinkedNoteId(noteId: Long?) {
+        settings.linkedNoteId = noteId
+        publishSettingsSnapshot()
+    }
+
+    override fun setLinkedNoteNewestFirst(newestFirst: Boolean) {
+        settings.linkedNoteNewestFirst = newestFirst
+        publishSettingsSnapshot()
+    }
+
+    override fun setLinkedNoteIncludeSourceApp(include: Boolean) {
+        settings.linkedNoteIncludeSourceApp = include
+        publishSettingsSnapshot()
+    }
+
+    override fun setLinkedNoteIncludeImages(include: Boolean) {
+        settings.linkedNoteIncludeImages = include
+        publishSettingsSnapshot()
+    }
+
+    override fun setShortcut(action: CaptureShortcutAction, enabled: Boolean, keyCode: Int, modifiersMask: Int) {
+        settings.setShortcut(action, enabled, keyCode, modifiersMask)
+        syncHotkeys()
+        publishSettingsSnapshot()
+    }
+
+    override fun resetShortcutsToDefaults() {
+        settings.resetShortcuts()
+        syncHotkeys()
+        publishSettingsSnapshot()
+    }
+
+    @Composable
+    fun HostOverlays(appearance: UserPreferencesEntity) {
+        val state by uiState.collectAsState()
+        val recState by videoService.state.collectAsState()
+        val settingsSnapshot by DesktopCaptureBridge.settingsFlow.collectAsState()
+        val lockState by (appLock?.state ?: MutableStateFlow(com.melanoxy.noteelus.data.lock.AppLockState())).collectAsState()
+        val isLockedHidden = settingsSnapshot.clipboardHideWhenLocked && lockState.isLocked
+
+        DesktopTrayPopoverWindow(
+            visible = state.popoverVisible,
+            initialTab = state.popoverTab,
+            anchorRect = state.popoverAnchor,
+            isRecording = recState.isRecording,
+            recordingSeconds = recState.elapsedSeconds,
+            isLockedHidden = isLockedHidden,
+            settingsSnapshot = settingsSnapshot,
+            clipboardStore = clipboardStore,
+            appearance = appearance,
+            onDismiss = { _uiState.update { it.copy(popoverVisible = false) } },
+            onOpenMainWindow = onOpenMainWindow,
+            onOpenSettings = {
+                onOpenMainWindow()
+                onOpenSettings()
+            },
+            onQuitApp = onQuitApp,
+            onSelectDestination = { kind -> setDefaultDestination(kind, null) },
+            onTriggerAction = ::triggerCapture,
+            onTriggerOcr = ::triggerOcrCapture,
+            onStopRecording = ::stopActiveVideoRecording,
+            onPasteClipboard = { entry, plain ->
+                scope.launch(Dispatchers.IO) { clipboardMonitor.restoreToClipboard(entry, plain, pasteImmediately = true) }
+            },
+            onSendClipboardToNoteelus = ::sendClipboardEntryToNoteelus,
+            onToggleClipboardPaused = { setClipboardPaused(!settings.clipboardPaused) },
+        )
+
+        DesktopClipboardPaletteWindow(
+            visible = state.clipboardPaletteVisible,
+            isLockedHidden = isLockedHidden,
+            isPaused = settingsSnapshot.clipboardPaused,
+            linkedNoteTitle = if (settingsSnapshot.linkedNoteEnabled) settingsSnapshot.linkedNoteTitle else null,
+            store = clipboardStore,
+            appearance = appearance,
+            onDismiss = { _uiState.update { it.copy(clipboardPaletteVisible = false) } },
+            onPasteEntry = { entry, plain ->
+                scope.launch(Dispatchers.IO) { clipboardMonitor.restoreToClipboard(entry, plain, pasteImmediately = true) }
+            },
+            onSendToNoteelus = ::sendClipboardEntryToNoteelus,
+            onTogglePaused = { setClipboardPaused(!settings.clipboardPaused) },
+            onUnlockApp = onOpenMainWindow,
+        )
+
+        DesktopQuickTextCaptureWindow(
+            visible = state.quickTextVisible,
+            initialText = state.quickTextInitial,
+            initialDestKind = settingsSnapshot.defaultDestinationKind,
+            appearance = appearance,
+            appLock = appLock,
+            vault = vault,
+            onPrefillSelection = {
+                withContext(Dispatchers.IO) { DesktopAutoType.copySelectionFromPreviousTarget() }
+            },
+            onPickOcrRegion = ::triggerOcrCapture,
+            onSave = { title, body, destKind ->
+                val res = noteWriter.writeTextCapture(destinationForKind(destKind), body, title = title)
+                if (res is CaptureWriteResult.Saved) {
+                    driveSync?.flush()
+                    showToast(res.noteId, res.noteTitle, "Note rapide enregistrée")
+                }
+                res
+            },
+            onDismiss = { _uiState.update { it.copy(quickTextVisible = false) } },
+        )
+
+        val purpose = state.selectorPurpose
+        DesktopRegionSelectorOverlay(
+            visible = purpose != null,
+            purpose = purpose ?: CaptureOverlayPurpose.SCREENSHOT,
+            windows = state.selectorWindows,
+            initialVideoFormat = settingsSnapshot.videoFormat,
+            initialAudioSource = settingsSnapshot.videoAudioSource,
+            appearance = appearance,
+            onSelected = { sel ->
+                if (purpose != null) onRegionSelected(purpose, sel)
+            },
+            onCancel = { _uiState.update { it.copy(selectorPurpose = null) } },
+        )
+
+        DesktopScrollCaptureOverlay(
+            region = state.scrollRegion,
+            platform = platform,
+            appearance = appearance,
+            onFinished = { pngBytes ->
+                _uiState.update { it.copy(scrollRegion = null) }
+                val img = SkiaImage.makeFromEncoded(pngBytes)
+                val artifact = CapturedArtifact.Image(
+                    pngBytes = pngBytes,
+                    width = img.width,
+                    height = img.height,
+                    fileName = "scroll-${System.currentTimeMillis()}.png",
+                    isScrollCapture = true,
+                )
+                scope.launch { presentCapturedArtifact(artifact) }
+            },
+            onCancel = { _uiState.update { it.copy(scrollRegion = null) } },
+        )
+
+        DesktopVideoRecorderBar(
+            state = recState,
+            appearance = appearance,
+            onTogglePause = videoService::togglePause,
+            onToggleMicMute = videoService::toggleMicMute,
+            onStop = ::stopActiveVideoRecording,
+            onCancel = videoService::cancel,
+        )
+
+        DesktopPostCaptureHudWindow(
+            artifact = state.hudArtifact,
+            initialDestKind = settingsSnapshot.defaultDestinationKind,
+            appearance = appearance,
+            appLock = appLock,
+            vault = vault,
+            onSave = { artifact, destKind, caption ->
+                saveCapturedArtifact(artifact, destKind, caption)
+            },
+            onCopy = ::copyArtifactToClipboard,
+            onEdit = { artifact ->
+                _uiState.update { it.copy(hudArtifact = null, editingArtifact = artifact) }
+            },
+            onDismiss = { _uiState.update { it.copy(hudArtifact = null) } },
+        )
+
+        DesktopAnnotationEditorWindow(
+            artifact = state.editingArtifact,
+            appearance = appearance,
+            mediaEditorEngine = mediaEditorEngine,
+            videoPlayer = videoPlayer,
+            storage = storage,
+            vaultState = vault?.state,
+            onApplyImage = { newPng, w, h ->
+                val cur = state.editingArtifact as? CapturedArtifact.Image
+                val updated = CapturedArtifact.Image(
+                    pngBytes = newPng,
+                    width = w,
+                    height = h,
+                    fileName = cur?.fileName ?: "edited-${System.currentTimeMillis()}.png",
+                    isScrollCapture = cur?.isScrollCapture ?: false,
+                )
+                _uiState.update { it.copy(editingArtifact = null, hudArtifact = updated) }
+            },
+            onApplyVideo = { newPath ->
+                val cur = state.editingArtifact as? CapturedArtifact.Video
+                val updated = CapturedArtifact.Video(
+                    localPath = newPath,
+                    durationSeconds = cur?.durationSeconds ?: 0,
+                    isGif = cur?.isGif ?: false,
+                    fileName = File(newPath).name,
+                )
+                _uiState.update { it.copy(editingArtifact = null, hudArtifact = updated) }
+            },
+            onDismiss = { _uiState.update { it.copy(editingArtifact = null) } },
+        )
+
+        DesktopWebClipDialog(
+            visible = state.webClipVisible,
+            initialUrl = state.webClipUrl,
+            initialTitle = state.webClipTitle,
+            initialDestKind = settingsSnapshot.defaultDestinationKind,
+            appearance = appearance,
+            appLock = appLock,
+            vault = vault,
+            onClipArticleOrBookmark = { url, title, mode, destKind ->
+                val res = webClipService.clipArticleOrBookmark(url, title, mode, destinationForKind(destKind))
+                if (res is CaptureWriteResult.Saved) {
+                    driveSync?.flush()
+                    showToast(res.noteId, res.noteTitle, "Webclip enregistré")
+                }
+                res
+            },
+            onSelectEaselRegion = { url, title, destKind ->
+                _uiState.update {
+                    it.copy(
+                        webClipVisible = false,
+                        pendingEaselUrl = url,
+                        pendingEaselTitle = title,
+                        pendingEaselDestKind = destKind,
+                    )
+                }
+                launchSelector(CaptureOverlayPurpose.WEBCLIP_EASEL)
+            },
+            onDismiss = { _uiState.update { it.copy(webClipVisible = false) } },
+        )
+
+        DesktopSilentToastWindow(
+            toast = state.silentToast,
+            appearance = appearance,
+            onOpenNote = { noteId ->
+                _uiState.update { it.copy(silentToast = null) }
+                onOpenMainWindow()
+                scope.launch { noteRepository.openNoteAcrossSpaces(noteId) }
+            },
+            onDismiss = { _uiState.update { it.copy(silentToast = null) } },
+        )
+    }
+}

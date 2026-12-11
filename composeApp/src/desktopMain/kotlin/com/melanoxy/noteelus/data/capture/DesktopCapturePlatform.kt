@@ -1,0 +1,177 @@
+package com.melanoxy.noteelus.data.capture
+
+import kotlinx.serialization.Serializable
+import java.awt.GraphicsEnvironment
+import java.awt.Rectangle
+
+@Serializable
+data class CaptureWindowInfo(
+    val id: Long,
+    val owner: String,
+    val title: String,
+    val x: Int,
+    val y: Int,
+    val w: Int,
+    val h: Int,
+) {
+    val rect: Rectangle get() = Rectangle(x, y, w, h)
+}
+
+data class TrayAnchorRect(
+    val x: Double,
+    val y: Double,
+    val width: Double,
+    val height: Double,
+)
+
+data class FrontmostAppInfo(
+    val name: String,
+    val identifier: String,
+)
+
+data class ActiveBrowserTab(
+    val url: String,
+    val title: String,
+)
+
+enum class TrayEventAction(val code: Int) {
+    TOGGLE_POPOVER(1),
+    OPEN_APP(2),
+    OPEN_SETTINGS(3),
+    QUIT_APP(4);
+
+    companion object {
+        fun fromCode(code: Int): TrayEventAction =
+            entries.firstOrNull { it.code == code } ?: TOGGLE_POPOVER
+    }
+}
+
+interface DesktopCapturePlatform {
+    val isSupported: Boolean
+    fun hasScreenCapturePermission(): Boolean = true
+    fun requestScreenCapturePermission(): Boolean = true
+
+    fun createTray(
+        normalIconPath: String,
+        recordingIconPath: String,
+        openLabel: String,
+        settingsLabel: String,
+        quitLabel: String,
+        onAction: (TrayEventAction) -> Unit,
+    ): Boolean
+
+    fun setTrayRecording(recording: Boolean)
+    fun getTrayAnchorRect(): TrayAnchorRect?
+    fun destroyTray()
+
+    fun getClipboardSequenceNumber(): Long
+    fun isClipboardConcealed(): Boolean
+    fun getFrontmostAppInfo(): FrontmostAppInfo?
+
+    fun listWindows(): List<CaptureWindowInfo>
+    fun captureRectToPng(x: Double, y: Double, w: Double, h: Double, windowId: Long, outPngPath: String): Result<Unit>
+    fun captureRectBgra(x: Double, y: Double, w: Double, h: Double): BgraFrame?
+
+    fun ocrPng(pngPath: String): Result<String>
+
+    fun startVideoRecording(
+        outputMp4Path: String,
+        x: Double,
+        y: Double,
+        w: Double,
+        h: Double,
+        windowId: Long,
+        fps: Int,
+        captureMic: Boolean,
+        captureSystemAudio: Boolean,
+    ): Result<Long>
+
+    fun pauseVideoRecording(handle: Long)
+    fun resumeVideoRecording(handle: Long)
+    fun setVideoMicMuted(handle: Long, muted: Boolean)
+    fun stopVideoRecording(handle: Long): Result<Unit>
+
+    fun getActiveBrowserTab(): ActiveBrowserTab?
+    fun captureWebclipSnapshot(
+        url: String,
+        viewportW: Int,
+        viewportH: Int,
+        scrollY: Int,
+        cropL: Double,
+        cropT: Double,
+        cropW: Double,
+        cropH: Double,
+        outPngPath: String,
+    ): Result<String?>
+}
+
+class BgraFrame(
+    val width: Int,
+    val height: Int,
+    val bgra: ByteArray,
+)
+
+object DesktopCapturePlatformFactory {
+    fun create(): DesktopCapturePlatform {
+        if (GraphicsEnvironment.isHeadless() || System.getProperty("noteelus.keystore") == "memory") {
+            return NoOpDesktopCapturePlatform
+        }
+        val os = System.getProperty("os.name").orEmpty().lowercase()
+        return when {
+            "mac" in os -> MacCapturePlatform()
+            "win" in os -> WindowsCapturePlatform()
+            else -> LinuxCapturePlatform()
+        }
+    }
+}
+
+object NoOpDesktopCapturePlatform : DesktopCapturePlatform {
+    override val isSupported: Boolean = false
+    override fun createTray(
+        normalIconPath: String,
+        recordingIconPath: String,
+        openLabel: String,
+        settingsLabel: String,
+        quitLabel: String,
+        onAction: (TrayEventAction) -> Unit,
+    ): Boolean = false
+    override fun setTrayRecording(recording: Boolean) = Unit
+    override fun getTrayAnchorRect(): TrayAnchorRect? = null
+    override fun destroyTray() = Unit
+    override fun getClipboardSequenceNumber(): Long = 0L
+    override fun isClipboardConcealed(): Boolean = false
+    override fun getFrontmostAppInfo(): FrontmostAppInfo? = null
+    override fun listWindows(): List<CaptureWindowInfo> = emptyList()
+    override fun captureRectToPng(x: Double, y: Double, w: Double, h: Double, windowId: Long, outPngPath: String): Result<Unit> =
+        Result.failure(UnsupportedOperationException("Capture unavailable"))
+    override fun captureRectBgra(x: Double, y: Double, w: Double, h: Double): BgraFrame? = null
+    override fun ocrPng(pngPath: String): Result<String> = Result.failure(UnsupportedOperationException("OCR unavailable"))
+    override fun startVideoRecording(
+        outputMp4Path: String,
+        x: Double,
+        y: Double,
+        w: Double,
+        h: Double,
+        windowId: Long,
+        fps: Int,
+        captureMic: Boolean,
+        captureSystemAudio: Boolean,
+    ): Result<Long> = Result.failure(UnsupportedOperationException("Video capture unavailable"))
+    override fun pauseVideoRecording(handle: Long) = Unit
+    override fun resumeVideoRecording(handle: Long) = Unit
+    override fun setVideoMicMuted(handle: Long, muted: Boolean) = Unit
+    override fun stopVideoRecording(handle: Long): Result<Unit> =
+        Result.failure(UnsupportedOperationException("Video capture unavailable"))
+    override fun getActiveBrowserTab(): ActiveBrowserTab? = null
+    override fun captureWebclipSnapshot(
+        url: String,
+        viewportW: Int,
+        viewportH: Int,
+        scrollY: Int,
+        cropL: Double,
+        cropT: Double,
+        cropW: Double,
+        cropH: Double,
+        outPngPath: String,
+    ): Result<String?> = Result.failure(UnsupportedOperationException("Webclip snapshot unavailable"))
+}

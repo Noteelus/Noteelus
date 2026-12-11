@@ -1255,6 +1255,7 @@ class ConformanceTest {
             val inside = when (item) {
                 is CompositionItem.Details -> item.items
                 is CompositionItem.Frame -> item.items
+                is CompositionItem.WebClip -> item.items
                 else -> emptyList()
             }
             inside.asReversed().forEach { toSee.addFirst(it) }
@@ -1337,6 +1338,8 @@ class ConformanceTest {
         is CompositionItem.Details -> "Details(${if (isOpen) "open" else "closed"}${title?.let { " '${it.shown()}'" } ?: ""})" +
             "[${items.shownAll().joinToString(" · ")}]"
         is CompositionItem.Frame -> "Frame($name${hint?.let { "|" + getString(it, *hintArgs.toTypedArray()) } ?: ""})" +
+            "[${items.shownAll().joinToString(" · ")}]"
+        is CompositionItem.WebClip -> "WebClip(${uiState.meta.mode.wireValue} '${uiState.meta.title}' ${uiState.meta.url})" +
             "[${items.shownAll().joinToString(" · ")}]"
         is CompositionItem.Graph -> with(uiState) {
             val colors = graphItems.map { it.color }.distinct()

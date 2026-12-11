@@ -13,6 +13,7 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteL
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeVariableUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWebClip.NoteeWebClipUiState
 import org.jetbrains.compose.resources.StringResource
 
 sealed class CompositionItem {
@@ -132,6 +133,12 @@ sealed class CompositionItem {
         val hintArgs: List<String> = emptyList()
     ) : CompositionItem ()
 
+    data class WebClip(
+        override val key: String,
+        val uiState: NoteeWebClipUiState,
+        val items: List<CompositionItem>,
+    ) : CompositionItem ()
+
     // A ``` block: language is the word after the opening ```, empty when there is none. The hint
     // says what it may be when the note is not only code to it
     data class Code(
@@ -175,7 +182,7 @@ sealed class CompositionItem {
 internal val CompositionItem.isTallBlock: Boolean
     get() = when (this) {
         is CompositionItem.Attachment -> uiState.kind == NoteeAttachmentKind.Gallery || uiState.isVideoCard
-        is CompositionItem.Graph, is CompositionItem.Map, is CompositionItem.Table, is CompositionItem.Details -> true
+        is CompositionItem.Graph, is CompositionItem.Map, is CompositionItem.Table, is CompositionItem.Details, is CompositionItem.WebClip -> true
         else -> false
     }
 

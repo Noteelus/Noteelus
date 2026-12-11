@@ -1,0 +1,1000 @@
+#import <Foundation/Foundation.h>
+#import <AppKit/AppKit.h>
+#import <CoreGraphics/CoreGraphics.h>
+#import <AVFoundation/AVFoundation.h>
+#import <CoreMedia/CoreMedia.h>
+#import <CoreVideo/CoreVideo.h>
+#import <AudioToolbox/AudioToolbox.h>
+#import <Vision/Vision.h>
+#import <WebKit/WebKit.h>
+#if __has_include(<ScreenCaptureKit/ScreenCaptureKit.h>)
+#import <ScreenCaptureKit/ScreenCaptureKit.h>
+#endif
+#include <math.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+
+typedef void (*ncap_tray_click_cb)(int32_t action);
+
+static void ncap_write_err(NSError *error, const char *fallback, char *errBuf, int32_t errLen) {
+    if (!errBuf || errLen <= 0) return;
+    const char *msg = fallback ? fallback : "Native capture error";
+    if (error && error.localizedDescription.length > 0) {
+        NSString *formatted = [NSString stringWithFormat:@"[%@:%ld] %@", error.domain, (long)error.code, error.localizedDescription];
+        if (formatted.UTF8String) msg = formatted.UTF8String;
+    }
+    strlcpy(errBuf, msg, (size_t)errLen);
+}
+
+static void ncap_run_on_main_sync(dispatch_block_t block) {
+    if ([NSThread isMainThread]) {
+        block();
+    } else {
+        dispatch_sync(dispatch_get_main_queue(), block);
+    }
+}
+
+static BOOL ncap_write_cgimage_png(CGImageRef cgImage, NSString *path, NSError **outErr) {
+    if (!cgImage || path.length == 0) return NO;
+    NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithCGImage:cgImage];
+    NSData *png = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+    if (!png) return NO;
+    return [png writeToFile:path options:NSDataWritingAtomic error:outErr];
+}
+
+// ---- TRAY ICON (NSStatusBar) ----
+
+@interface NcapTrayTarget : NSObject
+@property (nonatomic, assign) ncap_tray_click_cb callback;
+@property (nonatomic, strong) NSMenu *contextMenu;
+@end
+
+@implementation NcapTrayTarget
+- (void)onStatusClick:(id)sender {
+    NSEvent *event = [NSApp currentEvent];
+    BOOL isRight = (event.type == NSEventTypeRightMouseUp ||
+                    event.type == NSEventTypeRightMouseDown ||
+                    ((event.modifierFlags & NSEventModifierFlagControl) != 0));
+    if (isRight && self.contextMenu) {
+        [self.contextMenu popUpMenuPositioningItem:nil atLocation:NSMakePoint(0, 0) inView:(NSView *)sender];
+        return;
+    }
+    if (self.callback) self.callback(1);
+}
+- (void)onMenuOpen:(id)sender { if (self.callback) self.callback(2); }
+- (void)onMenuSettings:(id)sender { if (self.callback) self.callback(3); }
+- (void)onMenuQuit:(id)sender { if (self.callback) self.callback(4); }
+@end
+
+static NSStatusItem *gTrayItem = nil;
+static NcapTrayTarget *gTrayTarget = nil;
+static NSImage *gTrayNormalImage = nil;
+static NSImage *gTrayRecImage = nil;
+
+static NSImage *ncap_load_tray_image(const char *pathUtf8, BOOL asTemplate) {
+    if (!pathUtf8) return nil;
+    NSString *path = [NSString stringWithUTF8String:pathUtf8];
+    if (path.length == 0) return nil;
+    NSImage *img = [[NSImage alloc] initWithContentsOfFile:path];
+    if (!img) return nil;
+    [img setSize:NSMakeSize(18, 18)];
+    [img setTemplate:asTemplate];
+    return img;
+}
+
+int32_t ncap_available(void) {
+    return 1;
+}
+
+int32_t ncap_has_screen_permission(void) {
+    if (@available(macOS 10.15, *)) {
+        return CGPreflightScreenCaptureAccess() ? 1 : 0;
+    }
+    return 1;
+}
+
+int32_t ncap_request_screen_permission(void) {
+    if (@available(macOS 10.15, *)) {
+        return CGRequestScreenCaptureAccess() ? 1 : 0;
+    }
+    return 1;
+}
+
+int32_t ncap_tray_create(
+    const char *iconPngPath,
+    const char *recIconPngPath,
+    const char *openLabel,
+    const char *settingsLabel,
+    const char *quitLabel,
+    ncap_tray_click_cb cb
+) {
+    __block int32_t ok = 0;
+    NSString *openStr = openLabel ? [NSString stringWithUTF8String:openLabel] : @"Open Noteelus";
+    NSString *settingsStr = settingsLabel ? [NSString stringWithUTF8String:settingsLabel] : @"Settings";
+    NSString *quitStr = quitLabel ? [NSString stringWithUTF8String:quitLabel] : @"Quit";
+    ncap_run_on_main_sync(^{
+        if (gTrayItem) {
+            [[NSStatusBar systemStatusBar] removeStatusItem:gTrayItem];
+            gTrayItem = nil;
+        }
+        gTrayNormalImage = ncap_load_tray_image(iconPngPath, YES);
+        gTrayRecImage = ncap_load_tray_image(recIconPngPath, NO);
+        if (!gTrayNormalImage) {
+            ok = 0;
+            return;
+        }
+        NSStatusItem *item = [[NSStatusBar systemStatusBar] statusItemWithLength:NSSquareStatusItemLength];
+        NcapTrayTarget *target = [NcapTrayTarget new];
+        target.callback = cb;
+
+        NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Noteelus"];
+        NSMenuItem *mOpen = [[NSMenuItem alloc] initWithTitle:openStr action:@selector(onMenuOpen:) keyEquivalent:@""];
+        [mOpen setTarget:target];
+        NSMenuItem *mSettings = [[NSMenuItem alloc] initWithTitle:settingsStr action:@selector(onMenuSettings:) keyEquivalent:@""];
+        [mSettings setTarget:target];
+        NSMenuItem *mQuit = [[NSMenuItem alloc] initWithTitle:quitStr action:@selector(onMenuQuit:) keyEquivalent:@""];
+        [mQuit setTarget:target];
+        [menu addItem:mOpen];
+        [menu addItem:mSettings];
+        [menu addItem:[NSMenuItem separatorItem]];
+        [menu addItem:mQuit];
+        target.contextMenu = menu;
+
+        NSStatusBarButton *btn = item.button;
+        if (btn) {
+            btn.image = gTrayNormalImage;
+            btn.imagePosition = NSImageOnly;
+            btn.target = target;
+            btn.action = @selector(onStatusClick:);
+            [btn sendActionOn:(NSEventMaskLeftMouseUp | NSEventMaskRightMouseUp)];
+        }
+        gTrayItem = item;
+        gTrayTarget = target;
+        ok = 1;
+    });
+    return ok;
+}
+
+void ncap_tray_set_recording(int32_t recording) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (!gTrayItem || !gTrayItem.button) return;
+        gTrayItem.button.image = (recording && gTrayRecImage) ? gTrayRecImage : gTrayNormalImage;
+    });
+}
+
+int32_t ncap_tray_get_anchor_rect(double *outX, double *outY, double *outW, double *outH) {
+    __block int32_t found = 0;
+    ncap_run_on_main_sync(^{
+        if (!gTrayItem || !gTrayItem.button || !gTrayItem.button.window) return;
+        NSWindow *win = gTrayItem.button.window;
+        NSRect winRect = [win convertRectToScreen:[gTrayItem.button convertRect:gTrayItem.button.bounds toView:nil]];
+        NSScreen *primary = [NSScreen screens].firstObject;
+        CGFloat primaryH = primary ? primary.frame.size.height : 1080.0;
+        if (outX) *outX = winRect.origin.x;
+        // Convert Cocoa bottom-left origin to top-left screen coordinates for Compose WindowPosition
+        if (outY) *outY = primaryH - (winRect.origin.y + winRect.size.height);
+        if (outW) *outW = winRect.size.width;
+        if (outH) *outH = winRect.size.height;
+        found = 1;
+    });
+    return found;
+}
+
+void ncap_tray_destroy(void) {
+    ncap_run_on_main_sync(^{
+        if (gTrayItem) {
+            [[NSStatusBar systemStatusBar] removeStatusItem:gTrayItem];
+            gTrayItem = nil;
+        }
+        gTrayTarget = nil;
+        gTrayNormalImage = nil;
+        gTrayRecImage = nil;
+    });
+}
+
+// ---- CLIPBOARD & FRONTMOST APP ----
+
+int64_t ncap_pasteboard_change_count(void) {
+    return (int64_t)[NSPasteboard generalPasteboard].changeCount;
+}
+
+int32_t ncap_pasteboard_is_concealed(void) {
+    NSPasteboard *pb = [NSPasteboard generalPasteboard];
+    NSArray<NSPasteboardType> *types = pb.types;
+    if (!types) return 0;
+    NSSet<NSString *> *concealed = [NSSet setWithObjects:
+        @"org.nspasteboard.ConcealedType",
+        @"org.nspasteboard.TransientType",
+        @"org.nspasteboard.AutoGeneratedType",
+        @"com.agilebits.onepassword",
+        @"com.typeit4me.clipping",
+        @"PasswordPboardType",
+        nil
+    ];
+    for (NSString *t in types) {
+        if ([concealed containsObject:t]) return 1;
+    }
+    return 0;
+}
+
+int32_t ncap_frontmost_app_info(char *outName, int32_t nameLen, char *outBundleId, int32_t bundleLen) {
+    NSRunningApplication *app = [NSWorkspace sharedWorkspace].frontmostApplication;
+    if (!app) return 0;
+    if (outName && nameLen > 0) {
+        const char *u = app.localizedName.UTF8String ?: "";
+        strlcpy(outName, u, (size_t)nameLen);
+    }
+    if (outBundleId && bundleLen > 0) {
+        const char *u = app.bundleIdentifier.UTF8String ?: "";
+        strlcpy(outBundleId, u, (size_t)bundleLen);
+    }
+    return 1;
+}
+
+// ---- WINDOW LIST & SCREENSHOTS ----
+
+int32_t ncap_list_windows(char *outJson, int32_t outCap) {
+    if (!outJson || outCap <= 2) return 0;
+    CFArrayRef list = CGWindowListCopyWindowInfo(
+        kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements,
+        kCGNullWindowID
+    );
+    if (!list) {
+        strlcpy(outJson, "[]", (size_t)outCap);
+        return 1;
+    }
+    NSMutableArray *items = [NSMutableArray array];
+    pid_t selfPid = [NSProcessInfo processInfo].processIdentifier;
+    NSArray *arr = (__bridge_transfer NSArray *)list;
+    for (NSDictionary *info in arr) {
+        NSInteger layer = [info[(id)kCGWindowLayer] integerValue];
+        if (layer != 0) continue;
+        pid_t ownerPid = [info[(id)kCGWindowOwnerPID] intValue];
+        if (ownerPid == selfPid) continue;
+        NSDictionary *boundsDict = info[(id)kCGWindowBounds];
+        CGRect rect = CGRectZero;
+        if (!CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)boundsDict, &rect)) continue;
+        if (rect.size.width < 40 || rect.size.height < 40) continue;
+        NSNumber *wid = info[(id)kCGWindowNumber];
+        NSString *owner = info[(id)kCGWindowOwnerName] ?: @"";
+        NSString *name = info[(id)kCGWindowName] ?: @"";
+        [items addObject:@{
+            @"id": wid ?: @0,
+            @"owner": owner,
+            @"title": name,
+            @"x": @((int)llround(rect.origin.x)),
+            @"y": @((int)llround(rect.origin.y)),
+            @"w": @((int)llround(rect.size.width)),
+            @"h": @((int)llround(rect.size.height)),
+        }];
+    }
+    NSData *json = [NSJSONSerialization dataWithJSONObject:items options:0 error:nil];
+    if (!json) {
+        strlcpy(outJson, "[]", (size_t)outCap);
+        return 1;
+    }
+    NSString *str = [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding];
+    if (!str || !str.UTF8String) {
+        strlcpy(outJson, "[]", (size_t)outCap);
+        return 1;
+    }
+    strlcpy(outJson, str.UTF8String, (size_t)outCap);
+    return 1;
+}
+
+int32_t ncap_capture_rect_png(
+    double x,
+    double y,
+    double w,
+    double h,
+    uint32_t windowId,
+    const char *outPngPath,
+    char *errBuf,
+    int32_t errLen
+) {
+    if (!outPngPath) return 0;
+    NSString *path = [NSString stringWithUTF8String:outPngPath];
+    CGImageRef cgImg = NULL;
+    if (windowId > 0) {
+        cgImg = CGWindowListCreateImage(
+            CGRectNull,
+            kCGWindowListOptionIncludingWindow,
+            (CGWindowID)windowId,
+            kCGWindowImageBoundsIgnoreFraming | kCGWindowImageBestResolution
+        );
+    } else {
+        CGRect rect = CGRectMake(x, y, fmax(1.0, w), fmax(1.0, h));
+        cgImg = CGWindowListCreateImage(
+            rect,
+            kCGWindowListOptionOnScreenOnly,
+            kCGNullWindowID,
+            kCGWindowImageBestResolution
+        );
+    }
+    if (!cgImg) {
+        ncap_write_err(nil, "Screen capture denied or returned null image", errBuf, errLen);
+        return 0;
+    }
+    NSError *err = nil;
+    BOOL ok = ncap_write_cgimage_png(cgImg, path, &err);
+    CGImageRelease(cgImg);
+    if (!ok) {
+        ncap_write_err(err, "Failed to encode PNG", errBuf, errLen);
+        return 0;
+    }
+    return 1;
+}
+
+int32_t ncap_capture_rect_bgra(
+    double x,
+    double y,
+    double w,
+    double h,
+    uint8_t *outBgra,
+    int32_t outCap,
+    int32_t *outW,
+    int32_t *outH
+) {
+    if (!outBgra || outCap <= 0) return 0;
+    CGRect rect = CGRectMake(x, y, fmax(1.0, w), fmax(1.0, h));
+    CGImageRef cgImg = CGWindowListCreateImage(
+        rect,
+        kCGWindowListOptionOnScreenOnly,
+        kCGNullWindowID,
+        kCGWindowImageNominalResolution
+    );
+    if (!cgImg) return 0;
+    int32_t iw = (int32_t)CGImageGetWidth(cgImg);
+    int32_t ih = (int32_t)CGImageGetHeight(cgImg);
+    if (iw <= 0 || ih <= 0) {
+        CGImageRelease(cgImg);
+        return 0;
+    }
+    int32_t needed = iw * ih * 4;
+    if (outW) *outW = iw;
+    if (outH) *outH = ih;
+    if (needed > outCap) {
+        CGImageRelease(cgImg);
+        return -needed;
+    }
+    CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+    CGContextRef ctx = CGBitmapContextCreate(
+        outBgra,
+        (size_t)iw,
+        (size_t)ih,
+        8,
+        (size_t)(iw * 4),
+        cs,
+        kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little
+    );
+    CGColorSpaceRelease(cs);
+    if (!ctx) {
+        CGImageRelease(cgImg);
+        return 0;
+    }
+    CGContextDrawImage(ctx, CGRectMake(0, 0, iw, ih), cgImg);
+    CGContextRelease(ctx);
+    CGImageRelease(cgImg);
+    return needed;
+}
+
+// ---- OCR (Vision) ----
+
+int32_t ncap_ocr_png(const char *pngPath, char *outUtf8, int32_t outCap, char *errBuf, int32_t errLen) {
+    if (!pngPath || !outUtf8 || outCap <= 1) return 0;
+    NSString *path = [NSString stringWithUTF8String:pngPath];
+    NSURL *url = [NSURL fileURLWithPath:path];
+    __block NSError *reqErr = nil;
+    __block NSMutableArray<NSString *> *lines = [NSMutableArray array];
+
+    VNRecognizeTextRequest *req = [[VNRecognizeTextRequest alloc] initWithCompletionHandler:^(VNRequest *request, NSError *error) {
+        if (error) {
+            reqErr = error;
+            return;
+        }
+        for (VNRecognizedTextObservation *obs in request.results) {
+            VNRecognizedText *top = [obs topCandidates:1].firstObject;
+            if (top.string.length > 0) [lines addObject:top.string];
+        }
+    }];
+    req.recognitionLevel = VNRequestTextRecognitionLevelAccurate;
+    req.usesLanguageCorrection = YES;
+    req.recognitionLanguages = @[@"fr-FR", @"en-US"];
+
+    VNImageRequestHandler *handler = [[VNImageRequestHandler alloc] initWithURL:url options:@{}];
+    BOOL performed = [handler performRequests:@[req] error:&reqErr];
+    if (!performed || reqErr) {
+        ncap_write_err(reqErr, "Vision OCR failed", errBuf, errLen);
+        return 0;
+    }
+    NSString *joined = [lines componentsJoinedByString:@"\n"];
+    const char *utf8 = joined.UTF8String ?: "";
+    strlcpy(outUtf8, utf8, (size_t)outCap);
+    return 1;
+}
+
+// ---- VIDEO + AUDIO RECORDING ----
+
+@interface NcapRecorder : NSObject <AVCaptureAudioDataOutputSampleBufferDelegate, AVCaptureVideoDataOutputSampleBufferDelegate>
+@property (nonatomic, strong) AVAssetWriter *writer;
+@property (nonatomic, strong) AVAssetWriterInput *videoInput;
+@property (nonatomic, strong) AVAssetWriterInput *sysAudioInput;
+@property (nonatomic, strong) AVAssetWriterInput *micAudioInput;
+@property (nonatomic, strong) dispatch_queue_t writeQueue;
+@property (nonatomic, strong) AVCaptureSession *micSession;
+@property (nonatomic, strong) AVCaptureSession *legacyScreenSession;
+@property (nonatomic, strong) id scStream; // SCStream on macOS 13+
+@property (nonatomic, strong) id scOutputDelegate;
+@property (nonatomic, assign) BOOL started;
+@property (nonatomic, assign) BOOL paused;
+@property (nonatomic, assign) BOOL micMuted;
+@property (nonatomic, assign) BOOL stopping;
+@property (nonatomic, assign) CMTime sessionStartTime;
+@property (nonatomic, assign) CMTime pauseOffset;
+@property (nonatomic, assign) CMTime pauseStartedAt;
+@property (nonatomic, assign) BOOL hasPauseStart;
+@property (nonatomic, assign) BOOL hasMic;
+@property (nonatomic, assign) BOOL hasSysAudio;
+@property (nonatomic, copy) NSString *outputPath;
+@end
+
+#if __has_include(<ScreenCaptureKit/ScreenCaptureKit.h>)
+API_AVAILABLE(macos(13.0))
+@interface NcapSCOutput : NSObject <SCStreamOutput, SCStreamDelegate>
+@property (nonatomic, weak) NcapRecorder *recorder;
+@end
+#endif
+
+@implementation NcapRecorder
+
+- (void)appendVideoSample:(CMSampleBufferRef)sampleBuffer {
+    if (!sampleBuffer || !CMSampleBufferDataIsReady(sampleBuffer)) return;
+    CFRetain(sampleBuffer);
+    dispatch_async(self.writeQueue, ^{
+        if (self.stopping || self.paused) {
+            CFRelease(sampleBuffer);
+            return;
+        }
+        CMTime pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer);
+        if (!self.started) {
+            if ([self.writer startWriting]) {
+                [self.writer startSessionAtSourceTime:pts];
+                self.sessionStartTime = pts;
+                self.started = YES;
+            }
+        }
+        if (self.started && self.videoInput.isReadyForMoreMediaData) {
+            [self.videoInput appendSampleBuffer:sampleBuffer];
+        }
+        CFRelease(sampleBuffer);
+    });
+}
+
+- (void)appendAudioSample:(CMSampleBufferRef)sampleBuffer isMic:(BOOL)isMic {
+    if (!sampleBuffer || !CMSampleBufferDataIsReady(sampleBuffer)) return;
+    if (isMic && self.micMuted) return;
+    CFRetain(sampleBuffer);
+    dispatch_async(self.writeQueue, ^{
+        if (self.stopping || self.paused || !self.started) {
+            CFRelease(sampleBuffer);
+            return;
+        }
+        AVAssetWriterInput *target = isMic ? self.micAudioInput : self.sysAudioInput;
+        if (target && target.isReadyForMoreMediaData) {
+            [target appendSampleBuffer:sampleBuffer];
+        }
+        CFRelease(sampleBuffer);
+    });
+}
+
+- (void)captureOutput:(AVCaptureOutput *)output
+didOutputSampleBuffer:(CMSampleBufferRef)sampleBuffer
+       fromConnection:(AVCaptureConnection *)connection {
+    if ([output isKindOfClass:[AVCaptureVideoDataOutput class]]) {
+        [self appendVideoSample:sampleBuffer];
+    } else if ([output isKindOfClass:[AVCaptureAudioDataOutput class]]) {
+        [self appendAudioSample:sampleBuffer isMic:YES];
+    }
+}
+
+@end
+
+#if __has_include(<ScreenCaptureKit/ScreenCaptureKit.h>)
+@implementation NcapSCOutput
+- (void)stream:(SCStream *)stream didOutputSampleBuffer:(CMSampleBufferRef)sampleBuffer ofType:(SCStreamOutputType)type {
+    NcapRecorder *rec = self.recorder;
+    if (!rec) return;
+    if (type == SCStreamOutputTypeScreen) {
+        [rec appendVideoSample:sampleBuffer];
+    } else if (type == SCStreamOutputTypeAudio) {
+        [rec appendAudioSample:sampleBuffer isMic:NO];
+    }
+}
+@end
+#endif
+
+static NSMutableDictionary<NSNumber *, NcapRecorder *> *gRecorders = nil;
+static int64_t gNextRecHandle = 1;
+
+static int32_t ncap_even_int(double v, int32_t minVal) {
+    int32_t i = (int32_t)llround(v);
+    if (i < minVal) i = minVal;
+    if ((i % 2) != 0) i += 1;
+    return i;
+}
+
+int64_t ncap_rec_start(
+    const char *outMp4Path,
+    double x,
+    double y,
+    double w,
+    double h,
+    uint32_t windowId,
+    int32_t fps,
+    int32_t captureMic,
+    int32_t captureSystemAudio,
+    char *errBuf,
+    int32_t errLen
+) {
+    if (!outMp4Path) return 0;
+    NSString *outPath = [NSString stringWithUTF8String:outMp4Path];
+    [[NSFileManager defaultManager] removeItemAtPath:outPath error:nil];
+    NSURL *outUrl = [NSURL fileURLWithPath:outPath];
+
+    NSError *writerErr = nil;
+    AVAssetWriter *writer = [AVAssetWriter assetWriterWithURL:outUrl fileType:AVFileTypeMPEG4 error:&writerErr];
+    if (!writer || writerErr) {
+        ncap_write_err(writerErr, "Failed to create AVAssetWriter", errBuf, errLen);
+        return 0;
+    }
+
+    int32_t targetW = ncap_even_int(w, 64);
+    int32_t targetH = ncap_even_int(h, 64);
+    int32_t clampedFps = fps > 0 ? fps : 30;
+
+    NSDictionary *videoSettings = @{
+        AVVideoCodecKey: AVVideoCodecTypeH264,
+        AVVideoWidthKey: @(targetW),
+        AVVideoHeightKey: @(targetH),
+        AVVideoCompressionPropertiesKey: @{
+            AVVideoAverageBitRateKey: @(targetW * targetH * 6),
+            AVVideoMaxKeyFrameIntervalKey: @(clampedFps * 2),
+            AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
+        },
+    };
+    AVAssetWriterInput *vIn = [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeVideo outputSettings:videoSettings];
+    vIn.expectsMediaDataInRealTime = YES;
+    if ([writer canAddInput:vIn]) [writer addInput:vIn];
+
+    NSDictionary *audioSettings = @{
+        AVFormatIDKey: @(kAudioFormatMPEG4AAC),
+        AVSampleRateKey: @(48000),
+        AVNumberOfChannelsKey: @(2),
+        AVEncoderBitRateKey: @(128000),
+    };
+
+    NcapRecorder *rec = [NcapRecorder new];
+    rec.writer = writer;
+    rec.videoInput = vIn;
+    rec.outputPath = outPath;
+    rec.writeQueue = dispatch_queue_create("com.melanoxy.noteelus.capture.write", DISPATCH_QUEUE_SERIAL);
+    rec.pauseOffset = kCMTimeZero;
+
+    BOOL canSystemAudio = NO;
+#if __has_include(<ScreenCaptureKit/ScreenCaptureKit.h>)
+    if (@available(macOS 13.0, *)) {
+        canSystemAudio = (captureSystemAudio != 0);
+    }
+#endif
+    if (canSystemAudio) {
+        AVAssetWriterInput *sysIn = [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeAudio outputSettings:audioSettings];
+        sysIn.expectsMediaDataInRealTime = YES;
+        if ([writer canAddInput:sysIn]) {
+            [writer addInput:sysIn];
+            rec.sysAudioInput = sysIn;
+            rec.hasSysAudio = YES;
+        }
+    }
+
+    if (captureMic) {
+        AVCaptureDevice *micDev = [AVCaptureDevice defaultDeviceWithMediaType:AVMediaTypeAudio];
+        if (micDev) {
+            NSError *micErr = nil;
+            AVCaptureDeviceInput *micDevIn = [AVCaptureDeviceInput deviceInputWithDevice:micDev error:&micErr];
+            if (micDevIn && !micErr) {
+                AVAssetWriterInput *micIn = [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeAudio outputSettings:audioSettings];
+                micIn.expectsMediaDataInRealTime = YES;
+                if ([writer canAddInput:micIn]) {
+                    [writer addInput:micIn];
+                    rec.micAudioInput = micIn;
+                    rec.hasMic = YES;
+                    AVCaptureSession *micSession = [AVCaptureSession new];
+                    if ([micSession canAddInput:micDevIn]) [micSession addInput:micDevIn];
+                    AVCaptureAudioDataOutput *micOut = [AVCaptureAudioDataOutput new];
+                    dispatch_queue_t micQ = dispatch_queue_create("com.melanoxy.noteelus.capture.mic", DISPATCH_QUEUE_SERIAL);
+                    [micOut setSampleBufferDelegate:rec queue:micQ];
+                    if ([micSession canAddOutput:micOut]) [micSession addOutput:micOut];
+                    rec.micSession = micSession;
+                }
+            }
+        }
+    }
+
+    BOOL startedStream = NO;
+#if __has_include(<ScreenCaptureKit/ScreenCaptureKit.h>)
+    if (@available(macOS 13.0, *)) {
+        dispatch_semaphore_t sem = dispatch_semaphore_create(0);
+        __block NSError *scErr = nil;
+        __block SCShareableContent *content = nil;
+        [SCShareableContent getShareableContentExcludingDesktopWindows:NO onScreenWindowsOnly:YES completionHandler:^(SCShareableContent *sc, NSError *err) {
+            content = sc;
+            scErr = err;
+            dispatch_semaphore_signal(sem);
+        }];
+        dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC));
+        if (content && !scErr) {
+            SCContentFilter *filter = nil;
+            if (windowId > 0) {
+                for (SCWindow *win in content.windows) {
+                    if (win.windowID == (CGWindowID)windowId) {
+                        filter = [[SCContentFilter alloc] initWithDesktopIndependentWindow:win];
+                        break;
+                    }
+                }
+            }
+            if (!filter) {
+                CGRect targetRect = CGRectMake(x, y, w, h);
+                SCDisplay *picked = content.displays.firstObject;
+                for (SCDisplay *disp in content.displays) {
+                    if (CGRectIntersectsRect(disp.frame, targetRect)) {
+                        picked = disp;
+                        break;
+                    }
+                }
+                if (picked) {
+                    filter = [[SCContentFilter alloc] initWithDisplay:picked excludingWindows:@[]];
+                }
+            }
+            if (filter) {
+                SCStreamConfiguration *cfg = [SCStreamConfiguration new];
+                cfg.width = (size_t)targetW;
+                cfg.height = (size_t)targetH;
+                cfg.minimumFrameInterval = CMTimeMake(1, clampedFps);
+                cfg.pixelFormat = kCVPixelFormatType_32BGRA;
+                cfg.showsCursor = YES;
+                if (windowId == 0) {
+                    CGRect targetRect = CGRectMake(x, y, w, h);
+                    SCDisplay *picked = content.displays.firstObject;
+                    for (SCDisplay *disp in content.displays) {
+                        if (CGRectIntersectsRect(disp.frame, targetRect)) {
+                            picked = disp;
+                            break;
+                        }
+                    }
+                    if (picked) {
+                        cfg.sourceRect = CGRectMake(
+                            targetRect.origin.x - picked.frame.origin.x,
+                            targetRect.origin.y - picked.frame.origin.y,
+                            targetRect.size.width,
+                            targetRect.size.height
+                        );
+                    }
+                }
+                if (rec.hasSysAudio) {
+                    cfg.capturesAudio = YES;
+                    cfg.sampleRate = 48000;
+                    cfg.channelCount = 2;
+                }
+                NcapSCOutput *outObj = [NcapSCOutput new];
+                outObj.recorder = rec;
+                SCStream *stream = [[SCStream alloc] initWithFilter:filter configuration:cfg delegate:outObj];
+                NSError *addErr = nil;
+                [stream addStreamOutput:outObj type:SCStreamOutputTypeScreen sampleHandlerQueue:rec.writeQueue error:&addErr];
+                if (rec.hasSysAudio && !addErr) {
+                    [stream addStreamOutput:outObj type:SCStreamOutputTypeAudio sampleHandlerQueue:rec.writeQueue error:&addErr];
+                }
+                if (!addErr) {
+                    dispatch_semaphore_t startSem = dispatch_semaphore_create(0);
+                    __block NSError *startErr = nil;
+                    [stream startCaptureWithCompletionHandler:^(NSError *err) {
+                        startErr = err;
+                        dispatch_semaphore_signal(startSem);
+                    }];
+                    dispatch_semaphore_wait(startSem, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC));
+                    if (!startErr) {
+                        rec.scStream = stream;
+                        rec.scOutputDelegate = outObj;
+                        startedStream = YES;
+                    } else {
+                        scErr = startErr;
+                    }
+                } else {
+                    scErr = addErr;
+                }
+            }
+        }
+        if (!startedStream && scErr) {
+            ncap_write_err(scErr, "ScreenCaptureKit failed", errBuf, errLen);
+        }
+    }
+#endif
+
+    // macOS 11-12 fallback via AVCaptureScreenInput
+    if (!startedStream) {
+        AVCaptureSession *session = [AVCaptureSession new];
+        AVCaptureScreenInput *screenIn = [[AVCaptureScreenInput alloc] initWithDisplayID:CGMainDisplayID()];
+        if (screenIn) {
+            screenIn.minFrameDuration = CMTimeMake(1, clampedFps);
+            screenIn.capturesMouseClicks = YES;
+            CGFloat mainH = CGDisplayBounds(CGMainDisplayID()).size.height;
+            screenIn.cropRect = CGRectMake(x, mainH - (y + h), w, h);
+            if ([session canAddInput:screenIn]) [session addInput:screenIn];
+            AVCaptureVideoDataOutput *vOut = [AVCaptureVideoDataOutput new];
+            vOut.videoSettings = @{ (id)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_32BGRA) };
+            [vOut setSampleBufferDelegate:rec queue:rec.writeQueue];
+            if ([session canAddOutput:vOut]) [session addOutput:vOut];
+            [session startRunning];
+            rec.legacyScreenSession = session;
+            startedStream = YES;
+        }
+    }
+
+    if (!startedStream) {
+        return 0;
+    }
+    if (rec.micSession) [rec.micSession startRunning];
+
+    if (!gRecorders) gRecorders = [NSMutableDictionary dictionary];
+    int64_t handle = gNextRecHandle++;
+    gRecorders[@(handle)] = rec;
+    return handle;
+}
+
+void ncap_rec_pause(int64_t handle) {
+    NcapRecorder *rec = gRecorders[@(handle)];
+    if (rec) rec.paused = YES;
+}
+
+void ncap_rec_resume(int64_t handle) {
+    NcapRecorder *rec = gRecorders[@(handle)];
+    if (rec) rec.paused = NO;
+}
+
+void ncap_rec_set_mic_muted(int64_t handle, int32_t muted) {
+    NcapRecorder *rec = gRecorders[@(handle)];
+    if (rec) rec.micMuted = (muted != 0);
+}
+
+int32_t ncap_rec_stop(int64_t handle, char *errBuf, int32_t errLen) {
+    NcapRecorder *rec = gRecorders[@(handle)];
+    if (!rec) return 0;
+    [gRecorders removeObjectForKey:@(handle)];
+    rec.stopping = YES;
+
+#if __has_include(<ScreenCaptureKit/ScreenCaptureKit.h>)
+    if (@available(macOS 13.0, *)) {
+        if (rec.scStream) {
+            dispatch_semaphore_t stopSem = dispatch_semaphore_create(0);
+            [(SCStream *)rec.scStream stopCaptureWithCompletionHandler:^(NSError *err) {
+                dispatch_semaphore_signal(stopSem);
+            }];
+            dispatch_semaphore_wait(stopSem, dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC));
+            rec.scStream = nil;
+        }
+    }
+#endif
+    if (rec.legacyScreenSession) {
+        [rec.legacyScreenSession stopRunning];
+        rec.legacyScreenSession = nil;
+    }
+    if (rec.micSession) {
+        [rec.micSession stopRunning];
+        rec.micSession = nil;
+    }
+
+    __block BOOL ok = NO;
+    dispatch_semaphore_t writeSem = dispatch_semaphore_create(0);
+    dispatch_async(rec.writeQueue, ^{
+        if (!rec.started) {
+            dispatch_semaphore_signal(writeSem);
+            return;
+        }
+        [rec.videoInput markAsFinished];
+        [rec.sysAudioInput markAsFinished];
+        [rec.micAudioInput markAsFinished];
+        [rec.writer finishWritingWithCompletionHandler:^{
+            ok = (rec.writer.status == AVAssetWriterStatusCompleted);
+            if (!ok) ncap_write_err(rec.writer.error, "Failed to finalize MP4", errBuf, errLen);
+            dispatch_semaphore_signal(writeSem);
+        }];
+    });
+    dispatch_semaphore_wait(writeSem, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC));
+    return ok ? 1 : 0;
+}
+
+// ---- ACTIVE BROWSER TAB ----
+
+static NSString *ncap_run_applescript_string(NSString *source) {
+    if (source.length == 0) return nil;
+    __block NSString *res = nil;
+    ncap_run_on_main_sync(^{
+        NSAppleScript *script = [[NSAppleScript alloc] initWithSource:source];
+        NSDictionary *err = nil;
+        NSAppleEventDescriptor *desc = [script executeAndReturnError:&err];
+        if (!err && desc) res = desc.stringValue;
+    });
+    return res;
+}
+
+int32_t ncap_active_browser_tab(char *outUrl, int32_t urlCap, char *outTitle, int32_t titleCap) {
+    NSArray<NSString *> *chromiumBrowsers = @[
+        @"com.google.Chrome",
+        @"company.thebrowser.Browser", // Arc
+        @"com.brave.Browser",
+        @"com.microsoft.edgemac",
+        @"com.vivaldi.Vivaldi",
+        @"com.operasoftware.Opera",
+    ];
+    NSRunningApplication *front = [NSWorkspace sharedWorkspace].frontmostApplication;
+    NSString *bundle = front.bundleIdentifier ?: @"";
+
+    NSString *script = nil;
+    if ([bundle isEqualToString:@"com.apple.Safari"] || [bundle isEqualToString:@"com.apple.SafariTechnologyPreview"]) {
+        script = @"tell application \"Safari\" to if (count of windows) > 0 then (URL of current tab of front window) & \"\n\" & (name of current tab of front window)";
+    } else if ([bundle isEqualToString:@"com.kagi.kagimacOS"]) {
+        script = @"tell application \"Orion\" to if (count of windows) > 0 then (URL of current tab of front window) & \"\n\" & (name of current tab of front window)";
+    } else if ([chromiumBrowsers containsObject:bundle]) {
+        NSString *appName = front.localizedName;
+        if (appName.length > 0) {
+            script = [NSString stringWithFormat:@"tell application \"%@\" to if (count of windows) > 0 then (URL of active tab of front window) & \"\n\" & (title of active tab of front window)", appName];
+        }
+    }
+    if (!script) {
+        // Fallback: try running Safari or Chrome or Arc if open
+        for (NSRunningApplication *app in [NSWorkspace sharedWorkspace].runningApplications) {
+            NSString *b = app.bundleIdentifier ?: @"";
+            if ([b isEqualToString:@"company.thebrowser.Browser"]) {
+                script = @"tell application \"Arc\" to if (count of windows) > 0 then (URL of active tab of front window) & \"\n\" & (title of active tab of front window)";
+                break;
+            } else if ([b isEqualToString:@"com.google.Chrome"]) {
+                script = @"tell application \"Google Chrome\" to if (count of windows) > 0 then (URL of active tab of front window) & \"\n\" & (title of active tab of front window)";
+                break;
+            } else if ([b isEqualToString:@"com.apple.Safari"]) {
+                script = @"tell application \"Safari\" to if (count of windows) > 0 then (URL of current tab of front window) & \"\n\" & (name of current tab of front window)";
+                break;
+            }
+        }
+    }
+    if (!script) return 0;
+    NSString *output = ncap_run_applescript_string(script);
+    if (output.length == 0) return 0;
+    NSArray<NSString *> *parts = [output componentsSeparatedByString:@"\n"];
+    NSString *url = parts.firstObject ?: @"";
+    if (![url hasPrefix:@"http://"] && ![url hasPrefix:@"https://"]) return 0;
+    NSString *title = parts.count > 1 ? parts[1] : @"";
+    if (outUrl && urlCap > 0) strlcpy(outUrl, url.UTF8String ?: "", (size_t)urlCap);
+    if (outTitle && titleCap > 0) strlcpy(outTitle, title.UTF8String ?: "", (size_t)titleCap);
+    return 1;
+}
+
+// ---- OFFSCREEN WKWEBVIEW SNAPSHOT (ARC EASEL REFRESH) ----
+
+@interface NcapWebClipLoader : NSObject <WKNavigationDelegate>
+@property (nonatomic, strong) dispatch_semaphore_t sem;
+@property (nonatomic, strong) NSError *loadError;
+@end
+
+@implementation NcapWebClipLoader
+- (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation {
+    dispatch_semaphore_signal(self.sem);
+}
+- (void)webView:(WKWebView *)webView didFailNavigation:(WKNavigation *)navigation withError:(NSError *)error {
+    self.loadError = error;
+    dispatch_semaphore_signal(self.sem);
+}
+- (void)webView:(WKWebView *)webView didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error {
+    self.loadError = error;
+    dispatch_semaphore_signal(self.sem);
+}
+@end
+
+int32_t ncap_webclip_snapshot(
+    const char *urlUtf8,
+    int32_t vw,
+    int32_t vh,
+    int32_t scrollY,
+    double cropL,
+    double cropT,
+    double cropW,
+    double cropH,
+    const char *outPngPath,
+    char *outTitle,
+    int32_t titleCap,
+    char *errBuf,
+    int32_t errLen
+) {
+    if (!urlUtf8 || !outPngPath) return 0;
+    NSURL *url = [NSURL URLWithString:[NSString stringWithUTF8String:urlUtf8]];
+    if (!url) {
+        ncap_write_err(nil, "Invalid URL", errBuf, errLen);
+        return 0;
+    }
+    NSString *pngPath = [NSString stringWithUTF8String:outPngPath];
+    int32_t width = vw > 200 ? vw : 1280;
+    int32_t height = vh > 200 ? vh : 800;
+
+    __block WKWebView *webView = nil;
+    __block NcapWebClipLoader *loader = [NcapWebClipLoader new];
+    loader.sem = dispatch_semaphore_create(0);
+
+    ncap_run_on_main_sync(^{
+        WKWebViewConfiguration *cfg = [WKWebViewConfiguration new];
+        cfg.websiteDataStore = [WKWebsiteDataStore defaultDataStore];
+        webView = [[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, width, height) configuration:cfg];
+        webView.navigationDelegate = loader;
+        [webView loadRequest:[NSURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:20.0]];
+    });
+
+    long timedOut = dispatch_semaphore_wait(loader.sem, dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_SEC));
+    if (timedOut != 0 || loader.loadError) {
+        ncap_write_err(loader.loadError, "Web page load failed or timed out", errBuf, errLen);
+        ncap_run_on_main_sync(^{ webView.navigationDelegate = nil; webView = nil; });
+        return 0;
+    }
+
+    if (scrollY > 0) {
+        dispatch_semaphore_t jsSem = dispatch_semaphore_create(0);
+        ncap_run_on_main_sync(^{
+            NSString *js = [NSString stringWithFormat:@"window.scrollTo(0, %d);", scrollY];
+            [webView evaluateJavaScript:js completionHandler:^(id r, NSError *e) { dispatch_semaphore_signal(jsSem); }];
+        });
+        dispatch_semaphore_wait(jsSem, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC));
+    }
+    // Wait briefly for lazy images / paint
+    [NSThread sleepForTimeInterval:0.35];
+
+    dispatch_semaphore_t snapSem = dispatch_semaphore_create(0);
+    __block NSImage *snapImg = nil;
+    __block NSError *snapErr = nil;
+    __block NSString *pageTitle = nil;
+
+    ncap_run_on_main_sync(^{
+        pageTitle = webView.title;
+        WKSnapshotConfiguration *scfg = [WKSnapshotConfiguration new];
+        double cl = fmax(0.0, fmin(1.0, cropL));
+        double ct = fmax(0.0, fmin(1.0, cropT));
+        double cw = fmax(0.05, fmin(1.0 - cl, cropW));
+        double ch = fmax(0.05, fmin(1.0 - ct, cropH));
+        scfg.rect = CGRectMake(cl * width, ct * height, cw * width, ch * height);
+        [webView takeSnapshotWithConfiguration:scfg completionHandler:^(NSImage *img, NSError *err) {
+            snapImg = img;
+            snapErr = err;
+            dispatch_semaphore_signal(snapSem);
+        }];
+    });
+    dispatch_semaphore_wait(snapSem, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC));
+
+    ncap_run_on_main_sync(^{ webView.navigationDelegate = nil; webView = nil; });
+
+    if (!snapImg || snapErr) {
+        ncap_write_err(snapErr, "Web snapshot failed", errBuf, errLen);
+        return 0;
+    }
+    if (outTitle && titleCap > 0 && pageTitle.length > 0) {
+        strlcpy(outTitle, pageTitle.UTF8String ?: "", (size_t)titleCap);
+    }
+    CGImageRef cgImg = [snapImg CGImageForProposedRect:NULL context:nil hints:nil];
+    NSError *writeErr = nil;
+    BOOL ok = ncap_write_cgimage_png(cgImg, pngPath, &writeErr);
+    if (!ok) {
+        ncap_write_err(writeErr, "Failed to write snapshot PNG", errBuf, errLen);
+        return 0;
+    }
+    return 1;
+}
+
+#pragma clang diagnostic pop

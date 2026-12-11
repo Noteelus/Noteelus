@@ -390,6 +390,9 @@ private fun estimateItemHeightDp(
         is CompositionItem.Frame -> {
             32f + item.items.sumOf { (estimateItemHeightDp(it, contentWidthDp - 16f, lineSpacing) + 8f).toDouble() }.toFloat()
         }
+        is CompositionItem.WebClip -> {
+            72f + item.items.sumOf { (estimateItemHeightDp(it, contentWidthDp - 16f, lineSpacing) + 8f).toDouble() }.toFloat()
+        }
         is CompositionItem.Variable,
         is CompositionItem.NoteLink,
         is CompositionItem.Api,

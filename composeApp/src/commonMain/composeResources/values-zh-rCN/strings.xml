@@ -1722,4 +1722,57 @@
     <string name="external_import_unsupported">不支持的格式</string>
     <string name="settings_ask_import_destination">询问打开的文件导入到哪里</string>
     <string name="settings_ask_import_destination_description">默认关闭：使用 Noteelus 打开的文件将直接导入当前文件夹。</string>
+
+    <!-- Webclip 卡片 -->
+    <string name="webclip_open_url">打开链接</string>
+    <string name="webclip_refresh">刷新</string>
+    <string name="webclip_refreshing">正在刷新…</string>
+    <string name="webclip_updated_at">更新于 %1$s</string>
+    <string name="webclip_mode_easel">网页卡片</string>
+    <string name="webclip_mode_bookmark">书签</string>
+    <string name="webclip_mode_article">文章</string>
+
+    <!-- 托盘图标、截屏与剪贴板历史 -->
+    <string name="settings_section_capture">托盘、截屏与剪贴板</string>
+    <string name="capture_settings_tray_enabled">显示菜单栏 / 托盘图标</string>
+    <string name="capture_settings_tray_enabled_desc">一键快速打开截屏工具和剪贴板历史。</string>
+    <string name="capture_settings_close_to_tray">关闭窗口时保留在托盘运行</string>
+    <string name="capture_settings_close_to_tray_desc">关闭主窗口会将 Noteelus 隐藏到托盘；使用退出或 Cmd/Ctrl+Q 可完全关闭应用。</string>
+    <string name="capture_settings_destination">默认保存目标</string>
+    <string name="capture_settings_dest_inbox">Captures（收件箱笔记）</string>
+    <string name="capture_settings_dest_active">当前打开的笔记</string>
+    <string name="capture_settings_dest_new">新建笔记</string>
+    <string name="capture_settings_dest_specific">指定笔记</string>
+    <string name="capture_settings_silent_save">静默直接保存</string>
+    <string name="capture_settings_silent_save_desc">跳过捕获后预览卡片，直接保存到默认目标。</string>
+    <string name="capture_settings_video_format">默认视频格式</string>
+    <string name="capture_settings_video_audio">默认录制音频</string>
+    <string name="capture_settings_audio_none">无音频</string>
+    <string name="capture_settings_audio_mic">麦克风</string>
+    <string name="capture_settings_audio_system">系统音频</string>
+    <string name="capture_settings_audio_both">麦克风 + 系统</string>
+    <string name="capture_settings_clipboard_enabled">启用 Maccy 剪贴板历史</string>
+    <string name="capture_settings_clipboard_enabled_desc">仅保存在本地设备（不同步到 Drive；自动忽略密码）。</string>
+    <string name="capture_settings_clipboard_max">历史上限</string>
+    <string name="capture_settings_clipboard_hide_locked">Noteelus 锁定时隐藏剪贴板历史</string>
+    <string name="capture_settings_clipboard_excluded_apps">忽略的应用（逗号分隔）</string>
+    <string name="capture_settings_clipboard_clear">清空历史</string>
+    <string name="capture_settings_clipboard_open">打开面板</string>
+    <string name="capture_settings_linked_note">将剪贴板历史关联到笔记</string>
+    <string name="capture_settings_linked_note_desc">将带时间戳的复制内容追加到指定笔记（仅追加日志，从不写入密码）。</string>
+    <string name="capture_settings_linked_note_target">关联笔记</string>
+    <string name="capture_settings_linked_note_none">选择笔记…</string>
+    <string name="capture_settings_linked_note_order">插入位置</string>
+    <string name="capture_settings_linked_note_top">最新在顶部</string>
+    <string name="capture_settings_linked_note_bottom">最新在底部</string>
+    <string name="capture_settings_linked_note_source">包含来源应用名称</string>
+    <string name="capture_settings_linked_note_images">在关联笔记中包含复制的图片</string>
+    <string name="capture_settings_shortcuts_title">全局快捷键</string>
+    <string name="capture_settings_shortcuts_reset">恢复默认</string>
+    <string name="capture_shortcut_clipboard">剪贴板历史</string>
+    <string name="capture_shortcut_text">快速文本捕获</string>
+    <string name="capture_shortcut_screenshot">屏幕截图（区域 / 窗口）</string>
+    <string name="capture_shortcut_scroll">滚动截图（手动）</string>
+    <string name="capture_shortcut_video">视频录制</string>
+    <string name="capture_shortcut_webclip">Webclip</string>
 </resources>

@@ -87,6 +87,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.melanoxy.noteelus.data.drive.DriveSync
+import com.melanoxy.noteelus.data.capture.DesktopCaptureCoordinator
 import com.melanoxy.noteelus.data.keychain.DesktopAutoType
 import com.melanoxy.noteelus.data.keychain.DesktopGlobalHotkey
 import com.melanoxy.noteelus.data.keychain.DesktopQuickFillWindow
@@ -281,6 +282,32 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
             position = firstPlace?.position ?: WindowPosition.PlatformDefault,
             size = firstPlace?.size ?: DpSize(800.dp, 600.dp),
         )
+        var isMainWindowVisible by remember { mutableStateOf(true) }
+        var reopenRequestSeq by remember { mutableStateOf(0) }
+        val captureCoordinator = remember(perfRun) {
+            if (perfRun != null) null
+            else DesktopCaptureCoordinator(
+                koin = koin,
+                scope = koin.get(),
+                onOpenMainWindow = {
+                    isMainWindowVisible = true
+                    reopenRequestSeq += 1
+                },
+                onOpenSettings = {
+                    isMainWindowVisible = true
+                    reopenRequestSeq += 1
+                    requestSettingsUnlessLocked(koin.getOrNull<AppLock>(), koin.get<NoteeManager>())
+                },
+                onQuitApp = { closeWindow(saveOnExit) },
+            )
+        }
+        if (captureCoordinator != null) {
+            DisposableEffect(captureCoordinator) {
+                captureCoordinator.start()
+                onDispose { captureCoordinator.stop() }
+            }
+            captureCoordinator.HostOverlays(appearance)
+        }
 
         // On Windows and Linux a window with no icon shows Java's in the taskbar. The Mac shows
         // the app's own icon in the Dock and needs none
@@ -306,7 +333,19 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
         }
 
         Window(
-            onCloseRequest = { closeWindow(saveOnExit) },
+            visible = isMainWindowVisible,
+            onCloseRequest = {
+                if (captureCoordinator?.shouldCloseToTray() == true) {
+                    noteeManager.requestStopPlayback()
+                    koin.get<CoroutineScope>().launch {
+                        runCatching { noteSession.flush() }
+                        runCatching { koin.getOrNull<DriveSync>()?.flush() }
+                    }
+                    isMainWindowVisible = false
+                } else {
+                    closeWindow(saveOnExit)
+                }
+            },
             title = "Noteelus",
             icon = windowIcon,
             state = windowState,
@@ -320,8 +359,16 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
                 StartupCrashGuard.markWindowOpened()
             }
             val latestAlwaysOnTop by rememberUpdatedState(alwaysOnTop)
+            LaunchedEffect(reopenRequestSeq) {
+                if (reopenRequestSeq > 0) {
+                    javax.swing.SwingUtilities.invokeLater {
+                        reopenWindowFromDock(window, windowState, latestAlwaysOnTop)
+                    }
+                }
+            }
             LaunchedEffect(window, externalFileOpenQueue) {
                 externalFileOpenQueue.focusRequests.collect {
+                    isMainWindowVisible = true
                     javax.swing.SwingUtilities.invokeLater {
                         reopenWindowFromDock(window, windowState, latestAlwaysOnTop)
                     }
@@ -409,7 +456,7 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
                 // The app draws under the Mac's title bar, which keeps its three buttons, and the pin
                 // sits at its right end. In full screen macOS hides the bar, and the band goes too
                 remember { window.drawUnderTheMacTitleBar() }
-                ReopenFromTheMacDock(window, windowState, alwaysOnTop)
+                ReopenFromTheMacDock(window, windowState, alwaysOnTop) { isMainWindowVisible = true }
                 val isFullScreen = windowState.placement == WindowPlacement.Fullscreen
                 val headerController = remember { koin.get<PaneNoteHeaderController>() }
                 val isPaneMaximized by noteeManager.isCompositionScreenMaximizedStateFlow.collectAsState()

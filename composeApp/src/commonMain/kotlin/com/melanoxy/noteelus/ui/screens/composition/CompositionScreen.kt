@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.ui.screens.composition
 import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.withTimeoutOrNull
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteLink.NoteeNoteLink
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWebClip.NoteeWebClipCard
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.isVideoCard
 import androidx.compose.animation.AnimatedVisibility
@@ -1057,6 +1058,20 @@ private fun NoteeCompositionItemContent(
             )
         }
 
+        is CompositionItem.WebClip -> NoteeWebClipCard(
+            modifier = Modifier,
+            uiState = item.uiState,
+        ) {
+            NoteeCompositionItems(
+                items = item.items,
+                onEditInEditor = onEditInEditor,
+                onOpenEmptyDetails = onOpenEmptyDetails,
+                menus = menus,
+                depth = depth + 1,
+                groupId = item.key,
+            )
+        }
+
         is CompositionItem.Code -> NoteeCode(
             modifier = Modifier,
             code = item.code,
@@ -1242,6 +1257,7 @@ private fun attachmentsOf(items: List<CompositionItem>, into: MutableList<Pair<S
             }
             is CompositionItem.Details -> attachmentsOf(item.items, into)
             is CompositionItem.Frame -> attachmentsOf(item.items, into)
+            is CompositionItem.WebClip -> attachmentsOf(item.items, into)
             else -> Unit
         }
     }
@@ -1285,6 +1301,7 @@ private fun filesOf(items: List<CompositionItem>, into: MutableSet<String>): Set
             is CompositionItem.Map -> item.uiState.allViewerFiles.mapTo(into) { it.path }
             is CompositionItem.Details -> filesOf(item.items, into)
             is CompositionItem.Frame -> filesOf(item.items, into)
+            is CompositionItem.WebClip -> filesOf(item.items, into)
             else -> Unit
         }
     }
@@ -1307,6 +1324,7 @@ private fun openDetailsHoldingMatch(items: List<CompositionItem>, built: PaneBui
                 }
             }
             is CompositionItem.Frame -> if (openDetailsHoldingMatch(item.items, built, offset)) opened = true
+            is CompositionItem.WebClip -> if (openDetailsHoldingMatch(item.items, built, offset)) opened = true
             else -> Unit
         }
     }

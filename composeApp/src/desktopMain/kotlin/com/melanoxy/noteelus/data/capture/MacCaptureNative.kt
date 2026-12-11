@@ -1,0 +1,367 @@
+package com.melanoxy.noteelus.data.capture
+
+import com.sun.jna.Callback
+import com.sun.jna.Library
+import com.sun.jna.Native
+import com.sun.jna.ptr.DoubleByReference
+import com.sun.jna.ptr.IntByReference
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.security.MessageDigest
+import javax.swing.SwingUtilities
+
+private const val MAC_CAPTURE_RESOURCE_PATH = "macos/libnoteelus_capture.dylib"
+
+internal interface NoteelusCaptureLib : Library {
+    fun interface TrayCallback : Callback {
+        fun invoke(action: Int)
+    }
+
+    fun ncap_available(): Int
+    fun ncap_has_screen_permission(): Int
+    fun ncap_request_screen_permission(): Int
+
+    fun ncap_tray_create(
+        iconPngPath: String,
+        recIconPngPath: String,
+        openLabel: String,
+        settingsLabel: String,
+        quitLabel: String,
+        cb: TrayCallback,
+    ): Int
+
+    fun ncap_tray_set_recording(recording: Int)
+    fun ncap_tray_get_anchor_rect(
+        outX: DoubleByReference,
+        outY: DoubleByReference,
+        outW: DoubleByReference,
+        outH: DoubleByReference,
+    ): Int
+
+    fun ncap_tray_destroy()
+
+    fun ncap_pasteboard_change_count(): Long
+    fun ncap_pasteboard_is_concealed(): Int
+    fun ncap_frontmost_app_info(
+        outName: ByteArray,
+        nameLen: Int,
+        outBundleId: ByteArray,
+        bundleLen: Int,
+    ): Int
+
+    fun ncap_list_windows(outJson: ByteArray, outCap: Int): Int
+
+    fun ncap_capture_rect_png(
+        x: Double,
+        y: Double,
+        w: Double,
+        h: Double,
+        windowId: Int,
+        outPngPath: String,
+        errBuf: ByteArray,
+        errLen: Int,
+    ): Int
+
+    fun ncap_capture_rect_bgra(
+        x: Double,
+        y: Double,
+        w: Double,
+        h: Double,
+        outBgra: ByteArray,
+        outCap: Int,
+        outW: IntByReference,
+        outH: IntByReference,
+    ): Int
+
+    fun ncap_ocr_png(
+        pngPath: String,
+        outUtf8: ByteArray,
+        outCap: Int,
+        errBuf: ByteArray,
+        errLen: Int,
+    ): Int
+
+    fun ncap_rec_start(
+        outMp4Path: String,
+        x: Double,
+        y: Double,
+        w: Double,
+        h: Double,
+        windowId: Int,
+        fps: Int,
+        captureMic: Int,
+        captureSystemAudio: Int,
+        errBuf: ByteArray,
+        errLen: Int,
+    ): Long
+
+    fun ncap_rec_pause(handle: Long)
+    fun ncap_rec_resume(handle: Long)
+    fun ncap_rec_set_mic_muted(handle: Long, muted: Int)
+    fun ncap_rec_stop(handle: Long, errBuf: ByteArray, errLen: Int): Int
+
+    fun ncap_active_browser_tab(
+        outUrl: ByteArray,
+        urlCap: Int,
+        outTitle: ByteArray,
+        titleCap: Int,
+    ): Int
+
+    fun ncap_webclip_snapshot(
+        urlUtf8: String,
+        vw: Int,
+        vh: Int,
+        scrollY: Int,
+        cropL: Double,
+        cropT: Double,
+        cropW: Double,
+        cropH: Double,
+        outPngPath: String,
+        outTitle: ByteArray,
+        titleCap: Int,
+        errBuf: ByteArray,
+        errLen: Int,
+    ): Int
+}
+
+private object MacCaptureNativeLoader {
+    val lib: NoteelusCaptureLib? by lazy {
+        val os = System.getProperty("os.name").orEmpty().lowercase()
+        if ("mac" !in os) return@lazy null
+        runCatching {
+            val stream = MacCapturePlatform::class.java.classLoader.getResourceAsStream(MAC_CAPTURE_RESOURCE_PATH)
+                ?: return@runCatching null
+            val bytes = stream.use { it.readBytes() }
+            if (bytes.isEmpty()) return@runCatching null
+            val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+            val hash = digest.take(8).joinToString("") { "%02x".format(it) }
+            val tempDir = File(System.getProperty("java.io.tmpdir"))
+            val outFile = File(tempDir, "noteelus-capture-$hash.dylib")
+            if (!outFile.exists() || outFile.length() != bytes.size.toLong()) {
+                val staging = File(tempDir, "noteelus-capture-$hash-${ProcessHandle.current().pid()}.tmp")
+                staging.writeBytes(bytes)
+                if (!staging.renameTo(outFile)) {
+                    if (!outFile.exists()) outFile.writeBytes(bytes)
+                    staging.delete()
+                }
+            }
+            val loaded = Native.load(outFile.absolutePath, NoteelusCaptureLib::class.java)
+            if (loaded.ncap_available() == 1) loaded else null
+        }.getOrNull()
+    }
+}
+
+class MacCapturePlatform : DesktopCapturePlatform {
+    private val lib: NoteelusCaptureLib? get() = MacCaptureNativeLoader.lib
+    private val json = Json { ignoreUnknownKeys = true }
+
+    @Volatile
+    private var keepCallback: NoteelusCaptureLib.TrayCallback? = null
+
+    @Volatile
+    private var reusableBgraBuf = ByteArray(1920 * 1080 * 4)
+
+    override val isSupported: Boolean get() = lib != null
+
+    override fun hasScreenCapturePermission(): Boolean =
+        lib?.ncap_has_screen_permission() == 1
+
+    override fun requestScreenCapturePermission(): Boolean =
+        lib?.ncap_request_screen_permission() == 1
+
+    override fun createTray(
+        normalIconPath: String,
+        recordingIconPath: String,
+        openLabel: String,
+        settingsLabel: String,
+        quitLabel: String,
+        onAction: (TrayEventAction) -> Unit,
+    ): Boolean {
+        val native = lib ?: return false
+        val cb = NoteelusCaptureLib.TrayCallback { code ->
+            SwingUtilities.invokeLater { onAction(TrayEventAction.fromCode(code)) }
+        }
+        keepCallback = cb
+        return native.ncap_tray_create(normalIconPath, recordingIconPath, openLabel, settingsLabel, quitLabel, cb) == 1
+    }
+
+    override fun setTrayRecording(recording: Boolean) {
+        lib?.ncap_tray_set_recording(if (recording) 1 else 0)
+    }
+
+    override fun getTrayAnchorRect(): TrayAnchorRect? {
+        val native = lib ?: return null
+        val x = DoubleByReference()
+        val y = DoubleByReference()
+        val w = DoubleByReference()
+        val h = DoubleByReference()
+        if (native.ncap_tray_get_anchor_rect(x, y, w, h) != 1) return null
+        return TrayAnchorRect(x.value, y.value, w.value, h.value)
+    }
+
+    override fun destroyTray() {
+        lib?.ncap_tray_destroy()
+        keepCallback = null
+    }
+
+    override fun getClipboardSequenceNumber(): Long =
+        lib?.ncap_pasteboard_change_count() ?: 0L
+
+    override fun isClipboardConcealed(): Boolean =
+        lib?.ncap_pasteboard_is_concealed() == 1
+
+    override fun getFrontmostAppInfo(): FrontmostAppInfo? {
+        val native = lib ?: return null
+        val nameBuf = ByteArray(512)
+        val bundleBuf = ByteArray(512)
+        if (native.ncap_frontmost_app_info(nameBuf, nameBuf.size, bundleBuf, bundleBuf.size) != 1) return null
+        return FrontmostAppInfo(
+            name = cString(nameBuf),
+            identifier = cString(bundleBuf),
+        )
+    }
+
+    override fun listWindows(): List<CaptureWindowInfo> {
+        val native = lib ?: return emptyList()
+        val buf = ByteArray(64 * 1024)
+        if (native.ncap_list_windows(buf, buf.size) != 1) return emptyList()
+        val raw = cString(buf)
+        return runCatching { json.decodeFromString<List<CaptureWindowInfo>>(raw) }.getOrDefault(emptyList())
+    }
+
+    override fun captureRectToPng(
+        x: Double,
+        y: Double,
+        w: Double,
+        h: Double,
+        windowId: Long,
+        outPngPath: String,
+    ): Result<Unit> {
+        val native = lib ?: return Result.failure(IllegalStateException("Native macOS capture unavailable"))
+        val errBuf = ByteArray(1024)
+        val ok = native.ncap_capture_rect_png(x, y, w, h, windowId.toInt(), outPngPath, errBuf, errBuf.size)
+        return if (ok == 1) Result.success(Unit)
+        else Result.failure(IllegalStateException(cString(errBuf).ifBlank { "Screenshot failed" }))
+    }
+
+    override fun captureRectBgra(x: Double, y: Double, w: Double, h: Double): BgraFrame? {
+        val native = lib ?: return null
+        val outW = IntByReference()
+        val outH = IntByReference()
+        var res = native.ncap_capture_rect_bgra(x, y, w, h, reusableBgraBuf, reusableBgraBuf.size, outW, outH)
+        if (res < 0) {
+            reusableBgraBuf = ByteArray(-res + 4096)
+            res = native.ncap_capture_rect_bgra(x, y, w, h, reusableBgraBuf, reusableBgraBuf.size, outW, outH)
+        }
+        if (res <= 0 || outW.value <= 0 || outH.value <= 0) return null
+        return BgraFrame(outW.value, outH.value, reusableBgraBuf.copyOf(res))
+    }
+
+    override fun ocrPng(pngPath: String): Result<String> {
+        val native = lib ?: return Result.failure(IllegalStateException("Vision OCR unavailable"))
+        val outBuf = ByteArray(128 * 1024)
+        val errBuf = ByteArray(1024)
+        val ok = native.ncap_ocr_png(pngPath, outBuf, outBuf.size, errBuf, errBuf.size)
+        return if (ok == 1) Result.success(cString(outBuf))
+        else Result.failure(IllegalStateException(cString(errBuf).ifBlank { "OCR failed" }))
+    }
+
+    override fun startVideoRecording(
+        outputMp4Path: String,
+        x: Double,
+        y: Double,
+        w: Double,
+        h: Double,
+        windowId: Long,
+        fps: Int,
+        captureMic: Boolean,
+        captureSystemAudio: Boolean,
+    ): Result<Long> {
+        val native = lib ?: return Result.failure(IllegalStateException("Native video capture unavailable"))
+        val errBuf = ByteArray(1024)
+        val handle = native.ncap_rec_start(
+            outputMp4Path,
+            x,
+            y,
+            w,
+            h,
+            windowId.toInt(),
+            fps,
+            if (captureMic) 1 else 0,
+            if (captureSystemAudio) 1 else 0,
+            errBuf,
+            errBuf.size,
+        )
+        return if (handle > 0L) Result.success(handle)
+        else Result.failure(IllegalStateException(cString(errBuf).ifBlank { "Unable to start recording" }))
+    }
+
+    override fun pauseVideoRecording(handle: Long) {
+        lib?.ncap_rec_pause(handle)
+    }
+
+    override fun resumeVideoRecording(handle: Long) {
+        lib?.ncap_rec_resume(handle)
+    }
+
+    override fun setVideoMicMuted(handle: Long, muted: Boolean) {
+        lib?.ncap_rec_set_mic_muted(handle, if (muted) 1 else 0)
+    }
+
+    override fun stopVideoRecording(handle: Long): Result<Unit> {
+        val native = lib ?: return Result.failure(IllegalStateException("Native video capture unavailable"))
+        val errBuf = ByteArray(1024)
+        val ok = native.ncap_rec_stop(handle, errBuf, errBuf.size)
+        return if (ok == 1) Result.success(Unit)
+        else Result.failure(IllegalStateException(cString(errBuf).ifBlank { "Unable to stop recording" }))
+    }
+
+    override fun getActiveBrowserTab(): ActiveBrowserTab? {
+        val native = lib ?: return null
+        val urlBuf = ByteArray(4096)
+        val titleBuf = ByteArray(2048)
+        if (native.ncap_active_browser_tab(urlBuf, urlBuf.size, titleBuf, titleBuf.size) != 1) return null
+        val url = cString(urlBuf)
+        if (url.isBlank()) return null
+        return ActiveBrowserTab(url = url, title = cString(titleBuf))
+    }
+
+    override fun captureWebclipSnapshot(
+        url: String,
+        viewportW: Int,
+        viewportH: Int,
+        scrollY: Int,
+        cropL: Double,
+        cropT: Double,
+        cropW: Double,
+        cropH: Double,
+        outPngPath: String,
+    ): Result<String?> {
+        val native = lib ?: return Result.failure(IllegalStateException("WKWebView unavailable"))
+        val titleBuf = ByteArray(2048)
+        val errBuf = ByteArray(1024)
+        val ok = native.ncap_webclip_snapshot(
+            url,
+            viewportW,
+            viewportH,
+            scrollY,
+            cropL,
+            cropT,
+            cropW,
+            cropH,
+            outPngPath,
+            titleBuf,
+            titleBuf.size,
+            errBuf,
+            errBuf.size,
+        )
+        return if (ok == 1) Result.success(cString(titleBuf).takeIf { it.isNotBlank() })
+        else Result.failure(IllegalStateException(cString(errBuf).ifBlank { "Webclip snapshot failed" }))
+    }
+
+    private fun cString(bytes: ByteArray): String {
+        val zero = bytes.indexOf(0)
+        val len = if (zero >= 0) zero else bytes.size
+        return bytes.decodeToString(0, len)
+    }
+}

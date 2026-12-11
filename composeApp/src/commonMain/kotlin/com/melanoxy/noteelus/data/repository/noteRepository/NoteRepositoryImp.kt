@@ -877,6 +877,60 @@ class NoteRepositoryImp(
         }
     }
 
+    override suspend fun appendOrPrependNoteContent(
+        noteId: Long,
+        markdownSnippet: String,
+        prepend: Boolean,
+    ): Boolean {
+        val snippet = markdownSnippet.trim('\n', '\r')
+        if (snippet.isEmpty()) return false
+        return transformNoteContent(noteId) { current ->
+            if (current.isBlank()) {
+                snippet
+            } else if (prepend) {
+                val sep = if (snippet.endsWith("\n")) "\n" else "\n\n"
+                snippet + sep + current.trimStart('\n', '\r')
+            } else {
+                val sep = if (current.endsWith("\n\n")) "" else if (current.endsWith("\n")) "\n" else "\n\n"
+                current + sep + snippet
+            }
+        }
+    }
+
+    override suspend fun transformNoteContent(
+        noteId: Long,
+        transform: (currentContent: String) -> String?,
+    ): Boolean {
+        return noteEditorSession.holdForDrive {
+            val raw = noteDao.getNoteById(noteId).first() ?: return@holdForDrive false
+            if (raw.deletedAt != null) return@holdForDrive false
+            val sealedContainer = vault?.containerOfNote(noteId)
+            if (sealedContainer != null && !vault.isOpen(sealedContainer.uuid)) {
+                throw ContainerLockedException()
+            }
+            val currentContent = if (noteEditorSession.openNoteId == noteId) {
+                noteEditorSession.editorStateFlow.value.textFieldValue.text
+            } else if (sealedContainer != null) {
+                val opened = vault.opening(raw)
+                (opened as? NoteOpening.Opened)?.note?.content ?: return@holdForDrive false
+            } else {
+                raw.content
+            }
+            val updated = transform(currentContent) ?: return@holdForDrive false
+            if (updated == currentContent) return@holdForDrive true
+            if (noteEditorSession.openNoteId == noteId) {
+                return@holdForDrive noteEditorSession.replaceOpenText(noteId, currentContent, updated)
+            }
+            val nowMs = Clock.System.now().toEpochMilliseconds()
+            if (sealedContainer != null) {
+                vault.writeText(noteId, updated, nowMs)
+            } else {
+                noteDao.updateContentNote(noteId, updated, nowMs)
+            }
+            true
+        }
+    }
+
     override suspend fun deleteNote(noteId: Long) {
         noteEditorSession.deleteNote(noteId)
     }

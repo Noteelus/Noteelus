@@ -341,6 +341,7 @@ private fun ownMenuEntries(item: CompositionItem): List<NoteeMenuEntry> {
         is CompositionItem.NoteLink,
         is CompositionItem.Api,
         is CompositionItem.Details,
+        is CompositionItem.WebClip,
         is CompositionItem.Table,
         is CompositionItem.Error -> blocks?.let { listOf(paneDeleteEntry { it.onDelete(item.key) }) }.orEmpty()
         else -> emptyList()

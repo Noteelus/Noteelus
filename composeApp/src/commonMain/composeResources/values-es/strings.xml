@@ -1750,4 +1750,57 @@
     <string name="external_import_unsupported">Formato no compatible</string>
     <string name="settings_ask_import_destination">Preguntar dónde importar los archivos abiertos</string>
     <string name="settings_ask_import_destination_description">Desactivado por defecto: los archivos abiertos con Noteelus van directamente a la carpeta activa.</string>
+
+    <!-- Bloque Webclip -->
+    <string name="webclip_open_url">Abrir enlace</string>
+    <string name="webclip_refresh">Actualizar</string>
+    <string name="webclip_refreshing">Actualizando…</string>
+    <string name="webclip_updated_at">Actualizado %1$s</string>
+    <string name="webclip_mode_easel">Tarjeta web</string>
+    <string name="webclip_mode_bookmark">Marcador</string>
+    <string name="webclip_mode_article">Artículo</string>
+
+    <!-- Bandeja, Capturas y Portapapeles -->
+    <string name="settings_section_capture">Bandeja, Capturas y Portapapeles</string>
+    <string name="capture_settings_tray_enabled">Mostrar icono en la barra del sistema</string>
+    <string name="capture_settings_tray_enabled_desc">Mantén las capturas rápidas y el historial del portapapeles a un clic.</string>
+    <string name="capture_settings_close_to_tray">Seguir activo en la bandeja al cerrar la ventana</string>
+    <string name="capture_settings_close_to_tray_desc">Cerrar la ventana oculta Noteelus en la bandeja; usa Salir o Cmd/Ctrl+Q para salir por completo.</string>
+    <string name="capture_settings_destination">Destino predeterminado de capturas</string>
+    <string name="capture_settings_dest_inbox">Capturas (nota Inbox)</string>
+    <string name="capture_settings_dest_active">Nota abierta actual</string>
+    <string name="capture_settings_dest_new">Nueva nota</string>
+    <string name="capture_settings_dest_specific">Nota específica</string>
+    <string name="capture_settings_silent_save">Guardado directo silencioso</string>
+    <string name="capture_settings_silent_save_desc">Omite la vista previa tras la captura y guarda directamente en el destino predeterminado.</string>
+    <string name="capture_settings_video_format">Formato de vídeo predeterminado</string>
+    <string name="capture_settings_video_audio">Audio de grabación predeterminado</string>
+    <string name="capture_settings_audio_none">Sin audio</string>
+    <string name="capture_settings_audio_mic">Micrófono</string>
+    <string name="capture_settings_audio_system">Audio del sistema</string>
+    <string name="capture_settings_audio_both">Micrófono + Sistema</string>
+    <string name="capture_settings_clipboard_enabled">Activar historial de portapapeles Maccy</string>
+    <string name="capture_settings_clipboard_enabled_desc">Guarda las copias recientes localmente (excluido de Drive; las contraseñas se ignoran siempre).</string>
+    <string name="capture_settings_clipboard_max">Límite del historial</string>
+    <string name="capture_settings_clipboard_hide_locked">Ocultar historial cuando Noteelus esté bloqueado</string>
+    <string name="capture_settings_clipboard_excluded_apps">Aplicaciones ignoradas (separadas por comas)</string>
+    <string name="capture_settings_clipboard_clear">Vaciar historial</string>
+    <string name="capture_settings_clipboard_open">Abrir paleta</string>
+    <string name="capture_settings_linked_note">Vincular historial a una nota</string>
+    <string name="capture_settings_linked_note_desc">Añade los elementos copiados con marca de tiempo a una nota dedicada (solo registro, sin contraseñas).</string>
+    <string name="capture_settings_linked_note_target">Nota vinculada</string>
+    <string name="capture_settings_linked_note_none">Elegir una nota…</string>
+    <string name="capture_settings_linked_note_order">Posición de inserción</string>
+    <string name="capture_settings_linked_note_top">Más reciente arriba</string>
+    <string name="capture_settings_linked_note_bottom">Más reciente abajo</string>
+    <string name="capture_settings_linked_note_source">Incluir nombre de la aplicación de origen</string>
+    <string name="capture_settings_linked_note_images">Incluir imágenes copiadas en la nota vinculada</string>
+    <string name="capture_settings_shortcuts_title">Atajos globales</string>
+    <string name="capture_settings_shortcuts_reset">Restablecer</string>
+    <string name="capture_shortcut_clipboard">Historial del portapapeles</string>
+    <string name="capture_shortcut_text">Captura de texto rápida</string>
+    <string name="capture_shortcut_screenshot">Captura de pantalla (área / ventana)</string>
+    <string name="capture_shortcut_scroll">Captura con desplazamiento (manual)</string>
+    <string name="capture_shortcut_video">Captura de vídeo</string>
+    <string name="capture_shortcut_webclip">Webclip</string>
 </resources>
