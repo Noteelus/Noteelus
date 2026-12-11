@@ -2,6 +2,17 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.156] - 2026-12-11
+- Redesigned the post-capture preview HUD with Noteelus's clean sans-serif typography, a dropdown destination selector, borderless actions, a native **Save to file…** (`Fichier…`) export for images and videos, instant non-blocking note saves (background Drive flush), and `Enter`-to-submit across capture text fields.
+- Fixed copying captured screenshots and clipboard history images on macOS by writing native PNG (`NSPasteboardTypePNG`) and TIFF data directly to the system pasteboard so Chromium, Electron, and web apps paste images cleanly.
+- Recorded captures copied via the capture tool (screenshots, recordings, OCR text, Quick Note, Webclip) directly into Noteelus's local **Clipboard History** (and optional Linked Note).
+- Added a full hover preview card next to the menu bar **Clipboard** list and floating Clipboard History palette, and removed the duplicate star indicator on pinned items.
+- Fixed menu bar popover and capture preview HUD positioning on multi-monitor setups so they open on the clicked/active display instead of clamping to the primary screen.
+- Fixed macOS Carbon global hotkey routing so the Keychain Quick-Fill shortcut (`⌘⇧L`) only fires for its own hotkey ID and never triggers alongside capture shortcuts.
+- Changed default global Capture & Clipboard shortcuts to conflict-free combinations (`⌃⇧2`/`⌃⇧3`/`⌃⇧4`/`⌃⇧N`/`⌃⇧W`/`⌃⇧V` on macOS, `Ctrl+Alt+Shift+...` on Windows) so they no longer collide with macOS native screenshots (`⌘⇧3`/`⌘⇧4`) or browser/app shortcuts, with automatic migration of previous default bindings.
+- Redesigned **Global shortcuts** in **Settings → Capture & Clipboard** as a compact collapsible section using Noteelus's compact toggles.
+- Updated the Capture shortcut recorder in Settings to support `Control` (`⌃`) independently on macOS.
+
 ## [1.0.155] - 2026-12-11
 - Copied screenshots, recordings, OCR text, and annotated captures directly to the system clipboard immediately when **Clipboard** is selected in **Save to** (no need to click Accept first), and cleaned up the preview HUD controls with a live **Copié** status badge.
 - Fixed `Esc` cancellation across the screen region selector overlay and floating capture windows even when triggered from the menu bar while Noteelus is backgrounded.
