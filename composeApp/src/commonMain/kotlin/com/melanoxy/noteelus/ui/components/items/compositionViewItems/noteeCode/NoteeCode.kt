@@ -1,10 +1,10 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCode
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -35,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
@@ -200,7 +199,7 @@ private fun NoteeCodeBox(
                     runCatching { clipboardManager.setText(AnnotatedString(latestCode)) }
                     copyCount++
                 },
-                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+                modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
             )
         }
     }
@@ -213,7 +212,7 @@ private fun CodeCopyButton(
     onCopy: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val alpha by animateFloatAsState(if (visible) 1f else 0f, tween(120))
+    val alpha by animateFloatAsState(if (visible) 1f else 0f, tween(160))
     if (!visible && alpha <= 0f) return
 
     val interactionSource = remember { MutableInteractionSource() }
@@ -221,18 +220,18 @@ private fun CodeCopyButton(
     val isButtonPressed by interactionSource.collectIsPressedAsState()
     val lit = Notee.colors.menuLit
     val targetBg = when {
-        isButtonPressed -> lit.copy(alpha = lit.alpha * 2f).compositeOver(Notee.colors.menuBg)
-        isButtonHovered -> lit.copy(alpha = lit.alpha * 1.3f).compositeOver(Notee.colors.menuBg)
-        else -> Notee.colors.menuBg
+        isButtonPressed -> lit.copy(alpha = lit.alpha * 2f)
+        isButtonHovered -> lit.copy(alpha = lit.alpha * 1.3f)
+        else -> lit.copy(alpha = 0f)
     }
-    val bg by animateColorAsState(targetBg, tween(120))
+    val bg by animateColorAsState(targetBg, tween(150))
     val tint by animateColorAsState(
         targetValue = when {
             copied -> Notee.colors.accent
-            isButtonHovered -> Notee.colors.text
-            else -> Notee.colors.icon
+            isButtonHovered -> Notee.colors.icon.copy(alpha = 0.85f)
+            else -> Notee.colors.icon.copy(alpha = 0.42f)
         },
-        animationSpec = tween(120),
+        animationSpec = tween(150),
     )
     val shape = RoundedCornerShape(6.dp)
     val labelRes = if (copied) Res.string.composition_code_copied else Res.string.composition_code_copy
@@ -241,11 +240,10 @@ private fun CodeCopyButton(
     NoteeTooltip(modifier = modifier, labelResourceId = labelRes) {
         Box(
             modifier = Modifier
-                .size(26.dp)
+                .size(24.dp)
                 .alpha(alpha)
                 .clip(shape)
                 .background(bg, shape)
-                .border(1.dp, Notee.colors.menuBorder, shape)
                 .hoverable(interactionSource)
                 .pointerHoverIcon(PointerIcon.Hand)
                 .focusProperties { canFocus = false }
@@ -258,12 +256,14 @@ private fun CodeCopyButton(
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = if (copied) Icons.Filled.Check else ActionbarIconPack.Copy,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(15.dp),
-            )
+            Crossfade(targetState = copied, animationSpec = tween(140)) { isCopied ->
+                Icon(
+                    imageVector = if (isCopied) Icons.Filled.Check else ActionbarIconPack.Copy,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
         }
     }
 }
