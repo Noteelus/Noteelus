@@ -45,6 +45,12 @@
           "file": "photos-and-video-editor.md"
         },
         {
+          "slug": "quick-capture-and-clipboard",
+          "title": "Menu Bar Capture & Clipboard",
+          "description": "Capture screenshots, manual scrolling pages, screen video with audio, web clips, OCR text, and local clipboard history from the desktop menu bar.",
+          "file": "quick-capture-and-clipboard.md"
+        },
+        {
           "slug": "phone-and-sync",
           "title": "Computer & Phone Sync",
           "description": "Send the Android app to your phone with a QR code, sync via your own Google Drive, and export PDFs, PNGs, or ZIP backups.",

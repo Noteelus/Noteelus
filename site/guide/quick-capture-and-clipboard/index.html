@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en" class="guide-page">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menu Bar Capture &amp; Clipboard · Noteelus Guide</title>
+<meta name="description" content="Capture screenshots, manual scrolling pages, screen video with audio, web clips, OCR text, and local clipboard history from the desktop menu bar.">
+<link rel="canonical" href="https://noteelus.github.io/guide/quick-capture-and-clipboard/">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<meta name="theme-color" content="#FAF9F5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Noteelus">
+<meta property="og:title" content="Menu Bar Capture &amp; Clipboard · Noteelus Guide">
+<meta property="og:description" content="Capture screenshots, manual scrolling pages, screen video with audio, web clips, OCR text, and local clipboard history from the desktop menu bar.">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=6">
+<meta property="og:url" content="https://noteelus.github.io/guide/quick-capture-and-clipboard/">
+<script>
+(function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
+</script>
+<link rel="stylesheet" href="/assets/site.css?v=17">
+<link rel="stylesheet" href="/assets/guide.css?v=1">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="guide-brand-wrap">
+      <button type="button" class="guide-menu-btn" data-guide-menu-btn aria-expanded="false" aria-controls="guide-sidebar" aria-label="Open guide menu">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
+      </button>
+      <a class="brand" href="/">
+        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <span>Noteelus</span>
+      </a>
+      <a class="guide-pill" href="/guide/">Guide</a>
+    </div>
+    <div class="tools">
+      <button type="button" class="guide-search-trigger" data-guide-search-open aria-label="Search guide">
+        <span class="guide-search-trigger-left">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+          <span class="guide-search-trigger-text">Search guide…</span>
+        </span>
+        <span class="guide-search-kbd">⌘K</span>
+      </button>
+      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="Dark" title="Toggle Light / Dark">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
+      </button>
+      <span class="tools-sep" aria-hidden="true"></span>
+      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+    </div>
+  </div>
+</header>
+
+<div class="guide-drawer-backdrop" data-guide-backdrop data-open="false"></div>
+
+<div class="guide-shell">
+  <aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar data-open="false" aria-label="Guide navigation">
+    <div class="guide-sidebar-mobile-head">
+      <span>Noteelus Guide</span>
+      <button type="button" class="guide-sidebar-close" data-guide-sidebar-close aria-label="Close guide menu">×</button>
+    </div>
+    <nav>
+      <div class="guide-nav-group"><div class="guide-nav-heading">Start Here</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/"><span>Welcome to Noteelus</span></a></li><li><a class="guide-nav-link" href="/guide/getting-started/"><span>Install &amp; Everyday Comfort</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Everyday Use Cases</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/travel-journal/"><span>Plan &amp; Relive Trips</span></a></li><li><a class="guide-nav-link" href="/guide/everyday-calculators/"><span>Budgets, Recipes &amp; Live Lists</span></a></li><li><a class="guide-nav-link" href="/guide/spaces-and-organization/"><span>Spaces, Browsers &amp; Quick Search</span></a></li><li><a class="guide-nav-link" href="/guide/photos-and-video-editor/"><span>Photos, Videos &amp; Assisted Editor</span></a></li><li><a class="guide-nav-link is-active" aria-current="page" href="/guide/quick-capture-and-clipboard/"><span>Menu Bar Capture &amp; Clipboard</span></a></li><li><a class="guide-nav-link" href="/guide/phone-and-sync/"><span>Computer &amp; Phone Sync</span></a></li><li><a class="guide-nav-link" href="/guide/teamwork-and-sharing/"><span>Teamwork, Sharing &amp; Local Wi-Fi</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Privacy &amp; Passwords</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/privacy-and-vaults/"><span>Private Locked Folders</span></a></li><li><a class="guide-nav-link" href="/guide/keychain/"><span>Passwords, 2FA Codes &amp; Cards</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Power &amp; Syntax Reference</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/writing-and-formatting/"><span>Writing, Formatting &amp; Note Links</span></a></li><li><a class="guide-nav-link" href="/guide/formulas-and-charts/"><span>Formulas, Fields &amp; Live Charts</span></a></li><li><a class="guide-nav-link" href="/guide/live-api-blocks/"><span>Live Web Data (API Blocks)</span></a></li><li><a class="guide-nav-link" href="/guide/shortcuts-and-cheatsheet/"><span>Shortcuts &amp; Quick Reference</span></a></li></ul></div>
+    </nav>
+  </aside>
+
+  <main class="guide-article">
+    <div class="guide-breadcrumb">Everyday Use Cases</div>
+    <h1>Menu Bar Capture &amp; Clipboard</h1>
+    <p class="guide-lead">Capture screenshots, manual scrolling pages, screen video with audio, web clips, OCR text, and local clipboard history from the desktop menu bar.</p>
+    <p>On macOS and Windows, Noteelus adds a <code>#</code> icon to your menu bar (or Windows system tray) so you can capture screenshots, scrolling pages, screen videos, web clips, quick notes, and copied items from any app.</p>
+<p>By default, closing the main Noteelus window keeps Noteelus running quietly in the menu bar. Choose <strong>Quit</strong> from the tray right-click menu (or press <kbd>⌘Q</kbd> on macOS) to save your work, complete Google Drive sync if enabled, and exit. You can turn the tray icon or close-to-tray behavior on or off anytime in <strong>Settings → Capture &amp; Clipboard</strong>.</p>
+<h2 id="1-open-the-tray-menu-pick-a-destination">1. Open the Tray Menu &amp; Pick a Destination<a class="guide-anchor" href="#1-open-the-tray-menu-pick-a-destination" aria-label="Link to 1. Open the Tray Menu &amp; Pick a Destination">#</a></h2>
+<ul><li><strong>Left-click <code>#</code></strong>: Opens the tray menu with two tabs: <strong>Captures</strong> and <strong>Clipboard</strong>.</li><li><strong>Right-click <code>#</code></strong>: Opens the system menu (<strong>Open Noteelus</strong>, <strong>Settings</strong>, <strong>Quit</strong>).</li><li><strong>Save to selector</strong>: At the bottom of the <strong>Captures</strong> tab, click the <strong>Save to</strong> pill to cycle where new captures go: <strong>Captures (Inbox)</strong>, <strong>Active note</strong>, <strong>New note</strong>, or a <strong>specific note</strong> chosen in <strong>Settings → Capture &amp; Clipboard</strong>.</li><li><strong>Preview card vs. silent save</strong>: After each capture, a floating preview card lets you confirm or switch the destination, add a caption, copy the result, click <strong>Edit</strong> to annotate an image, or cancel. If you prefer capturing straight into your destination without a preview step, enable <strong>Direct save without preview</strong> in <strong>Settings → Capture &amp; Clipboard</strong>.</li></ul>
+<h2 id="2-screenshots-quick-annotations-manual-scroll-capture">2. Screenshots, Quick Annotations &amp; Manual Scroll Capture<a class="guide-anchor" href="#2-screenshots-quick-annotations-manual-scroll-capture" aria-label="Link to 2. Screenshots, Quick Annotations &amp; Manual Scroll Capture">#</a></h2>
+<h3 id="screenshot-area-window-or-full-screen">Screenshot (Area, Window, or Full Screen)<a class="guide-anchor" href="#screenshot-area-window-or-full-screen" aria-label="Link to Screenshot (Area, Window, or Full Screen)">#</a></h3>
+<p>Press <kbd>⌘⇧2</kbd> (or <kbd>Ctrl+Shift+2</kbd> on Windows) or choose <strong>Screenshot</strong> from the tray menu:</p>
+<ul><li>Drag across the screen to capture a rectangular area, click a window to capture that window, or capture the whole display.</li><li>From the post-capture preview card, click <strong>Edit</strong> to annotate the image with arrows, rectangles, highlights, blur (redaction), and text labels, or crop and rotate it with the Assisted Photo Editor before saving.</li></ul>
+<h3 id="manual-scroll-capture">Manual Scroll Capture<a class="guide-anchor" href="#manual-scroll-capture" aria-label="Link to Manual Scroll Capture">#</a></h3>
+<p>Press <kbd>⌘⇧3</kbd> (or <kbd>Ctrl+Shift+3</kbd> on Windows) or choose <strong>Scroll Capture</strong> from the tray menu to capture a long webpage, chat thread, or document into one tall image:</p>
+<ol><li>Drag to select the vertical region you want to record.</li><li>Scroll <strong>manually at your own pace</strong> using your trackpad, mouse wheel, or scrollbar (Noteelus never auto-scrolls the page for you).</li><li>Watch the live stitch progress, then click <strong>Stop</strong> when you reach the end.</li></ol>
+<h2 id="3-screen-video-gif-recording-with-audio">3. Screen Video &amp; GIF Recording with Audio<a class="guide-anchor" href="#3-screen-video-gif-recording-with-audio" aria-label="Link to 3. Screen Video &amp; GIF Recording with Audio">#</a></h2>
+<p>Press <kbd>⌘⇧4</kbd> (or <kbd>Ctrl+Shift+4</kbd> on Windows) or choose <strong>Record Video</strong> from the tray menu to capture motion and sound:</p>
+<ul><li>Select an <strong>Area</strong>, a <strong>Window</strong>, or the <strong>Full screen</strong>.</li><li>Pick the output format (<strong>MP4</strong> at 30 fps by default, adjustable from 10 to 60 fps in Settings, or a short <strong>GIF</strong>).</li><li>Choose your audio source: <strong>None</strong>, <strong>Microphone</strong>, <strong>System audio</strong>, or <strong>Both</strong>.</li><li>While recording, a red dot appears on the <code>#</code> tray icon alongside a compact floating bar with a live timer, pause/resume (where supported), mute toggle, and <strong>Stop</strong> button.</li><li>After saving, you can trim starts, cut out pauses, or switch audio tracks anytime inside Noteelus with the <a href="/guide/photos-and-video-editor/#assisted-video-editor">Assisted Video Editor</a>.</li></ul>
+<h2 id="4-quick-note-screen-ocr-webclip-arc-easel-style">4. Quick Note, Screen OCR &amp; Webclip (Arc Easel Style)<a class="guide-anchor" href="#4-quick-note-screen-ocr-webclip-arc-easel-style" aria-label="Link to 4. Quick Note, Screen OCR &amp; Webclip (Arc Easel Style)">#</a></h2>
+<ul><li><strong>Quick Note</strong> (<kbd>⌘⇧N</kbd> / <kbd>Ctrl+Shift+N</kbd>): Opens a small floating editor from any app, pre-filled with the selected text in your frontmost app when available, ready to save straight to your destination note.</li><li><strong>Extract Text (OCR)</strong>: Choose <strong>Extract Text (OCR)</strong> in the tray menu and drag over any image, slide, scanned PDF, or unselectable text on screen. Noteelus reads the text locally on your device (Apple Vision on macOS, Windows OCR on Windows) so you can copy it or save it to a note.</li><li><strong>Webclip</strong> (<kbd>⌘⇧W</kbd> / <kbd>Ctrl+Shift+W</kbd>): Captures a webpage with no browser extension required. Noteelus detects the active tab URL and title from your browser (or reads a copied URL from your clipboard) and offers three formats:</li><li><strong>Visual Card (Arc Easel style)</strong>: Saves an offline visual snapshot card inside your note with the page title, domain, timestamp, and a one-click <strong>Refresh</strong> button to update the snapshot anytime.</li><li><strong>Article (Archive)</strong>: Extracts clean, readable text and images into your note for offline reading.</li><li><strong>Bookmark</strong>: Saves a compact summary card with the link, domain, and excerpt.</li></ul>
+<p>For raw <code>:::webclip</code> syntax and attributes, see <a href="/guide/writing-and-formatting/#web-clips-visual-cards">Web Clips (Visual Cards)</a>.</p>
+<h2 id="5-local-clipboard-history-optional-linked-note">5. Local Clipboard History &amp; Optional Linked Note<a class="guide-anchor" href="#5-local-clipboard-history-optional-linked-note" aria-label="Link to 5. Local Clipboard History &amp; Optional Linked Note">#</a></h2>
+<p>Open the <strong>Clipboard</strong> tab in the tray menu or press <kbd>⌘⇧V</kbd> (<kbd>Ctrl+Shift+V</kbd> on Windows) from anywhere to search your copied text, links, images, and files:</p>
+<ul><li><strong>Paste back immediately</strong>: Press <kbd>Enter</kbd> (or click an item) to copy it and paste into the app you were just using. Press <kbd>Shift+Enter</kbd> to paste as plain text without formatting.</li><li><strong>Send to Noteelus</strong>: Press <kbd>⌘Enter</kbd> (<kbd>Ctrl+Enter</kbd> on Windows), or click <code>+</code> on a row, to append the item to your capture destination note.</li><li><strong>Pin important items</strong>: Press <kbd>⌘P</kbd> (<kbd>Ctrl+P</kbd> on Windows) or click the pin icon to keep frequent snippets at the top so they stay safe when you click <strong>Clear</strong>.</li><li><strong>Private and local only</strong>: Clipboard history is saved locally on your computer and is <strong>never synced to Google Drive</strong>. Password manager entries and concealed clipboard items are ignored automatically, and you can pause recording, exclude specific apps, adjust the history limit (default 200 items), or hide history while Noteelus is locked in <strong>Settings → Capture &amp; Clipboard</strong>.</li></ul>
+<h3 id="link-clipboard-history-to-a-note-optional">Link Clipboard History to a Note (Optional)<a class="guide-anchor" href="#link-clipboard-history-to-a-note-optional" aria-label="Link to Link Clipboard History to a Note (Optional)">#</a></h3>
+<p>In <strong>Settings → Capture &amp; Clipboard</strong>, you can link clipboard history to any chosen Noteelus note so newly copied items are logged automatically in chronological order:</p>
+<ul><li>Choose whether newer items appear at the top or bottom of the note, and whether to include the source app name and copied images.</li><li>Passwords and concealed items are never written to the linked note, and clearing clipboard history later does not erase entries already saved in the note.</li></ul>
+<h2 id="6-permissions-locked-app">6. Permissions &amp; Locked App<a class="guide-anchor" href="#6-permissions-locked-app" aria-label="Link to 6. Permissions &amp; Locked App">#</a></h2>
+<aside class="callout is-note"><div class="callout-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.2v3.6M8 4.9h.01"/></svg><span>macOS permissions on first use</span></div><p>macOS asks once for <strong>Screen Recording</strong> (screenshots, scroll capture, video, OCR), <strong>Microphone</strong> (when recording mic audio), <strong>Automation</strong> (reading the active browser tab for Webclip), and <strong>Accessibility</strong> (pasting directly back from Clipboard History).</p></aside>
+<aside class="callout is-tip"><div class="callout-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8a4.2 4.2 0 0 0-2.5 7.6c.4.3.7.8.7 1.3v.6h3.6v-.6c0-.5.3-1 .7-1.3A4.2 4.2 0 0 0 8 1.8z"/><path d="M6.4 13.5h3.2"/></svg><span>Capturing while Noteelus is locked</span></div><p>You can still take screenshots, record clips, jot down quick notes, and use clipboard history while Noteelus is locked. When you save, Noteelus lets you unlock inline with Touch ID or your password, or redirect the capture to an unlocked destination.</p></aside>
+    <nav class="guide-pager" aria-label="Guide pages">
+      <a class="pager-card" href="/guide/photos-and-video-editor/"><span class="pager-dir">← Previous</span><span class="pager-title">Photos, Videos &amp; Assisted Editor</span></a>
+      <a class="pager-card is-next" href="/guide/phone-and-sync/"><span class="pager-dir">Next →</span><span class="pager-title">Computer &amp; Phone Sync</span></a>
+    </nav>
+  </main>
+
+  <aside class="guide-toc" aria-label="On this page"><div class="guide-toc-title">On this page</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#1-open-the-tray-menu-pick-a-destination">1. Open the Tray Menu &amp; Pick a Destination</a></li><li><a class="guide-toc-link" href="#2-screenshots-quick-annotations-manual-scroll-capture">2. Screenshots, Quick Annotations &amp; Manual Scroll Capture</a></li><li><a class="guide-toc-link is-sub" href="#screenshot-area-window-or-full-screen">Screenshot (Area, Window, or Full Screen)</a></li><li><a class="guide-toc-link is-sub" href="#manual-scroll-capture">Manual Scroll Capture</a></li><li><a class="guide-toc-link" href="#3-screen-video-gif-recording-with-audio">3. Screen Video &amp; GIF Recording with Audio</a></li><li><a class="guide-toc-link" href="#4-quick-note-screen-ocr-webclip-arc-easel-style">4. Quick Note, Screen OCR &amp; Webclip (Arc Easel Style)</a></li><li><a class="guide-toc-link" href="#5-local-clipboard-history-optional-linked-note">5. Local Clipboard History &amp; Optional Linked Note</a></li><li><a class="guide-toc-link is-sub" href="#link-clipboard-history-to-a-note-optional">Link Clipboard History to a Note (Optional)</a></li><li><a class="guide-toc-link" href="#6-permissions-locked-app">6. Permissions &amp; Locked App</a></li></ul></aside>
+</div>
+
+<dialog class="guide-search-dialog" data-guide-search-dialog aria-label="Search the Noteelus User Guide">
+  <div class="guide-search-box">
+    <div class="guide-search-input-row">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+      <input type="search" class="guide-search-input" data-guide-search-input placeholder="Search features, formulas, maps, shortcuts…" autocomplete="off" spellcheck="false">
+      <button type="button" class="guide-search-close" data-guide-search-close>ESC</button>
+    </div>
+    <div class="guide-search-results" data-guide-search-results role="listbox"></div>
+  </div>
+</dialog>
+
+<footer class="site-footer">
+  <nav class="foot-links">
+    <a href="/" data-i18n="foot.home">Home</a>
+    <a href="/guide/" data-i18n="nav.guide">Guide</a>
+    <a href="/download/" data-i18n="nav.download">Download</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
+    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
+    <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
+  </nav>
+  <div>© 2026 Noteelus</div>
+</footer>
+
+<script src="/assets/i18n.js?v=14"></script>
+<script src="/assets/site.js?v=12"></script>
+<script src="/assets/guide.js?v=1"></script>
+</body>
+</html>
