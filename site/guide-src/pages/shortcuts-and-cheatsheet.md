@@ -13,6 +13,28 @@ Desktop keyboard shortcuts for macOS and Windows/Linux, followed by a compact sy
 | Jump to Space 1–9 | [[Ctrl+1]] … [[Ctrl+9]] | [[Alt+1]] … [[Alt+9]] |
 | Cycle Spaces left / right | [[Ctrl+Alt+←]] / [[Ctrl+Alt+→]] | [[Ctrl+Alt+←]] / [[Ctrl+Alt+→]] |
 
+## Global Capture & Clipboard (Desktop)
+
+These shortcuts work from any app while Noteelus is running (customize or disable any shortcut individually in **Settings → Capture & Clipboard**):
+
+| Action | macOS | Windows / Linux |
+|:-------|:------|:----------------|
+| Open Clipboard History | [[⌘⇧V]] | [[Ctrl+Shift+V]] |
+| Quick Note | [[⌘⇧N]] | [[Ctrl+Shift+N]] |
+| Screenshot (Area / Window / Full Screen) | [[⌘⇧2]] | [[Ctrl+Shift+2]] |
+| Manual Scroll Capture | [[⌘⇧3]] | [[Ctrl+Shift+3]] |
+| Record Video & Audio | [[⌘⇧4]] | [[Ctrl+Shift+4]] |
+| Webclip (Visual Card / Article / Bookmark) | [[⌘⇧W]] | [[Ctrl+Shift+W]] |
+
+Inside the **Clipboard History** palette (`⌘⇧V` / `Ctrl+Shift+V`):
+
+| Action | macOS | Windows / Linux |
+|:-------|:------|:----------------|
+| Paste selected item into previous app | [[Enter]] | [[Enter]] |
+| Paste as plain text | [[Shift+Enter]] | [[Shift+Enter]] |
+| Send selected item to Noteelus | [[⌘Enter]] | [[Ctrl+Enter]] |
+| Pin / unpin selected item | [[⌘P]] | [[Ctrl+P]] |
+
 ## Writing, Formatting & Tables
 
 | Action | macOS | Windows / Linux |

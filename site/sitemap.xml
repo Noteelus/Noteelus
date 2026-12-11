@@ -45,6 +45,10 @@
     <priority>0.75</priority>
   </url>
   <url>
+    <loc>https://noteelus.github.io/guide/quick-capture-and-clipboard/</loc>
+    <priority>0.75</priority>
+  </url>
+  <url>
     <loc>https://noteelus.github.io/guide/phone-and-sync/</loc>
     <priority>0.75</priority>
   </url>

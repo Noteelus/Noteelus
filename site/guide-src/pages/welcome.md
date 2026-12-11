@@ -13,6 +13,7 @@ Everything is stored locally on your computer or phone. You do not need to creat
 - [Budgets, Recipes & Live Lists](/guide/everyday-calculators/) | Change a serving size or budget number and let tables and charts recalculate right away.
 - [Spaces, Browsers & Quick Search](/guide/spaces-and-organization/) | Keep Personal, Work, and Travel separated, and pick which web browser opens links in each Space.
 - [Photos, Videos & Assisted Editor](/guide/photos-and-video-editor/) | Crop photos, cut unwanted passages from videos, pick audio tracks, and browse every file in one gallery.
+- [Menu Bar Capture & Clipboard](/guide/quick-capture-and-clipboard/) | Capture screenshots, manual scrolling pages, screen video with audio, web clips, OCR text, and local clipboard history from the menu bar.
 - [Computer & Phone Sync](/guide/phone-and-sync/) | Send the Android app to your phone with a QR code and sync across devices via your own Google Drive.
 - [Teamwork, Sharing & Local Wi-Fi](/guide/teamwork-and-sharing/) | Share a trip plan with a link, or co-edit notes live on the same Wi-Fi with LAN Spaces.
 - [Private Locked Folders](/guide/privacy-and-vaults/) | Lock passports, tax documents, and personal journals behind a password or biometrics.

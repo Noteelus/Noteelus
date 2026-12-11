@@ -71,6 +71,19 @@ Starts expanded automatically.
 
 Clicking the card opens that note, and you can also read its variables (such as `$budget.remaining`) inside the current note.
 
+## Web Clips (Visual Cards)
+
+When you save a page with [Menu Bar Webclip](/guide/quick-capture-and-clipboard/#4-quick-note-screen-ocr-webclip-arc-easel-style), Noteelus inserts a `:::webclip` container block (`mode="easel"`, `mode="article"`, or `mode="bookmark"`):
+
+```markdown
+:::webclip[Noteelus User Guide]{url="https://noteelus.github.io/guide/" mode="easel" vw=1280 vh=800 sy=0 updated="2026-12-11T09:00:00Z" domain="noteelus.github.io"}
+![Noteelus User Guide](webclip_snapshot.png)
+:::
+```
+
+- **Visual Card (`easel`)**: Renders the captured snapshot inside an interactive card with a one-click **Refresh** button and optional `crop="left,top,width,height"` / scroll (`vw`, `vh`, `sy`) attributes.
+- **Article (`article`)** & **Bookmark (`bookmark`)**: Keep the extracted offline Markdown body or summary `excerpt` inside the same `:::webclip` block so everything travels cleanly with your note.
+
 ## Sizing & Arranging Images in Text
 
 Besides using the visual **Photo Editor**, you can adjust how an embedded photo appears on the page with optional attributes:
