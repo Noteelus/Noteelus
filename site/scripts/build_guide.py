@@ -15,7 +15,7 @@ OUT_DIR = SITE_DIR / "guide"
 SITEMAP_XML = SITE_DIR / "sitemap.xml"
 
 BASE_URL = "https://noteelus.github.io"
-ASSET_VERSION = "17"
+ASSET_VERSION = "18"
 
 CALLOUT_META = {
     "tip": (
@@ -575,7 +575,7 @@ def render_page(page: dict, sections: list[dict], prev_page: dict | None, next_p
 (function(){{try{{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}}catch(_){{if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}}}})();
 </script>
 <link rel="stylesheet" href="/assets/site.css?v={ASSET_VERSION}">
-<link rel="stylesheet" href="/assets/guide.css?v=1">
+<link rel="stylesheet" href="/assets/guide.css?v=2">
 </head>
 <body>
 
