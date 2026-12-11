@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.162] - 2026-12-11
+- Fixed menu bar tray capture actions refocusing Noteelus's main window or switching Spaces on macOS when triggered from another app, and kept the main window hidden cleanly until capture overlays close.
+
 ## [1.0.161] - 2026-12-11
 - Fixed the macOS menu bar tray popover and clipboard palette not dismissing when clicking outside or pressing Esc while Noteelus is unfocused.
 
