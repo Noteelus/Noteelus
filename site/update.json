@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.155",
+  "version": "1.0.156",
   "publishedAt": "2026-12-11",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.155",
-  "summary": "- Copied screenshots, recordings, OCR text, and annotated captures directly to the system clipboard immediately when **Clipboard** is selected in **Save to** (no need to click Accept first), and cleaned up the preview HUD controls with a live **Copi\u00e9** status badge. - Fixed `Esc` cancellation across the screen region selector overlay and floating capture windows even when triggered from the menu bar while Noteelus is backgrounded. - Reworked the floating capture preview HUD, annotation editor, tray popover, and confirmation toast with unclipped layered soft drop shadows. - Removed all third-party app references from capture menus, settings labels, and User Guide copy.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.156",
+  "summary": "- Redesigned the post-capture preview HUD with Noteelus's clean sans-serif typography, a dropdown destination selector, borderless actions, a native **Save to file\u2026** (`Fichier\u2026`) export for images and videos, instant non-blocking note saves (background Drive flush), and `Enter`-to-submit across capture text fields. - Fixed copying captured screenshots and clipboard history images on macOS by writing native PNG (`NSPasteboardTypePNG`) and TIFF data directly to the system pasteboard so Chromium, Electron, and web apps paste images cleanly. - Recorded captures copied via the capture tool (screenshots, recordings, OCR text, Quick Note, Webclip) directly into Noteelus's local **Clipboard History** (and optional Linked Note). - Added a full hover preview card next to the menu bar **Clipboard** list and floating Clipboard History palette, and removed the duplicate star indicator on pinned items. - Fixed menu bar popover and capture preview HUD positioning on multi-monitor setups so they open on the clicked/active display instead of clamping to the primary screen. - Fixed macOS Carbon global hotkey routing so the Keychain Quick-Fill shortcut (`\u2318\u21e7L`) only fires for its own hotkey ID and never triggers alongside capture shortcuts. - Changed default global Capture & Clipboard shortcuts to conflict-free combinations (`\u2303\u21e72`/`\u2303\u21e73`/`\u2303\u21e74`/`\u2303\u21e7N`/`\u2303\u21e7W`/`\u2303\u21e7V` on macOS, `Ctrl+Alt+Shift+...` on Windows) so they no longer collide with macOS native screenshots (`\u2318\u21e73`/`\u2318\u21e74`) or browser/app shortcuts, with automatic migration of previous default bindings. - Redesigned **Global shortcuts** in **Settings \u2192 Capture & Clipboard** as a compact collapsible section using Noteelus's compact toggles. - Updated the Capture shortcut recorder in Settings to support `Control` (`\u2303`) independently on macOS.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.155-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.155/Noteelus-1.0.155-mac-apple-silicon.pkg",
-      "size": 129082800,
-      "sha256": "3d3ff020c93a6618f1bd7eedd0283251811bd3167163b260b34511211b3c25b5"
+      "name": "Noteelus-1.0.156-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.156/Noteelus-1.0.156-mac-apple-silicon.pkg",
+      "size": 129172984,
+      "sha256": "b418d1eed55ca92f33dc7031f16a50b777b1db087f544932ddf13a41d7e7da3d"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.155-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.155/Noteelus-1.0.155-mac-intel.pkg",
-      "size": 140886063,
-      "sha256": "c60771eab3720877b3623a7360cc9bd7805b876a95141091a349098ccaa3ef07"
+      "name": "Noteelus-1.0.156-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.156/Noteelus-1.0.156-mac-intel.pkg",
+      "size": 140974121,
+      "sha256": "b5e6350ac069238f2fe28242a3406197ed0750fc51b33bf1a27130dca0050117"
     },
     "windows": {
-      "name": "Noteelus-1.0.155-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.155/Noteelus-1.0.155-windows.exe",
-      "size": 96459493,
-      "sha256": "d6802a41c2ac0b9e286b860cd390e614848c7b7f13dcb1f29834e7a6bf3720e2"
+      "name": "Noteelus-1.0.156-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.156/Noteelus-1.0.156-windows.exe",
+      "size": 96543265,
+      "sha256": "4ed39287448d36a2c43de6dd5695f22fc018c767f6f5658fbcae132944aaa0c8"
     },
     "android": {
-      "name": "Noteelus-1.0.155-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.155/Noteelus-1.0.155-android.apk",
-      "size": 15702162,
-      "sha256": "bfa1d7f9d5c5b414e253e9b894580ba82bdb2d58480af590d994a6ed8882e9fa"
+      "name": "Noteelus-1.0.156-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.156/Noteelus-1.0.156-android.apk",
+      "size": 15702166,
+      "sha256": "bcffc5592e2b9b80a390217a00b63fb917ea31e2e4ebd1b4c8f7f1c84a943bde"
     }
   }
 }
