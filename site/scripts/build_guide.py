@@ -15,7 +15,7 @@ OUT_DIR = SITE_DIR / "guide"
 SITEMAP_XML = SITE_DIR / "sitemap.xml"
 
 BASE_URL = "https://noteelus.github.io"
-ASSET_VERSION = "16"
+ASSET_VERSION = "17"
 
 CALLOUT_META = {
     "tip": (
@@ -599,10 +599,10 @@ def render_page(page: dict, sections: list[dict], prev_page: dict | None, next_p
         </span>
         <span class="guide-search-kbd">⌘K</span>
       </button>
-      <button type="button" class="icon-btn" data-theme-toggle aria-pressed="false" aria-label="Dark" title="Toggle Light / Dark">
+      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="Dark" title="Toggle Light / Dark">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
-        <span data-theme-label>Dark</span>
       </button>
+      <span class="tools-sep" aria-hidden="true"></span>
       <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
     </div>
   </div>

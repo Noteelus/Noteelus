@@ -903,6 +903,7 @@
     var nextTxt = isDark ? d["theme.light"] : d["theme.dark"];
     document.querySelectorAll("[data-theme-toggle]").forEach(function (btn) {
       btn.setAttribute("aria-label", nextTxt);
+      btn.setAttribute("title", nextTxt);
       var lbl = btn.querySelector("[data-theme-label]");
       if (lbl) lbl.textContent = nextTxt;
     });

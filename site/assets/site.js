@@ -46,6 +46,7 @@
       btn.setAttribute("aria-pressed", theme === "dark" ? "true" : "false");
       var nextTxt = d ? (theme === "dark" ? d["theme.light"] : d["theme.dark"]) : (theme === "dark" ? "Light" : "Dark");
       btn.setAttribute("aria-label", nextTxt);
+      btn.setAttribute("title", nextTxt);
       var lbl = btn.querySelector("[data-theme-label]");
       if (lbl) lbl.textContent = nextTxt;
     });

@@ -82,6 +82,17 @@ img, video { display: block; max-width: 100%; }
   justify-content: space-between;
   gap: 16px;
 }
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
+}
+.topbar-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
 .brand {
   display: inline-flex;
   align-items: center;
@@ -96,8 +107,15 @@ img, video { display: block; max-width: 100%; }
 .tools {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   min-width: 0;
+}
+.tools-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--rule-strong);
+  margin: 0 6px;
+  flex-shrink: 0;
 }
 
 .icon-btn {
@@ -115,9 +133,23 @@ img, video { display: block; max-width: 100%; }
   color: var(--ink);
   cursor: pointer;
   white-space: nowrap;
-  transition: border-color .15s;
+  transition: border-color .15s, background .15s, color .15s;
 }
 .icon-btn:hover { border-color: var(--ink); }
+.icon-btn.icon-only {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.icon-btn.icon-only:hover,
+.icon-btn.icon-only:focus-visible {
+  background: var(--surface-alt);
+  color: var(--ink);
+  border-color: transparent;
+}
 .icon-btn svg { width: 15px; height: 15px; display: block; flex-shrink: 0; }
 
 .nav-link {
@@ -125,21 +157,25 @@ img, video { display: block; max-width: 100%; }
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 34px;
-  padding: 0 11px;
+  height: 32px;
+  padding: 0 10px;
   border-radius: 8px;
-  border: 1px solid var(--rule-strong);
-  background: var(--surface);
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ink);
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
   text-decoration: none;
   white-space: nowrap;
   flex-shrink: 0;
-  transition: border-color .15s, color .15s;
+  transition: background .15s, color .15s;
 }
-.nav-link:hover { border-color: var(--ink); }
-.nav-link svg { width: 15px; height: 15px; display: block; flex-shrink: 0; }
+.nav-link:hover, .nav-link:focus-visible {
+  background: var(--surface-alt);
+  color: var(--ink);
+}
+.nav-link svg { width: 15px; height: 15px; display: block; flex-shrink: 0; opacity: .82; }
+.nav-link:hover svg { opacity: 1; }
 
 /* ---- 7-LANGUAGE DROPDOWN ---- */
 .lang-menu {
@@ -154,17 +190,23 @@ img, video { display: block; max-width: 100%; }
   height: 34px;
   padding: 0 9px;
   border-radius: 8px;
-  border: 1px solid var(--rule-strong);
-  background: var(--surface);
-  color: var(--ink);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.2;
   white-space: nowrap;
   cursor: pointer;
-  transition: border-color .15s;
+  transition: background .15s, color .15s;
 }
-.lang-trigger:hover { border-color: var(--ink); }
+.lang-trigger:hover,
+.lang-trigger:focus-visible,
+.lang-trigger[aria-expanded="true"] {
+  background: var(--surface-alt);
+  color: var(--ink);
+  border-color: transparent;
+}
 .lang-globe {
   width: 14px;
   height: 14px;
@@ -607,7 +649,7 @@ img, video { display: block; max-width: 100%; }
   text-decoration: none;
 }
 .top-coffee { text-decoration: none; }
-.top-coffee:hover { border-color: var(--coral); }
+.top-coffee:hover, .top-coffee:focus-visible { background: var(--surface-alt); color: var(--ink); }
 
 .dl-thanks {
   margin-top: 18px;
@@ -1074,11 +1116,20 @@ img, video { display: block; max-width: 100%; }
   .row + .row { margin-top: 60px; }
 }
 
+@media (max-width: 760px) {
+  .topbar-left { gap: 10px; }
+  .nav-link [data-coffee-label] { display: none; }
+  .nav-link.top-coffee { width: 32px; padding: 0; }
+}
+
 @media (max-width: 600px) {
-  .topbar-inner { padding: 10px 14px; gap: 8px; }
-  .brand { gap: 7px; font-size: 16px; }
-  .tools { gap: 5px; }
+  .topbar-inner { padding: 10px 14px; gap: 6px; }
+  .topbar-left { gap: 8px; }
+  .brand { gap: 6px; font-size: 15.5px; }
+  .tools { gap: 3px; }
+  .tools-sep { display: none; }
   .icon-btn { width: 32px; height: 32px; padding: 0; justify-content: center; flex-shrink: 0; }
+  .icon-btn.icon-only { width: 32px; height: 32px; }
   .icon-btn [data-theme-label],
   .icon-btn [data-coffee-label] { display: none; }
   .lang-trigger { height: 32px; padding: 0 7px; gap: 4px; font-size: 12px; }
