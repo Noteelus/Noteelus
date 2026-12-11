@@ -110,6 +110,47 @@ object DesktopAutoType {
         }
     }
 
+    fun pasteIntoPreviousTarget(): Boolean {
+        if (GraphicsEnvironment.isHeadless() || System.getProperty("noteelus.keystore") == "memory") return false
+        return when {
+            isMac -> typeMac { sendMacCommandCombo(K_VK_ANSI_V) }
+            isWindows -> typeWindows { sendWinCtrlCombo(VK_V) }
+            else -> false
+        }
+    }
+
+    fun copySelectionFromPreviousTarget(): String? {
+        if (GraphicsEnvironment.isHeadless() || System.getProperty("noteelus.keystore") == "memory") return null
+        val toolkit = java.awt.Toolkit.getDefaultToolkit()
+        val clipboard = toolkit.systemClipboard
+        val previous = runCatching {
+            if (clipboard.isDataFlavorAvailable(java.awt.datatransfer.DataFlavor.stringFlavor)) {
+                clipboard.getData(java.awt.datatransfer.DataFlavor.stringFlavor) as? String
+            } else null
+        }.getOrNull()
+        val sentinel = "__noteelus_sel_${System.nanoTime()}__"
+        runCatching { clipboard.setContents(java.awt.datatransfer.StringSelection(sentinel), null) }
+        val sent = when {
+            isMac -> typeMac { sendMacCommandCombo(K_VK_ANSI_C) }
+            isWindows -> typeWindows { sendWinCtrlCombo(VK_C) }
+            else -> false
+        }
+        if (!sent) {
+            if (previous != null) runCatching { clipboard.setContents(java.awt.datatransfer.StringSelection(previous), null) }
+            return null
+        }
+        Thread.sleep(140)
+        val captured = runCatching {
+            if (clipboard.isDataFlavorAvailable(java.awt.datatransfer.DataFlavor.stringFlavor)) {
+                (clipboard.getData(java.awt.datatransfer.DataFlavor.stringFlavor) as? String)?.takeIf { it != sentinel }
+            } else null
+        }.getOrNull()
+        if (previous != null) {
+            runCatching { clipboard.setContents(java.awt.datatransfer.StringSelection(previous), null) }
+        }
+        return captured
+    }
+
     private inline fun typeMac(block: () -> Unit): Boolean {
         if (!isMacAccessibilityGranted()) return false
         return runCatching {
@@ -155,6 +196,23 @@ object DesktopAutoType {
         try {
             cg.CGEventPost(K_CG_HID_EVENT_TAP, down)
             if (up != null) cg.CGEventPost(K_CG_HID_EVENT_TAP, up)
+        } finally {
+            cg.CFRelease(down)
+            if (up != null) cg.CFRelease(up)
+        }
+    }
+
+    private fun sendMacCommandCombo(keyCode: Short) {
+        val cg = CoreGraphics.INSTANCE
+        val down = cg.CGEventCreateKeyboardEvent(null, keyCode, true) ?: return
+        val up = cg.CGEventCreateKeyboardEvent(null, keyCode, false)
+        try {
+            cg.CGEventSetFlags(down, K_CG_EVENT_FLAG_MASK_COMMAND)
+            cg.CGEventPost(K_CG_HID_EVENT_TAP, down)
+            if (up != null) {
+                cg.CGEventSetFlags(up, K_CG_EVENT_FLAG_MASK_COMMAND)
+                cg.CGEventPost(K_CG_HID_EVENT_TAP, up)
+            }
         } finally {
             cg.CFRelease(down)
             if (up != null) cg.CFRelease(up)
@@ -210,6 +268,23 @@ object DesktopAutoType {
         user32.SendInput(WinDef.DWORD(2), inputs, inputs[0].size())
     }
 
+    private fun sendWinCtrlCombo(vk: Int) {
+        val user32 = User32.INSTANCE
+        val inputs = WinUser.INPUT().toArray(4) as Array<WinUser.INPUT>
+        val keyUp = WinUser.KEYBDINPUT.KEYEVENTF_KEYUP.toLong()
+        fun fill(idx: Int, code: Int, flags: Long) {
+            inputs[idx].type = WinDef.DWORD(WinUser.INPUT.INPUT_KEYBOARD.toLong())
+            inputs[idx].input.setType("ki")
+            inputs[idx].input.ki.wVk = WinDef.WORD(code.toLong())
+            inputs[idx].input.ki.dwFlags = WinDef.DWORD(flags)
+        }
+        fill(0, VK_CONTROL, 0)
+        fill(1, vk, 0)
+        fill(2, vk, keyUp)
+        fill(3, VK_CONTROL, keyUp)
+        user32.SendInput(WinDef.DWORD(4), inputs, inputs[0].size())
+    }
+
     private interface ApplicationServices : Library {
         fun AXIsProcessTrusted(): Boolean
         fun AXIsProcessTrustedWithOptions(options: Pointer?): Boolean
@@ -223,6 +298,7 @@ object DesktopAutoType {
 
     private interface CoreGraphics : Library {
         fun CGEventCreateKeyboardEvent(source: Pointer?, virtualKey: Short, keyDown: Boolean): Pointer?
+        fun CGEventSetFlags(event: Pointer, flags: Long)
         fun CGEventKeyboardSetUnicodeString(event: Pointer, stringLength: Long, unicodeString: CharArray)
         fun CGEventPost(tap: Int, event: Pointer)
         fun CFRelease(cf: Pointer)
@@ -235,9 +311,15 @@ object DesktopAutoType {
     }
 
     private const val K_CG_HID_EVENT_TAP = 0
+    private const val K_CG_EVENT_FLAG_MASK_COMMAND = 0x00100000L
     private const val K_VK_TAB: Short = 0x30
     private const val K_VK_RETURN: Short = 0x24
+    private const val K_VK_ANSI_C: Short = 0x08
+    private const val K_VK_ANSI_V: Short = 0x09
     private const val KEYEVENTF_UNICODE = 0x0004
     private const val VK_TAB = 0x09
     private const val VK_RETURN = 0x0D
+    private const val VK_CONTROL = 0x11
+    private const val VK_C = 0x43
+    private const val VK_V = 0x56
 }

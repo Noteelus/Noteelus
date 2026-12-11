@@ -158,6 +158,23 @@ actual fun platformModule() = module {
             DesktopLanTransport(settings = get(), scope = get())
         }
     }
+    single<com.melanoxy.noteelus.data.capture.DesktopCapturePlatform> {
+        com.melanoxy.noteelus.data.capture.DesktopCapturePlatformFactory.create()
+    }
+    single {
+        com.melanoxy.noteelus.data.capture.DesktopWebClipService(
+            platform = get(),
+            noteWriter = get(),
+        )
+    }
+    single<com.melanoxy.noteelus.data.capture.WebClipRefresher> {
+        com.melanoxy.noteelus.data.capture.DesktopWebClipRefresher(
+            platform = get(),
+            webClipService = get(),
+            noteRepository = get(),
+            noteFiles = get(),
+        )
+    }
 }
 
 // The system property that takes Drive out of this process: "off" for the self-test and the tests

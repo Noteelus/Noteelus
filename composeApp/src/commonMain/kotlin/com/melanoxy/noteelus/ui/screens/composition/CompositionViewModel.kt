@@ -418,6 +418,13 @@ import noteelus.composeapp.generated.resources.composition_api_no_network
 import noteelus.composeapp.generated.resources.composition_api_no_answer
 import noteelus.composeapp.generated.resources.composition_api_enter_key
 import noteelus.composeapp.generated.resources.composition_api_http_error
+import com.melanoxy.noteelus.data.capture.UnavailableWebClipRefresher
+import com.melanoxy.noteelus.data.capture.WebClipRefreshResult
+import com.melanoxy.noteelus.data.capture.WebClipRefresher
+import com.melanoxy.noteelus.data.services.isWebUrl
+import com.melanoxy.noteelus.notee.isWebClip
+import com.melanoxy.noteelus.notee.parseWebClipMeta
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWebClip.NoteeWebClipUiState
 import org.jetbrains.compose.resources.StringResource
 import com.melanoxy.noteelus.utils.getString
 import org.koin.core.component.KoinComponent
@@ -450,6 +457,7 @@ class CompositionViewModel(
     private val savingCopyNames = mutableSetOf<String>()
     private val soundPlayer: SoundPlayer by inject()
     private val videoPlayer: VideoPlayer by inject()
+    private val webClipRefresher: WebClipRefresher = getKoin().getOrNull() ?: UnavailableWebClipRefresher
     // Brings the files of a note from Drive; none where Drive is not in the graph
     private val driveSync: com.melanoxy.noteelus.data.drive.DriveSync? = getKoin().getOrNull()
     private val driveTransfers = driveSync?.attachments ?: kotlinx.coroutines.flow.MutableStateFlow(emptyMap())
@@ -788,6 +796,8 @@ class CompositionViewModel(
     // The :::details sections opened or closed in the pane, each by the note it is in and its rank
     // among the sections of that note. Kept on this device only, never written into the note
     private val sectionsOpenedOrClosed = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+    private val webClipsRefreshing = MutableStateFlow<Set<String>>(emptySet())
+    private val webClipErrors = MutableStateFlow<Map<String, String>>(emptyMap())
 
     // Moves on when a paragraph gives back its key, so that the pane is built again without the pin
     private val paragraphPinChanges = MutableStateFlow(0)
@@ -1015,6 +1025,8 @@ class CompositionViewModel(
             //.debounce(150) // Add debounce to be less aggressive
             .distinctUntilChangedBy { it.bufferId to it.textFieldValue.text }
             .combine(sectionsOpenedOrClosed) { editorState, sections -> editorState to sections }
+            .combine(webClipsRefreshing) { state, _ -> state }
+            .combine(webClipErrors) { state, _ -> state }
             .combine(apiAnswers) { (editorState, sections), answers -> Triple(editorState, sections, answers) }
             .combine(listedKeys) { state, _ -> state }
             // A new theme lays the note out again in its colours
@@ -1917,7 +1929,24 @@ class CompositionViewModel(
 
                         // A :::details section, open or closed as it was left on this device, or open
                         // when its opener says {open}. Any other container is of a newer version
-                        is NoteeBlock.Container -> if (block.name.substringBefore('-') in NOTEE_CONTAINER_DIRECTIVES) {
+                        is NoteeBlock.Container -> if (block.isWebClip()) {
+                            val meta = parseWebClipMeta(block)
+                            val refreshing = key in webClipsRefreshing.value
+                            val refreshErr = webClipErrors.value[key]
+                            CompositionItem.WebClip(
+                                key = key,
+                                uiState = NoteeWebClipUiState(
+                                    meta = meta,
+                                    isRefreshing = refreshing,
+                                    canRefresh = webClipRefresher.isSupported && isWebUrl(meta.url),
+                                    refreshError = refreshErr,
+                                    onRefresh = calls.of0(key, "webclip-refresh") {
+                                        refreshWebClip(key, openNoteId, block.start, block.end, meta)
+                                    },
+                                ),
+                                items = itemsOf(block.blocks, group = key, container = block),
+                            )
+                        } else if (block.name.substringBefore('-') in NOTEE_CONTAINER_DIRECTIVES) {
                             val section = "$note:${sectionRank++}"
                             // Its title is on its opener's line: Enter at its start moves the section down, elsewhere it writes nothing
                             val opener = paneBlock(block.start, block.start)
@@ -3698,12 +3727,36 @@ class CompositionViewModel(
         writeLineRemoved(built.bufferId, paragraph)
     }
 
+    private fun refreshWebClip(
+        key: String,
+        noteId: Long?,
+        blockStart: Int,
+        blockEnd: Int,
+        meta: com.melanoxy.noteelus.notee.NoteeWebClipMeta,
+    ) {
+        if (!webClipRefresher.isSupported) return
+        if (key in webClipsRefreshing.value) return
+        webClipsRefreshing.update { it + key }
+        webClipErrors.update { it - key }
+        viewModelScope.launch {
+            try {
+                when (val result = webClipRefresher.refresh(noteId, blockStart, blockEnd, meta)) {
+                    is WebClipRefreshResult.Success -> webClipErrors.update { it - key }
+                    is WebClipRefreshResult.Failure -> webClipErrors.update { it + (key to result.reason) }
+                }
+            } finally {
+                webClipsRefreshing.update { it - key }
+            }
+        }
+    }
+
     private fun findAttachmentByKey(items: List<CompositionItem>, key: String): CompositionItem.Attachment? {
         for (item in items) {
             when (item) {
                 is CompositionItem.Attachment -> if (item.key == key) return item
                 is CompositionItem.Details -> findAttachmentByKey(item.items, key)?.let { return it }
                 is CompositionItem.Frame -> findAttachmentByKey(item.items, key)?.let { return it }
+                is CompositionItem.WebClip -> findAttachmentByKey(item.items, key)?.let { return it }
                 else -> Unit
             }
         }

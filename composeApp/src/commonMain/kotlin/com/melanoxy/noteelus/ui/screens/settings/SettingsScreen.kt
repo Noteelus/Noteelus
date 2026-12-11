@@ -523,6 +523,9 @@ fun SettingsScreen(
                 // TROUSSEAU
                 KeychainSettingsSection(clipboardController)
 
+                // CAPTURE & PRESSE-PAPIERS (DESKTOP)
+                CaptureSettingsSection()
+
                 // APPARENCE
                 SettingsSectionHeader(stringResource(Res.string.settings_section_appearance))
                 SettingsCard(

@@ -1,0 +1,214 @@
+package com.melanoxy.noteelus.ui.capture
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPosition
+import androidx.compose.ui.window.rememberWindowState
+import com.melanoxy.noteelus.data.capture.clipboard.ClipboardEntry
+import com.melanoxy.noteelus.data.capture.clipboard.ClipboardHistoryStore
+import com.melanoxy.noteelus.data.keychain.KeychainPlatformActions
+import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
+import com.melanoxy.noteelus.ui.theme.EditorStyle
+import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import java.awt.event.WindowEvent
+import java.awt.event.WindowFocusListener
+
+@Composable
+internal fun DesktopClipboardPaletteWindow(
+    visible: Boolean,
+    isLockedHidden: Boolean,
+    isPaused: Boolean,
+    linkedNoteTitle: String?,
+    store: ClipboardHistoryStore,
+    appearance: UserPreferencesEntity,
+    onDismiss: () -> Unit,
+    onPasteEntry: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
+    onSendToNoteelus: (ClipboardEntry) -> Unit,
+    onTogglePaused: () -> Unit,
+    onUnlockApp: () -> Unit,
+) {
+    if (!visible) return
+
+    val windowState = rememberWindowState(
+        position = WindowPosition(Alignment.Center),
+        size = DpSize(560.dp, 480.dp),
+    )
+    var query by remember(visible) { mutableStateOf("") }
+    var selectedIndex by remember(visible) { mutableIntStateOf(0) }
+    val allEntries by store.entriesFlow.collectAsState()
+    val filtered = remember(allEntries, query) { store.search(query, allEntries) }
+
+    LaunchedEffect(filtered.size) {
+        if (selectedIndex > filtered.lastIndex) selectedIndex = filtered.lastIndex.coerceAtLeast(0)
+    }
+
+    Window(
+        onCloseRequest = onDismiss,
+        visible = true,
+        title = "Noteelus Presse-papiers",
+        undecorated = true,
+        transparent = true,
+        resizable = false,
+        alwaysOnTop = true,
+        state = windowState,
+    ) {
+        LaunchedEffect(window) {
+            window.addWindowFocusListener(object : WindowFocusListener {
+                override fun windowGainedFocus(e: WindowEvent?) = Unit
+                override fun windowLostFocus(e: WindowEvent?) {
+                    onDismiss()
+                }
+            })
+        }
+
+        NoteeTheme(
+            themeMode = appearance.themeMode,
+            darkBackground = appearance.darkBackground,
+            accent = appearance.accentColor,
+        ) {
+            val shape = RoundedCornerShape(14.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(10.dp)
+                    .shadow(16.dp, shape)
+                    .clip(shape)
+                    .background(Notee.colors.cardBg)
+                    .border(1.dp, Notee.colors.borderSoft, shape)
+                    .onPreviewKeyEvent { event ->
+                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        val primary = if (KeychainPlatformActions.isMacOs) event.isMetaPressed else event.isCtrlPressed
+                        val current = filtered.getOrNull(selectedIndex)
+                        when {
+                            event.key == Key.Escape -> {
+                                onDismiss(); true
+                            }
+                            event.key == Key.DirectionDown -> {
+                                if (filtered.isNotEmpty()) selectedIndex = (selectedIndex + 1) % filtered.size
+                                true
+                            }
+                            event.key == Key.DirectionUp -> {
+                                if (filtered.isNotEmpty()) selectedIndex = if (selectedIndex <= 0) filtered.lastIndex else selectedIndex - 1
+                                true
+                            }
+                            event.key == Key.Enter && primary -> {
+                                current?.let { onSendToNoteelus(it); onDismiss() }
+                                true
+                            }
+                            event.key == Key.Enter -> {
+                                current?.let { onPasteEntry(it, event.isShiftPressed); onDismiss() }
+                                true
+                            }
+                            primary && event.key == Key.P -> {
+                                current?.let { store.togglePin(it.id) }
+                                true
+                            }
+                            primary && event.key == Key.Backspace -> {
+                                current?.let { store.delete(it.id) }
+                                true
+                            }
+                            else -> false
+                        }
+                    }
+                    .padding(12.dp),
+            ) {
+                if (isLockedHidden) {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = "Historique masqué tant que Noteelus est verrouillé",
+                            style = EditorStyle().copy(fontSize = 13.sp, color = Notee.colors.text),
+                        )
+                        Box(Modifier.padding(top = 12.dp)) {
+                            SmallActionChip(label = "Ouvrir Noteelus", isActive = true) {
+                                onDismiss()
+                                onUnlockApp()
+                            }
+                        }
+                    }
+                } else {
+                    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ClipboardHistoryListContent(
+                            entries = filtered,
+                            query = query,
+                            onQueryChange = {
+                                query = it
+                                selectedIndex = 0
+                            },
+                            selectedIndex = selectedIndex,
+                            onSelectIndex = { selectedIndex = it },
+                            isPaused = isPaused,
+                            linkedNoteTitle = linkedNoteTitle,
+                            imageFileOf = store::imageFileOf,
+                            onPasteEntry = { entry, plain ->
+                                onPasteEntry(entry, plain)
+                                onDismiss()
+                            },
+                            onSendToNoteelus = { entry ->
+                                onSendToNoteelus(entry)
+                                onDismiss()
+                            },
+                            onTogglePin = { entry -> store.togglePin(entry.id) },
+                            onDeleteEntry = { entry -> store.delete(entry.id) },
+                            onTogglePaused = onTogglePaused,
+                            onClearUnpinned = store::clearUnpinned,
+                            autoFocusSearch = true,
+                            modifier = Modifier.weight(1f),
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = "Entrée : coller · Shift+Entrée : texte brut · ${if (KeychainPlatformActions.isMacOs) "Cmd" else "Ctrl"}+Entrée : Noteelus",
+                                style = EditorStyle().copy(fontSize = 10.sp, color = Notee.colors.textFaded),
+                            )
+                            Text(
+                                text = "${if (KeychainPlatformActions.isMacOs) "Cmd" else "Ctrl"}+P : épingler · Échap",
+                                style = EditorStyle().copy(fontSize = 10.sp, color = Notee.colors.textFaded),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1750,4 +1750,57 @@
     <string name="external_import_unsupported">Unsupported format</string>
     <string name="settings_ask_import_destination">Ask where to save opened files</string>
     <string name="settings_ask_import_destination_description">Off by default: files opened with Noteelus go straight into the active folder.</string>
+
+    <!-- Webclip block -->
+    <string name="webclip_open_url">Open link</string>
+    <string name="webclip_refresh">Refresh</string>
+    <string name="webclip_refreshing">Refreshing…</string>
+    <string name="webclip_updated_at">Updated %1$s</string>
+    <string name="webclip_mode_easel">Web card</string>
+    <string name="webclip_mode_bookmark">Bookmark</string>
+    <string name="webclip_mode_article">Article</string>
+
+    <!-- Desktop Tray, Capture Suite & Clipboard History Settings -->
+    <string name="settings_section_capture">Tray, Capture &amp; Clipboard</string>
+    <string name="capture_settings_tray_enabled">Show menu bar / tray icon</string>
+    <string name="capture_settings_tray_enabled_desc">Keep quick capture and clipboard history one click away.</string>
+    <string name="capture_settings_close_to_tray">Keep running in tray when closing window</string>
+    <string name="capture_settings_close_to_tray_desc">Closing the main window hides Noteelus to the tray; use Quit or Cmd/Ctrl+Q to exit completely.</string>
+    <string name="capture_settings_destination">Default capture destination</string>
+    <string name="capture_settings_dest_inbox">Captures (Inbox note)</string>
+    <string name="capture_settings_dest_active">Active open note</string>
+    <string name="capture_settings_dest_new">New note</string>
+    <string name="capture_settings_dest_specific">Specific note</string>
+    <string name="capture_settings_silent_save">Direct silent save</string>
+    <string name="capture_settings_silent_save_desc">Skip the post-capture preview card and save straight into the default destination.</string>
+    <string name="capture_settings_video_format">Default video format</string>
+    <string name="capture_settings_video_audio">Default recording audio</string>
+    <string name="capture_settings_audio_none">No audio</string>
+    <string name="capture_settings_audio_mic">Microphone</string>
+    <string name="capture_settings_audio_system">System audio</string>
+    <string name="capture_settings_audio_both">Mic + System</string>
+    <string name="capture_settings_clipboard_enabled">Enable Maccy clipboard history</string>
+    <string name="capture_settings_clipboard_enabled_desc">Stores recent copies locally (excluded from Drive sync; passwords are always ignored).</string>
+    <string name="capture_settings_clipboard_max">History limit</string>
+    <string name="capture_settings_clipboard_hide_locked">Hide clipboard history while Noteelus is locked</string>
+    <string name="capture_settings_clipboard_excluded_apps">Ignored apps (comma-separated)</string>
+    <string name="capture_settings_clipboard_clear">Clear history</string>
+    <string name="capture_settings_clipboard_open">Open palette</string>
+    <string name="capture_settings_linked_note">Link clipboard history to a note</string>
+    <string name="capture_settings_linked_note_desc">Appends timestamped clipboard items into a dedicated Noteelus note (append-only, never writes passwords).</string>
+    <string name="capture_settings_linked_note_target">Linked note</string>
+    <string name="capture_settings_linked_note_none">Choose a note…</string>
+    <string name="capture_settings_linked_note_order">Insert position</string>
+    <string name="capture_settings_linked_note_top">Newest at top</string>
+    <string name="capture_settings_linked_note_bottom">Newest at bottom</string>
+    <string name="capture_settings_linked_note_source">Include source application name</string>
+    <string name="capture_settings_linked_note_images">Include copied images in linked note</string>
+    <string name="capture_settings_shortcuts_title">Global shortcuts</string>
+    <string name="capture_settings_shortcuts_reset">Reset defaults</string>
+    <string name="capture_shortcut_clipboard">Clipboard history</string>
+    <string name="capture_shortcut_text">Quick text capture</string>
+    <string name="capture_shortcut_screenshot">Screenshot (area / window)</string>
+    <string name="capture_shortcut_scroll">Scroll screenshot (manual)</string>
+    <string name="capture_shortcut_video">Video capture</string>
+    <string name="capture_shortcut_webclip">Webclip</string>
 </resources>

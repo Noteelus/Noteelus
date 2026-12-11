@@ -1,0 +1,297 @@
+package com.melanoxy.noteelus.data.capture
+
+import com.sun.jna.Callback
+import com.sun.jna.Library
+import com.sun.jna.Native
+import com.sun.jna.Pointer
+import com.sun.jna.Structure
+import com.sun.jna.platform.win32.Kernel32
+import com.sun.jna.platform.win32.User32
+import com.sun.jna.platform.win32.WinDef
+import com.sun.jna.platform.win32.WinUser
+import com.sun.jna.ptr.IntByReference
+import com.sun.jna.ptr.PointerByReference
+import java.awt.GraphicsEnvironment
+import java.awt.event.KeyEvent
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import javax.swing.SwingUtilities
+
+data class HotkeyBinding(
+    val id: Int,
+    val keyCode: Int,
+    val modifiersMask: Int,
+    val onTrigger: () -> Unit,
+)
+
+class DesktopGlobalHotkeyRegistry {
+    private val lock = Any()
+    private val bindings = ConcurrentHashMap<Int, HotkeyBinding>()
+    private var stopPlatform: (() -> Unit)? = null
+
+    fun setBindings(newBindings: List<HotkeyBinding>) {
+        synchronized(lock) {
+            stopPlatform?.invoke()
+            stopPlatform = null
+            bindings.clear()
+            newBindings.forEach { bindings[it.id] = it }
+            if (bindings.isEmpty()) return
+            if (GraphicsEnvironment.isHeadless() || System.getProperty("noteelus.keystore") == "memory") return
+            val os = System.getProperty("os.name").orEmpty().lowercase()
+            stopPlatform = when {
+                "mac" in os -> startMac(newBindings)
+                "win" in os -> startWindows(newBindings)
+                else -> null
+            }
+        }
+    }
+
+    fun stopAll() {
+        synchronized(lock) {
+            runCatching { stopPlatform?.invoke() }
+            stopPlatform = null
+            bindings.clear()
+        }
+    }
+
+    private fun startMac(list: List<HotkeyBinding>): (() -> Unit)? = runCatching {
+        val carbon = CarbonLib.INSTANCE
+        val spec = EventTypeSpec().apply {
+            eventClass = K_EVENT_CLASS_KEYBOARD
+            eventKind = K_EVENT_HOTKEY_PRESSED
+        }
+        val handlerProc = EventHandlerProc { _, event, _ ->
+            runCatching {
+                if (event != null) {
+                    val hotKeyId = EventHotKeyID()
+                    val err = carbon.GetEventParameter(
+                        event,
+                        K_EVENT_PARAM_DIRECT_OBJECT,
+                        TYPE_EVENT_HOTKEY_ID,
+                        null,
+                        hotKeyId.size().toLong(),
+                        null,
+                        hotKeyId.pointer,
+                    )
+                    hotKeyId.read()
+                    if (err == 0 && hotKeyId.signature == SIGNATURE_NTLC) {
+                        bindings[hotKeyId.id]?.let { b ->
+                            SwingUtilities.invokeLater { b.onTrigger() }
+                        }
+                    }
+                }
+            }
+            0
+        }
+        val handlerRef = PointerByReference()
+        val target = carbon.GetApplicationEventTarget() ?: return null
+        if (carbon.InstallEventHandler(target, handlerProc, 1, spec, null, handlerRef) != 0) return null
+
+        val registeredRefs = mutableListOf<Pointer>()
+        for (binding in list) {
+            val macVk = jvmKeyCodeToMacVk(binding.keyCode) ?: continue
+            val mods = toMacModifiers(binding.modifiersMask)
+            val idStruct = EventHotKeyID().apply {
+                signature = SIGNATURE_NTLC
+                id = binding.id
+            }
+            val hkRef = PointerByReference()
+            val err = carbon.RegisterEventHotKey(macVk, mods, idStruct, target, 0, hkRef)
+            if (err == 0) {
+                hkRef.value?.let { registeredRefs += it }
+            }
+        }
+
+        val keepHandler = handlerProc
+        val keepSpec = spec
+        return@runCatching {
+            registeredRefs.forEach { runCatching { carbon.UnregisterEventHotKey(it) } }
+            handlerRef.value?.let { runCatching { carbon.RemoveEventHandler(it) } }
+            keepHandler.hashCode()
+            keepSpec.hashCode()
+            Unit
+        }
+    }.getOrNull()
+
+    private fun startWindows(list: List<HotkeyBinding>): (() -> Unit)? {
+        val active = AtomicBoolean(true)
+        val winThreadId = AtomicInteger(0)
+        val thread = Thread({
+            runCatching {
+                val user32 = User32.INSTANCE
+                winThreadId.set(Kernel32.INSTANCE.GetCurrentThreadId())
+                val registeredIds = mutableListOf<Int>()
+                for (binding in list) {
+                    val mods = toWinModifiers(binding.modifiersMask) or MOD_NOREPEAT
+                    if (user32.RegisterHotKey(null, binding.id, mods, binding.keyCode)) {
+                        registeredIds += binding.id
+                    }
+                }
+                if (registeredIds.isEmpty()) return@Thread
+                try {
+                    val msg = WinUser.MSG()
+                    while (active.get() && user32.GetMessage(msg, null, 0, 0) > 0) {
+                        if (msg.message == WinUser.WM_HOTKEY) {
+                            val id = msg.wParam?.toInt() ?: -1
+                            bindings[id]?.let { b ->
+                                SwingUtilities.invokeLater { b.onTrigger() }
+                            }
+                        }
+                    }
+                } finally {
+                    registeredIds.forEach { user32.UnregisterHotKey(null, it) }
+                }
+            }
+        }, "Noteelus-CaptureHotkeys").apply {
+            isDaemon = true
+            start()
+        }
+        return {
+            active.set(false)
+            val tid = winThreadId.get()
+            if (tid != 0) {
+                User32.INSTANCE.PostThreadMessage(tid, WinUser.WM_QUIT, WinDef.WPARAM(0), WinDef.LPARAM(0))
+            }
+            thread.interrupt()
+        }
+    }
+
+    private fun toMacModifiers(mask: Int): Int {
+        var m = 0
+        if ((mask and CaptureShortcutAction.MOD_PRIMARY) != 0) m = m or MAC_CMD_KEY
+        if ((mask and CaptureShortcutAction.MOD_SHIFT) != 0) m = m or MAC_SHIFT_KEY
+        if ((mask and CaptureShortcutAction.MOD_ALT) != 0) m = m or MAC_OPTION_KEY
+        return m
+    }
+
+    private fun toWinModifiers(mask: Int): Int {
+        var m = 0
+        if ((mask and CaptureShortcutAction.MOD_PRIMARY) != 0) m = m or MOD_CONTROL
+        if ((mask and CaptureShortcutAction.MOD_SHIFT) != 0) m = m or MOD_SHIFT
+        if ((mask and CaptureShortcutAction.MOD_ALT) != 0) m = m or MOD_ALT
+        return m
+    }
+
+    @Structure.FieldOrder("signature", "id")
+    open class EventHotKeyID : Structure(), Structure.ByValue {
+        @JvmField var signature: Int = 0
+        @JvmField var id: Int = 0
+    }
+
+    @Structure.FieldOrder("eventClass", "eventKind")
+    open class EventTypeSpec : Structure() {
+        @JvmField var eventClass: Int = 0
+        @JvmField var eventKind: Int = 0
+    }
+
+    fun interface EventHandlerProc : Callback {
+        fun invoke(nextHandler: Pointer?, event: Pointer?, userData: Pointer?): Int
+    }
+
+    private interface CarbonLib : Library {
+        fun GetApplicationEventTarget(): Pointer?
+        fun InstallEventHandler(
+            target: Pointer,
+            handler: EventHandlerProc,
+            numTypes: Int,
+            list: EventTypeSpec,
+            userData: Pointer?,
+            outRef: PointerByReference,
+        ): Int
+
+        fun RemoveEventHandler(handlerRef: Pointer): Int
+        fun RegisterEventHotKey(
+            hotKeyCode: Int,
+            hotKeyModifiers: Int,
+            hotKeyID: EventHotKeyID,
+            target: Pointer,
+            options: Int,
+            outRef: PointerByReference,
+        ): Int
+
+        fun UnregisterEventHotKey(hotKeyRef: Pointer): Int
+
+        fun GetEventParameter(
+            inEvent: Pointer,
+            inName: Int,
+            inDesiredType: Int,
+            outActualType: IntByReference?,
+            inBufferSize: Long,
+            outActualSize: Pointer?,
+            outData: Pointer,
+        ): Int
+
+        companion object {
+            val INSTANCE: CarbonLib by lazy {
+                Native.load("/System/Library/Frameworks/Carbon.framework/Carbon", CarbonLib::class.java)
+            }
+        }
+    }
+
+    companion object {
+        private const val SIGNATURE_NTLC = 0x4E544C43 // 'NTLC'
+        private const val K_EVENT_CLASS_KEYBOARD = 0x6B657962 // 'keyb'
+        private const val K_EVENT_HOTKEY_PRESSED = 6
+        private const val K_EVENT_PARAM_DIRECT_OBJECT = 0x2D2D2D2D // '----'
+        private const val TYPE_EVENT_HOTKEY_ID = 0x686B6964 // 'hkid'
+
+        private const val MAC_CMD_KEY = 1 shl 8
+        private const val MAC_SHIFT_KEY = 1 shl 9
+        private const val MAC_OPTION_KEY = 1 shl 11
+
+        private const val MOD_ALT = 0x0001
+        private const val MOD_CONTROL = 0x0002
+        private const val MOD_SHIFT = 0x0004
+        private const val MOD_NOREPEAT = 0x4000
+
+        fun formatShortcutLabel(keyCode: Int, modifiersMask: Int, isMac: Boolean): String {
+            val parts = mutableListOf<String>()
+            if ((modifiersMask and CaptureShortcutAction.MOD_PRIMARY) != 0) parts += if (isMac) "Cmd" else "Ctrl"
+            if ((modifiersMask and CaptureShortcutAction.MOD_SHIFT) != 0) parts += "Shift"
+            if ((modifiersMask and CaptureShortcutAction.MOD_ALT) != 0) parts += if (isMac) "Option" else "Alt"
+            parts += KeyEvent.getKeyText(keyCode).uppercase()
+            return parts.joinToString("+")
+        }
+
+        private fun jvmKeyCodeToMacVk(code: Int): Int? = when (code) {
+            KeyEvent.VK_A -> 0x00
+            KeyEvent.VK_B -> 0x0B
+            KeyEvent.VK_C -> 0x08
+            KeyEvent.VK_D -> 0x02
+            KeyEvent.VK_E -> 0x0E
+            KeyEvent.VK_F -> 0x03
+            KeyEvent.VK_G -> 0x05
+            KeyEvent.VK_H -> 0x04
+            KeyEvent.VK_I -> 0x22
+            KeyEvent.VK_J -> 0x26
+            KeyEvent.VK_K -> 0x28
+            KeyEvent.VK_L -> 0x25
+            KeyEvent.VK_M -> 0x2E
+            KeyEvent.VK_N -> 0x2D
+            KeyEvent.VK_O -> 0x1F
+            KeyEvent.VK_P -> 0x23
+            KeyEvent.VK_Q -> 0x0C
+            KeyEvent.VK_R -> 0x0F
+            KeyEvent.VK_S -> 0x01
+            KeyEvent.VK_T -> 0x11
+            KeyEvent.VK_U -> 0x20
+            KeyEvent.VK_V -> 0x09
+            KeyEvent.VK_W -> 0x0D
+            KeyEvent.VK_X -> 0x07
+            KeyEvent.VK_Y -> 0x10
+            KeyEvent.VK_Z -> 0x06
+            KeyEvent.VK_0 -> 0x1D
+            KeyEvent.VK_1 -> 0x12
+            KeyEvent.VK_2 -> 0x13
+            KeyEvent.VK_3 -> 0x14
+            KeyEvent.VK_4 -> 0x15
+            KeyEvent.VK_5 -> 0x17
+            KeyEvent.VK_6 -> 0x16
+            KeyEvent.VK_7 -> 0x1A
+            KeyEvent.VK_8 -> 0x1C
+            KeyEvent.VK_9 -> 0x19
+            else -> null
+        }
+    }
+}

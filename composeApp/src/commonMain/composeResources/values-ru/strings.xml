@@ -1806,4 +1806,57 @@
     <string name="external_import_unsupported">Неподдерживаемый формат</string>
     <string name="settings_ask_import_destination">Спрашивать, куда импортировать открытые файлы</string>
     <string name="settings_ask_import_destination_description">По умолчанию выключено: файлы, открытые в Noteelus, сразу попадают в активную папку.</string>
+
+    <!-- Блок Webclip -->
+    <string name="webclip_open_url">Открыть ссылку</string>
+    <string name="webclip_refresh">Обновить</string>
+    <string name="webclip_refreshing">Обновление…</string>
+    <string name="webclip_updated_at">Обновлено %1$s</string>
+    <string name="webclip_mode_easel">Веб-карточка</string>
+    <string name="webclip_mode_bookmark">Закладка</string>
+    <string name="webclip_mode_article">Статья</string>
+
+    <!-- Значок в трее, захват и буфер обмена -->
+    <string name="settings_section_capture">Трей, Захват и Буфер обмена</string>
+    <string name="capture_settings_tray_enabled">Показывать значок в системной панели</string>
+    <string name="capture_settings_tray_enabled_desc">Быстрый доступ к инструментам захвата и истории буфера обмена.</string>
+    <string name="capture_settings_close_to_tray">Оставлять в трее при закрытии окна</string>
+    <string name="capture_settings_close_to_tray_desc">Закрытие окна скрывает Noteelus в трей; используйте Выход или Cmd/Ctrl+Q для полного завершения.</string>
+    <string name="capture_settings_destination">Место сохранения по умолчанию</string>
+    <string name="capture_settings_dest_inbox">Captures (заметка Inbox)</string>
+    <string name="capture_settings_dest_active">Текущая открытая заметка</string>
+    <string name="capture_settings_dest_new">Новая заметка</string>
+    <string name="capture_settings_dest_specific">Выбранная заметка</string>
+    <string name="capture_settings_silent_save">Тихое прямое сохранение</string>
+    <string name="capture_settings_silent_save_desc">Пропускать карточку предпросмотра и сохранять сразу в место по умолчанию.</string>
+    <string name="capture_settings_video_format">Формат видео по умолчанию</string>
+    <string name="capture_settings_video_audio">Аудио при записи по умолчанию</string>
+    <string name="capture_settings_audio_none">Без звука</string>
+    <string name="capture_settings_audio_mic">Микрофон</string>
+    <string name="capture_settings_audio_system">Системный звук</string>
+    <string name="capture_settings_audio_both">Микрофон + Система</string>
+    <string name="capture_settings_clipboard_enabled">Включить историю буфера Maccy</string>
+    <string name="capture_settings_clipboard_enabled_desc">Хранится локально на устройстве (не синхронизируется с Drive; пароли всегда игнорируются).</string>
+    <string name="capture_settings_clipboard_max">Лимит истории</string>
+    <string name="capture_settings_clipboard_hide_locked">Скрывать историю при блокировке Noteelus</string>
+    <string name="capture_settings_clipboard_excluded_apps">Исключённые приложения (через запятую)</string>
+    <string name="capture_settings_clipboard_clear">Очистить историю</string>
+    <string name="capture_settings_clipboard_open">Открыть палитру</string>
+    <string name="capture_settings_linked_note">Связать историю буфера с заметкой</string>
+    <string name="capture_settings_linked_note_desc">Добавляет скопированные элементы с временем в отдельную заметку (только журнал, без паролей).</string>
+    <string name="capture_settings_linked_note_target">Связанная заметка</string>
+    <string name="capture_settings_linked_note_none">Выбрать заметку…</string>
+    <string name="capture_settings_linked_note_order">Позиция вставки</string>
+    <string name="capture_settings_linked_note_top">Новые сверху</string>
+    <string name="capture_settings_linked_note_bottom">Новые снизу</string>
+    <string name="capture_settings_linked_note_source">Указывать исходное приложение</string>
+    <string name="capture_settings_linked_note_images">Включать скопированные изображения в заметку</string>
+    <string name="capture_settings_shortcuts_title">Глобальные горячие клавиши</string>
+    <string name="capture_settings_shortcuts_reset">Сбросить</string>
+    <string name="capture_shortcut_clipboard">История буфера обмена</string>
+    <string name="capture_shortcut_text">Быстрая текстовая заметка</string>
+    <string name="capture_shortcut_screenshot">Снимок экрана (область / окно)</string>
+    <string name="capture_shortcut_scroll">Снимок с прокруткой (вручную)</string>
+    <string name="capture_shortcut_video">Запись видео</string>
+    <string name="capture_shortcut_webclip">Webclip</string>
 </resources>

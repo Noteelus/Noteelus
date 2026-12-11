@@ -209,8 +209,14 @@ private fun restoreAlwaysOnTopAndBringToFront(
  * Keeps minimize/deminimize and Mac Dock reopen clicks working properly when always-on-top is on.
  */
 @Composable
-fun ReopenFromTheMacDock(window: Frame, windowState: WindowState, isAlwaysOnTop: Boolean) {
+fun ReopenFromTheMacDock(
+    window: Frame,
+    windowState: WindowState,
+    isAlwaysOnTop: Boolean,
+    onReopen: () -> Unit = {},
+) {
     val currentAlwaysOnTop by rememberUpdatedState(isAlwaysOnTop)
+    val latestOnReopen by rememberUpdatedState(onReopen)
     DisposableEffect(window, windowState) {
         val windowListener = object : WindowAdapter() {
             override fun windowIconified(e: WindowEvent?) {
@@ -224,7 +230,10 @@ fun ReopenFromTheMacDock(window: Frame, windowState: WindowState, isAlwaysOnTop:
         window.addWindowListener(windowListener)
 
         val reopenListener = AppReopenedListener {
-            val action = Runnable { reopenWindowFromDock(window, windowState, currentAlwaysOnTop) }
+            val action = Runnable {
+                latestOnReopen()
+                reopenWindowFromDock(window, windowState, currentAlwaysOnTop)
+            }
             if (SwingUtilities.isEventDispatchThread()) action.run() else SwingUtilities.invokeLater(action)
         }
         val desktop = if (Desktop.isDesktopSupported()) Desktop.getDesktop() else null

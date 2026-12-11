@@ -326,6 +326,7 @@ private fun List<CompositionItem>.everyItem(): List<CompositionItem> = flatMap {
     listOf(item) + when (item) {
         is CompositionItem.Details -> item.items.everyItem()
         is CompositionItem.Frame -> item.items.everyItem()
+        is CompositionItem.WebClip -> item.items.everyItem()
         else -> emptyList()
     }
 }

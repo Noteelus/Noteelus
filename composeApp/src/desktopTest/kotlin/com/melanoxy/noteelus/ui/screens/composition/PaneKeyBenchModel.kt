@@ -696,7 +696,7 @@ private fun collectTargets(
                     }
                 }
                 is NoteeBlock.Container -> {
-                    if (block.name.substringBefore('-') in NOTEE_CONTAINER_DIRECTIVES) {
+                    if (block.name.substringBefore('-') == "details") {
                         val opener = noteePaneBlockOf(note, block.start, block.start)
                         addPaneTextTarget(BenchKind.DetailsLabel, opener, NoteePaneText.DetailsLabel)
                     }

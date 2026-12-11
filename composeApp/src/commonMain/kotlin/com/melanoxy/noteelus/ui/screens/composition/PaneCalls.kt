@@ -114,6 +114,7 @@ internal class PaneItemsKept {
                 keys += item.key
                 if (item is CompositionItem.Details) collect(item.items)
                 if (item is CompositionItem.Frame) collect(item.items)
+                if (item is CompositionItem.WebClip) collect(item.items)
             }
         }
         collect(items)
@@ -122,6 +123,7 @@ internal class PaneItemsKept {
             val built = when (item) {
                 is CompositionItem.Details -> keptInside(item.items, ::kept)?.let { item.copy(items = it) } ?: item
                 is CompositionItem.Frame -> keptInside(item.items, ::kept)?.let { item.copy(items = it) } ?: item
+                is CompositionItem.WebClip -> keptInside(item.items, ::kept)?.let { item.copy(items = it) } ?: item
                 else -> item
             }
             val old = shown[item.key]

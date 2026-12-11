@@ -119,6 +119,7 @@ class RenderedPaneTest {
             is CompositionItem.Details -> "details ${if (item.isOpen) "open" else "closed"}" + (item.title?.takeIf { it.isNotBlank() }?.let { " '${it.text}'" } ?: "") +
                 " ${item.items.shown()}"
             is CompositionItem.Frame -> "frame ${item.name}" + (item.hint?.let { " ${it.key}${item.hintArgs}" } ?: "") + " ${item.items.shown()}"
+            is CompositionItem.WebClip -> "webclip ${item.uiState.meta.mode.wireValue} '${item.uiState.meta.title}' ${item.items.shown()}"
             // Its name and caption, then its header with the alignment of each column, then its rows
             is CompositionItem.Table -> with(item.uiState) {
                 "table" + (caption?.let { " ${name ?: "?"} '${it.text}'" } ?: "") + warnings.joinToString("") { " ⚠${it.text.key}${it.args}" } + " " +
