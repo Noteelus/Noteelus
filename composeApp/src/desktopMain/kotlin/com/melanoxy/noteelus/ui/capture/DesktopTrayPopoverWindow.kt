@@ -3,6 +3,9 @@ package com.melanoxy.noteelus.ui.capture
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -41,6 +43,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -57,14 +60,7 @@ import com.melanoxy.noteelus.data.capture.clipboard.ClipboardHistoryStore
 import com.melanoxy.noteelus.data.keychain.KeychainPlatformActions
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.ClipboardPaste
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Crop
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileSymlink
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Settings
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.VideoFrame
-import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
@@ -98,20 +94,29 @@ internal fun DesktopTrayPopoverWindow(
 ) {
     if (!visible) return
 
-    val popoverW = 392.dp
-    val popoverH = 472.dp
-    val computedPos = remember(anchorRect, visible) {
-        computePopoverPosition(anchorRect, widthPx = 392, heightPx = 472)
-    }
-    val windowState = rememberWindowState(
-        position = computedPos,
-        size = DpSize(popoverW, popoverH),
-    )
     var activeTab by remember(visible, initialTab) { mutableIntStateOf(initialTab) }
     var clipQuery by remember(visible) { mutableStateOf("") }
     var clipSelectedIdx by remember(visible) { mutableIntStateOf(0) }
     val allEntries by clipboardStore.entriesFlow.collectAsState()
     val filteredEntries = remember(allEntries, clipQuery) { clipboardStore.search(clipQuery, allEntries) }
+
+    val popoverW = 304.dp
+    val popoverH = when {
+        activeTab == 0 && isRecording -> 424.dp
+        activeTab == 0 -> 382.dp
+        isRecording -> 458.dp
+        else -> 416.dp
+    }
+    val computedPos = remember(anchorRect, visible) {
+        computePopoverPosition(anchorRect, widthPx = 304, heightPx = popoverH.value.toInt())
+    }
+    val windowState = rememberWindowState(
+        position = computedPos,
+        size = DpSize(popoverW, popoverH),
+    )
+    LaunchedEffect(popoverH) {
+        windowState.size = DpSize(popoverW, popoverH)
+    }
 
     Window(
         onCloseRequest = onDismiss,
@@ -137,161 +142,178 @@ internal fun DesktopTrayPopoverWindow(
             darkBackground = appearance.darkBackground,
             accent = appearance.accentColor,
         ) {
-            val shape = RoundedCornerShape(14.dp)
+            val shape = RoundedCornerShape(12.dp)
+            val shortcutsByAction = remember(settingsSnapshot.shortcuts) {
+                settingsSnapshot.shortcuts.associateBy { it.action }
+            }
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(8.dp)
-                    .shadow(14.dp, shape)
+                    .shadow(12.dp, shape)
                     .clip(shape)
-                    .background(Notee.colors.cardBg)
-                    .border(1.dp, Notee.colors.borderSoft, shape)
+                    .background(Notee.colors.menuBg)
+                    .border(0.5.dp, Notee.colors.menuBorder, shape)
                     .onPreviewKeyEvent { ev ->
                         if (ev.type == KeyEventType.KeyDown && ev.key == Key.Escape) {
                             onDismiss()
                             true
                         } else false
                     }
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                    .padding(8.dp),
             ) {
-                // Header: Brand + Tabs
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = "Noteelus",
-                        style = NoteeStyle().copy(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Notee.colors.text),
-                    )
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Notee.colors.insetBg)
-                            .padding(2.dp),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        PopoverTabPill("Captures", selected = activeTab == 0) { activeTab = 0 }
-                        PopoverTabPill("Presse-papiers", selected = activeTab == 1) { activeTab = 1 }
-                    }
+                // Top segmented tabs (no redundant app title header)
+                val segTrackBg = if (Notee.colors.isDark) {
+                    Notee.colors.windowBg.copy(alpha = 0.7f)
+                } else {
+                    Notee.colors.windowBg
                 }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(segTrackBg)
+                        .padding(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    PopoverSegmentTab(
+                        label = "Captures",
+                        selected = activeTab == 0,
+                        modifier = Modifier.weight(1f),
+                        onClick = { activeTab = 0 },
+                    )
+                    PopoverSegmentTab(
+                        label = "Presse-papiers",
+                        selected = activeTab == 1,
+                        modifier = Modifier.weight(1f),
+                        onClick = { activeTab = 1 },
+                    )
+                }
+
+                Spacer(Modifier.height(6.dp))
 
                 if (isRecording) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(7.dp))
                             .background(Color(0xFFEB3B34).copy(alpha = 0.14f))
-                            .border(1.dp, Color(0xFFEB3B34).copy(alpha = 0.45f), RoundedCornerShape(8.dp))
-                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFEB3B34)))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFEB3B34)))
                             Text(
                                 text = "Enregistrement %02d:%02d".format(recordingSeconds / 60, recordingSeconds % 60),
-                                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
+                                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
                             )
                         }
-                        SmallActionChip(label = "Arrêter", isActive = true) {
-                            onDismiss()
-                            onStopRecording()
-                        }
+                        TrayFooterTextButton(
+                            label = "Arrêter",
+                            textColor = Color(0xFFEB3B34),
+                            hoverTextColor = Color(0xFFEB3B34),
+                            fontWeight = FontWeight.SemiBold,
+                            onClick = {
+                                onDismiss()
+                                onStopRecording()
+                            },
+                        )
                     }
+                    Spacer(Modifier.height(4.dp))
                 }
 
                 if (activeTab == 0) {
-                    // Quick destination selector
-                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(
-                            text = "Destination",
-                            style = EditorStyle().copy(fontSize = 11.sp, color = Notee.colors.textFaded),
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            DestinationChip("Inbox", settingsSnapshot.defaultDestinationKind == CaptureDestinationKind.INBOX) {
-                                onSelectDestination(CaptureDestinationKind.INBOX)
+                    TraySectionHeader("ÉCRAN")
+                    TrayMenuRow(
+                        label = "Capture d’écran",
+                        shortcut = shortcutsByAction[CaptureShortcutAction.SCREENSHOT_AREA]?.displayLabel,
+                        icon = CapturePopoverIcons.ScreenshotArea,
+                    ) {
+                        onDismiss()
+                        onTriggerAction(CaptureShortcutAction.SCREENSHOT_AREA)
+                    }
+                    TrayMenuRow(
+                        label = "Capture défilante",
+                        shortcut = shortcutsByAction[CaptureShortcutAction.SCROLL_SCREENSHOT]?.displayLabel,
+                        icon = CapturePopoverIcons.ScrollCapture,
+                    ) {
+                        onDismiss()
+                        onTriggerAction(CaptureShortcutAction.SCROLL_SCREENSHOT)
+                    }
+                    TrayMenuRow(
+                        label = "Enregistrer la vidéo",
+                        shortcut = shortcutsByAction[CaptureShortcutAction.VIDEO_CAPTURE]?.displayLabel,
+                        iconContent = { tint ->
+                            Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = CapturePopoverIcons.VideoRecordRing,
+                                    contentDescription = null,
+                                    tint = tint,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Box(Modifier.size(5.dp).clip(CircleShape).background(Notee.colors.accent))
                             }
-                            DestinationChip("Note active", settingsSnapshot.defaultDestinationKind == CaptureDestinationKind.ACTIVE_NOTE) {
-                                onSelectDestination(CaptureDestinationKind.ACTIVE_NOTE)
-                            }
-                            DestinationChip("Nouvelle", settingsSnapshot.defaultDestinationKind == CaptureDestinationKind.NEW_NOTE) {
-                                onSelectDestination(CaptureDestinationKind.NEW_NOTE)
-                            }
-                        }
+                        },
+                    ) {
+                        onDismiss()
+                        onTriggerAction(CaptureShortcutAction.VIDEO_CAPTURE)
                     }
 
-                    // Capture mode tiles (2x3 grid)
-                    val shortcutsByAction = settingsSnapshot.shortcuts.associateBy { it.action }
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 4.dp),
+                        thickness = 0.5.dp,
+                        color = Notee.colors.menuBorder,
+                    )
+
+                    TraySectionHeader("CONTENU")
+                    TrayMenuRow(
+                        label = "Note rapide",
+                        shortcut = shortcutsByAction[CaptureShortcutAction.TEXT_CAPTURE]?.displayLabel,
+                        icon = CapturePopoverIcons.QuickNote,
                     ) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            CaptureActionTile(
-                                title = "Texte rapide",
-                                subtitle = shortcutsByAction[CaptureShortcutAction.TEXT_CAPTURE]?.displayLabel.orEmpty(),
-                                icon = ActionbarIconPack.Pencil,
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                onDismiss()
-                                onTriggerAction(CaptureShortcutAction.TEXT_CAPTURE)
-                            }
-                            CaptureActionTile(
-                                title = "OCR écran",
-                                subtitle = "Extraire le texte",
-                                icon = ActionbarIconPack.FileDescription,
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                onDismiss()
-                                onTriggerOcr()
-                            }
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            CaptureActionTile(
-                                title = "Screenshot",
-                                subtitle = shortcutsByAction[CaptureShortcutAction.SCREENSHOT_AREA]?.displayLabel.orEmpty(),
-                                icon = ActionbarIconPack.Crop,
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                onDismiss()
-                                onTriggerAction(CaptureShortcutAction.SCREENSHOT_AREA)
-                            }
-                            CaptureActionTile(
-                                title = "Scroll manuel",
-                                subtitle = shortcutsByAction[CaptureShortcutAction.SCROLL_SCREENSHOT]?.displayLabel.orEmpty(),
-                                icon = ActionbarIconPack.ClipboardPaste,
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                onDismiss()
-                                onTriggerAction(CaptureShortcutAction.SCROLL_SCREENSHOT)
-                            }
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            CaptureActionTile(
-                                title = "Vidéo + Audio",
-                                subtitle = shortcutsByAction[CaptureShortcutAction.VIDEO_CAPTURE]?.displayLabel.orEmpty(),
-                                icon = ActionbarIconPack.VideoFrame,
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                onDismiss()
-                                onTriggerAction(CaptureShortcutAction.VIDEO_CAPTURE)
-                            }
-                            CaptureActionTile(
-                                title = "Webclip / Easel",
-                                subtitle = shortcutsByAction[CaptureShortcutAction.WEBCLIP]?.displayLabel.orEmpty(),
-                                icon = ActionbarIconPack.FileSymlink,
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                onDismiss()
-                                onTriggerAction(CaptureShortcutAction.WEBCLIP)
-                            }
-                        }
+                        onDismiss()
+                        onTriggerAction(CaptureShortcutAction.TEXT_CAPTURE)
                     }
+                    TrayMenuRow(
+                        label = "Extraire le texte (OCR)",
+                        shortcut = null,
+                        icon = CapturePopoverIcons.OcrScan,
+                    ) {
+                        onDismiss()
+                        onTriggerOcr()
+                    }
+                    TrayMenuRow(
+                        label = "Webclip · Arc Easel",
+                        shortcut = shortcutsByAction[CaptureShortcutAction.WEBCLIP]?.displayLabel,
+                        icon = CapturePopoverIcons.WebClipCard,
+                    ) {
+                        onDismiss()
+                        onTriggerAction(CaptureShortcutAction.WEBCLIP)
+                    }
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 4.dp),
+                        thickness = 0.5.dp,
+                        color = Notee.colors.menuBorder,
+                    )
+
+                    DestinationSelectorRow(
+                        label = destinationLabel(settingsSnapshot),
+                        onClick = {
+                            val next = when (settingsSnapshot.defaultDestinationKind) {
+                                CaptureDestinationKind.INBOX -> CaptureDestinationKind.ACTIVE_NOTE
+                                CaptureDestinationKind.ACTIVE_NOTE -> CaptureDestinationKind.NEW_NOTE
+                                CaptureDestinationKind.SPECIFIC_NOTE -> CaptureDestinationKind.INBOX
+                                CaptureDestinationKind.NEW_NOTE -> CaptureDestinationKind.INBOX
+                            }
+                            onSelectDestination(next)
+                        },
+                    )
+                    Spacer(Modifier.weight(1f))
                 } else {
                     if (isLockedHidden) {
                         Box(
@@ -300,7 +322,7 @@ internal fun DesktopTrayPopoverWindow(
                         ) {
                             Text(
                                 text = "Historique masqué (app verrouillée)",
-                                style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textFaded),
+                                style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textMuted),
                             )
                         }
                     } else {
@@ -325,49 +347,54 @@ internal fun DesktopTrayPopoverWindow(
                             onDeleteEntry = { clipboardStore.delete(it.id) },
                             onTogglePaused = onToggleClipboardPaused,
                             onClearUnpinned = clipboardStore::clearUnpinned,
-                            autoFocusSearch = false,
+                            autoFocusSearch = true,
+                            compact = true,
+                            shortcutHint = shortcutsByAction[CaptureShortcutAction.CLIPBOARD_HISTORY]?.displayLabel,
                             modifier = Modifier.fillMaxWidth().weight(1f),
                         )
                     }
                 }
 
-                HorizontalDivider(color = Notee.colors.borderSoft)
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 4.dp),
+                    thickness = 0.5.dp,
+                    color = Notee.colors.menuBorder,
+                )
 
-                // Footer
+                // Flat native footer
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    SmallActionChip(label = "Ouvrir Noteelus", isActive = false) {
-                        onDismiss()
-                        onOpenMainWindow()
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(Notee.colors.insetBg)
-                                .border(1.dp, Notee.colors.borderSoft, RoundedCornerShape(6.dp))
-                                .clickable {
-                                    onDismiss()
-                                    onOpenSettings()
-                                }
-                                .pointerHoverIcon(PointerIcon.Hand),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = ActionbarIconPack.Settings,
-                                contentDescription = null,
-                                tint = Notee.colors.text,
-                                modifier = Modifier.size(14.dp),
-                            )
-                        }
-                        SmallActionChip(label = "Quitter", isActive = false) {
+                    TrayFooterTextButton(
+                        label = "Ouvrir Noteelus",
+                        textColor = Notee.colors.text,
+                        hoverTextColor = Notee.colors.text,
+                        fontWeight = FontWeight.Medium,
+                        onClick = {
                             onDismiss()
-                            onQuitApp()
+                            onOpenMainWindow()
+                        },
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        TraySettingsIconButton {
+                            onDismiss()
+                            onOpenSettings()
                         }
+                        TrayFooterTextButton(
+                            label = "Quitter",
+                            textColor = Notee.colors.textMuted,
+                            hoverTextColor = Notee.colors.text,
+                            fontWeight = FontWeight.Normal,
+                            onClick = {
+                                onDismiss()
+                                onQuitApp()
+                            },
+                        )
                     }
                 }
             }
@@ -375,74 +402,228 @@ internal fun DesktopTrayPopoverWindow(
     }
 }
 
+private fun destinationLabel(snapshot: DesktopCaptureSettingsSnapshot): String =
+    when (snapshot.defaultDestinationKind) {
+        CaptureDestinationKind.INBOX -> "Captures (Inbox)"
+        CaptureDestinationKind.ACTIVE_NOTE -> "Note active"
+        CaptureDestinationKind.NEW_NOTE -> "Nouvelle note"
+        CaptureDestinationKind.SPECIFIC_NOTE -> {
+            snapshot.availableNotes.firstOrNull { it.noteId == snapshot.defaultDestinationNoteId }?.title
+                ?: "Note choisie"
+        }
+    }
+
 @Composable
-private fun PopoverTabPill(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun PopoverSegmentTab(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val bg = when {
+        selected -> Notee.colors.selectedBg
+        hovered -> Notee.colors.menuLit
+        else -> Color.Transparent
+    }
     Box(
-        modifier = Modifier
+        modifier = modifier
             .clip(RoundedCornerShape(6.dp))
-            .background(if (selected) Notee.colors.cardBg else Color.Transparent)
+            .background(bg)
+            .hoverable(interaction)
             .clickable(onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            style = EditorStyle().copy(
-                fontSize = 11.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (selected) Notee.colors.text else Notee.colors.textFaded,
+            textAlign = TextAlign.Center,
+            style = NoteeStyle().copy(
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = if (selected) Notee.colors.text else Notee.colors.textMuted,
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun TraySectionHeader(title: String) {
+    Text(
+        text = title,
+        style = NoteeStyle().copy(
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.6.sp,
+            color = Notee.colors.textHint,
+        ),
+        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+    )
+}
+
+@Composable
+private fun TrayMenuRow(
+    label: String,
+    shortcut: String?,
+    icon: ImageVector? = null,
+    iconContent: (@Composable (Color) -> Unit)? = null,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val tint = if (hovered) Notee.colors.text else Notee.colors.icon
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(32.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(if (hovered) Notee.colors.menuLit else Color.Transparent)
+            .hoverable(interaction)
+            .clickable(onClick = onClick)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
+    ) {
+        when {
+            iconContent != null -> iconContent(tint)
+            icon != null -> Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+        Text(
+            text = label,
+            style = NoteeStyle().copy(
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = Notee.colors.text,
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (!shortcut.isNullOrBlank()) {
+            Text(
+                text = shortcut,
+                style = NoteeStyle().copy(
+                    fontSize = 11.5.sp,
+                    color = Notee.colors.textHint,
+                ),
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DestinationSelectorRow(
+    label: String,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val pillBg = when {
+        hovered -> Notee.colors.menuLit
+        Notee.colors.isDark -> Notee.colors.windowBg.copy(alpha = 0.65f)
+        else -> Notee.colors.windowBg
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "Enregistrer dans",
+            style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textMuted),
+        )
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(6.dp))
+                .background(pillBg)
+                .hoverable(interaction)
+                .clickable(onClick = onClick)
+                .pointerHoverIcon(PointerIcon.Hand)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = label,
+                style = NoteeStyle().copy(
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Notee.colors.text,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "▾",
+                style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textHint),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TrayFooterTextButton(
+    label: String,
+    textColor: Color,
+    hoverTextColor: Color,
+    fontWeight: FontWeight,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(if (hovered) Notee.colors.menuLit else Color.Transparent)
+            .hoverable(interaction)
+            .clickable(onClick = onClick)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = NoteeStyle().copy(
+                fontSize = 12.sp,
+                fontWeight = fontWeight,
+                color = if (hovered) hoverTextColor else textColor,
             ),
         )
     }
 }
 
 @Composable
-private fun DestinationChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    SmallActionChip(label = label, isActive = selected, onClick = onClick)
-}
-
-@Composable
-private fun CaptureActionTile(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    val shape = RoundedCornerShape(10.dp)
-    Column(
-        modifier = modifier
-            .height(74.dp)
-            .clip(shape)
-            .background(Notee.colors.insetBgSoft)
-            .border(1.dp, Notee.colors.borderSoft, shape)
+private fun TraySettingsIconButton(onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    Box(
+        modifier = Modifier
+            .size(26.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(if (hovered) Notee.colors.menuLit else Color.Transparent)
+            .hoverable(interaction)
             .clickable(onClick = onClick)
-            .pointerHoverIcon(PointerIcon.Hand)
-            .padding(10.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
+            .pointerHoverIcon(PointerIcon.Hand),
+        contentAlignment = Alignment.Center,
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = Notee.colors.accent,
-                modifier = Modifier.size(16.dp),
-            )
-            Text(
-                text = title,
-                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Text(
-            text = subtitle,
-            style = EditorStyle().copy(fontSize = 10.sp, color = Notee.colors.textFaded),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+        Icon(
+            imageVector = ActionbarIconPack.Settings,
+            contentDescription = null,
+            tint = if (hovered) Notee.colors.text else Notee.colors.textMuted,
+            modifier = Modifier.size(14.dp),
         )
     }
 }
