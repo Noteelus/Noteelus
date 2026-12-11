@@ -64,6 +64,7 @@ internal fun DesktopClipboardPaletteWindow(
     onSendToNoteelus: (ClipboardEntry) -> Unit,
     onTogglePaused: () -> Unit,
     onUnlockApp: () -> Unit,
+    onConfigurePreviewWindow: () -> Unit = {},
 ) {
     if (!visible) return
 
@@ -251,5 +252,6 @@ internal fun DesktopClipboardPaletteWindow(
         hostCardBounds = paletteBounds,
         imageFileOf = store::imageFileOf,
         appearance = appearance,
+        onConfigureWindow = onConfigurePreviewWindow,
     )
 }

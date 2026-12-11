@@ -116,6 +116,7 @@ internal fun DesktopTrayPopoverWindow(
     onSendClipboardToNoteelus: (ClipboardEntry) -> Unit,
     onToggleClipboardPaused: () -> Unit,
     onConfigureWindow: () -> Unit = {},
+    onConfigurePreviewWindow: () -> Unit = {},
 ) {
     if (!visible) return
 
@@ -219,6 +220,7 @@ internal fun DesktopTrayPopoverWindow(
         hostCardBounds = hostCardBounds,
         imageFileOf = clipboardStore::imageFileOf,
         appearance = appearance,
+        onConfigureWindow = onConfigurePreviewWindow,
     )
 }
 
