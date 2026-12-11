@@ -69,11 +69,12 @@
       <span class="version-jump-label" data-i18n="rn.jump">Jump to version</span>
       <div class="version-menu">
         <button type="button" class="version-trigger" data-version-trigger aria-haspopup="listbox" aria-expanded="false" data-i18n-aria="rn.jump" aria-label="Jump to version">
-          <span class="version-trigger-val" data-version-current>v1.0.147</span>
+          <span class="version-trigger-val" data-version-current>v1.0.148</span>
           <svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg>
         </button>
         <div class="version-popover" data-version-popover role="listbox" aria-label="Versions" hidden>
-          <a class="version-option" role="option" href="#v1.0.147" data-version-opt="v1.0.147" aria-selected="true"><span>v1.0.147</span><span class="version-date">Dec 10, 2026</span></a>
+          <a class="version-option" role="option" href="#v1.0.148" data-version-opt="v1.0.148" aria-selected="true"><span>v1.0.148</span><span class="version-date">Dec 11, 2026</span></a>
+            <a class="version-option" role="option" href="#v1.0.147" data-version-opt="v1.0.147" aria-selected="false"><span>v1.0.147</span><span class="version-date">Dec 10, 2026</span></a>
             <a class="version-option" role="option" href="#v1.0.146" data-version-opt="v1.0.146" aria-selected="false"><span>v1.0.146</span><span class="version-date">Dec 10, 2026</span></a>
             <a class="version-option" role="option" href="#v1.0.145" data-version-opt="v1.0.145" aria-selected="false"><span>v1.0.145</span><span class="version-date">Dec 10, 2026</span></a>
             <a class="version-option" role="option" href="#v1.0.144" data-version-opt="v1.0.144" aria-selected="false"><span>v1.0.144</span><span class="version-date">Dec 9, 2026</span></a>
@@ -143,6 +144,7 @@
   </section>
 
   <section class="releases-list">
+    <article class="rel-item" id="v1.0.148"><div class="rel-item-head"><h2><a href="#v1.0.148">v1.0.148</a></h2><time datetime="2026-12-11">Dec 11, 2026</time></div><p class="summary">- Simplified macOS Full Screen Pretty View by removing the redundant pane header bar and moving the exit-fullscreen button into the window title bar just left of the padlock.</p></article>
     <article class="rel-item" id="v1.0.147"><div class="rel-item-head"><h2><a href="#v1.0.147">v1.0.147</a></h2><time datetime="2026-12-10">Dec 10, 2026</time></div><p class="summary">- Changed external file opening (<strong>Open With</strong>) to import immediately into the active folder by default without showing a prompt.</p><p class="summary">- Added a <strong>Ask where to save opened files</strong> toggle in <strong>Settings → General</strong> (off by default) to show the folder/container picker dialog when opening files from the OS.</p></article>
     <article class="rel-item" id="v1.0.146"><div class="rel-item-head"><h2><a href="#v1.0.146">v1.0.146</a></h2><time datetime="2026-12-10">Dec 10, 2026</time></div><p class="summary">- Added non-intrusive OS <strong>&quot;Open With&quot;</strong> file associations across macOS, Windows, Android (<code>ACTION_VIEW</code> and Share sheet), and iOS for <code>.md</code>, <code>.markdown</code>, <code>.txt</code>, <code>.json</code>, <code>.docx</code>, <code>.odt</code>, <code>.rtf</code>, <code>.html</code>, <code>.htm</code>, and <code>.pdf</code> without overriding existing default apps.</p><p class="summary">- Added a confirmation dialog when opening external files that lists the incoming file(s) and lets you pick any folder or unlocked non-keychain container across Spaces (defaulting to the active folder, and safely waiting behind the App Lock until unlocked).</p><p class="summary">- Added <code>.json</code> import support (pretty-printed inside syntax-highlighted ```<code> </code>`<code>json </code>``` code blocks, with raw fallback for invalid or commented JSON) and desktop single-instance file handoff so opening files while Noteelus is running routes them straight to the active window.</p></article>
     <article class="rel-item" id="v1.0.145"><div class="rel-item-head"><h2><a href="#v1.0.145">v1.0.145</a></h2><time datetime="2026-12-10">Dec 10, 2026</time></div><p class="summary">- Replaced the Settings language selector with a compact dropdown menu (<code>SettingsDropdownRow</code>) showing the active language and all 8 choices (<code>System</code> + 7 languages) with checkmarks.</p></article>

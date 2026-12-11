@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.148] - 2026-12-11
+- Simplified macOS Full Screen Pretty View by removing the redundant pane header bar and moving the exit-fullscreen button into the window title bar just left of the padlock.
+
 ## [1.0.147] - 2026-12-10
 - Changed external file opening (**Open With**) to import immediately into the active folder by default without showing a prompt.
 - Added a **Ask where to save opened files** toggle in **Settings → General** (off by default) to show the folder/container picker dialog when opening files from the OS.
