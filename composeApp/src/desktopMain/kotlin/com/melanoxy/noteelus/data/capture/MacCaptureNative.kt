@@ -42,6 +42,7 @@ internal interface NoteelusCaptureLib : Library {
 
     fun ncap_pasteboard_change_count(): Long
     fun ncap_pasteboard_is_concealed(): Int
+    fun ncap_pasteboard_set_png(pngBytes: ByteArray, len: Int): Int
     fun ncap_frontmost_app_info(
         outName: ByteArray,
         nameLen: Int,
@@ -209,6 +210,12 @@ class MacCapturePlatform : DesktopCapturePlatform {
 
     override fun isClipboardConcealed(): Boolean =
         lib?.ncap_pasteboard_is_concealed() == 1
+
+    override fun copyPngToClipboard(pngBytes: ByteArray): Boolean {
+        if (pngBytes.isEmpty()) return false
+        val native = lib ?: return false
+        return native.ncap_pasteboard_set_png(pngBytes, pngBytes.size) == 1
+    }
 
     override fun getFrontmostAppInfo(): FrontmostAppInfo? {
         val native = lib ?: return null

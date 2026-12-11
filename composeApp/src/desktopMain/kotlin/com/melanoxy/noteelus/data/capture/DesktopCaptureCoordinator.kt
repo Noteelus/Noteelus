@@ -32,6 +32,8 @@ import com.melanoxy.noteelus.ui.capture.DesktopVideoRecorderBar
 import com.melanoxy.noteelus.ui.capture.DesktopWebClipDialog
 import com.melanoxy.noteelus.ui.capture.RegionSelectionResult
 import com.melanoxy.noteelus.ui.capture.SilentCaptureToast
+import com.melanoxy.noteelus.ui.components.fileKit.core.FileKit
+import com.melanoxy.noteelus.ui.components.fileKit.core.FileKitPlatformSettings
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import com.melanoxy.noteelus.utils.NativeText
 import androidx.compose.runtime.Composable
@@ -58,7 +60,6 @@ import java.awt.datatransfer.StringSelection
 import java.awt.datatransfer.Transferable
 import java.awt.datatransfer.UnsupportedFlavorException
 import java.io.File
-import javax.imageio.ImageIO
 
 data class DesktopCaptureUiState(
     val popoverVisible: Boolean = false,
@@ -481,9 +482,56 @@ class DesktopCaptureCoordinator(
             if (artifact is CapturedArtifact.Video) {
                 runCatching { File(artifact.localPath).delete() }
             }
-            driveSync?.flush()
+            flushDriveInBackground()
         }
         return res
+    }
+
+    private fun flushDriveInBackground() {
+        val sync = driveSync ?: return
+        scope.launch(Dispatchers.IO) {
+            runCatching { sync.flush() }
+        }
+    }
+
+    private suspend fun saveArtifactToFile(
+        artifact: CapturedArtifact,
+        parentWindow: java.awt.Window?,
+    ): Boolean {
+        val baseName = artifact.fileName.substringBeforeLast('.').ifBlank { "capture" }
+        val platformSettings = parentWindow?.let { FileKitPlatformSettings(it) }
+        val saved = when (artifact) {
+            is CapturedArtifact.Image -> FileKit.saveFile(
+                bytes = artifact.pngBytes,
+                baseName = baseName,
+                extension = artifact.extension,
+                initialDirectory = null,
+                platformSettings = platformSettings,
+            )
+            is CapturedArtifact.Video -> {
+                val target = FileKit.saveFile(
+                    bytes = null,
+                    baseName = baseName,
+                    extension = artifact.extension,
+                    initialDirectory = null,
+                    platformSettings = platformSettings,
+                )
+                if (target != null) {
+                    val copied = withContext(Dispatchers.IO) {
+                        runCatching {
+                            File(artifact.localPath).copyTo(target.file, overwrite = true)
+                            true
+                        }.getOrDefault(false)
+                    }
+                    if (!copied) null else target
+                } else null
+            }
+        }
+        if (saved != null) {
+            showToast(-1L, "", "Fichier enregistré : ${saved.file.name}")
+            return true
+        }
+        return false
     }
 
     private fun copyArtifactToClipboard(artifact: CapturedArtifact) {
@@ -491,13 +539,8 @@ class DesktopCaptureCoordinator(
         val cb = Toolkit.getDefaultToolkit().systemClipboard
         when (artifact) {
             is CapturedArtifact.Image -> {
-                val img = runCatching { ImageIO.read(artifact.pngBytes.inputStream()) }.getOrNull() ?: return
-                cb.setContents(object : Transferable {
-                    override fun getTransferDataFlavors() = arrayOf(DataFlavor.imageFlavor)
-                    override fun isDataFlavorSupported(flavor: DataFlavor) = flavor == DataFlavor.imageFlavor
-                    override fun getTransferData(flavor: DataFlavor): Any =
-                        if (flavor == DataFlavor.imageFlavor) img else throw UnsupportedFlavorException(flavor)
-                }, null)
+                if (!copyPngToSystemClipboard(platform, artifact.pngBytes)) return
+                clipboardMonitor.recordFromCaptureImage(artifact.pngBytes, artifact.width, artifact.height)
             }
             is CapturedArtifact.Video -> {
                 val file = File(artifact.localPath)
@@ -508,6 +551,7 @@ class DesktopCaptureCoordinator(
                     override fun getTransferData(flavor: DataFlavor): Any =
                         if (flavor == DataFlavor.javaFileListFlavor) listOf(file) else throw UnsupportedFlavorException(flavor)
                 }, null)
+                clipboardMonitor.recordFromCaptureFiles(listOf(file.absolutePath))
             }
         }
         noteeManager.triggerNoteeSuccessSnackBar(NativeText.StringText("Copié dans le presse-papiers"))
@@ -517,6 +561,9 @@ class DesktopCaptureCoordinator(
         clipboardMonitor.ignoreNextChange()
         runCatching {
             Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
+        }
+        if (text.isNotEmpty()) {
+            clipboardMonitor.recordFromCaptureText(text)
         }
         noteeManager.triggerNoteeSuccessSnackBar(NativeText.StringText("Copié dans le presse-papiers"))
     }
@@ -755,7 +802,7 @@ class DesktopCaptureCoordinator(
                 } else {
                     val res = noteWriter.writeTextCapture(destinationForKind(destKind), body, title = title)
                     if (res is CaptureWriteResult.Saved) {
-                        driveSync?.flush()
+                        flushDriveInBackground()
                         showToast(res.noteId, res.noteTitle, "Note rapide enregistrée")
                     }
                     res
@@ -815,6 +862,9 @@ class DesktopCaptureCoordinator(
             vault = vault,
             onSave = { artifact, destKind, caption ->
                 saveCapturedArtifact(artifact, destKind, caption)
+            },
+            onSaveToFile = { artifact, parentWindow ->
+                saveArtifactToFile(artifact, parentWindow)
             },
             onCopy = ::copyArtifactToClipboard,
             onEdit = { artifact ->
@@ -877,7 +927,7 @@ class DesktopCaptureCoordinator(
                 } else {
                     val res = webClipService.clipArticleOrBookmark(url, title, mode, destinationForKind(destKind))
                     if (res is CaptureWriteResult.Saved) {
-                        driveSync?.flush()
+                        flushDriveInBackground()
                         showToast(res.noteId, res.noteTitle, "Webclip enregistré")
                     }
                     res

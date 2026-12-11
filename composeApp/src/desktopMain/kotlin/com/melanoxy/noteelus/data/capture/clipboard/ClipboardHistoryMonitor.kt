@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.data.capture.clipboard
 import com.melanoxy.noteelus.data.capture.CaptureNoteWriter
 import com.melanoxy.noteelus.data.capture.DesktopCapturePlatform
 import com.melanoxy.noteelus.data.capture.DesktopCaptureSettings
+import com.melanoxy.noteelus.data.capture.copyPngToSystemClipboard
 import com.melanoxy.noteelus.data.keychain.DesktopAutoType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -83,8 +84,8 @@ class ClipboardHistoryMonitor(
                     runCatching { clipboard.setContents(StringSelection(entry.previewTitle), null) }.isSuccess
                 } else {
                     val imgFile = store.imageFileOf(entry) ?: return false
-                    val buffered = runCatching { ImageIO.read(imgFile) }.getOrNull() ?: return false
-                    runCatching { clipboard.setContents(ImageSelection(buffered), null) }.isSuccess
+                    val pngBytes = runCatching { imgFile.readBytes() }.getOrNull() ?: return false
+                    copyPngToSystemClipboard(platform, pngBytes)
                 }
             }
             ClipboardItemKind.FILES -> {
@@ -101,6 +102,49 @@ class ClipboardHistoryMonitor(
             DesktopAutoType.pasteIntoPreviousTarget()
         }
         return restored
+    }
+
+    fun recordFromCaptureImage(pngBytes: ByteArray, width: Int, height: Int) {
+        if (!settings.clipboardEnabled || settings.clipboardPaused || pngBytes.isEmpty()) return
+        val w = width.coerceAtLeast(1)
+        val h = height.coerceAtLeast(1)
+        lastHashSeen = "img:${pngBytes.contentHashCode()}:${w}x${h}"
+        val recorded = store.recordImage(
+            pngBytes = pngBytes,
+            width = w,
+            height = h,
+            sourceApp = "Noteelus",
+            sourceBundleId = "com.melanoxy.noteelus",
+        ) ?: return
+        if (settings.linkedNoteEnabled) {
+            scope.launch(Dispatchers.IO) { appendToLinkedNoteIfEnabled(recorded, pngBytes) }
+        }
+    }
+
+    fun recordFromCaptureText(text: String) {
+        if (!settings.clipboardEnabled || settings.clipboardPaused || text.isEmpty()) return
+        lastHashSeen = "txt:${text.hashCode()}:${text.length}"
+        val recorded = store.recordText(
+            rawText = text,
+            sourceApp = "Noteelus",
+            sourceBundleId = "com.melanoxy.noteelus",
+        ) ?: return
+        if (settings.linkedNoteEnabled) {
+            scope.launch(Dispatchers.IO) { appendToLinkedNoteIfEnabled(recorded, null) }
+        }
+    }
+
+    fun recordFromCaptureFiles(paths: List<String>) {
+        if (!settings.clipboardEnabled || settings.clipboardPaused || paths.isEmpty()) return
+        lastHashSeen = "files:" + paths.joinToString("\n")
+        val recorded = store.recordFiles(
+            paths = paths,
+            sourceApp = "Noteelus",
+            sourceBundleId = "com.melanoxy.noteelus",
+        ) ?: return
+        if (settings.linkedNoteEnabled) {
+            scope.launch(Dispatchers.IO) { appendToLinkedNoteIfEnabled(recorded, null) }
+        }
     }
 
     private suspend fun pollOnce() {
@@ -160,26 +204,34 @@ class ClipboardHistoryMonitor(
             }
         }
 
-        if (recorded != null && settings.linkedNoteEnabled) {
-            val targetNoteId = settings.linkedNoteId ?: return
-            if (recorded.contentHash == lastLinkedHash) return
-            lastLinkedHash = recorded.contentHash
-            val linkedText = when (recorded.kind) {
-                ClipboardItemKind.TEXT, ClipboardItemKind.URL -> recorded.text
-                ClipboardItemKind.FILES -> recorded.filePaths.joinToString("\n")
-                ClipboardItemKind.IMAGE -> if (settings.linkedNoteIncludeImages) null else return
-            }
-            noteWriter.appendClipboardJournalEntry(
-                noteId = targetNoteId,
-                text = linkedText,
-                sourceApp = recorded.sourceApp,
-                imageBytes = if (recorded.kind == ClipboardItemKind.IMAGE && settings.linkedNoteIncludeImages) imagePngBytesForLink else null,
-                imageFileName = recorded.imageFileName,
-                newestFirst = settings.linkedNoteNewestFirst,
-                includeSourceApp = settings.linkedNoteIncludeSourceApp,
-                includeImages = settings.linkedNoteIncludeImages,
-            )
+        if (recorded != null) {
+            appendToLinkedNoteIfEnabled(recorded, imagePngBytesForLink)
         }
+    }
+
+    private suspend fun appendToLinkedNoteIfEnabled(
+        recorded: ClipboardEntry,
+        imagePngBytesForLink: ByteArray?,
+    ) {
+        if (!settings.linkedNoteEnabled) return
+        val targetNoteId = settings.linkedNoteId ?: return
+        if (recorded.contentHash == lastLinkedHash) return
+        lastLinkedHash = recorded.contentHash
+        val linkedText = when (recorded.kind) {
+            ClipboardItemKind.TEXT, ClipboardItemKind.URL -> recorded.text
+            ClipboardItemKind.FILES -> recorded.filePaths.joinToString("\n")
+            ClipboardItemKind.IMAGE -> if (settings.linkedNoteIncludeImages) null else return
+        }
+        noteWriter.appendClipboardJournalEntry(
+            noteId = targetNoteId,
+            text = linkedText,
+            sourceApp = recorded.sourceApp,
+            imageBytes = if (recorded.kind == ClipboardItemKind.IMAGE && settings.linkedNoteIncludeImages) imagePngBytesForLink else null,
+            imageFileName = recorded.imageFileName,
+            newestFirst = settings.linkedNoteNewestFirst,
+            includeSourceApp = settings.linkedNoteIncludeSourceApp,
+            includeImages = settings.linkedNoteIncludeImages,
+        )
     }
 
     private fun isAppExcluded(name: String, identifier: String): Boolean {
@@ -200,13 +252,6 @@ class ClipboardHistoryMonitor(
         g.drawImage(img, 0, 0, null)
         g.dispose()
         return b
-    }
-
-    private class ImageSelection(private val image: Image) : Transferable {
-        override fun getTransferDataFlavors(): Array<DataFlavor> = arrayOf(DataFlavor.imageFlavor)
-        override fun isDataFlavorSupported(flavor: DataFlavor): Boolean = flavor == DataFlavor.imageFlavor
-        override fun getTransferData(flavor: DataFlavor): Any =
-            if (flavor == DataFlavor.imageFlavor) image else throw UnsupportedFlavorException(flavor)
     }
 
     private class FileListSelection(private val files: List<File>) : Transferable {

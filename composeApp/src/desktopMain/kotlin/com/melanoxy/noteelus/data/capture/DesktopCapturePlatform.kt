@@ -66,6 +66,7 @@ interface DesktopCapturePlatform {
 
     fun getClipboardSequenceNumber(): Long
     fun isClipboardConcealed(): Boolean
+    fun copyPngToClipboard(pngBytes: ByteArray): Boolean = false
     fun getFrontmostAppInfo(): FrontmostAppInfo?
 
     fun listWindows(): List<CaptureWindowInfo>
@@ -174,4 +175,39 @@ object NoOpDesktopCapturePlatform : DesktopCapturePlatform {
         cropH: Double,
         outPngPath: String,
     ): Result<String?> = Result.failure(UnsupportedOperationException("Webclip snapshot unavailable"))
+}
+
+internal fun copyPngToSystemClipboard(
+    platform: DesktopCapturePlatform,
+    pngBytes: ByteArray,
+): Boolean {
+    if (pngBytes.isEmpty()) return false
+    if (runCatching { platform.copyPngToClipboard(pngBytes) }.getOrDefault(false)) {
+        return true
+    }
+    val decoded = runCatching { javax.imageio.ImageIO.read(pngBytes.inputStream()) }.getOrNull() ?: return false
+    val imgType = if (decoded.colorModel.hasAlpha()) java.awt.image.BufferedImage.TYPE_INT_ARGB
+    else java.awt.image.BufferedImage.TYPE_INT_RGB
+    val normalized = if (decoded.type == imgType) {
+        decoded
+    } else {
+        java.awt.image.BufferedImage(decoded.width.coerceAtLeast(1), decoded.height.coerceAtLeast(1), imgType).also { out ->
+            val g = out.createGraphics()
+            g.drawImage(decoded, 0, 0, null)
+            g.dispose()
+        }
+    }
+    return runCatching {
+        java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(
+            object : java.awt.datatransfer.Transferable {
+                override fun getTransferDataFlavors() = arrayOf(java.awt.datatransfer.DataFlavor.imageFlavor)
+                override fun isDataFlavorSupported(flavor: java.awt.datatransfer.DataFlavor) =
+                    flavor == java.awt.datatransfer.DataFlavor.imageFlavor
+                override fun getTransferData(flavor: java.awt.datatransfer.DataFlavor): Any =
+                    if (flavor == java.awt.datatransfer.DataFlavor.imageFlavor) normalized
+                    else throw java.awt.datatransfer.UnsupportedFlavorException(flavor)
+            },
+            null,
+        )
+    }.isSuccess
 }
