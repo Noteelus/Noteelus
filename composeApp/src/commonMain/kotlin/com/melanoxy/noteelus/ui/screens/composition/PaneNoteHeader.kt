@@ -65,9 +65,11 @@ import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ChevronDown
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.ui.icons.noteIconVector
+import com.melanoxy.noteelus.ui.icons.noteeiconpack.FilePlus2
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
@@ -78,6 +80,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -85,6 +88,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.action_item_new_note
 import noteelus.composeapp.generated.resources.dialog_box_confirm_delete
 import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
 import noteelus.composeapp.generated.resources.dialog_box_text_delete_note
@@ -139,8 +143,19 @@ class PaneNoteHeaderController(
             .distinctUntilChanged()
             .stateIn(scope, SharingStarted.WhileSubscribed(), emptyList())
 
-    val canNavigateNotesStateFlow: StateFlow<Boolean> = notesInCurrentPlaceStateFlow
-        .map { it.size > 1 }
+    val canCreateNoteStateFlow: StateFlow<Boolean> = noteEditorSession.editorStateFlow
+        .map { state ->
+            state.place != null && (state.noteId == null || state.noteId !in noteEditorSession.readOnlyNoteIds())
+        }
+        .distinctUntilChanged()
+        .stateIn(scope, SharingStarted.WhileSubscribed(), false)
+
+    val canNavigateNotesStateFlow: StateFlow<Boolean> = combine(
+        notesInCurrentPlaceStateFlow,
+        canCreateNoteStateFlow,
+    ) { notes, canCreate ->
+        notes.size > 1 || (notes.isNotEmpty() && canCreate)
+    }
         .distinctUntilChanged()
         .stateIn(scope, SharingStarted.WhileSubscribed(), false)
 
@@ -148,6 +163,16 @@ class PaneNoteHeaderController(
         if (noteEditorSession.openNoteId == noteId) return
         scope.launch {
             noteEditorSession.openNote(noteId)
+        }
+    }
+
+    fun createNewNoteInCurrentPlace() {
+        val state = noteEditorSession.editorStateFlow.value
+        val place = state.place ?: return
+        val noteId = state.noteId
+        if (noteId != null && noteId in noteEditorSession.readOnlyNoteIds()) return
+        scope.launch {
+            noteRepository.createNewNote(place)
         }
     }
 
@@ -193,7 +218,8 @@ class PaneNoteHeaderController(
 /**
  * Renders the current note's title (with double-click inline rename) and a hover-revealed
  * vertical chevron button on its right that opens a dropdown listing all available sibling notes
- * (each revealing a hover trash button to delete that note).
+ * (each revealing a hover trash button to delete that note) plus an action to add a new note
+ * in the current folder/container.
  */
 @Composable
 fun RowScope.PaneNoteHeader(
@@ -204,6 +230,7 @@ fun RowScope.PaneNoteHeader(
     val noteTitle by controller.noteTitleStateFlow.collectAsState()
     val currentNoteId by controller.currentNoteIdStateFlow.collectAsState()
     val notes by controller.notesInCurrentPlaceStateFlow.collectAsState()
+    val canCreateNote by controller.canCreateNoteStateFlow.collectAsState()
     val canNavigateNotes by controller.canNavigateNotesStateFlow.collectAsState()
     val headerHoverSource = remember { MutableInteractionSource() }
     val isHeaderHovered by headerHoverSource.collectIsHoveredAsState()
@@ -361,36 +388,54 @@ fun RowScope.PaneNoteHeader(
                     if (canNavigateNotes) {
                         val untitledLabel = stringResource(Res.string.file_name_untitled)
                         val deleteLabel = stringResource(Res.string.explorer_tool_delete)
+                        val newNoteLabel = stringResource(Res.string.action_item_new_note)
                         val accentColor = Notee.colors.accent
-                        val menuEntries = remember(notes, currentNoteId, untitledLabel, deleteLabel, accentColor, controller) {
-                            notes.map { note ->
-                                val isCurrent = note.id == currentNoteId
-                                val displayTitle = note.title.ifBlank { untitledLabel }
-                                val hasCustomIcon = note.icon != null
-                                NoteeMenuEntry.Action(
-                                    label = displayTitle,
-                                    icon = if (hasCustomIcon) noteIconVector(note.icon) else null,
-                                    iconTint = if (hasCustomIcon && isCurrent) accentColor else null,
-                                    dotColor = if (!hasCustomIcon && isCurrent) accentColor else null,
-                                    trailingAction = if (controller.canDeleteNote(note.id)) {
-                                        NoteeMenuEntry.Action.TrailingAction(
-                                            icon = ActionbarIconPack.Trash,
-                                            label = deleteLabel,
-                                            isDestructive = true,
-                                            visibleOnHoverOnly = true,
-                                            dismissOnClick = true,
-                                            testTag = "pretty_top_bar_note_switcher_delete_${note.id}",
+                        val menuEntries = remember(notes, currentNoteId, canCreateNote, untitledLabel, deleteLabel, newNoteLabel, accentColor, controller) {
+                            buildList {
+                                notes.forEach { note ->
+                                    val isCurrent = note.id == currentNoteId
+                                    val displayTitle = note.title.ifBlank { untitledLabel }
+                                    val hasCustomIcon = note.icon != null
+                                    add(
+                                        NoteeMenuEntry.Action(
+                                            label = displayTitle,
+                                            icon = if (hasCustomIcon) noteIconVector(note.icon) else null,
+                                            iconTint = if (hasCustomIcon && isCurrent) accentColor else null,
+                                            dotColor = if (!hasCustomIcon && isCurrent) accentColor else null,
+                                            trailingAction = if (controller.canDeleteNote(note.id)) {
+                                                NoteeMenuEntry.Action.TrailingAction(
+                                                    icon = ActionbarIconPack.Trash,
+                                                    label = deleteLabel,
+                                                    isDestructive = true,
+                                                    visibleOnHoverOnly = true,
+                                                    dismissOnClick = true,
+                                                    testTag = "pretty_top_bar_note_switcher_delete_${note.id}",
+                                                    onClick = {
+                                                        lastDismissMark = null
+                                                        controller.confirmDeleteNote(note.id, displayTitle)
+                                                    },
+                                                )
+                                            } else null,
                                             onClick = {
                                                 lastDismissMark = null
-                                                controller.confirmDeleteNote(note.id, displayTitle)
+                                                controller.openNote(note.id)
                                             },
                                         )
-                                    } else null,
-                                    onClick = {
-                                        lastDismissMark = null
-                                        controller.openNote(note.id)
-                                    },
-                                )
+                                    )
+                                }
+                                if (canCreateNote) {
+                                    if (notes.isNotEmpty()) add(NoteeMenuEntry.Divider)
+                                    add(
+                                        NoteeMenuEntry.Action(
+                                            label = newNoteLabel,
+                                            icon = NoteeIconPack.FilePlus2,
+                                            onClick = {
+                                                lastDismissMark = null
+                                                controller.createNewNoteInCurrentPlace()
+                                            },
+                                        )
+                                    )
+                                }
                             }
                         }
 

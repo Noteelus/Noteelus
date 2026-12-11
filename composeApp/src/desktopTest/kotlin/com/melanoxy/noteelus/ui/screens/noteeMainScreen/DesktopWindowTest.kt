@@ -25,6 +25,7 @@ import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.action_item_new_note
 import noteelus.composeapp.generated.resources.footer_characters
 import noteelus.composeapp.generated.resources.footer_lines
 import noteelus.composeapp.generated.resources.footer_media
@@ -496,11 +497,12 @@ class DesktopWindowTest {
     }
 
     @Test
-    fun thePaneNoteHeaderHidesSwitcherWhenOnlyOneNoteExists() = runBlocking {
-        val (_, notes) = app.folder("Seule", "Unique" to "texte")
+    fun thePaneNoteHeaderAllowsCreatingNoteFromSingleNoteFolder() = runBlocking {
+        val (folder, notes) = app.folder("Seule", "Unique" to "texte")
         app.noteRepository.noteEditorSession.openNote(notes[0].id)
         app.settle()
 
+        val newNoteLabel = getString(Res.string.action_item_new_note)
         val titleMatcher = { node: SemanticsNode ->
             node.config.getOrNull(SemanticsProperties.TestTag) == "pretty_top_bar_note_title"
         }
@@ -508,7 +510,7 @@ class DesktopWindowTest {
             node.config.getOrNull(SemanticsProperties.TestTag) == "pretty_top_bar_note_switcher"
         }
 
-        TestScene(600, 120) {
+        TestScene(600, 300) {
             NoteeTheme {
                 val scope = rememberCoroutineScope()
                 val controller = remember {
@@ -522,12 +524,75 @@ class DesktopWindowTest {
             }
         }.use { screen ->
             app.waitUntil("single note title shows") { screen.boundsOf(titleMatcher) != null }
+            assertNull(screen.boundsOf(switcherMatcher), "switcher should stay hidden at rest")
+
             val singleTitleBounds = checkNotNull(screen.boundsOf(titleMatcher))
             screen.hoverAt(singleTitleBounds.center.x, singleTitleBounds.center.y)
             app.settle()
             screen.clockMillis += 500
             app.settle()
-            assertNull(screen.boundsOf(switcherMatcher), "switcher should stay hidden for a single-note folder even on hover")
+            app.waitUntil("switcher appears on hover for single writable note") {
+                screen.boundsOf(switcherMatcher) != null
+            }
+
+            screen.clickOn(switcherMatcher)
+            app.waitUntil("dropdown lists current note and New note action") {
+                screen.popupTexts.map { it.first }.containsAll(listOf("Unique", newNoteLabel))
+            }
+
+            val newNoteEntry = screen.popupTexts.last { it.first == newNoteLabel }.second.center
+            screen.clickAt(newNoteEntry.x, newNoteEntry.y)
+            app.waitUntil("new note created in folder and opened") {
+                val folderNotes = app.noteRepository.getNotesAssociatedWithAFolderFlow(folder.id).first()
+                folderNotes.size == 2 && app.noteRepository.noteEditorSession.editorStateFlow.value.noteId != notes[0].id
+            }
+            app.settle()
+            screen.clockMillis += 5_000
+            app.settle()
+            app.waitUntil("switcher popup closes after creating note") { screen.popupCount == 0 }
+        }
+    }
+
+    @Test
+    fun thePaneNoteHeaderHidesSwitcherWhenOnlyOneReadOnlyNoteExists() = runBlocking {
+        val (_, notes) = app.folder("Lecture", "Unique" to "texte")
+        val session = app.noteRepository.noteEditorSession
+        val previousReadOnlyNoteIds = session.readOnlyNoteIds
+        session.readOnlyNoteIds = { setOf(notes[0].id) }
+        try {
+            session.openNote(notes[0].id)
+            app.settle()
+
+            val titleMatcher = { node: SemanticsNode ->
+                node.config.getOrNull(SemanticsProperties.TestTag) == "pretty_top_bar_note_title"
+            }
+            val switcherMatcher = { node: SemanticsNode ->
+                node.config.getOrNull(SemanticsProperties.TestTag) == "pretty_top_bar_note_switcher"
+            }
+
+            TestScene(600, 120) {
+                NoteeTheme {
+                    val scope = rememberCoroutineScope()
+                    val controller = remember {
+                        PaneNoteHeaderController(app.noteRepository, app.userPreferencesRepository, app.noteeManager, scope)
+                    }
+                    MacTitleBar(
+                        isAlwaysOnTop = false,
+                        onTogglePin = {},
+                        leftContent = { PaneNoteHeader(controller) },
+                    )
+                }
+            }.use { screen ->
+                app.waitUntil("single read-only note title shows") { screen.boundsOf(titleMatcher) != null }
+                val singleTitleBounds = checkNotNull(screen.boundsOf(titleMatcher))
+                screen.hoverAt(singleTitleBounds.center.x, singleTitleBounds.center.y)
+                app.settle()
+                screen.clockMillis += 500
+                app.settle()
+                assertNull(screen.boundsOf(switcherMatcher), "switcher should stay hidden for a single read-only note even on hover")
+            }
+        } finally {
+            session.readOnlyNoteIds = previousReadOnlyNoteIds
         }
     }
 
