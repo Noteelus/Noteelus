@@ -17,14 +17,14 @@ Par défaut, fermer la fenêtre principale laisse Noteelus actif dans la barre d
 
 ### Capture d'écran (zone, fenêtre ou plein écran)
 
-Appuyez sur [[⌘⇧2]] (ou [[Ctrl+Shift+2]] sous Windows) ou choisissez **Capture d'écran** dans le menu tray :
+Appuyez sur [[⌃⇧2]] (ou [[Ctrl+Alt+Shift+2]] sous Windows) ou choisissez **Capture d'écran** dans le menu tray :
 
 - Tracez un rectangle à l'écran pour capturer une zone, cliquez sur une fenêtre pour la capturer ou prenez tout l'écran.
 - Depuis l'aperçu après capture, cliquez sur **Éditer** pour annoter l'image avec des flèches, rectangles, zones surlignées, floutage (masquage) et textes, ou recadrez et pivotez l'image avec l'Éditeur photo assisté avant l'enregistrement.
 
 ### Capture défilante manuelle
 
-Appuyez sur [[⌘⇧3]] (ou [[Ctrl+Shift+3]] sous Windows) ou choisissez **Capture défilante** dans le menu tray pour réunir une longue page web, une conversation ou un document en une seule grande image :
+Appuyez sur [[⌃⇧3]] (ou [[Ctrl+Alt+Shift+3]] sous Windows) ou choisissez **Capture défilante** dans le menu tray pour réunir une longue page web, une conversation ou un document en une seule grande image :
 
 1. Tracez la zone verticale que vous voulez enregistrer.
 2. Faites défiler **manuellement à votre rythme** au trackpad, à la molette ou avec la barre de défilement (Noteelus ne fait jamais défiler la page automatiquement à votre place).
@@ -32,7 +32,7 @@ Appuyez sur [[⌘⇧3]] (ou [[Ctrl+Shift+3]] sous Windows) ou choisissez **Captu
 
 ## 3. Enregistrement vidéo et GIF avec audio
 
-Appuyez sur [[⌘⇧4]] (ou [[Ctrl+Shift+4]] sous Windows) ou choisissez **Enregistrer la vidéo** dans le menu tray pour capturer image et son :
+Appuyez sur [[⌃⇧4]] (ou [[Ctrl+Alt+Shift+4]] sous Windows) ou choisissez **Enregistrer la vidéo** dans le menu tray pour capturer image et son :
 
 - Sélectionnez une **Zone**, une **Fenêtre** ou le **Plein écran**.
 - Choisissez le format de sortie (**MP4** à 30 images/s par défaut, réglable de 10 à 60 images/s dans les Réglages, ou un court **GIF**).
@@ -42,9 +42,9 @@ Appuyez sur [[⌘⇧4]] (ou [[Ctrl+Shift+4]] sous Windows) ou choisissez **Enreg
 
 ## 4. Note rapide, OCR d'écran et Webclip {#4-quick-note-screen-ocr-webclip}
 
-- **Note rapide** ([[⌘⇧N]] / [[Ctrl+Shift+N]]) : ouvre un petit éditeur flottant depuis n'importe quelle application, prérempli avec le texte sélectionné au premier plan lorsqu'il est disponible, prêt à être enregistré dans votre note de destination.
+- **Note rapide** ([[⌃⇧N]] / [[Ctrl+Alt+Shift+N]]) : ouvre un petit éditeur flottant depuis n'importe quelle application, prérempli avec le texte sélectionné au premier plan lorsqu'il est disponible, prêt à être enregistré dans votre note de destination.
 - **Extraire le texte (OCR)** : choisissez **Extraire le texte (OCR)** dans le menu tray puis tracez un cadre sur n'importe quelle image, diapositive, PDF scanné ou texte non sélectionnable à l'écran. Noteelus reconnaît le texte localement sur votre appareil (Apple Vision sur macOS, Windows OCR sur Windows) pour le copier ou l'enregistrer dans une note.
-- **Webclip** ([[⌘⇧W]] / [[Ctrl+Shift+W]]) : enregistre une page web sans aucune extension de navigateur. Noteelus détecte l'URL et le titre de l'onglet actif de votre navigateur (ou lit une URL copiée dans votre presse-papiers) et propose trois formats :
+- **Webclip** ([[⌃⇧W]] / [[Ctrl+Alt+Shift+W]]) : enregistre une page web sans aucune extension de navigateur. Noteelus détecte l'URL et le titre de l'onglet actif de votre navigateur (ou lit une URL copiée dans votre presse-papiers) et propose trois formats :
   - **Carte web** : enregistre une carte visuelle hors ligne dans votre note avec le titre de la page, le domaine, la date et un bouton **Actualiser** pour mettre à jour l'aperçu en un clic.
   - **Article** : extrait le texte et les images de la page dans votre note pour une lecture hors ligne confortable.
   - **Signet** : enregistre une fiche compacte avec le lien, le domaine et un extrait.
@@ -55,7 +55,7 @@ Pour la syntaxe brute `:::webclip` et ses attributs, consultez [Webclips (Cartes
 
 ## 5. Historique local du presse-papiers et note liée
 
-Ouvrez l'onglet **Presse-papiers** dans le menu tray ou appuyez sur [[⌘⇧V]] ([[Ctrl+Shift+V]] sous Windows) depuis n'importe quelle application pour retrouver textes, liens, images et fichiers copiés :
+Ouvrez l'onglet **Presse-papiers** dans le menu tray ou appuyez sur [[⌃⇧V]] ([[Ctrl+Alt+Shift+V]] sous Windows) depuis n'importe quelle application pour retrouver textes, liens, images et fichiers copiés :
 
 - **Recoller aussitôt** : appuyez sur [[Entrée]] (ou cliquez sur un élément) pour le copier et le coller dans l'application que vous utilisiez. Appuyez sur [[Shift+Entrée]] pour coller en texte brut sans mise en forme.
 - **Envoyer vers Noteelus** : appuyez sur [[⌘Entrée]] ([[Ctrl+Entrée]] sous Windows), ou cliquez sur `+` sur une ligne, pour ajouter l'élément à votre note de destination.
@@ -69,7 +69,7 @@ Dans **Réglages → Tray, Captures & Presse-papiers**, vous pouvez lier l'histo
 - Choisissez si les éléments les plus récents s'ajoutent en haut ou en bas de la note, et s'il faut inclure le nom de l'application source et les images copiées.
 - Les mots de passe et contenus confidentiels ne sont jamais écrits dans la note liée, et vider l'historique du presse-papiers plus tard n'efface pas les entrées déjà enregistrées dans la note.
 
-::media{light="/assets/guide/guide-clipboard-palette.jpg" dark="/assets/guide/guide-clipboard-palette-dark.jpg" alt="Palette flottante Historique du presse-papiers de Noteelus avec recherche, éléments épinglés, miniature d'image, libellé de note liée et raccourcis clavier." caption="Appuyez sur ⌘⇧V (ou Ctrl+Shift+V) depuis n'importe quelle application pour chercher, épingler, recoller aussitôt ou ajouter un élément à une note Noteelus."}
+::media{light="/assets/guide/guide-clipboard-palette.jpg" dark="/assets/guide/guide-clipboard-palette-dark.jpg" alt="Palette flottante Historique du presse-papiers de Noteelus avec recherche, éléments épinglés, miniature d'image, libellé de note liée et raccourcis clavier." caption="Appuyez sur ⌃⇧V (ou Ctrl+Alt+Shift+V) depuis n'importe quelle application pour chercher, épingler, recoller aussitôt ou ajouter un élément à une note Noteelus."}
 
 ## 6. Autorisations et application verrouillée
 

@@ -17,14 +17,14 @@ By default, closing the main Noteelus window keeps Noteelus running quietly in t
 
 ### Screenshot (Area, Window, or Full Screen)
 
-Press [[⌘⇧2]] (or [[Ctrl+Shift+2]] on Windows) or choose **Screenshot** from the tray menu:
+Press [[⌃⇧2]] (or [[Ctrl+Alt+Shift+2]] on Windows) or choose **Screenshot** from the tray menu:
 
 - Drag across the screen to capture a rectangular area, click a window to capture that window, or capture the whole display.
 - From the post-capture preview card, click **Edit** to annotate the image with arrows, rectangles, highlights, blur (redaction), and text labels, or crop and rotate it with the Assisted Photo Editor before saving.
 
 ### Manual Scroll Capture
 
-Press [[⌘⇧3]] (or [[Ctrl+Shift+3]] on Windows) or choose **Scroll Capture** from the tray menu to capture a long webpage, chat thread, or document into one tall image:
+Press [[⌃⇧3]] (or [[Ctrl+Alt+Shift+3]] on Windows) or choose **Scroll Capture** from the tray menu to capture a long webpage, chat thread, or document into one tall image:
 
 1. Drag to select the vertical region you want to record.
 2. Scroll **manually at your own pace** using your trackpad, mouse wheel, or scrollbar (Noteelus never auto-scrolls the page for you).
@@ -32,7 +32,7 @@ Press [[⌘⇧3]] (or [[Ctrl+Shift+3]] on Windows) or choose **Scroll Capture** 
 
 ## 3. Screen Video & GIF Recording with Audio
 
-Press [[⌘⇧4]] (or [[Ctrl+Shift+4]] on Windows) or choose **Record Video** from the tray menu to capture motion and sound:
+Press [[⌃⇧4]] (or [[Ctrl+Alt+Shift+4]] on Windows) or choose **Record Video** from the tray menu to capture motion and sound:
 
 - Select an **Area**, a **Window**, or the **Full screen**.
 - Pick the output format (**MP4** at 30 fps by default, adjustable from 10 to 60 fps in Settings, or a short **GIF**).
@@ -42,9 +42,9 @@ Press [[⌘⇧4]] (or [[Ctrl+Shift+4]] on Windows) or choose **Record Video** fr
 
 ## 4. Quick Note, Screen OCR & Webclip
 
-- **Quick Note** ([[⌘⇧N]] / [[Ctrl+Shift+N]]): Opens a small floating editor from any app, pre-filled with the selected text in your frontmost app when available, ready to save straight to your destination note.
+- **Quick Note** ([[⌃⇧N]] / [[Ctrl+Alt+Shift+N]]): Opens a small floating editor from any app, pre-filled with the selected text in your frontmost app when available, ready to save straight to your destination note.
 - **Extract Text (OCR)**: Choose **Extract Text (OCR)** in the tray menu and drag over any image, slide, scanned PDF, or unselectable text on screen. Noteelus reads the text locally on your device (Apple Vision on macOS, Windows OCR on Windows) so you can copy it or save it to a note.
-- **Webclip** ([[⌘⇧W]] / [[Ctrl+Shift+W]]): Captures a webpage with no browser extension required. Noteelus detects the active tab URL and title from your browser (or reads a copied URL from your clipboard) and offers three formats:
+- **Webclip** ([[⌃⇧W]] / [[Ctrl+Alt+Shift+W]]): Captures a webpage with no browser extension required. Noteelus detects the active tab URL and title from your browser (or reads a copied URL from your clipboard) and offers three formats:
   - **Visual Card**: Saves an offline visual snapshot card inside your note with the page title, domain, timestamp, and a one-click **Refresh** button to update the snapshot anytime.
   - **Article (Archive)**: Extracts clean, readable text and images into your note for offline reading.
   - **Bookmark**: Saves a compact summary card with the link, domain, and excerpt.
@@ -55,7 +55,7 @@ For raw `:::webclip` syntax and attributes, see [Web Clips (Visual Cards)](/guid
 
 ## 5. Local Clipboard History & Optional Linked Note
 
-Open the **Clipboard** tab in the tray menu or press [[⌘⇧V]] ([[Ctrl+Shift+V]] on Windows) from anywhere to search your copied text, links, images, and files:
+Open the **Clipboard** tab in the tray menu or press [[⌃⇧V]] ([[Ctrl+Alt+Shift+V]] on Windows) from anywhere to search your copied text, links, images, and files:
 
 - **Paste back immediately**: Press [[Enter]] (or click an item) to copy it and paste into the app you were just using. Press [[Shift+Enter]] to paste as plain text without formatting.
 - **Send to Noteelus**: Press [[⌘Enter]] ([[Ctrl+Enter]] on Windows), or click `+` on a row, to append the item to your capture destination note.
@@ -69,7 +69,7 @@ In **Settings → Capture & Clipboard**, you can link clipboard history to any c
 - Choose whether newer items appear at the top or bottom of the note, and whether to include the source app name and copied images.
 - Passwords and concealed items are never written to the linked note, and clearing clipboard history later does not erase entries already saved in the note.
 
-::media{light="/assets/guide/guide-clipboard-palette.jpg" dark="/assets/guide/guide-clipboard-palette-dark.jpg" alt="Noteelus floating Clipboard History palette showing search, pinned items, an image thumbnail, linked note label, and keyboard paste shortcuts." caption="Press ⌘⇧V (or Ctrl+Shift+V) from any app to search, pin, paste back immediately, or append items to a Noteelus note."}
+::media{light="/assets/guide/guide-clipboard-palette.jpg" dark="/assets/guide/guide-clipboard-palette-dark.jpg" alt="Noteelus floating Clipboard History palette showing search, pinned items, an image thumbnail, linked note label, and keyboard paste shortcuts." caption="Press ⌃⇧V (or Ctrl+Alt+Shift+V) from any app to search, pin, paste back immediately, or append items to a Noteelus note."}
 
 ## 6. Permissions & Locked App
 

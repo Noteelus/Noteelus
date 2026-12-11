@@ -17,14 +17,14 @@ Por defecto, al cerrar la ventana principal de Noteelus la aplicación sigue abi
 
 ### Captura de pantalla (área, ventana o pantalla completa)
 
-Pulsa [[⌘⇧2]] (o [[Ctrl+Shift+2]] en Windows) o elige **Captura de pantalla** en el menú de la bandeja:
+Pulsa [[⌃⇧2]] (o [[Ctrl+Alt+Shift+2]] en Windows) o elige **Captura de pantalla** en el menú de la bandeja:
 
 - Arrastra sobre la pantalla para capturar un área rectangular, haz clic en una ventana para capturarla o captura toda la pantalla.
 - En la tarjeta de vista previa tras la captura, haz clic en **Editar** para anotar la imagen con flechas, rectángulos, resaltados, desenfoque (para ocultar datos) y etiquetas de texto, o recórtala y gírala con el Editor de fotos asistido antes de guardar.
 
 ### Captura con desplazamiento manual
 
-Pulsa [[⌘⇧3]] (o [[Ctrl+Shift+3]] en Windows) o elige **Captura con desplazamiento** en el menú de la bandeja para guardar una página web larga, una conversación o un documento en una sola imagen vertical:
+Pulsa [[⌃⇧3]] (o [[Ctrl+Alt+Shift+3]] en Windows) o elige **Captura con desplazamiento** en el menú de la bandeja para guardar una página web larga, una conversación o un documento en una sola imagen vertical:
 
 1. Arrastra para seleccionar la zona vertical que quieres capturar.
 2. Desplázate **manualmente a tu ritmo** con el trackpad, la rueda del ratón o la barra de desplazamiento (Noteelus nunca hace desplazamiento automático por ti).
@@ -32,7 +32,7 @@ Pulsa [[⌘⇧3]] (o [[Ctrl+Shift+3]] en Windows) o elige **Captura con desplaza
 
 ## 3. Grabación de vídeo de pantalla y GIF con audio
 
-Pulsa [[⌘⇧4]] (o [[Ctrl+Shift+4]] en Windows) o elige **Grabar vídeo** en el menú de la bandeja para capturar movimiento y sonido:
+Pulsa [[⌃⇧4]] (o [[Ctrl+Alt+Shift+4]] en Windows) o elige **Grabar vídeo** en el menú de la bandeja para capturar movimiento y sonido:
 
 - Selecciona un **Área**, una **Ventana** o la **Pantalla completa**.
 - Elige el formato de salida (**MP4** a 30 fps por defecto, ajustable entre 10 y 60 fps en Ajustes, o un **GIF** corto).
@@ -42,9 +42,9 @@ Pulsa [[⌘⇧4]] (o [[Ctrl+Shift+4]] en Windows) o elige **Grabar vídeo** en e
 
 ## 4. Nota rápida, OCR en pantalla y Webclip {#4-quick-note-screen-ocr-webclip}
 
-- **Nota rápida** ([[⌘⇧N]] / [[Ctrl+Shift+N]]): Abre un pequeño editor flotante desde cualquier aplicación, rellenado con el texto seleccionado en la ventana activa cuando está disponible, listo para guardar directamente en tu nota de destino.
+- **Nota rápida** ([[⌃⇧N]] / [[Ctrl+Alt+Shift+N]]): Abre un pequeño editor flotante desde cualquier aplicación, rellenado con el texto seleccionado en la ventana activa cuando está disponible, listo para guardar directamente en tu nota de destino.
 - **Extraer texto (OCR)**: Elige **Extraer texto (OCR)** en el menú de la bandeja y arrastra sobre cualquier imagen, diapositiva, PDF escaneado o texto no seleccionable en pantalla. Noteelus lee el texto en local en tu dispositivo (Apple Vision en macOS, Windows OCR en Windows) para que puedas copiarlo o guardarlo en una nota.
-- **Webclip** ([[⌘⇧W]] / [[Ctrl+Shift+W]]): Captura una página web sin instalar ninguna extensión en el navegador. Noteelus detecta la URL y el título de la pestaña activa del navegador (o lee una URL copiada del portapapeles) y ofrece tres formatos:
+- **Webclip** ([[⌃⇧W]] / [[Ctrl+Alt+Shift+W]]): Captura una página web sin instalar ninguna extensión en el navegador. Noteelus detecta la URL y el título de la pestaña activa del navegador (o lee una URL copiada del portapapeles) y ofrece tres formatos:
   - **Tarjeta web**: Guarda una captura visual sin conexión dentro de tu nota con el título de la página, dominio, fecha y hora y un botón **Actualizar** de un clic para renovar la vista cuando quieras.
   - **Artículo (Archivo)**: Extrae texto limpio e imágenes en tu nota para leer sin conexión.
   - **Marcador**: Guarda una tarjeta compacta con el enlace, el dominio y un extracto.
@@ -55,7 +55,7 @@ Para ver la sintaxis completa de `:::webclip` y sus atributos, consulta [Clips w
 
 ## 5. Historial local del portapapeles y nota vinculada opcional
 
-Abre la pestaña **Portapapeles** en el menú de la bandeja o pulsa [[⌘⇧V]] ([[Ctrl+Shift+V]] en Windows) desde cualquier sitio para buscar textos, enlaces, imágenes y archivos que hayas copiado:
+Abre la pestaña **Portapapeles** en el menú de la bandeja o pulsa [[⌃⇧V]] ([[Ctrl+Alt+Shift+V]] en Windows) desde cualquier sitio para buscar textos, enlaces, imágenes y archivos que hayas copiado:
 
 - **Pegar al instante**: Pulsa [[Enter]] (o haz clic en un elemento) para copiarlo y pegarlo en la aplicación que estabas usando. Pulsa [[Shift+Enter]] para pegarlo como texto sin formato.
 - **Enviar a Noteelus**: Pulsa [[⌘Enter]] ([[Ctrl+Enter]] en Windows), o haz clic en `+` en una fila, para añadir el elemento a tu nota de destino de capturas.
@@ -69,7 +69,7 @@ En **Ajustes → Bandeja, Capturas y Portapapeles**, puedes vincular el historia
 - Elige si los elementos más recientes aparecen arriba o abajo en la nota, y si quieres incluir el nombre de la aplicación de origen y las imágenes copiadas.
 - Las contraseñas y elementos ocultos nunca se escriben en la nota vinculada, y vaciar el historial más tarde no borra lo que ya quedó guardado en la nota.
 
-::media{light="/assets/guide/guide-clipboard-palette.jpg" dark="/assets/guide/guide-clipboard-palette-dark.jpg" alt="Paleta flotante del historial del portapapeles de Noteelus mostrando búsqueda, elementos fijados, miniatura de imagen, etiqueta de nota vinculada y atajos de pegado." caption="Pulsa ⌘⇧V (o Ctrl+Shift+V) desde cualquier app para buscar, fijar, pegar al instante o añadir elementos a una nota de Noteelus."}
+::media{light="/assets/guide/guide-clipboard-palette.jpg" dark="/assets/guide/guide-clipboard-palette-dark.jpg" alt="Paleta flotante del historial del portapapeles de Noteelus mostrando búsqueda, elementos fijados, miniatura de imagen, etiqueta de nota vinculada y atajos de pegado." caption="Pulsa ⌃⇧V (o Ctrl+Alt+Shift+V) desde cualquier app para buscar, fijar, pegar al instante o añadir elementos a una nota de Noteelus."}
 
 ## 6. Permisos y aplicación bloqueada
 

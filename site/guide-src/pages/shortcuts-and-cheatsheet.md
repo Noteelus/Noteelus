@@ -19,14 +19,14 @@ These shortcuts work from any app while Noteelus is running (customize or disabl
 
 | Action | macOS | Windows / Linux |
 |:-------|:------|:----------------|
-| Open Clipboard History | [[⌘⇧V]] | [[Ctrl+Shift+V]] |
-| Quick Note | [[⌘⇧N]] | [[Ctrl+Shift+N]] |
-| Screenshot (Area / Window / Full Screen) | [[⌘⇧2]] | [[Ctrl+Shift+2]] |
-| Manual Scroll Capture | [[⌘⇧3]] | [[Ctrl+Shift+3]] |
-| Record Video & Audio | [[⌘⇧4]] | [[Ctrl+Shift+4]] |
-| Webclip (Visual Card / Article / Bookmark) | [[⌘⇧W]] | [[Ctrl+Shift+W]] |
+| Open Clipboard History | [[⌃⇧V]] | [[Ctrl+Alt+Shift+V]] |
+| Quick Note | [[⌃⇧N]] | [[Ctrl+Alt+Shift+N]] |
+| Screenshot (Area / Window / Full Screen) | [[⌃⇧2]] | [[Ctrl+Alt+Shift+2]] |
+| Manual Scroll Capture | [[⌃⇧3]] | [[Ctrl+Alt+Shift+3]] |
+| Record Video & Audio | [[⌃⇧4]] | [[Ctrl+Alt+Shift+4]] |
+| Webclip (Visual Card / Article / Bookmark) | [[⌃⇧W]] | [[Ctrl+Alt+Shift+W]] |
 
-Inside the **Clipboard History** palette (`⌘⇧V` / `Ctrl+Shift+V`):
+Inside the **Clipboard History** palette (`⌃⇧V` / `Ctrl+Alt+Shift+V`):
 
 | Action | macOS | Windows / Linux |
 |:-------|:------|:----------------|

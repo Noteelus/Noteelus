@@ -17,14 +17,14 @@ Varsayılan olarak, ana Noteelus penceresini kapatmak Noteelus'u menü çubuğun
 
 ### Ekran Görüntüsü (Alan, Pencere veya Tam Ekran)
 
-[[⌘⇧2]] (Windows'ta [[Ctrl+Shift+2]]) tuşlarına basın veya tepsi menüsünden **Ekran Görüntüsü**'nü seçin:
+[[⌃⇧2]] (Windows'ta [[Ctrl+Alt+Shift+2]]) tuşlarına basın veya tepsi menüsünden **Ekran Görüntüsü**'nü seçin:
 
 - Dikdörtgen bir alanı yakalamak için ekranda sürükleyin, bir pencereyi yakalamak için o pencereye tıklayın veya tüm ekranı yakalayın.
 - Yakalama sonrası önizleme kartından **Düzenle**'ye tıklayarak görsele oklar, dikdörtgenler, vurgular, bulanıklaştırma (sansürleme) ve metin etiketleri ekleyin ya da kaydetmeden önce Yardımlı Fotoğraf Düzenleyici ile kırpıp döndürün.
 
 ### Manuel Kaydırmalı Yakalama
 
-Uzun bir web sayfasını, sohbet akışını veya belgeyi tek bir uzun görsel halinde yakalamak için [[⌘⇧3]] (Windows'ta [[Ctrl+Shift+3]]) tuşlarına basın veya tepsi menüsünden **Kaydırmalı Yakalama**'yı seçin:
+Uzun bir web sayfasını, sohbet akışını veya belgeyi tek bir uzun görsel halinde yakalamak için [[⌃⇧3]] (Windows'ta [[Ctrl+Alt+Shift+3]]) tuşlarına basın veya tepsi menüsünden **Kaydırmalı Yakalama**'yı seçin:
 
 1. Kaydetmek istediğiniz dikey bölgeyi seçmek için sürükleyin.
 2. İzleme dörtgeninizi, fare tekerleğinizi veya kaydırma çubuğunuzu kullanarak **kendi hızınızda manuel olarak** kaydırın (Noteelus sayfayı sizin yerinize otomatik olarak kaydırmaz).
@@ -32,7 +32,7 @@ Uzun bir web sayfasını, sohbet akışını veya belgeyi tek bir uzun görsel h
 
 ## 3. Sesli Ekran Videosu ve GIF Kaydı
 
-Hareket ve ses yakalamak için [[⌘⇧4]] (Windows'ta [[Ctrl+Shift+4]]) tuşlarına basın veya tepsi menüsünden **Video Kaydet**'i seçin:
+Hareket ve ses yakalamak için [[⌃⇧4]] (Windows'ta [[Ctrl+Alt+Shift+4]]) tuşlarına basın veya tepsi menüsünden **Video Kaydet**'i seçin:
 
 - Bir **Alan**, bir **Pencere** veya **Tam ekran** seçin.
 - Çıktı biçimini seçin (**MP4** varsayılan olarak 30 fps'dir, Ayarlar'da 10 ile 60 fps arasında ayarlanabilir; veya kısa bir **GIF**).
@@ -42,9 +42,9 @@ Hareket ve ses yakalamak için [[⌘⇧4]] (Windows'ta [[Ctrl+Shift+4]]) tuşlar
 
 ## 4. Hızlı Not, Ekran OCR ve Webclip {#4-quick-note-screen-ocr-webclip}
 
-- **Hızlı Not** ([[⌘⇧N]] / [[Ctrl+Shift+N]]): Herhangi bir uygulamadan küçük bir kayan düzenleyici açar; uygunsa ön plandaki uygulamanızda seçili metinle önceden doldurulmuş olarak doğrudan hedef notunuza kaydetmeye hazırdır.
+- **Hızlı Not** ([[⌃⇧N]] / [[Ctrl+Alt+Shift+N]]): Herhangi bir uygulamadan küçük bir kayan düzenleyici açar; uygunsa ön plandaki uygulamanızda seçili metinle önceden doldurulmuş olarak doğrudan hedef notunuza kaydetmeye hazırdır.
 - **Metin Çıkar (OCR)**: Tepsi menüsünde **Metin Çıkar (OCR)** seçeneğini seçin ve ekrandaki herhangi bir görselin, slaydın, taranmış PDF'nin veya seçilemeyen metnin üzerine sürükleyin. Noteelus metni cihazınızda yerel olarak okur (macOS'ta Apple Vision, Windows'ta Windows OCR); böylece kopyalayabilir veya bir nota kaydedebilirsiniz.
-- **Webclip** ([[⌘⇧W]] / [[Ctrl+Shift+W]]): Tarayıcı uzantısı gerekmeden bir web sayfasını yakalar. Noteelus tarayıcınızdaki etkin sekme URL'sini ve başlığını algılar (veya panonuzdan kopyalanan bir URL'yi okur) ve üç biçim sunar:
+- **Webclip** ([[⌃⇧W]] / [[Ctrl+Alt+Shift+W]]): Tarayıcı uzantısı gerekmeden bir web sayfasını yakalar. Noteelus tarayıcınızdaki etkin sekme URL'sini ve başlığını algılar (veya panonuzdan kopyalanan bir URL'yi okur) ve üç biçim sunar:
   - **Web kartı**: Sayfa başlığı, alan adı, zaman damgası ve anlık görüntüyü istediğiniz zaman güncellemek için tek tıkla **Yenile** düğmesi içeren çevrimdışı bir görsel anlık görüntü kartını notunuza kaydeder.
   - **Makale (Arşiv)**: Çevrimdışı okuma için temiz, okunabilir metni ve görselleri notunuza çıkarır.
   - **Yer imi**: Bağlantı, alan adı ve özet içeren kompakt bir özet kartı kaydeder.
@@ -55,7 +55,7 @@ Ham `:::webclip` sözdizimi ve öznitelikleri için [Web Klipleri (Görsel Kartl
 
 ## 5. Yerel Pano Geçmişi ve İsteğe Bağlı Bağlı Not
 
-Kopyaladığınız metinlerde, bağlantılarda, görsellerde ve dosyalarda arama yapmak için tepsi menüsünde **Pano** sekmesini açın veya herhangi bir yerden [[⌘⇧V]] (Windows'ta [[Ctrl+Shift+V]]) tuşlarına basın:
+Kopyaladığınız metinlerde, bağlantılarda, görsellerde ve dosyalarda arama yapmak için tepsi menüsünde **Pano** sekmesini açın veya herhangi bir yerden [[⌃⇧V]] (Windows'ta [[Ctrl+Alt+Shift+V]]) tuşlarına basın:
 
 - **Hemen geri yapıştırın**: Kopyalayıp az önce kullandığınız uygulamaya yapıştırmak için [[Enter]] tuşuna basın (veya bir öğeye tıklayın). Biçimlendirme olmadan düz metin olarak yapıştırmak için [[Shift+Enter]] tuşlarına basın.
 - **Noteelus'a gönderin**: Öğeyi yakalama hedef notunuza eklemek için [[⌘Enter]] (Windows'ta [[Ctrl+Enter]]) tuşlarına basın veya satırdaki `+` simgesine tıklayın.
@@ -69,7 +69,7 @@ Kopyaladığınız metinlerde, bağlantılarda, görsellerde ve dosyalarda arama
 - Yeni öğelerin notun üstünde mi yoksa altında mı görüneceğini ve kaynak uygulama adıyla kopyalanan görsellerin dahil edilip edilmeyeceğini seçin.
 - Parolalar ve gizli öğeler bağlı nota asla yazılmaz ve daha sonra pano geçmişini temizlemek notta zaten kaydedilmiş girişleri silmez.
 
-::media{light="/assets/guide/guide-clipboard-palette.jpg" dark="/assets/guide/guide-clipboard-palette-dark.jpg" alt="Arama, sabitlenmiş öğeler, görsel küçük resmi, bağlı not etiketi ve klavye yapıştırma kısayollarını gösteren Noteelus kayan Pano Geçmişi paleti." caption="Arama yapmak, sabitlemek, hemen geri yapıştırmak veya öğeleri bir Noteelus notuna eklemek için herhangi bir uygulamadan ⌘⇧V (veya Ctrl+Shift+V) tuşlarına basın."}
+::media{light="/assets/guide/guide-clipboard-palette.jpg" dark="/assets/guide/guide-clipboard-palette-dark.jpg" alt="Arama, sabitlenmiş öğeler, görsel küçük resmi, bağlı not etiketi ve klavye yapıştırma kısayollarını gösteren Noteelus kayan Pano Geçmişi paleti." caption="Arama yapmak, sabitlemek, hemen geri yapıştırmak veya öğeleri bir Noteelus notuna eklemek için herhangi bir uygulamadan ⌃⇧V (veya Ctrl+Alt+Shift+V) tuşlarına basın."}
 
 ## 6. İzinler ve Kilitli Uygulama
 

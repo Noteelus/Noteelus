@@ -19,14 +19,14 @@ Estos atajos funcionan desde cualquier aplicación mientras Noteelus está abier
 
 | Acción | macOS | Windows / Linux |
 |:-------|:------|:----------------|
-| Abrir historial del portapapeles | [[⌘⇧V]] | [[Ctrl+Shift+V]] |
-| Nota rápida | [[⌘⇧N]] | [[Ctrl+Shift+N]] |
-| Captura de pantalla (área / ventana / pantalla completa) | [[⌘⇧2]] | [[Ctrl+Shift+2]] |
-| Captura con desplazamiento manual | [[⌘⇧3]] | [[Ctrl+Shift+3]] |
-| Grabar vídeo y audio | [[⌘⇧4]] | [[Ctrl+Shift+4]] |
-| Webclip (Tarjeta web / Artículo / Marcador) | [[⌘⇧W]] | [[Ctrl+Shift+W]] |
+| Abrir historial del portapapeles | [[⌃⇧V]] | [[Ctrl+Alt+Shift+V]] |
+| Nota rápida | [[⌃⇧N]] | [[Ctrl+Alt+Shift+N]] |
+| Captura de pantalla (área / ventana / pantalla completa) | [[⌃⇧2]] | [[Ctrl+Alt+Shift+2]] |
+| Captura con desplazamiento manual | [[⌃⇧3]] | [[Ctrl+Alt+Shift+3]] |
+| Grabar vídeo y audio | [[⌃⇧4]] | [[Ctrl+Alt+Shift+4]] |
+| Webclip (Tarjeta web / Artículo / Marcador) | [[⌃⇧W]] | [[Ctrl+Alt+Shift+W]] |
 
-Dentro de la paleta de **Historial del portapapeles** (`⌘⇧V` / `Ctrl+Shift+V`):
+Dentro de la paleta de **Historial del portapapeles** (`⌃⇧V` / `Ctrl+Alt+Shift+V`):
 
 | Acción | macOS | Windows / Linux |
 |:-------|:------|:----------------|

@@ -19,14 +19,14 @@ Estes atalhos funcionam a partir de qualquer aplicativo enquanto o Noteelus esti
 
 | Ação | macOS | Windows / Linux |
 |:-----|:------|:----------------|
-| Abrir Histórico da área de transferência | [[⌘⇧V]] | [[Ctrl+Shift+V]] |
-| Nota rápida | [[⌘⇧N]] | [[Ctrl+Shift+N]] |
-| Captura de tela (Área / Janela / Tela cheia) | [[⌘⇧2]] | [[Ctrl+Shift+2]] |
-| Captura com rolagem manual | [[⌘⇧3]] | [[Ctrl+Shift+3]] |
-| Gravar vídeo e áudio | [[⌘⇧4]] | [[Ctrl+Shift+4]] |
-| Webclip (Cartão web / Artigo / Marcador) | [[⌘⇧W]] | [[Ctrl+Shift+W]] |
+| Abrir Histórico da área de transferência | [[⌃⇧V]] | [[Ctrl+Alt+Shift+V]] |
+| Nota rápida | [[⌃⇧N]] | [[Ctrl+Alt+Shift+N]] |
+| Captura de tela (Área / Janela / Tela cheia) | [[⌃⇧2]] | [[Ctrl+Alt+Shift+2]] |
+| Captura com rolagem manual | [[⌃⇧3]] | [[Ctrl+Alt+Shift+3]] |
+| Gravar vídeo e áudio | [[⌃⇧4]] | [[Ctrl+Alt+Shift+4]] |
+| Webclip (Cartão web / Artigo / Marcador) | [[⌃⇧W]] | [[Ctrl+Alt+Shift+W]] |
 
-Dentro da paleta do **Histórico da área de transferência** (`⌘⇧V` / `Ctrl+Shift+V`):
+Dentro da paleta do **Histórico da área de transferência** (`⌃⇧V` / `Ctrl+Alt+Shift+V`):
 
 | Ação | macOS | Windows / Linux |
 |:-----|:------|:----------------|

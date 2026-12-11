@@ -17,14 +17,14 @@ Por padrão, fechar a janela principal mantém o Noteelus rodando em segundo pla
 
 ### Captura de tela (Área, Janela ou Tela cheia)
 
-Pressione [[⌘⇧2]] (ou [[Ctrl+Shift+2]] no Windows) ou escolha **Captura de tela** no menu da bandeja:
+Pressione [[⌃⇧2]] (ou [[Ctrl+Alt+Shift+2]] no Windows) ou escolha **Captura de tela** no menu da bandeja:
 
 - Arraste na tela para capturar uma área retangular, clique em uma janela para capturá-la ou capture a tela inteira.
 - No cartão de prévia após a captura, clique em **Editar** para desenhar setas, retângulos, destaques, desfoque (ocultação) e rótulos de texto, ou recorte e gire a imagem com o Editor de foto assistido antes de salvar.
 
 ### Captura com rolagem manual
 
-Pressione [[⌘⇧3]] (ou [[Ctrl+Shift+3]] no Windows) ou escolha **Captura com rolagem** no menu da bandeja para transformar uma página longa, conversa ou documento em uma única imagem vertical:
+Pressione [[⌃⇧3]] (ou [[Ctrl+Alt+Shift+3]] no Windows) ou escolha **Captura com rolagem** no menu da bandeja para transformar uma página longa, conversa ou documento em uma única imagem vertical:
 
 1. Arraste para selecionar a região vertical que deseja registrar.
 2. Role **manualmente no seu ritmo** usando o trackpad, a roda do mouse ou a barra de rolagem (o Noteelus nunca rola a página sozinho).
@@ -32,7 +32,7 @@ Pressione [[⌘⇧3]] (ou [[Ctrl+Shift+3]] no Windows) ou escolha **Captura com 
 
 ## 3. Gravação de vídeo da tela e GIF com áudio
 
-Pressione [[⌘⇧4]] (ou [[Ctrl+Shift+4]] no Windows) ou escolha **Gravar vídeo** no menu da bandeja para capturar movimento e som:
+Pressione [[⌃⇧4]] (ou [[Ctrl+Alt+Shift+4]] no Windows) ou escolha **Gravar vídeo** no menu da bandeja para capturar movimento e som:
 
 - Selecione uma **Área**, uma **Janela** ou a **Tela cheia**.
 - Escolha o formato de saída (**MP4** a 30 fps por padrão, ajustável de 10 a 60 fps em Configurações, ou um **GIF** curto).
@@ -42,9 +42,9 @@ Pressione [[⌘⇧4]] (ou [[Ctrl+Shift+4]] no Windows) ou escolha **Gravar víde
 
 ## 4. Nota rápida, OCR de tela e Webclip {#4-quick-note-screen-ocr-webclip}
 
-- **Nota rápida** ([[⌘⇧N]] / [[Ctrl+Shift+N]]): Abre um pequeno editor flutuante de qualquer aplicativo, já preenchido com o texto selecionado no app em foco quando disponível, pronto para salvar direto na nota de destino.
+- **Nota rápida** ([[⌃⇧N]] / [[Ctrl+Alt+Shift+N]]): Abre um pequeno editor flutuante de qualquer aplicativo, já preenchido com o texto selecionado no app em foco quando disponível, pronto para salvar direto na nota de destino.
 - **Extrair texto (OCR)**: Escolha **Extrair texto (OCR)** no menu da bandeja e arraste sobre qualquer imagem, slide, PDF digitalizado ou texto não selecionável na tela. O Noteelus lê o texto localmente no seu dispositivo (Apple Vision no macOS, Windows OCR no Windows) para você copiar ou salvar em uma nota.
-- **Webclip** ([[⌘⇧W]] / [[Ctrl+Shift+W]]): Captura uma página da web sem precisar de extensão no navegador. O Noteelus detecta a URL e o título da aba ativa do navegador (ou lê uma URL copiada da área de transferência) e oferece três formatos:
+- **Webclip** ([[⌃⇧W]] / [[Ctrl+Alt+Shift+W]]): Captura uma página da web sem precisar de extensão no navegador. O Noteelus detecta a URL e o título da aba ativa do navegador (ou lê uma URL copiada da área de transferência) e oferece três formatos:
   - **Cartão web**: Salva um cartão visual offline na sua nota com título da página, domínio, data e hora, além de um botão **Atualizar** de um clique para renovar o registro quando quiser.
   - **Artigo (Arquivo)**: Extrai texto limpo e imagens para a sua nota para leitura offline.
   - **Marcador**: Salva um cartão compacto com o link, o domínio e um resumo.
@@ -55,7 +55,7 @@ Para ver a sintaxe `:::webclip` e os atributos, consulte [Web Clips (Cartões we
 
 ## 5. Histórico local da área de transferência e nota vinculada opcional
 
-Abra a aba **Área de transferência** no menu da bandeja ou pressione [[⌘⇧V]] ([[Ctrl+Shift+V]] no Windows) de qualquer lugar para buscar textos, links, imagens e arquivos copiados:
+Abra a aba **Área de transferência** no menu da bandeja ou pressione [[⌃⇧V]] ([[Ctrl+Alt+Shift+V]] no Windows) de qualquer lugar para buscar textos, links, imagens e arquivos copiados:
 
 - **Colar de volta na hora**: Pressione [[Enter]] (ou clique em um item) para copiar e colar no aplicativo que você estava usando. Pressione [[Shift+Enter]] para colar como texto simples sem formatação.
 - **Enviar para o Noteelus**: Pressione [[⌘Enter]] ([[Ctrl+Enter]] no Windows), ou clique em `+` em uma linha, para anexar o item à nota de destino das capturas.
@@ -69,7 +69,7 @@ Em **Configurações → Bandeja, Capturas e Área de transferência**, você po
 - Escolha se os itens mais novos aparecem no topo ou no final da nota, e se deseja incluir o nome do aplicativo de origem e imagens copiadas.
 - Senhas e itens ocultos nunca são gravados na nota vinculada, e limpar o histórico depois não apaga os registros já salvos na nota.
 
-::media{light="/assets/guide/guide-clipboard-palette.jpg" dark="/assets/guide/guide-clipboard-palette-dark.jpg" alt="Paleta flutuante do Histórico da área de transferência do Noteelus mostrando busca, itens fixados, miniatura de imagem, rótulo da nota vinculada e atalhos de colagem pelo teclado." caption="Pressione ⌘⇧V (ou Ctrl+Shift+V) de qualquer aplicativo para pesquisar, fixar, colar na hora ou enviar itens para uma nota do Noteelus."}
+::media{light="/assets/guide/guide-clipboard-palette.jpg" dark="/assets/guide/guide-clipboard-palette-dark.jpg" alt="Paleta flutuante do Histórico da área de transferência do Noteelus mostrando busca, itens fixados, miniatura de imagem, rótulo da nota vinculada e atalhos de colagem pelo teclado." caption="Pressione ⌃⇧V (ou Ctrl+Alt+Shift+V) de qualquer aplicativo para pesquisar, fixar, colar na hora ou enviar itens para uma nota do Noteelus."}
 
 ## 6. Permissões e aplicativo bloqueado
 

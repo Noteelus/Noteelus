@@ -19,14 +19,14 @@ Bu kısayollar Noteelus çalışırken herhangi bir uygulamadan çalışır (her
 
 | Eylem | macOS | Windows / Linux |
 |:------|:------|:----------------|
-| Pano Geçmişini Aç | [[⌘⇧V]] | [[Ctrl+Shift+V]] |
-| Hızlı Not | [[⌘⇧N]] | [[Ctrl+Shift+N]] |
-| Ekran Görüntüsü (Alan / Pencere / Tam Ekran) | [[⌘⇧2]] | [[Ctrl+Shift+2]] |
-| Manuel Kaydırmalı Yakalama | [[⌘⇧3]] | [[Ctrl+Shift+3]] |
-| Video ve Ses Kaydet | [[⌘⇧4]] | [[Ctrl+Shift+4]] |
-| Webclip (Web kartı / Makale / Yer imi) | [[⌘⇧W]] | [[Ctrl+Shift+W]] |
+| Pano Geçmişini Aç | [[⌃⇧V]] | [[Ctrl+Alt+Shift+V]] |
+| Hızlı Not | [[⌃⇧N]] | [[Ctrl+Alt+Shift+N]] |
+| Ekran Görüntüsü (Alan / Pencere / Tam Ekran) | [[⌃⇧2]] | [[Ctrl+Alt+Shift+2]] |
+| Manuel Kaydırmalı Yakalama | [[⌃⇧3]] | [[Ctrl+Alt+Shift+3]] |
+| Video ve Ses Kaydet | [[⌃⇧4]] | [[Ctrl+Alt+Shift+4]] |
+| Webclip (Web kartı / Makale / Yer imi) | [[⌃⇧W]] | [[Ctrl+Alt+Shift+W]] |
 
-**Pano Geçmişi** paleti (`⌘⇧V` / `Ctrl+Shift+V`) içindeyken:
+**Pano Geçmişi** paleti (`⌃⇧V` / `Ctrl+Alt+Shift+V`) içindeyken:
 
 | Eylem | macOS | Windows / Linux |
 |:------|:------|:----------------|
