@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.158] - 2026-12-11
+- Made the capture region selector overlay and video recording bar multi-screen aware, spanning all connected displays with exact per-screen alignment and automatic toolbar following.
+
 ## [1.0.157] - 2026-12-11
 - Replaced the post-capture preview HUD's **Fichier…** text button with a compact file-download icon button and hover tooltip.
 - Fixed macOS screen capture stealing focus and raising Noteelus's main window over the active app or switching Spaces, while keeping Esc cancellation working globally.

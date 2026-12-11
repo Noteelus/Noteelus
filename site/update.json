@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.157",
+  "version": "1.0.158",
   "publishedAt": "2026-12-11",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.157",
-  "summary": "- Replaced the post-capture preview HUD's **Fichier\u2026** text button with a compact file-download icon button and hover tooltip. - Fixed macOS screen capture stealing focus and raising Noteelus's main window over the active app or switching Spaces, while keeping Esc cancellation working globally.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.158",
+  "summary": "- Made the capture region selector overlay and video recording bar multi-screen aware, spanning all connected displays with exact per-screen alignment and automatic toolbar following.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.157-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.157/Noteelus-1.0.157-mac-apple-silicon.pkg",
-      "size": 129200211,
-      "sha256": "e76ed8c8f30fab721ee780177944772494b171e437035059d948af82d162049b"
+      "name": "Noteelus-1.0.158-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.158/Noteelus-1.0.158-mac-apple-silicon.pkg",
+      "size": 129201845,
+      "sha256": "de028cc22d3e83df8f906fdbc9631bf8abbab670673eb4f09cc45989886a389c"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.157-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.157/Noteelus-1.0.157-mac-intel.pkg",
-      "size": 140992635,
-      "sha256": "d76aeff6025b7b1542d8ca6e9ebbb4458998845110e5028da9d1ebf954f2d62a"
+      "name": "Noteelus-1.0.158-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.158/Noteelus-1.0.158-mac-intel.pkg",
+      "size": 141010395,
+      "sha256": "2830ca0304c3d40d66238d2278cdb7f112dc20e418fd7ba9b42185a04af3cf57"
     },
     "windows": {
-      "name": "Noteelus-1.0.157-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.157/Noteelus-1.0.157-windows.exe",
-      "size": 96559178,
-      "sha256": "cb87047b97ab5e0e1817dd3ad1e8dd0ca72e42309df345d84607ef80efff4aaf"
+      "name": "Noteelus-1.0.158-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.158/Noteelus-1.0.158-windows.exe",
+      "size": 96571606,
+      "sha256": "b1b26a94f1026bd58bf9fdc42babe8293fe119a0f4e466f889c6755b571bce5f"
     },
     "android": {
-      "name": "Noteelus-1.0.157-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.157/Noteelus-1.0.157-android.apk",
-      "size": 15702162,
-      "sha256": "c7850d6d21be9f83ca49885ba7d84debb3a25e5aa14c549c9a0e2d486923a6c6"
+      "name": "Noteelus-1.0.158-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.158/Noteelus-1.0.158-android.apk",
+      "size": 15702166,
+      "sha256": "a0bf85e07cf007fd922c8cae901611f6dfbe88382db6e6bd54834350f3d57a2a"
     }
   }
 }
