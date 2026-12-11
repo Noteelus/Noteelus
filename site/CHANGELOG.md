@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.157] - 2026-12-11
+- Replaced the post-capture preview HUD's **Fichier…** text button with a compact file-download icon button and hover tooltip.
+- Fixed macOS screen capture stealing focus and raising Noteelus's main window over the active app or switching Spaces, while keeping Esc cancellation working globally.
+
 ## [1.0.156] - 2026-12-11
 - Redesigned the post-capture preview HUD with Noteelus's clean sans-serif typography, a dropdown destination selector, borderless actions, a native **Save to file…** (`Fichier…`) export for images and videos, instant non-blocking note saves (background Drive flush), and `Enter`-to-submit across capture text fields.
 - Fixed copying captured screenshots and clipboard history images on macOS by writing native PNG (`NSPasteboardTypePNG`) and TIFF data directly to the system pasteboard so Chromium, Electron, and web apps paste images cleanly.
