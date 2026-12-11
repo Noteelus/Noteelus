@@ -1785,7 +1785,7 @@
     <string name="capture_settings_audio_mic">Mikrofon</string>
     <string name="capture_settings_audio_system">Sistem sesi</string>
     <string name="capture_settings_audio_both">Mikrofon + Sistem</string>
-    <string name="capture_settings_clipboard_enabled">Maccy pano geçmişini etkinleştir</string>
+    <string name="capture_settings_clipboard_enabled">Pano geçmişini etkinleştir</string>
     <string name="capture_settings_clipboard_enabled_desc">Son kopyaları yerel olarak saklar (Drive’a eşitlemez; parolalar her zaman yoksayılır).</string>
     <string name="capture_settings_clipboard_max">Geçmiş sınırı</string>
     <string name="capture_settings_clipboard_hide_locked">Noteelus kilitliyken pano geçmişini gizle</string>

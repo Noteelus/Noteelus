@@ -1757,7 +1757,7 @@
     <string name="capture_settings_audio_mic">麦克风</string>
     <string name="capture_settings_audio_system">系统音频</string>
     <string name="capture_settings_audio_both">麦克风 + 系统</string>
-    <string name="capture_settings_clipboard_enabled">启用 Maccy 剪贴板历史</string>
+    <string name="capture_settings_clipboard_enabled">启用剪贴板历史</string>
     <string name="capture_settings_clipboard_enabled_desc">仅保存在本地设备（不同步到 Drive；自动忽略密码）。</string>
     <string name="capture_settings_clipboard_max">历史上限</string>
     <string name="capture_settings_clipboard_hide_locked">Noteelus 锁定时隐藏剪贴板历史</string>

@@ -1785,7 +1785,7 @@
     <string name="capture_settings_audio_mic">Microfone</string>
     <string name="capture_settings_audio_system">Áudio do sistema</string>
     <string name="capture_settings_audio_both">Microfone + Sistema</string>
-    <string name="capture_settings_clipboard_enabled">Ativar histórico da área de transferência Maccy</string>
+    <string name="capture_settings_clipboard_enabled">Ativar histórico da área de transferência</string>
     <string name="capture_settings_clipboard_enabled_desc">Guarda cópias recentes localmente (excluído do Drive; palavras-passe são sempre ignoradas).</string>
     <string name="capture_settings_clipboard_max">Limite do histórico</string>
     <string name="capture_settings_clipboard_hide_locked">Ocultar histórico enquanto o Noteelus estiver bloqueado</string>

@@ -1785,7 +1785,7 @@
     <string name="capture_settings_audio_mic">Micrófono</string>
     <string name="capture_settings_audio_system">Audio del sistema</string>
     <string name="capture_settings_audio_both">Micrófono + Sistema</string>
-    <string name="capture_settings_clipboard_enabled">Activar historial de portapapeles Maccy</string>
+    <string name="capture_settings_clipboard_enabled">Activar historial de portapapeles</string>
     <string name="capture_settings_clipboard_enabled_desc">Guarda las copias recientes localmente (excluido de Drive; las contraseñas se ignoran siempre).</string>
     <string name="capture_settings_clipboard_max">Límite del historial</string>
     <string name="capture_settings_clipboard_hide_locked">Ocultar historial cuando Noteelus esté bloqueado</string>

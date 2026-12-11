@@ -2,6 +2,12 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.155] - 2026-12-11
+- Copied screenshots, recordings, OCR text, and annotated captures directly to the system clipboard immediately when **Clipboard** is selected in **Save to** (no need to click Accept first), and cleaned up the preview HUD controls with a live **Copié** status badge.
+- Fixed `Esc` cancellation across the screen region selector overlay and floating capture windows even when triggered from the menu bar while Noteelus is backgrounded.
+- Reworked the floating capture preview HUD, annotation editor, tray popover, and confirmation toast with unclipped layered soft drop shadows.
+- Removed all third-party app references from capture menus, settings labels, and User Guide copy.
+
 ## [1.0.154] - 2026-12-11
 - Set **Clipboard** as the default desktop capture destination in **Save to** (switching to **Captures (Inbox)**, **Active note**, **New note**, or a specific note remains one click away in the tray dropdown or Settings).
 - Upgraded the tray popover's **Captures / Presse-papiers** switch into an animated sliding segmented control with horizontal drag support.
@@ -18,7 +24,7 @@ All notable releases of Noteelus are documented here.
 ## [1.0.151] - 2026-12-11
 - Added a desktop menu bar / system tray icon (`#`) with a native vertical menu (**Captures** / **Presse-papiers** tabs), close-to-tray lifecycle, global shortcuts, configurable **Save to** destination, floating post-capture preview card with quick annotations (arrows, rectangles, highlights, blur, text) and optional direct silent save.
 - Added full desktop capture tools: area/window/fullscreen screenshots, strictly manual scrolling capture with a **Stop** button, screen video & GIF recording with **Microphone** / **System audio** / **Both**, floating **Quick Note** (`⌘⇧N`), local **OCR** text extraction, and extension-free **Webclip** (`:::webclip` visual cards with one-click **Refresh**, offline articles, and bookmarks).
-- Added a local Maccy-style **Clipboard History** palette (`⌘⇧V` / `Ctrl+Shift+V`) with instant search, pinning, excluded password apps, privacy protections (never synced to Google Drive), direct auto-paste (`Enter` / `Shift+Enter`), send to Noteelus (`⌘Enter`), and an optional chronological **Linked Note** journal.
+- Added a local **Clipboard History** palette (`⌘⇧V` / `Ctrl+Shift+V`) with instant search, pinning, excluded password apps, privacy protections (never synced to Google Drive), direct auto-paste (`Enter` / `Shift+Enter`), send to Noteelus (`⌘Enter`), and an optional chronological **Linked Note** journal.
 
 ## [1.0.150] - 2026-12-11
 - Added native desktop audio playback and Google Drive streaming for MP3, M4A, AAC, WAV, AIFF, and FLAC attachments (using AVFoundation on macOS and JavaFX Media on Windows/Linux).

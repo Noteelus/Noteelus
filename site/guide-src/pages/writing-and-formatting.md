@@ -73,7 +73,7 @@ Clicking the card opens that note, and you can also read its variables (such as 
 
 ## Web Clips (Visual Cards)
 
-When you save a page with [Menu Bar Webclip](/guide/quick-capture-and-clipboard/#4-quick-note-screen-ocr-webclip-arc-easel-style), Noteelus inserts a `:::webclip` container block (`mode="easel"`, `mode="article"`, or `mode="bookmark"`):
+When you save a page with [Menu Bar Webclip](/guide/quick-capture-and-clipboard/#4-quick-note-screen-ocr-webclip), Noteelus inserts a `:::webclip` container block (`mode="easel"`, `mode="article"`, or `mode="bookmark"`):
 
 ```markdown
 :::webclip[Noteelus User Guide]{url="https://noteelus.github.io/guide/" mode="easel" vw=1280 vh=800 sy=0 updated="2026-12-11T09:00:00Z" domain="noteelus.github.io"}

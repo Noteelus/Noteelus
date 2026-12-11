@@ -116,6 +116,12 @@ internal fun DesktopQuickTextCaptureWindow(
         resizable = true,
         alwaysOnTop = true,
         state = windowState,
+        onPreviewKeyEvent = { ev ->
+            if (ev.type == KeyEventType.KeyDown && ev.key == Key.Escape) {
+                onDismiss()
+                true
+            } else false
+        },
     ) {
         LaunchedEffect(visible) {
             runCatching { bodyFocus.requestFocus() }

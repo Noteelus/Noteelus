@@ -1785,7 +1785,7 @@
     <string name="capture_settings_audio_mic">Microphone</string>
     <string name="capture_settings_audio_system">System audio</string>
     <string name="capture_settings_audio_both">Mic + System</string>
-    <string name="capture_settings_clipboard_enabled">Enable Maccy clipboard history</string>
+    <string name="capture_settings_clipboard_enabled">Enable clipboard history</string>
     <string name="capture_settings_clipboard_enabled_desc">Stores recent copies locally (excluded from Drive sync; passwords are always ignored).</string>
     <string name="capture_settings_clipboard_max">History limit</string>
     <string name="capture_settings_clipboard_hide_locked">Hide clipboard history while Noteelus is locked</string>
