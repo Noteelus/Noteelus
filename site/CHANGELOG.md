@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.152] - 2026-12-11
+- Refined the audio player playhead with a smooth-gliding Voice Memos style handle bounded above the time markers, showing the cursor timestamp tooltip only while scrubbing.
+- Unified online-only (`Drive`) idle audio cards with the local player appearance and added lazy one-time waveform extraction and local caching before and after eviction so cloud audio shows its real waveform.
+
 ## [1.0.150] - 2026-12-11
 - Added native desktop audio playback and Google Drive streaming for MP3, M4A, AAC, WAV, AIFF, and FLAC attachments (using AVFoundation on macOS and JavaFX Media on Windows/Linux).
 - Redesigned the inline audio player with a static peak/RMS waveform display, direct click-and-drag scrubbing on the curve, inline volume/mute controls, and consistent online-only cards with local download/copy actions.

@@ -42,6 +42,7 @@ import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.NoteeManagerImpl
 import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
+import com.melanoxy.noteelus.data.services.SoundPlayer
 import kotlinx.coroutines.CancellationException
 import com.melanoxy.noteelus.data.services.chainUncaughtExceptionHandler
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
@@ -263,6 +264,15 @@ val repositoryModule = module {
                     val jpeg = poster.picture?.encodePosterJpeg() ?: return@MultiAccountDriveSync
                     storage.savePosterFile(storedName, jpeg)
                 }
+            },
+            captureAudioWaveform = { filePath, storedName ->
+                val soundPlayer = koinScope.getOrNullIfOpen<SoundPlayer>() ?: return@MultiAccountDriveSync
+                val storage = koinScope.getOrNullIfOpen<FileStorageManager>() ?: return@MultiAccountDriveSync
+                val vault = koinScope.getOrNullIfOpen<ContainerVault>()
+                if (vault != null && vault.isSealedPath(filePath)) return@MultiAccountDriveSync
+                if (storage.readWaveformFile(storedName) != null) return@MultiAccountDriveSync
+                val waveform = soundPlayer.waveformOf(filePath) ?: return@MultiAccountDriveSync
+                storage.saveWaveformFile(storedName, waveform)
             },
         )
     }

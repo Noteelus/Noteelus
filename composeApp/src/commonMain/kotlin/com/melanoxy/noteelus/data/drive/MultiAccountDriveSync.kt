@@ -75,6 +75,7 @@ class MultiAccountDriveSync(
     private val readsQuota: Boolean = filesAfterNotes,
     private val onAfterSync: (suspend () -> Unit)? = null,
     private val captureVideoPoster: (suspend (filePath: String, storedName: String) -> Unit)? = null,
+    private val captureAudioWaveform: (suspend (filePath: String, storedName: String) -> Unit)? = null,
     private val backgroundSync: DriveBackgroundSync = NoOpDriveBackgroundSync,
     private val isFileActivelyPlaying: (String) -> Boolean = { false },
     private val versionHistory: NoteVersionHistoryStore? = storage?.let { NoteVersionHistoryStore(it) },
@@ -174,6 +175,7 @@ class MultiAccountDriveSync(
         accountKey = "",
         onForgetGone = { names -> forgetGoneForAccount("", names) },
         captureVideoPoster = captureVideoPoster,
+        captureAudioWaveform = captureAudioWaveform,
         isFileActivelyPlaying = isFileActivelyPlaying,
         versionHistory = versionHistory,
     )
@@ -371,6 +373,7 @@ class MultiAccountDriveSync(
                         accountKey = key,
                         onForgetGone = { names -> forgetGoneForAccount(key, names) },
                         captureVideoPoster = captureVideoPoster,
+                        captureAudioWaveform = captureAudioWaveform,
                         isFileActivelyPlaying = isFileActivelyPlaying,
                         versionHistory = versionHistory,
                     )

@@ -95,6 +95,7 @@ internal class DriveAttachments(
     private val localMediaVersionFlow: MutableStateFlow<Long> = MutableStateFlow(0L),
     private val allLocalNotes: suspend () -> List<SyncedNoteRow> = { dao.allNotes() },
     private val captureVideoPoster: (suspend (filePath: String, storedName: String) -> Unit)? = null,
+    private val captureAudioWaveform: (suspend (filePath: String, storedName: String) -> Unit)? = null,
     private val syncProgressFlow: MutableStateFlow<DriveSyncProgress?>? = null,
     private val isFileActivelyPlaying: (String) -> Boolean = { false },
     private val cacheMutex: Mutex = Mutex(),
@@ -1171,6 +1172,13 @@ internal class DriveAttachments(
                     runCatching { capture(pathOf(name), name) }
                 }
             }
+            captureAudioWaveform?.let { capture ->
+                if (FileType.fromExtension(name.substringAfterLast('.', "")) == FileType.AUDIO &&
+                    runCatching { storage.readWaveformFile(name) }.getOrNull() == null
+                ) {
+                    runCatching { capture(pathOf(name), name) }
+                }
+            }
             if (runCatching { storage.deleteFile(pathOf(name)) }.getOrDefault(false)) {
                 evictedAny = true
             }
@@ -1648,6 +1656,13 @@ internal class DriveAttachments(
                 !runCatching { storage.posterFileExists(name) }.getOrDefault(false)
             ) {
                 runCatching { capture(pathOf(name), name) }
+            }
+            captureAudioWaveform?.let { audioCapture ->
+                if (FileType.fromExtension(name.substringAfterLast('.', "")) == FileType.AUDIO &&
+                    runCatching { storage.readWaveformFile(name) }.getOrNull() == null
+                ) {
+                    runCatching { audioCapture(pathOf(name), name) }
+                }
             }
             storage.evictLocalFiles(listOf(name))
             val deleted = runCatching { storage.deleteFile(pathOf(name)) }.getOrDefault(false)
