@@ -1692,7 +1692,7 @@
     <string name="note_details_status_temporary">Временно</string>
     <string name="note_details_status_downloading">Скачивание…</string>
     <string name="note_details_status_pending_upload">Ожидает выгрузки</string>
-    <string name="note_details_action_download_local">Скачать локально</string>
+    <string name="note_details_action_download_local">Хранить локально</string>
     <string name="note_details_action_remove_local">Удалить локальную копию</string>
     <string name="note_details_action_save_copy">Сохранить копию…</string>
     <string name="note_details_versions_section">Предыдущие версии (%1$d)</string>
@@ -1829,6 +1829,7 @@
     <string name="capture_settings_dest_inbox">Captures (заметка Inbox)</string>
     <string name="capture_settings_dest_active">Текущая открытая заметка</string>
     <string name="capture_settings_dest_new">Новая заметка</string>
+    <string name="capture_settings_dest_clipboard">Буфер обмена</string>
     <string name="capture_settings_dest_specific">Выбранная заметка</string>
     <string name="capture_settings_silent_save">Тихое прямое сохранение</string>
     <string name="capture_settings_silent_save_desc">Пропускать карточку предпросмотра и сохранять сразу в место по умолчанию.</string>

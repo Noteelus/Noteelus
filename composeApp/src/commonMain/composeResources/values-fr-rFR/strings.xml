@@ -1625,7 +1625,7 @@
     <string name="note_details_status_temporary">Temporaire</string>
     <string name="note_details_status_downloading">Téléchargement…</string>
     <string name="note_details_status_pending_upload">En attente d’envoi</string>
-    <string name="note_details_action_download_local">Télécharger en local</string>
+    <string name="note_details_action_download_local">Conserver en local</string>
     <string name="note_details_action_remove_local">Supprimer en local</string>
     <string name="note_details_action_save_copy">Enregistrer une copie…</string>
     <string name="note_details_versions_section">Versions précédentes (%1$d)</string>
@@ -1768,6 +1768,7 @@
     <string name="capture_settings_dest_inbox">Captures (note Inbox)</string>
     <string name="capture_settings_dest_active">Note actuellement ouverte</string>
     <string name="capture_settings_dest_new">Nouvelle note</string>
+    <string name="capture_settings_dest_clipboard">Presse-papiers</string>
     <string name="capture_settings_dest_specific">Note spécifique</string>
     <string name="capture_settings_silent_save">Enregistrement direct silencieux</string>
     <string name="capture_settings_silent_save_desc">Ignore la carte d’aperçu post-capture et enregistre directement dans la destination par défaut.</string>

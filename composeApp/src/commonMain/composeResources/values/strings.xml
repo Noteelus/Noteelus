@@ -1630,7 +1630,7 @@
     <string name="note_details_status_temporary">Temporary</string>
     <string name="note_details_status_downloading">Downloading…</string>
     <string name="note_details_status_pending_upload">Pending upload</string>
-    <string name="note_details_action_download_local">Download locally</string>
+    <string name="note_details_action_download_local">Keep locally</string>
     <string name="note_details_action_remove_local">Remove local copy</string>
     <string name="note_details_action_save_copy">Save a copy…</string>
     <string name="note_details_versions_section">Previous versions (%1$d)</string>
@@ -1773,6 +1773,7 @@
     <string name="capture_settings_dest_inbox">Captures (Inbox note)</string>
     <string name="capture_settings_dest_active">Active open note</string>
     <string name="capture_settings_dest_new">New note</string>
+    <string name="capture_settings_dest_clipboard">Clipboard</string>
     <string name="capture_settings_dest_specific">Specific note</string>
     <string name="capture_settings_silent_save">Direct silent save</string>
     <string name="capture_settings_silent_save_desc">Skip the post-capture preview card and save straight into the default destination.</string>

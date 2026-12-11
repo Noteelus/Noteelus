@@ -1608,7 +1608,7 @@
     <string name="note_details_status_temporary">临时</string>
     <string name="note_details_status_downloading">正在下载…</string>
     <string name="note_details_status_pending_upload">等待上传</string>
-    <string name="note_details_action_download_local">下载到本地</string>
+    <string name="note_details_action_download_local">保留在本地</string>
     <string name="note_details_action_remove_local">移除本地副本</string>
     <string name="note_details_action_save_copy">另存副本…</string>
     <string name="note_details_versions_section">历史版本 (%1$d)</string>
@@ -1745,6 +1745,7 @@
     <string name="capture_settings_dest_inbox">Captures（收件箱笔记）</string>
     <string name="capture_settings_dest_active">当前打开的笔记</string>
     <string name="capture_settings_dest_new">新建笔记</string>
+    <string name="capture_settings_dest_clipboard">剪贴板</string>
     <string name="capture_settings_dest_specific">指定笔记</string>
     <string name="capture_settings_silent_save">静默直接保存</string>
     <string name="capture_settings_silent_save_desc">跳过捕获后预览卡片，直接保存到默认目标。</string>

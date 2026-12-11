@@ -1636,7 +1636,7 @@
     <string name="note_details_status_temporary">Temporário</string>
     <string name="note_details_status_downloading">Baixando…</string>
     <string name="note_details_status_pending_upload">Envio pendente</string>
-    <string name="note_details_action_download_local">Baixar localmente</string>
+    <string name="note_details_action_download_local">Manter localmente</string>
     <string name="note_details_action_remove_local">Remover cópia local</string>
     <string name="note_details_action_save_copy">Salvar uma cópia…</string>
     <string name="note_details_versions_section">Versões anteriores (%1$d)</string>
@@ -1773,6 +1773,7 @@
     <string name="capture_settings_dest_inbox">Capturas (nota Inbox)</string>
     <string name="capture_settings_dest_active">Nota aberta atual</string>
     <string name="capture_settings_dest_new">Nova nota</string>
+    <string name="capture_settings_dest_clipboard">Área de transferência</string>
     <string name="capture_settings_dest_specific">Nota específica</string>
     <string name="capture_settings_silent_save">Gravação direta silenciosa</string>
     <string name="capture_settings_silent_save_desc">Ignora o cartão de pré-visualização após a captura e grava diretamente no destino predefinido.</string>
