@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ru" data-guide-lang="ru" data-guide-slug="photos-and-video-editor" data-guide-search="/guide/ru/search-index.json" data-copied-label="Скопировано" data-search-empty="По запросу «{q}» ничего не найдено." class="guide-page">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Фото, видео и встроенный редактор · Руководство Noteelus</title>
+<meta name="description" content="Обрезайте фото, вырезайте фрагменты из видео с предпросмотром, выбирайте звуковые дорожки и обложки, а также просматривайте все файлы в единой галерее.">
+<link rel="canonical" href="https://noteelus.github.io/guide/ru/photos-and-video-editor/">
+<link rel="alternate" hreflang="en" href="https://noteelus.github.io/guide/photos-and-video-editor/">
+<link rel="alternate" hreflang="zh-CN" href="https://noteelus.github.io/guide/zh-cn/photos-and-video-editor/">
+<link rel="alternate" hreflang="ru" href="https://noteelus.github.io/guide/ru/photos-and-video-editor/">
+<link rel="alternate" hreflang="es" href="https://noteelus.github.io/guide/es/photos-and-video-editor/">
+<link rel="alternate" hreflang="pt-BR" href="https://noteelus.github.io/guide/pt-br/photos-and-video-editor/">
+<link rel="alternate" hreflang="fr" href="https://noteelus.github.io/guide/fr/photos-and-video-editor/">
+<link rel="alternate" hreflang="tr" href="https://noteelus.github.io/guide/tr/photos-and-video-editor/">
+<link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/guide/photos-and-video-editor/">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<meta name="theme-color" content="#FAF9F5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Noteelus">
+<meta property="og:title" content="Фото, видео и встроенный редактор · Руководство Noteelus">
+<meta property="og:description" content="Обрезайте фото, вырезайте фрагменты из видео с предпросмотром, выбирайте звуковые дорожки и обложки, а также просматривайте все файлы в единой галерее.">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=6">
+<meta property="og:url" content="https://noteelus.github.io/guide/ru/photos-and-video-editor/">
+<script>
+(function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
+</script>
+<link rel="stylesheet" href="/assets/site.css?v=18">
+<link rel="stylesheet" href="/assets/guide.css?v=2">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="guide-brand-wrap">
+      <button type="button" class="guide-menu-btn" data-guide-menu-btn aria-expanded="false" aria-controls="guide-sidebar" aria-label="Открыть меню руководства">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
+      </button>
+      <a class="brand" href="/">
+        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <span>Noteelus</span>
+      </a>
+      <a class="guide-pill" href="/guide/ru/">Справка</a>
+    </div>
+    <div class="tools">
+      <button type="button" class="guide-search-trigger" data-guide-search-open aria-label="Поиск по справке">
+        <span class="guide-search-trigger-left">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+          <span class="guide-search-trigger-text">Поиск по справке…</span>
+        </span>
+        <span class="guide-search-kbd">⌘K</span>
+      </button>
+      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="Тёмная" title="Переключить светлую / тёмную тему">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
+      </button>
+      <div class="lang-menu" data-lang-menu><button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Язык" title="Язык"><svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg><span class="lang-name-full" data-lang-full>Русский</span><span class="lang-name-short" data-lang-short>RU</span><svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg></button><div class="lang-popover" data-lang-popover role="listbox" aria-label="Язык" hidden><button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="false"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="false"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="true"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="false"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="false"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="false"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="false"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button></div></div>
+      <span class="tools-sep" aria-hidden="true"></span>
+      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+    </div>
+  </div>
+</header>
+
+<div class="guide-drawer-backdrop" data-guide-backdrop data-open="false"></div>
+
+<div class="guide-shell">
+  <aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar data-open="false" aria-label="Навигация по руководству">
+    <div class="guide-sidebar-mobile-head">
+      <span>Руководство Noteelus</span>
+      <button type="button" class="guide-sidebar-close" data-guide-sidebar-close aria-label="Закрыть меню руководства">×</button>
+    </div>
+    <nav>
+      <div class="guide-nav-group"><div class="guide-nav-heading">Начало работы</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/ru/"><span>Добро пожаловать в Noteelus</span></a></li><li><a class="guide-nav-link" href="/guide/ru/getting-started/"><span>Установка и настройка</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Повседневные задачи</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/ru/travel-journal/"><span>Планирование и дневник поездок</span></a></li><li><a class="guide-nav-link" href="/guide/ru/everyday-calculators/"><span>Бюджеты, рецепты и списки</span></a></li><li><a class="guide-nav-link" href="/guide/ru/spaces-and-organization/"><span>Пространства, браузеры и поиск</span></a></li><li><a class="guide-nav-link is-active" aria-current="page" href="/guide/ru/photos-and-video-editor/"><span>Фото, видео и встроенный редактор</span></a></li><li><a class="guide-nav-link" href="/guide/ru/quick-capture-and-clipboard/"><span>Захват из трея и буфер обмена</span></a></li><li><a class="guide-nav-link" href="/guide/ru/phone-and-sync/"><span>Синхронизация компьютера и телефона</span></a></li><li><a class="guide-nav-link" href="/guide/ru/teamwork-and-sharing/"><span>Совместная работа и локальный Wi-Fi</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Приватность и пароли</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/ru/privacy-and-vaults/"><span>Личные папки под замком</span></a></li><li><a class="guide-nav-link" href="/guide/ru/keychain/"><span>Пароли, коды 2FA и карты</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Справочник синтаксиса</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/ru/writing-and-formatting/"><span>Текст, оформление и ссылки на заметки</span></a></li><li><a class="guide-nav-link" href="/guide/ru/formulas-and-charts/"><span>Формулы, поля и живые графики</span></a></li><li><a class="guide-nav-link" href="/guide/ru/live-api-blocks/"><span>Внешние данные (API-блоки)</span></a></li><li><a class="guide-nav-link" href="/guide/ru/shortcuts-and-cheatsheet/"><span>Горячие клавиши и шпаргалка</span></a></li></ul></div>
+    </nav>
+  </aside>
+
+  <main class="guide-article">
+    <div class="guide-breadcrumb">Повседневные задачи</div>
+    <h1>Фото, видео и встроенный редактор</h1>
+    <p class="guide-lead">Обрезайте фото, вырезайте фрагменты из видео с предпросмотром, выбирайте звуковые дорожки и обложки, а также просматривайте все файлы в единой галерее.</p>
+    <p>Перетаскивайте фотографии, анимированные GIF, видео, голосовые записи и PDF прямо в любую заметку. В Noteelus также встроены редакторы фото и видео, чтобы обрезать снимки и монтировать ролики прямо в приложении.</p>
+<h2 id="добавление-и-организация-медиафайлов">Добавление и организация медиафайлов<a class="guide-anchor" href="#добавление-и-организация-медиафайлов" aria-label="Ссылка на Добавление и организация медиафайлов">#</a></h2>
+<ul><li><strong>Быстрый импорт</strong>: перетащите файлы в заметку, вставьте снимок экрана из буфера обмена или нажмите <strong>Медиа</strong> на панели инструментов.</li><li><strong>Галереи в один ряд</strong>: разместите две или более фотографии в одной строке, чтобы они выстроились в аккуратную горизонтальную галерею.</li><li><strong>Анимированные GIF</strong>: воспроизводятся прямо в заметке. Наведите курсор или коснитесь GIF, чтобы поставить на паузу или продолжить, либо отключите автовоспроизведение в разделе <em>Настройки → Оформление</em>.</li><li><strong>Повторное использование без дубликатов</strong>: если добавить одно и то же изображение или PDF в несколько заметок, файл хранится в одном экземпляре. В окне <strong>Прикрепить файлы</strong> нажмите <strong>Использовать ранее добавленные</strong>, чтобы выбрать любой файл из вашего рабочего пространства.</li></ul>
+<h2 id="встроенный-фоторедактор">Встроенный фоторедактор<a class="guide-anchor" href="#встроенный-фоторедактор" aria-label="Ссылка на Встроенный фоторедактор">#</a></h2>
+<p>Включите переключатель <strong>Изменить перед импортом</strong> в окне <strong>Прикрепить файлы</strong>, чтобы обработать снимок перед добавлением в заметку:</p>
+<ul><li>Свободно перетаскивайте рамку обрезки или выберите готовые пропорции (<strong>Исходное</strong>, <strong>1:1</strong>, <strong>16:9</strong>, <strong>4:3</strong> или <strong>3:2</strong>).</li><li>Поворачивайте изображение влево или вправо на 90°, отражайте по горизонтали или вертикали и сразу проверяйте итоговое разрешение.</li><li>При желании введите подпись под предпросмотром, затем нажмите <strong>Добавить</strong>.</li></ul>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-image-editor.jpg" loading="lazy" alt="Встроенный фоторедактор Noteelus с фотографией заката в Лиссабоне, рамкой обрезки, пресетами пропорций и кнопками поворота и отражения."><img class="theme-dark" src="/assets/guide/guide-image-editor-dark.jpg" loading="lazy" alt="Встроенный фоторедактор Noteelus с фотографией заката в Лиссабоне, рамкой обрезки, пресетами пропорций и кнопками поворота и отражения."></div><figcaption>Обрезайте, поворачивайте, отражайте и подписывайте фотографии перед вставкой в заметку.</figcaption></figure>
+<h2 id="assisted-video-editor">Встроенный видеоредактор<a class="guide-anchor" href="#assisted-video-editor" aria-label="Ссылка на Встроенный видеоредактор">#</a></h2>
+<p>Обрезайте начало и конец ролика, вырезайте лишние паузы в середине или отключайте шумную звуковую дорожку прямо в Noteelus. Видеоредактор работает как <strong>до импорта</strong>, так и <strong>после импорта</strong> (нажмите <strong>••• → Редактировать видео</strong> на любом видео в заметке).</p>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-video-editor.jpg" loading="lazy" alt="Встроенный видеоредактор Noteelus со шкалой времени, оставленными и вырезанными фрагментами, кнопками начала и конца и выбором аудиодорожки."><img class="theme-dark" src="/assets/guide/guide-video-editor-dark.jpg" loading="lazy" alt="Встроенный видеоредактор Noteelus со шкалой времени, оставленными и вырезанными фрагментами, кнопками начала и конца и выбором аудиодорожки."></div><figcaption>Обрезайте края, вырезайте фрагменты из середины, проверяйте результат клавишей Пробел и выбирайте аудиодорожку.</figcaption></figure>
+<h3 id="как-обрезать-ролик-или-вырезать-фрагмент">Как обрезать ролик или вырезать фрагмент<a class="guide-anchor" href="#как-обрезать-ролик-или-вырезать-фрагмент" aria-label="Ссылка на Как обрезать ролик или вырезать фрагмент">#</a></h3>
+<ol><li><strong>Задайте начало и конец</strong>: перетащите маркеры на шкале времени либо переместите курсор воспроизведения и нажмите <strong>Начать здесь</strong> (<kbd>I</kbd>) и <strong>Закончить здесь</strong> (<kbd>O</kbd>).</li><li><strong>Вырежьте фрагмент в середине</strong>: поставьте курсор в начало ненужного участка и нажмите <strong>Разделить</strong> (<kbd>S</kbd>), сделайте второе разделение там, где продолжается нужная часть, выберите лишний фрагмент и нажмите <strong>Вырезать фрагмент</strong>.</li><li><strong>Предпросмотр результата</strong>: нажмите <kbd>Space</kbd> (или кнопку <strong>Воспроизвести</strong>), чтобы посмотреть ролик с пропуском вырезанных фрагментов до экспорта.</li><li><strong>Масштаб шкалы времени</strong>: используйте <code>+</code> / <code>−</code> (или <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + прокрутка), чтобы приблизить шкалу для точного разреза.</li><li><strong>Аудиодорожка и кадр обложки</strong>: у видео с несколькими дорожками выберите нужную дорожку или нажмите <strong>Без звука</strong>, чтобы убрать звук. После вставки в заметку нажмите <strong>••• → Выбрать превью</strong>, чтобы задать точный кадр, который будет показан на странице.</li></ol>
+<aside class="callout is-tip"><div class="callout-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8a4.2 4.2 0 0 0-2.5 7.6c.4.3.7.8.7 1.3v.6h3.6v-.6c0-.5.3-1 .7-1.3A4.2 4.2 0 0 0 8 1.8z"/><path d="M6.4 13.5h3.2"/></svg><span>По возможности сохраняется исходное качество</span></div><p>Noteelus избегает лишнего перекодирования при совместимой обрезке и поддерживает файлы <code>.mp4</code>, <code>.mov</code>, <code>.mkv</code>, <code>.webm</code> и <code>.avi</code>.</p></aside>
+<h2 id="единая-галерея-файлы">Единая галерея «Файлы»<a class="guide-anchor" href="#единая-галерея-файлы" aria-label="Ссылка на Единая галерея «Файлы»">#</a></h2>
+<p>Нажмите <strong>Файлы</strong> на левой панели (или нажмите <kbd>⇧⌘F</kbd> / <kbd>Ctrl+Shift+F</kbd>), чтобы открыть все вложения из текущего пространства в одном месте:</p>
+<ul><li>Фильтруйте по категориям <strong>Изображения</strong>, <strong>GIF</strong>, <strong>Видео</strong>, <strong>Аудио</strong> или <strong>Другие</strong> (включая PDF).</li><li>Смотрите, <strong>в каких заметках используется каждый файл</strong>, и переходите к любой из них в один клик.</li><li>Нажмите <strong>Сохранить копию…</strong> на любом изображении, видео, аудиофайле или PDF, чтобы сохранить файл за пределы Noteelus.</li></ul>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/comp-files-gallery.jpg?v=4" loading="lazy" alt="Единая галерея «Файлы» в Noteelus с фотографиями, GIF, видео, голосовыми записями и PDF."><img class="theme-dark" src="/assets/comp-files-gallery-dark.jpg?v=4" loading="lazy" alt="Единая галерея «Файлы» в Noteelus с фотографиями, GIF, видео, голосовыми записями и PDF."></div><figcaption>Просматривайте все фотографии, видео, голосовые заметки и PDF из ваших заметок в одной галерее.</figcaption></figure>
+    <nav class="guide-pager" aria-label="Страницы руководства">
+      <a class="pager-card" href="/guide/ru/spaces-and-organization/"><span class="pager-dir">← Назад</span><span class="pager-title">Пространства, браузеры и поиск</span></a>
+      <a class="pager-card is-next" href="/guide/ru/quick-capture-and-clipboard/"><span class="pager-dir">Далее →</span><span class="pager-title">Захват из трея и буфер обмена</span></a>
+    </nav>
+  </main>
+
+  <aside class="guide-toc" aria-label="На этой странице"><div class="guide-toc-title">На этой странице</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#добавление-и-организация-медиафайлов">Добавление и организация медиафайлов</a></li><li><a class="guide-toc-link" href="#встроенный-фоторедактор">Встроенный фоторедактор</a></li><li><a class="guide-toc-link" href="#assisted-video-editor">Встроенный видеоредактор</a></li><li><a class="guide-toc-link is-sub" href="#как-обрезать-ролик-или-вырезать-фрагмент">Как обрезать ролик или вырезать фрагмент</a></li><li><a class="guide-toc-link" href="#единая-галерея-файлы">Единая галерея «Файлы»</a></li></ul></aside>
+</div>
+
+<dialog class="guide-search-dialog" data-guide-search-dialog aria-label="Поиск по руководству Noteelus">
+  <div class="guide-search-box">
+    <div class="guide-search-input-row">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+      <input type="search" class="guide-search-input" data-guide-search-input placeholder="Поиск функций, формул, карт, сочетаний…" autocomplete="off" spellcheck="false">
+      <button type="button" class="guide-search-close" data-guide-search-close>ESC</button>
+    </div>
+    <div class="guide-search-results" data-guide-search-results role="listbox"></div>
+  </div>
+</dialog>
+
+<footer class="site-footer">
+  <nav class="foot-links">
+    <a href="/" data-i18n="foot.home">Home</a>
+    <a href="/guide/ru/" data-i18n="nav.guide">Guide</a>
+    <a href="/download/" data-i18n="nav.download">Download</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
+    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
+    <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
+  </nav>
+  <div>© 2026 Noteelus</div>
+</footer>
+
+<script src="/assets/i18n.js?v=15"></script>
+<script src="/assets/site.js?v=12"></script>
+<script src="/assets/guide.js?v=2"></script>
+</body>
+</html>

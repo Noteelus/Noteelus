@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN" data-guide-lang="zh-CN" data-guide-slug="everyday-calculators" data-guide-search="/guide/zh-cn/search-index.json" data-copied-label="已复制" data-search-empty="未找到与“{q}”相关的页面。" class="guide-page">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>预算、食谱与动态清单 · Noteelus 指南</title>
+<meta name="description" content="按人数自动换算食谱用量，通过实时汇总与图表记录月度或旅行预算，并直接勾选清单。">
+<link rel="canonical" href="https://noteelus.github.io/guide/zh-cn/everyday-calculators/">
+<link rel="alternate" hreflang="en" href="https://noteelus.github.io/guide/everyday-calculators/">
+<link rel="alternate" hreflang="zh-CN" href="https://noteelus.github.io/guide/zh-cn/everyday-calculators/">
+<link rel="alternate" hreflang="ru" href="https://noteelus.github.io/guide/ru/everyday-calculators/">
+<link rel="alternate" hreflang="es" href="https://noteelus.github.io/guide/es/everyday-calculators/">
+<link rel="alternate" hreflang="pt-BR" href="https://noteelus.github.io/guide/pt-br/everyday-calculators/">
+<link rel="alternate" hreflang="fr" href="https://noteelus.github.io/guide/fr/everyday-calculators/">
+<link rel="alternate" hreflang="tr" href="https://noteelus.github.io/guide/tr/everyday-calculators/">
+<link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/guide/everyday-calculators/">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<meta name="theme-color" content="#FAF9F5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Noteelus">
+<meta property="og:title" content="预算、食谱与动态清单 · Noteelus 指南">
+<meta property="og:description" content="按人数自动换算食谱用量，通过实时汇总与图表记录月度或旅行预算，并直接勾选清单。">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=6">
+<meta property="og:url" content="https://noteelus.github.io/guide/zh-cn/everyday-calculators/">
+<script>
+(function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
+</script>
+<link rel="stylesheet" href="/assets/site.css?v=18">
+<link rel="stylesheet" href="/assets/guide.css?v=2">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="guide-brand-wrap">
+      <button type="button" class="guide-menu-btn" data-guide-menu-btn aria-expanded="false" aria-controls="guide-sidebar" aria-label="打开指南菜单">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
+      </button>
+      <a class="brand" href="/">
+        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <span>Noteelus</span>
+      </a>
+      <a class="guide-pill" href="/guide/zh-cn/">指南</a>
+    </div>
+    <div class="tools">
+      <button type="button" class="guide-search-trigger" data-guide-search-open aria-label="搜索指南">
+        <span class="guide-search-trigger-left">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+          <span class="guide-search-trigger-text">搜索指南…</span>
+        </span>
+        <span class="guide-search-kbd">⌘K</span>
+      </button>
+      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="深色" title="切换浅色 / 深色主题">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
+      </button>
+      <div class="lang-menu" data-lang-menu><button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="语言" title="语言"><svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg><span class="lang-name-full" data-lang-full>简体中文</span><span class="lang-name-short" data-lang-short>中文</span><svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg></button><div class="lang-popover" data-lang-popover role="listbox" aria-label="语言" hidden><button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="false"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="true"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="false"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="false"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="false"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="false"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="false"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button></div></div>
+      <span class="tools-sep" aria-hidden="true"></span>
+      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+    </div>
+  </div>
+</header>
+
+<div class="guide-drawer-backdrop" data-guide-backdrop data-open="false"></div>
+
+<div class="guide-shell">
+  <aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar data-open="false" aria-label="指南导航">
+    <div class="guide-sidebar-mobile-head">
+      <span>Noteelus 指南</span>
+      <button type="button" class="guide-sidebar-close" data-guide-sidebar-close aria-label="关闭指南菜单">×</button>
+    </div>
+    <nav>
+      <div class="guide-nav-group"><div class="guide-nav-heading">快速入门</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/zh-cn/"><span>欢迎使用 Noteelus</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/getting-started/"><span>安装与日常使用</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">日常场景</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/zh-cn/travel-journal/"><span>规划与重温旅程</span></a></li><li><a class="guide-nav-link is-active" aria-current="page" href="/guide/zh-cn/everyday-calculators/"><span>预算、食谱与动态清单</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/spaces-and-organization/"><span>空间、浏览器与快速搜索</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/photos-and-video-editor/"><span>照片、视频与辅助编辑器</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/quick-capture-and-clipboard/"><span>菜单栏捕获与剪贴板</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/phone-and-sync/"><span>电脑与手机同步</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/teamwork-and-sharing/"><span>团队协作、分享与局域网</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">隐私与密码</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/zh-cn/privacy-and-vaults/"><span>私密加密文件夹</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/keychain/"><span>密码、2FA 验证码与银行卡</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">进阶功能与语法参考</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/zh-cn/writing-and-formatting/"><span>书写、排版与笔记链接</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/formulas-and-charts/"><span>公式、字段与实时图表</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/live-api-blocks/"><span>实时网络数据（API 块）</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/shortcuts-and-cheatsheet/"><span>快捷键与速查表</span></a></li></ul></div>
+    </nav>
+  </aside>
+
+  <main class="guide-article">
+    <div class="guide-breadcrumb">日常场景</div>
+    <h1>预算、食谱与动态清单</h1>
+    <p class="guide-lead">按人数自动换算食谱用量，通过实时汇总与图表记录月度或旅行预算，并直接勾选清单。</p>
+    <p>Noteelus 可以直接在普通笔记中汇总数据、换算用量并更新图表，日常计算无需再打开专门的电子表格软件。</p>
+<h2 id="自动换算食谱用量">自动换算食谱用量<a class="guide-anchor" href="#自动换算食谱用量" aria-label="链接到 自动换算食谱用量">#</a></h2>
+<p>在食谱笔记顶部放置一个<strong>份数</strong>计数器。每当你把人数改成 2、6 或 10 位客人时，表格里所有食材的重量都会立即更新。你还可以添加一个“是 / 否”开关（例如<em>自制酥皮？</em>），用来显示对应的制作说明。</p>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-recipe.jpg" loading="lazy" alt="Noteelus 中的祖母苹果派食谱笔记，包含份数计数器、自制酥皮开关与自动换算的食材表。"><img class="theme-dark" src="/assets/guide/guide-recipe-dark.jpg" loading="lazy" alt="Noteelus 中的祖母苹果派食谱笔记，包含份数计数器、自制酥皮开关与自动换算的食材表。"></div><figcaption>在页面上修改“需要几人份？”，所有食材用量就会自动重新计算。</figcaption></figure>
+<aside class="callout is-tip"><div class="callout-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8a4.2 4.2 0 0 0-2.5 7.6c.4.3.7.8.7 1.3v.6h3.6v-.6c0-.5.3-1 .7-1.3A4.2 4.2 0 0 0 8 1.8z"/><path d="M6.4 13.5h3.2"/></svg><span>下厨时使用更方便</span></div><p>在电脑上将窗口置顶（<em>保持在其他窗口之上</em>），或通过<a href="/guide/zh-cn/phone-and-sync/">电脑与手机同步</a>在 Android 手机上打开食谱。你甚至可以在步骤下方附带一段厨房计时提示音。</p></aside>
+<h2 id="跟踪月度与旅行预算">跟踪月度与旅行预算<a class="guide-anchor" href="#跟踪月度与旅行预算" aria-label="链接到 跟踪月度与旅行预算">#</a></h2>
+<p>在一张简单的表格中记下计划支出和实际支出。每当你修改一个数字，行内差额、列合计、剩余余额以及嵌入图表都会立即同步更新。</p>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-smart-notes.jpg" loading="lazy" alt="Noteelus 并排视图中的月度预算笔记，包含互动预算卡片、自动计算的支出表格以及计划与实际对比柱状图。"><img class="theme-dark" src="/assets/guide/guide-smart-notes-dark.jpg" loading="lazy" alt="Noteelus 并排视图中的月度预算笔记，包含互动预算卡片、自动计算的支出表格以及计划与实际对比柱状图。"></div><figcaption>修改笔记或表格中的任意数字，合计金额、剩余预算和柱状图都会立即更新。</figcaption></figure>
+<div class="example-split"><div class="example-split-head"><span>实时月度预算示例</span></div><div class="example-split-grid"><div class="example-pane-source"><div class="example-pane-label"><span>输入内容</span><button type="button" class="code-copy" data-copy-btn>复制</button></div><pre><code>::var[月度预算 ($)]{budget=2200}
+
+Table: Expenses
+| 项目 | Plan | Spent | Diff |
+|:-----|-----:|------:|-----:|
+| 房租 | 1150 | 1150 | =plan - spent |
+| 餐饮 | 420 | 378 {bg=green} | =plan - spent |
+| 休闲 | 120 | 165 {bg=red} | =plan - spent |
+| **合计** | =sum(expenses.plan) | =sum(expenses.spent) | =sum(expenses.diff) |
+
+剩余：**${budget - sum(expenses.spent)} USD**</code></pre></div><div class="example-pane-result"><div class="example-pane-label"><span>显示效果</span></div><div class="example-result-body"><div class="n-var"><span class="n-var-label">月度预算 ($)</span><span class="n-var-val">2200</span></div>
+<div class="table-scroll"><table><thead><tr><th style="text-align:left">项目</th><th style="text-align:right">Plan</th><th style="text-align:right">Spent</th><th style="text-align:right">Diff</th></tr></thead><tbody><tr><td style="text-align:left">房租</td><td style="text-align:right">1150</td><td style="text-align:right">1150</td><td style="text-align:right">0</td></tr><tr><td style="text-align:left">餐饮</td><td style="text-align:right">420</td><td class="n-bg-green" style="text-align:right">378</td><td style="text-align:right">42</td></tr><tr><td style="text-align:left">休闲</td><td style="text-align:right">120</td><td class="n-bg-red" style="text-align:right">165</td><td style="text-align:right">-45</td></tr><tr><td style="text-align:left"><strong>合计</strong></td><td style="text-align:right">1690</td><td style="text-align:right">1693</td><td style="text-align:right">-3</td></tr></tbody></table></div>
+<p>剩余：<strong>507 USD</strong></p></div></div></div></div>
+<h2 id="用工具栏创建表格与图表">用工具栏创建表格与图表<a class="guide-anchor" href="#用工具栏创建表格与图表" aria-label="链接到 用工具栏创建表格与图表">#</a></h2>
+<p>无需记忆语法，也能使用会计算的笔记：</p>
+<ul><li><strong>插入现成模块</strong>：点击底部工具栏中的<strong>字段</strong>、<strong>表格</strong>或<strong>图表</strong>（或在笔记中右键点击），即可插入起始模板。</li><li><strong>快速编辑表格</strong>：将鼠标悬停在表格上，点击右侧或底部的 <strong>+</strong> 按钮即可添加列或行。按 <kbd>Tab</kbd> 在单元格间移动，按 <kbd>Enter</kbd> 在下方新增一行，右键点击单元格还可为其填上绿色、红色或蓝色背景。</li><li><strong>可视化调整图表</strong>：点击或悬停在任意图表（<strong>折线图</strong>、<strong>柱状图</strong>或<strong>饼图</strong>）上，无需修改文本即可更改图表类型、配色、标题或高度。</li></ul>
+<p><em>(如需了解全部 13 个内置函数、下拉选择字段与跨笔记汇总，请参阅<a href="/guide/zh-cn/formulas-and-charts/">公式、字段与实时图表</a>。)</em></p>
+    <nav class="guide-pager" aria-label="指南页面">
+      <a class="pager-card" href="/guide/zh-cn/travel-journal/"><span class="pager-dir">← 上一页</span><span class="pager-title">规划与重温旅程</span></a>
+      <a class="pager-card is-next" href="/guide/zh-cn/spaces-and-organization/"><span class="pager-dir">下一页 →</span><span class="pager-title">空间、浏览器与快速搜索</span></a>
+    </nav>
+  </main>
+
+  <aside class="guide-toc" aria-label="本页目录"><div class="guide-toc-title">本页目录</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#自动换算食谱用量">自动换算食谱用量</a></li><li><a class="guide-toc-link" href="#跟踪月度与旅行预算">跟踪月度与旅行预算</a></li><li><a class="guide-toc-link" href="#用工具栏创建表格与图表">用工具栏创建表格与图表</a></li></ul></aside>
+</div>
+
+<dialog class="guide-search-dialog" data-guide-search-dialog aria-label="搜索 Noteelus 用户指南">
+  <div class="guide-search-box">
+    <div class="guide-search-input-row">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+      <input type="search" class="guide-search-input" data-guide-search-input placeholder="搜索功能、公式、地图、快捷键…" autocomplete="off" spellcheck="false">
+      <button type="button" class="guide-search-close" data-guide-search-close>ESC</button>
+    </div>
+    <div class="guide-search-results" data-guide-search-results role="listbox"></div>
+  </div>
+</dialog>
+
+<footer class="site-footer">
+  <nav class="foot-links">
+    <a href="/" data-i18n="foot.home">Home</a>
+    <a href="/guide/zh-cn/" data-i18n="nav.guide">Guide</a>
+    <a href="/download/" data-i18n="nav.download">Download</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
+    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
+    <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
+  </nav>
+  <div>© 2026 Noteelus</div>
+</footer>
+
+<script src="/assets/i18n.js?v=15"></script>
+<script src="/assets/site.js?v=12"></script>
+<script src="/assets/guide.js?v=2"></script>
+</body>
+</html>

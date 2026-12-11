@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN" data-guide-lang="zh-CN" data-guide-slug="quick-capture-and-clipboard" data-guide-search="/guide/zh-cn/search-index.json" data-copied-label="已复制" data-search-empty="未找到与“{q}”相关的页面。" class="guide-page">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>菜单栏捕获与剪贴板 · Noteelus 指南</title>
+<meta name="description" content="从桌面菜单栏快速截取屏幕、手动滚动长图、录制带音频的视频、剪藏网页、OCR 取字并查看本地剪贴板历史。">
+<link rel="canonical" href="https://noteelus.github.io/guide/zh-cn/quick-capture-and-clipboard/">
+<link rel="alternate" hreflang="en" href="https://noteelus.github.io/guide/quick-capture-and-clipboard/">
+<link rel="alternate" hreflang="zh-CN" href="https://noteelus.github.io/guide/zh-cn/quick-capture-and-clipboard/">
+<link rel="alternate" hreflang="ru" href="https://noteelus.github.io/guide/ru/quick-capture-and-clipboard/">
+<link rel="alternate" hreflang="es" href="https://noteelus.github.io/guide/es/quick-capture-and-clipboard/">
+<link rel="alternate" hreflang="pt-BR" href="https://noteelus.github.io/guide/pt-br/quick-capture-and-clipboard/">
+<link rel="alternate" hreflang="fr" href="https://noteelus.github.io/guide/fr/quick-capture-and-clipboard/">
+<link rel="alternate" hreflang="tr" href="https://noteelus.github.io/guide/tr/quick-capture-and-clipboard/">
+<link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/guide/quick-capture-and-clipboard/">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<meta name="theme-color" content="#FAF9F5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Noteelus">
+<meta property="og:title" content="菜单栏捕获与剪贴板 · Noteelus 指南">
+<meta property="og:description" content="从桌面菜单栏快速截取屏幕、手动滚动长图、录制带音频的视频、剪藏网页、OCR 取字并查看本地剪贴板历史。">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=6">
+<meta property="og:url" content="https://noteelus.github.io/guide/zh-cn/quick-capture-and-clipboard/">
+<script>
+(function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
+</script>
+<link rel="stylesheet" href="/assets/site.css?v=18">
+<link rel="stylesheet" href="/assets/guide.css?v=2">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="guide-brand-wrap">
+      <button type="button" class="guide-menu-btn" data-guide-menu-btn aria-expanded="false" aria-controls="guide-sidebar" aria-label="打开指南菜单">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
+      </button>
+      <a class="brand" href="/">
+        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <span>Noteelus</span>
+      </a>
+      <a class="guide-pill" href="/guide/zh-cn/">指南</a>
+    </div>
+    <div class="tools">
+      <button type="button" class="guide-search-trigger" data-guide-search-open aria-label="搜索指南">
+        <span class="guide-search-trigger-left">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+          <span class="guide-search-trigger-text">搜索指南…</span>
+        </span>
+        <span class="guide-search-kbd">⌘K</span>
+      </button>
+      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="深色" title="切换浅色 / 深色主题">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
+      </button>
+      <div class="lang-menu" data-lang-menu><button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="语言" title="语言"><svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg><span class="lang-name-full" data-lang-full>简体中文</span><span class="lang-name-short" data-lang-short>中文</span><svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg></button><div class="lang-popover" data-lang-popover role="listbox" aria-label="语言" hidden><button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="false"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="true"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="false"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="false"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="false"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="false"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="false"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button></div></div>
+      <span class="tools-sep" aria-hidden="true"></span>
+      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+    </div>
+  </div>
+</header>
+
+<div class="guide-drawer-backdrop" data-guide-backdrop data-open="false"></div>
+
+<div class="guide-shell">
+  <aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar data-open="false" aria-label="指南导航">
+    <div class="guide-sidebar-mobile-head">
+      <span>Noteelus 指南</span>
+      <button type="button" class="guide-sidebar-close" data-guide-sidebar-close aria-label="关闭指南菜单">×</button>
+    </div>
+    <nav>
+      <div class="guide-nav-group"><div class="guide-nav-heading">快速入门</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/zh-cn/"><span>欢迎使用 Noteelus</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/getting-started/"><span>安装与日常使用</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">日常场景</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/zh-cn/travel-journal/"><span>规划与重温旅程</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/everyday-calculators/"><span>预算、食谱与动态清单</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/spaces-and-organization/"><span>空间、浏览器与快速搜索</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/photos-and-video-editor/"><span>照片、视频与辅助编辑器</span></a></li><li><a class="guide-nav-link is-active" aria-current="page" href="/guide/zh-cn/quick-capture-and-clipboard/"><span>菜单栏捕获与剪贴板</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/phone-and-sync/"><span>电脑与手机同步</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/teamwork-and-sharing/"><span>团队协作、分享与局域网</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">隐私与密码</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/zh-cn/privacy-and-vaults/"><span>私密加密文件夹</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/keychain/"><span>密码、2FA 验证码与银行卡</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">进阶功能与语法参考</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/zh-cn/writing-and-formatting/"><span>书写、排版与笔记链接</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/formulas-and-charts/"><span>公式、字段与实时图表</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/live-api-blocks/"><span>实时网络数据（API 块）</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/shortcuts-and-cheatsheet/"><span>快捷键与速查表</span></a></li></ul></div>
+    </nav>
+  </aside>
+
+  <main class="guide-article">
+    <div class="guide-breadcrumb">日常场景</div>
+    <h1>菜单栏捕获与剪贴板</h1>
+    <p class="guide-lead">从桌面菜单栏快速截取屏幕、手动滚动长图、录制带音频的视频、剪藏网页、OCR 取字并查看本地剪贴板历史。</p>
+    <p>在 macOS 和 Windows 上，Noteelus 会在菜单栏（或 Windows 系统托盘）添加一个 <code>#</code> 图标，方便你在任意应用中随时截取屏幕、滚动截长图、录制屏幕视频、剪藏网页、记快速笔记并查看复制历史。</p>
+<p>默认情况下，关闭 Noteelus 主窗口后，应用会继续在菜单栏安静运行。从托盘右键菜单中选择<strong>退出</strong>（或在 macOS 上按 <kbd>⌘Q</kbd>），即可保存更改、完成已开启的 Google Drive 同步并退出应用。你随时可以在<strong>设置 → 托盘、截屏与剪贴板</strong>中开关托盘图标或“关闭窗口时保留在托盘运行”。</p>
+<h2 id="1-打开托盘菜单并选择保存目标">1. 打开托盘菜单并选择保存目标<a class="guide-anchor" href="#1-打开托盘菜单并选择保存目标" aria-label="链接到 1. 打开托盘菜单并选择保存目标">#</a></h2>
+<ul><li><strong>左键点击 <code>#</code></strong>：打开包含两个标签页的托盘菜单：<strong>捕获</strong>与<strong>剪贴板</strong>。</li><li><strong>右键点击 <code>#</code></strong>：打开系统菜单（<strong>打开 Noteelus</strong>、<strong>设置</strong>、<strong>退出</strong>）。</li><li><strong>保存目标选择器</strong>：在<strong>捕获</strong>标签页底部，捕获内容默认存入<strong>剪贴板</strong>，方便截图和文本随时粘贴。你可以随时打开<strong>保存到</strong>下拉菜单切换目标：<strong>剪贴板</strong>、<strong>Captures（收件箱笔记）</strong>、<strong>当前打开的笔记</strong>、<strong>新建笔记</strong>，或在<strong>设置 → 托盘、截屏与剪贴板</strong>中指定的<strong>特定笔记</strong>。</li><li><strong>预览卡片与静默保存</strong>：每次捕获后都会弹出浮动预览卡片，让你确认或切换保存目标、添加说明、复制结果、点击<strong>编辑</strong>标注图片，或取消操作。如果你希望跳过预览步骤直接存入目标，可以在<strong>设置 → 托盘、截屏与剪贴板</strong>中开启<strong>静默直接保存</strong>。</li></ul>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-tray-capture.jpg" loading="lazy" alt="Noteelus 菜单栏托盘弹出窗口，并排展示默认选中剪贴板的捕获菜单以及紧凑的剪贴板标签页。"><img class="theme-dark" src="/assets/guide/guide-tray-capture-dark.jpg" loading="lazy" alt="Noteelus 菜单栏托盘弹出窗口，并排展示默认选中剪贴板的捕获菜单以及紧凑的剪贴板标签页。"></div><figcaption>左键点击菜单栏中的 # 图标即可发起捕获、切换保存目标（默认为剪贴板），或浏览最近的剪贴板记录。</figcaption></figure>
+<h2 id="2-屏幕截图-快捷标注与手动滚动截长图">2. 屏幕截图、快捷标注与手动滚动截长图<a class="guide-anchor" href="#2-屏幕截图-快捷标注与手动滚动截长图" aria-label="链接到 2. 屏幕截图、快捷标注与手动滚动截长图">#</a></h2>
+<h3 id="屏幕截图-区域-窗口或全屏">屏幕截图（区域、窗口或全屏）<a class="guide-anchor" href="#屏幕截图-区域-窗口或全屏" aria-label="链接到 屏幕截图（区域、窗口或全屏）">#</a></h3>
+<p>按 <kbd>⌘⇧2</kbd>（Windows 上为 <kbd>Ctrl+Shift+2</kbd>）或在托盘菜单中选择<strong>屏幕截图</strong>：</p>
+<ul><li>在屏幕上拖动框选矩形区域、点击某个窗口捕获该窗口，或截取整个屏幕。</li><li>在捕获后的预览卡片上点击<strong>编辑</strong>，可用箭头、矩形、高亮、模糊打码和文字标签标注图片，或在保存前使用辅助图片编辑器裁剪与旋转。</li></ul>
+<h3 id="手动滚动截图">手动滚动截图<a class="guide-anchor" href="#手动滚动截图" aria-label="链接到 手动滚动截图">#</a></h3>
+<p>按 <kbd>⌘⇧3</kbd>（Windows 上为 <kbd>Ctrl+Shift+3</kbd>）或在托盘菜单中选择<strong>滚动截图</strong>，即可将长网页、聊天记录或文档拼成一张长图：</p>
+<ol><li>拖动框选要录制的纵向区域。</li><li>使用触控板、鼠标滚轮或滚动条<strong>按自己的节奏手动滚动</strong>（Noteelus 绝不会替你自动滚动页面）。</li><li>实时查看拼接进度，滑到底部后点击<strong>停止</strong>即可。</li></ol>
+<h2 id="3-带音频的屏幕录像与-gif-录制">3. 带音频的屏幕录像与 GIF 录制<a class="guide-anchor" href="#3-带音频的屏幕录像与-gif-录制" aria-label="链接到 3. 带音频的屏幕录像与 GIF 录制">#</a></h2>
+<p>按 <kbd>⌘⇧4</kbd>（Windows 上为 <kbd>Ctrl+Shift+4</kbd>）或在托盘菜单中选择<strong>视频录制</strong>，即可同时捕获画面与声音：</p>
+<ul><li>选择<strong>区域</strong>、<strong>窗口</strong>或<strong>全屏</strong>。</li><li>选择输出格式（默认 <strong>MP4</strong> 30 fps，可在设置中调整为 10 至 60 fps；或录制简短 <strong>GIF</strong>）。</li><li>选择音频来源：<strong>无音频</strong>、<strong>麦克风</strong>、<strong>系统音频</strong>或<strong>麦克风 + 系统</strong>。</li><li>录制期间，<code>#</code> 托盘图标上会出现红点，同时显示紧凑的悬浮控制条，包含实时计时、暂停/继续（在支持的系统上）、静音切换和<strong>停止</strong>按钮。</li><li>保存后，你随时可以在 Noteelus 中使用<a href="/guide/zh-cn/photos-and-video-editor/#assisted-video-editor">辅助视频编辑器</a>裁剪片头片尾、剪除停顿片段或切换音轨。</li></ul>
+<h2 id="4-quick-note-screen-ocr-webclip">4. 快速笔记、屏幕 OCR 与 Webclip<a class="guide-anchor" href="#4-quick-note-screen-ocr-webclip" aria-label="链接到 4. 快速笔记、屏幕 OCR 与 Webclip">#</a></h2>
+<ul><li><strong>快速笔记</strong>（<kbd>⌘⇧N</kbd> / <kbd>Ctrl+Shift+N</kbd>）：在任意应用中唤起一个轻量悬浮编辑器；如果前台应用中有选中文本，会自动预填进去，写完即可直接保存到目标笔记。</li><li><strong>提取文本 (OCR)</strong>：在托盘菜单中选择<strong>提取文本 (OCR)</strong>，然后框选屏幕上的图片、幻灯片、扫描版 PDF 或无法选中复制的文字。Noteelus 会在你的设备本地识别文字（macOS 使用 Apple Vision，Windows 使用 Windows OCR），识别后可直接复制或存入笔记。</li><li><strong>Webclip</strong>（<kbd>⌘⇧W</kbd> / <kbd>Ctrl+Shift+W</kbd>）：无需浏览器扩展即可剪藏网页。Noteelus 会读取当前浏览器标签页的网址和标题（或读取剪贴板中已复制的链接），并提供三种保存格式：</li><li><strong>网页卡片</strong>：在笔记中保存包含页面标题、域名和时间戳的离线网页快照卡片，并附带一键<strong>刷新</strong>按钮，随时更新快照内容。</li><li><strong>文章（归档）</strong>：提取整洁易读的正文与图片保存到笔记中，方便离线阅读。</li><li><strong>书签</strong>：保存包含链接、域名和摘要的紧凑卡片。</li></ul>
+<p>如需查看原始 <code>:::webclip</code> 语法与属性，请参阅<a href="/guide/zh-cn/writing-and-formatting/#web-clips-visual-cards">Webclip（网页卡片）</a>。</p>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-webclip-easel.jpg" loading="lazy" alt="Noteelus 笔记中展示书签 Webclip 卡片和离线网页卡片快照。"><img class="theme-dark" src="/assets/guide/guide-webclip-easel-dark.jpg" loading="lazy" alt="Noteelus 笔记中展示书签 Webclip 卡片和离线网页卡片快照。"></div><figcaption>直接在任意笔记中保存紧凑书签或完整的网页卡片快照。</figcaption></figure>
+<h2 id="5-本地剪贴板历史与可选关联笔记">5. 本地剪贴板历史与可选关联笔记<a class="guide-anchor" href="#5-本地剪贴板历史与可选关联笔记" aria-label="链接到 5. 本地剪贴板历史与可选关联笔记">#</a></h2>
+<p>在托盘菜单中打开<strong>剪贴板</strong>标签页，或在任意位置按 <kbd>⌘⇧V</kbd>（Windows 上为 <kbd>Ctrl+Shift+V</kbd>），即可搜索复制过的文本、链接、图片和文件：</p>
+<ul><li><strong>立即粘贴回去</strong>：按 <kbd>Enter</kbd>（或点击某条记录），即可将其复制并粘贴到刚才正在使用的应用中。按 <kbd>Shift+Enter</kbd> 可去除格式粘贴为纯文本。</li><li><strong>发送到 Noteelus</strong>：按 <kbd>⌘Enter</kbd>（Windows 上为 <kbd>Ctrl+Enter</kbd>），或点击行末的 <code>+</code>，将该条目追加到你的捕获目标笔记中。</li><li><strong>置顶常用内容</strong>：按 <kbd>⌘P</kbd>（Windows 上为 <kbd>Ctrl+P</kbd>）或点击图钉图标，把常用片段固定在顶部；点击<strong>清空历史</strong>时置顶项目不会被清除。</li><li><strong>私密且仅存本地</strong>：剪贴板历史仅保存在你的电脑本地，<strong>绝不会同步到 Google Drive</strong>。来自密码管理器的条目和隐藏剪贴板内容会自动跳过。你也可以在<strong>设置 → 托盘、截屏与剪贴板</strong>中暂停记录、排除指定应用、调整历史上限（默认 200 条），或在 Noteelus 锁定时隐藏剪贴板历史。</li></ul>
+<h3 id="将剪贴板历史关联到笔记-可选">将剪贴板历史关联到笔记（可选）<a class="guide-anchor" href="#将剪贴板历史关联到笔记-可选" aria-label="链接到 将剪贴板历史关联到笔记（可选）">#</a></h3>
+<p>在<strong>设置 → 托盘、截屏与剪贴板</strong>中，你可以把剪贴板历史关联到任意指定笔记，让新复制的内容按时间顺序自动记录下来：</p>
+<ul><li>可选择最新内容插在笔记顶部还是底部，以及是否附带来源应用名称和复制的图片。</li><li>密码和敏感隐藏项绝不会被写入关联笔记，日后清空剪贴板历史也不会删掉已经保存到笔记中的记录。</li></ul>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-clipboard-palette.jpg" loading="lazy" alt="Noteelus 悬浮剪贴板历史面板，显示搜索框、置顶条目、图片缩略图、关联笔记标签及键盘粘贴快捷键。"><img class="theme-dark" src="/assets/guide/guide-clipboard-palette-dark.jpg" loading="lazy" alt="Noteelus 悬浮剪贴板历史面板，显示搜索框、置顶条目、图片缩略图、关联笔记标签及键盘粘贴快捷键。"></div><figcaption>在任意应用中按 ⌘⇧V（或 Ctrl+Shift+V）即可搜索、置顶、立即粘贴或将条目追加到 Noteelus 笔记。</figcaption></figure>
+<h2 id="6-系统权限与锁定时捕获">6. 系统权限与锁定时捕获<a class="guide-anchor" href="#6-系统权限与锁定时捕获" aria-label="链接到 6. 系统权限与锁定时捕获">#</a></h2>
+<aside class="callout is-note"><div class="callout-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.2v3.6M8 4.9h.01"/></svg><span>macOS 首次使用权限说明</span></div><p>macOS 会在首次使用时请求相应权限：<strong>屏幕录制</strong>（用于截图、滚动截图、录屏和 OCR）、<strong>麦克风</strong>（录制麦克风音频时）、<strong>自动化</strong>（用于为 Webclip 读取浏览器当前标签页）以及<strong>辅助功能</strong>（用于从剪贴板历史直接粘贴回原应用）。</p></aside>
+<aside class="callout is-tip"><div class="callout-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8a4.2 4.2 0 0 0-2.5 7.6c.4.3.7.8.7 1.3v.6h3.6v-.6c0-.5.3-1 .7-1.3A4.2 4.2 0 0 0 8 1.8z"/><path d="M6.4 13.5h3.2"/></svg><span>Noteelus 锁定时也能继续捕获</span></div><p>即使 Noteelus 处于锁定状态，你仍可正常截图、录屏、记快速笔记和使用剪贴板历史。保存时，Noteelus 允许你直接通过触控 ID 或密码原地解锁，或将捕获内容改存到未锁定的目标笔记。</p></aside>
+    <nav class="guide-pager" aria-label="指南页面">
+      <a class="pager-card" href="/guide/zh-cn/photos-and-video-editor/"><span class="pager-dir">← 上一页</span><span class="pager-title">照片、视频与辅助编辑器</span></a>
+      <a class="pager-card is-next" href="/guide/zh-cn/phone-and-sync/"><span class="pager-dir">下一页 →</span><span class="pager-title">电脑与手机同步</span></a>
+    </nav>
+  </main>
+
+  <aside class="guide-toc" aria-label="本页目录"><div class="guide-toc-title">本页目录</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#1-打开托盘菜单并选择保存目标">1. 打开托盘菜单并选择保存目标</a></li><li><a class="guide-toc-link" href="#2-屏幕截图-快捷标注与手动滚动截长图">2. 屏幕截图、快捷标注与手动滚动截长图</a></li><li><a class="guide-toc-link is-sub" href="#屏幕截图-区域-窗口或全屏">屏幕截图（区域、窗口或全屏）</a></li><li><a class="guide-toc-link is-sub" href="#手动滚动截图">手动滚动截图</a></li><li><a class="guide-toc-link" href="#3-带音频的屏幕录像与-gif-录制">3. 带音频的屏幕录像与 GIF 录制</a></li><li><a class="guide-toc-link" href="#4-quick-note-screen-ocr-webclip">4. 快速笔记、屏幕 OCR 与 Webclip</a></li><li><a class="guide-toc-link" href="#5-本地剪贴板历史与可选关联笔记">5. 本地剪贴板历史与可选关联笔记</a></li><li><a class="guide-toc-link is-sub" href="#将剪贴板历史关联到笔记-可选">将剪贴板历史关联到笔记（可选）</a></li><li><a class="guide-toc-link" href="#6-系统权限与锁定时捕获">6. 系统权限与锁定时捕获</a></li></ul></aside>
+</div>
+
+<dialog class="guide-search-dialog" data-guide-search-dialog aria-label="搜索 Noteelus 用户指南">
+  <div class="guide-search-box">
+    <div class="guide-search-input-row">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+      <input type="search" class="guide-search-input" data-guide-search-input placeholder="搜索功能、公式、地图、快捷键…" autocomplete="off" spellcheck="false">
+      <button type="button" class="guide-search-close" data-guide-search-close>ESC</button>
+    </div>
+    <div class="guide-search-results" data-guide-search-results role="listbox"></div>
+  </div>
+</dialog>
+
+<footer class="site-footer">
+  <nav class="foot-links">
+    <a href="/" data-i18n="foot.home">Home</a>
+    <a href="/guide/zh-cn/" data-i18n="nav.guide">Guide</a>
+    <a href="/download/" data-i18n="nav.download">Download</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
+    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
+    <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
+  </nav>
+  <div>© 2026 Noteelus</div>
+</footer>
+
+<script src="/assets/i18n.js?v=15"></script>
+<script src="/assets/site.js?v=12"></script>
+<script src="/assets/guide.js?v=2"></script>
+</body>
+</html>

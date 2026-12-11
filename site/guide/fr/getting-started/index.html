@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="fr" data-guide-lang="fr" data-guide-slug="getting-started" data-guide-search="/guide/fr/search-index.json" data-copied-label="Copié" data-search-empty="Aucune page trouvée pour « {q} »." class="guide-page">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installation et confort · Guide Noteelus</title>
+<meta name="description" content="Installez Noteelus sur Mac, Windows ou Android, choisissez votre affichage, votre thème et votre langue, et épinglez vos notes.">
+<link rel="canonical" href="https://noteelus.github.io/guide/fr/getting-started/">
+<link rel="alternate" hreflang="en" href="https://noteelus.github.io/guide/getting-started/">
+<link rel="alternate" hreflang="zh-CN" href="https://noteelus.github.io/guide/zh-cn/getting-started/">
+<link rel="alternate" hreflang="ru" href="https://noteelus.github.io/guide/ru/getting-started/">
+<link rel="alternate" hreflang="es" href="https://noteelus.github.io/guide/es/getting-started/">
+<link rel="alternate" hreflang="pt-BR" href="https://noteelus.github.io/guide/pt-br/getting-started/">
+<link rel="alternate" hreflang="fr" href="https://noteelus.github.io/guide/fr/getting-started/">
+<link rel="alternate" hreflang="tr" href="https://noteelus.github.io/guide/tr/getting-started/">
+<link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/guide/getting-started/">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<meta name="theme-color" content="#FAF9F5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Noteelus">
+<meta property="og:title" content="Installation et confort · Guide Noteelus">
+<meta property="og:description" content="Installez Noteelus sur Mac, Windows ou Android, choisissez votre affichage, votre thème et votre langue, et épinglez vos notes.">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=6">
+<meta property="og:url" content="https://noteelus.github.io/guide/fr/getting-started/">
+<script>
+(function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
+</script>
+<link rel="stylesheet" href="/assets/site.css?v=18">
+<link rel="stylesheet" href="/assets/guide.css?v=2">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="guide-brand-wrap">
+      <button type="button" class="guide-menu-btn" data-guide-menu-btn aria-expanded="false" aria-controls="guide-sidebar" aria-label="Ouvrir le menu du guide">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
+      </button>
+      <a class="brand" href="/">
+        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <span>Noteelus</span>
+      </a>
+      <a class="guide-pill" href="/guide/fr/">Guide</a>
+    </div>
+    <div class="tools">
+      <button type="button" class="guide-search-trigger" data-guide-search-open aria-label="Rechercher dans le guide">
+        <span class="guide-search-trigger-left">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+          <span class="guide-search-trigger-text">Rechercher…</span>
+        </span>
+        <span class="guide-search-kbd">⌘K</span>
+      </button>
+      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="Sombre" title="Basculer Clair / Sombre">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
+      </button>
+      <div class="lang-menu" data-lang-menu><button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Langue" title="Langue"><svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg><span class="lang-name-full" data-lang-full>Français</span><span class="lang-name-short" data-lang-short>FR</span><svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg></button><div class="lang-popover" data-lang-popover role="listbox" aria-label="Langue" hidden><button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="false"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="false"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="false"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="false"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="false"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="true"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="false"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button></div></div>
+      <span class="tools-sep" aria-hidden="true"></span>
+      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+    </div>
+  </div>
+</header>
+
+<div class="guide-drawer-backdrop" data-guide-backdrop data-open="false"></div>
+
+<div class="guide-shell">
+  <aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar data-open="false" aria-label="Navigation du guide">
+    <div class="guide-sidebar-mobile-head">
+      <span>Guide Noteelus</span>
+      <button type="button" class="guide-sidebar-close" data-guide-sidebar-close aria-label="Fermer le menu du guide">×</button>
+    </div>
+    <nav>
+      <div class="guide-nav-group"><div class="guide-nav-heading">Bien démarrer</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/fr/"><span>Bienvenue dans Noteelus</span></a></li><li><a class="guide-nav-link is-active" aria-current="page" href="/guide/fr/getting-started/"><span>Installation et confort</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Usages du quotidien</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/fr/travel-journal/"><span>Préparer et revivre ses voyages</span></a></li><li><a class="guide-nav-link" href="/guide/fr/everyday-calculators/"><span>Budgets, recettes et listes</span></a></li><li><a class="guide-nav-link" href="/guide/fr/spaces-and-organization/"><span>Espaces, navigateurs et recherche</span></a></li><li><a class="guide-nav-link" href="/guide/fr/photos-and-video-editor/"><span>Photos, vidéos et éditeur</span></a></li><li><a class="guide-nav-link" href="/guide/fr/quick-capture-and-clipboard/"><span>Captures et presse-papiers</span></a></li><li><a class="guide-nav-link" href="/guide/fr/phone-and-sync/"><span>Synchronisation ordinateur et mobile</span></a></li><li><a class="guide-nav-link" href="/guide/fr/teamwork-and-sharing/"><span>Travail d&#x27;équipe et Wi-Fi local</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Confidentialité et mots de passe</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/fr/privacy-and-vaults/"><span>Dossiers privés verrouillés</span></a></li><li><a class="guide-nav-link" href="/guide/fr/keychain/"><span>Mots de passe, codes 2FA et cartes</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Référence avancée et syntaxe</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/fr/writing-and-formatting/"><span>Écriture, mise en forme et liens</span></a></li><li><a class="guide-nav-link" href="/guide/fr/formulas-and-charts/"><span>Formules, champs et graphiques</span></a></li><li><a class="guide-nav-link" href="/guide/fr/live-api-blocks/"><span>Données web en direct (blocs API)</span></a></li><li><a class="guide-nav-link" href="/guide/fr/shortcuts-and-cheatsheet/"><span>Raccourcis et aide-mémoire</span></a></li></ul></div>
+    </nav>
+  </aside>
+
+  <main class="guide-article">
+    <div class="guide-breadcrumb">Bien démarrer</div>
+    <h1>Installation et confort</h1>
+    <p class="guide-lead">Installez Noteelus sur Mac, Windows ou Android, choisissez votre affichage, votre thème et votre langue, et épinglez vos notes.</p>
+    <p>Noteelus s&#x27;ouvre directement sur votre carnet, sans écran de connexion ni accès internet requis.</p>
+<h2 id="1-installer-sur-votre-ordinateur-ou-téléphone">1. Installer sur votre ordinateur ou téléphone<a class="guide-anchor" href="#1-installer-sur-votre-ordinateur-ou-téléphone" aria-label="Lien vers 1. Installer sur votre ordinateur ou téléphone">#</a></h2>
+<p>Téléchargez gratuitement le programme d&#x27;installation adapté à votre appareil depuis la <a href="/download/">page de téléchargement</a> :</p>
+<div class="table-scroll"><table><thead><tr><th style="text-align:left">Appareil</th><th style="text-align:left">Fichier</th><th style="text-align:left">Note au premier lancement</th></tr></thead><tbody><tr><td style="text-align:left"><strong>Mac</strong> (Apple Silicon et Intel)</td><td style="text-align:left"><code>.pkg</code></td><td style="text-align:left">Si macOS signale un développeur non vérifié, ouvrez <strong>Réglages Système → Confidentialité et sécurité</strong> puis cliquez sur <strong>Ouvrir quand même</strong>.</td></tr><tr><td style="text-align:left"><strong>Windows 10 / 11</strong></td><td style="text-align:left"><code>.exe</code></td><td style="text-align:left">Si Windows SmartScreen s&#x27;affiche, cliquez sur <strong>Informations complémentaires → Exécuter quand même</strong>.</td></tr><tr><td style="text-align:left"><strong>Téléphone ou tablette Android</strong></td><td style="text-align:left"><code>.apk</code></td><td style="text-align:left">Ouvrez le fichier <code>.apk</code> téléchargé et autorisez l&#x27;installation lorsqu&#x27;elle est demandée.</td></tr></tbody></table></div>
+<aside class="callout is-tip"><div class="callout-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8a4.2 4.2 0 0 0-2.5 7.6c.4.3.7.8.7 1.3v.6h3.6v-.6c0-.5.3-1 .7-1.3A4.2 4.2 0 0 0 8 1.8z"/><path d="M6.4 13.5h3.2"/></svg><span>Vous utilisez déjà Noteelus sur Mac ou Windows ?</span></div><p>Ouvrez <strong>Réglages → Installer sur mon téléphone</strong> sur votre ordinateur et scannez le QR code avec l&#x27;appareil photo de votre téléphone Android sur le même réseau Wi-Fi. Consultez <a href="/guide/fr/phone-and-sync/">Synchronisation ordinateur et mobile</a> pour les étapes détaillées.</p></aside>
+<h2 id="2-choisir-votre-mode-d-écriture">2. Choisir votre mode d&#x27;écriture<a class="guide-anchor" href="#2-choisir-votre-mode-d-écriture" aria-label="Lien vers 2. Choisir votre mode d&#x27;écriture">#</a></h2>
+<p>Vous pouvez travailler directement sur la page mise en forme ou côte à côte avec l&#x27;éditeur en texte brut :</p>
+<ul><li><strong>Page mise en forme</strong> : repliez le panneau d&#x27;éditeur à gauche pour lire ou présenter votre note. Vous pouvez toujours cocher des cases, modifier les valeurs d&#x27;une recette ou d&#x27;un budget, ajouter des étapes sur une carte, et faire un clic droit (ou choisir <strong>Insérer un bloc</strong>) pour ajouter des titres, listes, photos ou tableaux directement dans la page.</li><li><strong>Vue partagée (ordinateur)</strong> : gardez l&#x27;éditeur ouvert à gauche et la page rendue à droite afin que vos saisies se mettent à jour en direct, avec la barre d&#x27;outils de mise en forme en bas.</li><li><strong>Affichage mobile (Android)</strong> : consultez confortablement vos listes, itinéraires et recettes sur petit écran, et basculez vers l&#x27;éditeur dès que vous souhaitez modifier du texte.</li></ul>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/comp-mobile.jpg?v=5" loading="lazy" alt="Noteelus sur smartphone affichant une note de voyage à Lisbonne."><img class="theme-dark" src="/assets/comp-mobile-dark.jpg?v=5" loading="lazy" alt="Noteelus sur smartphone affichant une note de voyage à Lisbonne."></div><figcaption>Lisez et mettez à jour vos programmes de voyage, listes et notes sur Android (iPhone et iPad bientôt disponibles).</figcaption></figure>
+<h2 id="3-thèmes-langues-et-fenêtre-épinglée">3. Thèmes, langues et fenêtre épinglée<a class="guide-anchor" href="#3-thèmes-langues-et-fenêtre-épinglée" aria-label="Lien vers 3. Thèmes, langues et fenêtre épinglée">#</a></h2>
+<p>Ouvrez les <strong>Réglages</strong> (l&#x27;icône d&#x27;engrenage dans la barre de gauche) pour personnaliser l&#x27;apparence et le comportement de Noteelus :</p>
+<ul><li><strong>Thèmes</strong> : suivez le mode <strong>Système</strong>, utilisez le papier <strong>Clair</strong> en journée ou choisissez l&#x27;une des trois palettes sombres (<strong>Graphite</strong>, <strong>Encre</strong> ou <strong>Moka</strong>), ainsi que votre <strong>Couleur d&#x27;accent</strong>.</li><li><strong>7 langues d&#x27;interface</strong> : basculez à tout moment entre <strong>Système</strong>, <strong>Français</strong>, <strong>English</strong>, <strong>Español</strong>, <strong>Português (Brasil)</strong>, <strong>Русский</strong>, <strong>Türkçe</strong> et <strong>简体中文</strong>.</li><li><strong>Garder la fenêtre au premier plan</strong> : cliquez sur le bouton épingle dans la barre de fenêtre (ou activez <strong>Toujours au premier plan</strong> dans les Réglages) pour garder une recette, une liste ou une prise de notes visible au-dessus de votre navigateur ou appel vidéo.</li><li><strong>Rouvrir ce guide depuis les Réglages</strong> : rendez-vous dans <strong>Réglages → À propos → Guide utilisateur</strong> à tout moment depuis l&#x27;application.</li></ul>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/comp-themes.jpg?v=5" loading="lazy" alt="Noteelus dans les thèmes Papier clair et Encre sombre."><img class="theme-dark" src="/assets/comp-themes-dark.jpg?v=5" loading="lazy" alt="Noteelus dans les thèmes Papier clair et Encre sombre."></div><figcaption>Papier clair pour la lecture de jour et Graphite, Encre ou Moka pour travailler le soir.</figcaption></figure>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-settings.jpg" loading="lazy" alt="Panneau des Réglages Noteelus montrant Langue, Google Drive, Verrouillage et Apparence."><img class="theme-dark" src="/assets/guide/guide-settings-dark.jpg" loading="lazy" alt="Panneau des Réglages Noteelus montrant Langue, Google Drive, Verrouillage et Apparence."></div><figcaption>Langue, synchronisation Google Drive optionnelle, délai de verrouillage automatique et options de thème dans les Réglages.</figcaption></figure>
+    <nav class="guide-pager" aria-label="Pages du guide">
+      <a class="pager-card" href="/guide/fr/"><span class="pager-dir">← Précédent</span><span class="pager-title">Bienvenue dans Noteelus</span></a>
+      <a class="pager-card is-next" href="/guide/fr/travel-journal/"><span class="pager-dir">Suivant →</span><span class="pager-title">Préparer et revivre ses voyages</span></a>
+    </nav>
+  </main>
+
+  <aside class="guide-toc" aria-label="Sur cette page"><div class="guide-toc-title">Sur cette page</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#1-installer-sur-votre-ordinateur-ou-téléphone">1. Installer sur votre ordinateur ou téléphone</a></li><li><a class="guide-toc-link" href="#2-choisir-votre-mode-d-écriture">2. Choisir votre mode d&#x27;écriture</a></li><li><a class="guide-toc-link" href="#3-thèmes-langues-et-fenêtre-épinglée">3. Thèmes, langues et fenêtre épinglée</a></li></ul></aside>
+</div>
+
+<dialog class="guide-search-dialog" data-guide-search-dialog aria-label="Rechercher dans le guide Noteelus">
+  <div class="guide-search-box">
+    <div class="guide-search-input-row">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+      <input type="search" class="guide-search-input" data-guide-search-input placeholder="Rechercher fonctions, formules, cartes, raccourcis…" autocomplete="off" spellcheck="false">
+      <button type="button" class="guide-search-close" data-guide-search-close>ESC</button>
+    </div>
+    <div class="guide-search-results" data-guide-search-results role="listbox"></div>
+  </div>
+</dialog>
+
+<footer class="site-footer">
+  <nav class="foot-links">
+    <a href="/" data-i18n="foot.home">Home</a>
+    <a href="/guide/fr/" data-i18n="nav.guide">Guide</a>
+    <a href="/download/" data-i18n="nav.download">Download</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
+    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
+    <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
+  </nav>
+  <div>© 2026 Noteelus</div>
+</footer>
+
+<script src="/assets/i18n.js?v=15"></script>
+<script src="/assets/site.js?v=12"></script>
+<script src="/assets/guide.js?v=2"></script>
+</body>
+</html>

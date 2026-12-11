@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="tr" data-guide-lang="tr" data-guide-slug="live-api-blocks" data-guide-search="/guide/tr/search-index.json" data-copied-label="Kopyalandı" data-search-empty="&quot;{q}&quot; için eşleşen sayfa yok." class="guide-page">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Canlı Web Verisi (API Blokları) · Noteelus Kılavuzu</title>
+<meta name="description" content="İsteğe bağlı olarak canlı hava durumu veya herkese açık HTTPS JSON verisi çekin ve özel API anahtarlarını cihazınızda yerel olarak saklayın.">
+<link rel="canonical" href="https://noteelus.github.io/guide/tr/live-api-blocks/">
+<link rel="alternate" hreflang="en" href="https://noteelus.github.io/guide/live-api-blocks/">
+<link rel="alternate" hreflang="zh-CN" href="https://noteelus.github.io/guide/zh-cn/live-api-blocks/">
+<link rel="alternate" hreflang="ru" href="https://noteelus.github.io/guide/ru/live-api-blocks/">
+<link rel="alternate" hreflang="es" href="https://noteelus.github.io/guide/es/live-api-blocks/">
+<link rel="alternate" hreflang="pt-BR" href="https://noteelus.github.io/guide/pt-br/live-api-blocks/">
+<link rel="alternate" hreflang="fr" href="https://noteelus.github.io/guide/fr/live-api-blocks/">
+<link rel="alternate" hreflang="tr" href="https://noteelus.github.io/guide/tr/live-api-blocks/">
+<link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/guide/live-api-blocks/">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<meta name="theme-color" content="#FAF9F5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Noteelus">
+<meta property="og:title" content="Canlı Web Verisi (API Blokları) · Noteelus Kılavuzu">
+<meta property="og:description" content="İsteğe bağlı olarak canlı hava durumu veya herkese açık HTTPS JSON verisi çekin ve özel API anahtarlarını cihazınızda yerel olarak saklayın.">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=6">
+<meta property="og:url" content="https://noteelus.github.io/guide/tr/live-api-blocks/">
+<script>
+(function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
+</script>
+<link rel="stylesheet" href="/assets/site.css?v=18">
+<link rel="stylesheet" href="/assets/guide.css?v=2">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="guide-brand-wrap">
+      <button type="button" class="guide-menu-btn" data-guide-menu-btn aria-expanded="false" aria-controls="guide-sidebar" aria-label="Kılavuz menüsünü aç">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
+      </button>
+      <a class="brand" href="/">
+        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <span>Noteelus</span>
+      </a>
+      <a class="guide-pill" href="/guide/tr/">Kılavuz</a>
+    </div>
+    <div class="tools">
+      <button type="button" class="guide-search-trigger" data-guide-search-open aria-label="Kılavuzda ara">
+        <span class="guide-search-trigger-left">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+          <span class="guide-search-trigger-text">Kılavuzda ara…</span>
+        </span>
+        <span class="guide-search-kbd">⌘K</span>
+      </button>
+      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="Koyu" title="Açık / Koyu temayı değiştir">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
+      </button>
+      <div class="lang-menu" data-lang-menu><button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Dil" title="Dil"><svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg><span class="lang-name-full" data-lang-full>Türkçe</span><span class="lang-name-short" data-lang-short>TR</span><svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg></button><div class="lang-popover" data-lang-popover role="listbox" aria-label="Dil" hidden><button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="false"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="false"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="false"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="false"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="false"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="false"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="true"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button></div></div>
+      <span class="tools-sep" aria-hidden="true"></span>
+      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+    </div>
+  </div>
+</header>
+
+<div class="guide-drawer-backdrop" data-guide-backdrop data-open="false"></div>
+
+<div class="guide-shell">
+  <aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar data-open="false" aria-label="Kılavuz gezintisi">
+    <div class="guide-sidebar-mobile-head">
+      <span>Noteelus Kılavuzu</span>
+      <button type="button" class="guide-sidebar-close" data-guide-sidebar-close aria-label="Kılavuz menüsünü kapat">×</button>
+    </div>
+    <nav>
+      <div class="guide-nav-group"><div class="guide-nav-heading">Buradan Başlayın</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/tr/"><span>Noteelus&#x27;a Hoş Geldiniz</span></a></li><li><a class="guide-nav-link" href="/guide/tr/getting-started/"><span>Kurulum ve Günlük Kullanım</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Günlük Kullanım Senaryoları</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/tr/travel-journal/"><span>Seyahat Planlayın ve Anıları Saklayın</span></a></li><li><a class="guide-nav-link" href="/guide/tr/everyday-calculators/"><span>Bütçeler, Tarifler ve Canlı Listeler</span></a></li><li><a class="guide-nav-link" href="/guide/tr/spaces-and-organization/"><span>Alanlar, Tarayıcılar ve Hızlı Arama</span></a></li><li><a class="guide-nav-link" href="/guide/tr/photos-and-video-editor/"><span>Fotoğraflar, Videolar ve Yardımlı Düzenleyici</span></a></li><li><a class="guide-nav-link" href="/guide/tr/quick-capture-and-clipboard/"><span>Menü Çubuğu Yakalama ve Pano</span></a></li><li><a class="guide-nav-link" href="/guide/tr/phone-and-sync/"><span>Bilgisayar ve Telefon Eşitleme</span></a></li><li><a class="guide-nav-link" href="/guide/tr/teamwork-and-sharing/"><span>Ekip Çalışması, Paylaşım ve Yerel Wi-Fi</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Gizlilik ve Parolalar</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/tr/privacy-and-vaults/"><span>Özel Kilitli Klasörler</span></a></li><li><a class="guide-nav-link" href="/guide/tr/keychain/"><span>Parolalar, 2FA Kodları ve Kartlar</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">İleri Düzey ve Sözdizimi Başvurusu</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/tr/writing-and-formatting/"><span>Yazma, Biçimlendirme ve Not Bağlantıları</span></a></li><li><a class="guide-nav-link" href="/guide/tr/formulas-and-charts/"><span>Formüller, Alanlar ve Canlı Grafikler</span></a></li><li><a class="guide-nav-link is-active" aria-current="page" href="/guide/tr/live-api-blocks/"><span>Canlı Web Verisi (API Blokları)</span></a></li><li><a class="guide-nav-link" href="/guide/tr/shortcuts-and-cheatsheet/"><span>Kısayollar ve Hızlı Başvuru</span></a></li></ul></div>
+    </nav>
+  </aside>
+
+  <main class="guide-article">
+    <div class="guide-breadcrumb">İleri Düzey ve Sözdizimi Başvurusu</div>
+    <h1>Canlı Web Verisi (API Blokları)</h1>
+    <p class="guide-lead">İsteğe bağlı olarak canlı hava durumu veya herkese açık HTTPS JSON verisi çekin ve özel API anahtarlarını cihazınızda yerel olarak saklayın.</p>
+    <p>Bir <code>api</code> bloğu, bir notun <strong>yalnızca yenile (↻) düğmesine tıkladığınızda</strong> bir <code>https://</code> adresinden canlı JSON verisi çekmesini (örneğin bir seyahat notu içinde güncel hava durumunu kontrol etmesini) ve metninizde veya tablolarınızda herhangi bir alanı göstermesini sağlar.</p>
+<h2 id="örnek-gidilecek-yerde-güncel-hava-durumu">Örnek: Gidilecek Yerde Güncel Hava Durumu<a class="guide-anchor" href="#örnek-gidilecek-yerde-güncel-hava-durumu" aria-label="Bağlantı: Örnek: Gidilecek Yerde Güncel Hava Durumu">#</a></h2>
+<p>Open-Meteo ücretsizdir ve API anahtarı gerektirmez. Bir seyahat notuna şu bloğu ekleyin:</p>
+<div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>Kopyala</button></div><pre><code>```api lisbon
+GET https://api.open-meteo.com/v1/forecast?latitude=38.72&amp;longitude=-9.14&amp;current=temperature_2m,wind_speed_10m
+```
+
+Şu anda Lizbon&#x27;da hava sıcaklığı **$lisbon.current.temperature_2m °C**, rüzgar hızı **$lisbon.current.wind_speed_10m km/h**.</code></pre></div>
+<ul><li><strong>İsteğe bağlı ve çevrimdışı güvenli</strong>: Arka planda hiçbir şey çalışmaz. Çevrimdışı olduğunuzda kutu bağlantı olmadığını bildirir ve notunuzun geri kalanı her zamanki gibi çalışır.</li><li><strong>Yalnızca HTTPS</strong>: Düz <code>http://</code> adresleri reddedilir.</li></ul>
+<h2 id="not-alanlarından-dinamik-parametreler">Not Alanlarından Dinamik Parametreler<a class="guide-anchor" href="#not-alanlarından-dinamik-parametreler" aria-label="Bağlantı: Not Alanlarından Dinamik Parametreler">#</a></h2>
+<p>Aynı nottaki değişkenleri <code>${...}</code> ile URL&#x27;nin içine yerleştirebilirsiniz:</p>
+<div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>Kopyala</button></div><pre><code>::var[Enlem]{lat=35.68}
+::var[Boylam]{lon=139.69}
+
+```api forecast
+GET https://api.open-meteo.com/v1/forecast?latitude=${lat}&amp;longitude=${lon}&amp;current=temperature_2m
+```</code></pre></div>
+<h2 id="cihaza-özel-yerel-api-anahtarları-key">Cihaza Özel Yerel API Anahtarları (<code>{{key}}</code>)<a class="guide-anchor" href="#cihaza-özel-yerel-api-anahtarları-key" aria-label="Bağlantı: Cihaza Özel Yerel API Anahtarları (`{{key}}`)">#</a></h2>
+<p>Özel bir API anahtarını asla doğrudan bir Markdown notuna yapıştırmayın:</p>
+<ol><li>Anahtarı bir kez cihazınızdaki Noteelus yerel anahtar deposuna kaydedin; anahtar yalnızca tek bir hedef sunucuya bağlanır (örneğin <code>api.example.com</code>).</li><li>Üst bilgi veya URL içinde <code>{{my_key}}</code> yazarak güvenli şekilde başvurun:</li></ol>
+<div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>Kopyala</button></div><pre><code>```api metrics
+GET https://api.example.com/v1/summary
+Authorization: Bearer {{my_key}}
+```</code></pre></div>
+<p>Noteelus göndermeden önce anahtarın <code>api.example.com</code> adresine bağlı olduğunu doğrular ve gizli anahtarı asla not metninizde veya eşitleme dosyalarınızda saklamaz.</p>
+    <nav class="guide-pager" aria-label="Kılavuz sayfaları">
+      <a class="pager-card" href="/guide/tr/formulas-and-charts/"><span class="pager-dir">← Önceki</span><span class="pager-title">Formüller, Alanlar ve Canlı Grafikler</span></a>
+      <a class="pager-card is-next" href="/guide/tr/shortcuts-and-cheatsheet/"><span class="pager-dir">Sonraki →</span><span class="pager-title">Kısayollar ve Hızlı Başvuru</span></a>
+    </nav>
+  </main>
+
+  <aside class="guide-toc" aria-label="Bu sayfada"><div class="guide-toc-title">Bu sayfada</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#örnek-gidilecek-yerde-güncel-hava-durumu">Örnek: Gidilecek Yerde Güncel Hava Durumu</a></li><li><a class="guide-toc-link" href="#not-alanlarından-dinamik-parametreler">Not Alanlarından Dinamik Parametreler</a></li><li><a class="guide-toc-link" href="#cihaza-özel-yerel-api-anahtarları-key">Cihaza Özel Yerel API Anahtarları ({{key}})</a></li></ul></aside>
+</div>
+
+<dialog class="guide-search-dialog" data-guide-search-dialog aria-label="Noteelus Kullanım Kılavuzunda Ara">
+  <div class="guide-search-box">
+    <div class="guide-search-input-row">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+      <input type="search" class="guide-search-input" data-guide-search-input placeholder="Özellik, formül, harita, kısayol ara…" autocomplete="off" spellcheck="false">
+      <button type="button" class="guide-search-close" data-guide-search-close>ESC</button>
+    </div>
+    <div class="guide-search-results" data-guide-search-results role="listbox"></div>
+  </div>
+</dialog>
+
+<footer class="site-footer">
+  <nav class="foot-links">
+    <a href="/" data-i18n="foot.home">Home</a>
+    <a href="/guide/tr/" data-i18n="nav.guide">Guide</a>
+    <a href="/download/" data-i18n="nav.download">Download</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
+    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
+    <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
+  </nav>
+  <div>© 2026 Noteelus</div>
+</footer>
+
+<script src="/assets/i18n.js?v=15"></script>
+<script src="/assets/site.js?v=12"></script>
+<script src="/assets/guide.js?v=2"></script>
+</body>
+</html>

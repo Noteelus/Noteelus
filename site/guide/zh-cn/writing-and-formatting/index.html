@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN" data-guide-lang="zh-CN" data-guide-slug="writing-and-formatting" data-guide-search="/guide/zh-cn/search-index.json" data-copied-label="已复制" data-search-empty="未找到与“{q}”相关的页面。" class="guide-page">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>书写、排版与笔记链接 · Noteelus 指南</title>
+<meta name="description" content="文本格式、行内颜色、高亮、复选框、提示框、折叠区块与关联笔记的完整参考。">
+<link rel="canonical" href="https://noteelus.github.io/guide/zh-cn/writing-and-formatting/">
+<link rel="alternate" hreflang="en" href="https://noteelus.github.io/guide/writing-and-formatting/">
+<link rel="alternate" hreflang="zh-CN" href="https://noteelus.github.io/guide/zh-cn/writing-and-formatting/">
+<link rel="alternate" hreflang="ru" href="https://noteelus.github.io/guide/ru/writing-and-formatting/">
+<link rel="alternate" hreflang="es" href="https://noteelus.github.io/guide/es/writing-and-formatting/">
+<link rel="alternate" hreflang="pt-BR" href="https://noteelus.github.io/guide/pt-br/writing-and-formatting/">
+<link rel="alternate" hreflang="fr" href="https://noteelus.github.io/guide/fr/writing-and-formatting/">
+<link rel="alternate" hreflang="tr" href="https://noteelus.github.io/guide/tr/writing-and-formatting/">
+<link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/guide/writing-and-formatting/">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<meta name="theme-color" content="#FAF9F5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Noteelus">
+<meta property="og:title" content="书写、排版与笔记链接 · Noteelus 指南">
+<meta property="og:description" content="文本格式、行内颜色、高亮、复选框、提示框、折叠区块与关联笔记的完整参考。">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=6">
+<meta property="og:url" content="https://noteelus.github.io/guide/zh-cn/writing-and-formatting/">
+<script>
+(function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
+</script>
+<link rel="stylesheet" href="/assets/site.css?v=18">
+<link rel="stylesheet" href="/assets/guide.css?v=2">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="guide-brand-wrap">
+      <button type="button" class="guide-menu-btn" data-guide-menu-btn aria-expanded="false" aria-controls="guide-sidebar" aria-label="打开指南菜单">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
+      </button>
+      <a class="brand" href="/">
+        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <span>Noteelus</span>
+      </a>
+      <a class="guide-pill" href="/guide/zh-cn/">指南</a>
+    </div>
+    <div class="tools">
+      <button type="button" class="guide-search-trigger" data-guide-search-open aria-label="搜索指南">
+        <span class="guide-search-trigger-left">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+          <span class="guide-search-trigger-text">搜索指南…</span>
+        </span>
+        <span class="guide-search-kbd">⌘K</span>
+      </button>
+      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="深色" title="切换浅色 / 深色主题">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
+      </button>
+      <div class="lang-menu" data-lang-menu><button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="语言" title="语言"><svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg><span class="lang-name-full" data-lang-full>简体中文</span><span class="lang-name-short" data-lang-short>中文</span><svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg></button><div class="lang-popover" data-lang-popover role="listbox" aria-label="语言" hidden><button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="false"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="true"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="false"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="false"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="false"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="false"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="false"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button></div></div>
+      <span class="tools-sep" aria-hidden="true"></span>
+      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+    </div>
+  </div>
+</header>
+
+<div class="guide-drawer-backdrop" data-guide-backdrop data-open="false"></div>
+
+<div class="guide-shell">
+  <aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar data-open="false" aria-label="指南导航">
+    <div class="guide-sidebar-mobile-head">
+      <span>Noteelus 指南</span>
+      <button type="button" class="guide-sidebar-close" data-guide-sidebar-close aria-label="关闭指南菜单">×</button>
+    </div>
+    <nav>
+      <div class="guide-nav-group"><div class="guide-nav-heading">快速入门</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/zh-cn/"><span>欢迎使用 Noteelus</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/getting-started/"><span>安装与日常使用</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">日常场景</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/zh-cn/travel-journal/"><span>规划与重温旅程</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/everyday-calculators/"><span>预算、食谱与动态清单</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/spaces-and-organization/"><span>空间、浏览器与快速搜索</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/photos-and-video-editor/"><span>照片、视频与辅助编辑器</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/quick-capture-and-clipboard/"><span>菜单栏捕获与剪贴板</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/phone-and-sync/"><span>电脑与手机同步</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/teamwork-and-sharing/"><span>团队协作、分享与局域网</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">隐私与密码</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/zh-cn/privacy-and-vaults/"><span>私密加密文件夹</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/keychain/"><span>密码、2FA 验证码与银行卡</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">进阶功能与语法参考</div><ul class="guide-nav-list"><li><a class="guide-nav-link is-active" aria-current="page" href="/guide/zh-cn/writing-and-formatting/"><span>书写、排版与笔记链接</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/formulas-and-charts/"><span>公式、字段与实时图表</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/live-api-blocks/"><span>实时网络数据（API 块）</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/shortcuts-and-cheatsheet/"><span>快捷键与速查表</span></a></li></ul></div>
+    </nav>
+  </aside>
+
+  <main class="guide-article">
+    <div class="guide-breadcrumb">进阶功能与语法参考</div>
+    <h1>书写、排版与笔记链接</h1>
+    <p class="guide-lead">文本格式、行内颜色、高亮、复选框、提示框、折叠区块与关联笔记的完整参考。</p>
+    <p>使用底部工具栏按钮设置格式，或者直接在并排视图中输入纯 Markdown。与严格 Markdown 不同，在 Noteelus 中<strong>按一次回车键就会直接换行</strong>。</p>
+<h2 id="文字样式-颜色与高亮">文字样式、颜色与高亮<a class="guide-anchor" href="#文字样式-颜色与高亮" aria-label="链接到 文字样式、颜色与高亮">#</a></h2>
+<div class="example-split"><div class="example-split-head"><span>文字样式与行内颜色</span></div><div class="example-split-grid"><div class="example-pane-source"><div class="example-pane-label"><span>输入内容</span><button type="button" class="code-copy" data-copy-btn>复制</button></div><pre><code>**加粗**、*斜体*、***粗斜体***、~~删除线~~和`行内代码`。
+
+:red[紧急]、:green[已确认]、:blue[参考]、:hl[高亮]和:u[下划线]。
+
+路线：Paris -&gt; Lisbon。</code></pre></div><div class="example-pane-result"><div class="example-pane-label"><span>显示效果</span></div><div class="example-result-body"><p><strong>加粗</strong>、<em>斜体</em>、<em><strong>粗斜体</strong></em>、<del>删除线</del>和<code>行内代码</code>。</p>
+<p><span class="n-red">紧急</span>、<span class="n-green">已确认</span>、<span class="n-blue">参考</span>、<span class="n-hl">高亮</span>和<span class="n-u">下划线</span>。</p>
+<p>路线：Paris → Lisbon。</p></div></div></div></div>
+<aside class="callout is-note"><div class="callout-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.2v3.6M8 4.9h.01"/></svg><span>保留符号原样显示</span></div><p>在符号前加上反斜杠 <code>\</code> 即可将其作为纯文本显示（例如 <code>\$budget</code> 或 <code>\*not italic\*</code>）。</p></aside>
+<h2 id="标题-列表与互动复选框">标题、列表与互动复选框<a class="guide-anchor" href="#标题-列表与互动复选框" aria-label="链接到 标题、列表与互动复选框">#</a></h2>
+<p>在行首输入 <code>#</code> 到 <code>######</code> 可创建标题，<code>-</code> 创建无序列表，<code>1.</code> 创建有序列表，<code>- [ ]</code> 或 <code>- [x]</code> 创建可在渲染页面上直接点击勾选的互动复选框。</p>
+<div class="example-split"><div class="example-split-head"><span>互动复选框</span></div><div class="example-split-grid"><div class="example-pane-source"><div class="example-pane-label"><span>输入内容</span><button type="button" class="code-copy" data-copy-btn>复制</button></div><pre><code>- [x] 预订阿尔法玛酒店
+- [ ] 下载离线地图
+- [ ] 打包万能转换插头</code></pre></div><div class="example-pane-result"><div class="example-pane-label"><span>显示效果</span></div><div class="example-result-body"><ul class="guide-checklist"><li><span class="guide-check-box is-checked" aria-hidden="true">✓</span><span>预订阿尔法玛酒店</span></li><li><span class="guide-check-box" aria-hidden="true"></span><span>下载离线地图</span></li><li><span class="guide-check-box" aria-hidden="true"></span><span>打包万能转换插头</span></li></ul></div></div></div></div>
+<h2 id="提示框与可折叠区块">提示框与可折叠区块<a class="guide-anchor" href="#提示框与可折叠区块" aria-label="链接到 提示框与可折叠区块">#</a></h2>
+<p>使用提示框（<code>tip</code>、<code>note</code>、<code>important</code> 或 <code>warning</code>）突出显示重点内容：</p>
+<div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>复制</button></div><pre><code>&gt; [!tip] 可选标题
+&gt; 实用的提醒或小贴士。
+
+&gt; [!warning]
+&gt; 操作前请先留意这里的风险。</code></pre></div>
+<p>把较长的清单或补充细节收进可折叠的 <code>:::details</code> 区块中（加上 <code>{open}</code> 可默认展开）：</p>
+<div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>复制</button></div><pre><code>:::details[点击展开行李清单]
+- 防雨外套
+- 旅行充电器
+:::
+
+:::details[默认展开]{open}
+打开笔记时会自动处于展开状态。
+:::</code></pre></div>
+<h2 id="网页链接与关联笔记">网页链接与关联笔记<a class="guide-anchor" href="#网页链接与关联笔记" aria-label="链接到 网页链接与关联笔记">#</a></h2>
+<ul><li><strong>网页链接</strong>：直接粘贴任意 <code>https://...</code> 网址，或写成 <code>[Noteelus](https://noteelus.github.io/)</code>。你可以按空间、容器、文件夹或单篇笔记指定用哪个浏览器打开链接（参阅<a href="/guide/zh-cn/spaces-and-organization/#choose-which-web-browser-opens-your-links">空间、浏览器与快速搜索</a>）。</li><li><strong>关联另一篇笔记</strong>：在编辑器中输入 <code>::note[</code>（或点击工具栏中的<strong>链接笔记</strong>），即可从工作区选取任意笔记：</li></ul>
+<div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>复制</button></div><pre><code>::note[月度预算]{budget=c436986d-64b8-4c57-91d0-789b124f22ba}</code></pre></div>
+<p>点击卡片即可打开该笔记，你还可以在当前笔记中直接读取它的变量（例如 <code>$budget.remaining</code>）。</p>
+<h2 id="web-clips-visual-cards">Webclip（网页卡片）<a class="guide-anchor" href="#web-clips-visual-cards" aria-label="链接到 Webclip（网页卡片）">#</a></h2>
+<p>使用<a href="/guide/zh-cn/quick-capture-and-clipboard/#4-quick-note-screen-ocr-webclip">菜单栏 Webclip</a> 保存网页时，Noteelus 会插入一个 <code>:::webclip</code> 容器块（<code>mode=&quot;easel&quot;</code>、<code>mode=&quot;article&quot;</code> 或 <code>mode=&quot;bookmark&quot;</code>）：</p>
+<div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>复制</button></div><pre><code>:::webclip[Noteelus User Guide]{url=&quot;https://noteelus.github.io/guide/&quot; mode=&quot;easel&quot; vw=1280 vh=800 sy=0 updated=&quot;2026-12-11T09:00:00Z&quot; domain=&quot;noteelus.github.io&quot;}
+![Noteelus User Guide](webclip_snapshot.png)
+:::</code></pre></div>
+<ul><li><strong>网页卡片（<code>easel</code>）</strong>：将捕获的网页快照渲染为互动卡片，带有一键<strong>刷新</strong>按钮，并支持可选的 <code>crop=&quot;left,top,width,height&quot;</code> 与滚动属性（<code>vw</code>、<code>vh</code>、<code>sy</code>）。</li><li><strong>文章（<code>article</code>）</strong>与<strong>书签（<code>bookmark</code>）</strong>：将提取出的离线 Markdown 正文或摘要 <code>excerpt</code> 直接保存在同一个 <code>:::webclip</code> 块中，随笔记一起完整保存。</li></ul>
+<h2 id="在文本中调整图片大小与排版">在文本中调整图片大小与排版<a class="guide-anchor" href="#在文本中调整图片大小与排版" aria-label="链接到 在文本中调整图片大小与排版">#</a></h2>
+<p>除了使用可视化的<strong>辅助图片编辑器</strong>之外，你也可以用可选属性直接在文本中微调嵌入图片的显示方式：</p>
+<div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>复制</button></div><pre><code>![里斯本日落](photo.png){w=60% align=center}
+![放大细节](photo.png){w=40% crop=50,10,45,60}
+![旋转图片](photo.png){w=30% rot=90}</code></pre></div>
+    <nav class="guide-pager" aria-label="指南页面">
+      <a class="pager-card" href="/guide/zh-cn/keychain/"><span class="pager-dir">← 上一页</span><span class="pager-title">密码、2FA 验证码与银行卡</span></a>
+      <a class="pager-card is-next" href="/guide/zh-cn/formulas-and-charts/"><span class="pager-dir">下一页 →</span><span class="pager-title">公式、字段与实时图表</span></a>
+    </nav>
+  </main>
+
+  <aside class="guide-toc" aria-label="本页目录"><div class="guide-toc-title">本页目录</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#文字样式-颜色与高亮">文字样式、颜色与高亮</a></li><li><a class="guide-toc-link" href="#标题-列表与互动复选框">标题、列表与互动复选框</a></li><li><a class="guide-toc-link" href="#提示框与可折叠区块">提示框与可折叠区块</a></li><li><a class="guide-toc-link" href="#网页链接与关联笔记">网页链接与关联笔记</a></li><li><a class="guide-toc-link" href="#web-clips-visual-cards">Webclip（网页卡片）</a></li><li><a class="guide-toc-link" href="#在文本中调整图片大小与排版">在文本中调整图片大小与排版</a></li></ul></aside>
+</div>
+
+<dialog class="guide-search-dialog" data-guide-search-dialog aria-label="搜索 Noteelus 用户指南">
+  <div class="guide-search-box">
+    <div class="guide-search-input-row">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+      <input type="search" class="guide-search-input" data-guide-search-input placeholder="搜索功能、公式、地图、快捷键…" autocomplete="off" spellcheck="false">
+      <button type="button" class="guide-search-close" data-guide-search-close>ESC</button>
+    </div>
+    <div class="guide-search-results" data-guide-search-results role="listbox"></div>
+  </div>
+</dialog>
+
+<footer class="site-footer">
+  <nav class="foot-links">
+    <a href="/" data-i18n="foot.home">Home</a>
+    <a href="/guide/zh-cn/" data-i18n="nav.guide">Guide</a>
+    <a href="/download/" data-i18n="nav.download">Download</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
+    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
+    <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
+  </nav>
+  <div>© 2026 Noteelus</div>
+</footer>
+
+<script src="/assets/i18n.js?v=15"></script>
+<script src="/assets/site.js?v=12"></script>
+<script src="/assets/guide.js?v=2"></script>
+</body>
+</html>

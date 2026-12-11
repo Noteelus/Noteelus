@@ -2,9 +2,14 @@
 (function () {
   var searchIndexPromise = null;
 
+  var rootEl = document.documentElement;
+  var searchIndexUrl = rootEl.getAttribute("data-guide-search") || "/guide/search-index.json";
+  var copiedLabel = rootEl.getAttribute("data-copied-label") || "Copied";
+  var searchEmptyTpl = rootEl.getAttribute("data-search-empty") || 'No matching pages for "{q}".';
+
   function loadSearchIndex() {
     if (!searchIndexPromise) {
-      searchIndexPromise = fetch("/guide/search-index.json")
+      searchIndexPromise = fetch(searchIndexUrl)
         .then(function (r) {
           if (!r.ok) throw new Error("Failed to load guide index");
           return r.json();
@@ -20,7 +25,7 @@
     function markCopied() {
       var prev = btn.textContent;
       btn.classList.add("is-copied");
-      btn.textContent = "Copied";
+      btn.textContent = copiedLabel;
       setTimeout(function () {
         btn.classList.remove("is-copied");
         btn.textContent = prev;
@@ -197,7 +202,7 @@
       if (!matches.length) {
         var empty = document.createElement("div");
         empty.className = "guide-search-empty";
-        empty.textContent = "No matching pages for \"" + query.trim() + "\".";
+        empty.textContent = searchEmptyTpl.replace("{q}", query.trim());
         resultsBox.appendChild(empty);
         return;
       }

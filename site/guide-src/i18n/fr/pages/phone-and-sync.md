@@ -1,0 +1,44 @@
+# Synchronisation ordinateur et mobile
+
+Rédigez à votre bureau sur Mac ou Windows, puis retrouvez les mêmes notes, listes à cocher, budgets et cartes hors ligne sur votre téléphone Android dès que vous sortez.
+
+## 1. Installer Noteelus sur téléphone Android par QR code
+
+Si Noteelus est déjà installé sur votre Mac ou PC Windows, vous pouvez transférer l'application Android directement sur votre réseau Wi-Fi domestique :
+
+1. Ouvrez **Réglages → Installer sur mon téléphone** sur votre ordinateur.
+2. Scannez le QR code avec l'appareil photo de votre téléphone Android (les deux appareils doivent être sur le même réseau Wi-Fi).
+3. Ouvrez le lien, autorisez l'installation lorsqu'elle est demandée et lancez Noteelus.
+4. Si votre ordinateur est connecté à Google Drive, connectez-vous au même compte Google sur votre téléphone pour récupérer vos notes.
+
+::media{light="/assets/guide/guide-phone-install.jpg" dark="/assets/guide/guide-phone-install-dark.jpg" alt="Fenêtre Installer sur mon téléphone de Noteelus affichant un QR code et les étapes d'installation sur Android." caption="Envoyez le programme d'installation Android directement depuis votre ordinateur via le Wi-Fi local avec un QR code."}
+
+## 2. Synchroniser entre appareils avec Google Drive
+
+La synchronisation Google Drive est facultative. Lorsque vous l'activez dans **Réglages → Google Drive** :
+
+- **Limité à son propre dossier Drive** : Noteelus crée un unique dossier `Noteelus` dans votre Google Drive et n'a accès qu'aux fichiers qu'il y crée. Il ne peut voir aucun autre fichier ni aucune autre photo de votre Drive.
+- **Synchronisation directe** : les données circulent directement entre vos appareils et votre Google Drive, sans aucun serveur intermédiaire Noteelus.
+- **Un compte Google par Espace** : synchronisez **Personnel** avec votre Gmail personnel, **Travail** avec votre compte professionnel, et gardez un Espace privé strictement en **Local uniquement**.
+- **Protection contre les conflits** : si vous modifiez la même note hors ligne sur deux appareils, Noteelus conserve les deux versions au lieu d'écraser votre travail en silence.
+
+> [!tip] Déconnexion propre sur un seul appareil
+> Se déconnecter de Google Drive dans les Réglages ne déconnecte que cet appareil. Une option vous laisse choisir entre conserver vos notes locales sur l'appareil ou les retirer proprement.
+
+## 3. Économiser l'espace téléphone avec le stockage intelligent
+
+Dans **Réglages → Google Drive → Stockage par défaut**, choisissez comment les pièces jointes sont conservées sur chaque appareil :
+
+- **Garder en local** : conserve chaque photo, vidéo et PDF téléchargés hors ligne sur cet appareil.
+- **Médias volumineux sur Drive (≥ 3 Mo)** : garde les petites images en local tout en laissant les vidéos et gros fichiers sur Drive, avec lecture vidéo en streaming à la demande.
+- **En ligne uniquement (Drive)** : réduit au minimum l'espace utilisé sur l'appareil en ne récupérant les pièces jointes qu'au moment où vous les ouvrez.
+
+::media{light="/assets/comp-mobile.jpg?v=5" dark="/assets/comp-mobile-dark.jpg?v=5" alt="Noteelus sur Android affichant une note de voyage synchronisée." caption="Consultez et modifiez vos notes synchronisées sur Android (iPhone et iPad bientôt disponibles)."}
+
+## 4. Sauvegardes ZIP locales et exports
+
+Même sans Google Drive, vous pouvez sauvegarder ou exporter tout votre carnet à tout moment :
+
+- **Sauvegarde automatique en ZIP** : choisissez un dossier sur votre ordinateur ou disque externe dans **Réglages → Sauvegarde automatique** pour enregistrer régulièrement des archives `.zip` (les 7 dernières sont conservées).
+- **Exporter en PDF ou image** : enregistrez n'importe quelle note en PDF imprimable (avec tableaux, graphiques et cartes cadrées) ou en image haute résolution.
+- **Télécharger en Markdown + `media/`** : exportez une note, un dossier, un conteneur ou tout un Espace. Les photos, vidéos et PDF associés sont regroupés automatiquement dans un dossier `media/` à l'intérieur d'une archive `.zip` pour rester lisibles partout.

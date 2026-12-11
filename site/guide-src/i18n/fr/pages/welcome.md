@@ -1,0 +1,30 @@
+# Bienvenue dans Noteelus
+
+Noteelus est un carnet hors ligne pour macOS, Windows et Android. Utilisez-le pour organiser vos voyages, ajuster vos recettes, suivre vos budgets, découper des vidéos, séparer notes personnelles et professionnelles, et garder vos documents sensibles ou mots de passe verrouillés sur vos propres appareils.
+
+Tout reste enregistré localement sur votre ordinateur ou votre téléphone. Vous n'avez aucun compte Noteelus à créer, et aucune donnée n'est envoyée vers un serveur Noteelus.
+
+::video{light="/assets/clips/split-live.mp4?v=9" dark="/assets/clips/split-live-dark.mp4?v=9" poster-light="/assets/clips/split-live.jpg?v=9" poster-dark="/assets/clips/split-live-dark.jpg?v=9" alt="Noteelus affichant une note de voyage Week-end à Lisbonne en vue complète, parcourant l'itinéraire et le tableau de budget, puis basculant vers la vue avec barre latérale, Explorateur et écran partagé." caption="Lisez et mettez à jour une note directement en pleine page, puis affichez la barre latérale, l'Explorateur ou la vue partagée quand vous en avez besoin."}
+
+## Choisir un sujet
+
+:::cards
+- [Préparer et revivre ses voyages](/guide/travel-journal/) | Rassemblez itinéraire, liste de bagages, PDF d'hôtel, photos et cartes 3D ou 2D hors ligne dans une seule note.
+- [Budgets, recettes et listes](/guide/everyday-calculators/) | Modifiez un nombre de portions ou un montant pour que vos tableaux et graphiques se recalculent aussitôt.
+- [Espaces, navigateurs et recherche](/guide/spaces-and-organization/) | Gardez Personnel, Travail et Voyages séparés, et choisissez quel navigateur ouvre les liens dans chaque Espace.
+- [Photos, vidéos et éditeur](/guide/photos-and-video-editor/) | Recadrez vos photos, coupez des passages vidéo, choisissez la piste audio et parcourez tous vos fichiers dans une galerie.
+- [Captures et presse-papiers](/guide/quick-capture-and-clipboard/) | Prenez des captures d'écran, défilantes ou vidéo avec son, des Webclips, du texte OCR et consultez l'historique du presse-papiers depuis la barre de menu.
+- [Synchronisation ordinateur et mobile](/guide/phone-and-sync/) | Envoyez l'application Android sur votre téléphone par QR code et synchronisez vos appareils via votre propre Google Drive.
+- [Travail d'équipe et Wi-Fi local](/guide/teamwork-and-sharing/) | Partagez un programme de voyage par lien ou modifiez des notes en direct sur le même Wi-Fi avec les Espaces LAN.
+- [Dossiers privés verrouillés](/guide/privacy-and-vaults/) | Protégez passeports, avis d'imposition et journaux personnels par mot de passe ou biométrie.
+- [Mots de passe, codes 2FA et cartes](/guide/keychain/) | Conservez identifiants, codes 2FA à 6 chiffres et cartes bancaires avec remplissage automatique Android et saisie auto sur ordinateur.
+:::
+
+## Démarrer facilement
+
+- **Boutons et menus d'abord** : mettez le texte en forme, ajoutez des cases à cocher, insérez des tableaux, retouchez vos photos et vidéos et créez des cartes de voyage depuis la barre d'outils ou le clic droit, sans taper de Markdown.
+- **Notes de démonstration intégrées** : au premier lancement, Noteelus crée quelques notes d'exemple (une note de bienvenue, un budget, une recette de tarte aux pommes et un voyage au Japon) pour tout essayer tout de suite. Supprimez-les librement, ou recréez-les plus tard depuis les **Réglages**.
+- **Référence complète de la syntaxe** : lorsque vous souhaitez saisir directement des formules, des graphiques ou des blocs de données web, consultez la section **Référence avancée et syntaxe** en bas du menu latéral.
+
+> [!tip] Rechercher dans le guide à tout moment
+> Appuyez sur [[⌘K]] (ou [[Ctrl+K]] sous Windows/Linux) pour chercher un sujet comme *navigateur*, *vidéo*, *recette*, *téléphone* ou *Wi-Fi*.

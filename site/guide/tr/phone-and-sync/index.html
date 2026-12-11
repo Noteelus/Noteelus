@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="tr" data-guide-lang="tr" data-guide-slug="phone-and-sync" data-guide-search="/guide/tr/search-index.json" data-copied-label="Kopyalandı" data-search-empty="&quot;{q}&quot; için eşleşen sayfa yok." class="guide-page">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bilgisayar ve Telefon Eşitleme · Noteelus Kılavuzu</title>
+<meta name="description" content="Android uygulamasını QR kodla telefonunuza gönderin, kendi Google Drive hesabınızla eşitleyin ve PDF, PNG veya ZIP yedekleri dışa aktarın.">
+<link rel="canonical" href="https://noteelus.github.io/guide/tr/phone-and-sync/">
+<link rel="alternate" hreflang="en" href="https://noteelus.github.io/guide/phone-and-sync/">
+<link rel="alternate" hreflang="zh-CN" href="https://noteelus.github.io/guide/zh-cn/phone-and-sync/">
+<link rel="alternate" hreflang="ru" href="https://noteelus.github.io/guide/ru/phone-and-sync/">
+<link rel="alternate" hreflang="es" href="https://noteelus.github.io/guide/es/phone-and-sync/">
+<link rel="alternate" hreflang="pt-BR" href="https://noteelus.github.io/guide/pt-br/phone-and-sync/">
+<link rel="alternate" hreflang="fr" href="https://noteelus.github.io/guide/fr/phone-and-sync/">
+<link rel="alternate" hreflang="tr" href="https://noteelus.github.io/guide/tr/phone-and-sync/">
+<link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/guide/phone-and-sync/">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<meta name="theme-color" content="#FAF9F5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Noteelus">
+<meta property="og:title" content="Bilgisayar ve Telefon Eşitleme · Noteelus Kılavuzu">
+<meta property="og:description" content="Android uygulamasını QR kodla telefonunuza gönderin, kendi Google Drive hesabınızla eşitleyin ve PDF, PNG veya ZIP yedekleri dışa aktarın.">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=6">
+<meta property="og:url" content="https://noteelus.github.io/guide/tr/phone-and-sync/">
+<script>
+(function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
+</script>
+<link rel="stylesheet" href="/assets/site.css?v=18">
+<link rel="stylesheet" href="/assets/guide.css?v=2">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="guide-brand-wrap">
+      <button type="button" class="guide-menu-btn" data-guide-menu-btn aria-expanded="false" aria-controls="guide-sidebar" aria-label="Kılavuz menüsünü aç">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
+      </button>
+      <a class="brand" href="/">
+        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <span>Noteelus</span>
+      </a>
+      <a class="guide-pill" href="/guide/tr/">Kılavuz</a>
+    </div>
+    <div class="tools">
+      <button type="button" class="guide-search-trigger" data-guide-search-open aria-label="Kılavuzda ara">
+        <span class="guide-search-trigger-left">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+          <span class="guide-search-trigger-text">Kılavuzda ara…</span>
+        </span>
+        <span class="guide-search-kbd">⌘K</span>
+      </button>
+      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="Koyu" title="Açık / Koyu temayı değiştir">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
+      </button>
+      <div class="lang-menu" data-lang-menu><button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Dil" title="Dil"><svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg><span class="lang-name-full" data-lang-full>Türkçe</span><span class="lang-name-short" data-lang-short>TR</span><svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg></button><div class="lang-popover" data-lang-popover role="listbox" aria-label="Dil" hidden><button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="false"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="false"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="false"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="false"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="false"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="false"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="true"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button></div></div>
+      <span class="tools-sep" aria-hidden="true"></span>
+      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+    </div>
+  </div>
+</header>
+
+<div class="guide-drawer-backdrop" data-guide-backdrop data-open="false"></div>
+
+<div class="guide-shell">
+  <aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar data-open="false" aria-label="Kılavuz gezintisi">
+    <div class="guide-sidebar-mobile-head">
+      <span>Noteelus Kılavuzu</span>
+      <button type="button" class="guide-sidebar-close" data-guide-sidebar-close aria-label="Kılavuz menüsünü kapat">×</button>
+    </div>
+    <nav>
+      <div class="guide-nav-group"><div class="guide-nav-heading">Buradan Başlayın</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/tr/"><span>Noteelus&#x27;a Hoş Geldiniz</span></a></li><li><a class="guide-nav-link" href="/guide/tr/getting-started/"><span>Kurulum ve Günlük Kullanım</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Günlük Kullanım Senaryoları</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/tr/travel-journal/"><span>Seyahat Planlayın ve Anıları Saklayın</span></a></li><li><a class="guide-nav-link" href="/guide/tr/everyday-calculators/"><span>Bütçeler, Tarifler ve Canlı Listeler</span></a></li><li><a class="guide-nav-link" href="/guide/tr/spaces-and-organization/"><span>Alanlar, Tarayıcılar ve Hızlı Arama</span></a></li><li><a class="guide-nav-link" href="/guide/tr/photos-and-video-editor/"><span>Fotoğraflar, Videolar ve Yardımlı Düzenleyici</span></a></li><li><a class="guide-nav-link" href="/guide/tr/quick-capture-and-clipboard/"><span>Menü Çubuğu Yakalama ve Pano</span></a></li><li><a class="guide-nav-link is-active" aria-current="page" href="/guide/tr/phone-and-sync/"><span>Bilgisayar ve Telefon Eşitleme</span></a></li><li><a class="guide-nav-link" href="/guide/tr/teamwork-and-sharing/"><span>Ekip Çalışması, Paylaşım ve Yerel Wi-Fi</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Gizlilik ve Parolalar</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/tr/privacy-and-vaults/"><span>Özel Kilitli Klasörler</span></a></li><li><a class="guide-nav-link" href="/guide/tr/keychain/"><span>Parolalar, 2FA Kodları ve Kartlar</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">İleri Düzey ve Sözdizimi Başvurusu</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/tr/writing-and-formatting/"><span>Yazma, Biçimlendirme ve Not Bağlantıları</span></a></li><li><a class="guide-nav-link" href="/guide/tr/formulas-and-charts/"><span>Formüller, Alanlar ve Canlı Grafikler</span></a></li><li><a class="guide-nav-link" href="/guide/tr/live-api-blocks/"><span>Canlı Web Verisi (API Blokları)</span></a></li><li><a class="guide-nav-link" href="/guide/tr/shortcuts-and-cheatsheet/"><span>Kısayollar ve Hızlı Başvuru</span></a></li></ul></div>
+    </nav>
+  </aside>
+
+  <main class="guide-article">
+    <div class="guide-breadcrumb">Günlük Kullanım Senaryoları</div>
+    <h1>Bilgisayar ve Telefon Eşitleme</h1>
+    <p class="guide-lead">Android uygulamasını QR kodla telefonunuza gönderin, kendi Google Drive hesabınızla eşitleyin ve PDF, PNG veya ZIP yedekleri dışa aktarın.</p>
+    <p>Masanızda Mac veya Windows üzerinde yazın; ardından dışarı çıktığınızda aynı notları, kontrol listelerini, bütçeleri ve çevrimdışı haritaları Android telefonunuzda açın.</p>
+<h2 id="1-qr-kodla-android-telefonunuza-noteelus-kurun">1. QR Kodla Android Telefonunuza Noteelus Kurun<a class="guide-anchor" href="#1-qr-kodla-android-telefonunuza-noteelus-kurun" aria-label="Bağlantı: 1. QR Kodla Android Telefonunuza Noteelus Kurun">#</a></h2>
+<p>Bilgisayarınızda Noteelus zaten kuruluysa Android uygulamasını doğrudan ev Wi-Fi ağınız üzerinden aktarabilirsiniz:</p>
+<ol><li>Bilgisayarınızda <strong>Ayarlar → Telefonuma yükle</strong> menüsünü açın.</li><li>Android kameranızla QR kodu tarayın (her iki cihazın da aynı Wi-Fi ağında olması gerekir).</li><li>Bağlantıyı açın, istendiğinde kuruluma izin verin ve Noteelus&#x27;u başlatın.</li><li>Bilgisayarınız Google Drive&#x27;a bağlıysa notlarınızı indirmek için telefonunuzda aynı Google hesabıyla oturum açın.</li></ol>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-phone-install.jpg" loading="lazy" alt="Bir QR kodu ve adım adım Android kurulum yönergelerini gösteren Noteelus Telefonuma yükle penceresi."><img class="theme-dark" src="/assets/guide/guide-phone-install-dark.jpg" loading="lazy" alt="Bir QR kodu ve adım adım Android kurulum yönergelerini gösteren Noteelus Telefonuma yükle penceresi."></div><figcaption>Android yükleyicisini bir QR koduyla yerel Wi-Fi üzerinden doğrudan bilgisayarınızdan gönderin.</figcaption></figure>
+<h2 id="2-google-drive-ile-cihazlar-arasında-eşitleyin">2. Google Drive ile Cihazlar Arasında Eşitleyin<a class="guide-anchor" href="#2-google-drive-ile-cihazlar-arasında-eşitleyin" aria-label="Bağlantı: 2. Google Drive ile Cihazlar Arasında Eşitleyin">#</a></h2>
+<p>Google Drive eşitlemesi isteğe bağlıdır. <strong>Ayarlar → Google Drive</strong> bölümünden etkinleştirdiğinizde:</p>
+<ul><li><strong>Kendi Drive&#x27;ınıza özel</strong>: Noteelus Google Drive&#x27;ınızda tek bir <code>Noteelus</code> klasörü oluşturur ve yalnızca o klasör içinde oluşturduğu dosyalara erişebilir. Diğer Drive dosyalarınızı veya fotoğraflarınızı göremez.</li><li><strong>Doğrudan eşitleme</strong>: Veriler arada üçüncü taraf bir Noteelus sunucusu olmadan doğrudan cihazlarınız ile Google Drive arasında gider.</li><li><strong>Alan başına bir Google hesabı</strong>: <strong>Kişisel</strong> Alanını kişisel Gmail hesabınızla, <strong>İş</strong> Alanını iş hesabınızla eşitleyin ve özel bir Alanı kesinlikle <strong>Yalnızca yerel</strong> tutun.</li><li><strong>Çakışma güvenliği</strong>: Aynı notu iki cihazda çevrimdışı düzenlerseniz Noteelus değişikliklerinizi sessizce ezmek yerine her iki sürümü de korur.</li></ul>
+<aside class="callout is-tip"><div class="callout-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8a4.2 4.2 0 0 0-2.5 7.6c.4.3.7.8.7 1.3v.6h3.6v-.6c0-.5.3-1 .7-1.3A4.2 4.2 0 0 0 8 1.8z"/><path d="M6.4 13.5h3.2"/></svg><span>Cihaza özel çıkış yapma</span></div><p>Ayarlar&#x27;da Google Drive bağlantısını kesmek yalnızca o cihazın oturumunu kapatır. İsteğe bağlı bir anahtar, o cihazdaki yerel notlarınızı tutup tutmayacağınızı veya temiz bir şekilde kaldırıp kaldırmayacağınızı seçmenizi sağlar.</p></aside>
+<h2 id="3-akıllı-medya-depolama-ile-telefon-alanından-tasarruf-edin">3. Akıllı Medya Depolama ile Telefon Alanından Tasarruf Edin<a class="guide-anchor" href="#3-akıllı-medya-depolama-ile-telefon-alanından-tasarruf-edin" aria-label="Bağlantı: 3. Akıllı Medya Depolama ile Telefon Alanından Tasarruf Edin">#</a></h2>
+<p><strong>Ayarlar → Google Drive → Varsayılan medya depolama</strong> bölümünde eklerin her cihazda nasıl saklanacağına karar verin:</p>
+<ul><li><strong>Yerel</strong>: Her fotoğrafı, videoyu ve PDF&#x27;yi o cihazda çevrimdışı indirili tutar.</li><li><strong>Büyük medyalar Drive&#x27;da (≥ 3 MB)</strong>: Küçük fotoğrafları yerelde tutarken daha büyük videoları ve dosyaları Drive&#x27;da saklar; Oynat&#x27;a bastığınızda videoları isteğe bağlı olarak akışla oynatır.</li><li><strong>Tümü çevrimiçi</strong>: Ekleri yalnızca açtığınızda getirerek yerel disk kullanımını en aza indirir.</li></ul>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/comp-mobile.jpg?v=5" loading="lazy" alt="Eşitlenmiş bir seyahat notunu gösteren Android&#x27;de Noteelus."><img class="theme-dark" src="/assets/comp-mobile-dark.jpg?v=5" loading="lazy" alt="Eşitlenmiş bir seyahat notunu gösteren Android&#x27;de Noteelus."></div><figcaption>Eşitlenmiş notları Android&#x27;de görüntüleyin ve düzenleyin (iPhone ve iPad yakında).</figcaption></figure>
+<h2 id="4-yerel-zip-yedekleri-ve-dışa-aktarmalar">4. Yerel ZIP Yedekleri ve Dışa Aktarmalar<a class="guide-anchor" href="#4-yerel-zip-yedekleri-ve-dışa-aktarmalar" aria-label="Bağlantı: 4. Yerel ZIP Yedekleri ve Dışa Aktarmalar">#</a></h2>
+<p>Google Drive olmadan bile her şeyi istediğiniz zaman yedekleyebilir veya dışa aktarabilirsiniz:</p>
+<ul><li><strong>Otomatik yerel ZIP yedekleri</strong>: Düzenli <code>.zip</code> arşivlerini otomatik olarak kaydetmek için <strong>Ayarlar → Notlar ve veriler</strong> altındaki Otomatik yedekleme ayarından bilgisayarınızda veya harici diskinizde herhangi bir klasör seçin.</li><li><strong>PDF veya PNG olarak dışa aktarın</strong>: Herhangi bir notu yazdırılabilir bir PDF (tabloları, grafikleri ve kadrajlanmış haritaları koruyarak) veya yüksek çözünürlüklü bir görsel olarak kaydedin.</li><li><strong>Markdown + <code>media/</code> olarak indirin</strong>: Bir notu, klasörü, kapsayıcıyı veya tüm Alanı dışa aktarın. Başvurulan tüm fotoğraflar, videolar veya PDF&#x27;ler <code>.zip</code> arşivi içindeki bir <code>media/</code> klasöründe otomatik olarak paketlenir; böylece dosyalarınız her yerde okunabilir kalır.</li></ul>
+    <nav class="guide-pager" aria-label="Kılavuz sayfaları">
+      <a class="pager-card" href="/guide/tr/quick-capture-and-clipboard/"><span class="pager-dir">← Önceki</span><span class="pager-title">Menü Çubuğu Yakalama ve Pano</span></a>
+      <a class="pager-card is-next" href="/guide/tr/teamwork-and-sharing/"><span class="pager-dir">Sonraki →</span><span class="pager-title">Ekip Çalışması, Paylaşım ve Yerel Wi-Fi</span></a>
+    </nav>
+  </main>
+
+  <aside class="guide-toc" aria-label="Bu sayfada"><div class="guide-toc-title">Bu sayfada</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#1-qr-kodla-android-telefonunuza-noteelus-kurun">1. QR Kodla Android Telefonunuza Noteelus Kurun</a></li><li><a class="guide-toc-link" href="#2-google-drive-ile-cihazlar-arasında-eşitleyin">2. Google Drive ile Cihazlar Arasında Eşitleyin</a></li><li><a class="guide-toc-link" href="#3-akıllı-medya-depolama-ile-telefon-alanından-tasarruf-edin">3. Akıllı Medya Depolama ile Telefon Alanından Tasarruf Edin</a></li><li><a class="guide-toc-link" href="#4-yerel-zip-yedekleri-ve-dışa-aktarmalar">4. Yerel ZIP Yedekleri ve Dışa Aktarmalar</a></li></ul></aside>
+</div>
+
+<dialog class="guide-search-dialog" data-guide-search-dialog aria-label="Noteelus Kullanım Kılavuzunda Ara">
+  <div class="guide-search-box">
+    <div class="guide-search-input-row">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+      <input type="search" class="guide-search-input" data-guide-search-input placeholder="Özellik, formül, harita, kısayol ara…" autocomplete="off" spellcheck="false">
+      <button type="button" class="guide-search-close" data-guide-search-close>ESC</button>
+    </div>
+    <div class="guide-search-results" data-guide-search-results role="listbox"></div>
+  </div>
+</dialog>
+
+<footer class="site-footer">
+  <nav class="foot-links">
+    <a href="/" data-i18n="foot.home">Home</a>
+    <a href="/guide/tr/" data-i18n="nav.guide">Guide</a>
+    <a href="/download/" data-i18n="nav.download">Download</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
+    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
+    <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
+  </nav>
+  <div>© 2026 Noteelus</div>
+</footer>
+
+<script src="/assets/i18n.js?v=15"></script>
+<script src="/assets/site.js?v=12"></script>
+<script src="/assets/guide.js?v=2"></script>
+</body>
+</html>

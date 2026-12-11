@@ -70,12 +70,24 @@ import com.melanoxy.noteelus.data.services.VideoPoster
 import com.melanoxy.noteelus.data.services.VideoSegment
 import com.melanoxy.noteelus.data.vault.KeychainCreation
 import com.melanoxy.noteelus.data.vault.KeychainPreparation
+import com.melanoxy.noteelus.notee.NoteeMapStop
+import com.melanoxy.noteelus.notee.NoteeMapStyle
+import com.melanoxy.noteelus.notee.NoteeMapTimelineMode
+import com.melanoxy.noteelus.notee.NoteeMapTransport
+import com.melanoxy.noteelus.notee.NoteeMapUnit
+import com.melanoxy.noteelus.notee.NoteeMapView
 import com.melanoxy.noteelus.notee.NoteeMapWorldData
+import com.melanoxy.noteelus.notee.computeNoteeMapStats
 import com.melanoxy.noteelus.ui.capture.ClipboardHistoryListContent
 import com.melanoxy.noteelus.ui.capture.SmallActionChip
 import com.melanoxy.noteelus.ui.capture.TrayPopoverCardContent
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMap
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapPhotoUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapStepUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapUiState
 import com.melanoxy.noteelus.ui.components.items.mediaEditor.MediaEditorDialog
+import com.melanoxy.noteelus.ui.screens.composition.LocalPictureLoads
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.screens.keychain.KeychainScreen
@@ -1128,5 +1140,125 @@ class GuideCaptureTest {
         } finally {
             tmpDir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun captureTravelMapPhotos() = runBlocking {
+        if (!shouldRun()) return@runBlocking
+        NoteeMapWorldData.load()
+
+        val showcaseFilesDir = File(repoRoot, "composeApp/src/desktopTest/resources/showcase")
+        val alpinePhoto = File(showcaseFilesDir, "alpine-lake.jpg").absolutePath
+        val lisbonPhoto = File(demoFilesDir, "lisbonne.png").absolutePath
+        val tramPhoto = File(demoFilesDir, "tram.png").absolutePath
+
+        val stops = listOf(
+            NoteeMapStop(
+                name = "Paris",
+                lat = 48.8566,
+                lon = 2.3522,
+                iso = "FR",
+                date = "2026-06-02",
+                transport = NoteeMapTransport.Land,
+                note = "Morning TGV from Gare de Lyon heading toward the Alps.",
+                bodyLineIndex = 0,
+            ),
+            NoteeMapStop(
+                name = "Zurich",
+                lat = 47.3769,
+                lon = 8.5417,
+                iso = "CH",
+                date = "2026-06-04",
+                transport = NoteeMapTransport.Land,
+                note = "Afternoon walk along the lake after crossing the border.",
+                bodyLineIndex = 1,
+            ),
+            NoteeMapStop(
+                name = "Lisbon",
+                lat = 38.7223,
+                lon = -9.1393,
+                iso = "PT",
+                date = "2026-06-07",
+                transport = NoteeMapTransport.Flight,
+                note = "Golden hour over the Tagus and Tram 28 through Alfama.",
+                bodyLineIndex = 2,
+            ),
+        )
+        val stats = computeNoteeMapStats(stops)
+        val stepUis = listOf(
+            NoteeMapStepUiState(stops[0], stats.cumulativeKm[0], stats.legKm[0], emptyList()),
+            NoteeMapStepUiState(
+                stops[1],
+                stats.cumulativeKm[1],
+                stats.legKm[1],
+                listOf(NoteeMapPhotoUiState(alt = "Alpine lake promenade", dest = "alpine-lake.jpg", path = alpinePhoto, viewerIndex = 0)),
+            ),
+            NoteeMapStepUiState(
+                stops[2],
+                stats.cumulativeKm[2],
+                stats.legKm[2],
+                listOf(
+                    NoteeMapPhotoUiState(alt = "Tagus sunset", dest = "lisbonne.png", path = lisbonPhoto, viewerIndex = 1),
+                    NoteeMapPhotoUiState(alt = "Tram 28", dest = "tram.png", path = tramPhoto, viewerIndex = 2),
+                ),
+            ),
+        )
+
+        fun captureVariant(outName: String, themeMode: ThemeMode, darkBg: DarkBackground) {
+            val isDark = themeMode == ThemeMode.Dark
+            val pictureLoads = MutableStateFlow(0)
+            TestScene(width = 1520, height = 1600, density = 2f) {
+                NoteeTheme(
+                    themeMode = themeMode,
+                    darkBackground = darkBg,
+                    accent = AccentColor.Coral,
+                ) {
+                    CompositionLocalProvider(LocalPictureLoads provides pictureLoads) {
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .background(Notee.colors.cardBg)
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                        ) {
+                            NoteeMap(
+                                uiState = NoteeMapUiState(
+                                    itemKey = "guide-map-photos-$isDark",
+                                    title = "Europe Rail & Coast 2026",
+                                    kind = "2d",
+                                    height = 300,
+                                    style = NoteeMapStyle.Dots,
+                                    accentColor = Color(0xFFFF8169),
+                                    unit = NoteeMapUnit.Km,
+                                    showTimeline = true,
+                                    timelineMode = NoteeMapTimelineMode.Full,
+                                    showRoute = true,
+                                    showVisited = true,
+                                    showGraticule = true,
+                                    showShadow = true,
+                                    savedView = NoteeMapView(lat = 44.2f, lon = 0.5f, zoom = 3.1f),
+                                    steps = stepUis,
+                                    stats = stats,
+                                ),
+                            )
+                        }
+                    }
+                }
+            }.use { scene ->
+                scene.stepFrames(15, 24L)
+                val deadline = System.currentTimeMillis() + 10_000L
+                var iterations = 0
+                while (System.currentTimeMillis() < deadline && (iterations < 15 || pictureLoads.value > 0)) {
+                    Thread.sleep(40)
+                    scene.clockMillis += 24
+                    scene.renderFrame()
+                    iterations++
+                }
+                scene.stepFrames(15, 24L)
+                savePng(decodePng(scene.pngAtTheClock()), File(outRoot, outName))
+            }
+        }
+
+        captureVariant("guide-map-2d-photos.png", ThemeMode.Light, DarkBackground.Graphite)
+        captureVariant("guide-map-2d-photos-dark.png", ThemeMode.Dark, DarkBackground.Ink)
     }
 }

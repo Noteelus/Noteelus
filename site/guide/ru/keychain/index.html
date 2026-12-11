@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ru" data-guide-lang="ru" data-guide-slug="keychain" data-guide-search="/guide/ru/search-index.json" data-copied-label="Скопировано" data-search-empty="По запросу «{q}» ничего не найдено." class="guide-page">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Пароли, коды 2FA и карты · Руководство Noteelus</title>
+<meta name="description" content="Храните логины сайтов, 6-значные коды 2FA, банковские карты и пароли от Wi-Fi в зашифрованной связке ключей.">
+<link rel="canonical" href="https://noteelus.github.io/guide/ru/keychain/">
+<link rel="alternate" hreflang="en" href="https://noteelus.github.io/guide/keychain/">
+<link rel="alternate" hreflang="zh-CN" href="https://noteelus.github.io/guide/zh-cn/keychain/">
+<link rel="alternate" hreflang="ru" href="https://noteelus.github.io/guide/ru/keychain/">
+<link rel="alternate" hreflang="es" href="https://noteelus.github.io/guide/es/keychain/">
+<link rel="alternate" hreflang="pt-BR" href="https://noteelus.github.io/guide/pt-br/keychain/">
+<link rel="alternate" hreflang="fr" href="https://noteelus.github.io/guide/fr/keychain/">
+<link rel="alternate" hreflang="tr" href="https://noteelus.github.io/guide/tr/keychain/">
+<link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/guide/keychain/">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<meta name="theme-color" content="#FAF9F5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Noteelus">
+<meta property="og:title" content="Пароли, коды 2FA и карты · Руководство Noteelus">
+<meta property="og:description" content="Храните логины сайтов, 6-значные коды 2FA, банковские карты и пароли от Wi-Fi в зашифрованной связке ключей.">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=6">
+<meta property="og:url" content="https://noteelus.github.io/guide/ru/keychain/">
+<script>
+(function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
+</script>
+<link rel="stylesheet" href="/assets/site.css?v=18">
+<link rel="stylesheet" href="/assets/guide.css?v=2">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="guide-brand-wrap">
+      <button type="button" class="guide-menu-btn" data-guide-menu-btn aria-expanded="false" aria-controls="guide-sidebar" aria-label="Открыть меню руководства">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
+      </button>
+      <a class="brand" href="/">
+        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <span>Noteelus</span>
+      </a>
+      <a class="guide-pill" href="/guide/ru/">Справка</a>
+    </div>
+    <div class="tools">
+      <button type="button" class="guide-search-trigger" data-guide-search-open aria-label="Поиск по справке">
+        <span class="guide-search-trigger-left">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+          <span class="guide-search-trigger-text">Поиск по справке…</span>
+        </span>
+        <span class="guide-search-kbd">⌘K</span>
+      </button>
+      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="Тёмная" title="Переключить светлую / тёмную тему">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
+      </button>
+      <div class="lang-menu" data-lang-menu><button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Язык" title="Язык"><svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg><span class="lang-name-full" data-lang-full>Русский</span><span class="lang-name-short" data-lang-short>RU</span><svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg></button><div class="lang-popover" data-lang-popover role="listbox" aria-label="Язык" hidden><button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="false"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="false"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="true"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="false"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="false"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="false"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="false"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button></div></div>
+      <span class="tools-sep" aria-hidden="true"></span>
+      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+    </div>
+  </div>
+</header>
+
+<div class="guide-drawer-backdrop" data-guide-backdrop data-open="false"></div>
+
+<div class="guide-shell">
+  <aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar data-open="false" aria-label="Навигация по руководству">
+    <div class="guide-sidebar-mobile-head">
+      <span>Руководство Noteelus</span>
+      <button type="button" class="guide-sidebar-close" data-guide-sidebar-close aria-label="Закрыть меню руководства">×</button>
+    </div>
+    <nav>
+      <div class="guide-nav-group"><div class="guide-nav-heading">Начало работы</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/ru/"><span>Добро пожаловать в Noteelus</span></a></li><li><a class="guide-nav-link" href="/guide/ru/getting-started/"><span>Установка и настройка</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Повседневные задачи</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/ru/travel-journal/"><span>Планирование и дневник поездок</span></a></li><li><a class="guide-nav-link" href="/guide/ru/everyday-calculators/"><span>Бюджеты, рецепты и списки</span></a></li><li><a class="guide-nav-link" href="/guide/ru/spaces-and-organization/"><span>Пространства, браузеры и поиск</span></a></li><li><a class="guide-nav-link" href="/guide/ru/photos-and-video-editor/"><span>Фото, видео и встроенный редактор</span></a></li><li><a class="guide-nav-link" href="/guide/ru/quick-capture-and-clipboard/"><span>Захват из трея и буфер обмена</span></a></li><li><a class="guide-nav-link" href="/guide/ru/phone-and-sync/"><span>Синхронизация компьютера и телефона</span></a></li><li><a class="guide-nav-link" href="/guide/ru/teamwork-and-sharing/"><span>Совместная работа и локальный Wi-Fi</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Приватность и пароли</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/ru/privacy-and-vaults/"><span>Личные папки под замком</span></a></li><li><a class="guide-nav-link is-active" aria-current="page" href="/guide/ru/keychain/"><span>Пароли, коды 2FA и карты</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Справочник синтаксиса</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/ru/writing-and-formatting/"><span>Текст, оформление и ссылки на заметки</span></a></li><li><a class="guide-nav-link" href="/guide/ru/formulas-and-charts/"><span>Формулы, поля и живые графики</span></a></li><li><a class="guide-nav-link" href="/guide/ru/live-api-blocks/"><span>Внешние данные (API-блоки)</span></a></li><li><a class="guide-nav-link" href="/guide/ru/shortcuts-and-cheatsheet/"><span>Горячие клавиши и шпаргалка</span></a></li></ul></div>
+    </nav>
+  </aside>
+
+  <main class="guide-article">
+    <div class="guide-breadcrumb">Приватность и пароли</div>
+    <h1>Пароли, коды 2FA и карты</h1>
+    <p class="guide-lead">Храните логины сайтов, 6-значные коды 2FA, банковские карты и пароли от Wi-Fi в зашифрованной связке ключей.</p>
+    <p>В Noteelus встроена <strong>Связка ключей</strong> для хранения логинов от сайтов, 6-значных кодов 2FA, банковских карт и паролей от Wi-Fi рядом с вашими заметками.</p>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-keychain.jpg" loading="lazy" alt="Связка ключей Noteelus с сохранёнными логинами, активным 6-значным кодом 2FA, адресом сайта, дополнительными полями и банковскими картами."><img class="theme-dark" src="/assets/guide/guide-keychain-dark.jpg" loading="lazy" alt="Связка ключей Noteelus с сохранёнными логинами, активным 6-значным кодом 2FA, адресом сайта, дополнительными полями и банковскими картами."></div><figcaption>Храните логины сайтов, 6-значные коды 2FA, банковские карты и личные секреты в зашифрованной связке ключей.</figcaption></figure>
+<h2 id="создание-связки-ключей">Создание связки ключей<a class="guide-anchor" href="#создание-связки-ключей" aria-label="Ссылка на Создание связки ключей">#</a></h2>
+<p>Создайте новый контейнер в любом пространстве и выберите тип <strong>Связка ключей</strong> (вместо обычного контейнера <strong>Заметки</strong>). Задайте пароль и сохраните одноразовый <strong>ключ восстановления</strong>. Все записи внутри связки ключей всегда шифруются и на диске, и в Google Drive.</p>
+<h2 id="что-можно-хранить">Что можно хранить<a class="guide-anchor" href="#что-можно-хранить" aria-label="Ссылка на Что можно хранить">#</a></h2>
+<ul><li><strong>Логины</strong>: имя пользователя или email, пароль (с оценкой надёжности и историей паролей), URL-адреса сайтов, пакеты приложений Android, живые <strong>6-значные коды 2FA (TOTP)</strong> с таймером обновления, дополнительные поля (видимые или скрытые) и заметки.</li><li><strong>Банковские карты</strong>: имя владельца карты, номер карты, срок действия, код безопасности (CVV), PIN и заметки (например, лимиты или условия оплаты в поездках).</li><li><strong>Заметки / Ключи</strong>: пароли от Wi-Fi, доступы к роутеру, лицензионные ключи программ и резервные коды восстановления.</li></ul>
+<h2 id="удобные-встроенные-инструменты">Удобные встроенные инструменты<a class="guide-anchor" href="#удобные-встроенные-инструменты" aria-label="Ссылка на Удобные встроенные инструменты">#</a></h2>
+<ul><li><strong>Автоввод на Mac и Windows</strong>: откройте нужный логин и нажмите <strong>Автоввод логина и пароля</strong> (или вызовите палитру <strong>Быстрое заполнение</strong>), чтобы ввести данные в активный браузер или приложение.</li><li><strong>Автозаполнение на Android</strong>: включите Noteelus в настройках автозаполнения Android, чтобы сохранённые логины подставлялись автоматически в приложениях и мобильных браузерах.</li><li><strong>Генератор паролей</strong>: создавайте стойкие случайные пароли или запоминаемые кодовые фразы при регистрации новых аккаунтов.</li><li><strong>Аудит безопасности</strong>: нажмите значок щита в заголовке связки ключей, чтобы найти слабые, повторяющиеся пароли или логины без 2FA.</li><li><strong>Импорт CSV</strong>: переходите с другого менеджера паролей или из браузера? Нажмите значок импорта в заголовке связки ключей и загрузите стандартный файл CSV.</li><li><strong>Автоочистка буфера обмена</strong>: после копирования пароля или кода 2FA запускается короткий таймер, который автоматически очищает буфер обмена.</li></ul>
+    <nav class="guide-pager" aria-label="Страницы руководства">
+      <a class="pager-card" href="/guide/ru/privacy-and-vaults/"><span class="pager-dir">← Назад</span><span class="pager-title">Личные папки под замком</span></a>
+      <a class="pager-card is-next" href="/guide/ru/writing-and-formatting/"><span class="pager-dir">Далее →</span><span class="pager-title">Текст, оформление и ссылки на заметки</span></a>
+    </nav>
+  </main>
+
+  <aside class="guide-toc" aria-label="На этой странице"><div class="guide-toc-title">На этой странице</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#создание-связки-ключей">Создание связки ключей</a></li><li><a class="guide-toc-link" href="#что-можно-хранить">Что можно хранить</a></li><li><a class="guide-toc-link" href="#удобные-встроенные-инструменты">Удобные встроенные инструменты</a></li></ul></aside>
+</div>
+
+<dialog class="guide-search-dialog" data-guide-search-dialog aria-label="Поиск по руководству Noteelus">
+  <div class="guide-search-box">
+    <div class="guide-search-input-row">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+      <input type="search" class="guide-search-input" data-guide-search-input placeholder="Поиск функций, формул, карт, сочетаний…" autocomplete="off" spellcheck="false">
+      <button type="button" class="guide-search-close" data-guide-search-close>ESC</button>
+    </div>
+    <div class="guide-search-results" data-guide-search-results role="listbox"></div>
+  </div>
+</dialog>
+
+<footer class="site-footer">
+  <nav class="foot-links">
+    <a href="/" data-i18n="foot.home">Home</a>
+    <a href="/guide/ru/" data-i18n="nav.guide">Guide</a>
+    <a href="/download/" data-i18n="nav.download">Download</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
+    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
+    <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
+  </nav>
+  <div>© 2026 Noteelus</div>
+</footer>
+
+<script src="/assets/i18n.js?v=15"></script>
+<script src="/assets/site.js?v=12"></script>
+<script src="/assets/guide.js?v=2"></script>
+</body>
+</html>

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compiles site/guide-src/ into static HTML pages and search-index.json under site/guide/."""
+"""Compiles site/guide-src/ (English + 6 translations) into static HTML pages and search-index.json under site/guide/."""
 import html
 import json
 import pathlib
@@ -9,31 +9,228 @@ import sys
 
 SITE_DIR = pathlib.Path(__file__).resolve().parent.parent
 GUIDE_SRC = SITE_DIR / "guide-src"
-PAGES_DIR = GUIDE_SRC / "pages"
-NAV_JSON = GUIDE_SRC / "nav.json"
 OUT_DIR = SITE_DIR / "guide"
 SITEMAP_XML = SITE_DIR / "sitemap.xml"
 
 BASE_URL = "https://noteelus.github.io"
 ASSET_VERSION = "18"
 
-CALLOUT_META = {
-    "tip": (
-        "Tip",
-        '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8a4.2 4.2 0 0 0-2.5 7.6c.4.3.7.8.7 1.3v.6h3.6v-.6c0-.5.3-1 .7-1.3A4.2 4.2 0 0 0 8 1.8z"/><path d="M6.4 13.5h3.2"/></svg>',
-    ),
-    "note": (
-        "Note",
-        '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.2v3.6M8 4.9h.01"/></svg>',
-    ),
-    "important": (
-        "Important",
-        '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8L14.2 13H1.8L8 1.8z"/><path d="M8 6.2v3.4M8 11.4h.01"/></svg>',
-    ),
-    "warning": (
-        "Heads up",
-        '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8L14.2 13H1.8L8 1.8z"/><path d="M8 6.2v3.4M8 11.4h.01"/></svg>',
-    ),
+LANGUAGES = [
+    {"code": "en", "prefix": "", "full": "English", "short": "EN", "src": GUIDE_SRC},
+    {"code": "zh-CN", "prefix": "zh-cn", "full": "简体中文", "short": "中文", "src": GUIDE_SRC / "i18n" / "zh-cn"},
+    {"code": "ru", "prefix": "ru", "full": "Русский", "short": "RU", "src": GUIDE_SRC / "i18n" / "ru"},
+    {"code": "es", "prefix": "es", "full": "Español", "short": "ES", "src": GUIDE_SRC / "i18n" / "es"},
+    {"code": "pt-BR", "prefix": "pt-br", "full": "Português (Brasil)", "short": "PT", "src": GUIDE_SRC / "i18n" / "pt-br"},
+    {"code": "fr", "prefix": "fr", "full": "Français", "short": "FR", "src": GUIDE_SRC / "i18n" / "fr"},
+    {"code": "tr", "prefix": "tr", "full": "Türkçe", "short": "TR", "src": GUIDE_SRC / "i18n" / "tr"},
+]
+
+LANG_PREFIXES = {l["prefix"] for l in LANGUAGES if l["prefix"]}
+
+CALLOUT_ICONS = {
+    "tip": '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8a4.2 4.2 0 0 0-2.5 7.6c.4.3.7.8.7 1.3v.6h3.6v-.6c0-.5.3-1 .7-1.3A4.2 4.2 0 0 0 8 1.8z"/><path d="M6.4 13.5h3.2"/></svg>',
+    "note": '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.2v3.6M8 4.9h.01"/></svg>',
+    "important": '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8L14.2 13H1.8L8 1.8z"/><path d="M8 6.2v3.4M8 11.4h.01"/></svg>',
+    "warning": '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8L14.2 13H1.8L8 1.8z"/><path d="M8 6.2v3.4M8 11.4h.01"/></svg>',
+}
+
+GUIDE_UI = {
+    "en": {
+        "title_suffix": "Noteelus Guide",
+        "home_title": "Noteelus User Guide",
+        "guide_pill": "Guide",
+        "search_trigger": "Search guide…",
+        "search_placeholder": "Search features, formulas, maps, shortcuts…",
+        "search_aria": "Search guide",
+        "search_dialog_aria": "Search the Noteelus User Guide",
+        "search_empty": 'No matching pages for "{q}".',
+        "menu_open_aria": "Open guide menu",
+        "menu_close_aria": "Close guide menu",
+        "nav_aria": "Guide navigation",
+        "sidebar_title": "Noteelus Guide",
+        "on_this_page": "On this page",
+        "prev_dir": "← Previous",
+        "next_dir": "Next →",
+        "pager_aria": "Guide pages",
+        "copy": "Copy",
+        "copied": "Copied",
+        "example_type": "What you type",
+        "example_see": "What you see",
+        "live_example": "Live example",
+        "link_to_prefix": "Link to ",
+        "lang_aria": "Language",
+        "theme_dark": "Dark",
+        "theme_toggle_title": "Toggle Light / Dark",
+        "callouts": {"tip": "Tip", "note": "Note", "important": "Important", "warning": "Heads up"},
+    },
+    "fr": {
+        "title_suffix": "Guide Noteelus",
+        "home_title": "Guide d'utilisation Noteelus",
+        "guide_pill": "Guide",
+        "search_trigger": "Rechercher…",
+        "search_placeholder": "Rechercher fonctions, formules, cartes, raccourcis…",
+        "search_aria": "Rechercher dans le guide",
+        "search_dialog_aria": "Rechercher dans le guide Noteelus",
+        "search_empty": 'Aucune page trouvée pour « {q} ».',
+        "menu_open_aria": "Ouvrir le menu du guide",
+        "menu_close_aria": "Fermer le menu du guide",
+        "nav_aria": "Navigation du guide",
+        "sidebar_title": "Guide Noteelus",
+        "on_this_page": "Sur cette page",
+        "prev_dir": "← Précédent",
+        "next_dir": "Suivant →",
+        "pager_aria": "Pages du guide",
+        "copy": "Copier",
+        "copied": "Copié",
+        "example_type": "Ce que vous tapez",
+        "example_see": "Ce que vous voyez",
+        "live_example": "Exemple en direct",
+        "link_to_prefix": "Lien vers ",
+        "lang_aria": "Langue",
+        "theme_dark": "Sombre",
+        "theme_toggle_title": "Basculer Clair / Sombre",
+        "callouts": {"tip": "Astuce", "note": "Note", "important": "Important", "warning": "Attention"},
+    },
+    "es": {
+        "title_suffix": "Guía de Noteelus",
+        "home_title": "Guía de usuario de Noteelus",
+        "guide_pill": "Guía",
+        "search_trigger": "Buscar en la guía…",
+        "search_placeholder": "Buscar funciones, fórmulas, mapas, atajos…",
+        "search_aria": "Buscar en la guía",
+        "search_dialog_aria": "Buscar en la guía de usuario de Noteelus",
+        "search_empty": 'No hay páginas para "{q}".',
+        "menu_open_aria": "Abrir menú de la guía",
+        "menu_close_aria": "Cerrar menú de la guía",
+        "nav_aria": "Navegación de la guía",
+        "sidebar_title": "Guía de Noteelus",
+        "on_this_page": "En esta página",
+        "prev_dir": "← Anterior",
+        "next_dir": "Siguiente →",
+        "pager_aria": "Páginas de la guía",
+        "copy": "Copiar",
+        "copied": "Copiado",
+        "example_type": "Lo que escribes",
+        "example_see": "Lo que ves",
+        "live_example": "Ejemplo en vivo",
+        "link_to_prefix": "Enlace a ",
+        "lang_aria": "Idioma",
+        "theme_dark": "Oscuro",
+        "theme_toggle_title": "Cambiar Claro / Oscuro",
+        "callouts": {"tip": "Consejo", "note": "Nota", "important": "Importante", "warning": "Aviso"},
+    },
+    "pt-BR": {
+        "title_suffix": "Guia do Noteelus",
+        "home_title": "Guia do usuário do Noteelus",
+        "guide_pill": "Guia",
+        "search_trigger": "Buscar no guia…",
+        "search_placeholder": "Buscar recursos, fórmulas, mapas, atalhos…",
+        "search_aria": "Buscar no guia",
+        "search_dialog_aria": "Buscar no Guia do Usuário do Noteelus",
+        "search_empty": 'Nenhuma página encontrada para "{q}".',
+        "menu_open_aria": "Abrir menu do guia",
+        "menu_close_aria": "Fechar menu do guia",
+        "nav_aria": "Navegação do guia",
+        "sidebar_title": "Guia do Noteelus",
+        "on_this_page": "Nesta página",
+        "prev_dir": "← Anterior",
+        "next_dir": "Próximo →",
+        "pager_aria": "Páginas do guia",
+        "copy": "Copiar",
+        "copied": "Copiado",
+        "example_type": "O que você digita",
+        "example_see": "O que você vê",
+        "live_example": "Exemplo ao vivo",
+        "link_to_prefix": "Link para ",
+        "lang_aria": "Idioma",
+        "theme_dark": "Escuro",
+        "theme_toggle_title": "Alternar Claro / Escuro",
+        "callouts": {"tip": "Dica", "note": "Nota", "important": "Importante", "warning": "Atenção"},
+    },
+    "ru": {
+        "title_suffix": "Руководство Noteelus",
+        "home_title": "Руководство пользователя Noteelus",
+        "guide_pill": "Справка",
+        "search_trigger": "Поиск по справке…",
+        "search_placeholder": "Поиск функций, формул, карт, сочетаний…",
+        "search_aria": "Поиск по справке",
+        "search_dialog_aria": "Поиск по руководству Noteelus",
+        "search_empty": 'По запросу «{q}» ничего не найдено.',
+        "menu_open_aria": "Открыть меню руководства",
+        "menu_close_aria": "Закрыть меню руководства",
+        "nav_aria": "Навигация по руководству",
+        "sidebar_title": "Руководство Noteelus",
+        "on_this_page": "На этой странице",
+        "prev_dir": "← Назад",
+        "next_dir": "Далее →",
+        "pager_aria": "Страницы руководства",
+        "copy": "Копировать",
+        "copied": "Скопировано",
+        "example_type": "Что вы пишете",
+        "example_see": "Что вы видите",
+        "live_example": "Живой пример",
+        "link_to_prefix": "Ссылка на ",
+        "lang_aria": "Язык",
+        "theme_dark": "Тёмная",
+        "theme_toggle_title": "Переключить светлую / тёмную тему",
+        "callouts": {"tip": "Совет", "note": "Примечание", "important": "Важно", "warning": "Внимание"},
+    },
+    "tr": {
+        "title_suffix": "Noteelus Kılavuzu",
+        "home_title": "Noteelus Kullanım Kılavuzu",
+        "guide_pill": "Kılavuz",
+        "search_trigger": "Kılavuzda ara…",
+        "search_placeholder": "Özellik, formül, harita, kısayol ara…",
+        "search_aria": "Kılavuzda ara",
+        "search_dialog_aria": "Noteelus Kullanım Kılavuzunda Ara",
+        "search_empty": '"{q}" için eşleşen sayfa yok.',
+        "menu_open_aria": "Kılavuz menüsünü aç",
+        "menu_close_aria": "Kılavuz menüsünü kapat",
+        "nav_aria": "Kılavuz gezintisi",
+        "sidebar_title": "Noteelus Kılavuzu",
+        "on_this_page": "Bu sayfada",
+        "prev_dir": "← Önceki",
+        "next_dir": "Sonraki →",
+        "pager_aria": "Kılavuz sayfaları",
+        "copy": "Kopyala",
+        "copied": "Kopyalandı",
+        "example_type": "Yazdığınız",
+        "example_see": "Gördüğünüz",
+        "live_example": "Canlı örnek",
+        "link_to_prefix": "Bağlantı: ",
+        "lang_aria": "Dil",
+        "theme_dark": "Koyu",
+        "theme_toggle_title": "Açık / Koyu temayı değiştir",
+        "callouts": {"tip": "İpucu", "note": "Not", "important": "Önemli", "warning": "Dikkat"},
+    },
+    "zh-CN": {
+        "title_suffix": "Noteelus 指南",
+        "home_title": "Noteelus 用户指南",
+        "guide_pill": "指南",
+        "search_trigger": "搜索指南…",
+        "search_placeholder": "搜索功能、公式、地图、快捷键…",
+        "search_aria": "搜索指南",
+        "search_dialog_aria": "搜索 Noteelus 用户指南",
+        "search_empty": '未找到与“{q}”相关的页面。',
+        "menu_open_aria": "打开指南菜单",
+        "menu_close_aria": "关闭指南菜单",
+        "nav_aria": "指南导航",
+        "sidebar_title": "Noteelus 指南",
+        "on_this_page": "本页目录",
+        "prev_dir": "← 上一页",
+        "next_dir": "下一页 →",
+        "pager_aria": "指南页面",
+        "copy": "复制",
+        "copied": "已复制",
+        "example_type": "输入内容",
+        "example_see": "显示效果",
+        "live_example": "实时示例",
+        "link_to_prefix": "链接到 ",
+        "lang_aria": "语言",
+        "theme_dark": "深色",
+        "theme_toggle_title": "切换浅色 / 深色主题",
+        "callouts": {"tip": "提示", "note": "说明", "important": "重要", "warning": "注意"},
+    },
 }
 
 ATTR_RE = re.compile(r'([a-zA-Z0-9_-]+)\s*=\s*"([^"]*)"')
@@ -44,11 +241,12 @@ ITALIC_RE = re.compile(r"(?<!\*)\*([^*]+)\*(?!\*)")
 KBD_RE = re.compile(r"\[\[(.+?\]?)\]\]")
 NOTEE_SPAN_RE = re.compile(r":(red|green|blue|hl|u)\[([^\]]+)\]")
 VAR_RE = re.compile(r"^::var(?:-ro|-edit-int)?\[([^\]]+)\]\{([^}]+)\}\s*$")
+HEADING_ANCHOR_RE = re.compile(r"^(.*?)\s*\{#([a-zA-Z0-9_-]+)\}\s*$")
 
 
 def slugify(text: str, used: set[str]) -> str:
     clean = re.sub(r"<[^>]+>", "", text)
-    clean = re.sub(r"[^a-zA-Z0-9]+", "-", clean.lower()).strip("-") or "section"
+    clean = re.sub(r"[^\w]+", "-", clean.lower(), flags=re.UNICODE).replace("_", "-").strip("-") or "section"
     candidate = clean
     idx = 2
     while candidate in used:
@@ -71,7 +269,22 @@ def check_asset(url_path: str, warnings: list[str], source_name: str) -> None:
         warnings.append(f"{source_name}: missing asset {url_path} ({target})")
 
 
-def render_inline(text: str, preview_mode: bool = False) -> str:
+def localize_guide_href(href: str, url_prefix: str) -> str:
+    if not url_prefix or not href.startswith("/guide/"):
+        return href
+    rest = href[len("/guide/") :]
+    first_seg = rest.split("/", 1)[0].split("#", 1)[0]
+    if first_seg in LANG_PREFIXES:
+        return href
+    return f"/guide/{url_prefix}/{rest}"
+
+
+def render_inline(
+    text: str,
+    preview_mode: bool = False,
+    url_prefix: str = "",
+    found_links: list[str] | None = None,
+) -> str:
     placeholders: list[str] = []
 
     def stash(html_frag: str) -> str:
@@ -90,8 +303,10 @@ def render_inline(text: str, preview_mode: bool = False) -> str:
     work = KBD_RE.sub(repl_kbd, work)
 
     def repl_link(m: re.Match) -> str:
-        label = render_inline(m.group(1), preview_mode=preview_mode)
-        href = m.group(2)
+        label = render_inline(m.group(1), preview_mode=preview_mode, url_prefix=url_prefix, found_links=found_links)
+        href = localize_guide_href(m.group(2), url_prefix)
+        if found_links is not None and href.startswith("/guide/"):
+            found_links.append(href)
         safe_href = html.escape(href, quote=True)
         if href.startswith("http://") or href.startswith("https://"):
             return stash(f'<a href="{safe_href}" target="_blank" rel="noopener noreferrer">{label}</a>')
@@ -129,7 +344,12 @@ def split_table_row(line: str) -> list[str]:
     return [c.strip() for c in stripped.split("|")]
 
 
-def render_table(lines: list[str], preview_mode: bool = False) -> str:
+def render_table(
+    lines: list[str],
+    preview_mode: bool = False,
+    url_prefix: str = "",
+    found_links: list[str] | None = None,
+) -> str:
     headers = split_table_row(lines[0])
     aligns: list[str] = []
     for sep in split_table_row(lines[1]):
@@ -141,7 +361,8 @@ def render_table(lines: list[str], preview_mode: bool = False) -> str:
             aligns.append("left")
 
     thead = "".join(
-        f'<th style="text-align:{aligns[i] if i < len(aligns) else "left"}">{render_inline(h, preview_mode=preview_mode)}</th>'
+        f'<th style="text-align:{aligns[i] if i < len(aligns) else "left"}">'
+        f'{render_inline(h, preview_mode=preview_mode, url_prefix=url_prefix, found_links=found_links)}</th>'
         for i, h in enumerate(headers)
     )
     rows_html: list[str] = []
@@ -157,7 +378,10 @@ def render_table(lines: list[str], preview_mode: bool = False) -> str:
                 if bg_m:
                     cls_attr = f' class="n-bg-{bg_m.group(1)}"'
                     content = content[: bg_m.start()].rstrip()
-            tds.append(f'<td{cls_attr} style="text-align:{align}">{render_inline(content, preview_mode=preview_mode)}</td>')
+            tds.append(
+                f'<td{cls_attr} style="text-align:{align}">'
+                f'{render_inline(content, preview_mode=preview_mode, url_prefix=url_prefix, found_links=found_links)}</td>'
+            )
         rows_html.append(f"<tr>{''.join(tds)}</tr>")
 
     return (
@@ -173,8 +397,11 @@ def render_blocks(
     *,
     source_name: str,
     warnings: list[str],
+    ui: dict,
+    url_prefix: str = "",
     preview_mode: bool = False,
     extract_h1: bool = False,
+    found_links: list[str] | None = None,
 ):
     lines = md_text.splitlines()
     n = len(lines)
@@ -184,6 +411,8 @@ def render_blocks(
     used_ids: set[str] = set()
     page_h1: str | None = None
     plain_chunks: list[str] = []
+    if found_links is None:
+        found_links = []
 
     while i < n:
         line = lines[i]
@@ -203,20 +432,27 @@ def render_blocks(
         if line.startswith("## ") or line.startswith("### "):
             level = 2 if line.startswith("## ") else 3
             raw_title = line[level + 1 :].strip()
-            anchor_id = slugify(raw_title, used_ids)
+            anchor_m = HEADING_ANCHOR_RE.match(raw_title)
+            if anchor_m:
+                raw_title = anchor_m.group(1).strip()
+                anchor_id = anchor_m.group(2)
+                used_ids.add(anchor_id)
+            else:
+                anchor_id = slugify(raw_title, used_ids)
             plain_chunks.append(raw_title)
             if not preview_mode:
                 toc_label = re.sub(r"`([^`]+)`", r"\1", raw_title)
                 toc_label = re.sub(r"\*\*([^*]+)\*\*", r"\1", toc_label)
                 toc_label = re.sub(r"\*([^*]+)\*", r"\1", toc_label)
                 toc.append({"level": level, "id": anchor_id, "text": toc_label})
-            title_html = render_inline(raw_title, preview_mode=preview_mode)
+            title_html = render_inline(raw_title, preview_mode=preview_mode, url_prefix=url_prefix, found_links=found_links)
             if preview_mode:
                 out.append(f"<h{level + 1}>{title_html}</h{level + 1}>")
             else:
+                aria_link = html.escape(ui["link_to_prefix"] + raw_title, quote=True)
                 out.append(
                     f'<h{level} id="{anchor_id}">{title_html}'
-                    f'<a class="guide-anchor" href="#{anchor_id}" aria-label="Link to {html.escape(raw_title, quote=True)}">#</a>'
+                    f'<a class="guide-anchor" href="#{anchor_id}" aria-label="{aria_link}">#</a>'
                     f"</h{level}>"
                 )
             i += 1
@@ -248,7 +484,7 @@ def render_blocks(
                 '<div class="code-wrap">'
                 '<div class="code-head">'
                 f'<span class="code-lang">{lang_badge}</span>'
-                '<button type="button" class="code-copy" data-copy-btn>Copy</button>'
+                f'<button type="button" class="code-copy" data-copy-btn>{html.escape(ui["copy"])}</button>'
                 "</div>"
                 f"<pre><code>{html.escape(code_str)}</code></pre>"
                 "</div>"
@@ -258,7 +494,7 @@ def render_blocks(
         # 4. :::example[Title] ... ---result--- ... :::
         if stripped.startswith(":::example"):
             title_m = re.match(r"^:::example(?:\[([^\]]+)\])?\s*$", stripped)
-            ex_title = title_m.group(1) if title_m and title_m.group(1) else "Live example"
+            ex_title = title_m.group(1) if title_m and title_m.group(1) else ui["live_example"]
             i += 1
             inner: list[str] = []
             while i < n and lines[i].strip() != ":::":
@@ -273,8 +509,15 @@ def render_blocks(
             else:
                 src_text = "\n".join(inner).strip()
                 res_text = src_text
-            res_html, _, _, res_plain = render_blocks(
-                res_text, source_name=source_name, warnings=warnings, preview_mode=True, extract_h1=False
+            res_html, _, _, res_plain, _, _ = render_blocks(
+                res_text,
+                source_name=source_name,
+                warnings=warnings,
+                ui=ui,
+                url_prefix=url_prefix,
+                preview_mode=True,
+                extract_h1=False,
+                found_links=found_links,
             )
             plain_chunks.append(ex_title + " " + res_plain)
             out.append(
@@ -282,12 +525,12 @@ def render_blocks(
                 f'<div class="example-split-head"><span>{html.escape(ex_title)}</span></div>'
                 '<div class="example-split-grid">'
                 '<div class="example-pane-source">'
-                '<div class="example-pane-label"><span>What you type</span>'
-                '<button type="button" class="code-copy" data-copy-btn>Copy</button></div>'
+                f'<div class="example-pane-label"><span>{html.escape(ui["example_type"])}</span>'
+                f'<button type="button" class="code-copy" data-copy-btn>{html.escape(ui["copy"])}</button></div>'
                 f"<pre><code>{html.escape(src_text)}</code></pre>"
                 "</div>"
                 '<div class="example-pane-result">'
-                '<div class="example-pane-label"><span>What you see</span></div>'
+                f'<div class="example-pane-label"><span>{html.escape(ui["example_see"])}</span></div>'
                 f'<div class="example-result-body">{res_html}</div>'
                 "</div>"
                 "</div>"
@@ -310,7 +553,10 @@ def render_blocks(
                 m = LINK_RE.match(parts[0])
                 if m:
                     title = html.escape(m.group(1))
-                    href = html.escape(m.group(2), quote=True)
+                    href_raw = localize_guide_href(m.group(2), url_prefix)
+                    if href_raw.startswith("/guide/"):
+                        found_links.append(href_raw)
+                    href = html.escape(href_raw, quote=True)
                     desc = html.escape(parts[1]) if len(parts) > 1 else ""
                     plain_chunks.append(f"{m.group(1)} {desc}")
                     cards_html.append(
@@ -333,7 +579,7 @@ def render_blocks(
             caption = attrs.get("caption", "")
             check_asset(light, warnings, source_name)
             check_asset(dark, warnings, source_name)
-            cap_html = f"<figcaption>{render_inline(caption)}</figcaption>" if caption else ""
+            cap_html = f"<figcaption>{render_inline(caption, url_prefix=url_prefix, found_links=found_links)}</figcaption>" if caption else ""
             if caption:
                 plain_chunks.append(caption)
             out.append(
@@ -359,7 +605,7 @@ def render_blocks(
             caption = attrs.get("caption", "")
             for p in (light, dark, p_light, p_dark):
                 check_asset(p, warnings, source_name)
-            cap_html = f"<figcaption>{render_inline(caption)}</figcaption>" if caption else ""
+            cap_html = f"<figcaption>{render_inline(caption, url_prefix=url_prefix, found_links=found_links)}</figcaption>" if caption else ""
             if caption:
                 plain_chunks.append(caption)
             out.append(
@@ -405,10 +651,15 @@ def render_blocks(
             cm = re.match(r"^\[!(tip|note|important|warning)\]\s*(.*)$", first, re.IGNORECASE)
             if cm:
                 kind = cm.group(1).lower()
-                default_title, icon_svg = CALLOUT_META[kind]
+                icon_svg = CALLOUT_ICONS[kind]
+                default_title = ui["callouts"][kind]
                 title = cm.group(2).strip() or default_title
                 body_lines = q_lines[1:]
-                body_html = "".join(f"<p>{render_inline(l, preview_mode=preview_mode)}</p>" for l in body_lines if l.strip())
+                body_html = "".join(
+                    f"<p>{render_inline(l, preview_mode=preview_mode, url_prefix=url_prefix, found_links=found_links)}</p>"
+                    for l in body_lines
+                    if l.strip()
+                )
                 plain_chunks.append(title + " " + " ".join(body_lines))
                 out.append(
                     f'<aside class="callout is-{kind}">'
@@ -419,7 +670,9 @@ def render_blocks(
             else:
                 body = " ".join(q_lines)
                 plain_chunks.append(body)
-                out.append(f"<blockquote><p>{render_inline(body, preview_mode=preview_mode)}</p></blockquote>")
+                out.append(
+                    f"<blockquote><p>{render_inline(body, preview_mode=preview_mode, url_prefix=url_prefix, found_links=found_links)}</p></blockquote>"
+                )
             continue
 
         # 10. Pipe tables
@@ -430,7 +683,7 @@ def render_blocks(
                 t_lines.append(lines[i])
                 i += 1
             plain_chunks.append(" ".join(t_lines))
-            out.append(render_table(t_lines, preview_mode=preview_mode))
+            out.append(render_table(t_lines, preview_mode=preview_mode, url_prefix=url_prefix, found_links=found_links))
             continue
 
         # 11. Lists (bullet, checklist, numbered)
@@ -460,13 +713,16 @@ def render_blocks(
             if has_checks:
                 lis = "".join(
                     f'<li><span class="guide-check-box{" is-checked" if checked else ""}" aria-hidden="true">{"✓" if checked else ""}</span>'
-                    f'<span>{render_inline(txt, preview_mode=preview_mode)}</span></li>'
+                    f'<span>{render_inline(txt, preview_mode=preview_mode, url_prefix=url_prefix, found_links=found_links)}</span></li>'
                     for txt, checked in items
                 )
                 out.append(f'<ul class="guide-checklist">{lis}</ul>')
             else:
                 tag = "ol" if is_ordered else "ul"
-                lis = "".join(f"<li>{render_inline(txt, preview_mode=preview_mode)}</li>" for txt, _ in items)
+                lis = "".join(
+                    f"<li>{render_inline(txt, preview_mode=preview_mode, url_prefix=url_prefix, found_links=found_links)}</li>"
+                    for txt, _ in items
+                )
                 out.append(f"<{tag}>{lis}</{tag}>")
             continue
 
@@ -492,29 +748,98 @@ def render_blocks(
             i += 1
         para = " ".join(p_lines)
         plain_chunks.append(para)
-        out.append(f"<p>{render_inline(para, preview_mode=preview_mode)}</p>")
+        out.append(f"<p>{render_inline(para, preview_mode=preview_mode, url_prefix=url_prefix, found_links=found_links)}</p>")
 
     plain_text = re.sub(r"\s+", " ", re.sub(r"[`*_~>|#]", " ", " ".join(plain_chunks))).strip()
-    return "\n".join(out), toc, page_h1, plain_text
+    return "\n".join(out), toc, page_h1, plain_text, used_ids, found_links
 
 
-def page_url(slug: str) -> str:
-    return "/guide/" if not slug else f"/guide/{slug}/"
+def page_url(slug: str, prefix: str = "") -> str:
+    base = "/guide/" if not prefix else f"/guide/{prefix}/"
+    return base if not slug else f"{base}{slug}/"
 
 
-def render_page(page: dict, sections: list[dict], prev_page: dict | None, next_page: dict | None) -> str:
-    url = page_url(page["slug"])
+def render_lang_menu(lang_cfg: dict, ui: dict) -> str:
+    opts = []
+    for item in LANGUAGES:
+        selected = "true" if item["code"] == lang_cfg["code"] else "false"
+        opts.append(
+            f'<button type="button" class="lang-option" role="option" data-lang-opt="{html.escape(item["code"], quote=True)}" aria-selected="{selected}">'
+            f'<span>{html.escape(item["full"])}</span><span class="lang-check" aria-hidden="true">✓</span></button>'
+        )
+    lang_aria = html.escape(ui["lang_aria"], quote=True)
+    return (
+        '<div class="lang-menu" data-lang-menu>'
+        f'<button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="{lang_aria}" title="{lang_aria}">'
+        '<svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">'
+        '<circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg>'
+        f'<span class="lang-name-full" data-lang-full>{html.escape(lang_cfg["full"])}</span>'
+        f'<span class="lang-name-short" data-lang-short>{html.escape(lang_cfg["short"])}</span>'
+        '<svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        '<path d="M3 4.5L6 7.5L9 4.5"/></svg>'
+        '</button>'
+        f'<div class="lang-popover" data-lang-popover role="listbox" aria-label="{lang_aria}" hidden>'
+        f'{"".join(opts)}'
+        '</div>'
+        '</div>'
+    )
+
+
+def render_page(
+    page: dict,
+    sections: list[dict],
+    prev_page: dict | None,
+    next_page: dict | None,
+    lang_cfg: dict,
+    ui: dict,
+) -> str:
+    prefix = lang_cfg["prefix"]
+    lang_code = lang_cfg["code"]
+    slug = page["slug"]
+    url = page_url(slug, prefix)
+    guide_home = page_url("", prefix)
+    search_url = f"{guide_home}search-index.json"
     canonical = BASE_URL + url
-    title = f"{page['title']} · Noteelus Guide" if page["slug"] else "Noteelus User Guide"
+    title = f"{page['title']} · {ui['title_suffix']}" if slug else ui["home_title"]
     desc = html.escape(page["description"], quote=True)
+
+    hreflang_links = "\n".join(
+        f'<link rel="alternate" hreflang="{html.escape(item["code"], quote=True)}" href="{BASE_URL + page_url(slug, item["prefix"])}">'
+        for item in LANGUAGES
+    )
+    x_default = f'<link rel="alternate" hreflang="x-default" href="{BASE_URL + page_url(slug, "")}">'
+
+    auto_lang_redirect = ""
+    if not prefix:
+        auto_lang_redirect = (
+            "<script>\n"
+            "(function(){try{"
+            "var p=new URLSearchParams(location.search).get('lang');"
+            "var s=p||localStorage.getItem('noteelus_lang');"
+            "var m=function(t){if(!t)return'';var n=String(t).trim().replace(/_/g,'-').toLowerCase();"
+            "if(n==='zh'||n==='zh-cn'||n.indexOf('zh-hans')===0)return'zh-cn';"
+            "if(n==='pt'||n==='pt-br'||n.indexOf('pt-br-')===0)return'pt-br';"
+            "if(n==='ru'||n.indexOf('ru-')===0)return'ru';"
+            "if(n==='es'||n.indexOf('es-')===0)return'es';"
+            "if(n==='fr'||n.indexOf('fr-')===0)return'fr';"
+            "if(n==='tr'||n.indexOf('tr-')===0)return'tr';"
+            "if(n==='en'||n.indexOf('en-')===0)return'en';return'';};"
+            "var c=m(s);"
+            "if(!c){var ls=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||navigator.userLanguage||'en'];"
+            "for(var i=0;i<ls.length;i++){c=m(ls[i]);if(c)break;}}"
+            "if(c&&c!=='en'){var sl=document.documentElement.getAttribute('data-guide-slug')||'';"
+            "location.replace('/guide/'+c+'/'+(sl?sl+'/':'')+location.hash);}"
+            "}catch(_){}})();\n"
+            "</script>\n"
+        )
 
     sidebar_groups: list[str] = []
     for sec in sections:
         links_html: list[str] = []
         for item in sec["pages"]:
-            active = ' class="guide-nav-link is-active" aria-current="page"' if item["slug"] == page["slug"] else ' class="guide-nav-link"'
+            active = ' class="guide-nav-link is-active" aria-current="page"' if item["slug"] == slug else ' class="guide-nav-link"'
             badge = f'<span class="guide-nav-badge">{html.escape(item["badge"])}</span>' if item.get("badge") else ""
-            links_html.append(f'<li><a{active} href="{page_url(item["slug"])}"><span>{html.escape(item["title"])}</span>{badge}</a></li>')
+            links_html.append(f'<li><a{active} href="{page_url(item["slug"], prefix)}"><span>{html.escape(item["title"])}</span>{badge}</a></li>')
         sidebar_groups.append(
             '<div class="guide-nav-group">'
             f'<div class="guide-nav-heading">{html.escape(sec["section"])}</div>'
@@ -522,15 +847,14 @@ def render_page(page: dict, sections: list[dict], prev_page: dict | None, next_p
             "</div>"
         )
 
-    toc_html = ""
     if page["toc"]:
         toc_items = "".join(
             f'<li><a class="guide-toc-link{" is-sub" if t["level"] == 3 else ""}" href="#{t["id"]}">{html.escape(t["text"])}</a></li>'
             for t in page["toc"]
         )
         toc_html = (
-            '<aside class="guide-toc" aria-label="On this page">'
-            '<div class="guide-toc-title">On this page</div>'
+            f'<aside class="guide-toc" aria-label="{html.escape(ui["on_this_page"], quote=True)}">'
+            f'<div class="guide-toc-title">{html.escape(ui["on_this_page"])}</div>'
             f'<ul class="guide-toc-list">{toc_items}</ul>'
             "</aside>"
         )
@@ -538,30 +862,34 @@ def render_page(page: dict, sections: list[dict], prev_page: dict | None, next_p
         toc_html = '<aside class="guide-toc" aria-hidden="true"></aside>'
 
     prev_html = (
-        f'<a class="pager-card" href="{page_url(prev_page["slug"])}">'
-        '<span class="pager-dir">← Previous</span>'
+        f'<a class="pager-card" href="{page_url(prev_page["slug"], prefix)}">'
+        f'<span class="pager-dir">{html.escape(ui["prev_dir"])}</span>'
         f'<span class="pager-title">{html.escape(prev_page["title"])}</span>'
         "</a>"
         if prev_page
         else "<div></div>"
     )
     next_html = (
-        f'<a class="pager-card is-next" href="{page_url(next_page["slug"])}">'
-        '<span class="pager-dir">Next →</span>'
+        f'<a class="pager-card is-next" href="{page_url(next_page["slug"], prefix)}">'
+        f'<span class="pager-dir">{html.escape(ui["next_dir"])}</span>'
         f'<span class="pager-title">{html.escape(next_page["title"])}</span>'
         "</a>"
         if next_page
         else "<div></div>"
     )
 
+    lang_menu_html = render_lang_menu(lang_cfg, ui)
+
     return f"""<!doctype html>
-<html lang="en" class="guide-page">
+<html lang="{html.escape(lang_code, quote=True)}" data-guide-lang="{html.escape(lang_code, quote=True)}" data-guide-slug="{html.escape(slug, quote=True)}" data-guide-search="{html.escape(search_url, quote=True)}" data-copied-label="{html.escape(ui['copied'], quote=True)}" data-search-empty="{html.escape(ui['search_empty'], quote=True)}" class="guide-page">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)}</title>
 <meta name="description" content="{desc}">
 <link rel="canonical" href="{canonical}">
+{hreflang_links}
+{x_default}
 <link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
 <link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
 <meta name="theme-color" content="#FAF9F5">
@@ -574,7 +902,7 @@ def render_page(page: dict, sections: list[dict], prev_page: dict | None, next_p
 <script>
 (function(){{try{{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}}catch(_){{if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}}}})();
 </script>
-<link rel="stylesheet" href="/assets/site.css?v={ASSET_VERSION}">
+{auto_lang_redirect}<link rel="stylesheet" href="/assets/site.css?v={ASSET_VERSION}">
 <link rel="stylesheet" href="/assets/guide.css?v=2">
 </head>
 <body>
@@ -582,26 +910,27 @@ def render_page(page: dict, sections: list[dict], prev_page: dict | None, next_p
 <header class="topbar">
   <div class="topbar-inner">
     <div class="guide-brand-wrap">
-      <button type="button" class="guide-menu-btn" data-guide-menu-btn aria-expanded="false" aria-controls="guide-sidebar" aria-label="Open guide menu">
+      <button type="button" class="guide-menu-btn" data-guide-menu-btn aria-expanded="false" aria-controls="guide-sidebar" aria-label="{html.escape(ui['menu_open_aria'], quote=True)}">
         <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
       </button>
       <a class="brand" href="/">
         <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
         <span>Noteelus</span>
       </a>
-      <a class="guide-pill" href="/guide/">Guide</a>
+      <a class="guide-pill" href="{guide_home}">{html.escape(ui['guide_pill'])}</a>
     </div>
     <div class="tools">
-      <button type="button" class="guide-search-trigger" data-guide-search-open aria-label="Search guide">
+      <button type="button" class="guide-search-trigger" data-guide-search-open aria-label="{html.escape(ui['search_aria'], quote=True)}">
         <span class="guide-search-trigger-left">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
-          <span class="guide-search-trigger-text">Search guide…</span>
+          <span class="guide-search-trigger-text">{html.escape(ui['search_trigger'])}</span>
         </span>
         <span class="guide-search-kbd">⌘K</span>
       </button>
-      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="Dark" title="Toggle Light / Dark">
+      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="{html.escape(ui['theme_dark'], quote=True)}" title="{html.escape(ui['theme_toggle_title'], quote=True)}">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
       </button>
+      {lang_menu_html}
       <span class="tools-sep" aria-hidden="true"></span>
       <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
     </div>
@@ -611,10 +940,10 @@ def render_page(page: dict, sections: list[dict], prev_page: dict | None, next_p
 <div class="guide-drawer-backdrop" data-guide-backdrop data-open="false"></div>
 
 <div class="guide-shell">
-  <aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar data-open="false" aria-label="Guide navigation">
+  <aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar data-open="false" aria-label="{html.escape(ui['nav_aria'], quote=True)}">
     <div class="guide-sidebar-mobile-head">
-      <span>Noteelus Guide</span>
-      <button type="button" class="guide-sidebar-close" data-guide-sidebar-close aria-label="Close guide menu">×</button>
+      <span>{html.escape(ui['sidebar_title'])}</span>
+      <button type="button" class="guide-sidebar-close" data-guide-sidebar-close aria-label="{html.escape(ui['menu_close_aria'], quote=True)}">×</button>
     </div>
     <nav>
       {"".join(sidebar_groups)}
@@ -626,7 +955,7 @@ def render_page(page: dict, sections: list[dict], prev_page: dict | None, next_p
     <h1>{html.escape(page["h1"])}</h1>
     <p class="guide-lead">{html.escape(page["description"])}</p>
     {page["body_html"]}
-    <nav class="guide-pager" aria-label="Guide pages">
+    <nav class="guide-pager" aria-label="{html.escape(ui['pager_aria'], quote=True)}">
       {prev_html}
       {next_html}
     </nav>
@@ -635,11 +964,11 @@ def render_page(page: dict, sections: list[dict], prev_page: dict | None, next_p
   {toc_html}
 </div>
 
-<dialog class="guide-search-dialog" data-guide-search-dialog aria-label="Search the Noteelus User Guide">
+<dialog class="guide-search-dialog" data-guide-search-dialog aria-label="{html.escape(ui['search_dialog_aria'], quote=True)}">
   <div class="guide-search-box">
     <div class="guide-search-input-row">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
-      <input type="search" class="guide-search-input" data-guide-search-input placeholder="Search features, formulas, maps, shortcuts…" autocomplete="off" spellcheck="false">
+      <input type="search" class="guide-search-input" data-guide-search-input placeholder="{html.escape(ui['search_placeholder'], quote=True)}" autocomplete="off" spellcheck="false">
       <button type="button" class="guide-search-close" data-guide-search-close>ESC</button>
     </div>
     <div class="guide-search-results" data-guide-search-results role="listbox"></div>
@@ -649,7 +978,7 @@ def render_page(page: dict, sections: list[dict], prev_page: dict | None, next_p
 <footer class="site-footer">
   <nav class="foot-links">
     <a href="/" data-i18n="foot.home">Home</a>
-    <a href="/guide/" data-i18n="nav.guide">Guide</a>
+    <a href="{guide_home}" data-i18n="nav.guide">Guide</a>
     <a href="/download/" data-i18n="nav.download">Download</a>
     <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
     <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
@@ -660,15 +989,15 @@ def render_page(page: dict, sections: list[dict], prev_page: dict | None, next_p
   <div>© 2026 Noteelus</div>
 </footer>
 
-<script src="/assets/i18n.js?v=14"></script>
+<script src="/assets/i18n.js?v=15"></script>
 <script src="/assets/site.js?v=12"></script>
-<script src="/assets/guide.js?v=1"></script>
+<script src="/assets/guide.js?v=2"></script>
 </body>
 </html>
 """
 
 
-def update_sitemap(pages: list[dict]) -> None:
+def update_sitemap(all_pages: list[tuple[str, list[dict]]]) -> None:
     core_urls = [
         (f"{BASE_URL}/", "1.0"),
         (f"{BASE_URL}/guide/", "0.9"),
@@ -677,7 +1006,13 @@ def update_sitemap(pages: list[dict]) -> None:
         (f"{BASE_URL}/privacy.html", "0.5"),
         (f"{BASE_URL}/terms.html", "0.5"),
     ]
-    guide_urls = [(f"{BASE_URL}{page_url(p['slug'])}", "0.75") for p in pages if p["slug"]]
+    guide_urls: list[tuple[str, str]] = []
+    for prefix, pages in all_pages:
+        for p in pages:
+            if not prefix and not p["slug"]:
+                continue
+            prio = "0.85" if not p["slug"] else ("0.75" if not prefix else "0.7")
+            guide_urls.append((f"{BASE_URL}{page_url(p['slug'], prefix)}", prio))
     entries = []
     for loc, prio in core_urls + guide_urls:
         entries.append(f"  <url>\n    <loc>{loc}</loc>\n    <priority>{prio}</priority>\n  </url>")
@@ -690,57 +1025,96 @@ def update_sitemap(pages: list[dict]) -> None:
     )
 
 
-def main() -> int:
-    nav = json.loads(NAV_JSON.read_text(encoding="utf-8"))
+def build_language(lang_cfg: dict, warnings: list[str]) -> list[dict]:
+    src_root: pathlib.Path = lang_cfg["src"]
+    prefix: str = lang_cfg["prefix"]
+    code: str = lang_cfg["code"]
+    ui = GUIDE_UI[code]
+
+    nav_file = src_root / "nav.json"
+    pages_dir = src_root / "pages"
+    if not nav_file.exists():
+        warnings.append(f"Missing nav.json for {code}: {nav_file}")
+        return []
+
+    nav = json.loads(nav_file.read_text(encoding="utf-8"))
     sections = nav["sections"]
-    warnings: list[str] = []
     flat_pages: list[dict] = []
 
     for sec in sections:
         sec_name = sec["section"]
+        if "\u2014" in sec_name:
+            warnings.append(f"{code} nav.json section '{sec_name}': em dash (—) is not allowed")
         for entry in sec["pages"]:
-            src_file = PAGES_DIR / entry["file"]
+            src_file = pages_dir / entry["file"]
+            if not src_file.exists():
+                warnings.append(f"{code}: missing page file {src_file}")
+                continue
             raw_md = src_file.read_text(encoding="utf-8")
             if "\u2014" in entry.get("title", "") or "\u2014" in entry.get("description", ""):
-                warnings.append(f"nav.json ({entry['file']}): em dash (—) is not allowed in guide titles or descriptions")
+                warnings.append(f"{code} nav.json ({entry['file']}): em dash (—) is not allowed in guide titles or descriptions")
             for lineno, raw_line in enumerate(raw_md.splitlines(), start=1):
                 if "\u2014" in raw_line:
-                    warnings.append(f"{entry['file']}:{lineno}: em dash (—) is not allowed in guide content")
-            body_html, toc, h1, plain_text = render_blocks(
-                raw_md, source_name=entry["file"], warnings=warnings, preview_mode=False, extract_h1=True
+                    warnings.append(f"{code}/{entry['file']}:{lineno}: em dash (—) is not allowed in guide content")
+            body_html, toc, h1, plain_text, used_ids, found_links = render_blocks(
+                raw_md,
+                source_name=f"{code}/{entry['file']}",
+                warnings=warnings,
+                ui=ui,
+                url_prefix=prefix,
+                preview_mode=False,
+                extract_h1=True,
             )
             flat_pages.append(
                 {
                     "slug": entry["slug"],
+                    "file": entry["file"],
                     "title": entry["title"],
                     "h1": h1 or entry["title"],
                     "description": entry["description"],
                     "section": sec_name,
                     "badge": entry.get("badge"),
                     "toc": toc,
+                    "used_ids": used_ids,
+                    "found_links": found_links,
                     "body_html": body_html,
                     "plain_text": plain_text,
                 }
             )
 
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    # Verify internal /guide/... links and anchors within this language
+    pages_by_url = {page_url(p["slug"], prefix): p for p in flat_pages}
+    for p in flat_pages:
+        for href in p["found_links"]:
+            target_path, _, frag = href.partition("#")
+            if not target_path.endswith("/"):
+                target_path += "/"
+            target_page = pages_by_url.get(target_path)
+            if target_page is None:
+                warnings.append(f"{code}/{p['file']}: broken guide link {href}")
+            elif frag and frag not in target_page["used_ids"]:
+                warnings.append(f"{code}/{p['file']}: broken heading anchor {href}")
+
+    lang_out = OUT_DIR if not prefix else OUT_DIR / prefix
+    lang_out.mkdir(parents=True, exist_ok=True)
     active_slugs = {p["slug"] for p in flat_pages if p["slug"]}
-    for child in OUT_DIR.iterdir():
-        if child.is_dir() and child.name not in active_slugs:
+    reserved_dirs = active_slugs | (LANG_PREFIXES if not prefix else set())
+    for child in lang_out.iterdir():
+        if child.is_dir() and child.name not in reserved_dirs:
             shutil.rmtree(child)
 
     search_index = []
     for idx, page in enumerate(flat_pages):
         prev_page = flat_pages[idx - 1] if idx > 0 else None
         next_page = flat_pages[idx + 1] if idx + 1 < len(flat_pages) else None
-        dest_dir = OUT_DIR if not page["slug"] else OUT_DIR / page["slug"]
+        dest_dir = lang_out if not page["slug"] else lang_out / page["slug"]
         dest_dir.mkdir(parents=True, exist_ok=True)
         (dest_dir / "index.html").write_text(
-            render_page(page, sections, prev_page, next_page), encoding="utf-8"
+            render_page(page, sections, prev_page, next_page, lang_cfg, ui), encoding="utf-8"
         )
         search_index.append(
             {
-                "url": page_url(page["slug"]),
+                "url": page_url(page["slug"], prefix),
                 "title": page["title"],
                 "section": page["section"],
                 "description": page["description"],
@@ -749,12 +1123,25 @@ def main() -> int:
             }
         )
 
-    (OUT_DIR / "search-index.json").write_text(
+    (lang_out / "search-index.json").write_text(
         json.dumps(search_index, ensure_ascii=False, indent=2), encoding="utf-8"
     )
-    update_sitemap(flat_pages)
+    return flat_pages
 
-    print(f"Built {len(flat_pages)} guide pages -> {OUT_DIR}")
+
+def main() -> int:
+    warnings: list[str] = []
+    all_pages: list[tuple[str, list[dict]]] = []
+    total_count = 0
+
+    for lang_cfg in LANGUAGES:
+        pages = build_language(lang_cfg, warnings)
+        all_pages.append((lang_cfg["prefix"], pages))
+        total_count += len(pages)
+
+    update_sitemap(all_pages)
+
+    print(f"Built {total_count} guide pages across {len(LANGUAGES)} languages -> {OUT_DIR}")
     if warnings:
         for w in warnings:
             print(f"WARNING: {w}", file=sys.stderr)

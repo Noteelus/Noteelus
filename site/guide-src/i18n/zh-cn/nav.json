@@ -1,0 +1,114 @@
+{
+  "sections": [
+    {
+      "section": "快速入门",
+      "pages": [
+        {
+          "slug": "",
+          "title": "欢迎使用 Noteelus",
+          "description": "在电脑与手机上本地保存的笔记本，用于记录旅行、预算、食谱、照片与密码。",
+          "file": "welcome.md"
+        },
+        {
+          "slug": "getting-started",
+          "title": "安装与日常使用",
+          "description": "在 Mac、Windows 或 Android 上安装 Noteelus，选择视图、主题与语言，并将笔记窗口置顶。",
+          "file": "getting-started.md"
+        }
+      ]
+    },
+    {
+      "section": "日常场景",
+      "pages": [
+        {
+          "slug": "travel-journal",
+          "title": "规划与重温旅程",
+          "description": "将行程安排、行李清单、酒店 PDF、旅途照片与离线 3D/2D 路线图集中保存在同一篇旅行笔记中。",
+          "file": "travel-journal.md"
+        },
+        {
+          "slug": "everyday-calculators",
+          "title": "预算、食谱与动态清单",
+          "description": "按人数自动换算食谱用量，通过实时汇总与图表记录月度或旅行预算，并直接勾选清单。",
+          "file": "everyday-calculators.md"
+        },
+        {
+          "slug": "spaces-and-organization",
+          "title": "空间、浏览器与快速搜索",
+          "description": "用空间将个人、工作与旅行分开，为每个空间指定打开链接的浏览器，并使用 ⌘P 快速查找任意笔记。",
+          "file": "spaces-and-organization.md"
+        },
+        {
+          "slug": "photos-and-video-editor",
+          "title": "照片、视频与辅助编辑器",
+          "description": "裁剪照片、实时预览并剪除视频片段、选择音轨与封面帧，并在统一文件图库中浏览所有文件。",
+          "file": "photos-and-video-editor.md"
+        },
+        {
+          "slug": "quick-capture-and-clipboard",
+          "title": "菜单栏捕获与剪贴板",
+          "description": "从桌面菜单栏快速截取屏幕、手动滚动长图、录制带音频的视频、剪藏网页、OCR 取字并查看本地剪贴板历史。",
+          "file": "quick-capture-and-clipboard.md"
+        },
+        {
+          "slug": "phone-and-sync",
+          "title": "电脑与手机同步",
+          "description": "通过二维码将 Android 应用发送到手机，使用你自己的 Google Drive 同步，并导出 PDF、图片或 ZIP 备份。",
+          "file": "phone-and-sync.md"
+        },
+        {
+          "slug": "teamwork-and-sharing",
+          "title": "团队协作、分享与局域网",
+          "description": "通过 Google Drive 分享实时笔记或文件夹，或在同一 Wi-Fi 下使用局域网空间实时协作编辑。",
+          "file": "teamwork-and-sharing.md"
+        }
+      ]
+    },
+    {
+      "section": "隐私与密码",
+      "pages": [
+        {
+          "slug": "privacy-and-vaults",
+          "title": "私密加密文件夹",
+          "description": "使用密码、生物识别和一次性恢复密钥锁定证件、个人日记或财务文件夹。",
+          "file": "privacy-and-vaults.md"
+        },
+        {
+          "slug": "keychain",
+          "title": "密码、2FA 验证码与银行卡",
+          "description": "在加密钥匙串中安全保存网站登录信息、6 位 2FA 验证码、银行卡与 Wi-Fi 密码。",
+          "file": "keychain.md"
+        }
+      ]
+    },
+    {
+      "section": "进阶功能与语法参考",
+      "pages": [
+        {
+          "slug": "writing-and-formatting",
+          "title": "书写、排版与笔记链接",
+          "description": "文本格式、行内颜色、高亮、复选框、提示框、折叠区块与关联笔记的完整参考。",
+          "file": "writing-and-formatting.md"
+        },
+        {
+          "slug": "formulas-and-charts",
+          "title": "公式、字段与实时图表",
+          "description": "互动字段、行内计算、表格公式、全部 13 个内置函数、图表与地图参数参考。",
+          "file": "formulas-and-charts.md"
+        },
+        {
+          "slug": "live-api-blocks",
+          "title": "实时网络数据（API 块）",
+          "description": "按需获取实时天气或公开 HTTPS JSON 数据，并将私有 API 密钥安全保存在本机设备上。",
+          "file": "live-api-blocks.md"
+        },
+        {
+          "slug": "shortcuts-and-cheatsheet",
+          "title": "快捷键与速查表",
+          "description": "macOS 与 Windows/Linux 桌面端快捷键一览，以及单页语法速查表。",
+          "file": "shortcuts-and-cheatsheet.md"
+        }
+      ]
+    }
+  ]
+}

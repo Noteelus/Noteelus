@@ -1,0 +1,114 @@
+{
+  "sections": [
+    {
+      "section": "Bien démarrer",
+      "pages": [
+        {
+          "slug": "",
+          "title": "Bienvenue dans Noteelus",
+          "description": "Un carnet local pour vos voyages, budgets, recettes, photos et mots de passe sur ordinateur et téléphone.",
+          "file": "welcome.md"
+        },
+        {
+          "slug": "getting-started",
+          "title": "Installation et confort",
+          "description": "Installez Noteelus sur Mac, Windows ou Android, choisissez votre affichage, votre thème et votre langue, et épinglez vos notes.",
+          "file": "getting-started.md"
+        }
+      ]
+    },
+    {
+      "section": "Usages du quotidien",
+      "pages": [
+        {
+          "slug": "travel-journal",
+          "title": "Préparer et revivre ses voyages",
+          "description": "Rassemblez itinéraire, liste de bagages, PDF d'hôtel, photos et carte 3D ou 2D hors ligne dans une seule note.",
+          "file": "travel-journal.md"
+        },
+        {
+          "slug": "everyday-calculators",
+          "title": "Budgets, recettes et listes",
+          "description": "Adaptez les quantités d'une recette selon les convives, suivez vos budgets avec totaux et graphiques en direct, et cochez vos listes.",
+          "file": "everyday-calculators.md"
+        },
+        {
+          "slug": "spaces-and-organization",
+          "title": "Espaces, navigateurs et recherche",
+          "description": "Séparez Personnel, Travail et Voyages dans des Espaces, choisissez quel navigateur ouvre les liens et retrouvez une note avec ⌘P.",
+          "file": "spaces-and-organization.md"
+        },
+        {
+          "slug": "photos-and-video-editor",
+          "title": "Photos, vidéos et éditeur",
+          "description": "Recadrez vos photos, découpez des passages vidéo avec aperçu en direct, choisissez la piste audio et parcourez tous vos fichiers.",
+          "file": "photos-and-video-editor.md"
+        },
+        {
+          "slug": "quick-capture-and-clipboard",
+          "title": "Captures et presse-papiers",
+          "description": "Prenez des captures d'écran, défilantes ou vidéo avec son, des Webclips, du texte OCR et l'historique local du presse-papiers depuis la barre de menu.",
+          "file": "quick-capture-and-clipboard.md"
+        },
+        {
+          "slug": "phone-and-sync",
+          "title": "Synchronisation ordinateur et mobile",
+          "description": "Installez l'application Android par QR code, synchronisez via votre propre Google Drive et exportez en PDF, PNG ou ZIP.",
+          "file": "phone-and-sync.md"
+        },
+        {
+          "slug": "teamwork-and-sharing",
+          "title": "Travail d'équipe et Wi-Fi local",
+          "description": "Partagez une note ou un dossier en direct via Google Drive, ou modifiez des notes à plusieurs sur le même Wi-Fi avec les Espaces LAN.",
+          "file": "teamwork-and-sharing.md"
+        }
+      ]
+    },
+    {
+      "section": "Confidentialité et mots de passe",
+      "pages": [
+        {
+          "slug": "privacy-and-vaults",
+          "title": "Dossiers privés verrouillés",
+          "description": "Protégez passeports, journaux intimes ou documents financiers par mot de passe, biométrie et clé de secours unique.",
+          "file": "privacy-and-vaults.md"
+        },
+        {
+          "slug": "keychain",
+          "title": "Mots de passe, codes 2FA et cartes",
+          "description": "Enregistrez identifiants web, codes 2FA à 6 chiffres, cartes bancaires et mots de passe Wi-Fi dans un Trousseau chiffré.",
+          "file": "keychain.md"
+        }
+      ]
+    },
+    {
+      "section": "Référence avancée et syntaxe",
+      "pages": [
+        {
+          "slug": "writing-and-formatting",
+          "title": "Écriture, mise en forme et liens",
+          "description": "Référence complète pour la mise en forme, les couleurs en ligne, le surlignage, les listes à cocher, les encadrés et les notes liées.",
+          "file": "writing-and-formatting.md"
+        },
+        {
+          "slug": "formulas-and-charts",
+          "title": "Formules, champs et graphiques",
+          "description": "Référence pour les champs interactifs, calculs en ligne, formules de tableaux, 13 fonctions intégrées, graphiques et options de carte.",
+          "file": "formulas-and-charts.md"
+        },
+        {
+          "slug": "live-api-blocks",
+          "title": "Données web en direct (blocs API)",
+          "description": "Récupérez la météo ou des données JSON HTTPS publiques à la demande et gardez vos clés API privées en local sur votre appareil.",
+          "file": "live-api-blocks.md"
+        },
+        {
+          "slug": "shortcuts-and-cheatsheet",
+          "title": "Raccourcis et aide-mémoire",
+          "description": "Raccourcis clavier macOS et Windows/Linux, accompagnés d'un pense-bête de syntaxe sur une page.",
+          "file": "shortcuts-and-cheatsheet.md"
+        }
+      ]
+    }
+  ]
+}

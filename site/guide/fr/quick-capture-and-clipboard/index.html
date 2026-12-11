@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="fr" data-guide-lang="fr" data-guide-slug="quick-capture-and-clipboard" data-guide-search="/guide/fr/search-index.json" data-copied-label="Copié" data-search-empty="Aucune page trouvée pour « {q} »." class="guide-page">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Captures et presse-papiers · Guide Noteelus</title>
+<meta name="description" content="Prenez des captures d&#x27;écran, défilantes ou vidéo avec son, des Webclips, du texte OCR et l&#x27;historique local du presse-papiers depuis la barre de menu.">
+<link rel="canonical" href="https://noteelus.github.io/guide/fr/quick-capture-and-clipboard/">
+<link rel="alternate" hreflang="en" href="https://noteelus.github.io/guide/quick-capture-and-clipboard/">
+<link rel="alternate" hreflang="zh-CN" href="https://noteelus.github.io/guide/zh-cn/quick-capture-and-clipboard/">
+<link rel="alternate" hreflang="ru" href="https://noteelus.github.io/guide/ru/quick-capture-and-clipboard/">
+<link rel="alternate" hreflang="es" href="https://noteelus.github.io/guide/es/quick-capture-and-clipboard/">
+<link rel="alternate" hreflang="pt-BR" href="https://noteelus.github.io/guide/pt-br/quick-capture-and-clipboard/">
+<link rel="alternate" hreflang="fr" href="https://noteelus.github.io/guide/fr/quick-capture-and-clipboard/">
+<link rel="alternate" hreflang="tr" href="https://noteelus.github.io/guide/tr/quick-capture-and-clipboard/">
+<link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/guide/quick-capture-and-clipboard/">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<meta name="theme-color" content="#FAF9F5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Noteelus">
+<meta property="og:title" content="Captures et presse-papiers · Guide Noteelus">
+<meta property="og:description" content="Prenez des captures d&#x27;écran, défilantes ou vidéo avec son, des Webclips, du texte OCR et l&#x27;historique local du presse-papiers depuis la barre de menu.">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=6">
+<meta property="og:url" content="https://noteelus.github.io/guide/fr/quick-capture-and-clipboard/">
+<script>
+(function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
+</script>
+<link rel="stylesheet" href="/assets/site.css?v=18">
+<link rel="stylesheet" href="/assets/guide.css?v=2">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="guide-brand-wrap">
+      <button type="button" class="guide-menu-btn" data-guide-menu-btn aria-expanded="false" aria-controls="guide-sidebar" aria-label="Ouvrir le menu du guide">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
+      </button>
+      <a class="brand" href="/">
+        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <span>Noteelus</span>
+      </a>
+      <a class="guide-pill" href="/guide/fr/">Guide</a>
+    </div>
+    <div class="tools">
+      <button type="button" class="guide-search-trigger" data-guide-search-open aria-label="Rechercher dans le guide">
+        <span class="guide-search-trigger-left">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+          <span class="guide-search-trigger-text">Rechercher…</span>
+        </span>
+        <span class="guide-search-kbd">⌘K</span>
+      </button>
+      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="Sombre" title="Basculer Clair / Sombre">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
+      </button>
+      <div class="lang-menu" data-lang-menu><button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Langue" title="Langue"><svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg><span class="lang-name-full" data-lang-full>Français</span><span class="lang-name-short" data-lang-short>FR</span><svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg></button><div class="lang-popover" data-lang-popover role="listbox" aria-label="Langue" hidden><button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="false"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="false"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="false"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="false"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="false"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="true"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="false"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button></div></div>
+      <span class="tools-sep" aria-hidden="true"></span>
+      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+    </div>
+  </div>
+</header>
+
+<div class="guide-drawer-backdrop" data-guide-backdrop data-open="false"></div>
+
+<div class="guide-shell">
+  <aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar data-open="false" aria-label="Navigation du guide">
+    <div class="guide-sidebar-mobile-head">
+      <span>Guide Noteelus</span>
+      <button type="button" class="guide-sidebar-close" data-guide-sidebar-close aria-label="Fermer le menu du guide">×</button>
+    </div>
+    <nav>
+      <div class="guide-nav-group"><div class="guide-nav-heading">Bien démarrer</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/fr/"><span>Bienvenue dans Noteelus</span></a></li><li><a class="guide-nav-link" href="/guide/fr/getting-started/"><span>Installation et confort</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Usages du quotidien</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/fr/travel-journal/"><span>Préparer et revivre ses voyages</span></a></li><li><a class="guide-nav-link" href="/guide/fr/everyday-calculators/"><span>Budgets, recettes et listes</span></a></li><li><a class="guide-nav-link" href="/guide/fr/spaces-and-organization/"><span>Espaces, navigateurs et recherche</span></a></li><li><a class="guide-nav-link" href="/guide/fr/photos-and-video-editor/"><span>Photos, vidéos et éditeur</span></a></li><li><a class="guide-nav-link is-active" aria-current="page" href="/guide/fr/quick-capture-and-clipboard/"><span>Captures et presse-papiers</span></a></li><li><a class="guide-nav-link" href="/guide/fr/phone-and-sync/"><span>Synchronisation ordinateur et mobile</span></a></li><li><a class="guide-nav-link" href="/guide/fr/teamwork-and-sharing/"><span>Travail d&#x27;équipe et Wi-Fi local</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Confidentialité et mots de passe</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/fr/privacy-and-vaults/"><span>Dossiers privés verrouillés</span></a></li><li><a class="guide-nav-link" href="/guide/fr/keychain/"><span>Mots de passe, codes 2FA et cartes</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Référence avancée et syntaxe</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/fr/writing-and-formatting/"><span>Écriture, mise en forme et liens</span></a></li><li><a class="guide-nav-link" href="/guide/fr/formulas-and-charts/"><span>Formules, champs et graphiques</span></a></li><li><a class="guide-nav-link" href="/guide/fr/live-api-blocks/"><span>Données web en direct (blocs API)</span></a></li><li><a class="guide-nav-link" href="/guide/fr/shortcuts-and-cheatsheet/"><span>Raccourcis et aide-mémoire</span></a></li></ul></div>
+    </nav>
+  </aside>
+
+  <main class="guide-article">
+    <div class="guide-breadcrumb">Usages du quotidien</div>
+    <h1>Captures et presse-papiers</h1>
+    <p class="guide-lead">Prenez des captures d&#x27;écran, défilantes ou vidéo avec son, des Webclips, du texte OCR et l&#x27;historique local du presse-papiers depuis la barre de menu.</p>
+    <p>Sur macOS et Windows, Noteelus ajoute une icône <code>#</code> dans votre barre de menu (ou zone de notification Windows) pour capturer des écrans, des pages défilantes, des vidéos avec son, des Webclips, des notes rapides et vos éléments copiés depuis n&#x27;importe quelle application.</p>
+<p>Par défaut, fermer la fenêtre principale laisse Noteelus actif dans la barre de menu. Choisissez <strong>Quitter</strong> depuis le clic droit sur l&#x27;icône (ou appuyez sur <kbd>⌘Q</kbd> sur macOS) pour enregistrer votre travail, terminer la synchronisation Google Drive si elle est activée et fermer l&#x27;app. Vous pouvez activer ou désactiver l&#x27;icône et ce comportement à tout moment dans <strong>Réglages → Tray, Captures &amp; Presse-papiers</strong>.</p>
+<h2 id="1-ouvrir-le-menu-tray-et-choisir-une-destination">1. Ouvrir le menu tray et choisir une destination<a class="guide-anchor" href="#1-ouvrir-le-menu-tray-et-choisir-une-destination" aria-label="Lien vers 1. Ouvrir le menu tray et choisir une destination">#</a></h2>
+<ul><li><strong>Clic gauche sur <code>#</code></strong> : ouvre le menu tray avec deux onglets : <strong>Captures</strong> et <strong>Presse-papiers</strong>.</li><li><strong>Clic droit sur <code>#</code></strong> : ouvre le menu système (<strong>Ouvrir Noteelus</strong>, <strong>Réglages</strong>, <strong>Quitter</strong>).</li><li><strong>Sélecteur Enregistrer dans</strong> : en bas de l&#x27;onglet <strong>Captures</strong>, les captures vont par défaut dans <strong>Presse-papiers</strong> pour être prêtes à coller tout de suite. Ouvrez le menu déroulant <strong>Enregistrer dans</strong> à tout moment pour changer la destination : <strong>Presse-papiers</strong>, <strong>Captures (Inbox)</strong>, <strong>Note active</strong>, <strong>Nouvelle note</strong> ou une <strong>note spécifique</strong> choisie dans <strong>Réglages → Tray, Captures &amp; Presse-papiers</strong>.</li><li><strong>Carte d&#x27;aperçu ou enregistrement direct</strong> : après chaque capture, une petite fenêtre d&#x27;aperçu permet de confirmer ou changer la destination, ajouter une légende, copier le résultat, cliquer sur <strong>Éditer</strong> pour annoter une image ou annuler. Si vous préférez enregistrer sans étape de confirmation, activez <strong>Enregistrement direct silencieux</strong> dans <strong>Réglages → Tray, Captures &amp; Presse-papiers</strong>.</li></ul>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-tray-capture.jpg" loading="lazy" alt="Fenêtre tray de Noteelus montrant l&#x27;onglet Captures avec le menu Enregistrer dans ouvert sur Presse-papiers et l&#x27;onglet Presse-papiers côte à côte."><img class="theme-dark" src="/assets/guide/guide-tray-capture-dark.jpg" loading="lazy" alt="Fenêtre tray de Noteelus montrant l&#x27;onglet Captures avec le menu Enregistrer dans ouvert sur Presse-papiers et l&#x27;onglet Presse-papiers côte à côte."></div><figcaption>Faites un clic gauche sur # dans la barre de menu pour lancer une capture, changer la destination Enregistrer dans (Presse-papiers par défaut) ou parcourir votre presse-papiers récent.</figcaption></figure>
+<h2 id="2-captures-d-écran-annotations-et-capture-défilante">2. Captures d&#x27;écran, annotations et capture défilante<a class="guide-anchor" href="#2-captures-d-écran-annotations-et-capture-défilante" aria-label="Lien vers 2. Captures d&#x27;écran, annotations et capture défilante">#</a></h2>
+<h3 id="capture-d-écran-zone-fenêtre-ou-plein-écran">Capture d&#x27;écran (zone, fenêtre ou plein écran)<a class="guide-anchor" href="#capture-d-écran-zone-fenêtre-ou-plein-écran" aria-label="Lien vers Capture d&#x27;écran (zone, fenêtre ou plein écran)">#</a></h3>
+<p>Appuyez sur <kbd>⌘⇧2</kbd> (ou <kbd>Ctrl+Shift+2</kbd> sous Windows) ou choisissez <strong>Capture d&#x27;écran</strong> dans le menu tray :</p>
+<ul><li>Tracez un rectangle à l&#x27;écran pour capturer une zone, cliquez sur une fenêtre pour la capturer ou prenez tout l&#x27;écran.</li><li>Depuis l&#x27;aperçu après capture, cliquez sur <strong>Éditer</strong> pour annoter l&#x27;image avec des flèches, rectangles, zones surlignées, floutage (masquage) et textes, ou recadrez et pivotez l&#x27;image avec l&#x27;Éditeur photo assisté avant l&#x27;enregistrement.</li></ul>
+<h3 id="capture-défilante-manuelle">Capture défilante manuelle<a class="guide-anchor" href="#capture-défilante-manuelle" aria-label="Lien vers Capture défilante manuelle">#</a></h3>
+<p>Appuyez sur <kbd>⌘⇧3</kbd> (ou <kbd>Ctrl+Shift+3</kbd> sous Windows) ou choisissez <strong>Capture défilante</strong> dans le menu tray pour réunir une longue page web, une conversation ou un document en une seule grande image :</p>
+<ol><li>Tracez la zone verticale que vous voulez enregistrer.</li><li>Faites défiler <strong>manuellement à votre rythme</strong> au trackpad, à la molette ou avec la barre de défilement (Noteelus ne fait jamais défiler la page automatiquement à votre place).</li><li>Suivez l&#x27;assemblage en direct, puis cliquez sur <strong>Arrêter</strong> une fois en bas.</li></ol>
+<h2 id="3-enregistrement-vidéo-et-gif-avec-audio">3. Enregistrement vidéo et GIF avec audio<a class="guide-anchor" href="#3-enregistrement-vidéo-et-gif-avec-audio" aria-label="Lien vers 3. Enregistrement vidéo et GIF avec audio">#</a></h2>
+<p>Appuyez sur <kbd>⌘⇧4</kbd> (ou <kbd>Ctrl+Shift+4</kbd> sous Windows) ou choisissez <strong>Enregistrer la vidéo</strong> dans le menu tray pour capturer image et son :</p>
+<ul><li>Sélectionnez une <strong>Zone</strong>, une <strong>Fenêtre</strong> ou le <strong>Plein écran</strong>.</li><li>Choisissez le format de sortie (<strong>MP4</strong> à 30 images/s par défaut, réglable de 10 à 60 images/s dans les Réglages, ou un court <strong>GIF</strong>).</li><li>Sélectionnez la source audio : <strong>Aucun audio</strong>, <strong>Microphone</strong>, <strong>Audio système</strong> ou <strong>Micro + Système</strong>.</li><li>Pendant l&#x27;enregistrement, un point rouge s&#x27;affiche sur l&#x27;icône <code>#</code> avec une barre flottante compacte indiquant le minuteur, pause/reprise (selon le système), coupure du micro et le bouton <strong>Arrêter</strong>.</li><li>Après l&#x27;enregistrement, vous pouvez recouper les extrémités, supprimer des pauses ou changer de piste audio à tout moment dans Noteelus avec l&#x27;<a href="/guide/fr/photos-and-video-editor/#assisted-video-editor">Éditeur vidéo assisté</a>.</li></ul>
+<h2 id="4-quick-note-screen-ocr-webclip">4. Note rapide, OCR d&#x27;écran et Webclip<a class="guide-anchor" href="#4-quick-note-screen-ocr-webclip" aria-label="Lien vers 4. Note rapide, OCR d&#x27;écran et Webclip">#</a></h2>
+<ul><li><strong>Note rapide</strong> (<kbd>⌘⇧N</kbd> / <kbd>Ctrl+Shift+N</kbd>) : ouvre un petit éditeur flottant depuis n&#x27;importe quelle application, prérempli avec le texte sélectionné au premier plan lorsqu&#x27;il est disponible, prêt à être enregistré dans votre note de destination.</li><li><strong>Extraire le texte (OCR)</strong> : choisissez <strong>Extraire le texte (OCR)</strong> dans le menu tray puis tracez un cadre sur n&#x27;importe quelle image, diapositive, PDF scanné ou texte non sélectionnable à l&#x27;écran. Noteelus reconnaît le texte localement sur votre appareil (Apple Vision sur macOS, Windows OCR sur Windows) pour le copier ou l&#x27;enregistrer dans une note.</li><li><strong>Webclip</strong> (<kbd>⌘⇧W</kbd> / <kbd>Ctrl+Shift+W</kbd>) : enregistre une page web sans aucune extension de navigateur. Noteelus détecte l&#x27;URL et le titre de l&#x27;onglet actif de votre navigateur (ou lit une URL copiée dans votre presse-papiers) et propose trois formats :</li><li><strong>Carte web</strong> : enregistre une carte visuelle hors ligne dans votre note avec le titre de la page, le domaine, la date et un bouton <strong>Actualiser</strong> pour mettre à jour l&#x27;aperçu en un clic.</li><li><strong>Article</strong> : extrait le texte et les images de la page dans votre note pour une lecture hors ligne confortable.</li><li><strong>Signet</strong> : enregistre une fiche compacte avec le lien, le domaine et un extrait.</li></ul>
+<p>Pour la syntaxe brute <code>:::webclip</code> et ses attributs, consultez <a href="/guide/fr/writing-and-formatting/#web-clips-visual-cards">Webclips (Cartes web)</a>.</p>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-webclip-easel.jpg" loading="lazy" alt="Note Noteelus affichant un Webclip en mode Signet et une capture hors ligne en mode Carte web."><img class="theme-dark" src="/assets/guide/guide-webclip-easel-dark.jpg" loading="lazy" alt="Note Noteelus affichant un Webclip en mode Signet et une capture hors ligne en mode Carte web."></div><figcaption>Enregistrez des Signets compacts ou des aperçus complets en Carte web directement dans vos notes.</figcaption></figure>
+<h2 id="5-historique-local-du-presse-papiers-et-note-liée">5. Historique local du presse-papiers et note liée<a class="guide-anchor" href="#5-historique-local-du-presse-papiers-et-note-liée" aria-label="Lien vers 5. Historique local du presse-papiers et note liée">#</a></h2>
+<p>Ouvrez l&#x27;onglet <strong>Presse-papiers</strong> dans le menu tray ou appuyez sur <kbd>⌘⇧V</kbd> (<kbd>Ctrl+Shift+V</kbd> sous Windows) depuis n&#x27;importe quelle application pour retrouver textes, liens, images et fichiers copiés :</p>
+<ul><li><strong>Recoller aussitôt</strong> : appuyez sur <kbd>Entrée</kbd> (ou cliquez sur un élément) pour le copier et le coller dans l&#x27;application que vous utilisiez. Appuyez sur <kbd>Shift+Entrée</kbd> pour coller en texte brut sans mise en forme.</li><li><strong>Envoyer vers Noteelus</strong> : appuyez sur <kbd>⌘Entrée</kbd> (<kbd>Ctrl+Entrée</kbd> sous Windows), ou cliquez sur <code>+</code> sur une ligne, pour ajouter l&#x27;élément à votre note de destination.</li><li><strong>Épingler les éléments importants</strong> : appuyez sur <kbd>⌘P</kbd> (<kbd>Ctrl+P</kbd> sous Windows) ou cliquez sur l&#x27;épingle pour garder vos extraits fréquents en haut afin qu&#x27;ils restent conservés lorsque vous videz l&#x27;historique.</li><li><strong>Strictement privé et local</strong> : l&#x27;historique du presse-papiers reste stocké localement sur votre ordinateur et n&#x27;est <strong>jamais synchronisé sur Google Drive</strong>. Les mots de passe issus de gestionnaires et les contenus masqués sont ignorés automatiquement. Vous pouvez mettre l&#x27;historique en pause, exclure des applications, régler la limite (200 éléments par défaut) ou masquer l&#x27;historique lorsque Noteelus est verrouillé dans <strong>Réglages → Tray, Captures &amp; Presse-papiers</strong>.</li></ul>
+<h3 id="lier-l-historique-du-presse-papiers-à-une-note-optionnel">Lier l&#x27;historique du presse-papiers à une note (optionnel)<a class="guide-anchor" href="#lier-l-historique-du-presse-papiers-à-une-note-optionnel" aria-label="Lien vers Lier l&#x27;historique du presse-papiers à une note (optionnel)">#</a></h3>
+<p>Dans <strong>Réglages → Tray, Captures &amp; Presse-papiers</strong>, vous pouvez lier l&#x27;historique du presse-papiers à une note Noteelus de votre choix pour journaliser chaque nouvel élément copié dans l&#x27;ordre chronologique :</p>
+<ul><li>Choisissez si les éléments les plus récents s&#x27;ajoutent en haut ou en bas de la note, et s&#x27;il faut inclure le nom de l&#x27;application source et les images copiées.</li><li>Les mots de passe et contenus confidentiels ne sont jamais écrits dans la note liée, et vider l&#x27;historique du presse-papiers plus tard n&#x27;efface pas les entrées déjà enregistrées dans la note.</li></ul>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-clipboard-palette.jpg" loading="lazy" alt="Palette flottante Historique du presse-papiers de Noteelus avec recherche, éléments épinglés, miniature d&#x27;image, libellé de note liée et raccourcis clavier."><img class="theme-dark" src="/assets/guide/guide-clipboard-palette-dark.jpg" loading="lazy" alt="Palette flottante Historique du presse-papiers de Noteelus avec recherche, éléments épinglés, miniature d&#x27;image, libellé de note liée et raccourcis clavier."></div><figcaption>Appuyez sur ⌘⇧V (ou Ctrl+Shift+V) depuis n&#x27;importe quelle application pour chercher, épingler, recoller aussitôt ou ajouter un élément à une note Noteelus.</figcaption></figure>
+<h2 id="6-autorisations-et-application-verrouillée">6. Autorisations et application verrouillée<a class="guide-anchor" href="#6-autorisations-et-application-verrouillée" aria-label="Lien vers 6. Autorisations et application verrouillée">#</a></h2>
+<aside class="callout is-note"><div class="callout-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.2v3.6M8 4.9h.01"/></svg><span>Autorisations macOS à la première utilisation</span></div><p>macOS demande une fois l&#x27;accès à <strong>Enregistrement de l&#x27;écran</strong> (captures d&#x27;écran, capture défilante, vidéo, OCR), <strong>Micro</strong> (si vous enregistrez le microphone), <strong>Automatisation</strong> (pour lire l&#x27;onglet actif du navigateur avec Webclip) et <strong>Accessibilité</strong> (pour recoller directement depuis l&#x27;Historique du presse-papiers).</p></aside>
+<aside class="callout is-tip"><div class="callout-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8a4.2 4.2 0 0 0-2.5 7.6c.4.3.7.8.7 1.3v.6h3.6v-.6c0-.5.3-1 .7-1.3A4.2 4.2 0 0 0 8 1.8z"/><path d="M6.4 13.5h3.2"/></svg><span>Capturer lorsque Noteelus est verrouillé</span></div><p>Vous pouvez toujours prendre des captures d&#x27;écran, enregistrer des clips, écrire une note rapide et utiliser l&#x27;historique du presse-papiers quand Noteelus est verrouillé. Au moment d&#x27;enregistrer, Noteelus vous permet de déverrouiller sur place avec Touch ID ou votre mot de passe, ou de diriger la capture vers une destination non verrouillée.</p></aside>
+    <nav class="guide-pager" aria-label="Pages du guide">
+      <a class="pager-card" href="/guide/fr/photos-and-video-editor/"><span class="pager-dir">← Précédent</span><span class="pager-title">Photos, vidéos et éditeur</span></a>
+      <a class="pager-card is-next" href="/guide/fr/phone-and-sync/"><span class="pager-dir">Suivant →</span><span class="pager-title">Synchronisation ordinateur et mobile</span></a>
+    </nav>
+  </main>
+
+  <aside class="guide-toc" aria-label="Sur cette page"><div class="guide-toc-title">Sur cette page</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#1-ouvrir-le-menu-tray-et-choisir-une-destination">1. Ouvrir le menu tray et choisir une destination</a></li><li><a class="guide-toc-link" href="#2-captures-d-écran-annotations-et-capture-défilante">2. Captures d&#x27;écran, annotations et capture défilante</a></li><li><a class="guide-toc-link is-sub" href="#capture-d-écran-zone-fenêtre-ou-plein-écran">Capture d&#x27;écran (zone, fenêtre ou plein écran)</a></li><li><a class="guide-toc-link is-sub" href="#capture-défilante-manuelle">Capture défilante manuelle</a></li><li><a class="guide-toc-link" href="#3-enregistrement-vidéo-et-gif-avec-audio">3. Enregistrement vidéo et GIF avec audio</a></li><li><a class="guide-toc-link" href="#4-quick-note-screen-ocr-webclip">4. Note rapide, OCR d&#x27;écran et Webclip</a></li><li><a class="guide-toc-link" href="#5-historique-local-du-presse-papiers-et-note-liée">5. Historique local du presse-papiers et note liée</a></li><li><a class="guide-toc-link is-sub" href="#lier-l-historique-du-presse-papiers-à-une-note-optionnel">Lier l&#x27;historique du presse-papiers à une note (optionnel)</a></li><li><a class="guide-toc-link" href="#6-autorisations-et-application-verrouillée">6. Autorisations et application verrouillée</a></li></ul></aside>
+</div>
+
+<dialog class="guide-search-dialog" data-guide-search-dialog aria-label="Rechercher dans le guide Noteelus">
+  <div class="guide-search-box">
+    <div class="guide-search-input-row">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+      <input type="search" class="guide-search-input" data-guide-search-input placeholder="Rechercher fonctions, formules, cartes, raccourcis…" autocomplete="off" spellcheck="false">
+      <button type="button" class="guide-search-close" data-guide-search-close>ESC</button>
+    </div>
+    <div class="guide-search-results" data-guide-search-results role="listbox"></div>
+  </div>
+</dialog>
+
+<footer class="site-footer">
+  <nav class="foot-links">
+    <a href="/" data-i18n="foot.home">Home</a>
+    <a href="/guide/fr/" data-i18n="nav.guide">Guide</a>
+    <a href="/download/" data-i18n="nav.download">Download</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
+    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
+    <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
+  </nav>
+  <div>© 2026 Noteelus</div>
+</footer>
+
+<script src="/assets/i18n.js?v=15"></script>
+<script src="/assets/site.js?v=12"></script>
+<script src="/assets/guide.js?v=2"></script>
+</body>
+</html>

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN" data-guide-lang="zh-CN" data-guide-slug="spaces-and-organization" data-guide-search="/guide/zh-cn/search-index.json" data-copied-label="已复制" data-search-empty="未找到与“{q}”相关的页面。" class="guide-page">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>空间、浏览器与快速搜索 · Noteelus 指南</title>
+<meta name="description" content="用空间将个人、工作与旅行分开，为每个空间指定打开链接的浏览器，并使用 ⌘P 快速查找任意笔记。">
+<link rel="canonical" href="https://noteelus.github.io/guide/zh-cn/spaces-and-organization/">
+<link rel="alternate" hreflang="en" href="https://noteelus.github.io/guide/spaces-and-organization/">
+<link rel="alternate" hreflang="zh-CN" href="https://noteelus.github.io/guide/zh-cn/spaces-and-organization/">
+<link rel="alternate" hreflang="ru" href="https://noteelus.github.io/guide/ru/spaces-and-organization/">
+<link rel="alternate" hreflang="es" href="https://noteelus.github.io/guide/es/spaces-and-organization/">
+<link rel="alternate" hreflang="pt-BR" href="https://noteelus.github.io/guide/pt-br/spaces-and-organization/">
+<link rel="alternate" hreflang="fr" href="https://noteelus.github.io/guide/fr/spaces-and-organization/">
+<link rel="alternate" hreflang="tr" href="https://noteelus.github.io/guide/tr/spaces-and-organization/">
+<link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/guide/spaces-and-organization/">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<meta name="theme-color" content="#FAF9F5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Noteelus">
+<meta property="og:title" content="空间、浏览器与快速搜索 · Noteelus 指南">
+<meta property="og:description" content="用空间将个人、工作与旅行分开，为每个空间指定打开链接的浏览器，并使用 ⌘P 快速查找任意笔记。">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=6">
+<meta property="og:url" content="https://noteelus.github.io/guide/zh-cn/spaces-and-organization/">
+<script>
+(function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
+</script>
+<link rel="stylesheet" href="/assets/site.css?v=18">
+<link rel="stylesheet" href="/assets/guide.css?v=2">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="guide-brand-wrap">
+      <button type="button" class="guide-menu-btn" data-guide-menu-btn aria-expanded="false" aria-controls="guide-sidebar" aria-label="打开指南菜单">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
+      </button>
+      <a class="brand" href="/">
+        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <span>Noteelus</span>
+      </a>
+      <a class="guide-pill" href="/guide/zh-cn/">指南</a>
+    </div>
+    <div class="tools">
+      <button type="button" class="guide-search-trigger" data-guide-search-open aria-label="搜索指南">
+        <span class="guide-search-trigger-left">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+          <span class="guide-search-trigger-text">搜索指南…</span>
+        </span>
+        <span class="guide-search-kbd">⌘K</span>
+      </button>
+      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="深色" title="切换浅色 / 深色主题">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
+      </button>
+      <div class="lang-menu" data-lang-menu><button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="语言" title="语言"><svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg><span class="lang-name-full" data-lang-full>简体中文</span><span class="lang-name-short" data-lang-short>中文</span><svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg></button><div class="lang-popover" data-lang-popover role="listbox" aria-label="语言" hidden><button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="false"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="true"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="false"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="false"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="false"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="false"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="false"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button></div></div>
+      <span class="tools-sep" aria-hidden="true"></span>
+      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+    </div>
+  </div>
+</header>
+
+<div class="guide-drawer-backdrop" data-guide-backdrop data-open="false"></div>
+
+<div class="guide-shell">
+  <aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar data-open="false" aria-label="指南导航">
+    <div class="guide-sidebar-mobile-head">
+      <span>Noteelus 指南</span>
+      <button type="button" class="guide-sidebar-close" data-guide-sidebar-close aria-label="关闭指南菜单">×</button>
+    </div>
+    <nav>
+      <div class="guide-nav-group"><div class="guide-nav-heading">快速入门</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/zh-cn/"><span>欢迎使用 Noteelus</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/getting-started/"><span>安装与日常使用</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">日常场景</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/zh-cn/travel-journal/"><span>规划与重温旅程</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/everyday-calculators/"><span>预算、食谱与动态清单</span></a></li><li><a class="guide-nav-link is-active" aria-current="page" href="/guide/zh-cn/spaces-and-organization/"><span>空间、浏览器与快速搜索</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/photos-and-video-editor/"><span>照片、视频与辅助编辑器</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/quick-capture-and-clipboard/"><span>菜单栏捕获与剪贴板</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/phone-and-sync/"><span>电脑与手机同步</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/teamwork-and-sharing/"><span>团队协作、分享与局域网</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">隐私与密码</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/zh-cn/privacy-and-vaults/"><span>私密加密文件夹</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/keychain/"><span>密码、2FA 验证码与银行卡</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">进阶功能与语法参考</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/zh-cn/writing-and-formatting/"><span>书写、排版与笔记链接</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/formulas-and-charts/"><span>公式、字段与实时图表</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/live-api-blocks/"><span>实时网络数据（API 块）</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/shortcuts-and-cheatsheet/"><span>快捷键与速查表</span></a></li></ul></div>
+    </nav>
+  </aside>
+
+  <main class="guide-article">
+    <div class="guide-breadcrumb">日常场景</div>
+    <h1>空间、浏览器与快速搜索</h1>
+    <p class="guide-lead">用空间将个人、工作与旅行分开，为每个空间指定打开链接的浏览器，并使用 ⌘P 快速查找任意笔记。</p>
+    <p>用<strong>空间</strong>将工作项目、个人笔记和旅行计划清楚分开，为每个区域指定打开链接的网页浏览器，并用键盘快速跳转到任意笔记。</p>
+<h2 id="为生活的不同方面建立独立空间">为生活的不同方面建立独立空间<a class="guide-anchor" href="#为生活的不同方面建立独立空间" aria-label="链接到 为生活的不同方面建立独立空间">#</a></h2>
+<p>在左侧边栏底部切换不同的<strong>空间</strong>（例如<strong>个人</strong>、<strong>工作</strong>与<strong>旅行</strong>）。</p>
+<figure class="guide-figure"><div class="frame"><video src="/assets/clips/spaces.mp4?v=6" poster="/assets/clips/spaces.jpg?v=6" data-src-light="/assets/clips/spaces.mp4?v=6" data-src-dark="/assets/clips/spaces-dark.mp4?v=6" data-poster-light="/assets/clips/spaces.jpg?v=6" data-poster-dark="/assets/clips/spaces-dark.jpg?v=6" muted loop playsinline preload="none" aria-label="在 Noteelus 中切换个人、工作与旅行空间。"></video></div><figcaption>在个人、工作与旅行空间之间自由切换，每个空间都有自己的配色与文件夹结构。</figcaption></figure>
+<p>每个空间都可以独立设置：</p>
+<ul><li><strong>强调色</strong>：打开哪一个空间，一眼就能分辨。</li><li><strong>容器、文件夹与笔记</strong>（包括私密加密文件夹或钥匙串）。</li><li><strong>Google Drive 账号</strong>（或保持在当前设备上<strong>仅存本地</strong>）。</li><li><strong>首选网页浏览器</strong>，用于打开该空间中的网页链接。</li></ul>
+<h2 id="choose-which-web-browser-opens-your-links">选择打开链接的网页浏览器<a class="guide-anchor" href="#choose-which-web-browser-opens-your-links" aria-label="链接到 选择打开链接的网页浏览器">#</a></h2>
+<p>如果你习惯用 <strong>Chrome</strong> 处理工作账号，用 <strong>Safari</strong> 或 <strong>Firefox</strong> 浏览个人网页，可以为任意<strong>空间</strong>、<strong>容器</strong>、<strong>文件夹</strong>或单篇<strong>笔记</strong>指定打开链接的浏览器：</p>
+<ol><li>右键点击（或点击 <strong>···</strong>）任意<strong>空间</strong>、<strong>容器</strong>、<strong>文件夹</strong>或<strong>笔记</strong>。</li><li>打开<strong>链接浏览器</strong>菜单，选择电脑上已安装的任意浏览器，或选择<strong>系统默认</strong>。</li><li>下级文件夹和笔记会自动继承上级的浏览器设置，除非你在更深层级单独覆盖设置：</li></ol>
+<div class="code-wrap"><div class="code-head"><span class="code-lang">text</span><button type="button" class="code-copy" data-copy-btn>复制</button></div><pre><code>笔记设置  →  文件夹设置  →  容器设置  →  空间设置  →  系统默认</code></pre></div>
+<p><strong>实用配置示例</strong>：</p>
+<ul><li>将<strong>工作</strong>空间设为 <strong>Google Chrome</strong>，这样所有客户链接和项目文档都会自动用你的工作浏览器配置打开。</li><li>将<strong>个人</strong>空间保留为 <strong>Safari</strong> 或 <strong>Firefox</strong>，用来打开食谱、预订页面和日常网页。</li><li>单独为<strong>银行与账单</strong>文件夹指定另一个浏览器，而不影响同一空间里的其他笔记。</li></ul>
+<aside class="callout is-note"><div class="callout-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.2v3.6M8 4.9h.01"/></svg><span>按设备单独保存</span></div><p>浏览器选择保存在每台设备的本地设置中，因此在 Mac 上选择 Safari 不会影响 Windows 电脑上的 Edge 或 Firefox。</p></aside>
+<h2 id="自定义图标-收藏夹与快速搜索">自定义图标、收藏夹与快速搜索<a class="guide-anchor" href="#自定义图标-收藏夹与快速搜索" aria-label="链接到 自定义图标、收藏夹与快速搜索">#</a></h2>
+<ul><li><strong>127 个自定义笔记图标</strong>：右键点击任意笔记（或其标签页），选择<strong>图标…</strong>即可为其指定图标（钱包、地球、烹饪、任务等），支持在 8 个分类中按关键词筛选。</li><li><strong>收藏夹</strong>：将常用笔记加入收藏，一键即可在文件浏览器中只看收藏笔记。</li><li><strong>快速命令面板（<code>⌘P</code> / <code>Ctrl+P</code>）</strong>：在 Mac 上按 <kbd>⌘P</kbd>（Windows/Linux 上按 <kbd>Ctrl+P</kbd>），或点击右上角搜索栏，即可跨所有空间搜索笔记、打开<strong>文件</strong>、新建笔记或进入<strong>设置</strong>。</li></ul>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-quick-palette.jpg" loading="lazy" alt="Noteelus 快速命令面板正在跨个人和旅行空间搜索笔记。"><img class="theme-dark" src="/assets/guide/guide-quick-palette-dark.jpg" loading="lazy" alt="Noteelus 快速命令面板正在跨个人和旅行空间搜索笔记。"></div><figcaption>按 ⌘P（或 Ctrl+P）即可跨所有空间查找笔记或执行快捷操作。</figcaption></figure>
+<h2 id="回收站与历史版本">回收站与历史版本<a class="guide-anchor" href="#回收站与历史版本" aria-label="链接到 回收站与历史版本">#</a></h2>
+<ul><li><strong>回收站</strong>：删除的笔记、文件夹和容器会保留在<strong>设置 → 回收站</strong>中，直到你恢复它们或清空回收站。</li><li><strong>历史版本</strong>：Noteelus 会在本地自动保留笔记的历史快照，如果不小心覆盖了内容，可以随时查看并恢复早前的版本。</li></ul>
+    <nav class="guide-pager" aria-label="指南页面">
+      <a class="pager-card" href="/guide/zh-cn/everyday-calculators/"><span class="pager-dir">← 上一页</span><span class="pager-title">预算、食谱与动态清单</span></a>
+      <a class="pager-card is-next" href="/guide/zh-cn/photos-and-video-editor/"><span class="pager-dir">下一页 →</span><span class="pager-title">照片、视频与辅助编辑器</span></a>
+    </nav>
+  </main>
+
+  <aside class="guide-toc" aria-label="本页目录"><div class="guide-toc-title">本页目录</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#为生活的不同方面建立独立空间">为生活的不同方面建立独立空间</a></li><li><a class="guide-toc-link" href="#choose-which-web-browser-opens-your-links">选择打开链接的网页浏览器</a></li><li><a class="guide-toc-link" href="#自定义图标-收藏夹与快速搜索">自定义图标、收藏夹与快速搜索</a></li><li><a class="guide-toc-link" href="#回收站与历史版本">回收站与历史版本</a></li></ul></aside>
+</div>
+
+<dialog class="guide-search-dialog" data-guide-search-dialog aria-label="搜索 Noteelus 用户指南">
+  <div class="guide-search-box">
+    <div class="guide-search-input-row">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+      <input type="search" class="guide-search-input" data-guide-search-input placeholder="搜索功能、公式、地图、快捷键…" autocomplete="off" spellcheck="false">
+      <button type="button" class="guide-search-close" data-guide-search-close>ESC</button>
+    </div>
+    <div class="guide-search-results" data-guide-search-results role="listbox"></div>
+  </div>
+</dialog>
+
+<footer class="site-footer">
+  <nav class="foot-links">
+    <a href="/" data-i18n="foot.home">Home</a>
+    <a href="/guide/zh-cn/" data-i18n="nav.guide">Guide</a>
+    <a href="/download/" data-i18n="nav.download">Download</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
+    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
+    <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
+  </nav>
+  <div>© 2026 Noteelus</div>
+</footer>
+
+<script src="/assets/i18n.js?v=15"></script>
+<script src="/assets/site.js?v=12"></script>
+<script src="/assets/guide.js?v=2"></script>
+</body>
+</html>
