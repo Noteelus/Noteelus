@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -19,18 +20,26 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.ComposeWindow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowState
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
+import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
+import com.melanoxy.noteelus.ui.components.items.trafficLightControls.WindowControlButton
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pin
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.PinFilled
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
+import com.melanoxy.noteelus.ui.icons.noteeiconpack.MinimizeTraffic
 import noteelus.composeapp.generated.resources.lock_padlock
 import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.theme.TitaniumGrayColor
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.window_always_on_top
+import noteelus.composeapp.generated.resources.window_control_button_maximize_minimize_composition_screen
+import org.jetbrains.compose.resources.stringResource
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.services.NoteeManager
 import java.awt.Desktop
@@ -112,6 +121,23 @@ fun MacTitleBar(
             TitleBarPin(isAlwaysOnTop = isAlwaysOnTop, onToggle = onTogglePin)
             Spacer(Modifier.width(6.dp))
         }
+    }
+}
+
+// Leaves maximized Pretty view from the Mac's title bar, sitting just left of the padlock.
+@Composable
+fun TitleBarExitFullScreenPretty(onExit: () -> Unit) {
+    val label = stringResource(Res.string.window_control_button_maximize_minimize_composition_screen)
+    NoteeTooltip(labelResourceId = Res.string.window_control_button_maximize_minimize_composition_screen) {
+        WindowControlButton(
+            color = if (Notee.colors.isDark) Notee.colors.icon.copy(alpha = 0.45f) else TitaniumGrayColor,
+            colorHover = Color(0xFFFF5F57),
+            iconImageVector = NoteeIconPack.MinimizeTraffic,
+            contentDescription = label,
+            onClick = onExit,
+            modifier = Modifier.size(24.dp),
+            horizontalPadding = 0.dp,
+        )
     }
 }
 

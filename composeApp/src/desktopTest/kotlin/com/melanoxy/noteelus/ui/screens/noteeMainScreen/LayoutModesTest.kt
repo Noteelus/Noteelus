@@ -2,11 +2,27 @@
 
 package com.melanoxy.noteelus.ui.screens.noteeMainScreen
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composer
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.CompositionTracer
 import androidx.compose.runtime.InternalComposeTracingApi
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
 import com.melanoxy.noteelus.ui.screens.composition.LocalWindowTitleBarHostsMaximizedNoteHeader
+import com.melanoxy.noteelus.ui.screens.composition.PaneNoteHeader
+import com.melanoxy.noteelus.ui.screens.composition.PaneNoteHeaderController
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.melanoxy.noteelus.ui.window.MacTitleBar
+import com.melanoxy.noteelus.ui.window.MacTitleBarHeight
+import com.melanoxy.noteelus.ui.window.TitleBarExitFullScreenPretty
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -38,6 +54,7 @@ import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.dialog_box_confirm_delete
 import noteelus.composeapp.generated.resources.dialog_box_title_delete_note
+import noteelus.composeapp.generated.resources.lock_padlock
 import noteelus.composeapp.generated.resources.lock_title
 import noteelus.composeapp.generated.resources.pane_header_switch_note
 import noteelus.composeapp.generated.resources.tab_bar_collapse_editor
@@ -457,11 +474,14 @@ class LayoutModesTest {
         val switcherMatcher = { node: SemanticsNode ->
             node.config.getOrNull(SemanticsProperties.TestTag) == "pretty_top_bar_note_switcher"
         }
+        val headerBandMatcher = { node: SemanticsNode ->
+            node.config.getOrNull(SemanticsProperties.TestTag) == "composition_desktop_header_band"
+        }
         val maximizeLight = withDescription(getString(Res.string.window_control_button_maximize_minimize_composition_screen))
 
-        // In two-pane mode, the note title and hover switcher still live in the composition pane's header
+        // In two-pane mode, the note title, hover switcher and header band still live in the composition pane
         app.waitUntil("title is in composition header in two-pane mode") {
-            scene.has(titleMatcher)
+            scene.has(titleMatcher) && scene.has(headerBandMatcher)
         }
         assertFalse(scene.has(switcherMatcher), "switcher is hidden at rest before hover")
         val advancedTitleCenter = checkNotNull(scene.boundsOf(titleMatcher)).center
@@ -472,30 +492,110 @@ class LayoutModesTest {
         }
         val advancedFirstBlockTop = checkNotNull(scene.boundsOf(rendered("Courses"))).top
 
-        // Maximizing Pretty view moves responsibility for the title/nav to the window top bar: nothing inside the white pane
+        // Maximizing Pretty view moves responsibility for the title/nav/exit button to the window top bar
         scene.clickOn(maximizeLight)
         scene.waitForTheScreenOf(LayoutMode.Rendered)
         showTheAnimationsToTheEnd()
         val renderedFirstBlockTop = checkNotNull(scene.boundsOf(rendered("Courses"))).top
         assertTrue(
             renderedFirstBlockTop <= advancedFirstBlockTop - 16f,
-            "maximized Pretty view should drop redundant top contentPadding (rendered=$renderedFirstBlockTop, advanced=$advancedFirstBlockTop)",
+            "maximized Pretty view should drop redundant top band (rendered=$renderedFirstBlockTop, advanced=$advancedFirstBlockTop)",
         )
+        assertFalse(scene.has(headerBandMatcher), "redundant composition header band must be hidden when hosted in window title bar")
+        assertFalse(scene.has(maximizeLight), "exit button must not remain in the white pane when hosted in window title bar")
         assertFalse(scene.has(titleMatcher), "white composition header must not duplicate title when maximized")
         assertFalse(scene.has(switcherMatcher), "white composition header must not duplicate switcher when maximized")
 
-        // Exiting maximized Pretty view brings the note title and hover switcher back to the composition header
-        scene.clickOn(maximizeLight)
+        // Exiting maximized Pretty view brings the header band, note title and hover switcher back
+        app.ui { app.noteeManager.toggleIsCompositionScreenMaximized() }
         scene.waitForTheScreenOf(LayoutMode.Advanced)
         showTheAnimationsToTheEnd()
         app.waitUntil("title returns to composition header when unmaximized") {
-            scene.has(titleMatcher)
+            scene.has(titleMatcher) && scene.has(headerBandMatcher)
         }
         val returnedTitleCenter = checkNotNull(scene.boundsOf(titleMatcher)).center
         scene.hoverAt(returnedTitleCenter.x, returnedTitleCenter.y)
         showTheAnimationsToTheEnd()
         app.waitUntil("switcher returns on hover in composition header when unmaximized") {
             scene.has(switcherMatcher)
+        }
+    }
+
+    @Test
+    fun maximizedPrettyMovesExitButtonToMacTitleBarLeftOfPadlock() = runBlocking {
+        val (folder, notes) = app.folder("Dossier", "Première" to note)
+        val scene = TestScene(wideScene, 700) {
+            val scope = rememberCoroutineScope()
+            val headerController = remember {
+                PaneNoteHeaderController(app.noteRepository, app.userPreferencesRepository, app.noteeManager, scope)
+            }
+            val isPaneMaximized by app.noteeManager.isCompositionScreenMaximizedStateFlow.collectAsState()
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().padding(top = MacTitleBarHeight)) {
+                    CompositionLocalProvider(LocalWindowTitleBarHostsMaximizedNoteHeader provides true) {
+                        App(AppConfiguration(800.dp, 600.dp))
+                    }
+                }
+                NoteeTheme {
+                    MacTitleBar(
+                        isAlwaysOnTop = false,
+                        onTogglePin = {},
+                        leftContent = {
+                            if (isPaneMaximized) {
+                                Spacer(Modifier.width(76.dp))
+                                PaneNoteHeader(headerController)
+                            }
+                        },
+                        beforePin = {
+                            if (isPaneMaximized) {
+                                TitleBarExitFullScreenPretty(onExit = app.noteeManager::toggleIsCompositionScreenMaximized)
+                                Spacer(Modifier.width(2.dp))
+                            }
+                        },
+                        onLock = {},
+                    )
+                }
+            }
+        }.also { screen = it }
+
+        app.waitUntil("the layout is read") { app.noteeManager.isLayoutRestored }
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitUntil("first note open") { app.editorText == note }
+        showTheAnimationsToTheEnd()
+
+        val headerBandMatcher = { node: SemanticsNode ->
+            node.config.getOrNull(SemanticsProperties.TestTag) == "composition_desktop_header_band"
+        }
+        val maximizeLight = withDescription(getString(Res.string.window_control_button_maximize_minimize_composition_screen))
+        val padlockMatcher = withDescription(getString(Res.string.lock_padlock))
+
+        app.waitUntil("header band and padlock present in two-pane mode") {
+            scene.has(headerBandMatcher) && scene.has(padlockMatcher)
+        }
+
+        // Maximize Pretty view -> top band in pane disappears and exit button moves into MacTitleBar left of padlock
+        scene.clickOn(maximizeLight)
+        scene.waitForTheScreenOf(LayoutMode.Rendered)
+        showTheAnimationsToTheEnd()
+        assertFalse(scene.has(headerBandMatcher), "composition_desktop_header_band should be removed in maximized Pretty view")
+
+        val exitBounds = checkNotNull(scene.boundsOf(maximizeLight)) { "exit button should be present in MacTitleBar" }
+        val padlockBounds = checkNotNull(scene.boundsOf(padlockMatcher))
+        assertTrue(
+            exitBounds.bottom <= MacTitleBarHeight.value + 4f,
+            "exit button should live inside MacTitleBar (bottom=${exitBounds.bottom}, barHeight=${MacTitleBarHeight.value})",
+        )
+        assertTrue(
+            exitBounds.right <= padlockBounds.left,
+            "exit button should sit to the left of the padlock (exitRight=${exitBounds.right}, padlockLeft=${padlockBounds.left})",
+        )
+
+        // Clicking the exit button in MacTitleBar restores two-pane mode and its header band
+        scene.clickOn(maximizeLight)
+        scene.waitForTheScreenOf(LayoutMode.Advanced)
+        showTheAnimationsToTheEnd()
+        app.waitUntil("header band returns after leaving maximized Pretty view") {
+            scene.has(headerBandMatcher)
         }
     }
 

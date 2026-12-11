@@ -42,7 +42,7 @@ Table: Expenses
 Remaining: **$remaining USD** ::var-hide{remaining=${budget - sum(expenses.spent)}}
 ```
 
-![Live Split View editing Markdown while tables, inline previews and charts update instantaneously](assets/gifs/split-live.gif)
+![Full Screen Pretty View showing a Lisbon Weekend note with photos, live counters, itinerary and budget tables, switching to the Explorer and Split View](assets/gifs/split-live.gif)
 
 ---
 
