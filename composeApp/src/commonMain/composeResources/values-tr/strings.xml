@@ -247,6 +247,8 @@
     <string name="composition_error_field_quotes_inside_value">%1$s değerinin ortasında tırnak işareti var</string>
     <string name="composition_error_field_without_value">bu alan için {name=value} gerekir</string>
     <string name="composition_hint_unknown_component">bilinmeyen Notee bileşeni (daha yeni bir sürüm mü?)</string>
+    <string name="composition_code_copy">Kodu kopyala</string>
+    <string name="composition_code_copied">Kopyalandı</string>
     <string name="composition_banner_newer_version">Bu not Noteelus'un daha yeni bir sürümünü kullanıyor</string>
     <string name="composition_callout_note">Not</string>
     <string name="composition_callout_tip">İpucu</string>

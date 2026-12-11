@@ -247,6 +247,8 @@
     <string name="composition_error_field_quotes_inside_value">aspas no meio do valor de %1$s</string>
     <string name="composition_error_field_without_value">este campo precisa de {name=value}</string>
     <string name="composition_hint_unknown_component">componente Notee desconhecido (versão mais recente?)</string>
+    <string name="composition_code_copy">Copiar código</string>
+    <string name="composition_code_copied">Copiado</string>
     <string name="composition_banner_newer_version">Esta nota usa uma versão mais recente do Noteelus</string>
     <string name="composition_callout_note">Nota</string>
     <string name="composition_callout_tip">Dica</string>

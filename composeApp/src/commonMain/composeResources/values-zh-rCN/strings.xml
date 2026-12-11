@@ -237,6 +237,8 @@
     <string name="composition_error_field_quotes_inside_value">%1$s 的值中间包含引号</string>
     <string name="composition_error_field_without_value">此字段需要 {name=value} 格式</string>
     <string name="composition_hint_unknown_component">未知的 Notee 组件（是否为更新版本？）</string>
+    <string name="composition_code_copy">复制代码</string>
+    <string name="composition_code_copied">已复制</string>
     <string name="composition_banner_newer_version">此笔记使用了更新版本的 Noteelus</string>
     <string name="composition_callout_note">备注</string>
     <string name="composition_callout_tip">提示</string>
