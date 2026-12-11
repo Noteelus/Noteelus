@@ -879,12 +879,12 @@ class GuideCaptureTest {
                 linkedNoteEnabled = true,
                 linkedNoteTitle = "Captures",
                 shortcuts = listOf(
-                    ShortcutSettingUi(CaptureShortcutAction.SCREENSHOT_AREA, true, 0, 0, "⌘⇧2"),
-                    ShortcutSettingUi(CaptureShortcutAction.SCROLL_SCREENSHOT, true, 0, 0, "⌘⇧3"),
-                    ShortcutSettingUi(CaptureShortcutAction.VIDEO_CAPTURE, true, 0, 0, "⌘⇧4"),
-                    ShortcutSettingUi(CaptureShortcutAction.TEXT_CAPTURE, true, 0, 0, "⌘⇧N"),
-                    ShortcutSettingUi(CaptureShortcutAction.WEBCLIP, true, 0, 0, "⌘⇧W"),
-                    ShortcutSettingUi(CaptureShortcutAction.CLIPBOARD_HISTORY, true, 0, 0, "⌘⇧V"),
+                    ShortcutSettingUi(CaptureShortcutAction.SCREENSHOT_AREA, true, 0, 0, "⌃⇧2"),
+                    ShortcutSettingUi(CaptureShortcutAction.SCROLL_SCREENSHOT, true, 0, 0, "⌃⇧3"),
+                    ShortcutSettingUi(CaptureShortcutAction.VIDEO_CAPTURE, true, 0, 0, "⌃⇧4"),
+                    ShortcutSettingUi(CaptureShortcutAction.TEXT_CAPTURE, true, 0, 0, "⌃⇧N"),
+                    ShortcutSettingUi(CaptureShortcutAction.WEBCLIP, true, 0, 0, "⌃⇧W"),
+                    ShortcutSettingUi(CaptureShortcutAction.CLIPBOARD_HISTORY, true, 0, 0, "⌃⇧V"),
                 ),
                 availableNotes = listOf(CaptureNoteSummary(1L, "Captures")),
             )
@@ -1011,7 +1011,7 @@ class GuideCaptureTest {
             captureTrayVariant("guide-tray-capture.png", ThemeMode.Light, DarkBackground.Graphite)
             captureTrayVariant("guide-tray-capture-dark.png", ThemeMode.Dark, DarkBackground.Ink)
 
-            // 2. Clipboard History floating palette (⌘⇧V)
+            // 2. Clipboard History floating palette (⌃⇧V)
             suspend fun capturePaletteVariant(outName: String, themeMode: ThemeMode, darkBg: DarkBackground) {
                 val isDark = themeMode == ThemeMode.Dark
                 val backdropBg = if (isDark) Color(0xFF0E131B) else Color(0xFFECEAE3)

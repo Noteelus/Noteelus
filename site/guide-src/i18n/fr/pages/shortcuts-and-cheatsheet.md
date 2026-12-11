@@ -19,14 +19,14 @@ Ces raccourcis fonctionnent depuis n'importe quelle application tant que Noteelu
 
 | Action | macOS | Windows / Linux |
 |:-------|:------|:----------------|
-| Ouvrir l'historique du presse-papiers | [[⌘⇧V]] | [[Ctrl+Shift+V]] |
-| Note rapide | [[⌘⇧N]] | [[Ctrl+Shift+N]] |
-| Capture d'écran (zone / fenêtre / plein écran) | [[⌘⇧2]] | [[Ctrl+Shift+2]] |
-| Capture défilante (manuelle) | [[⌘⇧3]] | [[Ctrl+Shift+3]] |
-| Capture vidéo et audio | [[⌘⇧4]] | [[Ctrl+Shift+4]] |
-| Webclip (Carte web / Article / Signet) | [[⌘⇧W]] | [[Ctrl+Shift+W]] |
+| Ouvrir l'historique du presse-papiers | [[⌃⇧V]] | [[Ctrl+Alt+Shift+V]] |
+| Note rapide | [[⌃⇧N]] | [[Ctrl+Alt+Shift+N]] |
+| Capture d'écran (zone / fenêtre / plein écran) | [[⌃⇧2]] | [[Ctrl+Alt+Shift+2]] |
+| Capture défilante (manuelle) | [[⌃⇧3]] | [[Ctrl+Alt+Shift+3]] |
+| Capture vidéo et audio | [[⌃⇧4]] | [[Ctrl+Alt+Shift+4]] |
+| Webclip (Carte web / Article / Signet) | [[⌃⇧W]] | [[Ctrl+Alt+Shift+W]] |
 
-Dans la palette **Historique du presse-papiers** (`⌘⇧V` / `Ctrl+Shift+V`) :
+Dans la palette **Historique du presse-papiers** (`⌃⇧V` / `Ctrl+Alt+Shift+V`) :
 
 | Action | macOS | Windows / Linux |
 |:-------|:------|:----------------|

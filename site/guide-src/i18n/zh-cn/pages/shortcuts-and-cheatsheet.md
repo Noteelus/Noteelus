@@ -19,14 +19,14 @@ macOS 与 Windows/Linux 桌面端快捷键一览，以及浓缩单页语法速�
 
 | 操作 | macOS | Windows / Linux |
 |:-----|:------|:----------------|
-| 打开剪贴板历史 | [[⌘⇧V]] | [[Ctrl+Shift+V]] |
-| 快速笔记 | [[⌘⇧N]] | [[Ctrl+Shift+N]] |
-| 屏幕截图（区域 / 窗口 / 全屏） | [[⌘⇧2]] | [[Ctrl+Shift+2]] |
-| 手动滚动截图 | [[⌘⇧3]] | [[Ctrl+Shift+3]] |
-| 录制视频与音频 | [[⌘⇧4]] | [[Ctrl+Shift+4]] |
-| Webclip（网页卡片 / 文章 / 书签） | [[⌘⇧W]] | [[Ctrl+Shift+W]] |
+| 打开剪贴板历史 | [[⌃⇧V]] | [[Ctrl+Alt+Shift+V]] |
+| 快速笔记 | [[⌃⇧N]] | [[Ctrl+Alt+Shift+N]] |
+| 屏幕截图（区域 / 窗口 / 全屏） | [[⌃⇧2]] | [[Ctrl+Alt+Shift+2]] |
+| 手动滚动截图 | [[⌃⇧3]] | [[Ctrl+Alt+Shift+3]] |
+| 录制视频与音频 | [[⌃⇧4]] | [[Ctrl+Alt+Shift+4]] |
+| Webclip（网页卡片 / 文章 / 书签） | [[⌃⇧W]] | [[Ctrl+Alt+Shift+W]] |
 
-在**剪贴板历史**面板（`⌘⇧V` / `Ctrl+Shift+V`）中：
+在**剪贴板历史**面板（`⌃⇧V` / `Ctrl+Alt+Shift+V`）中：
 
 | 操作 | macOS | Windows / Linux |
 |:-----|:------|:----------------|
