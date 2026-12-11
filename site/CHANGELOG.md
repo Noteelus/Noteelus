@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.154] - 2026-12-11
+- Set **Clipboard** as the default desktop capture destination in **Save to** (switching to **Captures (Inbox)**, **Active note**, **New note**, or a specific note remains one click away in the tray dropdown or Settings).
+- Upgraded the tray popover's **Captures / Presse-papiers** switch into an animated sliding segmented control with horizontal drag support.
+- Added Light and Dark Retina illustrations for the tray menu, Webclip cards, and Clipboard History palette in the **Menu Bar Capture & Clipboard** guide page.
+
 ## [1.0.153] - 2026-12-11
 - Replaced the tray popover destination toggle with a proper dropdown menu in **Save to** (**Captures (Inbox)**, **Active note**, **New note**, **Clipboard**, or a chosen note) without closing the menu bar popover, and added **Clipboard** as a first-class capture destination across Settings and capture dialogs.
 - Polished the macOS `#` menu bar icon spacing with variable width (`NSVariableStatusItemLength`) and tighter margins, and refreshed the website & User Guide with clean sans-serif typography and a dedicated **Menu Bar Capture & Clipboard** guide page.

@@ -8,8 +8,10 @@ By default, closing the main Noteelus window keeps Noteelus running quietly in t
 
 - **Left-click `#`**: Opens the tray menu with two tabs: **Captures** and **Clipboard**.
 - **Right-click `#`**: Opens the system menu (**Open Noteelus**, **Settings**, **Quit**).
-- **Save to selector**: At the bottom of the **Captures** tab, open the **Save to** dropdown menu to choose where new captures go: **Captures (Inbox)**, **Active note**, **New note**, **Clipboard**, or a **specific note** chosen in **Settings → Capture & Clipboard**.
+- **Save to selector**: At the bottom of the **Captures** tab, captures default to **Clipboard** so screenshots and snippets are ready to paste right away. Open the **Save to** dropdown menu anytime to switch where captures go: **Clipboard**, **Captures (Inbox)**, **Active note**, **New note**, or a **specific note** chosen in **Settings → Capture & Clipboard**.
 - **Preview card vs. silent save**: After each capture, a floating preview card lets you confirm or switch the destination, add a caption, copy the result, click **Edit** to annotate an image, or cancel. If you prefer capturing straight into your destination without a preview step, enable **Direct save without preview** in **Settings → Capture & Clipboard**.
+
+::media{light="/assets/guide/guide-tray-capture.jpg" dark="/assets/guide/guide-tray-capture-dark.jpg" alt="Noteelus menu bar tray popover showing both the Captures menu with the Save to dropdown open on Clipboard and the compact Clipboard tab side by side." caption="Left-click # in your menu bar to launch captures, switch the Save to destination (Clipboard by default), or browse your recent clipboard items."}
 
 ## 2. Screenshots, Quick Annotations & Manual Scroll Capture
 
@@ -49,6 +51,8 @@ Press [[⌘⇧4]] (or [[Ctrl+Shift+4]] on Windows) or choose **Record Video** fr
 
 For raw `:::webclip` syntax and attributes, see [Web Clips (Visual Cards)](/guide/writing-and-formatting/#web-clips-visual-cards).
 
+::media{light="/assets/guide/guide-webclip-easel.jpg" dark="/assets/guide/guide-webclip-easel-dark.jpg" alt="Noteelus note displaying a Bookmark web clip card and an offline Visual Card web clip snapshot." caption="Save compact Bookmarks or full Visual Card (Arc Easel) snapshots right inside any note."}
+
 ## 5. Local Clipboard History & Optional Linked Note
 
 Open the **Clipboard** tab in the tray menu or press [[⌘⇧V]] ([[Ctrl+Shift+V]] on Windows) from anywhere to search your copied text, links, images, and files:
@@ -64,6 +68,8 @@ In **Settings → Capture & Clipboard**, you can link clipboard history to any c
 
 - Choose whether newer items appear at the top or bottom of the note, and whether to include the source app name and copied images.
 - Passwords and concealed items are never written to the linked note, and clearing clipboard history later does not erase entries already saved in the note.
+
+::media{light="/assets/guide/guide-clipboard-palette.jpg" dark="/assets/guide/guide-clipboard-palette-dark.jpg" alt="Noteelus floating Clipboard History palette showing search, pinned items, an image thumbnail, linked note label, and keyboard paste shortcuts." caption="Press ⌘⇧V (or Ctrl+Shift+V) from any app to search, pin, paste back immediately, or append items to a Noteelus note."}
 
 ## 6. Permissions & Locked App
 

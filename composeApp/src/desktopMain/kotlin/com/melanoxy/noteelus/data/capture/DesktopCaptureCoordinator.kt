@@ -77,7 +77,7 @@ data class DesktopCaptureUiState(
     val webClipTitle: String = "",
     val pendingEaselUrl: String = "",
     val pendingEaselTitle: String = "",
-    val pendingEaselDestKind: CaptureDestinationKind = CaptureDestinationKind.INBOX,
+    val pendingEaselDestKind: CaptureDestinationKind = CaptureDestinationKind.CLIPBOARD,
     val silentToast: SilentCaptureToast? = null,
 )
 
