@@ -43,7 +43,6 @@ import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPref
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.notee.NoteeWebClipMode
-import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
@@ -161,7 +160,7 @@ internal fun DesktopWebClipDialog(
                         NoteeWebClipMode.ARTICLE -> "Extrait le contenu lisible en Markdown Notee avec images locales hors-ligne."
                         NoteeWebClipMode.BOOKMARK -> "Enregistre une carte lien enrichie (titre, extrait, miniature)."
                     },
-                    style = EditorStyle().copy(fontSize = 11.sp, color = Notee.colors.textFaded),
+                    style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textFaded),
                 )
 
                 // URL input
@@ -174,15 +173,24 @@ internal fun DesktopWebClipDialog(
                         .padding(horizontal = 10.dp, vertical = 7.dp),
                 ) {
                     if (url.isEmpty()) {
-                        Text("https://…", style = EditorStyle().copy(fontSize = 12.sp, color = Notee.colors.textFaded))
+                        Text("https://…", style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textFaded))
                     }
                     BasicTextField(
                         value = url,
                         onValueChange = { url = it; errorMsg = null },
                         singleLine = true,
-                        textStyle = EditorStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
+                        textStyle = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
                         cursorBrush = SolidColor(Notee.colors.accent),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onPreviewKeyEvent { ev ->
+                                if (ev.type == KeyEventType.KeyDown &&
+                                    (ev.key == Key.Enter || ev.key == Key.NumPadEnter)
+                                ) {
+                                    submit()
+                                    true
+                                } else false
+                            },
                     )
                 }
 
@@ -196,15 +204,24 @@ internal fun DesktopWebClipDialog(
                         .padding(horizontal = 10.dp, vertical = 7.dp),
                 ) {
                     if (title.isEmpty()) {
-                        Text("Titre (auto si vide)…", style = EditorStyle().copy(fontSize = 12.sp, color = Notee.colors.textFaded))
+                        Text("Titre (auto si vide)…", style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textFaded))
                     }
                     BasicTextField(
                         value = title,
                         onValueChange = { title = it },
                         singleLine = true,
-                        textStyle = EditorStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
+                        textStyle = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
                         cursorBrush = SolidColor(Notee.colors.accent),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onPreviewKeyEvent { ev ->
+                                if (ev.type == KeyEventType.KeyDown &&
+                                    (ev.key == Key.Enter || ev.key == Key.NumPadEnter)
+                                ) {
+                                    submit()
+                                    true
+                                } else false
+                            },
                     )
                 }
 
@@ -216,7 +233,7 @@ internal fun DesktopWebClipDialog(
                 ) {
                     Text(
                         "Vers :",
-                        style = EditorStyle().copy(fontSize = 11.sp, color = Notee.colors.textFaded),
+                        style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textFaded),
                         modifier = Modifier.align(Alignment.CenterVertically),
                     )
                     SmallActionChip("Inbox", destKind == CaptureDestinationKind.INBOX) { destKind = CaptureDestinationKind.INBOX }
@@ -238,7 +255,7 @@ internal fun DesktopWebClipDialog(
                     )
                 }
 
-                errorMsg?.let { Text(it, style = EditorStyle().copy(fontSize = 11.sp, color = Notee.colors.error)) }
+                errorMsg?.let { Text(it, style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.error)) }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),

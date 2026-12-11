@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,7 +62,6 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.PinFilled
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.Search
-import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
@@ -89,6 +89,8 @@ internal fun ClipboardHistoryListContent(
     autoFocusSearch: Boolean = true,
     compact: Boolean = false,
     shortcutHint: String? = null,
+    onHoverEnter: (ClipboardEntry) -> Unit = {},
+    onHoverExit: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -138,10 +140,10 @@ internal fun ClipboardHistoryListContent(
                         modifier = Modifier.size(14.dp),
                     )
                     Box(modifier = Modifier.weight(1f)) {
-                        if (query.isEmpty()) {
+                            if (query.isEmpty()) {
                             Text(
                                 text = "Rechercher dans le presse-papiers…",
-                                style = EditorStyle().copy(fontSize = 12.sp, color = Notee.colors.textFaded),
+                                style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textFaded),
                                 maxLines = 1,
                             )
                         }
@@ -149,7 +151,7 @@ internal fun ClipboardHistoryListContent(
                             value = query,
                             onValueChange = onQueryChange,
                             singleLine = true,
-                            textStyle = EditorStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
+                            textStyle = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
                             cursorBrush = SolidColor(Notee.colors.accent),
                             modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
                         )
@@ -171,7 +173,7 @@ internal fun ClipboardHistoryListContent(
             if (!linkedNoteTitle.isNullOrBlank()) {
                 Text(
                     text = "Journal lié : $linkedNoteTitle",
-                    style = EditorStyle().copy(fontSize = SmallTextSize, color = Notee.colors.accent),
+                    style = NoteeStyle().copy(fontSize = SmallTextSize, color = Notee.colors.accent),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -205,6 +207,8 @@ internal fun ClipboardHistoryListContent(
                             index = index,
                             isSelected = index == selectedIndex,
                             imageFile = imgFile,
+                            onHoverEnter = { onHoverEnter(entry) },
+                            onHoverExit = { onHoverExit(entry.id) },
                             onClick = {
                                 onSelectIndex(index)
                                 onPasteEntry(entry, false)
@@ -219,6 +223,8 @@ internal fun ClipboardHistoryListContent(
                             index = index,
                             isSelected = index == selectedIndex,
                             imageFile = imgFile,
+                            onHoverEnter = { onHoverEnter(entry) },
+                            onHoverExit = { onHoverExit(entry.id) },
                             onClick = {
                                 onSelectIndex(index)
                                 onPasteEntry(entry, false)
@@ -304,6 +310,8 @@ private fun CompactClipboardEntryRow(
     index: Int,
     isSelected: Boolean,
     imageFile: File?,
+    onHoverEnter: () -> Unit,
+    onHoverExit: () -> Unit,
     onClick: () -> Unit,
     onSendToNoteelus: () -> Unit,
     onTogglePin: () -> Unit,
@@ -311,6 +319,12 @@ private fun CompactClipboardEntryRow(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    LaunchedEffect(hovered, entry.id) {
+        if (hovered) onHoverEnter() else onHoverExit()
+    }
+    DisposableEffect(entry.id) {
+        onDispose { onHoverExit() }
+    }
     val thumb by produceState<ImageBitmap?>(null, imageFile?.absolutePath) {
         value = if (imageFile == null) null else withContext(Dispatchers.IO) {
             runCatching { SkiaImage.makeFromEncoded(imageFile.readBytes()).toComposeImageBitmap() }.getOrNull()
@@ -336,13 +350,8 @@ private fun CompactClipboardEntryRow(
         horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         Box(modifier = Modifier.width(16.dp), contentAlignment = Alignment.Center) {
-            when {
-                entry.isPinned -> Text(
-                    text = "★",
-                    textAlign = TextAlign.Center,
-                    style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.accent),
-                )
-                index in 0..8 -> Text(
+            if (index in 0..8) {
+                Text(
                     text = "${index + 1}",
                     textAlign = TextAlign.Center,
                     style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textHint),
@@ -395,6 +404,12 @@ private fun CompactClipboardEntryRow(
                     onClick = onDelete,
                 )
             }
+        } else if (entry.isPinned) {
+            CompactRowIcon(
+                icon = ActionbarIconPack.PinFilled,
+                tint = Notee.colors.accent,
+                onClick = onTogglePin,
+            )
         }
     }
 }
@@ -493,18 +508,32 @@ private fun ClipboardEntryRow(
     index: Int,
     isSelected: Boolean,
     imageFile: File?,
+    onHoverEnter: () -> Unit,
+    onHoverExit: () -> Unit,
     onClick: () -> Unit,
     onSendToNoteelus: () -> Unit,
     onTogglePin: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    LaunchedEffect(hovered, entry.id) {
+        if (hovered) onHoverEnter() else onHoverExit()
+    }
+    DisposableEffect(entry.id) {
+        onDispose { onHoverExit() }
+    }
     val thumb by produceState<ImageBitmap?>(null, imageFile?.absolutePath) {
         value = if (imageFile == null) null else withContext(Dispatchers.IO) {
             runCatching { SkiaImage.makeFromEncoded(imageFile.readBytes()).toComposeImageBitmap() }.getOrNull()
         }
     }
     val shape = RoundedCornerShape(8.dp)
-    val bg = if (isSelected) Notee.colors.accent.copy(alpha = 0.14f) else Notee.colors.insetBgSoft
+    val bg = when {
+        isSelected -> Notee.colors.accent.copy(alpha = 0.14f)
+        hovered -> Notee.colors.menuLit
+        else -> Notee.colors.insetBgSoft
+    }
     val border = if (isSelected) Notee.colors.accent.copy(alpha = 0.45f) else Notee.colors.borderSoft
 
     Row(
@@ -513,6 +542,7 @@ private fun ClipboardEntryRow(
             .clip(shape)
             .background(bg)
             .border(1.dp, border, shape)
+            .hoverable(interaction)
             .clickable(onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
             .padding(horizontal = 8.dp, vertical = 6.dp),
@@ -551,13 +581,13 @@ private fun ClipboardEntryRow(
                 entry.sourceApp?.takeIf { it.isNotBlank() }?.let { app ->
                     Text(
                         text = app,
-                        style = EditorStyle().copy(fontSize = 10.sp, color = Notee.colors.textFaded),
+                        style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textFaded),
                         maxLines = 1,
                     )
                 }
                 Text(
                     text = formatRelativeAge(entry.createdAtMs),
-                    style = EditorStyle().copy(fontSize = 10.sp, color = Notee.colors.textFaded),
+                    style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textFaded),
                     maxLines = 1,
                 )
             }
@@ -566,7 +596,7 @@ private fun ClipboardEntryRow(
         if (index in 0..8) {
             Text(
                 text = "${index + 1}",
-                style = EditorStyle().copy(fontSize = 10.sp, color = Notee.colors.textFaded),
+                style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textFaded),
                 modifier = Modifier
                     .clip(RoundedCornerShape(4.dp))
                     .background(Notee.colors.insetBg)
@@ -620,23 +650,24 @@ internal fun SmallActionChip(
     Box(
         modifier = Modifier
             .clip(shape)
-            .background(if (isActive) Notee.colors.accent.copy(alpha = 0.16f) else Notee.colors.insetBg)
-            .border(1.dp, if (isActive) Notee.colors.accent else Notee.colors.borderSoft, shape)
+            .background(if (isActive) Notee.colors.accent.copy(alpha = 0.14f) else Notee.colors.insetBg)
+            .border(0.5.dp, if (isActive) Notee.colors.accent.copy(alpha = 0.55f) else Notee.colors.border, shape)
             .clickable(onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
             .padding(horizontal = 8.dp, vertical = 5.dp),
     ) {
         Text(
             text = label,
-            style = EditorStyle().copy(
-                fontSize = 11.sp,
+            style = NoteeStyle().copy(
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium,
                 color = if (isActive) Notee.colors.accent else Notee.colors.text,
             ),
         )
     }
 }
 
-private fun formatRelativeAge(createdAtMs: Long): String {
+internal fun formatRelativeAge(createdAtMs: Long): String {
     val diffSec = ((System.currentTimeMillis() - createdAtMs) / 1000L).coerceAtLeast(0L)
     return when {
         diffSec < 60 -> "à l'instant"

@@ -68,7 +68,6 @@ import com.melanoxy.noteelus.ui.components.fileKit.core.FileKitPlatformSettings
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.items.mediaEditor.MediaEditorDialog
 import com.melanoxy.noteelus.ui.components.items.mediaEditor.MediaEditorSource
-import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
@@ -362,6 +361,13 @@ internal fun DesktopAnnotationEditorWindow(
 
                 // Inline text input bar when TEXT tool is placed
                 pendingTextPos?.let { pos ->
+                    fun commitPendingText() {
+                        if (pendingTextValue.isNotBlank()) {
+                            annotations.add(ScreenshotAnnotation.TextLabel(pos.x, pos.y, pendingTextValue.trim(), activeColorArgb))
+                            redoStack.clear()
+                        }
+                        pendingTextPos = null
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -376,24 +382,27 @@ internal fun DesktopAnnotationEditorWindow(
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                         ) {
                             if (pendingTextValue.isEmpty()) {
-                                Text("Texte à ajouter…", style = EditorStyle().copy(fontSize = 12.sp, color = Notee.colors.textFaded))
+                                Text("Texte à ajouter…", style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textFaded))
                             }
                             BasicTextField(
                                 value = pendingTextValue,
                                 onValueChange = { pendingTextValue = it },
                                 singleLine = true,
-                                textStyle = EditorStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
+                                textStyle = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
                                 cursorBrush = SolidColor(Notee.colors.accent),
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .onPreviewKeyEvent { ev ->
+                                        if (ev.type == KeyEventType.KeyDown &&
+                                            (ev.key == Key.Enter || ev.key == Key.NumPadEnter)
+                                        ) {
+                                            commitPendingText()
+                                            true
+                                        } else false
+                                    },
                             )
                         }
-                        SmallActionChip("Ajouter", isActive = true) {
-                            if (pendingTextValue.isNotBlank()) {
-                                annotations.add(ScreenshotAnnotation.TextLabel(pos.x, pos.y, pendingTextValue.trim(), activeColorArgb))
-                                redoStack.clear()
-                            }
-                            pendingTextPos = null
-                        }
+                        SmallActionChip("Ajouter", isActive = true) { commitPendingText() }
                         SmallActionChip("Annuler", isActive = false) { pendingTextPos = null }
                     }
                 }
@@ -405,7 +414,7 @@ internal fun DesktopAnnotationEditorWindow(
                 ) {
                     Text(
                         text = "${annotations.size} annotation(s)",
-                        style = EditorStyle().copy(fontSize = 11.sp, color = Notee.colors.textFaded),
+                        style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textFaded),
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SmallActionChip("Fermer", isActive = false, onClick = onDismiss)
