@@ -115,6 +115,7 @@ internal fun DesktopTrayPopoverWindow(
     onPasteClipboard: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
     onSendClipboardToNoteelus: (ClipboardEntry) -> Unit,
     onToggleClipboardPaused: () -> Unit,
+    onConfigureWindow: () -> Unit = {},
 ) {
     if (!visible) return
 
@@ -161,12 +162,15 @@ internal fun DesktopTrayPopoverWindow(
         },
     ) {
         LaunchedEffect(window) {
+            onConfigureWindow()
             window.addWindowFocusListener(object : WindowFocusListener {
                 override fun windowGainedFocus(e: WindowEvent?) = Unit
                 override fun windowLostFocus(e: WindowEvent?) {
                     onDismiss()
                 }
             })
+            kotlinx.coroutines.delay(50L)
+            onConfigureWindow()
         }
 
         NoteeTheme(

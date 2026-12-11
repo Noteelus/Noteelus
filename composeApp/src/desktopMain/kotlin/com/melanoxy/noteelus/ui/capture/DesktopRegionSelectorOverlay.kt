@@ -55,17 +55,16 @@ import androidx.compose.ui.window.rememberWindowState
 import com.melanoxy.noteelus.data.capture.CaptureAudioSource
 import com.melanoxy.noteelus.data.capture.CaptureVideoFormat
 import com.melanoxy.noteelus.data.capture.CaptureWindowInfo
+import com.melanoxy.noteelus.data.capture.DesktopGlobalHotkeyRegistry
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import java.awt.Cursor
-import java.awt.Desktop
 import java.awt.GraphicsEnvironment
 import java.awt.KeyEventDispatcher
 import java.awt.KeyboardFocusManager
 import java.awt.event.KeyEvent as AwtKeyEvent
-import javax.swing.SwingUtilities
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.max
@@ -105,6 +104,7 @@ internal fun DesktopRegionSelectorOverlay(
     initialVideoFormat: CaptureVideoFormat,
     initialAudioSource: CaptureAudioSource,
     appearance: UserPreferencesEntity,
+    onConfigureWindow: () -> Unit = {},
     onSelected: (RegionSelectionResult) -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -169,24 +169,19 @@ internal fun DesktopRegionSelectorOverlay(
             }
             val manager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
             manager.addKeyEventDispatcher(dispatcher)
-            onDispose { manager.removeKeyEventDispatcher(dispatcher) }
+            val stopGlobalEsc = DesktopGlobalHotkeyRegistry.registerEscapeKeyListener {
+                currentOnCancel()
+            }
+            onDispose {
+                stopGlobalEsc()
+                manager.removeKeyEventDispatcher(dispatcher)
+            }
         }
 
         LaunchedEffect(window) {
-            fun claimFocus() {
-                if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_REQUEST_FOREGROUND)) {
-                    runCatching { Desktop.getDesktop().requestForeground(false) }
-                }
-                runCatching {
-                    window.toFront()
-                    window.requestFocus()
-                    window.requestFocusInWindow()
-                }
-                runCatching { focusRequester.requestFocus() }
-            }
-            claimFocus()
-            delay(60L)
-            SwingUtilities.invokeLater { claimFocus() }
+            onConfigureWindow()
+            delay(50L)
+            onConfigureWindow()
         }
 
         val density = LocalDensity.current.density

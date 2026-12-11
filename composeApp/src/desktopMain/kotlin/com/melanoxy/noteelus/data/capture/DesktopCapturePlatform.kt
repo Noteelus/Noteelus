@@ -69,6 +69,12 @@ interface DesktopCapturePlatform {
     fun copyPngToClipboard(pngBytes: ByteArray): Boolean = false
     fun getFrontmostAppInfo(): FrontmostAppInfo?
 
+    fun isAppFrontmost(): Boolean = true
+    fun rememberPreviousFrontApp() {}
+    fun beginBackgroundCapture() {}
+    fun endBackgroundCapture() {}
+    fun configureOverlayWindow(windowTitle: String, isScreenOverlay: Boolean) {}
+
     fun listWindows(): List<CaptureWindowInfo>
     fun captureRectToPng(x: Double, y: Double, w: Double, h: Double, windowId: Long, outPngPath: String): Result<Unit>
     fun captureRectBgra(x: Double, y: Double, w: Double, h: Double): BgraFrame?

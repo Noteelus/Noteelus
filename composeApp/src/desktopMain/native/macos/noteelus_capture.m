@@ -14,6 +14,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -271,6 +272,107 @@ int32_t ncap_frontmost_app_info(char *outName, int32_t nameLen, char *outBundleI
         strlcpy(outBundleId, u, (size_t)bundleLen);
     }
     return 1;
+}
+
+// ---- BACKGROUND CAPTURE & OVERLAY WINDOW CONFIGURATION ----
+
+static NSMutableArray<NSWindow *> *gHiddenMainWindows = nil;
+static pid_t gPrevFrontAppPid = 0;
+
+static BOOL ncap_is_capture_window_title(NSString *title) {
+    if (title.length == 0) return NO;
+    static NSSet<NSString *> *captureTitles = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        captureTitles = [NSSet setWithObjects:
+            @"Noteelus Tray",
+            @"Noteelus Sélection",
+            @"Aperçu capture",
+            @"Noteelus Toast",
+            @"Enregistrement Noteelus",
+            @"Capture texte Noteelus",
+            @"Noteelus Presse-papiers",
+            @"Éditer la vidéo",
+            @"Annoter la capture",
+            @"Aperçu presse-papiers",
+            @"Noteelus Webclip",
+            @"Noteelus Scroll Capture",
+            nil
+        ];
+    });
+    return [captureTitles containsObject:title];
+}
+
+int32_t ncap_is_app_frontmost(void) {
+    NSRunningApplication *front = [NSWorkspace sharedWorkspace].frontmostApplication;
+    if (!front) return 1;
+    return (front.processIdentifier == getpid()) ? 1 : 0;
+}
+
+void ncap_remember_prev_front_app(void) {
+    NSRunningApplication *front = [NSWorkspace sharedWorkspace].frontmostApplication;
+    if (front && front.processIdentifier != getpid()) {
+        gPrevFrontAppPid = front.processIdentifier;
+    }
+}
+
+void ncap_begin_background_capture(void) {
+    ncap_run_on_main_sync(^{
+        if (!gHiddenMainWindows) {
+            gHiddenMainWindows = [NSMutableArray array];
+        }
+        for (NSWindow *win in [NSApp windows]) {
+            if (!win.isVisible || win.isMiniaturized) continue;
+            NSString *cls = NSStringFromClass([win class]);
+            if (![cls containsString:@"AWTWindow"]) continue;
+            if (ncap_is_capture_window_title(win.title)) continue;
+            if (![gHiddenMainWindows containsObject:win]) {
+                [gHiddenMainWindows addObject:win];
+            }
+            [win orderOut:nil];
+        }
+        if (gPrevFrontAppPid > 0 && gPrevFrontAppPid != getpid()) {
+            NSRunningApplication *curFront = [NSWorkspace sharedWorkspace].frontmostApplication;
+            if (curFront && curFront.processIdentifier == getpid()) {
+                NSRunningApplication *prevApp = [NSRunningApplication runningApplicationWithProcessIdentifier:gPrevFrontAppPid];
+                [prevApp activateWithOptions:0];
+            }
+        }
+    });
+}
+
+void ncap_end_background_capture(void) {
+    ncap_run_on_main_sync(^{
+        if (!gHiddenMainWindows) return;
+        NSArray<NSWindow *> *toRestore = [gHiddenMainWindows copy];
+        [gHiddenMainWindows removeAllObjects];
+        for (NSWindow *win in toRestore) {
+            if (!win.isVisible && !win.isMiniaturized) {
+                [win orderBack:nil];
+            }
+        }
+    });
+}
+
+void ncap_configure_overlay_window(const char *windowTitleUtf8, int32_t levelKind) {
+    if (!windowTitleUtf8) return;
+    NSString *target = [NSString stringWithUTF8String:windowTitleUtf8];
+    if (target.length == 0) return;
+    ncap_run_on_main_sync(^{
+        NSInteger targetLevel = (levelKind == 1) ? NSScreenSaverWindowLevel : NSStatusWindowLevel;
+        NSWindowCollectionBehavior behavior =
+            NSWindowCollectionBehaviorCanJoinAllSpaces |
+            NSWindowCollectionBehaviorFullScreenAuxiliary |
+            NSWindowCollectionBehaviorTransient;
+        for (NSWindow *win in [NSApp windows]) {
+            if ([win.title isEqualToString:target]) {
+                win.collectionBehavior = behavior;
+                win.hidesOnDeactivate = NO;
+                win.level = targetLevel;
+                [win orderFrontRegardless];
+            }
+        }
+    });
 }
 
 // ---- WINDOW LIST & SCREENSHOTS ----

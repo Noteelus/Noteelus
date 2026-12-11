@@ -164,6 +164,11 @@ internal fun DesktopScrollCaptureOverlay(
         focusable = false,
         state = barState,
     ) {
+        LaunchedEffect(window) {
+            platform.configureOverlayWindow("Noteelus Scroll Capture", isScreenOverlay = false)
+            delay(50L)
+            platform.configureOverlayWindow("Noteelus Scroll Capture", isScreenOverlay = false)
+        }
         NoteeTheme(
             themeMode = appearance.themeMode,
             darkBackground = appearance.darkBackground,
