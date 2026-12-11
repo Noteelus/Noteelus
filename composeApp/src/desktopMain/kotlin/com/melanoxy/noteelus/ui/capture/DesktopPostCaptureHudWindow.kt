@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -59,8 +60,10 @@ import com.melanoxy.noteelus.data.capture.CaptureWriteResult
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeDropdownMenu
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.VideoFrame
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
@@ -437,19 +440,23 @@ internal fun DesktopPostCaptureHudWindow(
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                             HudTextActionButton("Éditer") { onEdit(artifact) }
-                            HudTextActionButton("Fichier…") {
-                                scope.launch {
-                                    if (onSaveToFile(artifact, window)) {
-                                        onDismiss()
-                                    }
-                                }
-                            }
                             if (destKind != CaptureDestinationKind.CLIPBOARD) {
                                 HudTextActionButton("Copier") {
                                     onCopy(artifact)
                                     copiedToClipboard = true
                                 }
                             }
+                            HudIconActionButton(
+                                icon = ActionbarIconPack.FileDownload,
+                                tooltip = "Enregistrer le fichier",
+                                onClick = {
+                                    scope.launch {
+                                        if (onSaveToFile(artifact, window)) {
+                                            onDismiss()
+                                        }
+                                    }
+                                },
+                            )
                         }
 
                         HudPrimaryActionButton(
@@ -515,6 +522,35 @@ private fun HudTextActionButton(label: String, onClick: () -> Unit) {
                 color = if (hovered) Notee.colors.text else Notee.colors.textMuted,
             ),
         )
+    }
+}
+
+@Composable
+private fun HudIconActionButton(
+    icon: ImageVector,
+    tooltip: String,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    NoteeTooltip(labelResourceId = null, label = tooltip) {
+        Box(
+            modifier = Modifier
+                .size(26.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(if (hovered) Notee.colors.menuLit else Color.Transparent)
+                .hoverable(interaction)
+                .clickable(onClick = onClick)
+                .pointerHoverIcon(PointerIcon.Hand),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (hovered) Notee.colors.text else Notee.colors.textMuted,
+                modifier = Modifier.size(16.dp),
+            )
+        }
     }
 }
 
