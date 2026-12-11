@@ -60,7 +60,7 @@ class DesktopTrayController(
         val fileName = resourcePath.substringAfterLast('/')
         val dir = File(System.getProperty("java.io.tmpdir"), "noteelus-tray-icons").apply { mkdirs() }
         val target = File(dir, fileName)
-        if (!target.exists() || target.length() != bytes.size.toLong()) {
+        if (!target.exists() || !target.readBytes().contentEquals(bytes)) {
             target.writeBytes(bytes)
         }
         target

@@ -81,7 +81,10 @@ static NSImage *ncap_load_tray_image(const char *pathUtf8, BOOL asTemplate) {
     if (path.length == 0) return nil;
     NSImage *img = [[NSImage alloc] initWithContentsOfFile:path];
     if (!img) return nil;
-    [img setSize:NSMakeSize(18, 18)];
+    NSImageRep *rep = img.representations.firstObject;
+    CGFloat w = (rep && rep.pixelsWide > 0) ? rep.pixelsWide / 2.0 : 16.0;
+    CGFloat h = (rep && rep.pixelsHigh > 0) ? rep.pixelsHigh / 2.0 : 16.0;
+    [img setSize:NSMakeSize(w, h)];
     [img setTemplate:asTemplate];
     return img;
 }
@@ -127,7 +130,7 @@ int32_t ncap_tray_create(
             ok = 0;
             return;
         }
-        NSStatusItem *item = [[NSStatusBar systemStatusBar] statusItemWithLength:NSSquareStatusItemLength];
+        NSStatusItem *item = [[NSStatusBar systemStatusBar] statusItemWithLength:NSVariableStatusItemLength];
         NcapTrayTarget *target = [NcapTrayTarget new];
         target.callback = cb;
 
