@@ -4,15 +4,15 @@ The public User Guide at `/guide/` is compiled directly from plain Markdown file
 
 ## Quick Update Workflow
 
-1. **Edit an existing page**: Open the matching `.md` file in `site/guide-src/pages/`.
+1. **Edit an existing page**: Open the matching `.md` file in `site/guide-src/pages/` (English) and update its translations under `site/guide-src/i18n/<lang>/pages/`.
 2. **Add a new page**:
-   - Create `site/guide-src/pages/<slug>.md`
-   - Register it inside `site/guide-src/nav.json` under the appropriate section (`slug`, `title`, `description`, `file`)
+   - Create `site/guide-src/pages/<slug>.md` (and translations in `site/guide-src/i18n/<lang>/pages/`)
+   - Register it inside `site/guide-src/nav.json` and each `site/guide-src/i18n/<lang>/nav.json` under the appropriate section (`slug`, `title`, `description`, `file`)
 3. **Rebuild HTML + Search Index + Sitemap**:
    ```bash
    python3 site/scripts/build_guide.py
    ```
-   *(This also runs automatically when you run `./tools/site/sync_public_repo.sh` and inside the GitHub Pages workflow `.github/workflows/pages.yml`.)*
+   *(Compiles all 7 languages: `en`, `zh-cn`, `ru`, `es`, `pt-br`, `fr`, `tr`. Also runs automatically when you run `./tools/site/sync_public_repo.sh` and inside the GitHub Pages workflow `.github/workflows/pages.yml`.)*
 
 ## Writing & Description Rules
 

@@ -1,0 +1,44 @@
+# Sincronização entre computador e celular
+
+Escreva na mesa no Mac ou no Windows e abra as mesmas notas, listas de tarefas, orçamentos e mapas offline no seu celular Android sempre que sair.
+
+## 1. Instale o Noteelus no celular Android por código QR
+
+Se o Noteelus já estiver instalado no seu Mac ou PC com Windows, você pode transferir o app Android diretamente pela rede Wi-Fi de casa:
+
+1. Abra **Configurações → Instalar no meu celular** no computador.
+2. Escaneie o código QR com a câmera do Android (os dois dispositivos precisam estar na mesma rede Wi-Fi).
+3. Abra o link, permita a instalação quando solicitado e abra o Noteelus.
+4. Se o computador estiver conectado ao Google Drive, entre na mesma conta do Google no celular para baixar suas notas.
+
+::media{light="/assets/guide/guide-phone-install.jpg" dark="/assets/guide/guide-phone-install-dark.jpg" alt="Janela Instalar no meu celular do Noteelus exibindo um código QR e instruções passo a passo para instalação no Android." caption="Envie o instalador Android direto do computador pelo Wi-Fi local usando um código QR."}
+
+## 2. Sincronize entre dispositivos com o Google Drive
+
+A sincronização com o Google Drive é opcional. Ao ativá-la em **Configurações → Google Drive**:
+
+- **Privada no seu próprio Drive**: O Noteelus cria uma única pasta `Noteelus` no seu Google Drive e só acessa os arquivos que ele próprio cria ali dentro. Ele não vê seus outros arquivos nem suas fotos do Drive.
+- **Sincronização direta**: Os dados trafegam diretamente entre seus dispositivos e o Google Drive, sem nenhum servidor intermediário do Noteelus.
+- **Uma conta Google por Espaço**: Sincronize **Pessoal** com seu Gmail pessoal, **Trabalho** com sua conta profissional e mantenha um Espaço privado estritamente **Apenas local**.
+- **Proteção contra conflitos**: Se você editar a mesma nota offline em dois dispositivos, o Noteelus preserva as duas versões em vez de sobrescrever suas edições sem avisar.
+
+> [!tip] Desconexão por dispositivo
+> Desconectar o Google Drive nas Configurações desconecta apenas aquele dispositivo. Uma opção permite escolher se deseja manter as notas locais naquele aparelho ou removê-las com segurança.
+
+## 3. Economize espaço no celular com armazenamento inteligente de mídia
+
+Em **Configurações → Google Drive → Armazenamento padrão de mídia**, defina como os anexos são guardados em cada aparelho:
+
+- **Local**: Mantém todas as fotos, vídeos e PDFs baixados offline no dispositivo.
+- **Mídias grandes (≥ 3 MB no Drive)**: Mantém fotos pequenas localmente e guarda vídeos e arquivos maiores no Drive, reproduzindo vídeos sob demanda quando você toca em Reproduzir.
+- **Tudo online**: Reduz ao máximo o uso do armazenamento local buscando anexos apenas quando você os abre.
+
+::media{light="/assets/comp-mobile.jpg?v=5" dark="/assets/comp-mobile-dark.jpg?v=5" alt="Noteelus no Android exibindo uma nota de viagem sincronizada." caption="Veja e edite notas sincronizadas no Android (iPhone e iPad em breve)."}
+
+## 4. Backups locais em ZIP e exportações
+
+Mesmo sem Google Drive, você pode fazer backup ou exportar tudo a qualquer momento:
+
+- **Backups locais automáticos em ZIP**: Escolha qualquer pasta no computador ou em um disco externo em **Configurações → Backup automático** para salvar arquivos `.zip` regularmente.
+- **Exportar como PDF ou imagem**: Salve qualquer nota como PDF pronto para impressão (preservando tabelas, gráficos e mapas enquadrados) ou como imagem em alta resolução.
+- **Baixar como Markdown + `media/`**: Exporte uma nota, pasta, contêiner ou Espaço inteiro. Fotos, vídeos ou PDFs referenciados são incluídos automaticamente em uma pasta `media/` dentro de um arquivo `.zip`, mantendo seus arquivos legíveis em qualquer lugar.

@@ -10,6 +10,21 @@
     tr: { full: "Türkçe", short: "TR" }
   };
 
+  var guidePrefixMap = {
+    en: "",
+    "zh-CN": "zh-cn",
+    ru: "ru",
+    es: "es",
+    "pt-BR": "pt-br",
+    fr: "fr",
+    tr: "tr"
+  };
+
+  function guideHomePath(lang) {
+    var pref = guidePrefixMap[lang] || "";
+    return pref ? "/guide/" + pref + "/" : "/guide/";
+  }
+
   var dict = {
     en: {
       "theme.light": "Light",
@@ -874,6 +889,8 @@
   }
 
   function detectLang() {
+    var guideLang = normalizeLang(document.documentElement.getAttribute("data-guide-lang"));
+    if (guideLang && dict[guideLang]) return guideLang;
     var q = normalizeLang(new URLSearchParams(window.location.search).get("lang"));
     if (q && dict[q]) return q;
     try {
@@ -934,6 +951,15 @@
     });
     refreshLangMenu(l);
     refreshThemeLabel(l);
+    if (!document.documentElement.hasAttribute("data-guide-lang")) {
+      var targetGuideHome = guideHomePath(l);
+      document.querySelectorAll("a[href]").forEach(function (a) {
+        var href = a.getAttribute("href");
+        if (href && /^\/guide\/(?:(?:zh-cn|ru|es|pt-br|fr|tr)\/)?$/.test(href)) {
+          a.setAttribute("href", targetGuideHome);
+        }
+      });
+    }
     try {
       document.dispatchEvent(new CustomEvent("noteelus:langchange", { detail: { lang: l } }));
     } catch (_) {}
@@ -969,7 +995,19 @@
 
       opts.forEach(function (opt, idx) {
         opt.addEventListener("click", function () {
-          setLang(opt.getAttribute("data-lang-opt"), true);
+          var chosen = opt.getAttribute("data-lang-opt");
+          if (document.documentElement.hasAttribute("data-guide-lang")) {
+            var norm = normalizeLang(chosen) || "en";
+            try { localStorage.setItem("noteelus_lang", norm); } catch (_) {}
+            var slug = document.documentElement.getAttribute("data-guide-slug") || "";
+            var targetPath = guideHomePath(norm) + (slug ? slug + "/" : "");
+            closeMenu(false);
+            if (window.location.pathname !== targetPath) {
+              window.location.href = targetPath + (window.location.hash || "");
+            }
+            return;
+          }
+          setLang(chosen, true);
           closeMenu(true);
         });
         opt.addEventListener("keydown", function (e) {

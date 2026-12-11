@@ -1,0 +1,30 @@
+# Noteelus'a Hoş Geldiniz
+
+Noteelus; macOS, Windows ve Android için çevrimdışı çalışan bir not defteridir. Seyahat planlamak, tarif ölçülerini uyarlamak, bütçe takip etmek, videoları kırpmak, iş ve kişisel notları ayırmak, özel belgeleri veya parolaları kendi cihazlarınızda kilitli tutmak için kullanabilirsiniz.
+
+Her şey bilgisayarınızda veya telefonunuzda yerel olarak saklanır. Noteelus hesabı açmanız gerekmez ve hiçbir Noteelus sunucusuna veri gönderilmez.
+
+::video{light="/assets/clips/split-live.mp4?v=9" dark="/assets/clips/split-live-dark.mp4?v=9" poster-light="/assets/clips/split-live.jpg?v=9" poster-dark="/assets/clips/split-live-dark.jpg?v=9" alt="Tam Ekran Biçimli Görünümde Lizbon Hafta Sonu seyahat notunu gösteren, gezi planı ve bütçe tablolarında gezinen, ardından yan çubuk, Gezgin ve Bölünmüş Görünüm ile Biçimli Görünüme geçen Noteelus." caption="Notunuzu doğrudan Tam Ekran Biçimli Görünümde okuyup güncelleyin; gerektiğinde yan çubuğa, Gezgine veya Bölünmüş Görünüme geçin."}
+
+## Bir Konu Seçin
+
+:::cards
+- [Seyahat Planlayın ve Anıları Saklayın](/guide/travel-journal/) | Gezi planınızı, bavul listenizi, otel PDF'lerini, fotoğraflarınızı ve çevrimdışı 3D veya 2D haritalarınızı tek notta toplayın.
+- [Bütçeler, Tarifler ve Canlı Listeler](/guide/everyday-calculators/) | Porsiyon sayısını veya bütçe tutarını değiştirin, tablolar ve grafikler anında yeniden hesaplansın.
+- [Alanlar, Tarayıcılar ve Hızlı Arama](/guide/spaces-and-organization/) | Kişisel, İş ve Seyahat notlarını ayrı tutun ve her Alan için bağlantıları hangi tarayıcının açacağını belirleyin.
+- [Fotoğraflar, Videolar ve Yardımlı Düzenleyici](/guide/photos-and-video-editor/) | Fotoğrafları kırpın, videolardaki istenmeyen bölümleri kesin, ses parçası seçin ve tüm dosyaları tek galeride gezin.
+- [Menü Çubuğu Yakalama ve Pano](/guide/quick-capture-and-clipboard/) | Menü çubuğundan ekran görüntüsü, manuel kaydırmalı sayfa, sesli ekran videosu, web klibi, OCR metni ve yerel pano geçmişi yakalayın.
+- [Bilgisayar ve Telefon Eşitleme](/guide/phone-and-sync/) | Android uygulamasını QR kodla telefonunuza gönderin ve cihazlar arasında kendi Google Drive hesabınız üzerinden eşitleyin.
+- [Ekip Çalışması, Paylaşım ve Yerel Wi-Fi](/guide/teamwork-and-sharing/) | Bir gezi planını bağlantıyla paylaşın veya LAN Alanları ile aynı Wi-Fi ağında notları canlı olarak birlikte düzenleyin.
+- [Özel Kilitli Klasörler](/guide/privacy-and-vaults/) | Pasaportları, vergi belgelerini ve kişisel günlükleri parola veya biyometrik doğrulama ile kilitleyin.
+- [Parolalar, 2FA Kodları ve Kartlar](/guide/keychain/) | Android Otomatik Doldurma ve masaüstü Otomatik Yazma desteğiyle giriş bilgilerini, 6 haneli 2FA kodlarını ve ödeme kartlarını saklayın.
+:::
+
+## Kolayca Başlayın
+
+- **Önce düğmeler ve menüler**: Markdown yazmadan da araç çubuğundan ve sağ tık menülerinden metni biçimlendirebilir, onay kutusu listeleri ekleyebilir, tablo yerleştirebilir, fotoğraf ve video düzenleyebilir, seyahat haritaları oluşturabilirsiniz.
+- **Yerleşik Örnek Notlar**: İlk açılışta Noteelus küçük bir örnek not seti oluşturur (bir karşılama notu, bir bütçe, bir elmalı tart tarifi ve bir Japonya gezisi); böylece her şeyi hemen deneyebilirsiniz. İstediğiniz zaman silebilir veya daha sonra **Ayarlar** bölümünden yeniden oluşturabilirsiniz.
+- **Tam sözdizimi başvurusu**: Formülleri, grafikleri veya web veri bloklarını doğrudan yazmak istediğinizde kenar çubuğunun altındaki **İleri Düzey ve Sözdizimi Başvurusu** bölümüne göz atın.
+
+> [!tip] Kılavuzda istediğiniz zaman arama yapın
+> *tarayıcı*, *video*, *tarif*, *telefon* veya *Wi-Fi* gibi bir konuyu aramak için [[⌘K]] (Windows/Linux'ta [[Ctrl+K]]) tuşlarına basın.

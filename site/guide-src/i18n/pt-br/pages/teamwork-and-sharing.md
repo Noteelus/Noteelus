@@ -1,0 +1,36 @@
+# Trabalho em equipe, compartilhamento e Wi-Fi local
+
+Quando você planeja uma viagem com amigos, compartilha atas de reunião com colegas ou organiza um evento em conjunto, o Noteelus oferece duas formas de colaborar sem precisar criar uma conta no Noteelus.
+
+## 1. Compartilhe um link ao vivo (*Compartilhados comigo*)
+
+Com o Google Drive conectado, você pode compartilhar uma nota, pasta ou contêiner por meio de um link:
+
+- **Atualizações ao vivo**: Compartilhe um roteiro, pasta de receitas ou resumo de projeto. Quando você editar o conteúdo, quem estiver conectado ao seu link recebe a versão atualizada ao sincronizar.
+- **Somente leitura por padrão**: Os itens compartilhados aparecem na seção **Compartilhados comigo** do Explorador de quem recebeu, marcados como somente leitura para que ninguém altere seu original sem querer.
+- **Copiar para o seu Espaço**: Quem visualiza uma nota compartilhada pode clicar em **Copiar para o meu Espaço** para manter uma cópia pessoal editável.
+- **Leitura offline**: Notas compartilhadas em cache continuam disponíveis quando o Wi-Fi cai, em vez de sumirem.
+
+## 2. Edite em conjunto pelo Wi-Fi local (*Espaços LAN*)
+
+Quando colegas, amigos ou seus próprios dispositivos estão na mesma rede Wi-Fi, vocês podem editar notas juntos em tempo real sem usar nuvem nem conexão com a internet.
+
+### Como funciona um Espaço LAN
+
+1. Conecte os dispositivos participantes à **mesma rede Wi-Fi**.
+2. O Noteelus detecta automaticamente outros usuários do Noteelus por perto. Clique em **Novo Espaço LAN…** (ou **Espaço LAN com …**) na barra de Espaços.
+3. A outra pessoa aceita o convite na tela clicando em **Entrar**.
+4. Notas, pastas, listas de tarefas e fotos anexadas sincronizam ao vivo entre todos na sala, com um pequeno selo `LAN` indicando quantas pessoas estão conectadas.
+
+### Usos comuns para Espaços LAN
+
+- **Reuniões de equipe e oficinas**: Anotem pautas e encaminhamentos juntos na sala de reunião sem enviar notas internas para uma nuvem externa.
+- **Planejamento de viagem em grupo**: Editem a programação diária, a lista de bagagem e os custos compartilhados pelo Wi-Fi do hotel ou roteamento do celular.
+- **Sincronização direta entre computadores**: Mantenham um espaço compartilhado entre seu Mac e seu PC Windows em casa sem precisar entrar no Google Drive.
+
+> [!note] Isolado do Google Drive
+> Tudo dentro de um Espaço LAN permanece estritamente na sua rede local e nunca é enviado ao Google Drive. Você pode sair de um Espaço LAN quando quiser pelo menu dele.
+
+## 3. Envie documentos prontos para qualquer pessoa
+
+Para enviar uma nota a alguém que não usa o Noteelus, clique em **Exportar como PDF** ou **Exportar como imagem** na barra esquerda para gerar um documento limpo com suas tabelas, gráficos e mapas de viagem incluídos.

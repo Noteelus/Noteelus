@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="fr" data-guide-lang="fr" data-guide-slug="formulas-and-charts" data-guide-search="/guide/fr/search-index.json" data-copied-label="Copié" data-search-empty="Aucune page trouvée pour « {q} »." class="guide-page">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Formules, champs et graphiques · Guide Noteelus</title>
+<meta name="description" content="Référence pour les champs interactifs, calculs en ligne, formules de tableaux, 13 fonctions intégrées, graphiques et options de carte.">
+<link rel="canonical" href="https://noteelus.github.io/guide/fr/formulas-and-charts/">
+<link rel="alternate" hreflang="en" href="https://noteelus.github.io/guide/formulas-and-charts/">
+<link rel="alternate" hreflang="zh-CN" href="https://noteelus.github.io/guide/zh-cn/formulas-and-charts/">
+<link rel="alternate" hreflang="ru" href="https://noteelus.github.io/guide/ru/formulas-and-charts/">
+<link rel="alternate" hreflang="es" href="https://noteelus.github.io/guide/es/formulas-and-charts/">
+<link rel="alternate" hreflang="pt-BR" href="https://noteelus.github.io/guide/pt-br/formulas-and-charts/">
+<link rel="alternate" hreflang="fr" href="https://noteelus.github.io/guide/fr/formulas-and-charts/">
+<link rel="alternate" hreflang="tr" href="https://noteelus.github.io/guide/tr/formulas-and-charts/">
+<link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/guide/formulas-and-charts/">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<meta name="theme-color" content="#FAF9F5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Noteelus">
+<meta property="og:title" content="Formules, champs et graphiques · Guide Noteelus">
+<meta property="og:description" content="Référence pour les champs interactifs, calculs en ligne, formules de tableaux, 13 fonctions intégrées, graphiques et options de carte.">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=6">
+<meta property="og:url" content="https://noteelus.github.io/guide/fr/formulas-and-charts/">
+<script>
+(function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
+</script>
+<link rel="stylesheet" href="/assets/site.css?v=18">
+<link rel="stylesheet" href="/assets/guide.css?v=2">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="guide-brand-wrap">
+      <button type="button" class="guide-menu-btn" data-guide-menu-btn aria-expanded="false" aria-controls="guide-sidebar" aria-label="Ouvrir le menu du guide">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
+      </button>
+      <a class="brand" href="/">
+        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <span>Noteelus</span>
+      </a>
+      <a class="guide-pill" href="/guide/fr/">Guide</a>
+    </div>
+    <div class="tools">
+      <button type="button" class="guide-search-trigger" data-guide-search-open aria-label="Rechercher dans le guide">
+        <span class="guide-search-trigger-left">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+          <span class="guide-search-trigger-text">Rechercher…</span>
+        </span>
+        <span class="guide-search-kbd">⌘K</span>
+      </button>
+      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="Sombre" title="Basculer Clair / Sombre">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
+      </button>
+      <div class="lang-menu" data-lang-menu><button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Langue" title="Langue"><svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg><span class="lang-name-full" data-lang-full>Français</span><span class="lang-name-short" data-lang-short>FR</span><svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg></button><div class="lang-popover" data-lang-popover role="listbox" aria-label="Langue" hidden><button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="false"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="false"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="false"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="false"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="false"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="true"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="false"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button></div></div>
+      <span class="tools-sep" aria-hidden="true"></span>
+      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+    </div>
+  </div>
+</header>
+
+<div class="guide-drawer-backdrop" data-guide-backdrop data-open="false"></div>
+
+<div class="guide-shell">
+  <aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar data-open="false" aria-label="Navigation du guide">
+    <div class="guide-sidebar-mobile-head">
+      <span>Guide Noteelus</span>
+      <button type="button" class="guide-sidebar-close" data-guide-sidebar-close aria-label="Fermer le menu du guide">×</button>
+    </div>
+    <nav>
+      <div class="guide-nav-group"><div class="guide-nav-heading">Bien démarrer</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/fr/"><span>Bienvenue dans Noteelus</span></a></li><li><a class="guide-nav-link" href="/guide/fr/getting-started/"><span>Installation et confort</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Usages du quotidien</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/fr/travel-journal/"><span>Préparer et revivre ses voyages</span></a></li><li><a class="guide-nav-link" href="/guide/fr/everyday-calculators/"><span>Budgets, recettes et listes</span></a></li><li><a class="guide-nav-link" href="/guide/fr/spaces-and-organization/"><span>Espaces, navigateurs et recherche</span></a></li><li><a class="guide-nav-link" href="/guide/fr/photos-and-video-editor/"><span>Photos, vidéos et éditeur</span></a></li><li><a class="guide-nav-link" href="/guide/fr/quick-capture-and-clipboard/"><span>Captures et presse-papiers</span></a></li><li><a class="guide-nav-link" href="/guide/fr/phone-and-sync/"><span>Synchronisation ordinateur et mobile</span></a></li><li><a class="guide-nav-link" href="/guide/fr/teamwork-and-sharing/"><span>Travail d&#x27;équipe et Wi-Fi local</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Confidentialité et mots de passe</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/fr/privacy-and-vaults/"><span>Dossiers privés verrouillés</span></a></li><li><a class="guide-nav-link" href="/guide/fr/keychain/"><span>Mots de passe, codes 2FA et cartes</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Référence avancée et syntaxe</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/fr/writing-and-formatting/"><span>Écriture, mise en forme et liens</span></a></li><li><a class="guide-nav-link is-active" aria-current="page" href="/guide/fr/formulas-and-charts/"><span>Formules, champs et graphiques</span></a></li><li><a class="guide-nav-link" href="/guide/fr/live-api-blocks/"><span>Données web en direct (blocs API)</span></a></li><li><a class="guide-nav-link" href="/guide/fr/shortcuts-and-cheatsheet/"><span>Raccourcis et aide-mémoire</span></a></li></ul></div>
+    </nav>
+  </aside>
+
+  <main class="guide-article">
+    <div class="guide-breadcrumb">Référence avancée et syntaxe</div>
+    <h1>Formules, champs et graphiques</h1>
+    <p class="guide-lead">Référence pour les champs interactifs, calculs en ligne, formules de tableaux, 13 fonctions intégrées, graphiques et options de carte.</p>
+    <p>Référence complète de la syntaxe des champs interactifs, calculs, tableaux, graphiques et cartes de voyage Noteelus.</p>
+<h2 id="champs-interactifs-var">Champs interactifs (<code>::var</code>)<a class="guide-anchor" href="#champs-interactifs-var" aria-label="Lien vers Champs interactifs (`::var`)">#</a></h2>
+<p>Chaque ligne <code>::var</code> crée un champ modifiable sur la page rendue. Modifier sa valeur à droite met automatiquement à jour le texte brut à gauche.</p>
+<div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>Copier</button></div><pre><code>::var[Nom de l&#x27;hôte]{hote=&quot;Camille&quot;}
+::var[Budget mensuel (€)]{budget=2450}
+::var-edit-int[Convives]{invites=6}
+::var[Pâte maison ?]{maison=true}
+::var[Quartier]{quartier=Alfama options=Alfama,Baixa,&quot;Bairro Alto&quot;,Belém}
+::var-ro[Adresse]{adresse=&quot;12 rue des Érables&quot;}
+::var[Part par personne (€)]{part=${budget / invites}}
+::var-hide{restant=${budget - sum(depenses.depense)}}</code></pre></div>
+<ul><li><code>::var-edit-int</code> n&#x27;accepte que des nombres entiers.</li><li><code>options=...</code> affiche une liste déroulante de choix.</li><li><code>::var-ro</code> affiche un champ en lecture seule.</li><li><code>::var-hide</code> calcule une valeur sans afficher de carte, afin que vous puissiez citer <code>$restant</code> directement dans le texte.</li></ul>
+<h2 id="calculs-en-ligne-tableaux-nommés-et-valeurs-entre-notes">Calculs en ligne, tableaux nommés et valeurs entre notes<a class="guide-anchor" href="#calculs-en-ligne-tableaux-nommés-et-valeurs-entre-notes" aria-label="Lien vers Calculs en ligne, tableaux nommés et valeurs entre notes">#</a></h2>
+<ul><li>Affichez une variable dans le texte avec <code>$nom</code>, ou calculez une expression dans <code>${...}</code> (par exemple <code>${budget - sum(depenses.depense)}</code>).</li><li>Placez <code>Table: Depenses</code> juste au-dessus d&#x27;un tableau Markdown pour lui donner un nom. Commencez une cellule par <code>=</code> pour écrire une formule (en citant d&#x27;autres colonnes sur la même ligne comme <code>=prevu - depense</code> ou toute une colonne comme <code>=sum(depenses.depense)</code>), et ajoutez <code>{bg=green}</code>, <code>{bg=red}</code> ou <code>{bg=blue}</code> en fin de cellule pour la colorer.</li><li>Lisez des valeurs depuis une note liée (<code>::note[Budget]{budget=UUID}</code>) avec <code>$budget.restant</code>.</li></ul>
+<h2 id="les-13-fonctions-intégrées">Les 13 fonctions intégrées<a class="guide-anchor" href="#les-13-fonctions-intégrées" aria-label="Lien vers Les 13 fonctions intégrées">#</a></h2>
+<div class="table-scroll"><table><thead><tr><th style="text-align:left">Fonction</th><th style="text-align:left">Exemple</th><th style="text-align:left">Ce qu&#x27;elle calcule</th></tr></thead><tbody><tr><td style="text-align:left"><code>sum(list)</code></td><td style="text-align:left"><code>=sum(depenses.depense)</code></td><td style="text-align:left">Somme des nombres d&#x27;une colonne ou liste (<code>SUM</code>)</td></tr><tr><td style="text-align:left"><code>avg(list)</code></td><td style="text-align:left"><code>=avg(depenses.depense)</code></td><td style="text-align:left">Moyenne des nombres (<code>AVG</code>)</td></tr><tr><td style="text-align:left"><code>min(list)</code></td><td style="text-align:left"><code>=min(depenses.depense)</code></td><td style="text-align:left">Plus petit nombre</td></tr><tr><td style="text-align:left"><code>max(list)</code></td><td style="text-align:left"><code>=max(depenses.depense)</code></td><td style="text-align:left">Plus grand nombre</td></tr><tr><td style="text-align:left"><code>count(list)</code></td><td style="text-align:left"><code>=count(depenses.poste)</code></td><td style="text-align:left">Nombre de valeurs non vides</td></tr><tr><td style="text-align:left"><code>round(x, n)</code></td><td style="text-align:left"><code>=round(budget / 7, 2)</code></td><td style="text-align:left">Arrondit <code>x</code> à <code>n</code> décimales (<code>ROUND</code>)</td></tr><tr><td style="text-align:left"><code>abs(x)</code></td><td style="text-align:left"><code>=abs(-45)</code></td><td style="text-align:left">Valeur absolue (<code>45</code>)</td></tr><tr><td style="text-align:left"><code>floor(x)</code></td><td style="text-align:left"><code>=floor(7.8)</code></td><td style="text-align:left">Arrondi à l&#x27;entier inférieur (<code>7</code>)</td></tr><tr><td style="text-align:left"><code>ceil(x)</code></td><td style="text-align:left"><code>=ceil(7.2)</code></td><td style="text-align:left">Arrondi à l&#x27;entier supérieur (<code>8</code>)</td></tr><tr><td style="text-align:left"><code>if(cond, a, b)</code></td><td style="text-align:left"><code>=if(invites &gt; 4, &quot;Grande table&quot;, &quot;Petite&quot;)</code></td><td style="text-align:left">Renvoie <code>a</code> si vrai, sinon <code>b</code> (<code>IF</code>)</td></tr><tr><td style="text-align:left"><code>len(value)</code></td><td style="text-align:left"><code>=len(hote)</code></td><td style="text-align:left">Nombre de caractères d&#x27;un texte ou d&#x27;éléments d&#x27;une liste</td></tr><tr><td style="text-align:left"><code>upper(text)</code></td><td style="text-align:left"><code>=upper(hote)</code></td><td style="text-align:left">Texte en MAJUSCULES</td></tr><tr><td style="text-align:left"><code>lower(text)</code></td><td style="text-align:left"><code>=lower(hote)</code></td><td style="text-align:left">Texte en minuscules</td></tr></tbody></table></div>
+<h2 id="graphiques-en-direct-graph-line-graph-bar-graph-pie">Graphiques en direct (<code>graph-line</code>, <code>graph-bar</code>, <code>graph-pie</code>)<a class="guide-anchor" href="#graphiques-en-direct-graph-line-graph-bar-graph-pie" aria-label="Lien vers Graphiques en direct (`graph-line`, `graph-bar`, `graph-pie`)">#</a></h2>
+<p>Alimentez vos graphiques depuis les colonnes d&#x27;un tableau ou des listes simples, et précisez <code>{height=120..600 colors=...}</code> avec <code>orange</code>, <code>blue</code>, <code>gold</code>, <code>green</code>, <code>violet</code>, <code>pink</code>, <code>teal</code> ou <code>red</code> (ou modifiez ces réglages visuellement en cliquant sur le graphique) :</p>
+<div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>Copier</button></div><pre><code>```graph-bar Prévu vs Dépensé (€) {height=220 colors=blue,orange}
+x: depenses.poste
+y: depenses.prevu
+y: depenses.depense
+```
+
+```graph-pie Répartition du budget {colors=violet,green,blue,orange,teal}
+x: [&quot;Loyer&quot;, &quot;Courses&quot;, &quot;Sorties&quot;]
+y: [1150, 378, 165]
+```</code></pre></div>
+<h2 id="map-settings-reference">Options des cartes<a class="guide-anchor" href="#map-settings-reference" aria-label="Lien vers Options des cartes">#</a></h2>
+<p>Ajustez n&#x27;importe quel bloc <code>map-3d</code> ou <code>map-2d</code> depuis sa barre d&#x27;outils au survol, ou modifiez directement son texte :</p>
+<div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>Copier</button></div><pre><code>```map-3d Voyage en Asie {height=380 style=dots color=orange unit=km}
+- Paris
+  date: 2026-04-02
+  mode: flight
+  Départ en soirée depuis CDG.
+
+- Hakone
+  date: 2026-04-05
+  mode: land
+  coords: 35.2324, 139.1069
+  Ryokan avec vue sur le mont Fuji.
+```</code></pre></div>
+<ul><li><strong>Options d&#x27;en-tête</strong> : <code>height=280..680</code>, <code>style=dots|wireframe</code>, <code>color=orange|blue|gold|green|violet|pink|teal|red</code>, <code>unit=km|mi</code>, <code>timeline=full|minimal|off</code>, <code>route=on|off</code>, <code>visited=on|off</code>, <code>graticule=on|off</code>, <code>shadow=on|off</code>, et vue caméra enregistrée <code>view=lat,lon,zoom</code>.</li><li><strong>Champs d&#x27;étape</strong> : <code>date:</code> (<code>AAAA-MM-JJ</code>), <code>mode:</code> (<code>auto</code>, <code>flight</code>, <code>land</code>, <code>boat</code>, <code>walk</code>), <code>coords:</code> (<code>lat, lon</code>), <code>pays:</code> / <code>country:</code> (code sur 2 lettres), texte descriptif et <code>![Légende](photo.jpg)</code>.</li></ul>
+    <nav class="guide-pager" aria-label="Pages du guide">
+      <a class="pager-card" href="/guide/fr/writing-and-formatting/"><span class="pager-dir">← Précédent</span><span class="pager-title">Écriture, mise en forme et liens</span></a>
+      <a class="pager-card is-next" href="/guide/fr/live-api-blocks/"><span class="pager-dir">Suivant →</span><span class="pager-title">Données web en direct (blocs API)</span></a>
+    </nav>
+  </main>
+
+  <aside class="guide-toc" aria-label="Sur cette page"><div class="guide-toc-title">Sur cette page</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#champs-interactifs-var">Champs interactifs (::var)</a></li><li><a class="guide-toc-link" href="#calculs-en-ligne-tableaux-nommés-et-valeurs-entre-notes">Calculs en ligne, tableaux nommés et valeurs entre notes</a></li><li><a class="guide-toc-link" href="#les-13-fonctions-intégrées">Les 13 fonctions intégrées</a></li><li><a class="guide-toc-link" href="#graphiques-en-direct-graph-line-graph-bar-graph-pie">Graphiques en direct (graph-line, graph-bar, graph-pie)</a></li><li><a class="guide-toc-link" href="#map-settings-reference">Options des cartes</a></li></ul></aside>
+</div>
+
+<dialog class="guide-search-dialog" data-guide-search-dialog aria-label="Rechercher dans le guide Noteelus">
+  <div class="guide-search-box">
+    <div class="guide-search-input-row">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+      <input type="search" class="guide-search-input" data-guide-search-input placeholder="Rechercher fonctions, formules, cartes, raccourcis…" autocomplete="off" spellcheck="false">
+      <button type="button" class="guide-search-close" data-guide-search-close>ESC</button>
+    </div>
+    <div class="guide-search-results" data-guide-search-results role="listbox"></div>
+  </div>
+</dialog>
+
+<footer class="site-footer">
+  <nav class="foot-links">
+    <a href="/" data-i18n="foot.home">Home</a>
+    <a href="/guide/fr/" data-i18n="nav.guide">Guide</a>
+    <a href="/download/" data-i18n="nav.download">Download</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
+    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
+    <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
+  </nav>
+  <div>© 2026 Noteelus</div>
+</footer>
+
+<script src="/assets/i18n.js?v=15"></script>
+<script src="/assets/site.js?v=12"></script>
+<script src="/assets/guide.js?v=2"></script>
+</body>
+</html>

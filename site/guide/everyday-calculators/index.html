@@ -1,11 +1,19 @@
 <!doctype html>
-<html lang="en" class="guide-page">
+<html lang="en" data-guide-lang="en" data-guide-slug="everyday-calculators" data-guide-search="/guide/search-index.json" data-copied-label="Copied" data-search-empty="No matching pages for &quot;{q}&quot;." class="guide-page">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Budgets, Recipes &amp; Live Lists · Noteelus Guide</title>
 <meta name="description" content="Scale recipe ingredients by servings, track monthly or trip budgets with live totals and charts, and tick off checklists.">
 <link rel="canonical" href="https://noteelus.github.io/guide/everyday-calculators/">
+<link rel="alternate" hreflang="en" href="https://noteelus.github.io/guide/everyday-calculators/">
+<link rel="alternate" hreflang="zh-CN" href="https://noteelus.github.io/guide/zh-cn/everyday-calculators/">
+<link rel="alternate" hreflang="ru" href="https://noteelus.github.io/guide/ru/everyday-calculators/">
+<link rel="alternate" hreflang="es" href="https://noteelus.github.io/guide/es/everyday-calculators/">
+<link rel="alternate" hreflang="pt-BR" href="https://noteelus.github.io/guide/pt-br/everyday-calculators/">
+<link rel="alternate" hreflang="fr" href="https://noteelus.github.io/guide/fr/everyday-calculators/">
+<link rel="alternate" hreflang="tr" href="https://noteelus.github.io/guide/tr/everyday-calculators/">
+<link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/guide/everyday-calculators/">
 <link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
 <link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
 <meta name="theme-color" content="#FAF9F5">
@@ -17,6 +25,9 @@
 <meta property="og:url" content="https://noteelus.github.io/guide/everyday-calculators/">
 <script>
 (function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
+</script>
+<script>
+(function(){try{var p=new URLSearchParams(location.search).get('lang');var s=p||localStorage.getItem('noteelus_lang');var m=function(t){if(!t)return'';var n=String(t).trim().replace(/_/g,'-').toLowerCase();if(n==='zh'||n==='zh-cn'||n.indexOf('zh-hans')===0)return'zh-cn';if(n==='pt'||n==='pt-br'||n.indexOf('pt-br-')===0)return'pt-br';if(n==='ru'||n.indexOf('ru-')===0)return'ru';if(n==='es'||n.indexOf('es-')===0)return'es';if(n==='fr'||n.indexOf('fr-')===0)return'fr';if(n==='tr'||n.indexOf('tr-')===0)return'tr';if(n==='en'||n.indexOf('en-')===0)return'en';return'';};var c=m(s);if(!c){var ls=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||navigator.userLanguage||'en'];for(var i=0;i<ls.length;i++){c=m(ls[i]);if(c)break;}}if(c&&c!=='en'){var sl=document.documentElement.getAttribute('data-guide-slug')||'';location.replace('/guide/'+c+'/'+(sl?sl+'/':'')+location.hash);}}catch(_){}})();
 </script>
 <link rel="stylesheet" href="/assets/site.css?v=18">
 <link rel="stylesheet" href="/assets/guide.css?v=2">
@@ -46,6 +57,7 @@
       <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="Dark" title="Toggle Light / Dark">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
       </button>
+      <div class="lang-menu" data-lang-menu><button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Language" title="Language"><svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg><span class="lang-name-full" data-lang-full>English</span><span class="lang-name-short" data-lang-short>EN</span><svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg></button><div class="lang-popover" data-lang-popover role="listbox" aria-label="Language" hidden><button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="true"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="false"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="false"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="false"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="false"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="false"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="false"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button></div></div>
       <span class="tools-sep" aria-hidden="true"></span>
       <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
     </div>
@@ -128,8 +140,8 @@ Remaining: **${budget - sum(expenses.spent)} USD**</code></pre></div><div class=
   <div>© 2026 Noteelus</div>
 </footer>
 
-<script src="/assets/i18n.js?v=14"></script>
+<script src="/assets/i18n.js?v=15"></script>
 <script src="/assets/site.js?v=12"></script>
-<script src="/assets/guide.js?v=1"></script>
+<script src="/assets/guide.js?v=2"></script>
 </body>
 </html>

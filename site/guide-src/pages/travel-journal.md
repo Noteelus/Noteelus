@@ -23,13 +23,16 @@ Add an interactive **3D globe** or a **2D route map** directly inside any trip n
 ### Building an Itinerary Map
 
 1. Click the globe icon in the toolbar (or right-click an empty line) to insert a map.
-2. Hover over the map and click **+ Step** to add stops. Typing a city name such as `Paris`, `Tokyo`, or `Kyoto` places the pin offline automatically.
-3. Click any stop to set a date, choose a transport mode (**Flight**, **Train / Car**, **Boat**, or **Walk**), add a short note, or attach photos.
-4. **Automatic photo location and date**: When you add travel photos to a stop, Noteelus reads their GPS coordinates and capture time locally on your device.
+2. Hover over the map and click **+ Step** to add a stop in any of three ways:
+   - **Search for a city or country**: Type a city or country name to pick from over **7,400 places** completely offline. Need a smaller town, village, or neighborhood? Click **Search online (OSM)** in the same search menu to look it up on demand.
+   - **Detect a city from a photo**: Click **From photo EXIF** and choose a trip photo. Noteelus reads its GPS coordinates and capture date locally on your device, detects the nearest city automatically, drops the pin, and attaches the photo to the new stop.
+   - **Place a pin directly**: Click **Place on map**, then click anywhere on the globe or 2D map.
+3. Click any stop to set a date, pick a transport mode (**Flight**, **Land**, **Boat**, or **Walk**), add a short note, or attach more photos. When you attach a photo to a stop that has no date yet, Noteelus fills in the capture date from the photo's metadata automatically.
+4. **Photo timeline mode**: As soon as any stop has photos or notes, Noteelus switches to the **Full** timeline layout below the map, pairing each stop with its photos side by side. You can switch the timeline between **Full**, **Minimal**, and **Off** anytime in the map settings.
 
 ::media{light="/assets/comp-map-3d.jpg?v=5" dark="/assets/comp-map-3d-dark.jpg?v=5" alt="3D globe showing stops in Paris, Tokyo, Hakone, Kyoto, and Seoul." caption="3D Globe view computes total distance, trip duration, and highlights visited countries."}
 
-::media{light="/assets/comp-map-2d.jpg?v=5" dark="/assets/comp-map-2d-dark.jpg?v=5" alt="2D travel route map across Europe." caption="2D Blueprint view frames regional train or road routes clearly."}
+::media{light="/assets/guide/guide-map-2d-photos.jpg" dark="/assets/guide/guide-map-2d-photos-dark.jpg" alt="2D travel route map across Paris, Zurich, and Lisbon with the full alternating photo timeline below." caption="2D Blueprint view paired with the Full photo timeline showing each stop's notes, dates, and travel photos."}
 
 > [!tip] Save your exact angle for PDF export
 > Pan, spin, or zoom the map until it looks right. Noteelus saves that camera view inside the note so reopening or clicking **Export as PDF** keeps the exact same framing with no interface buttons over the map.

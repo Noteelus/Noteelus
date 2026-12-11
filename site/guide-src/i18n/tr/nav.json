@@ -1,0 +1,114 @@
+{
+  "sections": [
+    {
+      "section": "Buradan Başlayın",
+      "pages": [
+        {
+          "slug": "",
+          "title": "Noteelus'a Hoş Geldiniz",
+          "description": "Bilgisayar ve telefonda seyahatleriniz, bütçeleriniz, tarifleriniz, fotoğraflarınız ve parolalarınız için yerel bir not defteri.",
+          "file": "welcome.md"
+        },
+        {
+          "slug": "getting-started",
+          "title": "Kurulum ve Günlük Kullanım",
+          "description": "Noteelus'u Mac, Windows veya Android'e kurun, görünümü, temayı ve dili seçin, notları üstte sabitleyin.",
+          "file": "getting-started.md"
+        }
+      ]
+    },
+    {
+      "section": "Günlük Kullanım Senaryoları",
+      "pages": [
+        {
+          "slug": "travel-journal",
+          "title": "Seyahat Planlayın ve Anıları Saklayın",
+          "description": "Gezi planınızı, bavul listenizi, otel PDF'lerini, fotoğraflarınızı ve çevrimdışı 3D veya 2D rota haritalarınızı tek bir notta toplayın.",
+          "file": "travel-journal.md"
+        },
+        {
+          "slug": "everyday-calculators",
+          "title": "Bütçeler, Tarifler ve Canlı Listeler",
+          "description": "Tarif ölçülerini kişi sayısına göre uyarlayın, aylık veya gezi bütçelerini canlı toplamlar ve grafiklerle takip edin, kontrol listelerini işaretleyin.",
+          "file": "everyday-calculators.md"
+        },
+        {
+          "slug": "spaces-and-organization",
+          "title": "Alanlar, Tarayıcılar ve Hızlı Arama",
+          "description": "Kişisel, İş ve Seyahat notlarını Alanlar içinde ayırın, her Alan için bağlantıları hangi web tarayıcısının açacağını seçin ve ⌘P ile her notu bulun.",
+          "file": "spaces-and-organization.md"
+        },
+        {
+          "slug": "photos-and-video-editor",
+          "title": "Fotoğraflar, Videolar ve Yardımlı Düzenleyici",
+          "description": "Fotoğrafları kırpın, videoları canlı önizlemeyle kırpın veya aradan bölüm kesin, ses parçası ve kapak karesi seçin, tüm dosyaları tek galeride gezin.",
+          "file": "photos-and-video-editor.md"
+        },
+        {
+          "slug": "quick-capture-and-clipboard",
+          "title": "Menü Çubuğu Yakalama ve Pano",
+          "description": "Masaüstü menü çubuğundan ekran görüntüsü, manuel kaydırmalı sayfa, sesli ekran videosu, web klibi, OCR metni ve yerel pano geçmişi yakalayın.",
+          "file": "quick-capture-and-clipboard.md"
+        },
+        {
+          "slug": "phone-and-sync",
+          "title": "Bilgisayar ve Telefon Eşitleme",
+          "description": "Android uygulamasını QR kodla telefonunuza gönderin, kendi Google Drive hesabınızla eşitleyin ve PDF, PNG veya ZIP yedekleri dışa aktarın.",
+          "file": "phone-and-sync.md"
+        },
+        {
+          "slug": "teamwork-and-sharing",
+          "title": "Ekip Çalışması, Paylaşım ve Yerel Wi-Fi",
+          "description": "Google Drive üzerinden canlı bir not veya klasör paylaşın ya da LAN Alanları ile aynı Wi-Fi ağında gerçek zamanlı olarak birlikte düzenleyin.",
+          "file": "teamwork-and-sharing.md"
+        }
+      ]
+    },
+    {
+      "section": "Gizlilik ve Parolalar",
+      "pages": [
+        {
+          "slug": "privacy-and-vaults",
+          "title": "Özel Kilitli Klasörler",
+          "description": "Pasaportları, kişisel günlükleri veya finans klasörlerini kendi parolanız, biyometrik doğrulama ve tek seferlik kurtarma anahtarıyla kilitleyin.",
+          "file": "privacy-and-vaults.md"
+        },
+        {
+          "slug": "keychain",
+          "title": "Parolalar, 2FA Kodları ve Kartlar",
+          "description": "Web sitesi girişlerini, 6 haneli 2FA doğrulama kodlarını, ödeme kartlarını ve Wi-Fi parolalarını şifreli bir Anahtar Zincirinde saklayın.",
+          "file": "keychain.md"
+        }
+      ]
+    },
+    {
+      "section": "İleri Düzey ve Sözdizimi Başvurusu",
+      "pages": [
+        {
+          "slug": "writing-and-formatting",
+          "title": "Yazma, Biçimlendirme ve Not Bağlantıları",
+          "description": "Metin biçimlendirme, satır içi renkler, vurgular, kontrol listeleri, belirtme kutuları, daraltılabilir bölümler ve bağlı notlar için başvuru.",
+          "file": "writing-and-formatting.md"
+        },
+        {
+          "slug": "formulas-and-charts",
+          "title": "Formüller, Alanlar ve Canlı Grafikler",
+          "description": "Etkileşimli alanlar, satır içi matematik, tablo formülleri, 13 yerleşik işlevin tamamı, grafikler ve harita seçenekleri için başvuru.",
+          "file": "formulas-and-charts.md"
+        },
+        {
+          "slug": "live-api-blocks",
+          "title": "Canlı Web Verisi (API Blokları)",
+          "description": "İsteğe bağlı olarak canlı hava durumu veya herkese açık HTTPS JSON verisi çekin ve özel API anahtarlarını cihazınızda yerel olarak saklayın.",
+          "file": "live-api-blocks.md"
+        },
+        {
+          "slug": "shortcuts-and-cheatsheet",
+          "title": "Kısayollar ve Hızlı Başvuru",
+          "description": "macOS ve Windows/Linux için masaüstü klavye kısayolları ile tek sayfalık sözdizimi özet tablosu.",
+          "file": "shortcuts-and-cheatsheet.md"
+        }
+      ]
+    }
+  ]
+}

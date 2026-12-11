@@ -185,7 +185,7 @@ def build_html(versions) -> str:
   <div>© 2026 Noteelus</div>
 </footer>
 
-<script src="/assets/i18n.js?v=14"></script>
+<script src="/assets/i18n.js?v=15"></script>
 <script src="/assets/site.js?v=13"></script>
 </body>
 </html>

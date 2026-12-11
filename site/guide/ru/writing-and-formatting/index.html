@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ru" data-guide-lang="ru" data-guide-slug="writing-and-formatting" data-guide-search="/guide/ru/search-index.json" data-copied-label="Скопировано" data-search-empty="По запросу «{q}» ничего не найдено." class="guide-page">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Текст, оформление и ссылки на заметки · Руководство Noteelus</title>
+<meta name="description" content="Справочник по форматированию текста, цветам, выделению, чеклистам, выноскам, сворачиваемым разделам и связанным заметкам.">
+<link rel="canonical" href="https://noteelus.github.io/guide/ru/writing-and-formatting/">
+<link rel="alternate" hreflang="en" href="https://noteelus.github.io/guide/writing-and-formatting/">
+<link rel="alternate" hreflang="zh-CN" href="https://noteelus.github.io/guide/zh-cn/writing-and-formatting/">
+<link rel="alternate" hreflang="ru" href="https://noteelus.github.io/guide/ru/writing-and-formatting/">
+<link rel="alternate" hreflang="es" href="https://noteelus.github.io/guide/es/writing-and-formatting/">
+<link rel="alternate" hreflang="pt-BR" href="https://noteelus.github.io/guide/pt-br/writing-and-formatting/">
+<link rel="alternate" hreflang="fr" href="https://noteelus.github.io/guide/fr/writing-and-formatting/">
+<link rel="alternate" hreflang="tr" href="https://noteelus.github.io/guide/tr/writing-and-formatting/">
+<link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/guide/writing-and-formatting/">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<meta name="theme-color" content="#FAF9F5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Noteelus">
+<meta property="og:title" content="Текст, оформление и ссылки на заметки · Руководство Noteelus">
+<meta property="og:description" content="Справочник по форматированию текста, цветам, выделению, чеклистам, выноскам, сворачиваемым разделам и связанным заметкам.">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=6">
+<meta property="og:url" content="https://noteelus.github.io/guide/ru/writing-and-formatting/">
+<script>
+(function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
+</script>
+<link rel="stylesheet" href="/assets/site.css?v=18">
+<link rel="stylesheet" href="/assets/guide.css?v=2">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="guide-brand-wrap">
+      <button type="button" class="guide-menu-btn" data-guide-menu-btn aria-expanded="false" aria-controls="guide-sidebar" aria-label="Открыть меню руководства">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
+      </button>
+      <a class="brand" href="/">
+        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <span>Noteelus</span>
+      </a>
+      <a class="guide-pill" href="/guide/ru/">Справка</a>
+    </div>
+    <div class="tools">
+      <button type="button" class="guide-search-trigger" data-guide-search-open aria-label="Поиск по справке">
+        <span class="guide-search-trigger-left">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+          <span class="guide-search-trigger-text">Поиск по справке…</span>
+        </span>
+        <span class="guide-search-kbd">⌘K</span>
+      </button>
+      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="Тёмная" title="Переключить светлую / тёмную тему">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
+      </button>
+      <div class="lang-menu" data-lang-menu><button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Язык" title="Язык"><svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg><span class="lang-name-full" data-lang-full>Русский</span><span class="lang-name-short" data-lang-short>RU</span><svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg></button><div class="lang-popover" data-lang-popover role="listbox" aria-label="Язык" hidden><button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="false"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="false"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="true"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="false"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="false"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="false"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="false"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button></div></div>
+      <span class="tools-sep" aria-hidden="true"></span>
+      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+    </div>
+  </div>
+</header>
+
+<div class="guide-drawer-backdrop" data-guide-backdrop data-open="false"></div>
+
+<div class="guide-shell">
+  <aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar data-open="false" aria-label="Навигация по руководству">
+    <div class="guide-sidebar-mobile-head">
+      <span>Руководство Noteelus</span>
+      <button type="button" class="guide-sidebar-close" data-guide-sidebar-close aria-label="Закрыть меню руководства">×</button>
+    </div>
+    <nav>
+      <div class="guide-nav-group"><div class="guide-nav-heading">Начало работы</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/ru/"><span>Добро пожаловать в Noteelus</span></a></li><li><a class="guide-nav-link" href="/guide/ru/getting-started/"><span>Установка и настройка</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Повседневные задачи</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/ru/travel-journal/"><span>Планирование и дневник поездок</span></a></li><li><a class="guide-nav-link" href="/guide/ru/everyday-calculators/"><span>Бюджеты, рецепты и списки</span></a></li><li><a class="guide-nav-link" href="/guide/ru/spaces-and-organization/"><span>Пространства, браузеры и поиск</span></a></li><li><a class="guide-nav-link" href="/guide/ru/photos-and-video-editor/"><span>Фото, видео и встроенный редактор</span></a></li><li><a class="guide-nav-link" href="/guide/ru/quick-capture-and-clipboard/"><span>Захват из трея и буфер обмена</span></a></li><li><a class="guide-nav-link" href="/guide/ru/phone-and-sync/"><span>Синхронизация компьютера и телефона</span></a></li><li><a class="guide-nav-link" href="/guide/ru/teamwork-and-sharing/"><span>Совместная работа и локальный Wi-Fi</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Приватность и пароли</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/ru/privacy-and-vaults/"><span>Личные папки под замком</span></a></li><li><a class="guide-nav-link" href="/guide/ru/keychain/"><span>Пароли, коды 2FA и карты</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Справочник синтаксиса</div><ul class="guide-nav-list"><li><a class="guide-nav-link is-active" aria-current="page" href="/guide/ru/writing-and-formatting/"><span>Текст, оформление и ссылки на заметки</span></a></li><li><a class="guide-nav-link" href="/guide/ru/formulas-and-charts/"><span>Формулы, поля и живые графики</span></a></li><li><a class="guide-nav-link" href="/guide/ru/live-api-blocks/"><span>Внешние данные (API-блоки)</span></a></li><li><a class="guide-nav-link" href="/guide/ru/shortcuts-and-cheatsheet/"><span>Горячие клавиши и шпаргалка</span></a></li></ul></div>
+    </nav>
+  </aside>
+
+  <main class="guide-article">
+    <div class="guide-breadcrumb">Справочник синтаксиса</div>
+    <h1>Текст, оформление и ссылки на заметки</h1>
+    <p class="guide-lead">Справочник по форматированию текста, цветам, выделению, чеклистам, выноскам, сворачиваемым разделам и связанным заметкам.</p>
+    <p>Оформляйте заметки кнопками нижней панели инструментов или пишите обычную разметку Markdown в режиме рядом. В отличие от строгого Markdown, <strong>одинарный перенос строки отображается сразу там, где вы нажали Enter</strong>.</p>
+<h2 id="стили-текста-цвета-и-выделение">Стили текста, цвета и выделение<a class="guide-anchor" href="#стили-текста-цвета-и-выделение" aria-label="Ссылка на Стили текста, цвета и выделение">#</a></h2>
+<div class="example-split"><div class="example-split-head"><span>Стили текста и цвета в строке</span></div><div class="example-split-grid"><div class="example-pane-source"><div class="example-pane-label"><span>Что вы пишете</span><button type="button" class="code-copy" data-copy-btn>Копировать</button></div><pre><code>**Полужирный**, *курсив*, ***оба стиля***, ~~зачёркнутый~~ и `код в строке`.
+
+:red[Срочно], :green[подтверждено], :blue[справка], :hl[выделено] и :u[подчёркнуто].
+
+Маршрут: Париж -&gt; Лиссабон.</code></pre></div><div class="example-pane-result"><div class="example-pane-label"><span>Что вы видите</span></div><div class="example-result-body"><p><strong>Полужирный</strong>, <em>курсив</em>, <em><strong>оба стиля</strong></em>, <del>зачёркнутый</del> и <code>код в строке</code>.</p>
+<p><span class="n-red">Срочно</span>, <span class="n-green">подтверждено</span>, <span class="n-blue">справка</span>, <span class="n-hl">выделено</span> и <span class="n-u">подчёркнуто</span>.</p>
+<p>Маршрут: Париж → Лиссабон.</p></div></div></div></div>
+<aside class="callout is-note"><div class="callout-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.2v3.6M8 4.9h.01"/></svg><span>Символы как обычный текст</span></div><p>Поставьте обратную косую черту <code>\</code> перед символом, чтобы он отображался как обычный текст (например, <code>\$budget</code> или <code>\*без курсива\*</code>).</p></aside>
+<h2 id="заголовки-списки-и-интерактивные-чеклисты">Заголовки, списки и интерактивные чеклисты<a class="guide-anchor" href="#заголовки-списки-и-интерактивные-чеклисты" aria-label="Ссылка на Заголовки, списки и интерактивные чеклисты">#</a></h2>
+<p>Начинайте строку с <code>#</code> до <code>######</code> для заголовков, с <code>-</code> для маркированных списков, с <code>1.</code> для нумерованных списков и с <code>- [ ]</code> или <code>- [x]</code> для интерактивных флажков, которые можно отмечать прямо на готовой странице.</p>
+<div class="example-split"><div class="example-split-head"><span>Интерактивные чеклисты</span></div><div class="example-split-grid"><div class="example-pane-source"><div class="example-pane-label"><span>Что вы пишете</span><button type="button" class="code-copy" data-copy-btn>Копировать</button></div><pre><code>- [x] Забронировать отель в Алфаме
+- [ ] Скачать офлайн-карту
+- [ ] Взять универсальный переходник</code></pre></div><div class="example-pane-result"><div class="example-pane-label"><span>Что вы видите</span></div><div class="example-result-body"><ul class="guide-checklist"><li><span class="guide-check-box is-checked" aria-hidden="true">✓</span><span>Забронировать отель в Алфаме</span></li><li><span class="guide-check-box" aria-hidden="true"></span><span>Скачать офлайн-карту</span></li><li><span class="guide-check-box" aria-hidden="true"></span><span>Взять универсальный переходник</span></li></ul></div></div></div></div>
+<h2 id="выноски-и-сворачиваемые-разделы">Выноски и сворачиваемые разделы<a class="guide-anchor" href="#выноски-и-сворачиваемые-разделы" aria-label="Ссылка на Выноски и сворачиваемые разделы">#</a></h2>
+<p>Используйте выноски (<code>tip</code>, <code>note</code>, <code>important</code> или <code>warning</code>), чтобы выделить важные моменты:</p>
+<div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>Копировать</button></div><pre><code>&gt; [!tip] Необязательный заголовок
+&gt; Полезное напоминание или совет.
+
+&gt; [!warning]
+&gt; Обратите внимание перед этим шагом.</code></pre></div>
+<p>Скрывайте длинные чеклисты или дополнительные детали внутри сворачиваемого блока <code>:::details</code> (добавьте <code>{open}</code>, чтобы он был раскрыт по умолчанию):</p>
+<div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>Копировать</button></div><pre><code>:::details[Нажмите, чтобы открыть список вещей]
+- Дождевик
+- Дорожная зарядка
+:::
+
+:::details[Открыт по умолчанию]{open}
+Раскрывается автоматически.
+:::</code></pre></div>
+<h2 id="веб-ссылки-и-связанные-заметки">Веб-ссылки и связанные заметки<a class="guide-anchor" href="#веб-ссылки-и-связанные-заметки" aria-label="Ссылка на Веб-ссылки и связанные заметки">#</a></h2>
+<ul><li><strong>Веб-ссылки</strong>: вставьте любой адрес <code>https://...</code> напрямую или напишите <code>[Noteelus](https://noteelus.github.io/)</code>. Вы можете выбрать, какой браузер открывает ссылки, для каждого пространства, контейнера, папки или заметки (смотрите <a href="/guide/ru/spaces-and-organization/#choose-which-web-browser-opens-your-links">Пространства, браузеры и поиск</a>).</li><li><strong>Ссылка на другую заметку</strong>: введите <code>::note[</code> в редакторе (или нажмите <strong>Связать заметку</strong> на панели инструментов), чтобы выбрать любую заметку в рабочем пространстве:</li></ul>
+<div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>Копировать</button></div><pre><code>::note[Месячный бюджет]{budget=c436986d-64b8-4c57-91d0-789b124f22ba}</code></pre></div>
+<p>Нажатие по карточке открывает связанную заметку, а ещё вы можете читать её переменные (например, <code>$budget.remaining</code>) в текущей заметке.</p>
+<h2 id="web-clips-visual-cards">Веб-карточки и клипы<a class="guide-anchor" href="#web-clips-visual-cards" aria-label="Ссылка на Веб-карточки и клипы">#</a></h2>
+<p>Когда вы сохраняете страницу с помощью <a href="/guide/ru/quick-capture-and-clipboard/#4-quick-note-screen-ocr-webclip">Webclip из системной панели</a>, Noteelus вставляет блок <code>:::webclip</code> (<code>mode=&quot;easel&quot;</code>, <code>mode=&quot;article&quot;</code> или <code>mode=&quot;bookmark&quot;</code>):</p>
+<div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>Копировать</button></div><pre><code>:::webclip[Руководство пользователя Noteelus]{url=&quot;https://noteelus.github.io/guide/&quot; mode=&quot;easel&quot; vw=1280 vh=800 sy=0 updated=&quot;2026-12-11T09:00:00Z&quot; domain=&quot;noteelus.github.io&quot;}
+![Руководство пользователя Noteelus](webclip_snapshot.png)
+:::</code></pre></div>
+<ul><li><strong>Веб-карточка (<code>easel</code>)</strong>: отображает сохранённый снимок страницы в интерактивной карточке с кнопкой <strong>Обновить</strong> в один клик и необязательными параметрами обрезки <code>crop=&quot;left,top,width,height&quot;</code> и прокрутки (<code>vw</code>, <code>vh</code>, <code>sy</code>).</li><li><strong>Статья (<code>article</code>)</strong> и <strong>Закладка (<code>bookmark</code>)</strong>: сохраняют извлечённый текст в Markdown для чтения офлайн или краткое описание <code>excerpt</code> внутри того же блока <code>:::webclip</code>, чтобы всё переносилось вместе с заметкой.</li></ul>
+<h2 id="размеры-и-расположение-изображений">Размеры и расположение изображений<a class="guide-anchor" href="#размеры-и-расположение-изображений" aria-label="Ссылка на Размеры и расположение изображений">#</a></h2>
+<p>Помимо визуального <strong>Фоторедактора</strong>, можно настроить отображение встроенного изображения на странице с помощью необязательных параметров:</p>
+<div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>Копировать</button></div><pre><code>![Закат в Лиссабоне](photo.png){w=60% align=center}
+![Крупная деталь](photo.png){w=40% crop=50,10,45,60}
+![Повёрнуто](photo.png){w=30% rot=90}</code></pre></div>
+    <nav class="guide-pager" aria-label="Страницы руководства">
+      <a class="pager-card" href="/guide/ru/keychain/"><span class="pager-dir">← Назад</span><span class="pager-title">Пароли, коды 2FA и карты</span></a>
+      <a class="pager-card is-next" href="/guide/ru/formulas-and-charts/"><span class="pager-dir">Далее →</span><span class="pager-title">Формулы, поля и живые графики</span></a>
+    </nav>
+  </main>
+
+  <aside class="guide-toc" aria-label="На этой странице"><div class="guide-toc-title">На этой странице</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#стили-текста-цвета-и-выделение">Стили текста, цвета и выделение</a></li><li><a class="guide-toc-link" href="#заголовки-списки-и-интерактивные-чеклисты">Заголовки, списки и интерактивные чеклисты</a></li><li><a class="guide-toc-link" href="#выноски-и-сворачиваемые-разделы">Выноски и сворачиваемые разделы</a></li><li><a class="guide-toc-link" href="#веб-ссылки-и-связанные-заметки">Веб-ссылки и связанные заметки</a></li><li><a class="guide-toc-link" href="#web-clips-visual-cards">Веб-карточки и клипы</a></li><li><a class="guide-toc-link" href="#размеры-и-расположение-изображений">Размеры и расположение изображений</a></li></ul></aside>
+</div>
+
+<dialog class="guide-search-dialog" data-guide-search-dialog aria-label="Поиск по руководству Noteelus">
+  <div class="guide-search-box">
+    <div class="guide-search-input-row">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+      <input type="search" class="guide-search-input" data-guide-search-input placeholder="Поиск функций, формул, карт, сочетаний…" autocomplete="off" spellcheck="false">
+      <button type="button" class="guide-search-close" data-guide-search-close>ESC</button>
+    </div>
+    <div class="guide-search-results" data-guide-search-results role="listbox"></div>
+  </div>
+</dialog>
+
+<footer class="site-footer">
+  <nav class="foot-links">
+    <a href="/" data-i18n="foot.home">Home</a>
+    <a href="/guide/ru/" data-i18n="nav.guide">Guide</a>
+    <a href="/download/" data-i18n="nav.download">Download</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
+    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
+    <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
+  </nav>
+  <div>© 2026 Noteelus</div>
+</footer>
+
+<script src="/assets/i18n.js?v=15"></script>
+<script src="/assets/site.js?v=12"></script>
+<script src="/assets/guide.js?v=2"></script>
+</body>
+</html>

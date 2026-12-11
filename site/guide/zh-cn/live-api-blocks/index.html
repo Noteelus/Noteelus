@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN" data-guide-lang="zh-CN" data-guide-slug="live-api-blocks" data-guide-search="/guide/zh-cn/search-index.json" data-copied-label="已复制" data-search-empty="未找到与“{q}”相关的页面。" class="guide-page">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>实时网络数据（API 块） · Noteelus 指南</title>
+<meta name="description" content="按需获取实时天气或公开 HTTPS JSON 数据，并将私有 API 密钥安全保存在本机设备上。">
+<link rel="canonical" href="https://noteelus.github.io/guide/zh-cn/live-api-blocks/">
+<link rel="alternate" hreflang="en" href="https://noteelus.github.io/guide/live-api-blocks/">
+<link rel="alternate" hreflang="zh-CN" href="https://noteelus.github.io/guide/zh-cn/live-api-blocks/">
+<link rel="alternate" hreflang="ru" href="https://noteelus.github.io/guide/ru/live-api-blocks/">
+<link rel="alternate" hreflang="es" href="https://noteelus.github.io/guide/es/live-api-blocks/">
+<link rel="alternate" hreflang="pt-BR" href="https://noteelus.github.io/guide/pt-br/live-api-blocks/">
+<link rel="alternate" hreflang="fr" href="https://noteelus.github.io/guide/fr/live-api-blocks/">
+<link rel="alternate" hreflang="tr" href="https://noteelus.github.io/guide/tr/live-api-blocks/">
+<link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/guide/live-api-blocks/">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<meta name="theme-color" content="#FAF9F5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Noteelus">
+<meta property="og:title" content="实时网络数据（API 块） · Noteelus 指南">
+<meta property="og:description" content="按需获取实时天气或公开 HTTPS JSON 数据，并将私有 API 密钥安全保存在本机设备上。">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=6">
+<meta property="og:url" content="https://noteelus.github.io/guide/zh-cn/live-api-blocks/">
+<script>
+(function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
+</script>
+<link rel="stylesheet" href="/assets/site.css?v=18">
+<link rel="stylesheet" href="/assets/guide.css?v=2">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="guide-brand-wrap">
+      <button type="button" class="guide-menu-btn" data-guide-menu-btn aria-expanded="false" aria-controls="guide-sidebar" aria-label="打开指南菜单">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
+      </button>
+      <a class="brand" href="/">
+        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <span>Noteelus</span>
+      </a>
+      <a class="guide-pill" href="/guide/zh-cn/">指南</a>
+    </div>
+    <div class="tools">
+      <button type="button" class="guide-search-trigger" data-guide-search-open aria-label="搜索指南">
+        <span class="guide-search-trigger-left">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+          <span class="guide-search-trigger-text">搜索指南…</span>
+        </span>
+        <span class="guide-search-kbd">⌘K</span>
+      </button>
+      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="深色" title="切换浅色 / 深色主题">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
+      </button>
+      <div class="lang-menu" data-lang-menu><button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="语言" title="语言"><svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg><span class="lang-name-full" data-lang-full>简体中文</span><span class="lang-name-short" data-lang-short>中文</span><svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg></button><div class="lang-popover" data-lang-popover role="listbox" aria-label="语言" hidden><button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="false"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="true"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="false"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="false"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="false"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="false"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="false"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button></div></div>
+      <span class="tools-sep" aria-hidden="true"></span>
+      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+    </div>
+  </div>
+</header>
+
+<div class="guide-drawer-backdrop" data-guide-backdrop data-open="false"></div>
+
+<div class="guide-shell">
+  <aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar data-open="false" aria-label="指南导航">
+    <div class="guide-sidebar-mobile-head">
+      <span>Noteelus 指南</span>
+      <button type="button" class="guide-sidebar-close" data-guide-sidebar-close aria-label="关闭指南菜单">×</button>
+    </div>
+    <nav>
+      <div class="guide-nav-group"><div class="guide-nav-heading">快速入门</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/zh-cn/"><span>欢迎使用 Noteelus</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/getting-started/"><span>安装与日常使用</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">日常场景</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/zh-cn/travel-journal/"><span>规划与重温旅程</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/everyday-calculators/"><span>预算、食谱与动态清单</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/spaces-and-organization/"><span>空间、浏览器与快速搜索</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/photos-and-video-editor/"><span>照片、视频与辅助编辑器</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/quick-capture-and-clipboard/"><span>菜单栏捕获与剪贴板</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/phone-and-sync/"><span>电脑与手机同步</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/teamwork-and-sharing/"><span>团队协作、分享与局域网</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">隐私与密码</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/zh-cn/privacy-and-vaults/"><span>私密加密文件夹</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/keychain/"><span>密码、2FA 验证码与银行卡</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">进阶功能与语法参考</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/zh-cn/writing-and-formatting/"><span>书写、排版与笔记链接</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/formulas-and-charts/"><span>公式、字段与实时图表</span></a></li><li><a class="guide-nav-link is-active" aria-current="page" href="/guide/zh-cn/live-api-blocks/"><span>实时网络数据（API 块）</span></a></li><li><a class="guide-nav-link" href="/guide/zh-cn/shortcuts-and-cheatsheet/"><span>快捷键与速查表</span></a></li></ul></div>
+    </nav>
+  </aside>
+
+  <main class="guide-article">
+    <div class="guide-breadcrumb">进阶功能与语法参考</div>
+    <h1>实时网络数据（API 块）</h1>
+    <p class="guide-lead">按需获取实时天气或公开 HTTPS JSON 数据，并将私有 API 密钥安全保存在本机设备上。</p>
+    <p><code>api</code> 代码块允许笔记<strong>仅在你点击刷新 (↻) 时</strong>从 <code>https://</code> 地址获取实时 JSON 数据（例如在旅行笔记中查看目的地当前天气），并将任意字段显示在正文或表格中。</p>
+<h2 id="示例-实时目的地天气">示例：实时目的地天气<a class="guide-anchor" href="#示例-实时目的地天气" aria-label="链接到 示例：实时目的地天气">#</a></h2>
+<p>Open-Meteo 免费且不需要 API 密钥。将这段代码添加到旅行笔记中：</p>
+<div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>复制</button></div><pre><code>```api lisbon
+GET https://api.open-meteo.com/v1/forecast?latitude=38.72&amp;longitude=-9.14&amp;current=temperature_2m,wind_speed_10m
+```
+
+里斯本当前气温 **$lisbon.current.temperature_2m °C**，风速 **$lisbon.current.wind_speed_10m km/h**。</code></pre></div>
+<ul><li><strong>按需请求、离线安全</strong>：不会在后台自动运行。离线时卡片只会提示无法连接，笔记的其他功能照常使用。</li><li><strong>仅限 HTTPS</strong>：不支持明文 <code>http://</code> 地址。</li></ul>
+<h2 id="从笔记字段传入动态参数">从笔记字段传入动态参数<a class="guide-anchor" href="#从笔记字段传入动态参数" aria-label="链接到 从笔记字段传入动态参数">#</a></h2>
+<p>你可以用 <code>${...}</code> 把同一篇笔记中的变量插入请求网址：</p>
+<div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>复制</button></div><pre><code>::var[纬度]{lat=35.68}
+::var[经度]{lon=139.69}
+
+```api forecast
+GET https://api.open-meteo.com/v1/forecast?latitude=${lat}&amp;longitude=${lon}&amp;current=temperature_2m
+```</code></pre></div>
+<h2 id="仅保存在本机的-api-密钥-key">仅保存在本机的 API 密钥（<code>{{key}}</code>）<a class="guide-anchor" href="#仅保存在本机的-api-密钥-key" aria-label="链接到 仅保存在本机的 API 密钥（`{{key}}`）">#</a></h2>
+<p>切勿将私人 API 密钥直接粘贴进 Markdown 笔记正文：</p>
+<ol><li>将密钥保存在本机 Noteelus 的本地密钥存储库中，并严格绑定到单一目标域名（例如 <code>api.example.com</code>）。</li><li>在请求头或网址中使用 <code>{{my_key}}</code> 安全引用它：</li></ol>
+<div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>复制</button></div><pre><code>```api metrics
+GET https://api.example.com/v1/summary
+Authorization: Bearer {{my_key}}
+```</code></pre></div>
+<p>Noteelus 会在发送请求前核验密钥是否绑定到 <code>api.example.com</code>，并且绝不会把密钥写入笔记文本或同步文件中。</p>
+    <nav class="guide-pager" aria-label="指南页面">
+      <a class="pager-card" href="/guide/zh-cn/formulas-and-charts/"><span class="pager-dir">← 上一页</span><span class="pager-title">公式、字段与实时图表</span></a>
+      <a class="pager-card is-next" href="/guide/zh-cn/shortcuts-and-cheatsheet/"><span class="pager-dir">下一页 →</span><span class="pager-title">快捷键与速查表</span></a>
+    </nav>
+  </main>
+
+  <aside class="guide-toc" aria-label="本页目录"><div class="guide-toc-title">本页目录</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#示例-实时目的地天气">示例：实时目的地天气</a></li><li><a class="guide-toc-link" href="#从笔记字段传入动态参数">从笔记字段传入动态参数</a></li><li><a class="guide-toc-link" href="#仅保存在本机的-api-密钥-key">仅保存在本机的 API 密钥（{{key}}）</a></li></ul></aside>
+</div>
+
+<dialog class="guide-search-dialog" data-guide-search-dialog aria-label="搜索 Noteelus 用户指南">
+  <div class="guide-search-box">
+    <div class="guide-search-input-row">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+      <input type="search" class="guide-search-input" data-guide-search-input placeholder="搜索功能、公式、地图、快捷键…" autocomplete="off" spellcheck="false">
+      <button type="button" class="guide-search-close" data-guide-search-close>ESC</button>
+    </div>
+    <div class="guide-search-results" data-guide-search-results role="listbox"></div>
+  </div>
+</dialog>
+
+<footer class="site-footer">
+  <nav class="foot-links">
+    <a href="/" data-i18n="foot.home">Home</a>
+    <a href="/guide/zh-cn/" data-i18n="nav.guide">Guide</a>
+    <a href="/download/" data-i18n="nav.download">Download</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
+    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
+    <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
+  </nav>
+  <div>© 2026 Noteelus</div>
+</footer>
+
+<script src="/assets/i18n.js?v=15"></script>
+<script src="/assets/site.js?v=12"></script>
+<script src="/assets/guide.js?v=2"></script>
+</body>
+</html>

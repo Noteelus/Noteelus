@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="es" data-guide-lang="es" data-guide-slug="live-api-blocks" data-guide-search="/guide/es/search-index.json" data-copied-label="Copiado" data-search-empty="No hay páginas para &quot;{q}&quot;." class="guide-page">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Datos web en vivo (bloques API) · Guía de Noteelus</title>
+<meta name="description" content="Consulta el tiempo o datos JSON HTTPS públicos bajo demanda y guarda tus claves API privadas de forma local en tu dispositivo.">
+<link rel="canonical" href="https://noteelus.github.io/guide/es/live-api-blocks/">
+<link rel="alternate" hreflang="en" href="https://noteelus.github.io/guide/live-api-blocks/">
+<link rel="alternate" hreflang="zh-CN" href="https://noteelus.github.io/guide/zh-cn/live-api-blocks/">
+<link rel="alternate" hreflang="ru" href="https://noteelus.github.io/guide/ru/live-api-blocks/">
+<link rel="alternate" hreflang="es" href="https://noteelus.github.io/guide/es/live-api-blocks/">
+<link rel="alternate" hreflang="pt-BR" href="https://noteelus.github.io/guide/pt-br/live-api-blocks/">
+<link rel="alternate" hreflang="fr" href="https://noteelus.github.io/guide/fr/live-api-blocks/">
+<link rel="alternate" hreflang="tr" href="https://noteelus.github.io/guide/tr/live-api-blocks/">
+<link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/guide/live-api-blocks/">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<meta name="theme-color" content="#FAF9F5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Noteelus">
+<meta property="og:title" content="Datos web en vivo (bloques API) · Guía de Noteelus">
+<meta property="og:description" content="Consulta el tiempo o datos JSON HTTPS públicos bajo demanda y guarda tus claves API privadas de forma local en tu dispositivo.">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=6">
+<meta property="og:url" content="https://noteelus.github.io/guide/es/live-api-blocks/">
+<script>
+(function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
+</script>
+<link rel="stylesheet" href="/assets/site.css?v=18">
+<link rel="stylesheet" href="/assets/guide.css?v=2">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="guide-brand-wrap">
+      <button type="button" class="guide-menu-btn" data-guide-menu-btn aria-expanded="false" aria-controls="guide-sidebar" aria-label="Abrir menú de la guía">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
+      </button>
+      <a class="brand" href="/">
+        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <span>Noteelus</span>
+      </a>
+      <a class="guide-pill" href="/guide/es/">Guía</a>
+    </div>
+    <div class="tools">
+      <button type="button" class="guide-search-trigger" data-guide-search-open aria-label="Buscar en la guía">
+        <span class="guide-search-trigger-left">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+          <span class="guide-search-trigger-text">Buscar en la guía…</span>
+        </span>
+        <span class="guide-search-kbd">⌘K</span>
+      </button>
+      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="Oscuro" title="Cambiar Claro / Oscuro">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
+      </button>
+      <div class="lang-menu" data-lang-menu><button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Idioma" title="Idioma"><svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg><span class="lang-name-full" data-lang-full>Español</span><span class="lang-name-short" data-lang-short>ES</span><svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg></button><div class="lang-popover" data-lang-popover role="listbox" aria-label="Idioma" hidden><button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="false"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="false"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="false"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="true"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="false"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="false"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="false"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button></div></div>
+      <span class="tools-sep" aria-hidden="true"></span>
+      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+    </div>
+  </div>
+</header>
+
+<div class="guide-drawer-backdrop" data-guide-backdrop data-open="false"></div>
+
+<div class="guide-shell">
+  <aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar data-open="false" aria-label="Navegación de la guía">
+    <div class="guide-sidebar-mobile-head">
+      <span>Guía de Noteelus</span>
+      <button type="button" class="guide-sidebar-close" data-guide-sidebar-close aria-label="Cerrar menú de la guía">×</button>
+    </div>
+    <nav>
+      <div class="guide-nav-group"><div class="guide-nav-heading">Empieza aquí</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/es/"><span>Bienvenido a Noteelus</span></a></li><li><a class="guide-nav-link" href="/guide/es/getting-started/"><span>Instalación y uso diario</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Usos cotidianos</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/es/travel-journal/"><span>Planificar y recordar viajes</span></a></li><li><a class="guide-nav-link" href="/guide/es/everyday-calculators/"><span>Presupuestos, recetas y listas</span></a></li><li><a class="guide-nav-link" href="/guide/es/spaces-and-organization/"><span>Espacios, navegadores y búsqueda</span></a></li><li><a class="guide-nav-link" href="/guide/es/photos-and-video-editor/"><span>Fotos, vídeos y editor asistido</span></a></li><li><a class="guide-nav-link" href="/guide/es/quick-capture-and-clipboard/"><span>Capturas en barra y portapapeles</span></a></li><li><a class="guide-nav-link" href="/guide/es/phone-and-sync/"><span>Sincronización entre ordenador y móvil</span></a></li><li><a class="guide-nav-link" href="/guide/es/teamwork-and-sharing/"><span>Colaboración, enlaces y Wi-Fi local</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Privacidad y contraseñas</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/es/privacy-and-vaults/"><span>Carpetas privadas bloqueadas</span></a></li><li><a class="guide-nav-link" href="/guide/es/keychain/"><span>Contraseñas, códigos 2FA y tarjetas</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Referencia de sintaxis</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/es/writing-and-formatting/"><span>Escritura, formato y enlaces</span></a></li><li><a class="guide-nav-link" href="/guide/es/formulas-and-charts/"><span>Fórmulas, campos y gráficos</span></a></li><li><a class="guide-nav-link is-active" aria-current="page" href="/guide/es/live-api-blocks/"><span>Datos web en vivo (bloques API)</span></a></li><li><a class="guide-nav-link" href="/guide/es/shortcuts-and-cheatsheet/"><span>Atajos y guía rápida</span></a></li></ul></div>
+    </nav>
+  </aside>
+
+  <main class="guide-article">
+    <div class="guide-breadcrumb">Referencia de sintaxis</div>
+    <h1>Datos web en vivo (bloques API)</h1>
+    <p class="guide-lead">Consulta el tiempo o datos JSON HTTPS públicos bajo demanda y guarda tus claves API privadas de forma local en tu dispositivo.</p>
+    <p>Un bloque <code>api</code> permite que una nota consulte datos JSON en directo desde una dirección <code>https://</code> <strong>solo cuando haces clic en consultar de nuevo (↻)</strong>, por ejemplo para ver el tiempo actual dentro de una nota de viaje, y mostrar cualquier campo en tu texto o tablas.</p>
+<h2 id="ejemplo-el-tiempo-en-vivo-en-tu-destino">Ejemplo: el tiempo en vivo en tu destino<a class="guide-anchor" href="#ejemplo-el-tiempo-en-vivo-en-tu-destino" aria-label="Enlace a Ejemplo: el tiempo en vivo en tu destino">#</a></h2>
+<p>Open-Meteo es gratuito y no requiere clave API. Añade este bloque a una nota de viaje:</p>
+<div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>Copiar</button></div><pre><code>```api lisbon
+GET https://api.open-meteo.com/v1/forecast?latitude=38.72&amp;longitude=-9.14&amp;current=temperature_2m,wind_speed_10m
+```
+
+Ahora mismo en Lisboa hace **$lisbon.current.temperature_2m °C** con viento de **$lisbon.current.wind_speed_10m km/h**.</code></pre></div>
+<ul><li><strong>Bajo demanda y seguro sin conexión</strong>: No se ejecuta nada en segundo plano. Cuando no tienes conexión, la tarjeta indica sin red y el resto de tu nota funciona con normalidad.</li><li><strong>Solo HTTPS</strong>: Las direcciones <code>http://</code> sin cifrar se rechazan.</li></ul>
+<h2 id="parámetros-dinámicos-desde-campos-de-la-nota">Parámetros dinámicos desde campos de la nota<a class="guide-anchor" href="#parámetros-dinámicos-desde-campos-de-la-nota" aria-label="Enlace a Parámetros dinámicos desde campos de la nota">#</a></h2>
+<p>Puedes insertar variables de la misma nota dentro de la URL con <code>${...}</code>:</p>
+<div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>Copiar</button></div><pre><code>::var[Latitud]{lat=35.68}
+::var[Longitud]{lon=139.69}
+
+```api forecast
+GET https://api.open-meteo.com/v1/forecast?latitude=${lat}&amp;longitude=${lon}&amp;current=temperature_2m
+```</code></pre></div>
+<h2 id="claves-api-locales-del-dispositivo-key">Claves API locales del dispositivo (<code>{{key}}</code>)<a class="guide-anchor" href="#claves-api-locales-del-dispositivo-key" aria-label="Enlace a Claves API locales del dispositivo (`{{key}}`)">#</a></h2>
+<p>Nunca pegues una clave API privada directamente en una nota Markdown:</p>
+<ol><li>Guarda la clave una vez en el almacén local de claves de Noteelus en tu dispositivo, vinculada estrictamente a un único sitio de destino (por ejemplo <code>api.example.com</code>).</li><li>Referénciala de forma segura con <code>{{my_key}}</code> dentro de una cabecera o URL:</li></ol>
+<div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>Copiar</button></div><pre><code>```api metrics
+GET https://api.example.com/v1/summary
+Authorization: Bearer {{my_key}}
+```</code></pre></div>
+<p>Noteelus comprueba que la clave esté vinculada a <code>api.example.com</code> antes de enviarla y nunca guarda el secreto en el texto de la nota ni en los archivos sincronizados.</p>
+    <nav class="guide-pager" aria-label="Páginas de la guía">
+      <a class="pager-card" href="/guide/es/formulas-and-charts/"><span class="pager-dir">← Anterior</span><span class="pager-title">Fórmulas, campos y gráficos</span></a>
+      <a class="pager-card is-next" href="/guide/es/shortcuts-and-cheatsheet/"><span class="pager-dir">Siguiente →</span><span class="pager-title">Atajos y guía rápida</span></a>
+    </nav>
+  </main>
+
+  <aside class="guide-toc" aria-label="En esta página"><div class="guide-toc-title">En esta página</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#ejemplo-el-tiempo-en-vivo-en-tu-destino">Ejemplo: el tiempo en vivo en tu destino</a></li><li><a class="guide-toc-link" href="#parámetros-dinámicos-desde-campos-de-la-nota">Parámetros dinámicos desde campos de la nota</a></li><li><a class="guide-toc-link" href="#claves-api-locales-del-dispositivo-key">Claves API locales del dispositivo ({{key}})</a></li></ul></aside>
+</div>
+
+<dialog class="guide-search-dialog" data-guide-search-dialog aria-label="Buscar en la guía de usuario de Noteelus">
+  <div class="guide-search-box">
+    <div class="guide-search-input-row">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+      <input type="search" class="guide-search-input" data-guide-search-input placeholder="Buscar funciones, fórmulas, mapas, atajos…" autocomplete="off" spellcheck="false">
+      <button type="button" class="guide-search-close" data-guide-search-close>ESC</button>
+    </div>
+    <div class="guide-search-results" data-guide-search-results role="listbox"></div>
+  </div>
+</dialog>
+
+<footer class="site-footer">
+  <nav class="foot-links">
+    <a href="/" data-i18n="foot.home">Home</a>
+    <a href="/guide/es/" data-i18n="nav.guide">Guide</a>
+    <a href="/download/" data-i18n="nav.download">Download</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
+    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
+    <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
+  </nav>
+  <div>© 2026 Noteelus</div>
+</footer>
+
+<script src="/assets/i18n.js?v=15"></script>
+<script src="/assets/site.js?v=12"></script>
+<script src="/assets/guide.js?v=2"></script>
+</body>
+</html>

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="fr" data-guide-lang="fr" data-guide-slug="privacy-and-vaults" data-guide-search="/guide/fr/search-index.json" data-copied-label="Copié" data-search-empty="Aucune page trouvée pour « {q} »." class="guide-page">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dossiers privés verrouillés · Guide Noteelus</title>
+<meta name="description" content="Protégez passeports, journaux intimes ou documents financiers par mot de passe, biométrie et clé de secours unique.">
+<link rel="canonical" href="https://noteelus.github.io/guide/fr/privacy-and-vaults/">
+<link rel="alternate" hreflang="en" href="https://noteelus.github.io/guide/privacy-and-vaults/">
+<link rel="alternate" hreflang="zh-CN" href="https://noteelus.github.io/guide/zh-cn/privacy-and-vaults/">
+<link rel="alternate" hreflang="ru" href="https://noteelus.github.io/guide/ru/privacy-and-vaults/">
+<link rel="alternate" hreflang="es" href="https://noteelus.github.io/guide/es/privacy-and-vaults/">
+<link rel="alternate" hreflang="pt-BR" href="https://noteelus.github.io/guide/pt-br/privacy-and-vaults/">
+<link rel="alternate" hreflang="fr" href="https://noteelus.github.io/guide/fr/privacy-and-vaults/">
+<link rel="alternate" hreflang="tr" href="https://noteelus.github.io/guide/tr/privacy-and-vaults/">
+<link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/guide/privacy-and-vaults/">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<meta name="theme-color" content="#FAF9F5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Noteelus">
+<meta property="og:title" content="Dossiers privés verrouillés · Guide Noteelus">
+<meta property="og:description" content="Protégez passeports, journaux intimes ou documents financiers par mot de passe, biométrie et clé de secours unique.">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=6">
+<meta property="og:url" content="https://noteelus.github.io/guide/fr/privacy-and-vaults/">
+<script>
+(function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
+</script>
+<link rel="stylesheet" href="/assets/site.css?v=18">
+<link rel="stylesheet" href="/assets/guide.css?v=2">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="guide-brand-wrap">
+      <button type="button" class="guide-menu-btn" data-guide-menu-btn aria-expanded="false" aria-controls="guide-sidebar" aria-label="Ouvrir le menu du guide">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
+      </button>
+      <a class="brand" href="/">
+        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <span>Noteelus</span>
+      </a>
+      <a class="guide-pill" href="/guide/fr/">Guide</a>
+    </div>
+    <div class="tools">
+      <button type="button" class="guide-search-trigger" data-guide-search-open aria-label="Rechercher dans le guide">
+        <span class="guide-search-trigger-left">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+          <span class="guide-search-trigger-text">Rechercher…</span>
+        </span>
+        <span class="guide-search-kbd">⌘K</span>
+      </button>
+      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="Sombre" title="Basculer Clair / Sombre">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
+      </button>
+      <div class="lang-menu" data-lang-menu><button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Langue" title="Langue"><svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg><span class="lang-name-full" data-lang-full>Français</span><span class="lang-name-short" data-lang-short>FR</span><svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg></button><div class="lang-popover" data-lang-popover role="listbox" aria-label="Langue" hidden><button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="false"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="false"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="false"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="false"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="false"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="true"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="false"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button></div></div>
+      <span class="tools-sep" aria-hidden="true"></span>
+      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+    </div>
+  </div>
+</header>
+
+<div class="guide-drawer-backdrop" data-guide-backdrop data-open="false"></div>
+
+<div class="guide-shell">
+  <aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar data-open="false" aria-label="Navigation du guide">
+    <div class="guide-sidebar-mobile-head">
+      <span>Guide Noteelus</span>
+      <button type="button" class="guide-sidebar-close" data-guide-sidebar-close aria-label="Fermer le menu du guide">×</button>
+    </div>
+    <nav>
+      <div class="guide-nav-group"><div class="guide-nav-heading">Bien démarrer</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/fr/"><span>Bienvenue dans Noteelus</span></a></li><li><a class="guide-nav-link" href="/guide/fr/getting-started/"><span>Installation et confort</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Usages du quotidien</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/fr/travel-journal/"><span>Préparer et revivre ses voyages</span></a></li><li><a class="guide-nav-link" href="/guide/fr/everyday-calculators/"><span>Budgets, recettes et listes</span></a></li><li><a class="guide-nav-link" href="/guide/fr/spaces-and-organization/"><span>Espaces, navigateurs et recherche</span></a></li><li><a class="guide-nav-link" href="/guide/fr/photos-and-video-editor/"><span>Photos, vidéos et éditeur</span></a></li><li><a class="guide-nav-link" href="/guide/fr/quick-capture-and-clipboard/"><span>Captures et presse-papiers</span></a></li><li><a class="guide-nav-link" href="/guide/fr/phone-and-sync/"><span>Synchronisation ordinateur et mobile</span></a></li><li><a class="guide-nav-link" href="/guide/fr/teamwork-and-sharing/"><span>Travail d&#x27;équipe et Wi-Fi local</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Confidentialité et mots de passe</div><ul class="guide-nav-list"><li><a class="guide-nav-link is-active" aria-current="page" href="/guide/fr/privacy-and-vaults/"><span>Dossiers privés verrouillés</span></a></li><li><a class="guide-nav-link" href="/guide/fr/keychain/"><span>Mots de passe, codes 2FA et cartes</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Référence avancée et syntaxe</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/fr/writing-and-formatting/"><span>Écriture, mise en forme et liens</span></a></li><li><a class="guide-nav-link" href="/guide/fr/formulas-and-charts/"><span>Formules, champs et graphiques</span></a></li><li><a class="guide-nav-link" href="/guide/fr/live-api-blocks/"><span>Données web en direct (blocs API)</span></a></li><li><a class="guide-nav-link" href="/guide/fr/shortcuts-and-cheatsheet/"><span>Raccourcis et aide-mémoire</span></a></li></ul></div>
+    </nav>
+  </aside>
+
+  <main class="guide-article">
+    <div class="guide-breadcrumb">Confidentialité et mots de passe</div>
+    <h1>Dossiers privés verrouillés</h1>
+    <p class="guide-lead">Protégez passeports, journaux intimes ou documents financiers par mot de passe, biométrie et clé de secours unique.</p>
+    <p>Par défaut, vos notes restent enregistrées sur vos propres appareils, sans création de compte ni serveur tiers. Pour les dossiers sensibles comme vos <strong>passeports, déclarations fiscales, dossiers médicaux ou un journal personnel</strong>, vous pouvez verrouiller n&#x27;importe quel <strong>Conteneur</strong> avec son propre mot de passe.</p>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/comp-vault.jpg?v=4" loading="lazy" alt="Conteneur chiffré verrouillé et boîte de dialogue de déverrouillage par mot de passe dans Noteelus."><img class="theme-dark" src="/assets/comp-vault-dark.jpg?v=4" loading="lazy" alt="Conteneur chiffré verrouillé et boîte de dialogue de déverrouillage par mot de passe dans Noteelus."></div><figcaption>Les dossiers verrouillés masquent titres, textes des notes et fichiers joints derrière votre mot de passe ou la biométrie.</figcaption></figure>
+<h2 id="verrouiller-un-conteneur">Verrouiller un conteneur<a class="guide-anchor" href="#verrouiller-un-conteneur" aria-label="Lien vers Verrouiller un conteneur">#</a></h2>
+<ol><li>Faites un clic droit (ou cliquez sur <strong>···</strong>) sur n&#x27;importe quel conteneur dans l&#x27;Explorateur.</li><li>Choisissez <strong>Chiffrer ce conteneur…</strong> et définissez un mot de passe solide (8 caractères au moins).</li><li><strong>Conservez votre clé de secours unique</strong> affichée immédiatement. Imprimez-la, recopiez-la ou rangez-la en lieu sûr hors de Noteelus.</li></ol>
+<aside class="callout is-warning"><div class="callout-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8L14.2 13H1.8L8 1.8z"/><path d="M8 6.2v3.4M8 11.4h.01"/></svg><span>Conservez votre clé de secours en lieu sûr</span></div><p>Le chiffrement s&#x27;effectue localement sur votre appareil. Ni Noteelus ni Google ne peuvent réinitialiser un mot de passe oublié. Seuls votre mot de passe ou votre clé de secours permettent d&#x27;ouvrir un dossier chiffré.</p></aside>
+<h2 id="ce-qui-est-chiffré">Ce qui est chiffré<a class="guide-anchor" href="#ce-qui-est-chiffré" aria-label="Lien vers Ce qui est chiffré">#</a></h2>
+<ul><li><strong>Tout le contenu du conteneur</strong> : titres des notes, texte, icônes personnalisées, photos, vidéos, mémos vocaux et PDF sont chiffrés sur votre appareil.</li><li><strong>Envois sur Google Drive</strong> : les conteneurs verrouillés et leurs pièces jointes sont envoyés sur Google Drive déjà chiffrés ; Drive ne stocke donc que des fichiers scellés.</li><li><strong>Retrait du chiffrement sécurisé</strong> : avant de retirer le chiffrement d&#x27;un conteneur, Noteelus vérifie que toutes les pièces jointes sont bien téléchargées localement afin qu&#x27;aucun fichier ne soit oublié.</li></ul>
+<h2 id="biométrie-verrouillage-automatique-et-verrouillage-de-l-application">Biométrie, verrouillage automatique et verrouillage de l&#x27;application<a class="guide-anchor" href="#biométrie-verrouillage-automatique-et-verrouillage-de-l-application" aria-label="Lien vers Biométrie, verrouillage automatique et verrouillage de l&#x27;application">#</a></h2>
+<ul><li><strong>Touch ID, Windows Hello et biométrie Android</strong> : activez le déverrouillage biométrique pour ouvrir rapidement vos conteneurs chiffrés sur vos appareils de confiance.</li><li><strong>Délai de verrouillage automatique</strong> : choisissez quand les conteneurs chiffrés ouverts se reverrouillent dans <strong>Réglages → Conteneurs chiffrés</strong> (<strong>1 min</strong>, <strong>5 min</strong>, <strong>15 min</strong> ou <strong>À la fermeture</strong>), ou verrouillez immédiatement un conteneur depuis son menu.</li><li><strong>Verrouiller l&#x27;application</strong> : vous pouvez aussi verrouiller l&#x27;ensemble de Noteelus dans <strong>Réglages → Verrouillage</strong> (ou avec le cadenas) lorsque vous quittez votre bureau ou prêtez votre téléphone.</li></ul>
+    <nav class="guide-pager" aria-label="Pages du guide">
+      <a class="pager-card" href="/guide/fr/teamwork-and-sharing/"><span class="pager-dir">← Précédent</span><span class="pager-title">Travail d&#x27;équipe et Wi-Fi local</span></a>
+      <a class="pager-card is-next" href="/guide/fr/keychain/"><span class="pager-dir">Suivant →</span><span class="pager-title">Mots de passe, codes 2FA et cartes</span></a>
+    </nav>
+  </main>
+
+  <aside class="guide-toc" aria-label="Sur cette page"><div class="guide-toc-title">Sur cette page</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#verrouiller-un-conteneur">Verrouiller un conteneur</a></li><li><a class="guide-toc-link" href="#ce-qui-est-chiffré">Ce qui est chiffré</a></li><li><a class="guide-toc-link" href="#biométrie-verrouillage-automatique-et-verrouillage-de-l-application">Biométrie, verrouillage automatique et verrouillage de l&#x27;application</a></li></ul></aside>
+</div>
+
+<dialog class="guide-search-dialog" data-guide-search-dialog aria-label="Rechercher dans le guide Noteelus">
+  <div class="guide-search-box">
+    <div class="guide-search-input-row">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+      <input type="search" class="guide-search-input" data-guide-search-input placeholder="Rechercher fonctions, formules, cartes, raccourcis…" autocomplete="off" spellcheck="false">
+      <button type="button" class="guide-search-close" data-guide-search-close>ESC</button>
+    </div>
+    <div class="guide-search-results" data-guide-search-results role="listbox"></div>
+  </div>
+</dialog>
+
+<footer class="site-footer">
+  <nav class="foot-links">
+    <a href="/" data-i18n="foot.home">Home</a>
+    <a href="/guide/fr/" data-i18n="nav.guide">Guide</a>
+    <a href="/download/" data-i18n="nav.download">Download</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
+    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
+    <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
+  </nav>
+  <div>© 2026 Noteelus</div>
+</footer>
+
+<script src="/assets/i18n.js?v=15"></script>
+<script src="/assets/site.js?v=12"></script>
+<script src="/assets/guide.js?v=2"></script>
+</body>
+</html>

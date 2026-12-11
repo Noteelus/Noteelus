@@ -1,0 +1,47 @@
+# Fotoğraflar, Videolar ve Yardımlı Düzenleyici
+
+Fotoğrafları, hareketli GIF'leri, videoları, sesli notları ve PDF'leri doğrudan herhangi bir notun içine bırakın. Noteelus ayrıca görüntüleri kırpabilmeniz ve video klipleri uygulama içinden kesebilmeniz için yerleşik fotoğraf ve video düzenleyicileri içerir.
+
+## Medya Ekleme ve Düzenleme
+
+- **Hızlı içe aktarma**: Dosyaları bir notun üzerine sürükleyin, panodan ekran görüntüsü yapıştırın veya araç çubuğunda **Medya** düğmesine tıklayın.
+- **Yan yana galeriler**: İki veya daha fazla fotoğrafı aynı satıra koyarak düzenli bir yatay galeri oluşturun.
+- **Hareketli GIF'ler**: Doğrudan notunuzun içinde oynar. Duraklatmak veya devam ettirmek için bir GIF'in üzerine gelin ya da dokunun; otomatik oynatmayı tamamen kapatmak için *Ayarlar → Görünüm* bölümüne gidin.
+- **Kopyasız yeniden kullanım**: Aynı resmi veya PDF'yi birden çok notta kullanmak yalnızca tek bir kopya depolar. **Dosya Ekle** penceresinde çalışma alanınızda zaten bulunan dosyaları seçmek için **Önceki dosyaları kullan**'a tıklayın.
+
+## Yardımlı Fotoğraf Düzenleyici
+
+Bir fotoğrafı notunuza eklemeden önce ayarlamak için **Dosya Ekle** içinde **İçe aktarmadan önce düzenle** anahtarını açın:
+
+- Kırpma çerçevesini serbestçe sürükleyin veya bir en-boy oranı hazır ayarı seçin (**Orijinal**, **1:1**, **16:9**, **4:3** veya **3:2**).
+- 90° sola veya sağa döndürün, yatay ya da dikey çevirin ve çıktı boyutlarını canlı olarak kontrol edin.
+- **Ekle**'ye tıklamadan önce önizlemenin altına isteğe bağlı bir açıklama yazın.
+
+::media{light="/assets/guide/guide-image-editor.jpg" dark="/assets/guide/guide-image-editor-dark.jpg" alt="Etkileşimli kırpma çerçevesi, en-boy oranı hazır ayarları ve döndürme/çevirme düğmeleriyle Lizbon gün batımı fotoğrafını gösteren Noteelus Yardımlı Fotoğraf Düzenleyici." caption="Fotoğrafları bir nota eklemeden önce kırpın, döndürün, çevirin ve açıklama ekleyin."}
+
+## Yardımlı Video Düzenleyici {#assisted-video-editor}
+
+Bir klibin başını ve sonunu kırpın, ortasındaki bir duraksamayı kesin veya gürültülü sesi doğrudan Noteelus içinde kapatın. Video Düzenleyici hem **içe aktarmadan önce** hem de **içe aktardıktan sonra** çalışır (notun içindeki herhangi bir videoda **••• → Düzenle**'ye tıklayın).
+
+::media{light="/assets/guide/guide-video-editor.jpg" dark="/assets/guide/guide-video-editor-dark.jpg" alt="Korunan ve kesilen bölümleri gösteren film şeridi zaman çizelgesi, Başlangıç/Bitiş denetimleri ve ses parçası seçicisiyle Noteelus Yardımlı Video Düzenleyici." caption="Başları ve sonları kırpın, aradaki bölümleri kesin, kesiminizi Boşluk tuşuyla önizleyin ve ses parçasını seçin."}
+
+### Bir Videoyu Kırpma veya Kesme Adımları
+
+1. **Başlangıç ve bitişi ayarlayın**: Film şeridindeki tutamaçları sürükleyin veya oynatma konumunu taşıyıp **Buradan başlat** ([[I]]) ve **Burada bitir** ([[O]]) düğmelerine tıklayın.
+2. **Aradan bir bölüm kesin**: İstenmeyen kısmın başladığı yere oynatma konumunu getirin ve **Böl** ([[S]]) düğmesine tıklayın, iyi kısmın devam ettiği yerde tekrar bölün, istenmeyen bölümü seçip **Bölümü kes**'e tıklayın.
+3. **Sonucu önizleyin**: Dışa aktarmadan önce videonuzun kesilen bölümleri atlayarak nasıl oynadığını görmek için [[Space]] tuşuna basın (veya **Oynat**'a tıklayın).
+4. **Zaman çizelgesini yakınlaştırın**: Hassas kesimler yapmak üzere yakınlaştırmak için `+` / `−` düğmelerini (veya [[⌘]]/[[Ctrl]] + kaydırma) kullanın.
+5. **Ses parçası ve kapak karesi**: Çok parçalı videolarda korunacak ses parçasını seçin veya sesi kapatmak için **Ses yok**'u seçin. Nota gömüldükten sonra, sayfada gösterilen sabit küçük resmi belirlemek için **••• → Önizleme seç**'e tıklayın.
+
+> [!tip] Mümkün olduğunda orijinal kalite korunur
+> Noteelus uyumlu kesimlerde gereksiz yeniden kodlamadan kaçınır ve `.mp4`, `.mov`, `.mkv`, `.webm` ve `.avi` dosyalarını destekler.
+
+## Birleşik Dosyalar Galerisi
+
+Tüm çalışma alanınızdaki her eke göz atmak için sol çubukta **Dosyalar**'a tıklayın (veya [[⇧⌘F]] / [[Ctrl+Shift+F]] tuşlarına basın):
+
+- **Resimler**, **GIF'ler**, **Videolar**, **Sesler** veya **PDF'ler** olarak filtreleyin.
+- **Her dosyanın hangi notlarda kullanıldığını** görün ve doğrudan bunlardan birine geçin.
+- Herhangi bir resmi, videoyu, ses dosyasını veya PDF'yi Noteelus dışına aktarmak için **Kopyasını kaydet…**'e tıklayın.
+
+::media{light="/assets/comp-files-gallery.jpg?v=4" dark="/assets/comp-files-gallery-dark.jpg?v=4" alt="Fotoğrafları, GIF'leri, videoları, sesli notları ve PDF'leri görüntüleyen Noteelus birleşik Dosyalar Galerisi." caption="Notlarınızdaki her fotoğrafı, videoyu, sesli notu ve PDF'yi tek bir galeride gezin."}

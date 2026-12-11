@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="pt-BR" data-guide-lang="pt-BR" data-guide-slug="writing-and-formatting" data-guide-search="/guide/pt-br/search-index.json" data-copied-label="Copiado" data-search-empty="Nenhuma página encontrada para &quot;{q}&quot;." class="guide-page">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Escrita, formatação e links entre notas · Guia do Noteelus</title>
+<meta name="description" content="Referência para formatação de texto, cores em linha, destaques, listas de seleção, blocos de aviso, seções recolhíveis e notas vinculadas.">
+<link rel="canonical" href="https://noteelus.github.io/guide/pt-br/writing-and-formatting/">
+<link rel="alternate" hreflang="en" href="https://noteelus.github.io/guide/writing-and-formatting/">
+<link rel="alternate" hreflang="zh-CN" href="https://noteelus.github.io/guide/zh-cn/writing-and-formatting/">
+<link rel="alternate" hreflang="ru" href="https://noteelus.github.io/guide/ru/writing-and-formatting/">
+<link rel="alternate" hreflang="es" href="https://noteelus.github.io/guide/es/writing-and-formatting/">
+<link rel="alternate" hreflang="pt-BR" href="https://noteelus.github.io/guide/pt-br/writing-and-formatting/">
+<link rel="alternate" hreflang="fr" href="https://noteelus.github.io/guide/fr/writing-and-formatting/">
+<link rel="alternate" hreflang="tr" href="https://noteelus.github.io/guide/tr/writing-and-formatting/">
+<link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/guide/writing-and-formatting/">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<meta name="theme-color" content="#FAF9F5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Noteelus">
+<meta property="og:title" content="Escrita, formatação e links entre notas · Guia do Noteelus">
+<meta property="og:description" content="Referência para formatação de texto, cores em linha, destaques, listas de seleção, blocos de aviso, seções recolhíveis e notas vinculadas.">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=6">
+<meta property="og:url" content="https://noteelus.github.io/guide/pt-br/writing-and-formatting/">
+<script>
+(function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
+</script>
+<link rel="stylesheet" href="/assets/site.css?v=18">
+<link rel="stylesheet" href="/assets/guide.css?v=2">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="guide-brand-wrap">
+      <button type="button" class="guide-menu-btn" data-guide-menu-btn aria-expanded="false" aria-controls="guide-sidebar" aria-label="Abrir menu do guia">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
+      </button>
+      <a class="brand" href="/">
+        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <span>Noteelus</span>
+      </a>
+      <a class="guide-pill" href="/guide/pt-br/">Guia</a>
+    </div>
+    <div class="tools">
+      <button type="button" class="guide-search-trigger" data-guide-search-open aria-label="Buscar no guia">
+        <span class="guide-search-trigger-left">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+          <span class="guide-search-trigger-text">Buscar no guia…</span>
+        </span>
+        <span class="guide-search-kbd">⌘K</span>
+      </button>
+      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="Escuro" title="Alternar Claro / Escuro">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
+      </button>
+      <div class="lang-menu" data-lang-menu><button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Idioma" title="Idioma"><svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg><span class="lang-name-full" data-lang-full>Português (Brasil)</span><span class="lang-name-short" data-lang-short>PT</span><svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg></button><div class="lang-popover" data-lang-popover role="listbox" aria-label="Idioma" hidden><button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="false"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="false"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="false"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="false"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="true"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="false"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="false"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button></div></div>
+      <span class="tools-sep" aria-hidden="true"></span>
+      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+    </div>
+  </div>
+</header>
+
+<div class="guide-drawer-backdrop" data-guide-backdrop data-open="false"></div>
+
+<div class="guide-shell">
+  <aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar data-open="false" aria-label="Navegação do guia">
+    <div class="guide-sidebar-mobile-head">
+      <span>Guia do Noteelus</span>
+      <button type="button" class="guide-sidebar-close" data-guide-sidebar-close aria-label="Fechar menu do guia">×</button>
+    </div>
+    <nav>
+      <div class="guide-nav-group"><div class="guide-nav-heading">Comece aqui</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/pt-br/"><span>Boas-vindas ao Noteelus</span></a></li><li><a class="guide-nav-link" href="/guide/pt-br/getting-started/"><span>Instalação e uso diário</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Usos do dia a dia</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/pt-br/travel-journal/"><span>Planejar e reviver viagens</span></a></li><li><a class="guide-nav-link" href="/guide/pt-br/everyday-calculators/"><span>Orçamentos, receitas e listas ao vivo</span></a></li><li><a class="guide-nav-link" href="/guide/pt-br/spaces-and-organization/"><span>Espaços, navegadores e busca rápida</span></a></li><li><a class="guide-nav-link" href="/guide/pt-br/photos-and-video-editor/"><span>Fotos, vídeos e editor assistido</span></a></li><li><a class="guide-nav-link" href="/guide/pt-br/quick-capture-and-clipboard/"><span>Capturas da barra e área de transferência</span></a></li><li><a class="guide-nav-link" href="/guide/pt-br/phone-and-sync/"><span>Sincronização entre computador e celular</span></a></li><li><a class="guide-nav-link" href="/guide/pt-br/teamwork-and-sharing/"><span>Trabalho em equipe, compartilhamento e Wi-Fi local</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Privacidade e senhas</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/pt-br/privacy-and-vaults/"><span>Pastas privadas bloqueadas</span></a></li><li><a class="guide-nav-link" href="/guide/pt-br/keychain/"><span>Senhas, códigos 2FA e cartões</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Referência avançada e sintaxe</div><ul class="guide-nav-list"><li><a class="guide-nav-link is-active" aria-current="page" href="/guide/pt-br/writing-and-formatting/"><span>Escrita, formatação e links entre notas</span></a></li><li><a class="guide-nav-link" href="/guide/pt-br/formulas-and-charts/"><span>Fórmulas, campos e gráficos ao vivo</span></a></li><li><a class="guide-nav-link" href="/guide/pt-br/live-api-blocks/"><span>Dados da web ao vivo (blocos API)</span></a></li><li><a class="guide-nav-link" href="/guide/pt-br/shortcuts-and-cheatsheet/"><span>Atalhos e guia rápido</span></a></li></ul></div>
+    </nav>
+  </aside>
+
+  <main class="guide-article">
+    <div class="guide-breadcrumb">Referência avançada e sintaxe</div>
+    <h1>Escrita, formatação e links entre notas</h1>
+    <p class="guide-lead">Referência para formatação de texto, cores em linha, destaques, listas de seleção, blocos de aviso, seções recolhíveis e notas vinculadas.</p>
+    <p>Formate notas usando os botões da barra inferior ou digite Markdown simples diretamente na tela dividida. Ao contrário do Markdown estrito, <strong>uma única quebra de linha aparece exatamente onde você pressiona Enter</strong>.</p>
+<h2 id="estilos-de-texto-cores-e-destaques">Estilos de texto, cores e destaques<a class="guide-anchor" href="#estilos-de-texto-cores-e-destaques" aria-label="Link para Estilos de texto, cores e destaques">#</a></h2>
+<div class="example-split"><div class="example-split-head"><span>Estilos de texto e cores em linha</span></div><div class="example-split-grid"><div class="example-pane-source"><div class="example-pane-label"><span>O que você digita</span><button type="button" class="code-copy" data-copy-btn>Copiar</button></div><pre><code>**Negrito**, *itálico*, ***ambos***, ~~tachado~~ e `código em linha`.
+
+:red[Urgente], :green[confirmado], :blue[referência], :hl[destacado] e :u[sublinhado].
+
+Rota: Paris -&gt; Lisboa.</code></pre></div><div class="example-pane-result"><div class="example-pane-label"><span>O que você vê</span></div><div class="example-result-body"><p><strong>Negrito</strong>, <em>itálico</em>, <em><strong>ambos</strong></em>, <del>tachado</del> e <code>código em linha</code>.</p>
+<p><span class="n-red">Urgente</span>, <span class="n-green">confirmado</span>, <span class="n-blue">referência</span>, <span class="n-hl">destacado</span> e <span class="n-u">sublinhado</span>.</p>
+<p>Rota: Paris → Lisboa.</p></div></div></div></div>
+<aside class="callout is-note"><div class="callout-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.2v3.6M8 4.9h.01"/></svg><span>Símbolos literais</span></div><p>Coloque uma barra invertida <code>\</code> antes de um símbolo para mantê-lo como texto comum (por exemplo <code>\$budget</code> ou <code>\*sem itálico\*</code>).</p></aside>
+<h2 id="títulos-listas-e-caixas-de-seleção-interativas">Títulos, listas e caixas de seleção interativas<a class="guide-anchor" href="#títulos-listas-e-caixas-de-seleção-interativas" aria-label="Link para Títulos, listas e caixas de seleção interativas">#</a></h2>
+<p>Comece uma linha com <code>#</code> até <code>######</code> para títulos, <code>-</code> para listas com marcadores, <code>1.</code> para listas numeradas e <code>- [ ]</code> ou <code>- [x]</code> para caixas de seleção interativas que você marca direto na página renderizada.</p>
+<div class="example-split"><div class="example-split-head"><span>Listas de seleção interativas</span></div><div class="example-split-grid"><div class="example-pane-source"><div class="example-pane-label"><span>O que você digita</span><button type="button" class="code-copy" data-copy-btn>Copiar</button></div><pre><code>- [x] Reservar hotel em Alfama
+- [ ] Baixar mapa offline
+- [ ] Separar adaptador universal</code></pre></div><div class="example-pane-result"><div class="example-pane-label"><span>O que você vê</span></div><div class="example-result-body"><ul class="guide-checklist"><li><span class="guide-check-box is-checked" aria-hidden="true">✓</span><span>Reservar hotel em Alfama</span></li><li><span class="guide-check-box" aria-hidden="true"></span><span>Baixar mapa offline</span></li><li><span class="guide-check-box" aria-hidden="true"></span><span>Separar adaptador universal</span></li></ul></div></div></div></div>
+<h2 id="blocos-de-aviso-e-seções-recolhíveis">Blocos de aviso e seções recolhíveis<a class="guide-anchor" href="#blocos-de-aviso-e-seções-recolhíveis" aria-label="Link para Blocos de aviso e seções recolhíveis">#</a></h2>
+<p>Use blocos de aviso (<code>tip</code>, <code>note</code>, <code>important</code> ou <code>warning</code>) para destacar pontos importantes:</p>
+<div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>Copiar</button></div><pre><code>&gt; [!tip] Título opcional
+&gt; Lembrete útil ou dica rápida.
+
+&gt; [!warning]
+&gt; Tenha atenção antes de fazer isso.</code></pre></div>
+<p>Oculte listas longas ou detalhes extras dentro de um bloco recolhível <code>:::details</code> (adicione <code>{open}</code> para iniciar aberto):</p>
+<div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>Copiar</button></div><pre><code>:::details[Clique para abrir a lista de bagagem]
+- Capa de chuva
+- Carregador de viagem
+:::
+
+:::details[Aberto por padrão]{open}
+Começa expandido automaticamente.
+:::</code></pre></div>
+<h2 id="links-da-web-e-notas-vinculadas">Links da web e notas vinculadas<a class="guide-anchor" href="#links-da-web-e-notas-vinculadas" aria-label="Link para Links da web e notas vinculadas">#</a></h2>
+<ul><li><strong>Links da web</strong>: Cole qualquer endereço <code>https://...</code> diretamente, ou escreva <code>[Noteelus](https://noteelus.github.io/)</code>. Você pode escolher qual navegador abre os links por Espaço, Contêiner, Pasta ou Nota (veja <a href="/guide/pt-br/spaces-and-organization/#choose-which-web-browser-opens-your-links">Espaços, navegadores e busca rápida</a>).</li><li><strong>Vincular outra nota</strong>: Digite <code>::note[</code> no editor (ou clique em <strong>Vincular nota</strong> na barra de ferramentas) para escolher qualquer nota do seu espaço de trabalho:</li></ul>
+<div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>Copiar</button></div><pre><code>::note[Orçamento mensal]{budget=c436986d-64b8-4c57-91d0-789b124f22ba}</code></pre></div>
+<p>Clicar no cartão abre essa nota, e você também pode ler as variáveis dela (como <code>$budget.remaining</code>) dentro da nota atual.</p>
+<h2 id="web-clips-visual-cards">Web Clips (Cartões web)<a class="guide-anchor" href="#web-clips-visual-cards" aria-label="Link para Web Clips (Cartões web)">#</a></h2>
+<p>Quando você salva uma página com o <a href="/guide/pt-br/quick-capture-and-clipboard/#4-quick-note-screen-ocr-webclip">Webclip da barra</a>, o Noteelus insere um bloco contêiner <code>:::webclip</code> (<code>mode=&quot;easel&quot;</code>, <code>mode=&quot;article&quot;</code> ou <code>mode=&quot;bookmark&quot;</code>):</p>
+<div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>Copiar</button></div><pre><code>:::webclip[Guia do usuário do Noteelus]{url=&quot;https://noteelus.github.io/guide/&quot; mode=&quot;easel&quot; vw=1280 vh=800 sy=0 updated=&quot;2026-12-11T09:00:00Z&quot; domain=&quot;noteelus.github.io&quot;}
+![Guia do usuário do Noteelus](webclip_snapshot.png)
+:::</code></pre></div>
+<ul><li><strong>Cartão web (<code>easel</code>)</strong>: Renderiza o registro capturado dentro de um cartão interativo com um botão <strong>Atualizar</strong> de um clique e atributos opcionais <code>crop=&quot;left,top,width,height&quot;</code> / rolagem (<code>vw</code>, <code>vh</code>, <code>sy</code>).</li><li><strong>Artigo (<code>article</code>)</strong> e <strong>Marcador (<code>bookmark</code>)</strong>: Mantêm o texto Markdown extraído para leitura offline ou o resumo <code>excerpt</code> dentro do mesmo bloco <code>:::webclip</code>, viajando junto com a nota.</li></ul>
+<h2 id="tamanho-e-disposição-de-imagens-no-texto">Tamanho e disposição de imagens no texto<a class="guide-anchor" href="#tamanho-e-disposição-de-imagens-no-texto" aria-label="Link para Tamanho e disposição de imagens no texto">#</a></h2>
+<p>Além de usar o <strong>Editor de foto</strong> visual, você pode ajustar como uma foto inserida aparece na página com atributos opcionais:</p>
+<div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>Copiar</button></div><pre><code>![Pôr do sol em Lisboa](photo.png){w=60% align=center}
+![Detalhe ampliado](photo.png){w=40% crop=50,10,45,60}
+![Girada](photo.png){w=30% rot=90}</code></pre></div>
+    <nav class="guide-pager" aria-label="Páginas do guia">
+      <a class="pager-card" href="/guide/pt-br/keychain/"><span class="pager-dir">← Anterior</span><span class="pager-title">Senhas, códigos 2FA e cartões</span></a>
+      <a class="pager-card is-next" href="/guide/pt-br/formulas-and-charts/"><span class="pager-dir">Próximo →</span><span class="pager-title">Fórmulas, campos e gráficos ao vivo</span></a>
+    </nav>
+  </main>
+
+  <aside class="guide-toc" aria-label="Nesta página"><div class="guide-toc-title">Nesta página</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#estilos-de-texto-cores-e-destaques">Estilos de texto, cores e destaques</a></li><li><a class="guide-toc-link" href="#títulos-listas-e-caixas-de-seleção-interativas">Títulos, listas e caixas de seleção interativas</a></li><li><a class="guide-toc-link" href="#blocos-de-aviso-e-seções-recolhíveis">Blocos de aviso e seções recolhíveis</a></li><li><a class="guide-toc-link" href="#links-da-web-e-notas-vinculadas">Links da web e notas vinculadas</a></li><li><a class="guide-toc-link" href="#web-clips-visual-cards">Web Clips (Cartões web)</a></li><li><a class="guide-toc-link" href="#tamanho-e-disposição-de-imagens-no-texto">Tamanho e disposição de imagens no texto</a></li></ul></aside>
+</div>
+
+<dialog class="guide-search-dialog" data-guide-search-dialog aria-label="Buscar no Guia do Usuário do Noteelus">
+  <div class="guide-search-box">
+    <div class="guide-search-input-row">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+      <input type="search" class="guide-search-input" data-guide-search-input placeholder="Buscar recursos, fórmulas, mapas, atalhos…" autocomplete="off" spellcheck="false">
+      <button type="button" class="guide-search-close" data-guide-search-close>ESC</button>
+    </div>
+    <div class="guide-search-results" data-guide-search-results role="listbox"></div>
+  </div>
+</dialog>
+
+<footer class="site-footer">
+  <nav class="foot-links">
+    <a href="/" data-i18n="foot.home">Home</a>
+    <a href="/guide/pt-br/" data-i18n="nav.guide">Guide</a>
+    <a href="/download/" data-i18n="nav.download">Download</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
+    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
+    <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
+  </nav>
+  <div>© 2026 Noteelus</div>
+</footer>
+
+<script src="/assets/i18n.js?v=15"></script>
+<script src="/assets/site.js?v=12"></script>
+<script src="/assets/guide.js?v=2"></script>
+</body>
+</html>

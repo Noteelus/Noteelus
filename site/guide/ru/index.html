@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ru" data-guide-lang="ru" data-guide-slug="" data-guide-search="/guide/ru/search-index.json" data-copied-label="Скопировано" data-search-empty="По запросу «{q}» ничего не найдено." class="guide-page">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Руководство пользователя Noteelus</title>
+<meta name="description" content="Локальный блокнот для поездок, бюджетов, рецептов, фото и паролей на компьютере и телефоне.">
+<link rel="canonical" href="https://noteelus.github.io/guide/ru/">
+<link rel="alternate" hreflang="en" href="https://noteelus.github.io/guide/">
+<link rel="alternate" hreflang="zh-CN" href="https://noteelus.github.io/guide/zh-cn/">
+<link rel="alternate" hreflang="ru" href="https://noteelus.github.io/guide/ru/">
+<link rel="alternate" hreflang="es" href="https://noteelus.github.io/guide/es/">
+<link rel="alternate" hreflang="pt-BR" href="https://noteelus.github.io/guide/pt-br/">
+<link rel="alternate" hreflang="fr" href="https://noteelus.github.io/guide/fr/">
+<link rel="alternate" hreflang="tr" href="https://noteelus.github.io/guide/tr/">
+<link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/guide/">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<meta name="theme-color" content="#FAF9F5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Noteelus">
+<meta property="og:title" content="Руководство пользователя Noteelus">
+<meta property="og:description" content="Локальный блокнот для поездок, бюджетов, рецептов, фото и паролей на компьютере и телефоне.">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=6">
+<meta property="og:url" content="https://noteelus.github.io/guide/ru/">
+<script>
+(function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
+</script>
+<link rel="stylesheet" href="/assets/site.css?v=18">
+<link rel="stylesheet" href="/assets/guide.css?v=2">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="guide-brand-wrap">
+      <button type="button" class="guide-menu-btn" data-guide-menu-btn aria-expanded="false" aria-controls="guide-sidebar" aria-label="Открыть меню руководства">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
+      </button>
+      <a class="brand" href="/">
+        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <span>Noteelus</span>
+      </a>
+      <a class="guide-pill" href="/guide/ru/">Справка</a>
+    </div>
+    <div class="tools">
+      <button type="button" class="guide-search-trigger" data-guide-search-open aria-label="Поиск по справке">
+        <span class="guide-search-trigger-left">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+          <span class="guide-search-trigger-text">Поиск по справке…</span>
+        </span>
+        <span class="guide-search-kbd">⌘K</span>
+      </button>
+      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="Тёмная" title="Переключить светлую / тёмную тему">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
+      </button>
+      <div class="lang-menu" data-lang-menu><button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Язык" title="Язык"><svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg><span class="lang-name-full" data-lang-full>Русский</span><span class="lang-name-short" data-lang-short>RU</span><svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg></button><div class="lang-popover" data-lang-popover role="listbox" aria-label="Язык" hidden><button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="false"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="false"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="true"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="false"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="false"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="false"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="false"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button></div></div>
+      <span class="tools-sep" aria-hidden="true"></span>
+      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+    </div>
+  </div>
+</header>
+
+<div class="guide-drawer-backdrop" data-guide-backdrop data-open="false"></div>
+
+<div class="guide-shell">
+  <aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar data-open="false" aria-label="Навигация по руководству">
+    <div class="guide-sidebar-mobile-head">
+      <span>Руководство Noteelus</span>
+      <button type="button" class="guide-sidebar-close" data-guide-sidebar-close aria-label="Закрыть меню руководства">×</button>
+    </div>
+    <nav>
+      <div class="guide-nav-group"><div class="guide-nav-heading">Начало работы</div><ul class="guide-nav-list"><li><a class="guide-nav-link is-active" aria-current="page" href="/guide/ru/"><span>Добро пожаловать в Noteelus</span></a></li><li><a class="guide-nav-link" href="/guide/ru/getting-started/"><span>Установка и настройка</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Повседневные задачи</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/ru/travel-journal/"><span>Планирование и дневник поездок</span></a></li><li><a class="guide-nav-link" href="/guide/ru/everyday-calculators/"><span>Бюджеты, рецепты и списки</span></a></li><li><a class="guide-nav-link" href="/guide/ru/spaces-and-organization/"><span>Пространства, браузеры и поиск</span></a></li><li><a class="guide-nav-link" href="/guide/ru/photos-and-video-editor/"><span>Фото, видео и встроенный редактор</span></a></li><li><a class="guide-nav-link" href="/guide/ru/quick-capture-and-clipboard/"><span>Захват из трея и буфер обмена</span></a></li><li><a class="guide-nav-link" href="/guide/ru/phone-and-sync/"><span>Синхронизация компьютера и телефона</span></a></li><li><a class="guide-nav-link" href="/guide/ru/teamwork-and-sharing/"><span>Совместная работа и локальный Wi-Fi</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Приватность и пароли</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/ru/privacy-and-vaults/"><span>Личные папки под замком</span></a></li><li><a class="guide-nav-link" href="/guide/ru/keychain/"><span>Пароли, коды 2FA и карты</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Справочник синтаксиса</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/ru/writing-and-formatting/"><span>Текст, оформление и ссылки на заметки</span></a></li><li><a class="guide-nav-link" href="/guide/ru/formulas-and-charts/"><span>Формулы, поля и живые графики</span></a></li><li><a class="guide-nav-link" href="/guide/ru/live-api-blocks/"><span>Внешние данные (API-блоки)</span></a></li><li><a class="guide-nav-link" href="/guide/ru/shortcuts-and-cheatsheet/"><span>Горячие клавиши и шпаргалка</span></a></li></ul></div>
+    </nav>
+  </aside>
+
+  <main class="guide-article">
+    <div class="guide-breadcrumb">Начало работы</div>
+    <h1>Добро пожаловать в Noteelus</h1>
+    <p class="guide-lead">Локальный блокнот для поездок, бюджетов, рецептов, фото и паролей на компьютере и телефоне.</p>
+    <p>Noteelus работает без подключения к интернету на macOS, Windows и Android. Приложение помогает планировать поездки, пересчитывать рецепты, вести бюджет, обрезать видео, разделять рабочие и личные записи, а также хранить важные документы и пароли под замком на ваших устройствах.</p>
+<p>Все данные хранятся локально на компьютере или телефоне. Создавать аккаунт Noteelus не нужно, и на серверы Noteelus ничего не отправляется.</p>
+<figure class="guide-figure"><div class="frame"><video src="/assets/clips/split-live.mp4?v=9" poster="/assets/clips/split-live.jpg?v=9" data-src-light="/assets/clips/split-live.mp4?v=9" data-src-dark="/assets/clips/split-live-dark.mp4?v=9" data-poster-light="/assets/clips/split-live.jpg?v=9" data-poster-dark="/assets/clips/split-live-dark.jpg?v=9" muted loop playsinline preload="none" aria-label="Noteelus показывает заметку о выходных в Лиссабоне в полноэкранном режиме просмотра, пролистывает маршрут и бюджетные таблицы, затем переключается на боковую панель, проводник и раздельный экран."></video></div><figcaption>Читайте и обновляйте заметку прямо в полноэкранном просмотре, а при необходимости переключайтесь на боковую панель, проводник или режим рядом.</figcaption></figure>
+<h2 id="выберите-тему">Выберите тему<a class="guide-anchor" href="#выберите-тему" aria-label="Ссылка на Выберите тему">#</a></h2>
+<div class="guide-cards"><a class="guide-card" href="/guide/ru/travel-journal/"><span class="guide-card-title">Планирование и дневник поездок</span><span class="guide-card-desc">Соберите маршрут, список вещей, PDF с бронями, фото и офлайн 3D- или 2D-карту в одной заметке.</span></a><a class="guide-card" href="/guide/ru/everyday-calculators/"><span class="guide-card-title">Бюджеты, рецепты и списки</span><span class="guide-card-desc">Измените число порций или сумму в бюджете, и таблицы с графиками пересчитаются сразу.</span></a><a class="guide-card" href="/guide/ru/spaces-and-organization/"><span class="guide-card-title">Пространства, браузеры и поиск</span><span class="guide-card-desc">Разделите Личное, Работу и Поездки и выберите, какой браузер открывает ссылки в каждом пространстве.</span></a><a class="guide-card" href="/guide/ru/photos-and-video-editor/"><span class="guide-card-title">Фото, видео и встроенный редактор</span><span class="guide-card-desc">Обрезайте фото, вырезайте лишние фрагменты из видео, выбирайте звуковую дорожку и просматривайте все файлы в единой галерее.</span></a><a class="guide-card" href="/guide/ru/quick-capture-and-clipboard/"><span class="guide-card-title">Захват из трея и буфер обмена</span><span class="guide-card-desc">Делайте снимки экрана, снимки с ручной прокруткой, запись видео со звуком, веб-карточки, распознавание текста (OCR) и открывайте локальную историю буфера обмена из системной панели.</span></a><a class="guide-card" href="/guide/ru/phone-and-sync/"><span class="guide-card-title">Синхронизация компьютера и телефона</span><span class="guide-card-desc">Передайте приложение Android на телефон по QR-коду и синхронизируйте устройства через собственный Google Drive.</span></a><a class="guide-card" href="/guide/ru/teamwork-and-sharing/"><span class="guide-card-title">Совместная работа и локальный Wi-Fi</span><span class="guide-card-desc">Отправьте план поездки по ссылке или редактируйте заметки вместе в одной сети Wi-Fi через LAN-пространства.</span></a><a class="guide-card" href="/guide/ru/privacy-and-vaults/"><span class="guide-card-title">Личные папки под замком</span><span class="guide-card-desc">Закройте сканы паспортов, налоговые документы и личный дневник паролем или биометрией.</span></a><a class="guide-card" href="/guide/ru/keychain/"><span class="guide-card-title">Пароли, коды 2FA и карты</span><span class="guide-card-desc">Храните логины, 6-значные коды 2FA и банковские карты с автозаполнением на Android и автовводом на компьютере.</span></a></div>
+<h2 id="простой-старт">Простой старт<a class="guide-anchor" href="#простой-старт" aria-label="Ссылка на Простой старт">#</a></h2>
+<ul><li><strong>Сначала кнопки и меню</strong>: форматировать текст, добавлять чеклисты, вставлять таблицы, редактировать фото и видео и строить карты поездок можно через панель инструментов и контекстное меню, даже не вводя разметку вручную.</li><li><strong>Встроенные демозаметки</strong>: при первом запуске Noteelus создаёт небольшой набор примеров (приветственную заметку, бюджет, рецепт яблочного пирога и поездку в Японию), чтобы вы сразу попробовали возможности. Их можно удалить в любой момент или создать снова в разделе <strong>Настройки</strong>.</li><li><strong>Полный справочник синтаксиса</strong>: когда захотите вводить формулы, графики или API-блоки текстом, загляните в раздел <strong>Справочник синтаксиса</strong> внизу бокового меню.</li></ul>
+<aside class="callout is-tip"><div class="callout-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8a4.2 4.2 0 0 0-2.5 7.6c.4.3.7.8.7 1.3v.6h3.6v-.6c0-.5.3-1 .7-1.3A4.2 4.2 0 0 0 8 1.8z"/><path d="M6.4 13.5h3.2"/></svg><span>Поиск по руководству в любой момент</span></div><p>Нажмите <kbd>⌘K</kbd> (или <kbd>Ctrl+K</kbd> на Windows и Linux), чтобы найти нужную тему, например <em>браузер</em>, <em>видео</em>, <em>рецепт</em>, <em>телефон</em> или <em>Wi-Fi</em>.</p></aside>
+    <nav class="guide-pager" aria-label="Страницы руководства">
+      <div></div>
+      <a class="pager-card is-next" href="/guide/ru/getting-started/"><span class="pager-dir">Далее →</span><span class="pager-title">Установка и настройка</span></a>
+    </nav>
+  </main>
+
+  <aside class="guide-toc" aria-label="На этой странице"><div class="guide-toc-title">На этой странице</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#выберите-тему">Выберите тему</a></li><li><a class="guide-toc-link" href="#простой-старт">Простой старт</a></li></ul></aside>
+</div>
+
+<dialog class="guide-search-dialog" data-guide-search-dialog aria-label="Поиск по руководству Noteelus">
+  <div class="guide-search-box">
+    <div class="guide-search-input-row">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+      <input type="search" class="guide-search-input" data-guide-search-input placeholder="Поиск функций, формул, карт, сочетаний…" autocomplete="off" spellcheck="false">
+      <button type="button" class="guide-search-close" data-guide-search-close>ESC</button>
+    </div>
+    <div class="guide-search-results" data-guide-search-results role="listbox"></div>
+  </div>
+</dialog>
+
+<footer class="site-footer">
+  <nav class="foot-links">
+    <a href="/" data-i18n="foot.home">Home</a>
+    <a href="/guide/ru/" data-i18n="nav.guide">Guide</a>
+    <a href="/download/" data-i18n="nav.download">Download</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
+    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
+    <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
+  </nav>
+  <div>© 2026 Noteelus</div>
+</footer>
+
+<script src="/assets/i18n.js?v=15"></script>
+<script src="/assets/site.js?v=12"></script>
+<script src="/assets/guide.js?v=2"></script>
+</body>
+</html>
