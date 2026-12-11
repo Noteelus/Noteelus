@@ -248,6 +248,8 @@
     <string name="composition_error_field_quotes_inside_value">guillemets au milieu de la valeur de %1$s</string>
     <string name="composition_error_field_without_value">ce champ attend {nom=valeur}</string>
     <string name="composition_hint_unknown_component">composant Notee inconnu (version plus récente ?)</string>
+    <string name="composition_code_copy">Copier le code</string>
+    <string name="composition_code_copied">Copié</string>
     <string name="composition_banner_newer_version">Cette note utilise une version plus récente de Noteelus</string>
     <string name="composition_callout_note">Note</string>
     <string name="composition_callout_tip">Astuce</string>

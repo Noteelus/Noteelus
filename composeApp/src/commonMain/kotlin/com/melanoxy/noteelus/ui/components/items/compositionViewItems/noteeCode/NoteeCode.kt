@@ -1,20 +1,62 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCode
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.highlightSearchText
+import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Copy
+import com.melanoxy.noteelus.ui.screens.composition.LocalDrawsPdf
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneSearch
+import com.melanoxy.noteelus.ui.screens.composition.LocalPictureLoads
 import com.melanoxy.noteelus.ui.screens.composition.NoteeShownEditing
 import com.melanoxy.noteelus.ui.screens.composition.NoteeShownTextField
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
@@ -24,6 +66,10 @@ import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
+import kotlinx.coroutines.delay
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_code_copied
+import noteelus.composeapp.generated.resources.composition_code_copy
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -39,18 +85,25 @@ fun NoteeCode(
     menuKey: String? = null,
 ) {
     val lineSpacing = LocalPaneLineSpacing.current
+    val forExport = LocalPictureLoads.current != null || LocalDrawsPdf.current
 
     if (editing != null) {
         // Typed in as plain text, in the same box and font as at rest
-        NoteeShownTextField(
-            modifier = modifier.fillMaxWidth()
-                .background(Notee.colors.insetBg, RoundedCornerShape(CornerShapeInSize))
-                .padding(MediumPadding),
-            text = code,
-            style = EditorStyle(lineSpacing = lineSpacing).copy(color = Notee.colors.text, fontWeight = FontWeight.Normal),
-            editing = editing,
-            menuKey = menuKey,
-        )
+        NoteeCodeBox(
+            modifier = modifier.fillMaxWidth(),
+            codeText = code.text,
+            forExport = forExport,
+        ) {
+            NoteeShownTextField(
+                modifier = Modifier.fillMaxWidth()
+                    .background(Notee.colors.insetBg, RoundedCornerShape(CornerShapeInSize))
+                    .padding(MediumPadding),
+                text = code,
+                style = EditorStyle(lineSpacing = lineSpacing).copy(color = Notee.colors.text, fontWeight = FontWeight.Normal),
+                editing = editing,
+                menuKey = menuKey,
+            )
+        }
         return
     }
 
@@ -66,9 +119,12 @@ fun NoteeCode(
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
-
-        SelectionContainer {
-            Column {
+        NoteeCodeBox(
+            modifier = Modifier.fillMaxWidth(),
+            codeText = code.text,
+            forExport = forExport,
+        ) {
+            SelectionContainer {
                 Text(
                     modifier = Modifier.fillMaxWidth()
                         .background(Notee.colors.insetBg, RoundedCornerShape(CornerShapeInSize))
@@ -79,8 +135,12 @@ fun NoteeCode(
                         fontWeight = FontWeight.Normal
                     )
                 )
+            }
+        }
 
-                if (hint != null) Text(
+        if (hint != null) {
+            SelectionContainer {
+                Text(
                     modifier = Modifier.padding(horizontal = MediumPadding),
                     text = stringResource(hint),
                     style = NoteeStyle().copy(
@@ -92,7 +152,118 @@ fun NoteeCode(
                 )
             }
         }
-
     }
+}
 
+@Composable
+private fun NoteeCodeBox(
+    modifier: Modifier,
+    codeText: String,
+    forExport: Boolean,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    var isHovered by remember { mutableStateOf(false) }
+    var copyCount by remember { mutableIntStateOf(0) }
+    var justCopied by remember { mutableStateOf(false) }
+    LaunchedEffect(copyCount) {
+        if (copyCount > 0) {
+            justCopied = true
+            delay(1500L)
+            justCopied = false
+        }
+    }
+    val latestCode by rememberUpdatedState(codeText)
+    val clipboardManager = LocalClipboardManager.current
+
+    Box(
+        modifier = modifier.then(
+            if (forExport) Modifier else Modifier.pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val isMouse = event.changes.firstOrNull()?.type != PointerType.Touch
+                        when (event.type) {
+                            PointerEventType.Enter, PointerEventType.Move -> if (isMouse) isHovered = true
+                            PointerEventType.Exit -> isHovered = false
+                        }
+                    }
+                }
+            }
+        )
+    ) {
+        content()
+        if (!forExport && codeText.isNotEmpty()) {
+            CodeCopyButton(
+                visible = isHovered || justCopied,
+                copied = justCopied,
+                onCopy = {
+                    runCatching { clipboardManager.setText(AnnotatedString(latestCode)) }
+                    copyCount++
+                },
+                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun CodeCopyButton(
+    visible: Boolean,
+    copied: Boolean,
+    onCopy: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val alpha by animateFloatAsState(if (visible) 1f else 0f, tween(120))
+    if (!visible && alpha <= 0f) return
+
+    val interactionSource = remember { MutableInteractionSource() }
+    val isButtonHovered by interactionSource.collectIsHoveredAsState()
+    val isButtonPressed by interactionSource.collectIsPressedAsState()
+    val lit = Notee.colors.menuLit
+    val targetBg = when {
+        isButtonPressed -> lit.copy(alpha = lit.alpha * 2f).compositeOver(Notee.colors.menuBg)
+        isButtonHovered -> lit.copy(alpha = lit.alpha * 1.3f).compositeOver(Notee.colors.menuBg)
+        else -> Notee.colors.menuBg
+    }
+    val bg by animateColorAsState(targetBg, tween(120))
+    val tint by animateColorAsState(
+        targetValue = when {
+            copied -> Notee.colors.accent
+            isButtonHovered -> Notee.colors.text
+            else -> Notee.colors.icon
+        },
+        animationSpec = tween(120),
+    )
+    val shape = RoundedCornerShape(6.dp)
+    val labelRes = if (copied) Res.string.composition_code_copied else Res.string.composition_code_copy
+    val label = stringResource(labelRes)
+
+    NoteeTooltip(modifier = modifier, labelResourceId = labelRes) {
+        Box(
+            modifier = Modifier
+                .size(26.dp)
+                .alpha(alpha)
+                .clip(shape)
+                .background(bg, shape)
+                .border(1.dp, Notee.colors.menuBorder, shape)
+                .hoverable(interactionSource)
+                .pointerHoverIcon(PointerIcon.Hand)
+                .focusProperties { canFocus = false }
+                .semantics { contentDescription = label }
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onCopy,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = if (copied) Icons.Filled.Check else ActionbarIconPack.Copy,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(15.dp),
+            )
+        }
+    }
 }
