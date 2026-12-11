@@ -77,6 +77,7 @@ interface DesktopCapturePlatform {
     fun configureScreenOverlayWindow(windowTitle: String, x: Double, y: Double, width: Double, height: Double) {
         configureOverlayWindow(windowTitle, isScreenOverlay = true)
     }
+    fun registerOutsideClickDismiss(ownerWindowTitle: String, onOutsideClick: () -> Unit): () -> Unit = {}
 
     fun listWindows(): List<CaptureWindowInfo>
     fun captureRectToPng(x: Double, y: Double, w: Double, h: Double, windowId: Long, outPngPath: String): Result<Unit>

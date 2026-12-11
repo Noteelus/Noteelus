@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
+import com.melanoxy.noteelus.data.capture.DesktopGlobalHotkeyRegistry
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardEntry
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardHistoryStore
 import com.melanoxy.noteelus.data.keychain.KeychainPlatformActions
@@ -65,8 +67,19 @@ internal fun DesktopClipboardPaletteWindow(
     onTogglePaused: () -> Unit,
     onUnlockApp: () -> Unit,
     onConfigurePreviewWindow: () -> Unit = {},
+    onRegisterOutsideClick: (onOutsideClick: () -> Unit) -> () -> Unit = { {} },
 ) {
     if (!visible) return
+
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+    DisposableEffect(visible) {
+        val stopOutside = onRegisterOutsideClick { currentOnDismiss() }
+        val stopEsc = DesktopGlobalHotkeyRegistry.registerEscapeKeyListener { currentOnDismiss() }
+        onDispose {
+            stopEsc()
+            stopOutside()
+        }
+    }
 
     val windowState = rememberWindowState(
         position = WindowPosition(Alignment.Center),
