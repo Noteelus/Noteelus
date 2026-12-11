@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.159] - 2026-12-11
+- Added a repeat/loop toggle to the audio player, kept audio playing when Noteelus loses focus or moves to the background (while continuing to pause/stop videos), and fixed replaying audio after playback finishes.
+
 ## [1.0.158] - 2026-12-11
 - Made the capture region selector overlay and video recording bar multi-screen aware, spanning all connected displays with exact per-screen alignment and automatic toolbar following.
 
