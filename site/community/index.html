@@ -15,11 +15,15 @@
 <meta property="og:description" content="Questions, ideas, and bug reports for Noteelus.">
 <meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=6">
 <meta property="og:url" content="https://noteelus.github.io/community/">
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js" crossorigin>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js" crossorigin>
 <script>
-(function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
+(function(){var r=document.documentElement;try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)r.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)r.setAttribute("data-theme","dark");}try{if(new URLSearchParams(window.location.search).get("t"))r.setAttribute("data-com-view","detail");if(localStorage.getItem("noteelus_com_auth_hint")==="1")r.setAttribute("data-com-auth","pending");}catch(_){}})();
 </script>
 <link rel="stylesheet" href="/assets/site.css?v=19">
-<link rel="stylesheet" href="/assets/community.css?v=6">
+<link rel="stylesheet" href="/assets/community.css?v=7">
 </head>
 <body>
 
@@ -78,6 +82,10 @@
     <p data-i18n="com.sub">Questions, ideas, and bug reports.</p>
 
     <div class="com-auth-bar" id="com-auth-bar">
+      <div class="com-auth-pending" id="com-auth-pending" aria-hidden="true">
+        <span class="com-skel-pill com-skel-auth-pill"></span>
+      </div>
+
       <div class="com-auth-signed-out" id="com-signed-out">
         <button type="button" class="btn outline small com-google-btn" id="com-signin-btn">
           <svg class="com-g-ico" viewBox="0 0 18 18" width="16" height="16" aria-hidden="true">
@@ -155,7 +163,51 @@
       </div>
     </div>
 
-    <div class="com-loading" id="com-loading" data-i18n="com.loading" hidden>Loading posts...</div>
+    <div class="com-feed com-skeleton" id="com-skeleton" role="status" aria-busy="true">
+      <span class="com-sr-only" data-i18n="com.loading">Loading posts...</span>
+      <div class="com-list">
+        <div class="com-skel-row" aria-hidden="true">
+          <div class="com-skel-main">
+            <span class="com-skel-line com-skel-title" style="width:64%"></span>
+            <span class="com-skel-line com-skel-meta" style="width:38%"></span>
+          </div>
+          <div class="com-skel-aside">
+            <span class="com-skel-line com-skel-count"></span>
+            <span class="com-skel-pill com-skel-vote"></span>
+          </div>
+        </div>
+        <div class="com-skel-row" aria-hidden="true">
+          <div class="com-skel-main">
+            <span class="com-skel-line com-skel-title" style="width:52%"></span>
+            <span class="com-skel-line com-skel-meta" style="width:32%"></span>
+          </div>
+          <div class="com-skel-aside">
+            <span class="com-skel-line com-skel-count"></span>
+            <span class="com-skel-pill com-skel-vote"></span>
+          </div>
+        </div>
+        <div class="com-skel-row" aria-hidden="true">
+          <div class="com-skel-main">
+            <span class="com-skel-line com-skel-title" style="width:72%"></span>
+            <span class="com-skel-line com-skel-meta" style="width:42%"></span>
+          </div>
+          <div class="com-skel-aside">
+            <span class="com-skel-line com-skel-count"></span>
+            <span class="com-skel-pill com-skel-vote"></span>
+          </div>
+        </div>
+        <div class="com-skel-row" aria-hidden="true">
+          <div class="com-skel-main">
+            <span class="com-skel-line com-skel-title" style="width:58%"></span>
+            <span class="com-skel-line com-skel-meta" style="width:35%"></span>
+          </div>
+          <div class="com-skel-aside">
+            <span class="com-skel-line com-skel-count"></span>
+            <span class="com-skel-pill com-skel-vote"></span>
+          </div>
+        </div>
+      </div>
+    </div>
     <div class="com-feed" id="com-feed" hidden>
       <div class="com-list" id="com-thread-list"></div>
     </div>
@@ -172,10 +224,45 @@
       <span data-i18n="com.back">Back to all posts</span>
     </button>
 
-    <article class="com-detail-card" id="com-detail-card"></article>
+    <div class="com-detail-card com-detail-skeleton" id="com-detail-skeleton" aria-busy="true" hidden>
+      <div class="com-skel-badges" aria-hidden="true">
+        <span class="com-skel-pill com-skel-badge"></span>
+        <span class="com-skel-pill com-skel-badge-sm"></span>
+      </div>
+      <span class="com-skel-line com-skel-detail-title" style="width:74%" aria-hidden="true"></span>
+      <span class="com-skel-line com-skel-meta" style="width:36%" aria-hidden="true"></span>
+      <div class="com-skel-body" aria-hidden="true">
+        <span class="com-skel-line" style="width:94%"></span>
+        <span class="com-skel-line" style="width:88%"></span>
+        <span class="com-skel-line" style="width:62%"></span>
+      </div>
+    </div>
 
-    <div class="com-replies-section">
+    <article class="com-detail-card" id="com-detail-card" hidden></article>
+
+    <div class="com-replies-section" id="com-replies-section" hidden>
       <h2 class="com-replies-heading" id="com-replies-heading">Replies</h2>
+      <div class="com-replies-panel com-replies-skeleton" id="com-replies-skeleton" aria-hidden="true" hidden>
+        <div class="com-reply-card">
+          <div class="com-skel-reply-head">
+            <span class="com-skel-circle"></span>
+            <span class="com-skel-line com-skel-meta" style="width:140px"></span>
+          </div>
+          <div class="com-skel-body">
+            <span class="com-skel-line" style="width:86%"></span>
+            <span class="com-skel-line" style="width:54%"></span>
+          </div>
+        </div>
+        <div class="com-reply-card">
+          <div class="com-skel-reply-head">
+            <span class="com-skel-circle"></span>
+            <span class="com-skel-line com-skel-meta" style="width:118px"></span>
+          </div>
+          <div class="com-skel-body">
+            <span class="com-skel-line" style="width:72%"></span>
+          </div>
+        </div>
+      </div>
       <div class="com-replies-panel" id="com-replies-panel" hidden>
         <div class="com-replies-list" id="com-replies-list"></div>
       </div>
@@ -279,9 +366,9 @@
   <div>© 2026 Noteelus</div>
 </footer>
 
-<script src="/assets/i18n.js?v=17"></script>
+<script src="/assets/i18n.js?v=18"></script>
 <script src="/assets/site.js?v=12"></script>
 <script src="/community/firebase-config.js?v=3"></script>
-<script type="module" src="/assets/community.js?v=5"></script>
+<script type="module" src="/assets/community.js?v=6"></script>
 </body>
 </html>

@@ -17,12 +17,16 @@
 
   var state = {
     user: null,
+    authResolved: false,
     category: "all",
     sort: "recent",
     threads: [],
     lastDoc: null,
     hasMore: false,
     loading: false,
+    hasLoaded: false,
+    loadingDetail: false,
+    loadingReplies: false,
     activeThreadId: null,
     activeThread: null,
     replies: [],
@@ -32,6 +36,8 @@
 
   var fb = null;
   var demoData = null;
+  var loadSeq = 0;
+  var detailSeq = 0;
 
   var els = {
     signedOut: document.getElementById("com-signed-out"),
@@ -56,14 +62,17 @@
     filterLabel: document.getElementById("com-filter-label"),
     catBtns: Array.prototype.slice.call(document.querySelectorAll("#com-filter-popover [data-cat]")),
     sortBtns: Array.prototype.slice.call(document.querySelectorAll("[data-sort]")),
-    loading: document.getElementById("com-loading"),
+    skeleton: document.getElementById("com-skeleton"),
     feed: document.getElementById("com-feed"),
     threadList: document.getElementById("com-thread-list"),
     empty: document.getElementById("com-empty"),
     loadMoreBtn: document.getElementById("com-load-more"),
     backBtn: document.getElementById("com-back-btn"),
+    detailSkeleton: document.getElementById("com-detail-skeleton"),
     detailCard: document.getElementById("com-detail-card"),
+    repliesSection: document.getElementById("com-replies-section"),
     repliesHeading: document.getElementById("com-replies-heading"),
+    repliesSkeleton: document.getElementById("com-replies-skeleton"),
     repliesPanel: document.getElementById("com-replies-panel"),
     repliesList: document.getElementById("com-replies-list"),
     repliesEmpty: document.getElementById("com-replies-empty"),
@@ -338,6 +347,10 @@
   }
 
   function updateAuthBar() {
+    if (!state.authResolved && document.documentElement.getAttribute("data-com-auth") === "pending") {
+      return;
+    }
+    document.documentElement.removeAttribute("data-com-auth");
     var u = state.user;
     if (u) {
       els.signedOut.hidden = true;
@@ -421,11 +434,20 @@
   }
 
   function renderThreadList() {
+    if (!state.hasLoaded || (state.loading && state.threads.length === 0)) {
+      if (els.skeleton) els.skeleton.hidden = false;
+      els.feed.hidden = true;
+      els.empty.hidden = true;
+      els.loadMoreBtn.hidden = true;
+      return;
+    }
+
+    if (els.skeleton) els.skeleton.hidden = true;
     clearNode(els.threadList);
     var items = getVisibleThreads();
     var hasItems = items.length > 0;
     els.feed.hidden = !hasItems;
-    if (!hasItems && !state.loading) {
+    if (!hasItems) {
       els.empty.textContent = state.category !== "all" ? t("com.empty.filter") : t("com.empty");
       els.empty.hidden = false;
     } else {
@@ -537,6 +559,9 @@
     if (!thread) return;
     els.listView.hidden = true;
     els.detailView.hidden = false;
+    if (els.detailSkeleton) els.detailSkeleton.hidden = true;
+    els.detailCard.hidden = false;
+    if (els.repliesSection) els.repliesSection.hidden = false;
 
     clearNode(els.detailCard);
 
@@ -672,6 +697,14 @@
 
   function renderReplies() {
     clearNode(els.repliesList);
+    if (state.loadingReplies) {
+      els.repliesHeading.textContent = t("com.replies.title");
+      if (els.repliesSkeleton) els.repliesSkeleton.hidden = false;
+      els.repliesPanel.hidden = true;
+      els.repliesEmpty.hidden = true;
+      return;
+    }
+    if (els.repliesSkeleton) els.repliesSkeleton.hidden = true;
     var count = state.replies.length;
     els.repliesHeading.textContent = t("com.replies.title") + (count ? " (" + count + ")" : "");
     els.repliesPanel.hidden = count === 0;
@@ -900,43 +933,59 @@
 
   async function initFirebase() {
     var base = "https://www.gstatic.com/firebasejs/" + FIREBASE_VER + "/";
-    var appMod = await import(base + "firebase-app.js");
-    var authMod = await import(base + "firebase-auth.js");
-    var fsMod = await import(base + "firebase-firestore.js");
+    var authImport = import(base + "firebase-auth.js");
+    var coreMods = await Promise.all([
+      import(base + "firebase-app.js"),
+      import(base + "firebase-firestore.js")
+    ]);
+    var appMod = coreMods[0];
+    var fsMod = coreMods[1];
 
     var app = appMod.initializeApp(cfg);
     if (appCheckKey) {
-      try {
-        var acMod = await import(base + "firebase-app-check.js");
+      import(base + "firebase-app-check.js").then(function (acMod) {
         acMod.initializeAppCheck(app, {
           provider: new acMod.ReCaptchaV3Provider(appCheckKey),
           isTokenAutoRefreshEnabled: true
         });
-      } catch (_) {}
+      }).catch(function () {});
     }
 
-    var auth = authMod.getAuth(app);
     var db = fsMod.getFirestore(app);
-    var provider = new authMod.GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: "select_account" });
+    fb = { app: app, auth: null, db: db, provider: null, authMod: null, fsMod: fsMod, authReady: null };
 
-    fb = { app: app, auth: auth, db: db, provider: provider, authMod: authMod, fsMod: fsMod };
+    fb.authReady = authImport.then(function (authMod) {
+      var auth = authMod.getAuth(app);
+      var provider = new authMod.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      fb.auth = auth;
+      fb.provider = provider;
+      fb.authMod = authMod;
 
-    try {
-      await authMod.getRedirectResult(auth);
-    } catch (_) {}
+      authMod.getRedirectResult(auth).catch(function () {});
 
-    authMod.onAuthStateChanged(auth, function (user) {
-      state.user = user || null;
-      loadLocalVotes(state.user ? state.user.uid : null);
+      authMod.onAuthStateChanged(auth, function (user) {
+        state.user = user || null;
+        state.authResolved = true;
+        try {
+          if (state.user) localStorage.setItem("noteelus_com_auth_hint", "1");
+          else localStorage.removeItem("noteelus_com_auth_hint");
+        } catch (_) {}
+        loadLocalVotes(state.user ? state.user.uid : null);
+        updateAuthBar();
+        if (state.activeThreadId && state.activeThread) {
+          reconcileActiveThreadVote().then(function () {
+            if (state.activeThreadId && state.activeThread) {
+              renderDetailView();
+            }
+          });
+        } else if (!state.activeThreadId && state.hasLoaded) {
+          renderThreadList();
+        }
+      });
+    }).catch(function () {
+      state.authResolved = true;
       updateAuthBar();
-      if (state.activeThreadId) {
-        reconcileActiveThreadVote().then(function () {
-          renderDetailView();
-        });
-      } else {
-        renderThreadList();
-      }
     });
   }
 
@@ -963,10 +1012,14 @@
       loadLocalVotes(state.user.uid);
       updateAuthBar();
       renderThreadList();
-      if (state.activeThreadId) renderDetailView();
+      if (state.activeThreadId && state.activeThread) renderDetailView();
       return;
     }
     if (!fb) return;
+    if (!fb.auth && fb.authReady) {
+      await fb.authReady;
+    }
+    if (!fb.auth) return;
     try {
       await fb.authMod.signInWithPopup(fb.auth, fb.provider);
     } catch (err) {
@@ -985,30 +1038,38 @@
       state.votedIds = new Set();
       updateAuthBar();
       renderThreadList();
-      if (state.activeThreadId) renderDetailView();
+      if (state.activeThreadId && state.activeThread) renderDetailView();
       return;
     }
-    if (!fb) return;
+    if (!fb || !fb.auth) return;
     await fb.authMod.signOut(fb.auth);
   }
 
   async function loadThreads(append) {
-    if (state.loading) return;
+    if (append && state.loading) return;
+    var seq = ++loadSeq;
     if (useDemoMode) {
       state.threads = demoData.threads.slice();
       state.hasMore = false;
+      state.loading = false;
+      state.hasLoaded = true;
       renderThreadList();
       return;
     }
     if (!fb) return;
     state.loading = true;
-    els.loading.hidden = false;
     if (!append) {
       state.threads = [];
       state.lastDoc = null;
+      state.hasMore = false;
+      state.hasLoaded = false;
+      if (els.skeleton) els.skeleton.hidden = false;
       els.feed.hidden = true;
       clearNode(els.threadList);
       els.empty.hidden = true;
+      els.loadMoreBtn.hidden = true;
+    } else {
+      els.loadMoreBtn.disabled = true;
     }
 
     var fs = fb.fsMod;
@@ -1026,6 +1087,7 @@
 
     try {
       var snap = await fs.getDocs(fs.query.apply(null, [colRef].concat(constraints)));
+      if (seq !== loadSeq) return;
       var docs = snap.docs.map(function (d) {
         return Object.assign({ id: d.id }, d.data());
       });
@@ -1033,20 +1095,29 @@
       state.lastDoc = snap.docs.length ? snap.docs[snap.docs.length - 1] : null;
       state.hasMore = snap.docs.length === PAGE_SIZE;
     } catch (err) {
+      if (seq !== loadSeq) return;
       if (err && err.code === "failed-precondition") {
-        var fallbackSnap = await fs.getDocs(fs.query(colRef, fs.orderBy("lastActivityAt", "desc"), fs.limit(50)));
-        state.threads = fallbackSnap.docs.map(function (d) {
-          return Object.assign({ id: d.id }, d.data());
-        });
-        state.lastDoc = null;
-        state.hasMore = false;
+        try {
+          var fallbackSnap = await fs.getDocs(fs.query(colRef, fs.orderBy("lastActivityAt", "desc"), fs.limit(50)));
+          if (seq !== loadSeq) return;
+          state.threads = fallbackSnap.docs.map(function (d) {
+            return Object.assign({ id: d.id }, d.data());
+          });
+          state.lastDoc = null;
+          state.hasMore = false;
+        } catch (_) {
+          if (seq === loadSeq) showToast(t("com.err.generic"));
+        }
       } else {
         showToast(t("com.err.generic"));
       }
     } finally {
-      state.loading = false;
-      els.loading.hidden = true;
-      renderThreadList();
+      if (seq === loadSeq) {
+        state.loading = false;
+        state.hasLoaded = true;
+        els.loadMoreBtn.disabled = false;
+        renderThreadList();
+      }
     }
   }
 
@@ -1063,8 +1134,12 @@
   }
 
   async function openThread(threadId, updateHistory) {
+    var seq = ++detailSeq;
     state.activeThreadId = threadId;
     if (updateHistory) syncUrl();
+    document.documentElement.removeAttribute("data-com-view");
+    els.listView.hidden = true;
+    els.detailView.hidden = false;
 
     if (useDemoMode) {
       var found = demoData.threads.find(function (th) { return th.id === threadId; });
@@ -1075,48 +1150,90 @@
       }
       state.activeThread = found;
       state.replies = (demoData.replies[threadId] || []).slice();
+      state.loadingDetail = false;
+      state.loadingReplies = false;
       renderDetailView();
       window.scrollTo({ top: 0, behavior: "auto" });
       return;
     }
     if (!fb) return;
 
+    var cached = state.threads.find(function (th) { return th.id === threadId; });
+    if (cached) {
+      state.activeThread = cached;
+      state.replies = [];
+      state.loadingDetail = false;
+      state.loadingReplies = true;
+      renderDetailView();
+      window.scrollTo({ top: 0, behavior: "auto" });
+    } else {
+      state.activeThread = null;
+      state.replies = [];
+      state.loadingDetail = true;
+      state.loadingReplies = true;
+      if (els.detailSkeleton) els.detailSkeleton.hidden = false;
+      els.detailCard.hidden = true;
+      if (els.repliesSection) els.repliesSection.hidden = true;
+    }
+
     var fs = fb.fsMod;
     try {
-      var snap = await fs.getDoc(fs.doc(fb.db, "threads", threadId));
+      var results = await Promise.all([
+        fs.getDoc(fs.doc(fb.db, "threads", threadId)),
+        fs.getDocs(
+          fs.query(
+            fs.collection(fb.db, "threads", threadId, "replies"),
+            fs.orderBy("createdAt", "asc"),
+            fs.limit(REPLIES_PAGE_SIZE)
+          )
+        ),
+        reconcileActiveThreadVote()
+      ]);
+      if (seq !== detailSeq) return;
+      var snap = results[0];
+      var repSnap = results[1];
       if (!snap.exists()) {
+        state.loadingDetail = false;
+        state.loadingReplies = false;
         showToast(t("com.err.notFound"));
         closeDetail(true);
         return;
       }
       state.activeThread = Object.assign({ id: snap.id }, snap.data());
-
-      var repSnap = await fs.getDocs(
-        fs.query(
-          fs.collection(fb.db, "threads", threadId, "replies"),
-          fs.orderBy("createdAt", "asc"),
-          fs.limit(REPLIES_PAGE_SIZE)
-        )
-      );
       state.replies = repSnap.docs.map(function (d) {
         return Object.assign({ id: d.id }, d.data());
       });
-      await reconcileActiveThreadVote();
+      state.loadingDetail = false;
+      state.loadingReplies = false;
       renderDetailView();
-      window.scrollTo({ top: 0, behavior: "auto" });
+      if (!cached) window.scrollTo({ top: 0, behavior: "auto" });
     } catch (_) {
+      if (seq !== detailSeq) return;
+      state.loadingDetail = false;
+      state.loadingReplies = false;
+      if (els.detailSkeleton) els.detailSkeleton.hidden = true;
       showToast(t("com.err.generic"));
+      if (!state.activeThread) {
+        closeDetail(true);
+      } else {
+        renderReplies();
+      }
     }
   }
 
   function closeDetail(updateHistory) {
+    ++detailSeq;
+    document.documentElement.removeAttribute("data-com-view");
     state.activeThreadId = null;
     state.activeThread = null;
     state.replies = [];
+    state.loadingDetail = false;
+    state.loadingReplies = false;
+    if (els.detailSkeleton) els.detailSkeleton.hidden = true;
     els.detailView.hidden = true;
     els.listView.hidden = false;
     if (updateHistory) syncUrl();
-    if (!state.threads.length) loadThreads(false);
+    if (!state.hasLoaded) loadThreads(false);
     else renderThreadList();
   }
 
@@ -1544,7 +1661,7 @@
       updateToolbarControls();
       if (state.activeThreadId && state.activeThread) {
         renderDetailView();
-      } else {
+      } else if (!state.activeThreadId && state.hasLoaded) {
         renderThreadList();
       }
     });
@@ -1557,20 +1674,37 @@
     updateAuthBar();
 
     if (!isConfigured && !useDemoMode) {
+      state.authResolved = true;
+      updateAuthBar();
+      document.documentElement.removeAttribute("data-com-view");
+      if (els.skeleton) els.skeleton.hidden = true;
+      els.detailView.hidden = true;
       els.setupCard.hidden = false;
       els.listView.hidden = true;
       return;
     }
 
     if (useDemoMode) {
+      state.authResolved = true;
+      updateAuthBar();
       initDemoData();
       if (state.activeThreadId) {
-        await loadThreads(false);
+        state.threads = demoData.threads.slice();
+        state.hasLoaded = true;
         await openThread(state.activeThreadId, false);
       } else {
         await loadThreads(false);
       }
       return;
+    }
+
+    if (state.activeThreadId) {
+      els.listView.hidden = true;
+      els.detailView.hidden = false;
+      if (els.detailSkeleton) els.detailSkeleton.hidden = false;
+      els.detailCard.hidden = true;
+      if (els.repliesSection) els.repliesSection.hidden = true;
+      document.documentElement.removeAttribute("data-com-view");
     }
 
     try {
@@ -1581,6 +1715,11 @@
         await loadThreads(false);
       }
     } catch (_) {
+      state.authResolved = true;
+      updateAuthBar();
+      document.documentElement.removeAttribute("data-com-view");
+      if (els.skeleton) els.skeleton.hidden = true;
+      els.detailView.hidden = true;
       els.setupCard.hidden = false;
       els.listView.hidden = true;
     }
