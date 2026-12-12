@@ -208,10 +208,10 @@ internal fun TwoPaneLayout(
         }
 
         Column(
-            modifier = Modifier,
+            modifier = Modifier.weight(1f),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            if (!isOnMinimalist && singlePaneContent == null) {
+            if (!isOnMinimalist) {
                 topBar?.invoke()
             }
             if (singlePaneContent != null) {

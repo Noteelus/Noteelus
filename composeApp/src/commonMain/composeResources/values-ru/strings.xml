@@ -1898,7 +1898,7 @@
     <string name="action_item_agenda_short">План</string>
     <string name="settings_shortcut_agenda">План</string>
     <string name="agenda_title">План</string>
-    <string name="agenda_week_header">Неделя %1$d · %2$s</string>
+    <string name="agenda_week_header">Неделя %1$d: %2$s</string>
     <string name="agenda_week_short">Нед. %1$d</string>
     <string name="agenda_today_pill">Сегодня</string>
     <string name="agenda_this_week_button">Эта нед.</string>

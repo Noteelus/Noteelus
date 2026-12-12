@@ -429,6 +429,7 @@ fun NoteeMainScreen(
     val topBarSlot = LocalDesktopTopBarSlot.current
     val isMinimal by sharedComponentViewModel.twoPaneLayoutUiState.isOnMinimalistVersionStateFlow.collectAsStateWithLifecycle()
     val latestOnOpenDeepSearchResult by rememberUpdatedState<(DeepSearchOccurrence, String) -> Unit> { occ, effectiveQuery ->
+        sharedComponentViewModel.closeAgenda()
         editorViewModel.openNoteAtSearchMatch(
             noteId = occ.noteId,
             query = effectiveQuery,
@@ -437,7 +438,7 @@ fun NoteeMainScreen(
         )
     }
     if (topBarSlot != null) {
-        val showInTitleBar = platformIsDesktop() && !isFullScreen && !isMinimal && keychainSinglePane == null && agendaSinglePane == null
+        val showInTitleBar = platformIsDesktop() && !isFullScreen && !isMinimal && keychainSinglePane == null
         val latestActionBarUiState by rememberUpdatedState(actionBarUiState)
         val latestIsPaletteOpen by rememberUpdatedState(isQuickPaletteOpen)
         val latestOnToggleFindInNote by rememberUpdatedState {
@@ -528,7 +529,7 @@ fun NoteeMainScreen(
                 },
             ),
             singlePaneContent = agendaSinglePane ?: keychainSinglePane,
-            topBar = if (platformIsDesktop() && topBarSlot == null) {
+            topBar = if (platformIsDesktop() && topBarSlot == null && keychainSinglePane == null) {
                 {
                     DesktopPureTopBar(
                         actionBarUiState = actionBarUiState,

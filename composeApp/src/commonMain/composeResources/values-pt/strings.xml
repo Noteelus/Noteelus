@@ -1842,7 +1842,7 @@
     <string name="action_item_agenda_short">Agenda</string>
     <string name="settings_shortcut_agenda">Agenda</string>
     <string name="agenda_title">Agenda</string>
-    <string name="agenda_week_header">Semana %1$d · %2$s</string>
+    <string name="agenda_week_header">Semana %1$d: %2$s</string>
     <string name="agenda_week_short">Sem. %1$d</string>
     <string name="agenda_today_pill">Hoje</string>
     <string name="agenda_this_week_button">Esta sem.</string>
