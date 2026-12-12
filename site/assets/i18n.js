@@ -1519,9 +1519,17 @@
 
   var current = detectLang();
   document.documentElement.lang = current;
+  var initialApplied = false;
+  if (document.body) {
+    setLang(current, false);
+    initialApplied = true;
+  }
 
   document.addEventListener("DOMContentLoaded", function () {
-    setLang(current, false);
+    if (!initialApplied) {
+      setLang(current, false);
+      initialApplied = true;
+    }
 
     document.querySelectorAll("[data-lang-menu]").forEach(function (menu) {
       var trigger = menu.querySelector("[data-lang-trigger]");
