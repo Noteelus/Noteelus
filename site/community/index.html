@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Community · Noteelus</title>
+<meta name="description" content="Ask questions, suggest ideas, and report bugs in the Noteelus community forum.">
+<link rel="canonical" href="https://noteelus.github.io/community/">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<meta name="theme-color" content="#FAF9F5">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Noteelus">
+<meta property="og:title" content="Community · Noteelus">
+<meta property="og:description" content="Ask questions, suggest ideas, and report bugs in the Noteelus community forum.">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=6">
+<meta property="og:url" content="https://noteelus.github.io/community/">
+<script>
+(function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
+</script>
+<link rel="stylesheet" href="/assets/site.css?v=19">
+<link rel="stylesheet" href="/assets/community.css?v=1">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="/">
+        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <span>Noteelus</span>
+      </a>
+      <nav class="topbar-nav" aria-label="Primary">
+        <a class="nav-link" href="/guide/" data-i18n-aria="nav.guide" aria-label="Guide" title="Guide">
+          <svg class="guide-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.5h4.2A1.8 1.8 0 0 1 8 5.3v7.7a1.5 1.5 0 0 0-1.5-1.3H2V3.5z"/><path d="M14 3.5H9.8A1.8 1.8 0 0 0 8 5.3v7.7a1.5 1.5 0 0 1 1.5-1.3H14V3.5z"/></svg>
+          <span data-i18n="nav.guide">Guide</span>
+        </a>
+        <a class="nav-link" href="/community/" aria-current="page" data-i18n-aria="nav.community" aria-label="Community" title="Community">
+          <svg class="com-nav-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.8A1.8 1.8 0 0 1 4.3 2h7.4a1.8 1.8 0 0 1 1.8 1.8v5.4a1.8 1.8 0 0 1-1.8 1.8H6.6L3.4 13.7V11A1.8 1.8 0 0 1 2.5 9.2V3.8z"/></svg>
+          <span data-i18n="nav.community">Community</span>
+        </a>
+        <a class="nav-link top-coffee" href="https://ko-fi.com/noteelus" target="_blank" rel="noopener noreferrer" data-i18n-aria="foot.coffee" aria-label="Buy me a coffee" title="Buy me a coffee">
+          <svg class="coffee-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5h8.5v4.2a3.3 3.3 0 0 1-3.3 3.3H5.8a3.3 3.3 0 0 1-3.3-3.3V5.5z"/><path d="M11 6.5h1.5a1.8 1.8 0 0 1 0 3.6H11"/><path d="M5.2 2.4c0 .9.6 1 .6 1.8M7.8 2.4c0 .9.6 1 .6 1.8"/></svg>
+          <span data-coffee-label data-i18n="foot.coffee">Buy me a coffee</span>
+        </a>
+      </nav>
+    </div>
+    <div class="tools">
+      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="Dark" title="Toggle Light / Dark">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
+      </button>
+      <div class="lang-menu" data-lang-menu>
+        <button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Language" title="Language">
+          <svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg>
+          <span class="lang-name-full" data-lang-full>English</span>
+          <span class="lang-name-short" data-lang-short>EN</span>
+          <svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg>
+        </button>
+        <div class="lang-popover" data-lang-popover role="listbox" aria-label="Language" hidden>
+          <button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="true"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button>
+          <button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="false"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button>
+          <button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="false"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button>
+          <button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="false"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button>
+          <button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="false"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button>
+          <button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="false"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button>
+          <button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="false"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button>
+        </div>
+      </div>
+      <span class="tools-sep" aria-hidden="true"></span>
+      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap com-wrap">
+  <section class="page-head com-head">
+    <h1 data-i18n="com.h1">Community</h1>
+    <p data-i18n="com.sub">Ask questions, suggest ideas, and report bugs. Sign in with Google to participate.</p>
+
+    <div class="com-auth-bar" id="com-auth-bar">
+      <div class="com-auth-signed-out" id="com-signed-out">
+        <button type="button" class="btn outline small com-google-btn" id="com-signin-btn">
+          <svg class="com-g-ico" viewBox="0 0 18 18" width="16" height="16" aria-hidden="true">
+            <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z"/>
+            <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18z"/>
+            <path fill="#FBBC05" d="M3.97 10.72A5.41 5.41 0 0 1 3.68 9c0-.6.1-1.18.29-1.72V4.95H.96A9 9 0 0 0 0 9c0 1.45.35 2.82.96 4.05l3.01-2.33z"/>
+            <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58C13.46.89 11.43 0 9 0A9 9 0 0 0 .96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58z"/>
+          </svg>
+          <span data-i18n="com.signin">Sign in with Google</span>
+        </button>
+        <span class="com-auth-hint" data-i18n="com.signin.hint">Sign in to post or vote</span>
+      </div>
+
+      <div class="com-auth-signed-in" id="com-signed-in" hidden>
+        <div class="com-user-pill">
+          <span class="com-avatar com-avatar-sm" id="com-user-avatar"></span>
+          <span class="com-user-name" id="com-user-name"></span>
+          <span class="com-badge com-badge-team" id="com-team-badge" data-i18n="com.team" hidden>Team</span>
+        </div>
+        <button type="button" class="btn outline small" id="com-signout-btn" data-i18n="com.signout">Sign out</button>
+        <button type="button" class="btn accent small" id="com-new-btn" data-i18n="com.new">New post</button>
+      </div>
+    </div>
+  </section>
+
+  <aside class="com-banner" id="com-demo-banner" hidden>
+    <span data-i18n="com.demo.banner">Local preview mode: Firebase is not configured yet. Changes stay in memory only (see docs/COMMUNITY_FIREBASE_SETUP.md).</span>
+    <button type="button" class="com-banner-close" id="com-demo-close" aria-label="Close">×</button>
+  </aside>
+
+  <section class="com-setup-card" id="com-setup-card" hidden>
+    <h2 data-i18n="com.setup.title">Community forum setup in progress</h2>
+    <p data-i18n="com.setup.body">The web forum is being connected. In the meantime, you can reach out via GitHub Issues or email.</p>
+    <div class="com-setup-actions">
+      <a class="btn small" href="https://github.com/Noteelus/noteelus.github.io/issues" target="_blank" rel="noopener noreferrer" data-i18n="com.setup.issues">Open GitHub Issues</a>
+      <a class="btn outline small" href="mailto:noteelus-support@googlegroups.com" data-i18n="com.setup.email">Email support</a>
+    </div>
+  </section>
+
+  <div class="com-toast" id="com-toast" role="status" aria-live="polite" hidden></div>
+
+  <section id="com-list-view">
+    <div class="com-toolbar">
+      <div class="com-cats" role="tablist" aria-label="Categories">
+        <button type="button" class="com-cat-pill" role="tab" data-cat="all" aria-selected="true">
+          <span data-i18n="com.cat.all">All</span>
+        </button>
+        <button type="button" class="com-cat-pill" role="tab" data-cat="question" aria-selected="false">
+          <i class="com-dot com-dot-question" aria-hidden="true"></i>
+          <span data-i18n="com.cat.question">Questions</span>
+        </button>
+        <button type="button" class="com-cat-pill" role="tab" data-cat="idea" aria-selected="false">
+          <i class="com-dot com-dot-idea" aria-hidden="true"></i>
+          <span data-i18n="com.cat.idea">Ideas</span>
+        </button>
+        <button type="button" class="com-cat-pill" role="tab" data-cat="bug" aria-selected="false">
+          <i class="com-dot com-dot-bug" aria-hidden="true"></i>
+          <span data-i18n="com.cat.bug">Bugs</span>
+        </button>
+      </div>
+
+      <div class="com-toolbar-right">
+        <div class="com-sort" role="group" aria-label="Sort">
+          <button type="button" class="com-sort-btn" data-sort="recent" aria-pressed="true" data-i18n="com.sort.recent">Recent</button>
+          <button type="button" class="com-sort-btn" data-sort="votes" aria-pressed="false" data-i18n="com.sort.votes">Most voted</button>
+        </div>
+        <div class="com-search-wrap">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+          <input type="search" class="com-search-input" id="com-search" data-i18n-placeholder="com.search.ph" placeholder="Search posts..." autocomplete="off">
+        </div>
+      </div>
+    </div>
+
+    <div class="com-loading" id="com-loading" data-i18n="com.loading" hidden>Loading posts...</div>
+    <div class="com-list" id="com-thread-list"></div>
+    <div class="com-empty" id="com-empty" hidden></div>
+
+    <div class="com-loadmore-wrap">
+      <button type="button" class="btn outline small" id="com-load-more" data-i18n="com.loadmore" hidden>Load more</button>
+    </div>
+  </section>
+
+  <section id="com-detail-view" hidden>
+    <button type="button" class="com-back-btn" id="com-back-btn">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5L5.5 8 10 12.5"/></svg>
+      <span data-i18n="com.back">Back to all posts</span>
+    </button>
+
+    <article class="com-detail-card" id="com-detail-card"></article>
+
+    <div class="com-replies-section">
+      <h2 class="com-replies-heading" id="com-replies-heading">Replies</h2>
+      <div class="com-replies-list" id="com-replies-list"></div>
+      <div class="com-replies-empty" id="com-replies-empty" data-i18n="com.replies.none" hidden>No replies yet. Be the first to answer.</div>
+
+      <div class="com-reply-composer" id="com-reply-composer">
+        <form class="com-reply-form" id="com-reply-form" hidden>
+          <textarea class="com-textarea" id="com-reply-input" rows="3" maxlength="3000" required data-i18n-placeholder="com.reply.ph" placeholder="Write a reply..."></textarea>
+          <div class="com-reply-form-foot">
+            <span class="com-hint" data-i18n="com.form.bodyHint">Plain text, `inline code`, ```code blocks```, and https:// links are supported.</span>
+            <button type="submit" class="btn accent small" id="com-reply-submit" data-i18n="com.reply.send">Post reply</button>
+          </div>
+        </form>
+        <div class="com-reply-signin-box" id="com-reply-signin-box" hidden>
+          <span data-i18n="com.reply.signin">Sign in with Google to reply to this thread.</span>
+          <button type="button" class="btn outline small com-google-btn" id="com-reply-signin-btn">
+            <svg class="com-g-ico" viewBox="0 0 18 18" width="16" height="16" aria-hidden="true">
+              <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z"/>
+              <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18z"/>
+              <path fill="#FBBC05" d="M3.97 10.72A5.41 5.41 0 0 1 3.68 9c0-.6.1-1.18.29-1.72V4.95H.96A9 9 0 0 0 0 9c0 1.45.35 2.82.96 4.05l3.01-2.33z"/>
+              <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58C13.46.89 11.43 0 9 0A9 9 0 0 0 .96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58z"/>
+            </svg>
+            <span data-i18n="com.signin">Sign in with Google</span>
+          </button>
+        </div>
+        <div class="com-reply-locked-box" id="com-reply-locked-box" data-i18n="com.reply.locked" hidden>This thread is locked and no longer accepts new replies.</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog class="com-dialog" id="com-post-dialog" aria-labelledby="com-dialog-title">
+  <form class="com-dialog-form" id="com-post-form" method="dialog" novalidate>
+    <div class="com-dialog-head">
+      <h2 id="com-dialog-title" data-i18n="com.form.newTitle">New post</h2>
+      <button type="button" class="com-dialog-close" id="com-dialog-close" aria-label="Close">×</button>
+    </div>
+
+    <div class="com-field">
+      <span class="com-label" data-i18n="com.form.category">Category</span>
+      <div class="com-cat-radios" role="radiogroup">
+        <label class="com-cat-radio">
+          <input type="radio" name="category" value="question" checked>
+          <span><i class="com-dot com-dot-question" aria-hidden="true"></i><span data-i18n="com.cat.one.question">Question</span></span>
+        </label>
+        <label class="com-cat-radio">
+          <input type="radio" name="category" value="idea">
+          <span><i class="com-dot com-dot-idea" aria-hidden="true"></i><span data-i18n="com.cat.one.idea">Idea</span></span>
+        </label>
+        <label class="com-cat-radio">
+          <input type="radio" name="category" value="bug">
+          <span><i class="com-dot com-dot-bug" aria-hidden="true"></i><span data-i18n="com.cat.one.bug">Bug</span></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="com-field">
+      <div class="com-label-row">
+        <label class="com-label" for="com-post-title" data-i18n="com.form.title">Title</label>
+        <span class="com-char-count" id="com-title-count">0 / 140</span>
+      </div>
+      <input type="text" class="com-input" id="com-post-title" maxlength="140" minlength="5" required data-i18n-placeholder="com.form.titlePh" placeholder="Short summary of your question, idea, or bug">
+    </div>
+
+    <div class="com-field-grid">
+      <div class="com-field">
+        <label class="com-label" for="com-post-platform" data-i18n="com.form.platform">Platform (optional)</label>
+        <select class="com-select" id="com-post-platform">
+          <option value="" data-i18n="com.form.platformNone">Not specified</option>
+          <option value="macos">macOS</option>
+          <option value="windows">Windows</option>
+          <option value="android">Android</option>
+          <option value="ios">iPhone / iPad</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+      <div class="com-field">
+        <label class="com-label" for="com-post-version" data-i18n="com.form.version">App version (optional)</label>
+        <input type="text" class="com-input" id="com-post-version" maxlength="24" data-i18n-placeholder="com.form.versionPh" placeholder="e.g. 1.9.10">
+      </div>
+    </div>
+
+    <div class="com-field">
+      <div class="com-label-row">
+        <label class="com-label" for="com-post-body" data-i18n="com.form.body">Details</label>
+        <span class="com-char-count" id="com-body-count">0 / 4000</span>
+      </div>
+      <textarea class="com-textarea" id="com-post-body" rows="6" maxlength="4000" minlength="10" required data-i18n-placeholder="com.form.bodyPh" placeholder="Describe your question, idea, or steps to reproduce..."></textarea>
+      <p class="com-hint" data-i18n="com.form.bodyHint">Plain text, `inline code`, ```code blocks```, and https:// links are supported.</p>
+    </div>
+
+    <p class="com-form-error" id="com-form-error" hidden></p>
+
+    <div class="com-dialog-foot">
+      <span class="com-privacy-note" data-i18n="com.form.privacyNote">Your Google name, avatar, and post will be visible publicly.</span>
+      <div class="com-dialog-actions">
+        <button type="button" class="btn outline small" id="com-dialog-cancel" data-i18n="com.form.cancel">Cancel</button>
+        <button type="submit" class="btn accent small" id="com-dialog-submit" data-i18n="com.form.publish">Publish</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="com-dialog com-dialog-sm" id="com-confirm-dialog" aria-labelledby="com-confirm-msg">
+  <div class="com-confirm-box">
+    <p id="com-confirm-msg"></p>
+    <div class="com-dialog-actions">
+      <button type="button" class="btn outline small" id="com-confirm-cancel" data-i18n="com.form.cancel">Cancel</button>
+      <button type="button" class="btn accent small" id="com-confirm-ok" data-i18n="com.act.confirm">Confirm</button>
+    </div>
+  </div>
+</dialog>
+
+<footer class="site-footer">
+  <nav class="foot-links">
+    <a href="/guide/" data-i18n="nav.guide">Guide</a>
+    <a href="/community/" data-i18n="nav.community">Community</a>
+    <a href="/download/" data-i18n="nav.download">Download</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
+    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="/THIRD_PARTY_NOTICES.md" data-i18n="foot.notices">Third-Party Notices</a>
+    <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
+    <a class="coffee-link" href="https://ko-fi.com/noteelus" target="_blank" rel="noopener noreferrer"><svg class="coffee-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5h8.5v4.2a3.3 3.3 0 0 1-3.3 3.3H5.8a3.3 3.3 0 0 1-3.3-3.3V5.5z"/><path d="M11 6.5h1.5a1.8 1.8 0 0 1 0 3.6H11"/><path d="M5.2 2.4c0 .9.6 1 .6 1.8M7.8 2.4c0 .9.6 1 .6 1.8"/></svg><span data-i18n="foot.coffee">Buy me a coffee</span></a>
+    <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
+  </nav>
+  <div>© 2026 Noteelus</div>
+</footer>
+
+<script src="/assets/i18n.js?v=16"></script>
+<script src="/assets/site.js?v=12"></script>
+<script src="/community/firebase-config.js?v=1"></script>
+<script type="module" src="/assets/community.js?v=1"></script>
+</body>
+</html>

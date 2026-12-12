@@ -10,7 +10,7 @@
 <script>
 (function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
 </script>
-<link rel="stylesheet" href="/assets/site.css?v=18">
+<link rel="stylesheet" href="/assets/site.css?v=19">
 </head>
 <body>
 
@@ -25,6 +25,10 @@
         <a class="nav-link" href="/guide/" data-i18n-aria="nav.guide" aria-label="Guide" title="Guide">
           <svg class="guide-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.5h4.2A1.8 1.8 0 0 1 8 5.3v7.7a1.5 1.5 0 0 0-1.5-1.3H2V3.5z"/><path d="M14 3.5H9.8A1.8 1.8 0 0 0 8 5.3v7.7a1.5 1.5 0 0 1 1.5-1.3H14V3.5z"/></svg>
           <span data-i18n="nav.guide">Guide</span>
+        </a>
+        <a class="nav-link" href="/community/" data-i18n-aria="nav.community" aria-label="Community" title="Community">
+          <svg class="com-nav-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.8A1.8 1.8 0 0 1 4.3 2h7.4a1.8 1.8 0 0 1 1.8 1.8v5.4a1.8 1.8 0 0 1-1.8 1.8H6.6L3.4 13.7V11A1.8 1.8 0 0 1 2.5 9.2V3.8z"/></svg>
+          <span data-i18n="nav.community">Community</span>
         </a>
         <a class="nav-link top-coffee" href="https://ko-fi.com/noteelus" target="_blank" rel="noopener noreferrer" data-i18n-aria="foot.coffee" aria-label="Buy me a coffee" title="Buy me a coffee">
           <svg class="coffee-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5h8.5v4.2a3.3 3.3 0 0 1-3.3 3.3H5.8a3.3 3.3 0 0 1-3.3-3.3V5.5z"/><path d="M11 6.5h1.5a1.8 1.8 0 0 1 0 3.6H11"/><path d="M5.2 2.4c0 .9.6 1 .6 1.8M7.8 2.4c0 .9.6 1 .6 1.8"/></svg>
@@ -62,7 +66,7 @@
 <main class="prose-wrap">
   <article class="prose">
     <h1>Privacy Policy</h1>
-    <p class="updated">Last updated: November 20, 2026</p>
+    <p class="updated">Last updated: December 12, 2026</p>
 
     <h2>Developer and contact</h2>
     <p>
@@ -109,6 +113,14 @@
       Export and share (a note as <code>.md</code>, <code>.png</code> or <code>.pdf</code>, a folder or Space as a <code>.zip</code>, text through the system share sheet) happen only when the user asks, to the destination the user chooses.
     </p>
 
+    <h2>Community forum on noteelus.github.io</h2>
+    <p>
+      The Noteelus desktop and mobile apps remain 100% local with no Noteelus account or server. Separate from the app, this website includes an optional public <a href="/community/">Community forum</a> for questions, ideas, and bug reports.
+    </p>
+    <p>
+      Reading the forum requires no account. If you choose to sign in with Google (via Firebase Authentication) to post, reply, or vote, only your public Google display name, profile photo URL, and the posts, replies, and votes you submit are stored in Cloud Firestore and displayed publicly. You can delete your own replies and zero-reply threads directly in the forum UI, or request removal anytime at <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>.
+    </p>
+
     <h2>Children</h2>
     <p>The app is not directed to children under 13.</p>
 
@@ -120,6 +132,7 @@
 <footer class="site-footer">
   <nav class="foot-links">
     <a href="/guide/" data-i18n="nav.guide">Guide</a>
+    <a href="/community/" data-i18n="nav.community">Community</a>
     <a href="/download/" data-i18n="nav.download">Download</a>
     <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
     <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
@@ -132,7 +145,7 @@
   <div>© 2026 Noteelus</div>
 </footer>
 
-<script src="/assets/i18n.js?v=15"></script>
+<script src="/assets/i18n.js?v=16"></script>
 <script src="/assets/site.js?v=12"></script>
 </body>
 </html>

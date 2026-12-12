@@ -1,0 +1,223 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && request.auth.uid in ['REPLACE_WITH_YOUR_ADMIN_UID'];
+    }
+
+    function validStr(v, min, max) {
+      return v is string && v.size() >= min && v.size() <= max;
+    }
+
+    function rateLimitPath(uid) {
+      return /databases/$(database)/documents/rateLimits/$(uid);
+    }
+
+    function isNotBanned(uid) {
+      return !(exists(rateLimitPath(uid)) && get(rateLimitPath(uid)).data.get('banned', false) == true);
+    }
+
+    function passesCooldown(uid) {
+      return isAdmin()
+        || !exists(rateLimitPath(uid))
+        || request.time > get(rateLimitPath(uid)).data.lastPostAt + duration.value(20, 's');
+    }
+
+    function touchesRateLimit(uid) {
+      return isAdmin() || getAfter(rateLimitPath(uid)).data.lastPostAt == request.time;
+    }
+
+    match /threads/{threadId} {
+      allow read: if true;
+
+      allow create: if isSignedIn()
+        && isNotBanned(request.auth.uid)
+        && passesCooldown(request.auth.uid)
+        && touchesRateLimit(request.auth.uid)
+        && request.resource.data.keys().hasOnly([
+          'category', 'title', 'body', 'authorUid', 'authorName', 'authorPhoto',
+          'appPlatform', 'appVersion', 'status', 'pinned', 'locked',
+          'voteCount', 'replyCount', 'lastReplyId', 'lastDeletedReplyId',
+          'createdAt', 'updatedAt', 'lastActivityAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'category', 'title', 'body', 'authorUid', 'authorName', 'authorPhoto',
+          'appPlatform', 'appVersion', 'status', 'pinned', 'locked',
+          'voteCount', 'replyCount', 'lastReplyId', 'lastDeletedReplyId',
+          'createdAt', 'updatedAt', 'lastActivityAt'
+        ])
+        && request.resource.data.category in ['question', 'idea', 'bug']
+        && validStr(request.resource.data.title, 5, 140)
+        && validStr(request.resource.data.body, 10, 4000)
+        && request.resource.data.authorUid == request.auth.uid
+        && validStr(request.resource.data.authorName, 1, 60)
+        && validStr(request.resource.data.authorPhoto, 0, 300)
+        && request.resource.data.appPlatform in ['', 'macos', 'windows', 'android', 'ios', 'other']
+        && validStr(request.resource.data.appVersion, 0, 24)
+        && request.resource.data.status == 'open'
+        && request.resource.data.pinned == false
+        && request.resource.data.locked == false
+        && request.resource.data.voteCount == 0
+        && request.resource.data.replyCount == 0
+        && request.resource.data.lastReplyId == ''
+        && request.resource.data.lastDeletedReplyId == ''
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.lastActivityAt == request.time;
+
+      allow update: if
+        // 1. Admin moderation
+        (isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status', 'pinned', 'locked', 'category', 'title', 'body', 'updatedAt'
+          ])
+          && request.resource.data.status in ['open', 'answered', 'planned', 'done', 'closed']
+          && request.resource.data.pinned is bool
+          && request.resource.data.locked is bool
+          && request.resource.data.category in ['question', 'idea', 'bug']
+          && validStr(request.resource.data.title, 5, 140)
+          && validStr(request.resource.data.body, 10, 4000)
+          && request.resource.data.updatedAt == request.time)
+        ||
+        // 2. Author edit
+        (isSignedIn()
+          && resource.data.authorUid == request.auth.uid
+          && !resource.data.locked
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'title', 'body', 'category', 'appPlatform', 'appVersion', 'status', 'updatedAt'
+          ])
+          && request.resource.data.category in ['question', 'idea', 'bug']
+          && validStr(request.resource.data.title, 5, 140)
+          && validStr(request.resource.data.body, 10, 4000)
+          && request.resource.data.appPlatform in ['', 'macos', 'windows', 'android', 'ios', 'other']
+          && validStr(request.resource.data.appVersion, 0, 24)
+          && request.resource.data.updatedAt == request.time
+          && (
+            request.resource.data.status == resource.data.status
+            || (resource.data.category == 'question' && request.resource.data.status in ['open', 'answered'])
+          ))
+        ||
+        // 3. Atomic Upvote / Unvote
+        (isSignedIn()
+          && isNotBanned(request.auth.uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['voteCount'])
+          && (
+            (request.resource.data.voteCount == resource.data.voteCount + 1
+              && !exists(/databases/$(database)/documents/threads/$(threadId)/votes/$(request.auth.uid))
+              && existsAfter(/databases/$(database)/documents/threads/$(threadId)/votes/$(request.auth.uid)))
+            ||
+            (request.resource.data.voteCount == resource.data.voteCount - 1
+              && resource.data.voteCount > 0
+              && exists(/databases/$(database)/documents/threads/$(threadId)/votes/$(request.auth.uid))
+              && !existsAfter(/databases/$(database)/documents/threads/$(threadId)/votes/$(request.auth.uid)))
+          ))
+        ||
+        // 4. Atomic Reply Increment
+        (isSignedIn()
+          && isNotBanned(request.auth.uid)
+          && (!resource.data.locked || isAdmin())
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'replyCount', 'lastActivityAt', 'lastReplyId'
+          ])
+          && request.resource.data.replyCount == resource.data.replyCount + 1
+          && request.resource.data.lastActivityAt == request.time
+          && request.resource.data.lastReplyId is string
+          && request.resource.data.lastReplyId.size() > 0
+          && !exists(/databases/$(database)/documents/threads/$(threadId)/replies/$(request.resource.data.lastReplyId))
+          && existsAfter(/databases/$(database)/documents/threads/$(threadId)/replies/$(request.resource.data.lastReplyId)))
+        ||
+        // 5. Atomic Reply Decrement
+        (isSignedIn()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'replyCount', 'lastDeletedReplyId'
+          ])
+          && request.resource.data.replyCount == resource.data.replyCount - 1
+          && resource.data.replyCount > 0
+          && request.resource.data.lastDeletedReplyId is string
+          && request.resource.data.lastDeletedReplyId.size() > 0
+          && exists(/databases/$(database)/documents/threads/$(threadId)/replies/$(request.resource.data.lastDeletedReplyId))
+          && !existsAfter(/databases/$(database)/documents/threads/$(threadId)/replies/$(request.resource.data.lastDeletedReplyId)));
+
+      allow delete: if isAdmin()
+        || (isSignedIn() && resource.data.authorUid == request.auth.uid && resource.data.replyCount == 0);
+
+      match /replies/{replyId} {
+        allow read: if true;
+
+        allow create: if isSignedIn()
+          && isNotBanned(request.auth.uid)
+          && passesCooldown(request.auth.uid)
+          && touchesRateLimit(request.auth.uid)
+          && exists(/databases/$(database)/documents/threads/$(threadId))
+          && (!get(/databases/$(database)/documents/threads/$(threadId)).data.locked || isAdmin())
+          && request.resource.data.keys().hasOnly([
+            'body', 'authorUid', 'authorName', 'authorPhoto', 'isAdmin', 'createdAt', 'updatedAt'
+          ])
+          && request.resource.data.keys().hasAll([
+            'body', 'authorUid', 'authorName', 'authorPhoto', 'isAdmin', 'createdAt', 'updatedAt'
+          ])
+          && validStr(request.resource.data.body, 2, 3000)
+          && request.resource.data.authorUid == request.auth.uid
+          && validStr(request.resource.data.authorName, 1, 60)
+          && validStr(request.resource.data.authorPhoto, 0, 300)
+          && request.resource.data.isAdmin == isAdmin()
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time
+          && getAfter(/databases/$(database)/documents/threads/$(threadId)).data.replyCount
+             == get(/databases/$(database)/documents/threads/$(threadId)).data.replyCount + 1;
+
+        allow update: if isSignedIn()
+          && (resource.data.authorUid == request.auth.uid || isAdmin())
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['body', 'updatedAt'])
+          && validStr(request.resource.data.body, 2, 3000)
+          && request.resource.data.updatedAt == request.time;
+
+        allow delete: if isSignedIn()
+          && (resource.data.authorUid == request.auth.uid || isAdmin());
+      }
+
+      match /votes/{uid} {
+        allow read: if true;
+
+        allow create: if isSignedIn()
+          && request.auth.uid == uid
+          && isNotBanned(uid)
+          && request.resource.data.keys().hasOnly(['createdAt'])
+          && request.resource.data.keys().hasAll(['createdAt'])
+          && request.resource.data.createdAt == request.time
+          && getAfter(/databases/$(database)/documents/threads/$(threadId)).data.voteCount
+             == get(/databases/$(database)/documents/threads/$(threadId)).data.voteCount + 1;
+
+        allow delete: if isSignedIn()
+          && request.auth.uid == uid
+          && getAfter(/databases/$(database)/documents/threads/$(threadId)).data.voteCount
+             == get(/databases/$(database)/documents/threads/$(threadId)).data.voteCount - 1;
+      }
+    }
+
+    match /rateLimits/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+
+      allow create: if isAdmin()
+        || (isSignedIn()
+          && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['lastPostAt'])
+          && request.resource.data.keys().hasAll(['lastPostAt'])
+          && request.resource.data.lastPostAt == request.time);
+
+      allow update: if isAdmin()
+        || (isSignedIn()
+          && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastPostAt'])
+          && request.resource.data.lastPostAt == request.time
+          && !resource.data.get('banned', false)
+          && request.time > resource.data.lastPostAt + duration.value(20, 's'));
+
+      allow delete: if isAdmin();
+    }
+  }
+}
