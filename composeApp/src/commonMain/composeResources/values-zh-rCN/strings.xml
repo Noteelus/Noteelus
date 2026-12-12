@@ -1814,7 +1814,7 @@
     <string name="action_item_agenda_short">日程</string>
     <string name="settings_shortcut_agenda">日程</string>
     <string name="agenda_title">日程</string>
-    <string name="agenda_week_header">第 %1$d 周 · %2$s</string>
+    <string name="agenda_week_header">第 %1$d 周：%2$s</string>
     <string name="agenda_week_short">第 %1$d 周</string>
     <string name="agenda_today_pill">今天</string>
     <string name="agenda_this_week_button">本周</string>

@@ -1842,7 +1842,7 @@
     <string name="action_item_agenda_short">Ajanda</string>
     <string name="settings_shortcut_agenda">Ajanda</string>
     <string name="agenda_title">Ajanda</string>
-    <string name="agenda_week_header">Hafta %1$d · %2$s</string>
+    <string name="agenda_week_header">Hafta %1$d: %2$s</string>
     <string name="agenda_week_short">Haf. %1$d</string>
     <string name="agenda_today_pill">Bugün</string>
     <string name="agenda_this_week_button">Bu hafta</string>

@@ -1487,6 +1487,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 }
             }
             ActionBarAction.CreateNewNote -> {
+                closeAgenda()
                 viewModelScope.launch {
                     spaceSwitchJob?.join()
                     // A container or folder highlighted in the explorer takes the note; otherwise the
@@ -1512,6 +1513,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 }
             }
             is ActionBarAction.CreateNewNoteIn -> {
+                closeAgenda()
                 viewModelScope.launch { noteRepository.createNewNote(actionBarAction.place) }
                 closeDrawer()
             }
@@ -1619,6 +1621,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 }
             }
             is ActionBarAction.OpenSharedNote -> {
+                closeAgenda()
                 viewModelScope.launch {
                     noteRepository.openNoteAcrossSpaces(actionBarAction.noteId)
                     if (!hasDesktopSplit) closeDrawer()
