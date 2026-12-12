@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.172] - 2026-12-12
+- Added a built-in **Note** magnet to the **Agenda** dock (drag-and-drop or click-to-arm onto any day on Desktop, and one-tap in Mobile) to attach or create standalone day notes, replacing the per-day header button.
+- Turned **Today** in Desktop **Agenda** into a split `[ Today | ▾ ]` calendar navigator popover with direct week-number, month, and year jumps.
+- Moved the week number and date range from the Desktop **Agenda** top bar into the bottom week section.
+
 ## [1.0.171] - 2026-12-12
 - Added standalone day-attached notes in **Agenda** (Room v20 migration + Drive `agenda.json` sync), allowing you to attach an existing non-Keychain note or create a new standalone note directly from any day.
 - Stabilized the Desktop **Agenda** top bar (`[ ‹ | › ]` and **Today** anchored on the left, replaced `5+2`/`7d` with **Columns | List**, and hid the sync status pill) and eliminated hover/armed layout shifts (including replacing the armed-magnet banner with a zero-shift **Add** hover badge).
