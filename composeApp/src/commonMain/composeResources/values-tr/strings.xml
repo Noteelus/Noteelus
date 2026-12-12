@@ -561,6 +561,14 @@
     <string name="note_icon_pill">İlaç</string>
     <string name="note_icon_paw">Evcil hayvanlar</string>
     <string name="note_icon_hammer">Tadilat</string>
+    <string name="note_icon_run">Koşu</string>
+    <string name="note_icon_utensils">Yemek</string>
+    <string name="note_icon_laundry">Çamaşır</string>
+    <string name="note_icon_broom">Temizlik</string>
+    <string name="note_icon_stethoscope">Doktor</string>
+    <string name="note_icon_bed">Dinlenme</string>
+    <string name="note_icon_baby">Çocuk</string>
+    <string name="note_icon_wine">İçecek</string>
     <string name="note_icon_map">Harita</string>
     <string name="note_icon_train">Tren</string>
     <string name="note_icon_bike">Bisiklet</string>
@@ -1911,6 +1919,8 @@
     <string name="agenda_save">Kaydet</string>
     <string name="agenda_magnet_editor_title">Mıknatıslar</string>
     <string name="agenda_magnet_create_title">Yeni mıknatıs</string>
+    <string name="agenda_magnet_edit_title">Mıknatısı düzenle</string>
+    <string name="agenda_magnet_new_pill">+ Mıknatıs</string>
     <string name="agenda_magnet_name_label">Kısa etiket</string>
     <string name="agenda_magnet_icon_label">Simge</string>
     <string name="agenda_magnet_color_label">Renk</string>

@@ -13,6 +13,8 @@ import noteelus.composeapp.generated.resources.note_icon_archive
 import noteelus.composeapp.generated.resources.note_icon_at
 import noteelus.composeapp.generated.resources.note_icon_atom
 import noteelus.composeapp.generated.resources.note_icon_award
+import noteelus.composeapp.generated.resources.note_icon_baby
+import noteelus.composeapp.generated.resources.note_icon_bed
 import noteelus.composeapp.generated.resources.note_icon_bell
 import noteelus.composeapp.generated.resources.note_icon_bike
 import noteelus.composeapp.generated.resources.note_icon_bolt
@@ -20,6 +22,7 @@ import noteelus.composeapp.generated.resources.note_icon_book
 import noteelus.composeapp.generated.resources.note_icon_bookmark
 import noteelus.composeapp.generated.resources.note_icon_box
 import noteelus.composeapp.generated.resources.note_icon_briefcase
+import noteelus.composeapp.generated.resources.note_icon_broom
 import noteelus.composeapp.generated.resources.note_icon_bug
 import noteelus.composeapp.generated.resources.note_icon_building
 import noteelus.composeapp.generated.resources.note_icon_bulb
@@ -76,6 +79,7 @@ import noteelus.composeapp.generated.resources.note_icon_info
 import noteelus.composeapp.generated.resources.note_icon_key
 import noteelus.composeapp.generated.resources.note_icon_language
 import noteelus.composeapp.generated.resources.note_icon_laptop
+import noteelus.composeapp.generated.resources.note_icon_laundry
 import noteelus.composeapp.generated.resources.note_icon_leaf
 import noteelus.composeapp.generated.resources.note_icon_library
 import noteelus.composeapp.generated.resources.note_icon_link
@@ -114,6 +118,7 @@ import noteelus.composeapp.generated.resources.note_icon_repeat
 import noteelus.composeapp.generated.resources.note_icon_robot
 import noteelus.composeapp.generated.resources.note_icon_rocket
 import noteelus.composeapp.generated.resources.note_icon_ruler
+import noteelus.composeapp.generated.resources.note_icon_run
 import noteelus.composeapp.generated.resources.note_icon_scale
 import noteelus.composeapp.generated.resources.note_icon_school
 import noteelus.composeapp.generated.resources.note_icon_scissors
@@ -126,6 +131,7 @@ import noteelus.composeapp.generated.resources.note_icon_shopping_cart
 import noteelus.composeapp.generated.resources.note_icon_smartphone
 import noteelus.composeapp.generated.resources.note_icon_sparkles
 import noteelus.composeapp.generated.resources.note_icon_star
+import noteelus.composeapp.generated.resources.note_icon_stethoscope
 import noteelus.composeapp.generated.resources.note_icon_sun
 import noteelus.composeapp.generated.resources.note_icon_tag
 import noteelus.composeapp.generated.resources.note_icon_target
@@ -139,9 +145,11 @@ import noteelus.composeapp.generated.resources.note_icon_trophy
 import noteelus.composeapp.generated.resources.note_icon_umbrella
 import noteelus.composeapp.generated.resources.note_icon_user
 import noteelus.composeapp.generated.resources.note_icon_users
+import noteelus.composeapp.generated.resources.note_icon_utensils
 import noteelus.composeapp.generated.resources.note_icon_video_call
 import noteelus.composeapp.generated.resources.note_icon_wallet
 import noteelus.composeapp.generated.resources.note_icon_wifi
+import noteelus.composeapp.generated.resources.note_icon_wine
 import noteelus.composeapp.generated.resources.note_icon_wrench
 import org.jetbrains.compose.resources.StringResource
 
@@ -1003,6 +1011,85 @@ object NoteIcons {
         )
     }
 
+    val Run: ImageVector by lazy {
+        tablerOutline(
+            "NoteIconRun",
+            "M13 4m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0",
+            "M4 17l5 1l.75 -1.5",
+            "M15 21l0 -4l-4 -3l1 -6",
+            "M7 12l0 -3l5 -1l3 3l3 1",
+        )
+    }
+
+    val Utensils: ImageVector by lazy {
+        tablerOutline(
+            "NoteIconUtensils",
+            "M7 4v17",
+            "M4 4v5a3 3 0 0 0 6 0v-5",
+            "M17 4v17",
+            "M17 4a3 3 0 0 1 3 3v4a2 2 0 0 1 -2 2h-1",
+        )
+    }
+
+    val Laundry: ImageVector by lazy {
+        tablerOutline(
+            "NoteIconLaundry",
+            "M5 3m0 2a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z",
+            "M12 14m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0",
+            "M8 6h.01",
+            "M11 6h.01",
+        )
+    }
+
+    val Broom: ImageVector by lazy {
+        tablerOutline(
+            "NoteIconBroom",
+            "M19 4l-7.5 7.5",
+            "M12 11l-3.5 -1.5l-5.5 5.5l6 6l5.5 -5.5l-1.5 -3.5z",
+            "M6 16l2 2",
+        )
+    }
+
+    val Stethoscope: ImageVector by lazy {
+        tablerOutline(
+            "NoteIconStethoscope",
+            "M6 4h-1a2 2 0 0 0 -2 2v3.5a5.5 5.5 0 0 0 11 0v-3.5a2 2 0 0 0 -2 -2h-1",
+            "M8 15a6 6 0 1 0 12 0v-3",
+            "M11 3v2",
+            "M6 3v2",
+            "M20 10m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",
+        )
+    }
+
+    val Bed: ImageVector by lazy {
+        tablerOutline(
+            "NoteIconBed",
+            "M3 7v11m0 -4h18m0 4v-8a2 2 0 0 0 -2 -2h-8v6",
+            "M7 10m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0",
+        )
+    }
+
+    val Baby: ImageVector by lazy {
+        tablerOutline(
+            "NoteIconBaby",
+            "M4 8h11.5a3.5 3.5 0 0 1 3.5 3.5v.5a5 5 0 0 1 -5 5h-5a5 5 0 0 1 -5 -5v-4z",
+            "M8 17v2",
+            "M16 17v2",
+            "M8 19m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0",
+            "M16 19m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0",
+            "M11 8v-4h5",
+        )
+    }
+
+    val Wine: ImageVector by lazy {
+        tablerOutline(
+            "NoteIconWine",
+            "M8 21h8",
+            "M12 15v6",
+            "M17 3l1 7c0 3.012 -2.686 5 -6 5s-6 -1.988 -6 -5l1 -7h10z",
+        )
+    }
+
     val Map: ImageVector by lazy {
         tablerOutline(
             "NoteIconMap",
@@ -1416,6 +1503,14 @@ fun noteIconVector(icon: NoteIcon?): ImageVector = when (icon) {
     NoteIcon.Pill -> NoteIcons.Pill
     NoteIcon.Paw -> NoteIcons.Paw
     NoteIcon.Hammer -> NoteIcons.Hammer
+    NoteIcon.Run -> NoteIcons.Run
+    NoteIcon.Utensils -> NoteIcons.Utensils
+    NoteIcon.Laundry -> NoteIcons.Laundry
+    NoteIcon.Broom -> NoteIcons.Broom
+    NoteIcon.Stethoscope -> NoteIcons.Stethoscope
+    NoteIcon.Bed -> NoteIcons.Bed
+    NoteIcon.Baby -> NoteIcons.Baby
+    NoteIcon.Wine -> NoteIcons.Wine
     NoteIcon.Map -> NoteIcons.Map
     NoteIcon.Train -> NoteIcons.Train
     NoteIcon.Bike -> NoteIcons.Bike
@@ -1560,6 +1655,14 @@ fun noteIconLabelResource(icon: NoteIcon?): StringResource = when (icon) {
     NoteIcon.Pill -> Res.string.note_icon_pill
     NoteIcon.Paw -> Res.string.note_icon_paw
     NoteIcon.Hammer -> Res.string.note_icon_hammer
+    NoteIcon.Run -> Res.string.note_icon_run
+    NoteIcon.Utensils -> Res.string.note_icon_utensils
+    NoteIcon.Laundry -> Res.string.note_icon_laundry
+    NoteIcon.Broom -> Res.string.note_icon_broom
+    NoteIcon.Stethoscope -> Res.string.note_icon_stethoscope
+    NoteIcon.Bed -> Res.string.note_icon_bed
+    NoteIcon.Baby -> Res.string.note_icon_baby
+    NoteIcon.Wine -> Res.string.note_icon_wine
     NoteIcon.Map -> Res.string.note_icon_map
     NoteIcon.Train -> Res.string.note_icon_train
     NoteIcon.Bike -> Res.string.note_icon_bike

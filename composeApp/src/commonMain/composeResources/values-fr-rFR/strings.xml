@@ -561,6 +561,14 @@
     <string name="note_icon_pill">Médicaments</string>
     <string name="note_icon_paw">Animaux</string>
     <string name="note_icon_hammer">Travaux</string>
+    <string name="note_icon_run">Course à pied</string>
+    <string name="note_icon_utensils">Repas / Resto</string>
+    <string name="note_icon_laundry">Lessive</string>
+    <string name="note_icon_broom">Ménage</string>
+    <string name="note_icon_stethoscope">Médecin</string>
+    <string name="note_icon_bed">Repos</string>
+    <string name="note_icon_baby">Enfants</string>
+    <string name="note_icon_wine">Verre / Sortie</string>
     <string name="note_icon_map">Carte</string>
     <string name="note_icon_train">Train</string>
     <string name="note_icon_bike">Vélo</string>
@@ -1906,6 +1914,8 @@
     <string name="agenda_save">Enregistrer</string>
     <string name="agenda_magnet_editor_title">Magnets</string>
     <string name="agenda_magnet_create_title">Nouveau magnet</string>
+    <string name="agenda_magnet_edit_title">Modifier le magnet</string>
+    <string name="agenda_magnet_new_pill">+ Magnet</string>
     <string name="agenda_magnet_name_label">Libellé court</string>
     <string name="agenda_magnet_icon_label">Icône</string>
     <string name="agenda_magnet_color_label">Couleur</string>

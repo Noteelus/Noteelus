@@ -86,7 +86,7 @@ enum class NoteIcon(val wireValue: String, val category: NoteIconCategory) {
     ThumbUp("thumb_up", NoteIconCategory.People),
     Newspaper("newspaper", NoteIconCategory.People),
 
-    // Everyday & Finance (16)
+    // Everyday & Finance (24)
     Home("home", NoteIconCategory.Life),
     Wallet("wallet", NoteIconCategory.Life),
     CreditCard("credit_card", NoteIconCategory.Life),
@@ -103,6 +103,14 @@ enum class NoteIcon(val wireValue: String, val category: NoteIconCategory) {
     Paw("paw", NoteIconCategory.Life),
     Wrench("wrench", NoteIconCategory.Life),
     Hammer("hammer", NoteIconCategory.Life),
+    Run("run", NoteIconCategory.Life),
+    Utensils("utensils", NoteIconCategory.Life),
+    Laundry("laundry", NoteIconCategory.Life),
+    Broom("broom", NoteIconCategory.Life),
+    Stethoscope("stethoscope", NoteIconCategory.Life),
+    Bed("bed", NoteIconCategory.Life),
+    Baby("baby", NoteIconCategory.Life),
+    Wine("wine", NoteIconCategory.Life),
 
     // Travel & Nature (16)
     MapPin("map_pin", NoteIconCategory.Travel),

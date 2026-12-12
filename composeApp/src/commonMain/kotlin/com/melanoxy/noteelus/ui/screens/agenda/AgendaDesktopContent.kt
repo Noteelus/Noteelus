@@ -114,6 +114,7 @@ import noteelus.composeapp.generated.resources.agenda_google_calendar_offline
 import noteelus.composeapp.generated.resources.agenda_google_calendar_sync_ok
 import noteelus.composeapp.generated.resources.agenda_google_calendar_syncing
 import noteelus.composeapp.generated.resources.agenda_google_calendar_title
+import noteelus.composeapp.generated.resources.agenda_magnet_new_pill
 import noteelus.composeapp.generated.resources.agenda_magnets_armed
 import noteelus.composeapp.generated.resources.agenda_magnets_cancel
 import noteelus.composeapp.generated.resources.agenda_magnets_day_title
@@ -901,6 +902,21 @@ private fun AgendaDesktopMagnetDock(
                         style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
                     )
                 }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Notee.colors.accent.copy(alpha = 0.10f))
+                    .border(0.75.dp, Notee.colors.accent.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .clickable(onClick = onManageMagnets)
+                    .padding(horizontal = 9.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.agenda_magnet_new_pill),
+                    style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.accent),
+                )
             }
         }
 

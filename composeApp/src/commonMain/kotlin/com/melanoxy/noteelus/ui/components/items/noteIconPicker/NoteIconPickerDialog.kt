@@ -146,6 +146,8 @@ internal fun NoteIconPickerContent(
     searchQuery: String = "",
     onSearchQueryChange: (String) -> Unit = {},
     gridMaxHeight: Dp? = if (isTouch) 340.dp else 308.dp,
+    showPreviewRow: Boolean = true,
+    includeDefaultIcon: Boolean = true,
 ) {
     val colors = Notee.colors
     val columns = if (isTouch) 6 else 8
@@ -158,47 +160,50 @@ internal fun NoteIconPickerContent(
     val categoryLabels = NoteIconCategory.entries.associateWith { category ->
         stringResource(noteIconCategoryLabelResource(category))
     }
-    val allEntries: List<Pair<NoteIcon?, String>> = (listOf(null) + NoteIcon.entries).map { icon ->
-        icon to stringResource(noteIconLabelResource(icon))
-    }
+    val allEntries: List<Pair<NoteIcon?, String>> =
+        (if (includeDefaultIcon) listOf(null) + NoteIcon.entries else NoteIcon.entries).map { icon ->
+            icon to stringResource(noteIconLabelResource(icon))
+        }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // Live explorer-row preview pill
-        val previewLabel = if (noteCount > 1) {
-            stringResource(Res.string.note_icon_picker_notes_count, noteCount)
-        } else {
-            previewTitle?.ifBlank { null } ?: stringResource(Res.string.file_name_untitled)
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
-                .background(colors.insetBg)
-                .border(0.5.dp, colors.border, RoundedCornerShape(8.dp))
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = noteIconVector(selectedIcon),
-                contentDescription = null,
-                tint = colors.textMuted,
-                modifier = Modifier.size(14.dp),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = previewLabel,
-                style = NoteeStyle().copy(
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = colors.text,
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        if (showPreviewRow) {
+            // Live explorer-row preview pill
+            val previewLabel = if (noteCount > 1) {
+                stringResource(Res.string.note_icon_picker_notes_count, noteCount)
+            } else {
+                previewTitle?.ifBlank { null } ?: stringResource(Res.string.file_name_untitled)
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(colors.insetBg)
+                    .border(0.5.dp, colors.border, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = noteIconVector(selectedIcon),
+                    contentDescription = null,
+                    tint = colors.textMuted,
+                    modifier = Modifier.size(14.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = previewLabel,
+                    style = NoteeStyle().copy(
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.text,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
 
         // Compact filter bar (no autofocus so mobile keyboards do not obscure the grid on open)
@@ -279,7 +284,7 @@ internal fun NoteIconPickerContent(
             val trimmedQuery = searchQuery.trim()
             if (trimmedQuery.isEmpty()) {
                 NoteIconCategory.entries.forEach { category ->
-                    val sectionIcons: List<NoteIcon?> = if (category == NoteIconCategory.General) {
+                    val sectionIcons: List<NoteIcon?> = if (includeDefaultIcon && category == NoteIconCategory.General) {
                         listOf(null) + NoteIcon.entries.filter { it.category == category }
                     } else {
                         NoteIcon.entries.filter { it.category == category }

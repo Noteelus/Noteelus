@@ -89,13 +89,13 @@ private data class DefaultMagnetSeed(
 
 private val DEFAULT_MAGNET_SEEDS = listOf(
     DefaultMagnetSeed("sport", Res.string.agenda_default_magnet_sport, "Sport", "run", ContainerColor.Green),
-    DefaultMagnetSeed("courses", Res.string.agenda_default_magnet_groceries, "Courses", "cart", ContainerColor.Gold),
+    DefaultMagnetSeed("courses", Res.string.agenda_default_magnet_groceries, "Courses", "shopping_cart", ContainerColor.Gold),
     DefaultMagnetSeed("remote", Res.string.agenda_default_magnet_remote, "Télétravail", "home", ContainerColor.Blue),
-    DefaultMagnetSeed("medecin", Res.string.agenda_default_magnet_doctor, "Médecin", "heart", ContainerColor.Coral),
-    DefaultMagnetSeed("lessive", Res.string.agenda_default_magnet_laundry, "Lessive", "droplet", ContainerColor.Violet),
+    DefaultMagnetSeed("medecin", Res.string.agenda_default_magnet_doctor, "Médecin", "stethoscope", ContainerColor.Coral),
+    DefaultMagnetSeed("lessive", Res.string.agenda_default_magnet_laundry, "Lessive", "laundry", ContainerColor.Violet),
     DefaultMagnetSeed("resto", Res.string.agenda_default_magnet_restaurant, "Resto", "utensils", ContainerColor.Coral),
     DefaultMagnetSeed("focus", Res.string.agenda_default_magnet_focus, "Focus", "target", ContainerColor.Blue),
-    DefaultMagnetSeed("menage", Res.string.agenda_default_magnet_chores, "Ménage", "sparkles", ContainerColor.Grey),
+    DefaultMagnetSeed("menage", Res.string.agenda_default_magnet_chores, "Ménage", "broom", ContainerColor.Grey),
 )
 
 class AgendaRepository(
