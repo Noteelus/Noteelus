@@ -22,7 +22,14 @@ data class SpacesTree(
         spaces.filterNot { it.tree.isEmpty() }
 
     fun matching(query: String, matches: (String, String) -> Boolean): SpacesTree =
-        copy(spaces = spaces.map { it.copy(tree = it.tree.matching(query, matches)) })
+        matching(query = query, matches = matches, matchingNoteIds = emptySet())
+
+    fun matching(
+        query: String,
+        matches: (String, String) -> Boolean,
+        matchingNoteIds: Set<Long>,
+    ): SpacesTree =
+        copy(spaces = spaces.map { it.copy(tree = it.tree.matching(query, matches, matchingNoteIds)) })
 
     fun favouritesOnly(): SpacesTree =
         copy(spaces = spaces.map { it.copy(tree = it.tree.favouritesOnly()) })

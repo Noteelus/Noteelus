@@ -139,6 +139,8 @@ import com.melanoxy.noteelus.ui.screens.composition.ApiAnswerCache
 import com.melanoxy.noteelus.ui.screens.composition.NoteeApiAnswer
 import com.melanoxy.noteelus.ui.screens.composition.apiKeyOf
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.abs
 import noteelus.composeapp.generated.resources.toolbar_note_link
 import noteelus.composeapp.generated.resources.note_link_picker_title
 import noteelus.composeapp.generated.resources.note_link_picker_confirm
@@ -1443,6 +1445,55 @@ class EditorViewModel : ViewModel(), KoinComponent {
             paneFocus()?.searchStartOffset() ?: editorStateFlow.value.textFieldValue.selection.min
         } else {
             null
+        }
+    }
+
+    fun openNoteAtSearchMatch(
+        noteId: Long,
+        query: String,
+        matchOffset: Int? = null,
+        matchLength: Int? = null,
+    ) {
+        viewModelScope.launch {
+            noteRepository.openNoteAcrossSpaces(noteId, withItsCaret = false)
+            val loaded = withTimeoutOrNull(2_000) {
+                editorStateFlow.first { it.noteId == noteId }
+            } ?: return@launch
+
+            val text = loaded.textFieldValue.text
+            val trimmed = query.trim()
+            if (trimmed.isBlank()) return@launch
+
+            searchOnEditorStringValueMutableStateFlow.value = trimmed
+            var matches = findMatches(text)
+
+            if (matches.isEmpty() && matchOffset != null && matchLength != null &&
+                matchOffset >= 0 && matchOffset + matchLength <= text.length
+            ) {
+                val exactSlice = text.substring(matchOffset, matchOffset + matchLength).trim()
+                if (exactSlice.isNotBlank()) {
+                    searchOnEditorStringValueMutableStateFlow.value = exactSlice
+                    matches = findMatches(text)
+                }
+            }
+
+            if (matches.isNotEmpty()) {
+                isSearchBarForEditorVisibleMutableStateFlow.value = true
+                val targetIndex = if (matchOffset != null) {
+                    matches.indices.minByOrNull { abs(matches[it].start - matchOffset) } ?: 0
+                } else {
+                    0
+                }
+                showSearchResult(selectedIndex = targetIndex)
+            } else if (matchOffset != null && matchOffset in 0..text.length) {
+                // Jump caret to the attachment/target line even if the stored filename is folded
+                isSearchBarForEditorVisibleMutableStateFlow.value = false
+                noteEditorSession.setSearchHighlight(
+                    bufferId = loaded.bufferId,
+                    annotatedString = noteEditorSession.highlighted(text),
+                    selection = TextRange(matchOffset),
+                )
+            }
         }
     }
 

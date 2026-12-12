@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -72,6 +73,18 @@ import com.melanoxy.noteelus.getPlatform
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBar
 import com.melanoxy.noteelus.ui.components.items.actionBar.DesktopPureTopBar
 import com.melanoxy.noteelus.ui.components.items.actionBar.LocalDesktopTopBarSlot
+import com.melanoxy.noteelus.ui.components.items.actionBar.buildDeepSearchHighlightedText
+import com.melanoxy.noteelus.data.search.DeepSearchEngine
+import com.melanoxy.noteelus.data.search.DeepSearchOccurrence
+import com.melanoxy.noteelus.data.search.DeepSearchResultKind
+import com.melanoxy.noteelus.data.search.DeepSearchResults
+import com.melanoxy.noteelus.data.search.DeepSearchScope
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
+import noteelus.composeapp.generated.resources.top_bar_search_file_in_note
+import noteelus.composeapp.generated.resources.top_bar_search_locked_many
+import noteelus.composeapp.generated.resources.top_bar_search_locked_one
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
 import kotlinx.coroutines.launch
 import org.koin.compose.currentKoinScope
@@ -391,6 +404,14 @@ fun NoteeMainScreen(
     val isMacDesktop = getPlatform().platformOs == PlatformOs.MAC
     val topBarSlot = LocalDesktopTopBarSlot.current
     val isMinimal by sharedComponentViewModel.twoPaneLayoutUiState.isOnMinimalistVersionStateFlow.collectAsStateWithLifecycle()
+    val latestOnOpenDeepSearchResult by rememberUpdatedState<(DeepSearchOccurrence, String) -> Unit> { occ, effectiveQuery ->
+        editorViewModel.openNoteAtSearchMatch(
+            noteId = occ.noteId,
+            query = effectiveQuery,
+            matchOffset = occ.matchOffsetInNote,
+            matchLength = occ.matchLengthInNote,
+        )
+    }
     if (topBarSlot != null) {
         val showInTitleBar = platformIsDesktop() && !isFullScreen && !isMinimal && keychainSinglePane == null
         val latestActionBarUiState by rememberUpdatedState(actionBarUiState)
@@ -408,6 +429,7 @@ fun NoteeMainScreen(
                         isPaletteOpen = latestIsPaletteOpen,
                         onPaletteOpenChange = latestOnPaletteOpenChange,
                         inTitleBar = true,
+                        onOpenDeepSearchResult = latestOnOpenDeepSearchResult,
                     )
                 }
             } else {
@@ -461,7 +483,11 @@ fun NoteeMainScreen(
             twoPaneLayoutUiState = sharedComponentViewModel.twoPaneLayoutUiState,
             actionBarUiState = actionBarUiState.copy(
                 explorerContent = {
-                    ExplorerContent(actionBarUiState, focusTheEditor = focusTheEditor)
+                    ExplorerContent(
+                        actionBarUiState = actionBarUiState,
+                        focusTheEditor = focusTheEditor,
+                        onOpenDeepSearchResult = latestOnOpenDeepSearchResult,
+                    )
                 },
                 // On the Mac Réglages take the left panel, in the explorer's place
                 settingsContent = {
@@ -484,6 +510,7 @@ fun NoteeMainScreen(
                         isPaletteOpen = isQuickPaletteOpen,
                         onPaletteOpenChange = { isQuickPaletteOpen = it },
                         onSearchBarBoundsChanged = { searchBarRootBounds = it },
+                        onOpenDeepSearchResult = latestOnOpenDeepSearchResult,
                     )
                 }
             } else null,
@@ -594,6 +621,7 @@ fun NoteeMainScreen(
 fun ExplorerContent(
     actionBarUiState: ActionBarUiState,
     focusTheEditor: (() -> Unit)? = null, // only where a click on a note takes the user into it
+    onOpenDeepSearchResult: ((DeepSearchOccurrence, String) -> Unit)? = null,
     onTreeComposed: (Tree<ExplorerElement>) -> Unit = {},
 ) {
 
@@ -623,17 +651,45 @@ fun ExplorerContent(
     val searchFieldValueMutableStateFlow = remember { MutableStateFlow("") }
     val searchQuery by searchFieldValueMutableStateFlow.collectAsState()
     val favouritesOnly by actionBarUiState.favouritesOnlyStateFlow.collectAsState()
+    val deepSearchCorpus by actionBarUiState.deepSearchCorpusStateFlow.collectAsState()
+    val fileInNoteTemplate = stringResource(Res.string.top_bar_search_file_in_note)
+    val explorerDeepResults = remember(deepSearchCorpus, searchQuery, fileInNoteTemplate) {
+        if (searchQuery.isBlank()) {
+            DeepSearchResults(
+                query = searchQuery,
+                lockedContainerCount = deepSearchCorpus.lockedContainerCountAll,
+            )
+        } else {
+            DeepSearchEngine.search(
+                corpus = deepSearchCorpus,
+                rawQuery = searchQuery,
+                scope = DeepSearchScope.ALL_SPACES,
+                maxPerNote = 1,
+                attachedInNoteFormatter = { noteTitle -> fileInNoteTemplate.replace("%1\$s", noteTitle) },
+            )
+        }
+    }
+    val effectiveMatchingNoteIds = remember(explorerDeepResults, spacesTree, favouritesOnly) {
+        if (!favouritesOnly) explorerDeepResults.matchingNoteIds
+        else {
+            val favIds = spacesTree.favouritesOnly().spaces
+                .flatMapTo(HashSet()) { branch -> branch.tree.allNotes().map { it.id } }
+            explorerDeepResults.matchingNoteIds intersect favIds
+        }
+    }
     var expandedFoldersBeforeSearch by remember { mutableStateOf<Set<String>?>(null) }
     var hasRestoredOpenFolders by remember(activeSpace?.id) { mutableStateOf(false) }
     // The search and the favourites filter both narrow each level of the tree
-    val displayedElements = remember(notesTree, searchQuery, favouritesOnly) {
+    val displayedElements = remember(notesTree, searchQuery, favouritesOnly, effectiveMatchingNoteIds) {
         explorerElementsOf(
-            (if (favouritesOnly) notesTree.favouritesOnly() else notesTree).matching(searchQuery, ::matchesExplorerQuery)
+            (if (favouritesOnly) notesTree.favouritesOnly() else notesTree)
+                .matching(searchQuery, ::matchesExplorerQuery, effectiveMatchingNoteIds)
         )
     }
-    val filteredSpacesTree = remember(spacesTree, searchQuery, favouritesOnly) {
+    val filteredSpacesTree = remember(spacesTree, searchQuery, favouritesOnly, effectiveMatchingNoteIds) {
         val favFiltered = if (favouritesOnly) spacesTree.favouritesOnly() else spacesTree
-        if (searchQuery.isEmpty()) favFiltered else favFiltered.matching(searchQuery, ::matchesExplorerQuery)
+        if (searchQuery.isEmpty()) favFiltered
+        else favFiltered.matching(searchQuery, ::matchesExplorerQuery, effectiveMatchingNoteIds)
     }
     val matchingSpaceIds = remember(filteredSpacesTree) {
         filteredSpacesTree.nonEmptyBranches().mapTo(HashSet()) { it.space.id }
@@ -904,15 +960,34 @@ fun ExplorerContent(
                         val hasOtherSpaceMatches = isFiltered && filteredSpacesTree.spaces.any {
                             it.space.id != activeSpaceEntity.id && !it.tree.isEmpty()
                         }
-                        if (isFiltered && hasOtherSpaceMatches) {
+                        val hasSharedMatches = searchQuery.isNotBlank() && !favouritesOnly &&
+                            explorerDeepResults.groups.any { it.isSharedWithMe }
+                        if (isFiltered && (hasOtherSpaceMatches || hasSharedMatches)) {
                             UnifiedCrossSpaceMatchesList(
                                 spacesTree = filteredSpacesTree,
                                 activeSpaceId = activeSpaceEntity.id,
                                 defaultAccent = defaultAccent,
                                 searchQuery = searchQuery,
                                 isTouch = isTouch,
+                                deepResults = explorerDeepResults,
+                                includeSharedWithMe = !favouritesOnly,
                                 onSelectNote = { spaceId, noteId ->
                                     actionBarUiState.onActionClick(ActionBarAction.SelectSpaceAndOpenNote(spaceId, noteId))
+                                    if (isTouch) actionBarUiState.onActionClick(ActionBarAction.CloseDrawer)
+                                },
+                                onSelectOccurrence = { occ ->
+                                    if (onOpenDeepSearchResult != null) {
+                                        val effectiveQuery = if (occ.kind == DeepSearchResultKind.FILE) {
+                                            occ.fileDisplayName ?: searchQuery
+                                        } else {
+                                            searchQuery
+                                        }
+                                        onOpenDeepSearchResult(occ, effectiveQuery)
+                                    } else if (occ.spaceId != null) {
+                                        actionBarUiState.onActionClick(ActionBarAction.SelectSpaceAndOpenNote(occ.spaceId, occ.noteId))
+                                    } else {
+                                        actionBarUiState.onActionClick(ActionBarAction.OpenSharedNote(occ.noteId))
+                                    }
                                     if (isTouch) actionBarUiState.onActionClick(ActionBarAction.CloseDrawer)
                                 },
                             )
@@ -1158,13 +1233,23 @@ private fun UnifiedCrossSpaceMatchesList(
     defaultAccent: AccentColor,
     searchQuery: String,
     isTouch: Boolean,
+    deepResults: DeepSearchResults,
+    includeSharedWithMe: Boolean,
     onSelectNote: (spaceId: Long, noteId: Long) -> Unit,
+    onSelectOccurrence: (DeepSearchOccurrence) -> Unit,
 ) {
     val active = spacesTree.spaces.firstOrNull { it.space.id == activeSpaceId && !it.tree.isEmpty() }
     val others = spacesTree.spaces.filter { it.space.id != activeSpaceId && !it.tree.isEmpty() }
     val ordered = listOfNotNull(active) + others
     val spaceIndexMap = spacesTree.spaces.withIndex().associate { (i, b) -> b.space.id to i }
     val highlightColor = Notee.colors.accent
+    val highlightBg = Notee.colors.accent.copy(alpha = 0.14f)
+    val occByNoteId = remember(deepResults) {
+        deepResults.groups.flatMap { it.occurrences }.groupBy { it.noteId }
+    }
+    val sharedGroup = remember(deepResults, includeSharedWithMe) {
+        if (includeSharedWithMe) deepResults.groups.firstOrNull { it.isSharedWithMe } else null
+    }
     LazyColumn(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         ordered.forEach { branch ->
             val idx = spaceIndexMap[branch.space.id] ?: 0
@@ -1214,70 +1299,174 @@ private fun UnifiedCrossSpaceMatchesList(
                         .firstOrNull { f -> f.notes.any { it.id == note.id } }?.folder?.name
                     listOfNotNull(containerName, folderName).joinToString(" / ").let { append(it) }
                 }
+                val occ = occByNoteId[note.id]?.firstOrNull()
                 val rawTitle = note.title.ifBlank { stringResource(Res.string.file_name_untitled) }
-                val highlightedTitle = remember(rawTitle, searchQuery, highlightColor) {
-                    buildHighlightedSearchText(rawTitle, searchQuery, highlightColor)
+                val highlightedTitle = remember(rawTitle, searchQuery, highlightColor, highlightBg) {
+                    buildDeepSearchHighlightedText(rawTitle, searchQuery, highlightColor, highlightBg)
                 }
-                Row(
+                val showSnippet = searchQuery.isNotBlank() && occ != null && occ.snippet.isNotBlank()
+                val highlightedSnippet = remember(occ?.snippet, searchQuery, highlightColor, highlightBg) {
+                    occ?.snippet?.let { buildDeepSearchHighlightedText(it, searchQuery, highlightColor, highlightBg) }
+                }
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onSelectNote(branch.space.id, note.id) }
+                        .clickable {
+                            if (occ != null && searchQuery.isNotBlank()) onSelectOccurrence(occ)
+                            else onSelectNote(branch.space.id, note.id)
+                        }
                         .padding(horizontal = 14.dp, vertical = if (isTouch) 10.dp else 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = noteIconVector(note.icon),
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp),
-                        tint = Notee.colors.textMuted,
-                    )
-                    Spacer(Modifier.width(7.dp))
-                    Text(
-                        text = highlightedTitle,
-                        style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Normal, color = Notee.colors.text),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (placeLabel.isNotEmpty()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = noteIconVector(note.icon),
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                            tint = Notee.colors.textMuted,
+                        )
+                        Spacer(Modifier.width(7.dp))
                         Text(
-                            text = " · $placeLabel",
-                            style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
+                            text = highlightedTitle,
+                            style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Normal, color = Notee.colors.text),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (placeLabel.isNotEmpty()) {
+                            Text(
+                                text = " · $placeLabel",
+                                style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                        }
+                    }
+                    if (showSnippet && highlightedSnippet != null) {
+                        Text(
+                            text = highlightedSnippet,
+                            style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 21.dp, top = 1.dp),
                         )
                     }
                 }
             }
         }
-    }
-}
-
-private fun buildHighlightedSearchText(
-    text: String,
-    query: String,
-    highlightColor: Color,
-): AnnotatedString = buildAnnotatedString {
-    val trimmed = query.trim()
-    if (trimmed.isEmpty()) {
-        append(text)
-        return@buildAnnotatedString
-    }
-    var cursor = 0
-    while (cursor < text.length) {
-        val hit = text.indexOf(trimmed, startIndex = cursor, ignoreCase = true)
-        if (hit < 0) {
-            append(text.substring(cursor))
-            break
+        if (sharedGroup != null && sharedGroup.occurrences.isNotEmpty()) {
+            val sharedDot = accentColorOf(AccentColor.Green)
+            item(key = "space-hdr-shared") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(sharedDot.copy(alpha = if (Notee.colors.isDark) 0.12f else 0.08f))
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(7.dp).background(sharedDot, CircleShape))
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        text = sharedGroup.spaceName,
+                        style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            items(sharedGroup.occurrences, key = { "shared-${it.id}" }) { occ ->
+                val displayTitle = if (occ.kind == DeepSearchResultKind.FILE) {
+                    occ.fileDisplayName ?: occ.noteTitle
+                } else {
+                    occ.noteTitle
+                }
+                val highlightedTitle = remember(displayTitle, searchQuery, highlightColor, highlightBg) {
+                    buildDeepSearchHighlightedText(displayTitle, searchQuery, highlightColor, highlightBg)
+                }
+                val highlightedSnippet = remember(occ.snippet, searchQuery, highlightColor, highlightBg) {
+                    buildDeepSearchHighlightedText(occ.snippet, searchQuery, highlightColor, highlightBg)
+                }
+                val icon = when (occ.kind) {
+                    DeepSearchResultKind.FILE -> {
+                        if (occ.fileDisplayName?.endsWith(".pdf", ignoreCase = true) == true) ActionbarIconPack.FileTypePdf
+                        else ActionbarIconPack.FileDescription
+                    }
+                    DeepSearchResultKind.NOTE -> noteIconVector(occ.noteIcon)
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onSelectOccurrence(occ) }
+                        .padding(horizontal = 14.dp, vertical = if (isTouch) 10.dp else 5.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                            tint = Notee.colors.textMuted,
+                        )
+                        Spacer(Modifier.width(7.dp))
+                        Text(
+                            text = highlightedTitle,
+                            style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Normal, color = Notee.colors.text),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (occ.pathLabel.isNotEmpty()) {
+                            Text(
+                                text = " · ${occ.pathLabel}",
+                                style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                        }
+                    }
+                    if (occ.snippet.isNotBlank()) {
+                        Text(
+                            text = highlightedSnippet,
+                            style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 21.dp, top = 1.dp),
+                        )
+                    }
+                }
+            }
         }
-        if (hit > cursor) {
-            append(text.substring(cursor, hit))
+        if (deepResults.lockedContainerCount > 0 && searchQuery.isNotBlank()) {
+            item(key = "locked-containers-notice") {
+                val label = if (deepResults.lockedContainerCount == 1) {
+                    stringResource(Res.string.top_bar_search_locked_one)
+                } else {
+                    stringResource(Res.string.top_bar_search_locked_many, deepResults.lockedContainerCount)
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Icon(
+                        imageVector = ActionbarIconPack.Lock,
+                        contentDescription = null,
+                        modifier = Modifier.size(11.dp),
+                        tint = Notee.colors.textMuted,
+                    )
+                    Text(
+                        text = label,
+                        style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
-        withStyle(SpanStyle(color = highlightColor, fontWeight = FontWeight.Bold)) {
-            append(text.substring(hit, hit + trimmed.length))
-        }
-        cursor = hit + trimmed.length
     }
 }
 

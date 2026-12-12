@@ -6,6 +6,7 @@ import com.melanoxy.noteelus.data.lan.LanPeer
 import com.melanoxy.noteelus.data.lan.LanRoomStatus
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.data.search.DeepSearchCorpus
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerClipboard
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
 import com.melanoxy.noteelus.data.local.domain.model.SpacesTree
@@ -57,4 +58,5 @@ data class ActionBarUiState(
     val lanRoomStatusStateFlow: StateFlow<Map<String, LanRoomStatus>> = MutableStateFlow(emptyMap()),
     val installedBrowsersStateFlow: StateFlow<List<InstalledBrowser>> = MutableStateFlow(emptyList()),
     val linkBrowserOverridesStateFlow: StateFlow<Map<String, String>> = MutableStateFlow(emptyMap()),
+    val deepSearchCorpusStateFlow: StateFlow<DeepSearchCorpus> = MutableStateFlow(DeepSearchCorpus()),
 )

@@ -59,14 +59,22 @@ fun notesTreeOf(
 // The explorer's search: a container or a folder whose name matches keeps all it holds, one that
 // holds a matching note keeps that note under it, so a note found shows with its container and
 // folder. matches is told a name and the query
-fun NotesTree.matching(query: String, matches: (String, String) -> Boolean): NotesTree {
+fun NotesTree.matching(query: String, matches: (String, String) -> Boolean): NotesTree =
+    matching(query = query, matches = matches, matchingNoteIds = emptySet())
+
+fun NotesTree.matching(
+    query: String,
+    matches: (String, String) -> Boolean,
+    matchingNoteIds: Set<Long>,
+): NotesTree {
     if (query.isEmpty()) return this
+    fun NoteEntity.matchesNote() = matches(title, query) || id in matchingNoteIds
     fun FolderBranch.found(): FolderBranch? =
-        if (matches(folder.name, query)) this else copy(notes = notes.filter { matches(it.title, query) }).takeIf { it.notes.isNotEmpty() }
+        if (matches(folder.name, query)) this else copy(notes = notes.filter { it.matchesNote() }).takeIf { it.notes.isNotEmpty() }
     return NotesTree(
         containers = containers.mapNotNull { branch ->
             if (matches(branch.container.name, query)) return@mapNotNull branch
-            val found = branch.copy(folders = branch.folders.mapNotNull { it.found() }, notes = branch.notes.filter { matches(it.title, query) })
+            val found = branch.copy(folders = branch.folders.mapNotNull { it.found() }, notes = branch.notes.filter { it.matchesNote() })
             found.takeIf { it.folders.isNotEmpty() || it.notes.isNotEmpty() }
         },
         folders = folders.mapNotNull { it.found() },

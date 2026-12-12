@@ -473,6 +473,37 @@ class ContainerVault(
         }
     }
 
+    /**
+     * Decrypts note bodies in memory for all currently unlocked non-Keychain encrypted containers
+     * so global search can scan their contents without persisting plaintext.
+     */
+    suspend fun openNonKeychainBodiesForSearch(): Map<Long, String> {
+        val openUuids = mutex.withLock { (keys.keys - closing).toSet() }
+        if (openUuids.isEmpty()) return emptyMap()
+        val targetContainers = dao.encryptedContainers()
+            .filter { it.deletedAt == null && !it.isKeychain && it.uuid in openUuids }
+        if (targetContainers.isEmpty()) return emptyMap()
+        val rowsByUuid = targetContainers.map { container ->
+            val liveNotes = dao.notesOfContainer(container.id)
+                .filter { it.deletedAt == null && !it.waitsForSeal }
+            container.uuid to liveNotes
+        }
+        return mutex.withLock {
+            val result = mutableMapOf<Long, String>()
+            for ((uuid, rows) in rowsByUuid) {
+                val key = keys[uuid]?.takeIf { uuid !in closing } ?: continue
+                for (row in rows) {
+                    if (row.sealedHead == null && row.sealedBody == null) {
+                        result[row.id] = row.content
+                    } else {
+                        fullCopy(key, row)?.let { result[row.id] = it.content }
+                    }
+                }
+            }
+            result
+        }
+    }
+
     override suspend fun writeText(noteId: Long, text: String, nowMillis: Long): Writing {
         val container = dao.encryptedContainerOfNote(noteId) ?: return Writing.Plain
         if (container.isKeychain) return Writing.Sealed

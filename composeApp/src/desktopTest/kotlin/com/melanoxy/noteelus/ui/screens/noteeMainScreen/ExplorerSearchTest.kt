@@ -161,4 +161,18 @@ class ExplorerSearchTest {
         waitForRows("Work", "Report", "Home")
         assertEquals("", screen.textFields.single().first)
     }
+
+    @Test
+    fun searchByNoteContentRevealsMatchingNoteUnderItsFolder() = runBlocking {
+        app.folder("Work", "Report" to "Analyse financière trimestrielle", "Notes" to "Rien de spécial")
+        app.folder("Home", "Shopping" to "Lait et café")
+        waitForRows("Work", "Home")
+
+        focusSearchBar()
+        screen.typeText("financiere")
+        waitForRows("Work", "Report")
+
+        clickClearSearch()
+        waitForRows("Work", "Home")
+    }
 }
