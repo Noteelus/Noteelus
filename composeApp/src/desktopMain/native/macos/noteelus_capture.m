@@ -40,6 +40,14 @@ static void ncap_run_on_main_sync(dispatch_block_t block) {
     }
 }
 
+static void ncap_run_on_main_async(dispatch_block_t block) {
+    if ([NSThread isMainThread]) {
+        block();
+    } else {
+        dispatch_async(dispatch_get_main_queue(), block);
+    }
+}
+
 static BOOL ncap_write_cgimage_png(CGImageRef cgImage, NSString *path, NSError **outErr) {
     if (!cgImage || path.length == 0) return NO;
     NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithCGImage:cgImage];
@@ -55,8 +63,11 @@ static BOOL ncap_write_cgimage_png(CGImageRef cgImage, NSString *path, NSError *
 @property (nonatomic, strong) NSMenu *contextMenu;
 @end
 
+static BOOL ncap_compute_tray_anchor_on_main(double *outX, double *outY, double *outW, double *outH);
+
 @implementation NcapTrayTarget
 - (void)onStatusClick:(id)sender {
+    ncap_compute_tray_anchor_on_main(NULL, NULL, NULL, NULL);
     NSEvent *event = [NSApp currentEvent];
     BOOL isRight = (event.type == NSEventTypeRightMouseUp ||
                     event.type == NSEventTypeRightMouseDown ||
@@ -171,44 +182,88 @@ void ncap_tray_set_recording(int32_t recording) {
     });
 }
 
+static BOOL gHasCachedTrayAnchor = NO;
+static double gCachedTrayX = 0.0;
+static double gCachedTrayY = 0.0;
+static double gCachedTrayW = 0.0;
+static double gCachedTrayH = 0.0;
+
+static BOOL ncap_compute_tray_anchor_on_main(double *outX, double *outY, double *outW, double *outH) {
+    if (!gTrayItem || !gTrayItem.button || !gTrayItem.button.window) return NO;
+    NSWindow *win = gTrayItem.button.window;
+    NSRect winRect = [win convertRectToScreen:[gTrayItem.button convertRect:gTrayItem.button.bounds toView:nil]];
+    NSPoint mouse = [NSEvent mouseLocation];
+    NSScreen *mouseScreen = nil;
+    for (NSScreen *screen in [NSScreen screens]) {
+        if (NSPointInRect(mouse, screen.frame)) {
+            mouseScreen = screen;
+            break;
+        }
+    }
+    if (mouseScreen != nil &&
+        !NSIntersectsRect(winRect, mouseScreen.frame) &&
+        mouse.y >= NSMaxY(mouseScreen.frame) - 64.0) {
+        CGFloat barH = fmax(24.0, winRect.size.height);
+        CGFloat itemW = fmax(24.0, winRect.size.width);
+        winRect = NSMakeRect(mouse.x - itemW * 0.5, NSMaxY(mouseScreen.frame) - barH, itemW, barH);
+    }
+    NSScreen *primary = [NSScreen screens].firstObject;
+    CGFloat primaryH = primary ? primary.frame.size.height : 1080.0;
+    double rx = winRect.origin.x;
+    // Convert Cocoa bottom-left origin to top-left screen coordinates for Compose WindowPosition
+    double ry = primaryH - (winRect.origin.y + winRect.size.height);
+    double rw = winRect.size.width;
+    double rh = winRect.size.height;
+    gCachedTrayX = rx;
+    gCachedTrayY = ry;
+    gCachedTrayW = rw;
+    gCachedTrayH = rh;
+    gHasCachedTrayAnchor = YES;
+    if (outX) *outX = rx;
+    if (outY) *outY = ry;
+    if (outW) *outW = rw;
+    if (outH) *outH = rh;
+    return YES;
+}
+
 int32_t ncap_tray_get_anchor_rect(double *outX, double *outY, double *outW, double *outH) {
+    if ([NSThread isMainThread]) {
+        return ncap_compute_tray_anchor_on_main(outX, outY, outW, outH) ? 1 : 0;
+    }
     __block int32_t found = 0;
-    ncap_run_on_main_sync(^{
-        if (!gTrayItem || !gTrayItem.button || !gTrayItem.button.window) return;
-        NSWindow *win = gTrayItem.button.window;
-        NSRect winRect = [win convertRectToScreen:[gTrayItem.button convertRect:gTrayItem.button.bounds toView:nil]];
-        NSPoint mouse = [NSEvent mouseLocation];
-        NSScreen *mouseScreen = nil;
-        for (NSScreen *screen in [NSScreen screens]) {
-            if (NSPointInRect(mouse, screen.frame)) {
-                mouseScreen = screen;
-                break;
-            }
+    __block double rx = 0.0, ry = 0.0, rw = 0.0, rh = 0.0;
+    dispatch_semaphore_t sem = dispatch_semaphore_create(0);
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (ncap_compute_tray_anchor_on_main(&rx, &ry, &rw, &rh)) {
+            found = 1;
         }
-        if (mouseScreen != nil &&
-            !NSIntersectsRect(winRect, mouseScreen.frame) &&
-            mouse.y >= NSMaxY(mouseScreen.frame) - 64.0) {
-            CGFloat barH = fmax(24.0, winRect.size.height);
-            CGFloat itemW = fmax(24.0, winRect.size.width);
-            winRect = NSMakeRect(mouse.x - itemW * 0.5, NSMaxY(mouseScreen.frame) - barH, itemW, barH);
-        }
-        NSScreen *primary = [NSScreen screens].firstObject;
-        CGFloat primaryH = primary ? primary.frame.size.height : 1080.0;
-        if (outX) *outX = winRect.origin.x;
-        // Convert Cocoa bottom-left origin to top-left screen coordinates for Compose WindowPosition
-        if (outY) *outY = primaryH - (winRect.origin.y + winRect.size.height);
-        if (outW) *outW = winRect.size.width;
-        if (outH) *outH = winRect.size.height;
-        found = 1;
+        dispatch_semaphore_signal(sem);
     });
-    return found;
+    if (dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(150 * NSEC_PER_MSEC))) == 0) {
+        if (found) {
+            if (outX) *outX = rx;
+            if (outY) *outY = ry;
+            if (outW) *outW = rw;
+            if (outH) *outH = rh;
+            return 1;
+        }
+        return 0;
+    }
+    if (gHasCachedTrayAnchor) {
+        if (outX) *outX = gCachedTrayX;
+        if (outY) *outY = gCachedTrayY;
+        if (outW) *outW = gCachedTrayW;
+        if (outH) *outH = gCachedTrayH;
+        return 1;
+    }
+    return 0;
 }
 
 void ncap_stop_outside_click_monitor(void);
 
 void ncap_tray_destroy(void) {
     ncap_stop_outside_click_monitor();
-    ncap_run_on_main_sync(^{
+    ncap_run_on_main_async(^{
         if (gTrayItem) {
             [[NSStatusBar systemStatusBar] removeStatusItem:gTrayItem];
             gTrayItem = nil;
@@ -216,6 +271,7 @@ void ncap_tray_destroy(void) {
         gTrayTarget = nil;
         gTrayNormalImage = nil;
         gTrayRecImage = nil;
+        gHasCachedTrayAnchor = NO;
     });
 }
 
@@ -324,7 +380,7 @@ void ncap_remember_prev_front_app(void) {
 }
 
 void ncap_begin_background_capture(void) {
-    ncap_run_on_main_sync(^{
+    ncap_run_on_main_async(^{
         gBgSessionGen++;
         if (!gHiddenMainWindows) {
             gHiddenMainWindows = [NSMutableArray array];
@@ -343,7 +399,7 @@ void ncap_begin_background_capture(void) {
 }
 
 void ncap_reactivate_prev_front_app(void) {
-    ncap_run_on_main_sync(^{
+    ncap_run_on_main_async(^{
         if (gPrevFrontAppPid > 0 && gPrevFrontAppPid != getpid()) {
             NSRunningApplication *curFront = [NSWorkspace sharedWorkspace].frontmostApplication;
             if (curFront && curFront.processIdentifier == getpid()) {
@@ -355,7 +411,7 @@ void ncap_reactivate_prev_front_app(void) {
 }
 
 void ncap_end_background_capture(int32_t restorePrevApp) {
-    ncap_run_on_main_sync(^{
+    ncap_run_on_main_async(^{
         uint64_t gen = ++gBgSessionGen;
         void (^restoreNow)(void) = ^{
             if (!gHiddenMainWindows) return;
@@ -390,7 +446,7 @@ static ncap_void_cb gOutsideClickCb = NULL;
 static NSString *gOutsideOwnerTitle = nil;
 
 void ncap_stop_outside_click_monitor(void) {
-    ncap_run_on_main_sync(^{
+    ncap_run_on_main_async(^{
         if (gOutsideGlobalMon) {
             [NSEvent removeMonitor:gOutsideGlobalMon];
             gOutsideGlobalMon = nil;
@@ -406,7 +462,7 @@ void ncap_stop_outside_click_monitor(void) {
 
 void ncap_start_outside_click_monitor(const char *ownerTitleUtf8, ncap_void_cb cb) {
     NSString *ownerTitle = ownerTitleUtf8 ? [NSString stringWithUTF8String:ownerTitleUtf8] : nil;
-    ncap_run_on_main_sync(^{
+    ncap_run_on_main_async(^{
         if (gOutsideGlobalMon) {
             [NSEvent removeMonitor:gOutsideGlobalMon];
             gOutsideGlobalMon = nil;
@@ -472,7 +528,7 @@ void ncap_configure_overlay_window(const char *windowTitleUtf8, int32_t levelKin
     if (!windowTitleUtf8) return;
     NSString *target = [NSString stringWithUTF8String:windowTitleUtf8];
     if (target.length == 0) return;
-    ncap_run_on_main_sync(^{
+    ncap_run_on_main_async(^{
         NSInteger targetLevel = (levelKind == 1) ? NSScreenSaverWindowLevel : NSStatusWindowLevel;
         NSWindowCollectionBehavior behavior =
             NSWindowCollectionBehaviorCanJoinAllSpaces |
@@ -493,7 +549,7 @@ void ncap_configure_screen_overlay_window(const char *windowTitleUtf8, double x,
     if (!windowTitleUtf8) return;
     NSString *target = [NSString stringWithUTF8String:windowTitleUtf8];
     if (target.length == 0) return;
-    ncap_run_on_main_sync(^{
+    ncap_run_on_main_async(^{
         NSWindowCollectionBehavior behavior =
             NSWindowCollectionBehaviorCanJoinAllSpaces |
             NSWindowCollectionBehaviorFullScreenAuxiliary |
