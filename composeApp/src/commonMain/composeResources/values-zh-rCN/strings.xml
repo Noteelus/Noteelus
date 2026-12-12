@@ -1829,6 +1829,7 @@
     <string name="agenda_magnets_hint">拖动或点击放置</string>
     <string name="agenda_magnets_armed">“%1$s”已就绪 — 点击某一天放置</string>
     <string name="agenda_magnets_cancel">取消</string>
+    <string name="agenda_magnet_add_hover">添加</string>
     <string name="agenda_magnets_manage">管理磁贴</string>
     <string name="agenda_magnets_day_title">今日磁贴</string>
     <string name="agenda_magnets_empty_day">点击下方磁贴即可放置。</string>

@@ -1857,6 +1857,7 @@
     <string name="agenda_magnets_hint">Arraste ou clique para colocar</string>
     <string name="agenda_magnets_armed">“%1$s” pronto — clique num dia</string>
     <string name="agenda_magnets_cancel">Cancelar</string>
+    <string name="agenda_magnet_add_hover">Adicionar</string>
     <string name="agenda_magnets_manage">Gerir ímãs</string>
     <string name="agenda_magnets_day_title">Ímãs do dia</string>
     <string name="agenda_magnets_empty_day">Toque num ímã abaixo para colocar.</string>

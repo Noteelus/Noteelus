@@ -1857,6 +1857,7 @@
     <string name="agenda_magnets_hint">Sürükleyin veya tıklayın</string>
     <string name="agenda_magnets_armed">“%1$s” hazır — güne tıklayın</string>
     <string name="agenda_magnets_cancel">İptal</string>
+    <string name="agenda_magnet_add_hover">Ekle</string>
     <string name="agenda_magnets_manage">Mıknatısları yönet</string>
     <string name="agenda_magnets_day_title">Günün mıknatısları</string>
     <string name="agenda_magnets_empty_day">Eklemek için aşağıdaki mıknatısa dokunun.</string>

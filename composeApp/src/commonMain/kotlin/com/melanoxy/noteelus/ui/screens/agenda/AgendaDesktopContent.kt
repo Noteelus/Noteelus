@@ -113,9 +113,8 @@ import noteelus.composeapp.generated.resources.agenda_goal_label
 import noteelus.composeapp.generated.resources.agenda_goal_placeholder
 import noteelus.composeapp.generated.resources.agenda_google_calendar_none
 import noteelus.composeapp.generated.resources.agenda_google_calendar_title
+import noteelus.composeapp.generated.resources.agenda_magnet_add_hover
 import noteelus.composeapp.generated.resources.agenda_magnet_new_pill
-import noteelus.composeapp.generated.resources.agenda_magnets_armed
-import noteelus.composeapp.generated.resources.agenda_magnets_cancel
 import noteelus.composeapp.generated.resources.agenda_magnets_day_title
 import noteelus.composeapp.generated.resources.agenda_magnets_drop_hint
 import noteelus.composeapp.generated.resources.agenda_magnets_hint
@@ -266,32 +265,6 @@ fun AgendaDesktopContent(
                 selectedDateIso = selectedDateIso,
                 callbacks = callbacks,
             )
-
-            // Armed magnet banner
-            armedTemplate?.let { tmpl ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Notee.colors.accent.copy(alpha = 0.10f))
-                        .border(1.dp, Notee.colors.accent.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = stringResource(Res.string.agenda_magnets_armed, tmpl.label),
-                        style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
-                    )
-                    Text(
-                        text = stringResource(Res.string.agenda_magnets_cancel),
-                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.accent),
-                        modifier = Modifier
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .clickable { armedTemplate = null },
-                    )
-                }
-            }
 
             // Compact 1-row Magnet Dock
             AgendaDesktopMagnetDock(
@@ -878,8 +851,12 @@ private fun AgendaDayColumnCard(
     val dayNotes = snapshot.dayNotesByDay[iso].orEmpty()
     val magnets = snapshot.magnetInstancesByDay[iso].orEmpty()
 
+    val cardInteraction = remember { MutableInteractionSource() }
+    val isCardHovered by cardInteraction.collectIsHoveredAsState()
+    val showAddHover = isArmed && isCardHovered
+
     val borderColor = when {
-        isDropTarget -> Notee.colors.accent
+        isDropTarget || showAddHover -> Notee.colors.accent
         isToday -> Notee.colors.accent.copy(alpha = 0.75f)
         isArmed -> Notee.colors.accent.copy(alpha = 0.45f)
         else -> Notee.colors.cardBorder
@@ -888,9 +865,11 @@ private fun AgendaDayColumnCard(
     Column(
         modifier = modifier
             .onGloballyPositioned { onCoordinatesKnown(it) }
+            .hoverable(cardInteraction)
             .clip(RoundedCornerShape(12.dp))
-            .background(if (isDropTarget) Notee.colors.accent.copy(alpha = 0.05f) else Notee.colors.cardBg)
-            .border(if (isToday || isDropTarget) 1.25.dp else 1.dp, borderColor, RoundedCornerShape(12.dp))
+            .background(if (isDropTarget || showAddHover) Notee.colors.accent.copy(alpha = 0.05f) else Notee.colors.cardBg)
+            .border(if (isToday || isDropTarget || showAddHover) 1.25.dp else 1.dp, borderColor, RoundedCornerShape(12.dp))
+            .then(if (isArmed) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
             .clickable(onClick = onDayClick)
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -901,7 +880,11 @@ private fun AgendaDayColumnCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 Text(
                     text = weekdayShortLabel(date.dayOfWeek),
                     style = NoteeStyle().copy(
@@ -938,23 +921,50 @@ private fun AgendaDayColumnCard(
                     )
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                NoteeIconButton(
-                    icon = ActionbarIconPack.FileDescription,
-                    onClick = { callbacks.onOpenAttachDayNote(iso) },
-                    tooltip = Res.string.agenda_a11y_attach_day_note,
-                    size = 24.dp,
-                    iconSize = 13.dp,
-                    tint = Notee.colors.textMuted,
-                )
-                NoteeIconButton(
-                    icon = ActionbarIconPack.Plus,
-                    onClick = { callbacks.onOpenAddDayTask(iso) },
-                    tooltip = Res.string.agenda_a11y_add_task,
-                    size = 24.dp,
-                    iconSize = 13.dp,
-                    tint = Notee.colors.textMuted,
-                )
+            Box(
+                modifier = Modifier.height(24.dp),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                if (showAddHover) {
+                    Box(
+                        modifier = Modifier
+                            .height(24.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Notee.colors.accent.copy(alpha = 0.14f))
+                            .padding(horizontal = 7.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.agenda_magnet_add_hover),
+                            maxLines = 1,
+                            softWrap = false,
+                            style = NoteeStyle().copy(
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Notee.colors.accent,
+                            ),
+                        )
+                    }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        NoteeIconButton(
+                            icon = ActionbarIconPack.FileDescription,
+                            onClick = { callbacks.onOpenAttachDayNote(iso) },
+                            tooltip = Res.string.agenda_a11y_attach_day_note,
+                            size = 24.dp,
+                            iconSize = 13.dp,
+                            tint = Notee.colors.textMuted,
+                        )
+                        NoteeIconButton(
+                            icon = ActionbarIconPack.Plus,
+                            onClick = { callbacks.onOpenAddDayTask(iso) },
+                            tooltip = Res.string.agenda_a11y_add_task,
+                            size = 24.dp,
+                            iconSize = 13.dp,
+                            tint = Notee.colors.textMuted,
+                        )
+                    }
+                }
             }
         }
         HorizontalDivider(color = Notee.colors.divider)
@@ -1054,8 +1064,12 @@ private fun AgendaListDayRow(
     onRowClick: () -> Unit,
     callbacks: AgendaUiCallbacks,
 ) {
+    val rowInteraction = remember { MutableInteractionSource() }
+    val isRowHovered by rowInteraction.collectIsHoveredAsState()
+    val showAddHover = isArmed && isRowHovered
     val rowBg = when {
         isDropTarget -> Notee.colors.accent.copy(alpha = 0.12f)
+        showAddHover -> Notee.colors.accent.copy(alpha = 0.08f)
         isSelected -> Notee.colors.accent.copy(alpha = 0.07f)
         else -> Color.Transparent
     }
@@ -1064,12 +1078,16 @@ private fun AgendaListDayRow(
         modifier = Modifier
             .fillMaxWidth()
             .onGloballyPositioned { onCoordinatesKnown(it) }
+            .hoverable(rowInteraction)
             .background(rowBg)
             .then(
-                if (isArmed || isDropTarget) {
-                    Modifier.border(1.dp, Notee.colors.accent.copy(alpha = 0.5f))
-                } else Modifier
+                when {
+                    isDropTarget || showAddHover -> Modifier.border(1.dp, Notee.colors.accent)
+                    isArmed -> Modifier.border(1.dp, Notee.colors.accent.copy(alpha = 0.5f))
+                    else -> Modifier
+                }
             )
+            .then(if (isArmed) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
             .clickable(onClick = onRowClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1118,10 +1136,19 @@ private fun AgendaListDayRow(
                 )
                 val openCount = tasks.count { !it.task.done }
                 Text(
-                    text = if (openCount > 0) stringResource(Res.string.agenda_tasks_count_short, openCount)
-                    else if (events.isEmpty() && magnets.isEmpty() && dayNotes.isEmpty()) stringResource(Res.string.agenda_day_free)
-                    else "",
-                    style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
+                    text = when {
+                        showAddHover -> stringResource(Res.string.agenda_magnet_add_hover)
+                        openCount > 0 -> stringResource(Res.string.agenda_tasks_count_short, openCount)
+                        events.isEmpty() && magnets.isEmpty() && dayNotes.isEmpty() -> stringResource(Res.string.agenda_day_free)
+                        else -> ""
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = NoteeStyle().copy(
+                        fontSize = 11.sp,
+                        fontWeight = if (showAddHover) FontWeight.Medium else FontWeight.Normal,
+                        color = if (showAddHover) Notee.colors.accent else Notee.colors.textMuted,
+                    ),
                 )
             }
         }
