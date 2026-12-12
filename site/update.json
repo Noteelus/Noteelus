@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.167",
+  "version": "1.0.168",
   "publishedAt": "2026-12-12",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.167",
-  "summary": "- Added a proportional hourly day timeline (`08:00`\u2013`21:00`, auto-expanding for earlier or later events, with side-by-side overlaps, a live current-time marker on Today, and click-an-hour event creation) across Desktop (`5+2`, `7d`, `List` Focus panel) and Mobile (`Day`). - Added a `+ Magnet` creator button directly in the Desktop dock and Mobile magnet tray powered by the shared searchable Note icon library, expanded with 8 new everyday icons (`Run`, `Utensils`, `Laundry`, `Broom`, `Stethoscope`, `Bed`, `Baby`, `Wine` \u2014 135 icons total for both Notes and Magnets) and a live pill preview. - Fixed desktop magnet drag-and-drop gesture handling and coordinate alignment when the sidebar or top bar is visible.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.168",
+  "summary": "- Anchored the **Agenda** and **Files** capsule at the bottom of the desktop action bar rail (above the collapsed Spaces switcher).",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.167-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.167/Noteelus-1.0.167-mac-apple-silicon.pkg",
-      "size": 130815804,
-      "sha256": "ad70cf2adbc4603170b10151d81932548a1877b22865fda5f5beef372eee29d8"
+      "name": "Noteelus-1.0.168-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.168/Noteelus-1.0.168-mac-apple-silicon.pkg",
+      "size": 130815472,
+      "sha256": "4ec4770f1b557f55042eb8eaee485f361d040103e850ce2f1c4cf54ad6d68cbd"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.167-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.167/Noteelus-1.0.167-mac-intel.pkg",
-      "size": 142618852,
-      "sha256": "1f46d73f5502433d61e2dbc8905c00f4b1e3cd38a1557c37bef728aa990e1591"
+      "name": "Noteelus-1.0.168-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.168/Noteelus-1.0.168-mac-intel.pkg",
+      "size": 142618256,
+      "sha256": "2dcc16b4ca8dc3a5cea904bf34057084a2a30935f8616d187a6f51d0244f6826"
     },
     "windows": {
-      "name": "Noteelus-1.0.167-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.167/Noteelus-1.0.167-windows.exe",
-      "size": 98164016,
-      "sha256": "d25404903afdabf58fdf4e4d27cebc373cfbb29d69403ba69798b71402e92f6f"
+      "name": "Noteelus-1.0.168-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.168/Noteelus-1.0.168-windows.exe",
+      "size": 98163410,
+      "sha256": "c92731d63f6ccb1bd21bd5b47918fa86deec8a37c255b6c5259366fdeecc3981"
     },
     "android": {
-      "name": "Noteelus-1.0.167-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.167/Noteelus-1.0.167-android.apk",
+      "name": "Noteelus-1.0.168-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.168/Noteelus-1.0.168-android.apk",
       "size": 15916258,
-      "sha256": "48ba979a4fc418dc9277c0657b82a45ed858f6456c24602cff9e9b86f5c86590"
+      "sha256": "b02aac7b061ffe1dde1063e2cc81e8a3cd314dc8081a75b920970d1c0cb0e890"
     }
   }
 }
