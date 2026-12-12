@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.168",
+  "version": "1.0.169",
   "publishedAt": "2026-12-12",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.168",
-  "summary": "- Anchored the **Agenda** and **Files** capsule at the bottom of the desktop action bar rail (above the collapsed Spaces switcher).",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.169",
+  "summary": "- Fixed a macOS AppKit/AWT deadlock when opening capture/tray overlay windows. - Made placed **Agenda** magnets persist across weeks by default (with one-shot toggle and clean removal across future weeks). - Refined **Agenda** hourly timeline event card padding, right-aligned hour gutter, and rounded inset hour-slot hover states.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.168-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.168/Noteelus-1.0.168-mac-apple-silicon.pkg",
-      "size": 130815472,
-      "sha256": "4ec4770f1b557f55042eb8eaee485f361d040103e850ce2f1c4cf54ad6d68cbd"
+      "name": "Noteelus-1.0.169-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.169/Noteelus-1.0.169-mac-apple-silicon.pkg",
+      "size": 130831430,
+      "sha256": "21a10fd190e8bf9894c17953c31ccaa541abfd5f853dd8ab3c0d297c33d0a20c"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.168-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.168/Noteelus-1.0.168-mac-intel.pkg",
-      "size": 142618256,
-      "sha256": "2dcc16b4ca8dc3a5cea904bf34057084a2a30935f8616d187a6f51d0244f6826"
+      "name": "Noteelus-1.0.169-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.169/Noteelus-1.0.169-mac-intel.pkg",
+      "size": 142637142,
+      "sha256": "3a186461a70ee0b3060a607fa8b14eb8fb154c322ec91e53c77d5c8e7dbe14b9"
     },
     "windows": {
-      "name": "Noteelus-1.0.168-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.168/Noteelus-1.0.168-windows.exe",
-      "size": 98163410,
-      "sha256": "c92731d63f6ccb1bd21bd5b47918fa86deec8a37c255b6c5259366fdeecc3981"
+      "name": "Noteelus-1.0.169-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.169/Noteelus-1.0.169-windows.exe",
+      "size": 98173888,
+      "sha256": "d38fe5aa314cc83232903c101a2b7cfcfb66cc00e6b7a8bfac7259b3d063409b"
     },
     "android": {
-      "name": "Noteelus-1.0.168-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.168/Noteelus-1.0.168-android.apk",
+      "name": "Noteelus-1.0.169-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.169/Noteelus-1.0.169-android.apk",
       "size": 15916258,
-      "sha256": "b02aac7b061ffe1dde1063e2cc81e8a3cd314dc8081a75b920970d1c0cb0e890"
+      "sha256": "5266b34297ffdfed4336af3687a93c8d8aca1184a9300730aad2a5a7d032b76d"
     }
   }
 }
