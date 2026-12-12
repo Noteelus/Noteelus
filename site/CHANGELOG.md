@@ -7,6 +7,7 @@ All notable releases of Noteelus are documented here.
 - Stabilized the Desktop **Agenda** top bar (`[ ‹ | › ]` and **Today** anchored on the left, replaced `5+2`/`7d` with **Columns | List**, and hid the sync status pill) and eliminated hover/armed layout shifts (including replacing the armed-magnet banner with a zero-shift **Add** hover badge).
 - Added a subtle live current-time readout (`HH:mm` + hairline without overlapping hour labels) to **Agenda** hourly timelines and Today headers, expanding Today's range automatically when needed.
 - Fixed the Desktop Clipboard hover preview so it aligns beside the hovered item and stays open while moving the cursor across the gap to reach *Open* and controls.
+- Slightly enlarged explorer tree note and folder icons (`15.5dp` and `16.5dp`) with crisper contrast on custom note icons without increasing row height.
 
 ## [1.0.170] - 2026-12-12
 - Fixed a startup `NullPointerException` in `SharedComponentViewModel` when initializing with encrypted vaults on `Dispatchers.Main.immediate`.

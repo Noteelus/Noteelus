@@ -198,8 +198,8 @@ fun ExplorerBonsaiStyle(
             nodeIconSizeFor = { node ->
                 when (node.content) {
                     is ContainerElement -> 20.dp
-                    is FolderElement -> 15.5.dp
-                    is NoteElement -> 13.5.dp
+                    is FolderElement -> 16.5.dp
+                    is NoteElement -> 15.5.dp
                 }
             },
             nodeIconBadgeColor = { null },
@@ -238,10 +238,14 @@ fun ExplorerBonsaiStyle(
                 }
             },
             nodeDefaultIconTint = { node ->
-                when (node.content) {
+                when (val content = node.content) {
                     is ContainerElement -> null
                     is FolderElement -> colors.text.copy(alpha = if (isDark) 0.78f else 0.72f)
-                    is NoteElement -> colors.textMuted.copy(alpha = if (isDark) 0.85f else 0.80f)
+                    is NoteElement -> if (content.noteEntity.noteIcon != null) {
+                        colors.text.copy(alpha = if (isDark) 0.72f else 0.68f)
+                    } else {
+                        colors.textMuted.copy(alpha = if (isDark) 0.82f else 0.76f)
+                    }
                 }
             },
             nodeSelectedAsRing = { node -> selection.isNotEmpty() && node.content.key !in selection },
