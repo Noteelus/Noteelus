@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.162",
-  "publishedAt": "2026-12-11",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.162",
-  "summary": "- Fixed menu bar tray capture actions refocusing Noteelus's main window or switching Spaces on macOS when triggered from another app, and kept the main window hidden cleanly until capture overlays close.",
+  "version": "1.0.163",
+  "publishedAt": "2026-12-12",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.163",
+  "summary": "- Enriched the clipboard hover preview with clickable links (both standalone URL items and URLs embedded inside copied text), click-to-reveal files in Finder/file manager, and quick **Expand** actions. - Added an expanded clipboard lightbox and reader window with zoom/pan/save-to-file for images and full-text search, monospace toggle, selectable text, and clickable links for long text, URLs, and file lists. - Fixed right-click context menu submenus lingering when moving the pointer over dividers, disabled items, or other menu entries.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.162-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.162/Noteelus-1.0.162-mac-apple-silicon.pkg",
-      "size": 129281751,
-      "sha256": "741a55361a0a2cf2dea6fb6c2e07736a76c1f83a68b9f79b710adf22b315496f"
+      "name": "Noteelus-1.0.163-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.163/Noteelus-1.0.163-mac-apple-silicon.pkg",
+      "size": 129422193,
+      "sha256": "7cf76e991167fc7ca821a1c66d1d8d3d2e3d879595ae7125439b8a6d693fa186"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.162-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.162/Noteelus-1.0.162-mac-intel.pkg",
-      "size": 141080009,
-      "sha256": "fbebd15b502c646450f19fee0cbee8fc8e0b64620ee93c5cc18932650e731408"
+      "name": "Noteelus-1.0.163-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.163/Noteelus-1.0.163-mac-intel.pkg",
+      "size": 141223493,
+      "sha256": "199bc6a0462bae70d9e635b2f19c6df1edf53812f249eb77242d70296a7c781f"
     },
     "windows": {
-      "name": "Noteelus-1.0.162-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.162/Noteelus-1.0.162-windows.exe",
-      "size": 96649611,
-      "sha256": "44db487c89ca2d7f9abaf884e26c977db15bb4586fdda7c857d7111e21f54021"
+      "name": "Noteelus-1.0.163-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.163/Noteelus-1.0.163-windows.exe",
+      "size": 96787259,
+      "sha256": "39170b326b85d5b2ee6832cff305160087334c96348600d745f5d8eddf2fd69a"
     },
     "android": {
-      "name": "Noteelus-1.0.162-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.162/Noteelus-1.0.162-android.apk",
+      "name": "Noteelus-1.0.163-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.163/Noteelus-1.0.163-android.apk",
       "size": 15702346,
-      "sha256": "b6ca71779ccb163e3aa7990151ec2cb283c9d85c520e53b4e1698275b8652b3e"
+      "sha256": "084430cc31c61ea99412168eb487facbf3499e7c904b6ed1b72583c886155547"
     }
   }
 }
