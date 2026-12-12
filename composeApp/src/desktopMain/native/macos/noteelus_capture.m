@@ -538,6 +538,7 @@ void ncap_configure_overlay_window(const char *windowTitleUtf8, int32_t levelKin
             if ([win.title isEqualToString:target]) {
                 win.collectionBehavior = behavior;
                 win.hidesOnDeactivate = NO;
+                win.acceptsMouseMovedEvents = YES;
                 win.level = targetLevel;
                 [win orderFrontRegardless];
             }

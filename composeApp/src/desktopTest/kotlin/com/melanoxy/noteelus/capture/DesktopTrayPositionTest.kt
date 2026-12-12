@@ -18,8 +18,11 @@ import com.melanoxy.noteelus.ui.capture.computeGlobalSelectionRect
 import com.melanoxy.noteelus.ui.capture.computeHoverPreviewPosition
 import com.melanoxy.noteelus.ui.capture.computePopoverPositionForBounds
 import com.melanoxy.noteelus.ui.capture.estimatePreviewSizeDp
+import com.melanoxy.noteelus.ui.capture.isPointerInHoverPreviewOrBridge
 import com.melanoxy.noteelus.ui.capture.pickScreenForAnchor
 import com.melanoxy.noteelus.ui.capture.resolveOverlayScreens
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -265,5 +268,59 @@ class DesktopTrayPositionTest {
         val (clampedW, clampedH) = estimatePreviewSizeDp(longEntry, smallScreen, smallHost)
         kotlin.test.assertTrue(clampedW in 308..484, "expected clampedW in 308..484, got $clampedW")
         assertEquals(536, clampedH)
+    }
+
+    @Test
+    fun hoverPreviewAlignsToRowCenterAndKeepsPointerBridgeAlive() {
+        val screen = Rectangle(0, 0, 1440, 900)
+        val trayHost = Rectangle(1120, 32, 288, 400)
+        val previewW = 320
+        val previewH = 112
+
+        val aligned = computeHoverPreviewPosition(
+            hostCardBounds = trayHost,
+            previewCardW = previewW,
+            previewCardH = previewH,
+            screenBounds = screen,
+            shadowPadStart = 18,
+            shadowPadTop = 12,
+            shadowPadEnd = 18,
+            shadowPadBottom = 22,
+            anchorCenterY = 230,
+        )
+        // Desired card Y = 230 - 56 = 174 -> window Y = 174 - 12 = 162
+        assertEquals(774f, aligned.x.value)
+        assertEquals(162f, aligned.y.value)
+
+        // Clamps within host bottom when row is near the bottom of host
+        val clampedBottom = computeHoverPreviewPosition(
+            hostCardBounds = trayHost,
+            previewCardW = previewW,
+            previewCardH = previewH,
+            screenBounds = screen,
+            shadowPadStart = 18,
+            shadowPadTop = 12,
+            shadowPadEnd = 18,
+            shadowPadBottom = 22,
+            anchorCenterY = 420,
+        )
+        // Host bottom max card Y = 32 + 400 - 112 = 320 -> window Y = 320 - 12 = 308
+        assertEquals(308f, clampedBottom.y.value)
+
+        val previewBounds = Rectangle(792, 174, previewW, previewH)
+        assertTrue(isPointerInHoverPreviewOrBridge(Point(850, 220), previewBounds, trayHost))
+        // Inside the 8px gap between preview right (1112) and host left (1120)
+        assertTrue(isPointerInHoverPreviewOrBridge(Point(1116, 225), previewBounds, trayHost))
+        // Diagonal corridor still inside slightly expanded vertical tolerance
+        assertTrue(isPointerInHoverPreviewOrBridge(Point(1116, 165), previewBounds, trayHost))
+        // Outside bridge & preview
+        assertFalse(isPointerInHoverPreviewOrBridge(Point(500, 220), previewBounds, trayHost))
+        assertFalse(isPointerInHoverPreviewOrBridge(Point(1116, 350), previewBounds, trayHost))
+        assertFalse(isPointerInHoverPreviewOrBridge(null, previewBounds, trayHost))
+
+        // Right-hand placement bridge check
+        val rightPreview = Rectangle(300, 120, previewW, previewH)
+        val leftHost = Rectangle(4, 32, 288, 400)
+        assertTrue(isPointerInHoverPreviewOrBridge(Point(296, 160), rightPreview, leftHost))
     }
 }

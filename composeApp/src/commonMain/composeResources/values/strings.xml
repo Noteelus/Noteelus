@@ -1846,8 +1846,7 @@
     <string name="agenda_week_short">Wk %1$d</string>
     <string name="agenda_today_pill">Today</string>
     <string name="agenda_this_week_button">This week</string>
-    <string name="agenda_view_5_2">5+2</string>
-    <string name="agenda_view_7d">7d</string>
+    <string name="agenda_view_columns">Columns</string>
     <string name="agenda_view_list">List</string>
     <string name="agenda_mobile_day">Day</string>
     <string name="agenda_mobile_week">Week</string>
@@ -1971,6 +1970,14 @@
     <string name="agenda_a11y_next_week">Next week</string>
     <string name="agenda_a11y_close">Close Agenda</string>
     <string name="agenda_a11y_add_task">Add task</string>
+    <string name="agenda_day_notes_title">Day notes</string>
+    <string name="agenda_day_notes_empty">No notes attached to this day</string>
+    <string name="agenda_add_note_short">+ Note</string>
+    <string name="agenda_a11y_attach_day_note">Attach a note to this day</string>
+    <string name="agenda_note_picker_search_hint">Filter notes or enter a new note title…</string>
+    <string name="agenda_note_picker_create_new">+ Create new standalone note</string>
+    <string name="agenda_note_picker_create_named">+ Create note "%1$s"</string>
+    <string name="agenda_menu_detach_day_note">Remove from day</string>
     <string name="agenda_a11y_magnet_options">Magnet options</string>
     <string name="agenda_a11y_task_options">Task options</string>
     <string name="agenda_a11y_delete_magnet_template">Delete magnet template</string>

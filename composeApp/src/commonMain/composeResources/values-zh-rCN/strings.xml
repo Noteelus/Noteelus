@@ -1818,8 +1818,7 @@
     <string name="agenda_week_short">第 %1$d 周</string>
     <string name="agenda_today_pill">今天</string>
     <string name="agenda_this_week_button">本周</string>
-    <string name="agenda_view_5_2">5+2</string>
-    <string name="agenda_view_7d">7天</string>
+    <string name="agenda_view_columns">分栏</string>
     <string name="agenda_view_list">列表</string>
     <string name="agenda_mobile_day">日</string>
     <string name="agenda_mobile_week">周</string>
@@ -1943,6 +1942,14 @@
     <string name="agenda_a11y_next_week">下一周</string>
     <string name="agenda_a11y_close">关闭日程</string>
     <string name="agenda_a11y_add_task">添加任务</string>
+    <string name="agenda_day_notes_title">当日笔记</string>
+    <string name="agenda_day_notes_empty">该日暂无关联笔记</string>
+    <string name="agenda_add_note_short">+ 笔记</string>
+    <string name="agenda_a11y_attach_day_note">将笔记关联到该日</string>
+    <string name="agenda_note_picker_search_hint">筛选笔记或输入新笔记标题…</string>
+    <string name="agenda_note_picker_create_new">+ 创建新独立笔记</string>
+    <string name="agenda_note_picker_create_named">+ 创建笔记“%1$s”</string>
+    <string name="agenda_menu_detach_day_note">从此日移除</string>
     <string name="agenda_a11y_magnet_options">磁贴选项</string>
     <string name="agenda_a11y_task_options">任务选项</string>
     <string name="agenda_a11y_delete_magnet_template">删除磁贴模板</string>

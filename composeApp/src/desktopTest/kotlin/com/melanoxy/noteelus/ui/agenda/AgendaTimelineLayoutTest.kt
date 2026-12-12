@@ -82,4 +82,19 @@ class AgendaTimelineLayoutTest {
         assertEquals(1, byId.getValue("c").columnCount)
         assertEquals(0, byId.getValue("c").columnIndex)
     }
+
+    @Test
+    fun includeHourExpandsVisibleRangeOnlyWhenNeeded() {
+        val lateNow = layoutDayTimelineEvents(day, emptyList(), includeHour = 22)
+        assertEquals(8, lateNow.startHour)
+        assertEquals(23, lateNow.endHour)
+
+        val earlyNow = layoutDayTimelineEvents(day, emptyList(), includeHour = 6)
+        assertEquals(6, earlyNow.startHour)
+        assertEquals(21, earlyNow.endHour)
+
+        val daytimeNow = layoutDayTimelineEvents(day, emptyList(), includeHour = 14)
+        assertEquals(8, daytimeNow.startHour)
+        assertEquals(21, daytimeNow.endHour)
+    }
 }

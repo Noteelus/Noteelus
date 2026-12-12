@@ -50,7 +50,10 @@ import com.melanoxy.noteelus.ui.theme.accentColorOf
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.agenda_a11y_next_week
 import noteelus.composeapp.generated.resources.agenda_a11y_prev_week
+import noteelus.composeapp.generated.resources.agenda_add_note_short
 import noteelus.composeapp.generated.resources.agenda_add_task_short
+import noteelus.composeapp.generated.resources.agenda_day_notes_empty
+import noteelus.composeapp.generated.resources.agenda_day_notes_title
 import noteelus.composeapp.generated.resources.agenda_day_summary_counts
 import noteelus.composeapp.generated.resources.agenda_day_tasks_empty
 import noteelus.composeapp.generated.resources.agenda_day_tasks_title
@@ -61,6 +64,7 @@ import noteelus.composeapp.generated.resources.agenda_magnets_day_title
 import noteelus.composeapp.generated.resources.agenda_magnets_empty_day
 import noteelus.composeapp.generated.resources.agenda_magnets_manage
 import noteelus.composeapp.generated.resources.agenda_magnets_tray_prompt
+import noteelus.composeapp.generated.resources.agenda_menu_detach_day_note
 import noteelus.composeapp.generated.resources.agenda_mobile_day
 import noteelus.composeapp.generated.resources.agenda_mobile_week
 import noteelus.composeapp.generated.resources.agenda_new_event_short
@@ -82,8 +86,10 @@ fun AgendaMobileContent(
     activeSpace: SpaceEntity?,
     defaultAccent: AccentColor,
     callbacks: AgendaUiCallbacks,
+    nowMillis: Long? = null,
     modifier: Modifier = Modifier,
 ) {
+    val effectiveNowMillis = rememberAgendaNowMillis(nowMillis)
     val weekDays = remember(snapshot.weekStart) { snapshot.weekStart.weekDays() }
     val spaceById = remember(spaces) { spaces.associateBy { it.id } }
     val selectedDate = remember(weekDays, selectedDateIso, today) {
@@ -193,7 +199,8 @@ fun AgendaMobileContent(
                     val isSelected = iso == selectedIso
                     val isToday = day == today
                     val hasEvents = snapshot.eventsByDay[iso].orEmpty().isNotEmpty()
-                    val hasMagnets = snapshot.magnetInstancesByDay[iso].orEmpty().isNotEmpty()
+                    val hasMagnets = snapshot.magnetInstancesByDay[iso].orEmpty().isNotEmpty() ||
+                        snapshot.dayNotesByDay[iso].orEmpty().isNotEmpty()
 
                     Column(
                         modifier = Modifier
@@ -252,6 +259,7 @@ fun AgendaMobileContent(
             // Scrollable day cards
             val dayEvents = snapshot.eventsByDay[selectedIso].orEmpty()
             val dayTasks = snapshot.dayTasksByDay[selectedIso].orEmpty()
+            val dayNotes = snapshot.dayNotesByDay[selectedIso].orEmpty()
             val dayMagnets = snapshot.magnetInstancesByDay[selectedIso].orEmpty()
 
             Column(
@@ -304,6 +312,7 @@ fun AgendaMobileContent(
                         onEditEvent = callbacks.onEditEvent,
                         onOpenNote = callbacks.onOpenNote,
                         onHourClick = { hour -> callbacks.onOpenNewEventAt(selectedIso, hour) },
+                        nowMillis = effectiveNowMillis,
                     )
                 }
 
@@ -358,7 +367,57 @@ fun AgendaMobileContent(
                     }
                 }
 
-                // Card 3: Today's magnets
+                // Card 3: Day Notes (standalone notes attached to this day)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Notee.colors.cardBg)
+                        .border(1.dp, Notee.colors.cardBorder, RoundedCornerShape(12.dp))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.agenda_day_notes_title),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
+                        )
+                        Text(
+                            text = stringResource(Res.string.agenda_add_note_short),
+                            maxLines = 1,
+                            softWrap = false,
+                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.accent),
+                            modifier = Modifier.clickable { callbacks.onOpenAttachDayNote(selectedIso) },
+                        )
+                    }
+                    if (dayNotes.isEmpty()) {
+                        Text(
+                            text = stringResource(Res.string.agenda_day_notes_empty),
+                            style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
+                        )
+                    } else {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            dayNotes.forEach { noteView ->
+                                AgendaPinnedNoteChip(
+                                    view = noteView,
+                                    spaceDotColor = spaceDotColorIfNeeded(noteView.pinned.spaceId, scopeAllSpaces, spaceById, defaultAccent),
+                                    onOpen = { noteView.noteId?.let(callbacks.onOpenNote) },
+                                    onUnpin = { callbacks.onDetachDayNote(noteView.pinned.uuid) },
+                                    removeLabelRes = Res.string.agenda_menu_detach_day_note,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Card 4: Today's magnets
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()

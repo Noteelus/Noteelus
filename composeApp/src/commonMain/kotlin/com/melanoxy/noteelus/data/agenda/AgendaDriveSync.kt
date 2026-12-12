@@ -85,6 +85,7 @@ data class AgendaWeekMetaDto(
 data class AgendaPinnedNoteDto(
     val uuid: String,
     val noteUuid: String,
+    val dateIso: String? = null,
     val position: Int = 0,
     val updatedAt: Long = 0L,
     val deletedAt: Long? = null,
@@ -363,6 +364,7 @@ class AgendaDriveSyncService(
             AgendaPinnedNoteDto(
                 uuid = it.uuid,
                 noteUuid = it.noteUuid,
+                dateIso = it.dateIso,
                 position = it.position,
                 updatedAt = it.updatedAt,
                 deletedAt = it.deletedAt,
@@ -456,6 +458,7 @@ class AgendaDriveSyncService(
                         uuid = it.uuid,
                         spaceId = spaceId,
                         noteUuid = it.noteUuid,
+                        dateIso = it.dateIso,
                         position = it.position,
                         updatedAt = it.updatedAt,
                         deletedAt = it.deletedAt,

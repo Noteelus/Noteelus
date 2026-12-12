@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,6 +79,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.jetbrains.skia.Image as SkiaImage
 import java.awt.Desktop
+import java.awt.MouseInfo
+import java.awt.Point
 import java.awt.Rectangle
 import java.io.File
 import java.net.URI
@@ -264,6 +267,7 @@ internal fun computeHoverPreviewPosition(
     shadowPadTop: Int = HOVER_PAD_TOP,
     shadowPadEnd: Int = HOVER_PAD_END,
     shadowPadBottom: Int = HOVER_PAD_BOTTOM,
+    anchorCenterY: Int? = null,
 ): WindowPosition {
     val gap = 8
     val leftCardX = hostCardBounds.x - previewCardW - gap
@@ -279,12 +283,38 @@ internal fun computeHoverPreviewPosition(
 
     val minCardY = screenBounds.y + 8
     val maxCardY = (screenBounds.y + screenBounds.height - previewCardH - 8).coerceAtLeast(minCardY)
-    val clampedCardY = hostCardBounds.y.coerceIn(minCardY, maxCardY)
+    val hostMaxY = (hostCardBounds.y + hostCardBounds.height - previewCardH).coerceAtLeast(hostCardBounds.y)
+    val desiredCardY = anchorCenterY?.let { centerY ->
+        (centerY - (previewCardH / 2)).coerceIn(hostCardBounds.y, hostMaxY)
+    } ?: hostCardBounds.y
+    val clampedCardY = desiredCardY.coerceIn(minCardY, maxCardY)
 
     return WindowPosition(
         x = (clampedCardX - shadowPadStart).dp,
         y = (clampedCardY - shadowPadTop).dp,
     )
+}
+
+internal fun isPointerInHoverPreviewOrBridge(
+    pointer: Point?,
+    previewCardBounds: Rectangle,
+    hostCardBounds: Rectangle,
+): Boolean {
+    if (pointer == null) return false
+    val insidePreview = pointer.x in (previewCardBounds.x - 8)..(previewCardBounds.x + previewCardBounds.width + 8) &&
+        pointer.y in (previewCardBounds.y - 8)..(previewCardBounds.y + previewCardBounds.height + 8)
+    if (insidePreview) return true
+
+    val bridgeYRange = (previewCardBounds.y - 16)..(previewCardBounds.y + previewCardBounds.height + 16)
+    if (pointer.y !in bridgeYRange) return false
+
+    val previewOnLeft = previewCardBounds.x + previewCardBounds.width <= hostCardBounds.x
+    val bridgeXRange = if (previewOnLeft) {
+        (previewCardBounds.x + previewCardBounds.width - 6)..(hostCardBounds.x + 6)
+    } else {
+        (hostCardBounds.x + hostCardBounds.width - 6)..(previewCardBounds.x + 6)
+    }
+    return pointer.x in bridgeXRange
 }
 
 @Composable
@@ -293,6 +323,7 @@ internal fun DesktopClipboardHoverPreviewWindow(
     hostCardBounds: Rectangle?,
     imageFileOf: (ClipboardEntry) -> File?,
     appearance: UserPreferencesEntity,
+    anchorCenterY: Int? = null,
     onOpenUrl: (String) -> Unit = {},
     onExpandEntry: (ClipboardEntry) -> Unit = {},
     onRevealFile: (String) -> Unit = {},
@@ -300,15 +331,38 @@ internal fun DesktopClipboardHoverPreviewWindow(
 ) {
     var displayed by remember { mutableStateOf<ClipboardEntry?>(null) }
     var isPreviewHovered by remember { mutableStateOf(false) }
+    var activePreviewCardBounds by remember { mutableStateOf<Rectangle?>(null) }
+    val latestHostBounds by rememberUpdatedState(hostCardBounds)
+    val latestPreviewBounds by rememberUpdatedState(activePreviewCardBounds)
 
     LaunchedEffect(entry?.id, isPreviewHovered) {
         if (entry != null) {
             if (displayed == null) delay(150L)
             displayed = entry
         } else if (!isPreviewHovered) {
-            delay(220L)
-            displayed = null
-            isPreviewHovered = false
+            delay(420L)
+            while (displayed != null) {
+                val ptr = runCatching { MouseInfo.getPointerInfo()?.location }.getOrNull()
+                val curPreview = latestPreviewBounds
+                val curHost = latestHostBounds
+                val stillInside = isPreviewHovered ||
+                    (curPreview != null && curHost != null && isPointerInHoverPreviewOrBridge(ptr, curPreview, curHost))
+                if (stillInside) {
+                    delay(80L)
+                } else {
+                    delay(180L)
+                    val retryPtr = runCatching { MouseInfo.getPointerInfo()?.location }.getOrNull()
+                    val retryPreview = latestPreviewBounds
+                    val retryHost = latestHostBounds
+                    val retryInside = isPreviewHovered ||
+                        (retryPreview != null && retryHost != null && isPointerInHoverPreviewOrBridge(retryPtr, retryPreview, retryHost))
+                    if (!retryInside) break
+                }
+            }
+            if (!isPreviewHovered) {
+                displayed = null
+                isPreviewHovered = false
+            }
         }
     }
 
@@ -331,12 +385,21 @@ internal fun DesktopClipboardHoverPreviewWindow(
     val winW = (cardW + HOVER_PAD_START + HOVER_PAD_END).dp
     val winH = (cardH + HOVER_PAD_TOP + HOVER_PAD_BOTTOM).dp
 
-    val pos = remember(anchorBounds, cardW, cardH, screenBounds) {
+    val pos = remember(anchorBounds, cardW, cardH, screenBounds, anchorCenterY) {
         computeHoverPreviewPosition(
             hostCardBounds = anchorBounds,
             previewCardW = cardW,
             previewCardH = cardH,
             screenBounds = screenBounds,
+            anchorCenterY = anchorCenterY,
+        )
+    }
+    activePreviewCardBounds = remember(pos, cardW, cardH) {
+        Rectangle(
+            pos.x.value.roundToInt() + HOVER_PAD_START,
+            pos.y.value.roundToInt() + HOVER_PAD_TOP,
+            cardW,
+            cardH,
         )
     }
 
@@ -393,7 +456,7 @@ internal fun DesktopClipboardHoverPreviewWindow(
                             while (true) {
                                 val event = awaitPointerEvent()
                                 when (event.type) {
-                                    PointerEventType.Enter -> isPreviewHovered = true
+                                    PointerEventType.Enter, PointerEventType.Move -> isPreviewHovered = true
                                     PointerEventType.Exit -> isPreviewHovered = false
                                 }
                             }

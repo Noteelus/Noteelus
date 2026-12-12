@@ -97,12 +97,16 @@ data class AgendaWeekMetaEntity(
 
 @Entity(
     tableName = AGENDA_PINNED_NOTE_TABLE,
-    indices = [Index(value = ["spaceId"])],
+    indices = [
+        Index(value = ["spaceId"]),
+        Index(value = ["spaceId", "dateIso"]),
+    ],
 )
 data class AgendaPinnedNoteEntity(
     @PrimaryKey val uuid: String,
     val spaceId: Long,
     val noteUuid: String,
+    val dateIso: String? = null,
     @ColumnInfo(defaultValue = "0")
     val position: Int = 0,
     val updatedAt: Long = 0L,

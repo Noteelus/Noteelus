@@ -1846,8 +1846,7 @@
     <string name="agenda_week_short">Sem. %1$d</string>
     <string name="agenda_today_pill">Hoy</string>
     <string name="agenda_this_week_button">Esta sem.</string>
-    <string name="agenda_view_5_2">5+2</string>
-    <string name="agenda_view_7d">7d</string>
+    <string name="agenda_view_columns">Columnas</string>
     <string name="agenda_view_list">Lista</string>
     <string name="agenda_mobile_day">Día</string>
     <string name="agenda_mobile_week">Semana</string>
@@ -1971,6 +1970,14 @@
     <string name="agenda_a11y_next_week">Semana siguiente</string>
     <string name="agenda_a11y_close">Cerrar Agenda</string>
     <string name="agenda_a11y_add_task">Añadir tarea</string>
+    <string name="agenda_day_notes_title">Notas del día</string>
+    <string name="agenda_day_notes_empty">No hay notas adjuntas a este día</string>
+    <string name="agenda_add_note_short">+ Nota</string>
+    <string name="agenda_a11y_attach_day_note">Adjuntar una nota a este día</string>
+    <string name="agenda_note_picker_search_hint">Filtrar notas o escribir un título nuevo…</string>
+    <string name="agenda_note_picker_create_new">+ Crear una nota nueva</string>
+    <string name="agenda_note_picker_create_named">+ Crear nota «%1$s»</string>
+    <string name="agenda_menu_detach_day_note">Quitar del día</string>
     <string name="agenda_a11y_magnet_options">Opciones del imán</string>
     <string name="agenda_a11y_task_options">Opciones de la tarea</string>
     <string name="agenda_a11y_delete_magnet_template">Eliminar plantilla de imán</string>

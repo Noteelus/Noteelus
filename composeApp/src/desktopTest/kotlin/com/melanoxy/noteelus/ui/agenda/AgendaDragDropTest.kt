@@ -72,7 +72,7 @@ class AgendaDragDropTest {
     )
 
     @Test
-    fun dragMagnetFromDockToDayCardPlacesMagnetInFivePlusTwo() {
+    fun dragMagnetFromDockToDayCardPlacesMagnetInColumns() {
         val prevLocale = Locale.getDefault()
         Locale.setDefault(Locale.ENGLISH)
         try {
@@ -88,7 +88,7 @@ class AgendaDragDropTest {
                             snapshot = snapshot,
                             today = today,
                             selectedDateIso = today.toIso(),
-                            viewMode = AgendaDesktopViewMode.FivePlusTwo,
+                            viewMode = AgendaDesktopViewMode.Columns,
                             stripOpen = true,
                             scopeAllSpaces = false,
                             spaces = spaces,
@@ -180,7 +180,7 @@ class AgendaDragDropTest {
                             snapshot = snapshot,
                             today = today,
                             selectedDateIso = today.toIso(),
-                            viewMode = AgendaDesktopViewMode.FivePlusTwo,
+                            viewMode = AgendaDesktopViewMode.Columns,
                             stripOpen = true,
                             scopeAllSpaces = false,
                             spaces = spaces,

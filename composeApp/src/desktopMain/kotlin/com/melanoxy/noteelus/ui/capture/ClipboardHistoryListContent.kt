@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -44,11 +45,15 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardEntry
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardItemKind
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
@@ -91,6 +96,7 @@ internal fun ClipboardHistoryListContent(
     shortcutHint: String? = null,
     onHoverEnter: (ClipboardEntry) -> Unit = {},
     onHoverExit: (String) -> Unit = {},
+    onHoverRowCenterY: (Int) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -209,6 +215,7 @@ internal fun ClipboardHistoryListContent(
                             imageFile = imgFile,
                             onHoverEnter = { onHoverEnter(entry) },
                             onHoverExit = { onHoverExit(entry.id) },
+                            onHoverRowCenterY = onHoverRowCenterY,
                             onClick = {
                                 onSelectIndex(index)
                                 onPasteEntry(entry, false)
@@ -225,6 +232,7 @@ internal fun ClipboardHistoryListContent(
                             imageFile = imgFile,
                             onHoverEnter = { onHoverEnter(entry) },
                             onHoverExit = { onHoverExit(entry.id) },
+                            onHoverRowCenterY = onHoverRowCenterY,
                             onClick = {
                                 onSelectIndex(index)
                                 onPasteEntry(entry, false)
@@ -312,15 +320,23 @@ private fun CompactClipboardEntryRow(
     imageFile: File?,
     onHoverEnter: () -> Unit,
     onHoverExit: () -> Unit,
+    onHoverRowCenterY: (Int) -> Unit,
     onClick: () -> Unit,
     onSendToNoteelus: () -> Unit,
     onTogglePin: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val density = LocalDensity.current
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    var rowCenterYDp by remember(entry.id) { mutableIntStateOf(0) }
     LaunchedEffect(hovered, entry.id) {
-        if (hovered) onHoverEnter() else onHoverExit()
+        if (hovered) {
+            if (rowCenterYDp > 0) onHoverRowCenterY(rowCenterYDp)
+            onHoverEnter()
+        } else {
+            onHoverExit()
+        }
     }
     DisposableEffect(entry.id) {
         onDispose { onHoverExit() }
@@ -340,6 +356,9 @@ private fun CompactClipboardEntryRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .onGloballyPositioned { coords ->
+                rowCenterYDp = ((coords.positionInWindow().y + coords.size.height / 2f) / density.density).roundToInt()
+            }
             .clip(RoundedCornerShape(6.dp))
             .background(if (isSelected || hovered) Notee.colors.menuLit else Color.Transparent)
             .hoverable(interaction)
@@ -510,15 +529,23 @@ private fun ClipboardEntryRow(
     imageFile: File?,
     onHoverEnter: () -> Unit,
     onHoverExit: () -> Unit,
+    onHoverRowCenterY: (Int) -> Unit,
     onClick: () -> Unit,
     onSendToNoteelus: () -> Unit,
     onTogglePin: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val density = LocalDensity.current
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    var rowCenterYDp by remember(entry.id) { mutableIntStateOf(0) }
     LaunchedEffect(hovered, entry.id) {
-        if (hovered) onHoverEnter() else onHoverExit()
+        if (hovered) {
+            if (rowCenterYDp > 0) onHoverRowCenterY(rowCenterYDp)
+            onHoverEnter()
+        } else {
+            onHoverExit()
+        }
     }
     DisposableEffect(entry.id) {
         onDispose { onHoverExit() }
@@ -539,6 +566,9 @@ private fun ClipboardEntryRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .onGloballyPositioned { coords ->
+                rowCenterYDp = ((coords.positionInWindow().y + coords.size.height / 2f) / density.density).roundToInt()
+            }
             .clip(shape)
             .background(bg)
             .border(1.dp, border, shape)
