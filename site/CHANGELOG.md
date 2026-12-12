@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.170] - 2026-12-12
+- Fixed a startup `NullPointerException` in `SharedComponentViewModel` when initializing with encrypted vaults on `Dispatchers.Main.immediate`.
+- Kept the Desktop unified title bar, search bar, and left action rail layout completely stable when opening or closing **Agenda**.
+- Updated the **Agenda** week header separator to `:` across all locales (e.g., `Semaine 50 : 7 - 13 déc.`).
+
 ## [1.0.169] - 2026-12-12
 - Fixed a macOS AppKit/AWT deadlock when opening capture/tray overlay windows.
 - Made placed **Agenda** magnets persist across weeks by default (with one-shot toggle and clean removal across future weeks).
