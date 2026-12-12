@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.168] - 2026-12-12
+- Anchored the **Agenda** and **Files** capsule at the bottom of the desktop action bar rail (above the collapsed Spaces switcher).
+
 ## [1.0.167] - 2026-12-12
 - Added a proportional hourly day timeline (`08:00`–`21:00`, auto-expanding for earlier or later events, with side-by-side overlaps, a live current-time marker on Today, and click-an-hour event creation) across Desktop (`5+2`, `7d`, `List` Focus panel) and Mobile (`Day`).
 - Added a `+ Magnet` creator button directly in the Desktop dock and Mobile magnet tray powered by the shared searchable Note icon library, expanded with 8 new everyday icons (`Run`, `Utensils`, `Laundry`, `Broom`, `Stethoscope`, `Bed`, `Baby`, `Wine` — 135 icons total for both Notes and Magnets) and a live pill preview.
