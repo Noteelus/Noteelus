@@ -12,6 +12,7 @@ import com.melanoxy.noteelus.PlatformOs
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.getPlatform
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
@@ -23,6 +24,8 @@ import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.a11y_icon_menu
 import noteelus.composeapp.generated.resources.a11y_icon_settings
+import noteelus.composeapp.generated.resources.action_item_agenda
+import noteelus.composeapp.generated.resources.action_item_files
 import org.jetbrains.compose.resources.getString
 import java.io.ByteArrayInputStream
 import javax.imageio.ImageIO
@@ -205,6 +208,53 @@ class DesktopActionBarCornerTest {
             }
         } finally {
             app.close()
+        }
+    }
+
+    @Test
+    fun placesCapsuleIsAnchoredAtBottomOfRail(): Unit = runBlocking {
+        val agendaLabel = getString(Res.string.action_item_agenda)
+        val filesLabel = getString(Res.string.action_item_files)
+        val scene = TestScene(width = 240, height = 600, density = 1f) {
+            NoteeTheme(themeMode = ThemeMode.Light) {
+                Box(Modifier.fillMaxSize()) {
+                    DesktopActionBar(
+                        modifier = Modifier.fillMaxHeight(),
+                        actionBarUiState = ActionBarUiState(
+                            actionStateItems = listOf(
+                                ActionStateItem(ActionbarIconPack.Plus, null),
+                                ActionStateItem(ActionbarIconPack.Dots, null),
+                                ActionStateItem(FilesEntrySign, Res.string.action_item_agenda, isAPlace = true),
+                                ActionStateItem(FilesEntrySign, Res.string.action_item_files, isAPlace = true),
+                            ),
+                            explorerToolItem = emptyList(),
+                            onActionClick = {},
+                            explorerEventSharedFlow = MutableSharedFlow(),
+                        ),
+                    )
+                }
+            }
+        }
+        try {
+            scene.renderFrame()
+            val agendaBounds = assertNotNull(
+                scene.boundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(agendaLabel) == true },
+                "Agenda place button should be present in rail",
+            )
+            val filesBounds = assertNotNull(
+                scene.boundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(filesLabel) == true },
+                "Files place button should be present in rail",
+            )
+            assertTrue(
+                agendaBounds.top > 300f,
+                "Expected Agenda place button anchored in lower half of rail, got $agendaBounds",
+            )
+            assertTrue(
+                filesBounds.top > 300f,
+                "Expected Files place button anchored in lower half of rail, got $filesBounds",
+            )
+        } finally {
+            scene.close()
         }
     }
 }
