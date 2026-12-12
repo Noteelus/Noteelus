@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.165",
+  "version": "1.0.166",
   "publishedAt": "2026-12-12",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.165",
-  "summary": "- Fixed a crash in the top bar deep search popup (`SubcomposeLayout` intrinsic measurement inside Material3 `DropdownMenu`) when typing queries that return results. - Right-aligned and clamped the expanded deep search popup inside the window bounds so it never clips past the right edge, and eliminated the 1-frame empty-state flash while typing.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.166",
+  "summary": "- Added a Weekly **Agenda** planner (`\u2318\u21e7A` / `Ctrl+Shift+A` on Desktop and from the bottom navigation on Mobile) with `5+2`, `7d`, and `List` desktop views alongside `Day` and `Week` mobile views. - Added reusable tactile **Magnets** with drag-and-drop or click placement, custom labels/icons/colors, optional day details, weekly recurrence, and one-click promotion to Google Calendar events. - Added daily and undated weekly tasks, priority highlighting, weekly focus, open-task rollover from the previous week, note linking, and pinned notes (while hiding locked/keychain containers until unlocked). - Synced Agenda data per Space (`agenda.json`) privately through Google Drive, and added optional two-way Google Calendar sync with incremental OAuth in **Settings \u2192 Agenda & Google Calendar** and offline queue support.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.165-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.165/Noteelus-1.0.165-mac-apple-silicon.pkg",
-      "size": 129617413,
-      "sha256": "9a274a9e286324002dc1dfd6990c0b363bfcda46c077eba994bb80fbcec1393a"
+      "name": "Noteelus-1.0.166-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.166/Noteelus-1.0.166-mac-apple-silicon.pkg",
+      "size": 130761410,
+      "sha256": "fb183067c125af8786726b54f94523be6a8e96aa734a559963627fd31404259d"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.165-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.165/Noteelus-1.0.165-mac-intel.pkg",
-      "size": 141422393,
-      "sha256": "13ccab4ff087cabaae86fa15afc76a65ab940c84bc1cfe50db14ebc153e8b257"
+      "name": "Noteelus-1.0.166-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.166/Noteelus-1.0.166-mac-intel.pkg",
+      "size": 142567788,
+      "sha256": "e4658b31097dc8145af20f09c492fa39efd7e6e83c04a191b617291c68bb0d84"
     },
     "windows": {
-      "name": "Noteelus-1.0.165-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.165/Noteelus-1.0.165-windows.exe",
-      "size": 96975879,
-      "sha256": "fb341308c753585dea9acb980349f392890d9d472fafe149b64fde51e564bbbf"
+      "name": "Noteelus-1.0.166-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.166/Noteelus-1.0.166-windows.exe",
+      "size": 98109521,
+      "sha256": "f4574eb83f8ca0358cccdcfce4e2d96289c72e531852210f5e5765ae28977d41"
     },
     "android": {
-      "name": "Noteelus-1.0.165-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.165/Noteelus-1.0.165-android.apk",
-      "size": 15736598,
-      "sha256": "5a97a1604a0a23ff60f9002525d9dde3e08e5c8dccb402fb723f824e63f770ea"
+      "name": "Noteelus-1.0.166-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.166/Noteelus-1.0.166-android.apk",
+      "size": 15899070,
+      "sha256": "ba344bf8c6203b9e92e954f2171dc52fb90abded52e8f66fbf11c89543624124"
     }
   }
 }
