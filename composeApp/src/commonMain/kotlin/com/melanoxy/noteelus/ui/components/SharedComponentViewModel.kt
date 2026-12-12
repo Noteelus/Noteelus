@@ -532,44 +532,6 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
 
     private var spaceSwitchJob: Job? = null
 
-    init {
-        viewModelScope.launch { noteeManager.settingsRequestedSharedFlow.collect { openSettings() } }
-        viewModelScope.launch {
-            installedBrowsersMutableStateFlow.value = withContext(Dispatchers.Default) {
-                runCatching { browserOpener.installedBrowsers() }.getOrDefault(emptyList())
-            }
-        }
-        // Switching to another Space clears any stale explorer highlight/selection from the old Space
-        viewModelScope.launch {
-            noteRepository.activeSpaceIdFlow.drop(1).collect {
-                explorerElementSelectedMutableStateFlow.value = null
-                explorerSelectionMutableStateFlow.value = emptySet()
-            }
-        }
-        // Réglages' auto backup: while it is on, a backup whenever one is due, looked at each hour.
-        // A failed backup is tried again at the next look; it never stops the app
-        viewModelScope.launch {
-            userPreferencesRepository.userPreferencesFlow.map { it.autoBackupEnabled to it.autoBackupFolder }
-                .distinctUntilChanged()
-                .collectLatest { (enabled, _) ->
-                    while (enabled) {
-                        try {
-                            withContext(Dispatchers.Default) { autoBackup.runIfDue() }
-                        } catch (e: Exception) {
-                            if (e is CancellationException) throw e
-                        }
-                        delay(1.hours)
-                    }
-                }
-        }
-        // Réglages' automatic emptying of the Corbeille: at launch, and as soon as the switch goes on
-        viewModelScope.launch {
-            userPreferencesRepository.userPreferencesFlow.map { it.trashAutoEmpty }.distinctUntilChanged()
-                .filter { it }
-                .collect { noteRepository.emptyTrashDeletedBefore(Clock.System.now() - TRASH_AUTO_EMPTY_DAYS.days) }
-        }
-    }
-
     // The open note's words, characters, lines and media, counted off the main thread for the Mac's footer
     private val noteCountsStateFlow = noteEditorSession.editorStateFlow
         .map { it.textFieldValue.text }
@@ -658,7 +620,68 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
 
     private val promptedInviteRoomUuids = mutableSetOf<String>()
 
+    private val isAnyDriveConnectedStateFlow: StateFlow<Boolean> = (sharedDriveService?.isAnyDriveConnectedFlow
+        ?: kotlinx.coroutines.flow.flowOf(false))
+        .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = false)
+
+    private val readOnlyNoteIdsStateFlow: StateFlow<Set<Long>> = (sharedDriveService?.readOnlyNoteIdsFlow
+        ?: kotlinx.coroutines.flow.flowOf(emptySet()))
+        .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = emptySet())
+
+    private val sharedOutMapStateFlow: StateFlow<Map<Pair<String, String>, SharedOutEntity>> = (sharedDriveService?.sharedOutFlow
+        ?.map { list -> list.associateBy { it.itemKind to it.itemUuid } }
+        ?: kotlinx.coroutines.flow.flowOf(emptyMap()))
+        .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = emptyMap())
+
+    private val sharedWithMeTreeStateFlow: StateFlow<SharedWithMeTree> = (sharedDriveService?.sharedWithMeFlow
+        ?: kotlinx.coroutines.flow.flowOf(SharedWithMeTree()))
+        .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = SharedWithMeTree())
+
+    private val isSyncingSharedStateFlow: StateFlow<Boolean> = sharedDriveService?.syncingSharedFlow
+        ?: MutableStateFlow(false)
+
+    private val spacesTreeStateFlow = noteRepository.getSpacesTreeFlow().stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = SpacesTree(),
+    )
+
     init {
+        viewModelScope.launch { noteeManager.settingsRequestedSharedFlow.collect { openSettings() } }
+        viewModelScope.launch {
+            installedBrowsersMutableStateFlow.value = withContext(Dispatchers.Default) {
+                runCatching { browserOpener.installedBrowsers() }.getOrDefault(emptyList())
+            }
+        }
+        // Switching to another Space clears any stale explorer highlight/selection from the old Space
+        viewModelScope.launch {
+            noteRepository.activeSpaceIdFlow.drop(1).collect {
+                explorerElementSelectedMutableStateFlow.value = null
+                explorerSelectionMutableStateFlow.value = emptySet()
+            }
+        }
+        // Réglages' auto backup: while it is on, a backup whenever one is due, looked at each hour.
+        // A failed backup is tried again at the next look; it never stops the app
+        viewModelScope.launch {
+            userPreferencesRepository.userPreferencesFlow.map { it.autoBackupEnabled to it.autoBackupFolder }
+                .distinctUntilChanged()
+                .collectLatest { (enabled, _) ->
+                    while (enabled) {
+                        try {
+                            withContext(Dispatchers.Default) { autoBackup.runIfDue() }
+                        } catch (e: Exception) {
+                            if (e is CancellationException) throw e
+                        }
+                        delay(1.hours)
+                    }
+                }
+        }
+        // Réglages' automatic emptying of the Corbeille: at launch, and as soon as the switch goes on
+        viewModelScope.launch {
+            userPreferencesRepository.userPreferencesFlow.map { it.trashAutoEmpty }.distinctUntilChanged()
+                .filter { it }
+                .collect { noteRepository.emptyTrashDeletedBefore(Clock.System.now() - TRASH_AUTO_EMPTY_DAYS.days) }
+        }
         viewModelScope.launch {
             noteEditorSession.editorStateFlow
                 .map { it.noteId }
@@ -694,32 +717,6 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             }
         }
     }
-
-    private val isAnyDriveConnectedStateFlow: StateFlow<Boolean> = (sharedDriveService?.isAnyDriveConnectedFlow
-        ?: kotlinx.coroutines.flow.flowOf(false))
-        .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = false)
-
-    private val readOnlyNoteIdsStateFlow: StateFlow<Set<Long>> = (sharedDriveService?.readOnlyNoteIdsFlow
-        ?: kotlinx.coroutines.flow.flowOf(emptySet()))
-        .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = emptySet())
-
-    private val sharedOutMapStateFlow: StateFlow<Map<Pair<String, String>, SharedOutEntity>> = (sharedDriveService?.sharedOutFlow
-        ?.map { list -> list.associateBy { it.itemKind to it.itemUuid } }
-        ?: kotlinx.coroutines.flow.flowOf(emptyMap()))
-        .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = emptyMap())
-
-    private val sharedWithMeTreeStateFlow: StateFlow<SharedWithMeTree> = (sharedDriveService?.sharedWithMeFlow
-        ?: kotlinx.coroutines.flow.flowOf(SharedWithMeTree()))
-        .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = SharedWithMeTree())
-
-    private val isSyncingSharedStateFlow: StateFlow<Boolean> = sharedDriveService?.syncingSharedFlow
-        ?: MutableStateFlow(false)
-
-    private val spacesTreeStateFlow = noteRepository.getSpacesTreeFlow().stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = SpacesTree(),
-    )
 
     private val searchFileNamesStateFlow: StateFlow<Map<String, String>> = (documentFileRepository?.getAllDocumentFilesFlow()
         ?.map { rows -> rows.associate { it.filePath.substringAfterLast('/').substringAfterLast('\\') to it.fileName } }
