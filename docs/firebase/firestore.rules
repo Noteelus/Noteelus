@@ -40,13 +40,13 @@ service cloud.firestore {
         && touchesRateLimit(request.auth.uid)
         && request.resource.data.keys().hasOnly([
           'category', 'title', 'body', 'authorUid', 'authorName', 'authorPhoto',
-          'appPlatform', 'appVersion', 'status', 'pinned', 'locked',
+          'status', 'pinned', 'locked',
           'voteCount', 'replyCount', 'lastReplyId', 'lastDeletedReplyId',
           'createdAt', 'updatedAt', 'lastActivityAt'
         ])
         && request.resource.data.keys().hasAll([
           'category', 'title', 'body', 'authorUid', 'authorName', 'authorPhoto',
-          'appPlatform', 'appVersion', 'status', 'pinned', 'locked',
+          'status', 'pinned', 'locked',
           'voteCount', 'replyCount', 'lastReplyId', 'lastDeletedReplyId',
           'createdAt', 'updatedAt', 'lastActivityAt'
         ])
@@ -56,8 +56,6 @@ service cloud.firestore {
         && request.resource.data.authorUid == request.auth.uid
         && validStr(request.resource.data.authorName, 1, 60)
         && validStr(request.resource.data.authorPhoto, 0, 300)
-        && request.resource.data.appPlatform in ['', 'macos', 'windows', 'android', 'ios', 'other']
-        && validStr(request.resource.data.appVersion, 0, 24)
         && request.resource.data.status == 'open'
         && request.resource.data.pinned == false
         && request.resource.data.locked == false
@@ -88,13 +86,11 @@ service cloud.firestore {
           && resource.data.authorUid == request.auth.uid
           && !resource.data.locked
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'title', 'body', 'category', 'appPlatform', 'appVersion', 'status', 'updatedAt'
+            'title', 'body', 'category', 'status', 'updatedAt'
           ])
           && request.resource.data.category in ['question', 'idea', 'bug']
           && validStr(request.resource.data.title, 5, 140)
           && validStr(request.resource.data.body, 10, 4000)
-          && request.resource.data.appPlatform in ['', 'macos', 'windows', 'android', 'ios', 'other']
-          && validStr(request.resource.data.appVersion, 0, 24)
           && request.resource.data.updatedAt == request.time
           && (
             request.resource.data.status == resource.data.status

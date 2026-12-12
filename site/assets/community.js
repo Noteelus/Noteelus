@@ -5,13 +5,6 @@
   var FIREBASE_VER = "11.6.1";
   var PAGE_SIZE = 20;
   var REPLIES_PAGE_SIZE = 50;
-  var PLATFORM_LABELS = {
-    macos: "macOS",
-    windows: "Windows",
-    android: "Android",
-    ios: "iPhone / iPad",
-    other: "Other"
-  };
 
   var cfg = window.NOTEELUS_FIREBASE_CONFIG || {};
   var admins = Array.isArray(window.NOTEELUS_COMMUNITY_ADMINS) ? window.NOTEELUS_COMMUNITY_ADMINS : [];
@@ -26,7 +19,6 @@
     user: null,
     category: "all",
     sort: "recent",
-    search: "",
     threads: [],
     lastDoc: null,
     hasMore: false,
@@ -35,11 +27,10 @@
     activeThread: null,
     replies: [],
     votedIds: new Set(),
-    editingThreadId: null,
-    editingReplyId: null
+    editingThreadId: null
   };
 
-  var fb = null; // Holds initialized Firebase SDK references & db/auth instances
+  var fb = null;
   var demoData = null;
 
   var els = {
@@ -59,14 +50,15 @@
     detailView: document.getElementById("com-detail-view"),
     catBtns: Array.prototype.slice.call(document.querySelectorAll("[data-cat]")),
     sortBtns: Array.prototype.slice.call(document.querySelectorAll("[data-sort]")),
-    searchInput: document.getElementById("com-search"),
     loading: document.getElementById("com-loading"),
+    feed: document.getElementById("com-feed"),
     threadList: document.getElementById("com-thread-list"),
     empty: document.getElementById("com-empty"),
     loadMoreBtn: document.getElementById("com-load-more"),
     backBtn: document.getElementById("com-back-btn"),
     detailCard: document.getElementById("com-detail-card"),
     repliesHeading: document.getElementById("com-replies-heading"),
+    repliesPanel: document.getElementById("com-replies-panel"),
     repliesList: document.getElementById("com-replies-list"),
     repliesEmpty: document.getElementById("com-replies-empty"),
     replyForm: document.getElementById("com-reply-form"),
@@ -82,11 +74,7 @@
     dialogCancel: document.getElementById("com-dialog-cancel"),
     dialogSubmit: document.getElementById("com-dialog-submit"),
     postTitleInput: document.getElementById("com-post-title"),
-    titleCount: document.getElementById("com-title-count"),
-    postPlatform: document.getElementById("com-post-platform"),
-    postVersion: document.getElementById("com-post-version"),
     postBodyInput: document.getElementById("com-post-body"),
-    bodyCount: document.getElementById("com-body-count"),
     formError: document.getElementById("com-form-error"),
     confirmDialog: document.getElementById("com-confirm-dialog"),
     confirmMsg: document.getElementById("com-confirm-msg"),
@@ -186,7 +174,6 @@
     }
   }
 
-  // Safe DOM formatter for plain text, paragraphs, `inline code`, ```code blocks```, and https:// links.
   function renderInlineText(parent, text) {
     var tokenRe = /(`[^`\n]+`|https:\/\/[^\s<>()]+[^\s<>().,;!?])/g;
     var lastIdx = 0;
@@ -250,7 +237,7 @@
     return span;
   }
 
-  function renderBadges(thread, includeMeta) {
+  function renderDetailBadges(thread) {
     var row = document.createElement("div");
     row.className = "com-badges";
 
@@ -268,12 +255,6 @@
 
     if (thread.locked) {
       row.appendChild(makeBadge(t("com.badge.locked"), "com-badge-locked"));
-    }
-
-    if (includeMeta && thread.appPlatform) {
-      var platLabel = PLATFORM_LABELS[thread.appPlatform] || thread.appPlatform;
-      var metaTxt = thread.appVersion ? platLabel + " " + thread.appVersion : platLabel;
-      row.appendChild(makeBadge(metaTxt, "com-badge-meta"));
     }
 
     return row;
@@ -371,18 +352,10 @@
     }
   }
 
-  function getFilteredThreads() {
+  function getVisibleThreads() {
     var items = state.threads.slice();
     if (state.category !== "all") {
       items = items.filter(function (th) { return th.category === state.category; });
-    }
-    var q = state.search.trim().toLowerCase();
-    if (q) {
-      items = items.filter(function (th) {
-        return (th.title && th.title.toLowerCase().indexOf(q) !== -1)
-          || (th.body && th.body.toLowerCase().indexOf(q) !== -1)
-          || (th.authorName && th.authorName.toLowerCase().indexOf(q) !== -1);
-      });
     }
     items.sort(function (a, b) {
       if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
@@ -416,62 +389,94 @@
 
   function renderThreadList() {
     clearNode(els.threadList);
-    var items = getFilteredThreads();
-    if (!items.length && !state.loading) {
-      els.empty.textContent = (state.category !== "all" || state.search.trim()) ? t("com.empty.filter") : t("com.empty");
+    var items = getVisibleThreads();
+    var hasItems = items.length > 0;
+    els.feed.hidden = !hasItems;
+    if (!hasItems && !state.loading) {
+      els.empty.textContent = state.category !== "all" ? t("com.empty.filter") : t("com.empty");
       els.empty.hidden = false;
     } else {
       els.empty.hidden = true;
     }
 
     items.forEach(function (thread) {
-      var card = document.createElement("article");
-      card.className = "com-card";
+      var row = document.createElement("article");
+      row.className = "com-row";
+      row.addEventListener("click", function () {
+        openThread(thread.id, true);
+      });
 
-      card.appendChild(createVoteButton(thread));
+      row.appendChild(createVoteButton(thread));
 
       var main = document.createElement("div");
-      main.className = "com-card-main";
+      main.className = "com-row-main";
 
-      main.appendChild(renderBadges(thread, true));
+      // Line 1: Title + optional status/pin pill
+      var head = document.createElement("div");
+      head.className = "com-row-head";
 
       var h2 = document.createElement("h2");
-      h2.className = "com-card-title";
+      h2.className = "com-row-title";
       var link = document.createElement("a");
-      link.className = "com-card-link";
+      link.className = "com-row-link";
       link.href = "?t=" + encodeURIComponent(thread.id) + (forceDemo ? "&demo=1" : "");
       link.textContent = thread.title || "";
       link.addEventListener("click", function (e) {
         e.preventDefault();
+        e.stopPropagation();
         openThread(thread.id, true);
       });
       h2.appendChild(link);
-      main.appendChild(h2);
+      head.appendChild(h2);
 
-      var excerpt = document.createElement("p");
-      excerpt.className = "com-card-excerpt";
-      excerpt.textContent = (thread.body || "").replace(/\s+/g, " ").trim();
-      main.appendChild(excerpt);
+      var status = thread.status || "open";
+      if (status !== "open") {
+        head.appendChild(makeBadge(t("com.status." + status), "com-badge-status-" + status));
+      }
+      if (thread.pinned) {
+        head.appendChild(makeBadge(t("com.badge.pinned"), "com-badge-pinned"));
+      }
+      if (thread.locked) {
+        head.appendChild(makeBadge(t("com.badge.locked"), "com-badge-locked"));
+      }
+      main.appendChild(head);
 
+      // Line 2: ● Category · Author · relative time · replies
       var meta = document.createElement("div");
-      meta.className = "com-card-meta";
+      meta.className = "com-row-meta";
 
-      var author = document.createElement("span");
-      author.className = "com-author-inline";
-      var av = document.createElement("span");
-      av.className = "com-avatar com-avatar-sm";
-      renderAvatar(av, thread.authorName, thread.authorPhoto);
-      author.appendChild(av);
+      var cat = thread.category || "question";
+      var catSpan = document.createElement("span");
+      catSpan.className = "com-row-cat";
+      var dotEl = document.createElement("i");
+      dotEl.className = "com-dot com-dot-" + cat;
+      dotEl.setAttribute("aria-hidden", "true");
+      catSpan.appendChild(dotEl);
+      var catLabel = document.createElement("span");
+      catLabel.textContent = t("com.cat.one." + cat);
+      catSpan.appendChild(catLabel);
+      meta.appendChild(catSpan);
+
+      var sep1 = document.createElement("span");
+      sep1.className = "com-sep";
+      sep1.textContent = "·";
+      meta.appendChild(sep1);
+
       var authorName = document.createElement("span");
       authorName.textContent = thread.authorName || "User";
-      author.appendChild(authorName);
+      meta.appendChild(authorName);
       if (isUserAdmin(thread.authorUid)) {
-        author.appendChild(makeBadge(t("com.team"), "com-badge-team"));
+        meta.appendChild(makeBadge(t("com.team"), "com-badge-team"));
       }
-      var dot = document.createElement("span");
-      dot.textContent = "· " + formatRelativeTime(thread.lastActivityAt || thread.createdAt);
-      author.appendChild(dot);
-      meta.appendChild(author);
+
+      var sep2 = document.createElement("span");
+      sep2.className = "com-sep";
+      sep2.textContent = "·";
+      meta.appendChild(sep2);
+
+      var timeSpan = document.createElement("span");
+      timeSpan.textContent = formatRelativeTime(thread.lastActivityAt || thread.createdAt);
+      meta.appendChild(timeSpan);
 
       var repliesBadge = document.createElement("span");
       repliesBadge.className = "com-reply-count";
@@ -482,8 +487,8 @@
       meta.appendChild(repliesBadge);
 
       main.appendChild(meta);
-      card.appendChild(main);
-      els.threadList.appendChild(card);
+      row.appendChild(main);
+      els.threadList.appendChild(row);
     });
 
     els.loadMoreBtn.hidden = !state.hasMore || state.loading;
@@ -502,7 +507,7 @@
 
     var headMain = document.createElement("div");
     headMain.className = "com-detail-head-main";
-    headMain.appendChild(renderBadges(thread, true));
+    headMain.appendChild(renderDetailBadges(thread));
 
     var titleEl = document.createElement("h1");
     titleEl.className = "com-detail-title";
@@ -545,7 +550,7 @@
       var leftGroup = document.createElement("div");
       leftGroup.className = "com-action-group";
 
-      if (isOwner && !thread.locked || isAdmin) {
+      if ((isOwner && !thread.locked) || isAdmin) {
         var editBtn = document.createElement("button");
         editBtn.type = "button";
         editBtn.className = "com-mini-btn";
@@ -617,19 +622,6 @@
         });
         adminGroup.appendChild(lockBtn);
 
-        if (thread.authorUid !== state.user.uid) {
-          var banBtn = document.createElement("button");
-          banBtn.type = "button";
-          banBtn.className = "com-mini-btn is-danger";
-          banBtn.textContent = t("com.act.ban");
-          banBtn.addEventListener("click", function () {
-            confirmAction(t("com.act.confirmBan"), function () {
-              handleBanUser(thread.authorUid);
-            });
-          });
-          adminGroup.appendChild(banBtn);
-        }
-
         actions.appendChild(adminGroup);
       }
 
@@ -644,6 +636,7 @@
     clearNode(els.repliesList);
     var count = state.replies.length;
     els.repliesHeading.textContent = t("com.replies.title") + (count ? " (" + count + ")" : "");
+    els.repliesPanel.hidden = count === 0;
     els.repliesEmpty.hidden = count > 0;
 
     state.replies.forEach(function (reply) {
@@ -721,11 +714,6 @@
     els.confirmDialog.showModal();
   }
 
-  function updateCharCounts() {
-    els.titleCount.textContent = els.postTitleInput.value.length + " / 140";
-    els.bodyCount.textContent = els.postBodyInput.value.length + " / 4000";
-  }
-
   function openPostDialog(threadToEdit) {
     if (!state.user) {
       handleSignIn();
@@ -741,15 +729,11 @@
     if (radio) radio.checked = true;
 
     els.postTitleInput.value = threadToEdit ? (threadToEdit.title || "") : "";
-    els.postPlatform.value = threadToEdit ? (threadToEdit.appPlatform || "") : "";
-    els.postVersion.value = threadToEdit ? (threadToEdit.appVersion || "") : "";
     els.postBodyInput.value = threadToEdit ? (threadToEdit.body || "") : "";
-    updateCharCounts();
     els.postDialog.showModal();
     els.postTitleInput.focus();
   }
 
-  // ---- DEMO / LOCAL PREVIEW BACKEND ----
   function initDemoData() {
     var now = Date.now();
     demoData = {
@@ -762,8 +746,6 @@
           authorUid: "demo-alice",
           authorName: "Alice Martin",
           authorPhoto: "",
-          appPlatform: "macos",
-          appVersion: "1.9.10",
           status: "answered",
           pinned: true,
           locked: false,
@@ -781,8 +763,6 @@
           authorUid: "demo-leo",
           authorName: "Léo Bernard",
           authorPhoto: "",
-          appPlatform: "windows",
-          appVersion: "1.9.10",
           status: "planned",
           pinned: false,
           locked: false,
@@ -800,8 +780,6 @@
           authorUid: "demo-kenji",
           authorName: "Kenji Sato",
           authorPhoto: "",
-          appPlatform: "macos",
-          appVersion: "1.9.10",
           status: "open",
           pinned: false,
           locked: false,
@@ -816,7 +794,7 @@
         "welcome-noteelus": [
           {
             id: "r1",
-            body: "Open `Settings -> Spaces`, select your Work Space, and click **Connect Google Drive**. Each Space keeps its own independent OAuth token and folder.",
+            body: "Open `Settings -> Spaces`, select your Work Space, and click Connect Google Drive. Each Space keeps its own independent OAuth token and folder.",
             authorUid: "demo-team",
             authorName: "Noteelus",
             authorPhoto: "",
@@ -841,7 +819,6 @@
     };
   }
 
-  // ---- FIREBASE INITIALIZATION ----
   async function initFirebase() {
     var base = "https://www.gstatic.com/firebasejs/" + FIREBASE_VER + "/";
     var appMod = await import(base + "firebase-app.js");
@@ -901,7 +878,6 @@
     return t("com.err.generic");
   }
 
-  // ---- ACTIONS ----
   async function handleSignIn() {
     if (useDemoMode) {
       state.user = { uid: "demo-guest", displayName: "Demo User", photoURL: "" };
@@ -951,6 +927,7 @@
     if (!append) {
       state.threads = [];
       state.lastDoc = null;
+      els.feed.hidden = true;
       clearNode(els.threadList);
       els.empty.hidden = true;
     }
@@ -977,7 +954,6 @@
       state.lastDoc = snap.docs.length ? snap.docs[snap.docs.length - 1] : null;
       state.hasMore = snap.docs.length === PAGE_SIZE;
     } catch (err) {
-      // Fallback if composite index is still building or missing
       if (err && err.code === "failed-precondition") {
         var fallbackSnap = await fs.getDocs(fs.query(colRef, fs.orderBy("lastActivityAt", "desc"), fs.limit(50)));
         state.threads = fallbackSnap.docs.map(function (d) {
@@ -1133,8 +1109,6 @@
     var category = catInput ? catInput.value : "question";
     var title = els.postTitleInput.value.trim();
     var body = els.postBodyInput.value.trim();
-    var appPlatform = els.postPlatform.value || "";
-    var appVersion = els.postVersion.value.trim();
 
     if (title.length < 5 || title.length > 140) {
       els.formError.textContent = t("com.err.titleShort");
@@ -1158,8 +1132,6 @@
             ex.category = category;
             ex.title = title;
             ex.body = body;
-            ex.appPlatform = appPlatform;
-            ex.appVersion = appVersion;
             ex.updatedAt = now;
           }
           els.postDialog.close();
@@ -1175,8 +1147,6 @@
             authorUid: state.user.uid,
             authorName: state.user.displayName || "Demo User",
             authorPhoto: state.user.photoURL || "",
-            appPlatform: appPlatform,
-            appVersion: appVersion,
             status: "open",
             pinned: false,
             locked: false,
@@ -1201,8 +1171,6 @@
           category: category,
           title: title,
           body: body,
-          appPlatform: appPlatform,
-          appVersion: appVersion,
           updatedAt: fs.serverTimestamp()
         });
         els.postDialog.close();
@@ -1219,8 +1187,6 @@
           authorUid: state.user.uid,
           authorName: (state.user.displayName || "User").slice(0, 60),
           authorPhoto: (state.user.photoURL || "").slice(0, 300),
-          appPlatform: appPlatform,
-          appVersion: appVersion.slice(0, 24),
           status: "open",
           pinned: false,
           locked: false,
@@ -1401,18 +1367,6 @@
     }
   }
 
-  async function handleBanUser(targetUid) {
-    if (useDemoMode || !fb) return;
-    try {
-      var fs = fb.fsMod;
-      await fs.setDoc(fs.doc(fb.db, "rateLimits", targetUid), { banned: true }, { merge: true });
-      showToast("User restricted.");
-    } catch (err) {
-      showToast(await mapFirestoreError(err));
-    }
-  }
-
-  // ---- EVENT WIRING ----
   function wireEvents() {
     els.signinBtn.addEventListener("click", handleSignIn);
     els.replySigninBtn.addEventListener("click", handleSignIn);
@@ -1438,19 +1392,12 @@
       });
     });
 
-    els.searchInput.addEventListener("input", function () {
-      state.search = els.searchInput.value;
-      renderThreadList();
-    });
-
     els.loadMoreBtn.addEventListener("click", function () { loadThreads(true); });
     els.backBtn.addEventListener("click", function () { closeDetail(true); });
     els.replyForm.addEventListener("submit", handleSubmitReply);
 
     els.dialogClose.addEventListener("click", function () { els.postDialog.close(); });
     els.dialogCancel.addEventListener("click", function () { els.postDialog.close(); });
-    els.postTitleInput.addEventListener("input", updateCharCounts);
-    els.postBodyInput.addEventListener("input", updateCharCounts);
     els.postForm.addEventListener("submit", handleSubmitPost);
 
     window.addEventListener("popstate", function () {
