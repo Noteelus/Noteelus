@@ -66,6 +66,9 @@ internal fun DesktopClipboardPaletteWindow(
     onSendToNoteelus: (ClipboardEntry) -> Unit,
     onTogglePaused: () -> Unit,
     onUnlockApp: () -> Unit,
+    onOpenClipboardUrl: (String) -> Unit = {},
+    onExpandClipboardEntry: (ClipboardEntry) -> Unit = {},
+    onRevealClipboardFile: (String) -> Unit = {},
     onConfigurePreviewWindow: () -> Unit = {},
     onRegisterOutsideClick: (onOutsideClick: () -> Unit) -> () -> Unit = { {} },
 ) {
@@ -265,6 +268,9 @@ internal fun DesktopClipboardPaletteWindow(
         hostCardBounds = paletteBounds,
         imageFileOf = store::imageFileOf,
         appearance = appearance,
+        onOpenUrl = onOpenClipboardUrl,
+        onExpandEntry = onExpandClipboardEntry,
+        onRevealFile = onRevealClipboardFile,
         onConfigureWindow = onConfigurePreviewWindow,
     )
 }

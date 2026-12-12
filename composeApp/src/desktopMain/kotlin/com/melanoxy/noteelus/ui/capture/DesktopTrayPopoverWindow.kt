@@ -117,6 +117,9 @@ internal fun DesktopTrayPopoverWindow(
     onPasteClipboard: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
     onSendClipboardToNoteelus: (ClipboardEntry) -> Unit,
     onToggleClipboardPaused: () -> Unit,
+    onOpenClipboardUrl: (String) -> Unit = {},
+    onExpandClipboardEntry: (ClipboardEntry) -> Unit = {},
+    onRevealClipboardFile: (String) -> Unit = {},
     onConfigureWindow: () -> Unit = {},
     onConfigurePreviewWindow: () -> Unit = {},
     onRegisterOutsideClick: (onOutsideClick: () -> Unit) -> () -> Unit = { {} },
@@ -237,6 +240,9 @@ internal fun DesktopTrayPopoverWindow(
         hostCardBounds = hostCardBounds,
         imageFileOf = clipboardStore::imageFileOf,
         appearance = appearance,
+        onOpenUrl = onOpenClipboardUrl,
+        onExpandEntry = onExpandClipboardEntry,
+        onRevealFile = onRevealClipboardFile,
         onConfigureWindow = onConfigurePreviewWindow,
     )
 }

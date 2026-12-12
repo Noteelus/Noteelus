@@ -21,6 +21,7 @@ import com.melanoxy.noteelus.notee.NoteeWebClipMode
 import com.melanoxy.noteelus.ui.capture.CaptureOverlayPurpose
 import com.melanoxy.noteelus.ui.capture.CapturedArtifact
 import com.melanoxy.noteelus.ui.capture.DesktopAnnotationEditorWindow
+import com.melanoxy.noteelus.ui.capture.DesktopClipboardExpandedPreviewWindow
 import com.melanoxy.noteelus.ui.capture.DesktopClipboardPaletteWindow
 import com.melanoxy.noteelus.ui.capture.DesktopPostCaptureHudWindow
 import com.melanoxy.noteelus.ui.capture.DesktopQuickTextCaptureWindow
@@ -32,6 +33,9 @@ import com.melanoxy.noteelus.ui.capture.DesktopVideoRecorderBar
 import com.melanoxy.noteelus.ui.capture.DesktopWebClipDialog
 import com.melanoxy.noteelus.ui.capture.RegionSelectionResult
 import com.melanoxy.noteelus.ui.capture.SilentCaptureToast
+import com.melanoxy.noteelus.ui.capture.normalizePreviewUrl
+import com.melanoxy.noteelus.ui.capture.openClipboardExternalUrl
+import com.melanoxy.noteelus.ui.capture.revealFileInFileManager
 import com.melanoxy.noteelus.ui.components.fileKit.core.FileKit
 import com.melanoxy.noteelus.ui.components.fileKit.core.FileKitPlatformSettings
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
@@ -66,6 +70,7 @@ data class DesktopCaptureUiState(
     val popoverTab: Int = 0,
     val popoverAnchor: TrayAnchorRect? = null,
     val clipboardPaletteVisible: Boolean = false,
+    val expandedClipboardEntry: ClipboardEntry? = null,
     val quickTextVisible: Boolean = false,
     val quickTextInitial: String = "",
     val selectorPurpose: CaptureOverlayPurpose? = null,
@@ -134,6 +139,7 @@ class DesktopCaptureCoordinator(
         val s = _uiState.value
         return s.popoverVisible ||
             s.clipboardPaletteVisible ||
+            s.expandedClipboardEntry != null ||
             s.quickTextVisible ||
             s.webClipVisible ||
             s.selectorPurpose != null ||
@@ -148,7 +154,13 @@ class DesktopCaptureCoordinator(
     }
 
     private fun openMainWindowCleanly() {
-        _uiState.update { it.copy(popoverVisible = false, clipboardPaletteVisible = false) }
+        _uiState.update {
+            it.copy(
+                popoverVisible = false,
+                clipboardPaletteVisible = false,
+                expandedClipboardEntry = null,
+            )
+        }
         backgroundSession.onOpenMainWindow()
         onOpenMainWindow()
     }
@@ -598,6 +610,54 @@ class DesktopCaptureCoordinator(
         return false
     }
 
+    private fun openClipboardUrl(url: String) {
+        val normalized = normalizePreviewUrl(url) ?: return
+        _uiState.update { it.copy(popoverVisible = false, clipboardPaletteVisible = false) }
+        backgroundSession.end(restorePreviousApp = false)
+        scope.launch(Dispatchers.IO) { openClipboardExternalUrl(normalized) }
+    }
+
+    private fun revealClipboardFile(path: String) {
+        _uiState.update { it.copy(popoverVisible = false, clipboardPaletteVisible = false) }
+        backgroundSession.end(restorePreviousApp = false)
+        scope.launch(Dispatchers.IO) { revealFileInFileManager(path) }
+    }
+
+    private fun openExpandedClipboardPreview(entry: ClipboardEntry) {
+        backgroundSession.onAuxiliaryOverlayOpening()
+        _uiState.update {
+            it.copy(
+                popoverVisible = false,
+                clipboardPaletteVisible = false,
+                expandedClipboardEntry = entry,
+            )
+        }
+    }
+
+    private suspend fun saveClipboardImageToFile(
+        entry: ClipboardEntry,
+        parentWindow: java.awt.Window?,
+    ): Boolean {
+        val imageFile = clipboardStore.imageFileOf(entry) ?: return false
+        val pngBytes = withContext(Dispatchers.IO) {
+            runCatching { imageFile.takeIf { it.isFile }?.readBytes() }.getOrNull()
+        } ?: return false
+        val baseName = imageFile.nameWithoutExtension.ifBlank { "clipboard-${entry.createdAtMs}" }
+        val platformSettings = parentWindow?.let { FileKitPlatformSettings(it) }
+        val saved = FileKit.saveFile(
+            bytes = pngBytes,
+            baseName = baseName,
+            extension = "png",
+            initialDirectory = null,
+            platformSettings = platformSettings,
+        )
+        if (saved != null) {
+            showToast(-1L, "", "Image enregistrée : ${saved.file.name}")
+            return true
+        }
+        return false
+    }
+
     private fun copyArtifactToClipboard(artifact: CapturedArtifact) {
         clipboardMonitor.ignoreNextChange()
         val cb = Toolkit.getDefaultToolkit().systemClipboard
@@ -799,6 +859,7 @@ class DesktopCaptureCoordinator(
         val state by uiState.collectAsState()
         val recState by videoService.state.collectAsState()
         val settingsSnapshot by DesktopCaptureBridge.settingsFlow.collectAsState()
+        val clipboardEntries by clipboardStore.entriesFlow.collectAsState()
         val lockState by (appLock?.state ?: MutableStateFlow(com.melanoxy.noteelus.data.lock.AppLockState())).collectAsState()
         val isLockedHidden = settingsSnapshot.clipboardHideWhenLocked && lockState.isLocked
 
@@ -831,6 +892,9 @@ class DesktopCaptureCoordinator(
             },
             onSendClipboardToNoteelus = ::sendClipboardEntryToNoteelus,
             onToggleClipboardPaused = { setClipboardPaused(!settings.clipboardPaused) },
+            onOpenClipboardUrl = ::openClipboardUrl,
+            onExpandClipboardEntry = ::openExpandedClipboardPreview,
+            onRevealClipboardFile = ::revealClipboardFile,
             onConfigureWindow = { platform.configureOverlayWindow("Noteelus Tray", isScreenOverlay = false) },
             onConfigurePreviewWindow = { platform.configureOverlayWindow("Aperçu presse-papiers", isScreenOverlay = false) },
             onRegisterOutsideClick = { cb -> platform.registerOutsideClickDismiss("Noteelus Tray", cb) },
@@ -853,8 +917,41 @@ class DesktopCaptureCoordinator(
             onSendToNoteelus = ::sendClipboardEntryToNoteelus,
             onTogglePaused = { setClipboardPaused(!settings.clipboardPaused) },
             onUnlockApp = ::openMainWindowCleanly,
+            onOpenClipboardUrl = ::openClipboardUrl,
+            onExpandClipboardEntry = ::openExpandedClipboardPreview,
+            onRevealClipboardFile = ::revealClipboardFile,
             onConfigurePreviewWindow = { platform.configureOverlayWindow("Aperçu presse-papiers", isScreenOverlay = false) },
             onRegisterOutsideClick = { cb -> platform.registerOutsideClickDismiss("Noteelus Presse-papiers", cb) },
+        )
+
+        val liveExpandedEntry = if (isLockedHidden) {
+            null
+        } else {
+            state.expandedClipboardEntry?.let { cur ->
+                clipboardEntries.firstOrNull { it.id == cur.id } ?: cur
+            }
+        }
+        DesktopClipboardExpandedPreviewWindow(
+            entry = liveExpandedEntry,
+            imageFileOf = clipboardStore::imageFileOf,
+            appearance = appearance,
+            onOpenUrl = { url -> scope.launch(Dispatchers.IO) { openClipboardExternalUrl(url) } },
+            onRevealFile = { path -> scope.launch(Dispatchers.IO) { revealFileInFileManager(path) } },
+            onCopyEntry = { entry, plain ->
+                scope.launch(Dispatchers.IO) {
+                    if (clipboardMonitor.restoreToClipboard(entry, plain, pasteImmediately = false)) {
+                        showToast(-1L, "Presse-papiers", "Copié dans le presse-papiers")
+                    }
+                }
+            },
+            onSendToNoteelus = ::sendClipboardEntryToNoteelus,
+            onSaveImageToFile = ::saveClipboardImageToFile,
+            onTogglePin = { entry -> clipboardStore.togglePin(entry.id) },
+            onConfigureWindow = { platform.configureOverlayWindow("Aperçu presse-papiers étendu", isScreenOverlay = false) },
+            onDismiss = {
+                _uiState.update { it.copy(expandedClipboardEntry = null) }
+                endBackgroundCaptureIfIdle()
+            },
         )
 
         DesktopQuickTextCaptureWindow(

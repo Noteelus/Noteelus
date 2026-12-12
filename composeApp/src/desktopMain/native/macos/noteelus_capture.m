@@ -301,6 +301,7 @@ static BOOL ncap_is_capture_window_title(NSString *title) {
             @"Éditer la vidéo",
             @"Annoter la capture",
             @"Aperçu presse-papiers",
+            @"Aperçu presse-papiers étendu",
             @"Noteelus Webclip",
             @"Noteelus Scroll Capture",
             nil
