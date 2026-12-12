@@ -1852,6 +1852,7 @@
     <string name="agenda_magnets_hint">Glisser ou cliquer pour poser</string>
     <string name="agenda_magnets_armed">« %1$s » prêt — cliquez sur un jour pour poser</string>
     <string name="agenda_magnets_cancel">Annuler</string>
+    <string name="agenda_magnet_add_hover">Ajouter</string>
     <string name="agenda_magnets_manage">Gérer les magnets</string>
     <string name="agenda_magnets_day_title">Magnets du jour</string>
     <string name="agenda_magnets_empty_day">Touchez un magnet en bas pour l’ajouter.</string>

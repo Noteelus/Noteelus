@@ -1857,6 +1857,7 @@
     <string name="agenda_magnets_hint">Drag or click to place</string>
     <string name="agenda_magnets_armed">“%1$s” ready — click a day to place</string>
     <string name="agenda_magnets_cancel">Cancel</string>
+    <string name="agenda_magnet_add_hover">Add</string>
     <string name="agenda_magnets_manage">Manage magnets</string>
     <string name="agenda_magnets_day_title">Today’s magnets</string>
     <string name="agenda_magnets_empty_day">Tap a magnet below to place it.</string>

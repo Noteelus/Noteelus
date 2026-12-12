@@ -1857,6 +1857,7 @@
     <string name="agenda_magnets_hint">Arrastra o haz clic para colocar</string>
     <string name="agenda_magnets_armed">«%1$s» listo — haz clic en un día</string>
     <string name="agenda_magnets_cancel">Cancelar</string>
+    <string name="agenda_magnet_add_hover">Añadir</string>
     <string name="agenda_magnets_manage">Gestionar imanes</string>
     <string name="agenda_magnets_day_title">Imanes del día</string>
     <string name="agenda_magnets_empty_day">Toca un imán abajo para colocarlo.</string>

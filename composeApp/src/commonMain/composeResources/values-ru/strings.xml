@@ -1913,6 +1913,7 @@
     <string name="agenda_magnets_hint">Перетащите или нажмите</string>
     <string name="agenda_magnets_armed">«%1$s» — выберите день</string>
     <string name="agenda_magnets_cancel">Отмена</string>
+    <string name="agenda_magnet_add_hover">Добавить</string>
     <string name="agenda_magnets_manage">Настроить магниты</string>
     <string name="agenda_magnets_day_title">Магниты дня</string>
     <string name="agenda_magnets_empty_day">Нажмите на магнит ниже.</string>
