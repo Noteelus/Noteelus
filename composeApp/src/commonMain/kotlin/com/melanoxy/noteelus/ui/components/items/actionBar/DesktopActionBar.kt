@@ -349,14 +349,15 @@ fun DesktopActionBar(
 
                 Column(
                     modifier = Modifier.fillMaxHeight().wrapContentWidth()
-                        .padding(top = BigPadding, start = 4.dp, end = 4.dp),
+                        .padding(top = BigPadding, bottom = DefaultPadding, start = 4.dp, end = 4.dp),
                     verticalArrangement = Arrangement.Top,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
 
 
                     // Soft floating white capsules per category with ambient halo shadows and hairline borders;
-                    // « Fichiers » (+ any Keychain vault) shares a bottom capsule above Spaces & Settings.
+                    // the places capsule (« Agenda », « Fichiers », and any Keychain vault) stays anchored
+                    // at the foot of the rail above the collapsed Spaces switcher.
                     val groups = buildList<List<ActionStateItem>> {
                         var group = mutableListOf<ActionStateItem>()
                         actionBarUiState.actionStateItems.forEach { item ->
@@ -367,8 +368,8 @@ fun DesktopActionBar(
                         }
                         if (group.isNotEmpty()) add(group)
                     }
-                    // « Fichiers » is a place, not an action on the open note: its slot stands apart
-                    // from the actions', last, at the bar's foot (the owner's choice, FilesEntry.kt)
+                    // « Agenda » / « Fichiers » are places, not actions on the open note: their capsule
+                    // sits at the foot of the rail, pushed down by the flexible spacer below the actions.
                     val places = groups.filter { group -> group.any { it.isAPlace } }
                     val cardShape = RoundedCornerShape(ActionBarCardCorner)
                     val cardBg = if (isDarkTheme) Notee.colors.menuBg else Notee.colors.cardBg
@@ -459,6 +460,7 @@ fun DesktopActionBar(
                             group.forEach { renderActionItem(it) }
                         }
                     }
+                    Spacer(Modifier.weight(1f))
                     if (places.isNotEmpty() || keychainTargets.isNotEmpty()) {
                         Column(
                             modifier = cardModifier,
@@ -512,7 +514,6 @@ fun DesktopActionBar(
                             }
                         }
                     }
-                    Spacer(Modifier.weight(1f))
                     if (!isToggled) {
                         CollapsedRailSpaceCard(
                             spaces = spacesTree.spaces.map { it.space },
