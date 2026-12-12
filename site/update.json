@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.164",
+  "version": "1.0.165",
   "publishedAt": "2026-12-12",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.164",
-  "summary": "- Upgraded the top search bar (`\u2318P`) into a unified cross-Space deep search panel with a `All Spaces` / `Active Space` scope switch, Space-grouped full-text occurrences, live context preview, attached filename matches, and direct jump to the matched occurrence with pre-filled in-note find. - Extended deep search to cover unlocked non-Keychain encrypted containers in memory (purged immediately on lock) and \u00ab Shared with me \u00bb notes, while excluding Keychain containers and Trash and showing a subtle notice when locked containers are skipped. - Connected the same deep full-text search engine to the sidebar Explorer search on Desktop and Mobile.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.165",
+  "summary": "- Fixed a crash in the top bar deep search popup (`SubcomposeLayout` intrinsic measurement inside Material3 `DropdownMenu`) when typing queries that return results. - Right-aligned and clamped the expanded deep search popup inside the window bounds so it never clips past the right edge, and eliminated the 1-frame empty-state flash while typing.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.164-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.164/Noteelus-1.0.164-mac-apple-silicon.pkg",
-      "size": 129623169,
-      "sha256": "96e3c5162df0efa4f52449843c776a32a67bfb8e8191eab024fbd0755d8cd045"
+      "name": "Noteelus-1.0.165-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.165/Noteelus-1.0.165-mac-apple-silicon.pkg",
+      "size": 129617413,
+      "sha256": "9a274a9e286324002dc1dfd6990c0b363bfcda46c077eba994bb80fbcec1393a"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.164-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.164/Noteelus-1.0.164-mac-intel.pkg",
-      "size": 141422149,
-      "sha256": "d41b351c6101ef89cae1f120d2adf443be7d7c48a90fedde0f1cce74c2b0503c"
+      "name": "Noteelus-1.0.165-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.165/Noteelus-1.0.165-mac-intel.pkg",
+      "size": 141422393,
+      "sha256": "13ccab4ff087cabaae86fa15afc76a65ab940c84bc1cfe50db14ebc153e8b257"
     },
     "windows": {
-      "name": "Noteelus-1.0.164-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.164/Noteelus-1.0.164-windows.exe",
-      "size": 96988006,
-      "sha256": "cd6849cc4ebba20c201c2d789049e99bcece494ac9156497b011bf803597f55b"
+      "name": "Noteelus-1.0.165-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.165/Noteelus-1.0.165-windows.exe",
+      "size": 96975879,
+      "sha256": "fb341308c753585dea9acb980349f392890d9d472fafe149b64fde51e564bbbf"
     },
     "android": {
-      "name": "Noteelus-1.0.164-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.164/Noteelus-1.0.164-android.apk",
+      "name": "Noteelus-1.0.165-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.165/Noteelus-1.0.165-android.apk",
       "size": 15736598,
-      "sha256": "d783fcf7d15ad28b360b3234208e6c39184bf1a2512c232e7e5c64bff4a94c16"
+      "sha256": "5a97a1604a0a23ff60f9002525d9dde3e08e5c8dccb402fb723f824e63f770ea"
     }
   }
 }

@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.165] - 2026-12-12
+- Fixed a crash in the top bar deep search popup (`SubcomposeLayout` intrinsic measurement inside Material3 `DropdownMenu`) when typing queries that return results.
+- Right-aligned and clamped the expanded deep search popup inside the window bounds so it never clips past the right edge, and eliminated the 1-frame empty-state flash while typing.
+
 ## [1.0.164] - 2026-12-12
 - Upgraded the top search bar (`⌘P`) into a unified cross-Space deep search panel with a `All Spaces` / `Active Space` scope switch, Space-grouped full-text occurrences, live context preview, attached filename matches, and direct jump to the matched occurrence with pre-filled in-note find.
 - Extended deep search to cover unlocked non-Keychain encrypted containers in memory (purged immediately on lock) and « Shared with me » notes, while excluding Keychain containers and Trash and showing a subtle notice when locked containers are skipped.
