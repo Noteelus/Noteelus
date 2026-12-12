@@ -6,13 +6,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 enum class AgendaDesktopViewMode(val wire: String) {
-    FivePlusTwo("5+2"),
-    SevenDays("7j"),
+    Columns("columns"),
     List("list");
 
     companion object {
         fun fromWire(value: String?): AgendaDesktopViewMode =
-            entries.firstOrNull { it.wire == value } ?: FivePlusTwo
+            when (value) {
+                "list" -> List
+                else -> Columns
+            }
     }
 }
 

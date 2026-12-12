@@ -138,6 +138,7 @@ internal fun DesktopTrayPopoverWindow(
 
     var activeTab by remember(visible, initialTab) { mutableIntStateOf(initialTab) }
     var hoveredClipEntry by remember(visible, activeTab) { mutableStateOf<ClipboardEntry?>(null) }
+    var hoveredRowCenterY by remember(visible, activeTab) { mutableStateOf<Int?>(null) }
     val allEntries by clipboardStore.entriesFlow.collectAsState()
 
     val popoverShadowPad = PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 24.dp)
@@ -225,6 +226,9 @@ internal fun DesktopTrayPopoverWindow(
                 onClearUnpinned = clipboardStore::clearUnpinned,
                 onClipHoverEnter = { hoveredClipEntry = it },
                 onClipHoverExit = { id -> if (hoveredClipEntry?.id == id) hoveredClipEntry = null },
+                onClipHoverRowCenterY = { rowYDp ->
+                    hoveredRowCenterY = windowState.position.y.value.roundToInt() + rowYDp
+                },
                 modifier = Modifier.fillMaxSize().padding(popoverShadowPad),
             )
         }
@@ -238,6 +242,7 @@ internal fun DesktopTrayPopoverWindow(
     DesktopClipboardHoverPreviewWindow(
         entry = if (activeTab == 1) hoveredClipEntry else null,
         hostCardBounds = hostCardBounds,
+        anchorCenterY = if (activeTab == 1) hoveredRowCenterY else null,
         imageFileOf = clipboardStore::imageFileOf,
         appearance = appearance,
         onOpenUrl = onOpenClipboardUrl,
@@ -276,6 +281,7 @@ internal fun TrayPopoverCardContent(
     autoFocusClipboardSearch: Boolean = true,
     onClipHoverEnter: (ClipboardEntry) -> Unit = {},
     onClipHoverExit: (String) -> Unit = {},
+    onClipHoverRowCenterY: (Int) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var destMenuOpen by remember(activeTab, initialDestMenuOpen) { mutableStateOf(initialDestMenuOpen) }
@@ -466,6 +472,7 @@ internal fun TrayPopoverCardContent(
                     shortcutHint = shortcutsByAction[CaptureShortcutAction.CLIPBOARD_HISTORY]?.displayLabel,
                     onHoverEnter = onClipHoverEnter,
                     onHoverExit = onClipHoverExit,
+                    onHoverRowCenterY = onClipHoverRowCenterY,
                     modifier = Modifier.fillMaxWidth().weight(1f),
                 )
             }

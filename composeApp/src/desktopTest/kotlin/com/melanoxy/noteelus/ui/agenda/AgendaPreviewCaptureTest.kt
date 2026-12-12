@@ -124,6 +124,24 @@ class AgendaPreviewCaptureTest {
                 AgendaPinnedNoteView(AgendaPinnedNoteEntity("p1", 1L, "n1"), 1L, "Courses", false),
                 AgendaPinnedNoteView(AgendaPinnedNoteEntity("p2", 1L, "n2"), 2L, "Menus de la semaine", false),
             ),
+            dayNotesByDay = mapOf(
+                "2026-12-10" to listOf(
+                    AgendaPinnedNoteView(
+                        AgendaPinnedNoteEntity("dn1", 1L, "n3", dateIso = "2026-12-10"),
+                        3L,
+                        "Compte-rendu réunion",
+                        false,
+                    )
+                ),
+                "2026-12-12" to listOf(
+                    AgendaPinnedNoteView(
+                        AgendaPinnedNoteEntity("dn2", 1L, "n1", dateIso = "2026-12-12"),
+                        1L,
+                        "Liste marché",
+                        false,
+                    )
+                ),
+            ),
             eventsByDay = mapOf(
                 "2026-12-07" to listOf(ev("e1", AgendaDate(2026, 12, 7), 9, 30, 10, 15, "Point hebdo")),
                 "2026-12-08" to listOf(ev("e2", AgendaDate(2026, 12, 8), 18, 15, 19, 0, "Kiné genou")),
@@ -155,11 +173,12 @@ class AgendaPreviewCaptureTest {
         try {
             val spaces = sampleSpaces()
             val (today, snapshot) = sampleSnapshot()
+            val previewNowMillis = today.toLocalEpochMillis(14, 25)
             val callbacks = noopCallbacks()
             val dir = if (writeToDisk) outDir() else null
 
             listOf("light" to ThemeMode.Light, "dark" to ThemeMode.Dark).forEach { (suffix, mode) ->
-                // Desktop 5+2 (1280x800dp at 2x)
+                // Desktop Colonnes 7j (1280x800dp at 2x)
                 TestScene(width = 2560, height = 1600, density = 2f) {
                     NoteeTheme(themeMode = mode, darkBackground = DarkBackground.Graphite) {
                         Box(Modifier.fillMaxSize().background(Notee.colors.windowBg)) {
@@ -167,7 +186,7 @@ class AgendaPreviewCaptureTest {
                                 snapshot = snapshot,
                                 today = today,
                                 selectedDateIso = today.toIso(),
-                                viewMode = AgendaDesktopViewMode.FivePlusTwo,
+                                viewMode = AgendaDesktopViewMode.Columns,
                                 stripOpen = true,
                                 scopeAllSpaces = false,
                                 spaces = spaces,
@@ -176,13 +195,14 @@ class AgendaPreviewCaptureTest {
                                 syncStatus = AgendaCalendarSyncStatus.Synced(0L),
                                 isCalendarConnected = true,
                                 callbacks = callbacks,
+                                nowMillis = previewNowMillis,
                             )
                         }
                     }
                 }.use { scene ->
                     val bytes = scene.png()
                     assertTrue(bytes.isNotEmpty())
-                    dir?.let { File(it, "agenda-desktop-5-2-$suffix.png").writeBytes(bytes) }
+                    dir?.let { File(it, "agenda-desktop-columns-$suffix.png").writeBytes(bytes) }
                 }
 
                 // Desktop Liste (1280x800dp at 2x)
@@ -202,6 +222,7 @@ class AgendaPreviewCaptureTest {
                                 syncStatus = AgendaCalendarSyncStatus.Synced(0L),
                                 isCalendarConnected = true,
                                 callbacks = callbacks,
+                                nowMillis = previewNowMillis,
                             )
                         }
                     }
@@ -226,6 +247,7 @@ class AgendaPreviewCaptureTest {
                                 activeSpace = spaces.first(),
                                 defaultAccent = AccentColor.Coral,
                                 callbacks = callbacks,
+                                nowMillis = previewNowMillis,
                             )
                         }
                     }

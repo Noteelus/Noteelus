@@ -1902,8 +1902,7 @@
     <string name="agenda_week_short">Нед. %1$d</string>
     <string name="agenda_today_pill">Сегодня</string>
     <string name="agenda_this_week_button">Эта нед.</string>
-    <string name="agenda_view_5_2">5+2</string>
-    <string name="agenda_view_7d">7д</string>
+    <string name="agenda_view_columns">Колонки</string>
     <string name="agenda_view_list">Список</string>
     <string name="agenda_mobile_day">День</string>
     <string name="agenda_mobile_week">Неделя</string>
@@ -2027,6 +2026,14 @@
     <string name="agenda_a11y_next_week">Следующая неделя</string>
     <string name="agenda_a11y_close">Закрыть план</string>
     <string name="agenda_a11y_add_task">Добавить задачу</string>
+    <string name="agenda_day_notes_title">Заметки дня</string>
+    <string name="agenda_day_notes_empty">Нет заметок, прикреплённых к этому дню</string>
+    <string name="agenda_add_note_short">+ Заметка</string>
+    <string name="agenda_a11y_attach_day_note">Прикрепить заметку к этому дню</string>
+    <string name="agenda_note_picker_search_hint">Фильтровать или ввести заголовок новой заметки…</string>
+    <string name="agenda_note_picker_create_new">+ Создать новую заметку</string>
+    <string name="agenda_note_picker_create_named">+ Создать заметку «%1$s»</string>
+    <string name="agenda_menu_detach_day_note">Открепить от дня</string>
     <string name="agenda_a11y_magnet_options">Параметры магнита</string>
     <string name="agenda_a11y_task_options">Параметры задачи</string>
     <string name="agenda_a11y_delete_magnet_template">Удалить шаблон магнита</string>

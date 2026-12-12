@@ -1841,8 +1841,7 @@
     <string name="agenda_week_short">Sem. %1$d</string>
     <string name="agenda_today_pill">Aujourd’hui</string>
     <string name="agenda_this_week_button">Cette sem.</string>
-    <string name="agenda_view_5_2">5+2</string>
-    <string name="agenda_view_7d">7j</string>
+    <string name="agenda_view_columns">Colonnes</string>
     <string name="agenda_view_list">Liste</string>
     <string name="agenda_mobile_day">Jour</string>
     <string name="agenda_mobile_week">Semaine</string>
@@ -1966,6 +1965,14 @@
     <string name="agenda_a11y_next_week">Semaine suivante</string>
     <string name="agenda_a11y_close">Fermer l’Agenda</string>
     <string name="agenda_a11y_add_task">Ajouter une tâche</string>
+    <string name="agenda_day_notes_title">Notes du jour</string>
+    <string name="agenda_day_notes_empty">Aucune note attachée à ce jour</string>
+    <string name="agenda_add_note_short">+ Note</string>
+    <string name="agenda_a11y_attach_day_note">Attacher une note à ce jour</string>
+    <string name="agenda_note_picker_search_hint">Filtrer ou saisir le titre d'une nouvelle note…</string>
+    <string name="agenda_note_picker_create_new">+ Créer une nouvelle note</string>
+    <string name="agenda_note_picker_create_named">+ Créer la note « %1$s »</string>
+    <string name="agenda_menu_detach_day_note">Retirer du jour</string>
     <string name="agenda_a11y_magnet_options">Options du magnet</string>
     <string name="agenda_a11y_task_options">Options de la tâche</string>
     <string name="agenda_a11y_delete_magnet_template">Supprimer le modèle de magnet</string>

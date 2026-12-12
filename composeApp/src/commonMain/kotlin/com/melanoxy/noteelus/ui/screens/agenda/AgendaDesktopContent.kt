@@ -25,10 +25,14 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -77,20 +81,18 @@ import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.RotateClockwise
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Settings
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretLeft
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretRight
+import com.melanoxy.noteelus.ui.icons.noteIconVector
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.accentColorOf
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.agenda_a11y_add_task
+import noteelus.composeapp.generated.resources.agenda_a11y_attach_day_note
 import noteelus.composeapp.generated.resources.agenda_a11y_close
 import noteelus.composeapp.generated.resources.agenda_a11y_magnet_options
 import noteelus.composeapp.generated.resources.agenda_a11y_next_week
@@ -100,6 +102,8 @@ import noteelus.composeapp.generated.resources.agenda_add_weekly_task
 import noteelus.composeapp.generated.resources.agenda_all_day
 import noteelus.composeapp.generated.resources.agenda_collapse
 import noteelus.composeapp.generated.resources.agenda_day_free
+import noteelus.composeapp.generated.resources.agenda_day_notes_empty
+import noteelus.composeapp.generated.resources.agenda_day_notes_title
 import noteelus.composeapp.generated.resources.agenda_day_tasks_empty
 import noteelus.composeapp.generated.resources.agenda_day_tasks_title
 import noteelus.composeapp.generated.resources.agenda_expand
@@ -107,12 +111,7 @@ import noteelus.composeapp.generated.resources.agenda_focus_day_tab
 import noteelus.composeapp.generated.resources.agenda_focus_detail_subtitle
 import noteelus.composeapp.generated.resources.agenda_goal_label
 import noteelus.composeapp.generated.resources.agenda_goal_placeholder
-import noteelus.composeapp.generated.resources.agenda_google_calendar_disconnected
-import noteelus.composeapp.generated.resources.agenda_google_calendar_error
 import noteelus.composeapp.generated.resources.agenda_google_calendar_none
-import noteelus.composeapp.generated.resources.agenda_google_calendar_offline
-import noteelus.composeapp.generated.resources.agenda_google_calendar_sync_ok
-import noteelus.composeapp.generated.resources.agenda_google_calendar_syncing
 import noteelus.composeapp.generated.resources.agenda_google_calendar_title
 import noteelus.composeapp.generated.resources.agenda_magnet_new_pill
 import noteelus.composeapp.generated.resources.agenda_magnets_armed
@@ -124,6 +123,7 @@ import noteelus.composeapp.generated.resources.agenda_magnets_label
 import noteelus.composeapp.generated.resources.agenda_magnets_manage
 import noteelus.composeapp.generated.resources.agenda_menu_delete_task
 import noteelus.composeapp.generated.resources.agenda_menu_detail
+import noteelus.composeapp.generated.resources.agenda_menu_detach_day_note
 import noteelus.composeapp.generated.resources.agenda_menu_link_note
 import noteelus.composeapp.generated.resources.agenda_menu_promote_event
 import noteelus.composeapp.generated.resources.agenda_menu_remove_magnet
@@ -142,15 +142,14 @@ import noteelus.composeapp.generated.resources.agenda_rollover_button
 import noteelus.composeapp.generated.resources.agenda_rollover_dismiss
 import noteelus.composeapp.generated.resources.agenda_scope_all
 import noteelus.composeapp.generated.resources.agenda_tasks_count_short
-import noteelus.composeapp.generated.resources.agenda_this_week_button
 import noteelus.composeapp.generated.resources.agenda_this_week_title
 import noteelus.composeapp.generated.resources.agenda_today_pill
-import noteelus.composeapp.generated.resources.agenda_view_5_2
-import noteelus.composeapp.generated.resources.agenda_view_7d
+import noteelus.composeapp.generated.resources.agenda_view_columns
 import noteelus.composeapp.generated.resources.agenda_view_list
 import noteelus.composeapp.generated.resources.agenda_week_header
 import noteelus.composeapp.generated.resources.agenda_weekly_tasks_empty
 import noteelus.composeapp.generated.resources.agenda_weekly_tasks_label
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
@@ -186,6 +185,8 @@ data class AgendaUiCallbacks(
     val onDismissRollover: () -> Unit,
     val onOpenPinNotePicker: () -> Unit,
     val onUnpinNote: (String) -> Unit,
+    val onOpenAttachDayNote: (dateIso: String) -> Unit = {},
+    val onDetachDayNote: (pinnedUuid: String) -> Unit = {},
     val onOpenNote: (Long) -> Unit,
 )
 
@@ -204,8 +205,12 @@ fun AgendaDesktopContent(
     syncStatus: AgendaCalendarSyncStatus,
     isCalendarConnected: Boolean,
     callbacks: AgendaUiCallbacks,
+    nowMillis: Long? = null,
     modifier: Modifier = Modifier,
 ) {
+    val effectiveNowMillis = rememberAgendaNowMillis(nowMillis)
+    val currentNowParts = remember(effectiveNowMillis) { AgendaDate.fromEpochMillisToLocalDateTime(effectiveNowMillis) }
+    val todayClockLabel = formatClockTime(currentNowParts.hour, currentNowParts.minute)
     val weekDays = remember(snapshot.weekStart) { snapshot.weekStart.weekDays() }
     val spaceById = remember(spaces) { spaces.associateBy { it.id } }
     var armedTemplate by remember { mutableStateOf<AgendaMagnetTemplateEntity?>(null) }
@@ -258,8 +263,6 @@ fun AgendaDesktopContent(
                 spaces = spaces,
                 activeSpace = activeSpace,
                 defaultAccent = defaultAccent,
-                syncStatus = syncStatus,
-                isCalendarConnected = isCalendarConnected,
                 selectedDateIso = selectedDateIso,
                 callbacks = callbacks,
             )
@@ -319,79 +322,7 @@ fun AgendaDesktopContent(
 
             // Main Workspace
             when (effectiveViewMode) {
-                AgendaDesktopViewMode.FivePlusTwo -> {
-                    Row(
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        weekDays.take(5).forEach { day ->
-                            AgendaDayColumnCard(
-                                date = day,
-                                isToday = day == today,
-                                isArmed = armedTemplate != null,
-                                isDropTarget = hoveredDropDateIso == day.toIso(),
-                                snapshot = snapshot,
-                                scopeAllSpaces = scopeAllSpaces,
-                                spaceById = spaceById,
-                                defaultAccent = defaultAccent,
-                                onCoordinatesKnown = { dayCoordsMap[day.toIso()] = it },
-                                onDayClick = {
-                                    val armed = armedTemplate
-                                    if (armed != null) {
-                                        callbacks.onPlaceMagnet(armed.uuid, day.toIso())
-                                        armedTemplate = null
-                                    } else {
-                                        callbacks.onSelectDay(day.toIso())
-                                    }
-                                },
-                                callbacks = callbacks,
-                                modifier = Modifier.weight(1f).fillMaxHeight(),
-                            )
-                        }
-                        // 6th column: Sat & Sun stacked
-                        Column(
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            weekDays.drop(5).forEach { day ->
-                                AgendaDayColumnCard(
-                                    date = day,
-                                    isToday = day == today,
-                                    isArmed = armedTemplate != null,
-                                    isDropTarget = hoveredDropDateIso == day.toIso(),
-                                    isCompactWeekend = true,
-                                    snapshot = snapshot,
-                                    scopeAllSpaces = scopeAllSpaces,
-                                    spaceById = spaceById,
-                                    defaultAccent = defaultAccent,
-                                    onCoordinatesKnown = { dayCoordsMap[day.toIso()] = it },
-                                    onDayClick = {
-                                        val armed = armedTemplate
-                                        if (armed != null) {
-                                            callbacks.onPlaceMagnet(armed.uuid, day.toIso())
-                                            armedTemplate = null
-                                        } else {
-                                            callbacks.onSelectDay(day.toIso())
-                                        }
-                                    },
-                                    callbacks = callbacks,
-                                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                                )
-                            }
-                        }
-                    }
-
-                    AgendaBottomWeekStrip(
-                        snapshot = snapshot,
-                        stripOpen = stripOpen,
-                        scopeAllSpaces = scopeAllSpaces,
-                        spaceById = spaceById,
-                        defaultAccent = defaultAccent,
-                        callbacks = callbacks,
-                    )
-                }
-
-                AgendaDesktopViewMode.SevenDays -> {
+                AgendaDesktopViewMode.Columns -> {
                     Row(
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -400,6 +331,8 @@ fun AgendaDesktopContent(
                             AgendaDayColumnCard(
                                 date = day,
                                 isToday = day == today,
+                                nowMillis = effectiveNowMillis,
+                                todayClockLabel = if (day == today) todayClockLabel else null,
                                 isArmed = armedTemplate != null,
                                 isDropTarget = hoveredDropDateIso == day.toIso(),
                                 snapshot = snapshot,
@@ -463,6 +396,7 @@ fun AgendaDesktopContent(
                                     isDropTarget = hoveredDropDateIso == iso,
                                     events = snapshot.eventsByDay[iso].orEmpty(),
                                     tasks = snapshot.dayTasksByDay[iso].orEmpty(),
+                                    dayNotes = snapshot.dayNotesByDay[iso].orEmpty(),
                                     magnets = snapshot.magnetInstancesByDay[iso].orEmpty(),
                                     scopeAllSpaces = scopeAllSpaces,
                                     spaceById = spaceById,
@@ -529,6 +463,7 @@ fun AgendaDesktopContent(
                                     AgendaFocusDayPanel(
                                         date = selectedDate,
                                         isToday = selectedDate == today,
+                                        nowMillis = effectiveNowMillis,
                                         snapshot = snapshot,
                                         scopeAllSpaces = scopeAllSpaces,
                                         spaceById = spaceById,
@@ -585,7 +520,6 @@ fun AgendaDesktopContent(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AgendaDesktopHeader(
     snapshot: AgendaWeekSnapshot,
@@ -595,63 +529,106 @@ private fun AgendaDesktopHeader(
     spaces: List<SpaceEntity>,
     activeSpace: SpaceEntity?,
     defaultAccent: AccentColor,
-    syncStatus: AgendaCalendarSyncStatus,
-    isCalendarConnected: Boolean,
     selectedDateIso: String,
     callbacks: AgendaUiCallbacks,
 ) {
     val weekNum = snapshot.weekStart.weekNumber()
     val rangeText = formatWeekRangeLabel(snapshot.weekStart)
-    val todayLabel = "${weekdayShortLabel(today.dayOfWeek)} ${today.day}"
+    val isCurrentWeek = remember(snapshot.weekStart, today) { today in snapshot.weekStart.weekDays() }
 
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(32.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        // Left: fixed-position week stepper + Today shortcut + flexible week title
         Row(
+            modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = stringResource(Res.string.agenda_week_header, weekNum, rangeText),
-                style = NoteeStyle().copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
-            )
-            Box(
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(Notee.colors.accent.copy(alpha = 0.14f))
-                    .clickable { callbacks.onResetToday() }
-                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                    .height(28.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(Notee.colors.insetBg)
+                    .border(0.5.dp, Notee.colors.cardBorder, RoundedCornerShape(7.dp)),
             ) {
-                Text(
-                    text = "${stringResource(Res.string.agenda_today_pill)} : $todayLabel",
-                    style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.accent),
+                NoteeIconButton(
+                    icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                    onClick = { callbacks.onShiftWeek(-1) },
+                    tooltip = Res.string.agenda_a11y_prev_week,
+                    size = 28.dp,
+                    iconSize = 16.dp,
+                )
+                Box(Modifier.width(0.5.dp).height(14.dp).background(Notee.colors.cardBorder))
+                NoteeIconButton(
+                    icon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    onClick = { callbacks.onShiftWeek(1) },
+                    tooltip = Res.string.agenda_a11y_next_week,
+                    size = 28.dp,
+                    iconSize = 16.dp,
                 )
             }
+
+            Box(
+                modifier = Modifier
+                    .height(28.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(if (isCurrentWeek) Notee.colors.insetBg else Notee.colors.accent.copy(alpha = 0.14f))
+                    .border(
+                        0.5.dp,
+                        if (isCurrentWeek) Notee.colors.cardBorder else Notee.colors.accent.copy(alpha = 0.35f),
+                        RoundedCornerShape(7.dp),
+                    )
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .clickable { callbacks.onResetToday() }
+                    .padding(horizontal = 9.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(Res.string.agenda_today_pill),
+                    maxLines = 1,
+                    softWrap = false,
+                    style = NoteeStyle().copy(
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (isCurrentWeek) Notee.colors.textMuted else Notee.colors.accent,
+                    ),
+                )
+            }
+
+            Text(
+                text = stringResource(Res.string.agenda_week_header, weekNum, rangeText),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+                style = NoteeStyle().copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
+            )
         }
 
-        FlowRow(
+        // Right: pinned single-line controls
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            // Segmented 5+2 | 7j | Liste
+            // Segmented Colonnes | Liste
             Row(
                 modifier = Modifier
+                    .height(28.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(Notee.colors.insetBg)
                     .border(0.5.dp, Notee.colors.cardBorder, RoundedCornerShape(8.dp))
                     .padding(2.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 SegmentedTabPill(
-                    label = stringResource(Res.string.agenda_view_5_2),
-                    selected = viewMode == AgendaDesktopViewMode.FivePlusTwo,
-                    onClick = { callbacks.onSetDesktopViewMode(AgendaDesktopViewMode.FivePlusTwo) },
-                )
-                SegmentedTabPill(
-                    label = stringResource(Res.string.agenda_view_7d),
-                    selected = viewMode == AgendaDesktopViewMode.SevenDays,
-                    onClick = { callbacks.onSetDesktopViewMode(AgendaDesktopViewMode.SevenDays) },
+                    label = stringResource(Res.string.agenda_view_columns),
+                    selected = viewMode == AgendaDesktopViewMode.Columns,
+                    onClick = { callbacks.onSetDesktopViewMode(AgendaDesktopViewMode.Columns) },
                 )
                 SegmentedTabPill(
                     label = stringResource(Res.string.agenda_view_list),
@@ -665,10 +642,12 @@ private fun AgendaDesktopHeader(
                 val activeDotColor = accentColorOf(activeSpace.accentColor ?: defaultAccent)
                 Row(
                     modifier = Modifier
+                        .height(28.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .background(Notee.colors.insetBg)
                         .border(0.5.dp, Notee.colors.cardBorder, RoundedCornerShape(8.dp))
                         .padding(2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -678,11 +657,14 @@ private fun AgendaDesktopHeader(
                             .background(if (!scopeAllSpaces) Notee.colors.cardBg else Color.Transparent)
                             .pointerHoverIcon(PointerIcon.Hand)
                             .clickable { callbacks.onSetScopeAllSpaces(false) }
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
                     ) {
                         Box(Modifier.size(6.dp).clip(CircleShape).background(activeDotColor))
                         Text(
                             text = activeSpace.name,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 110.dp),
                             style = NoteeStyle().copy(
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Medium,
@@ -698,91 +680,17 @@ private fun AgendaDesktopHeader(
                 }
             }
 
-            // Week navigation
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Notee.colors.cardBg)
-                    .border(0.5.dp, Notee.colors.cardBorder, RoundedCornerShape(8.dp)),
-            ) {
-                NoteeIconButton(
-                    icon = NoteeIconPack.CaretLeft,
-                    onClick = { callbacks.onShiftWeek(-1) },
-                    tooltip = Res.string.agenda_a11y_prev_week,
-                    size = 28.dp,
-                    iconSize = 14.dp,
-                )
-                Text(
-                    text = stringResource(Res.string.agenda_this_week_button),
-                    style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
-                    modifier = Modifier
-                        .pointerHoverIcon(PointerIcon.Hand)
-                        .clickable { callbacks.onResetToday() }
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                )
-                NoteeIconButton(
-                    icon = NoteeIconPack.CaretRight,
-                    onClick = { callbacks.onShiftWeek(1) },
-                    tooltip = Res.string.agenda_a11y_next_week,
-                    size = 28.dp,
-                    iconSize = 14.dp,
-                )
-            }
-
-            // Google Calendar sync pill
-            val syncText = when {
-                !isCalendarConnected -> stringResource(Res.string.agenda_google_calendar_disconnected)
-                syncStatus is AgendaCalendarSyncStatus.Syncing -> stringResource(Res.string.agenda_google_calendar_syncing)
-                syncStatus is AgendaCalendarSyncStatus.Offline -> stringResource(Res.string.agenda_google_calendar_offline)
-                syncStatus is AgendaCalendarSyncStatus.Error -> stringResource(Res.string.agenda_google_calendar_error)
-                else -> stringResource(Res.string.agenda_google_calendar_sync_ok)
-            }
-            val dotColor = when {
-                !isCalendarConnected -> Notee.colors.textHint
-                syncStatus is AgendaCalendarSyncStatus.Syncing -> Notee.colors.accent
-                syncStatus is AgendaCalendarSyncStatus.Offline || syncStatus is AgendaCalendarSyncStatus.Error -> Notee.colors.error
-                else -> Color(0xFF74C579)
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Notee.colors.insetBg)
-                    .border(0.5.dp, Notee.colors.cardBorder, RoundedCornerShape(8.dp))
-                    .pointerHoverIcon(PointerIcon.Hand)
-                    .clickable {
-                        if (isCalendarConnected) callbacks.onSyncCalendar() else callbacks.onOpenCalendarSettings()
-                    }
-                    .padding(horizontal = 9.dp, vertical = 5.dp),
-            ) {
-                Box(Modifier.size(6.dp).clip(CircleShape).background(dotColor))
-                Text(
-                    text = syncText,
-                    style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textMuted),
-                    maxLines = 1,
-                )
-                if (isCalendarConnected) {
-                    Icon(
-                        imageVector = ActionbarIconPack.RotateClockwise,
-                        contentDescription = null,
-                        tint = Notee.colors.textMuted,
-                        modifier = Modifier.size(12.dp),
-                    )
-                }
-            }
-
             // Primary + Event button
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                 modifier = Modifier
+                    .height(28.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(Notee.colors.accent)
                     .pointerHoverIcon(PointerIcon.Hand)
                     .clickable { callbacks.onOpenNewEvent(selectedDateIso) }
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .padding(horizontal = 10.dp),
             ) {
                 Icon(
                     imageVector = ActionbarIconPack.Plus,
@@ -792,6 +700,8 @@ private fun AgendaDesktopHeader(
                 )
                 Text(
                     text = stringResource(Res.string.agenda_new_event),
+                    maxLines = 1,
+                    softWrap = false,
                     style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.onAccent),
                 )
             }
@@ -949,6 +859,8 @@ private fun AgendaDesktopMagnetDock(
 private fun AgendaDayColumnCard(
     date: AgendaDate,
     isToday: Boolean,
+    nowMillis: Long,
+    todayClockLabel: String?,
     isArmed: Boolean,
     isDropTarget: Boolean,
     snapshot: AgendaWeekSnapshot,
@@ -959,11 +871,11 @@ private fun AgendaDayColumnCard(
     onDayClick: () -> Unit,
     callbacks: AgendaUiCallbacks,
     modifier: Modifier = Modifier,
-    isCompactWeekend: Boolean = false,
 ) {
     val iso = date.toIso()
     val events = snapshot.eventsByDay[iso].orEmpty()
     val tasks = snapshot.dayTasksByDay[iso].orEmpty()
+    val dayNotes = snapshot.dayNotesByDay[iso].orEmpty()
     val magnets = snapshot.magnetInstancesByDay[iso].orEmpty()
 
     val borderColor = when {
@@ -1013,19 +925,41 @@ private fun AgendaDayColumnCard(
                         ),
                     )
                 }
+                if (isToday && todayClockLabel != null) {
+                    Text(
+                        text = todayClockLabel,
+                        maxLines = 1,
+                        softWrap = false,
+                        style = NoteeStyle().copy(
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = Notee.colors.textHint,
+                        ),
+                    )
+                }
             }
-            NoteeIconButton(
-                icon = ActionbarIconPack.Plus,
-                onClick = { callbacks.onOpenAddDayTask(iso) },
-                tooltip = Res.string.agenda_a11y_add_task,
-                size = 24.dp,
-                iconSize = 13.dp,
-                tint = Notee.colors.textMuted,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                NoteeIconButton(
+                    icon = ActionbarIconPack.FileDescription,
+                    onClick = { callbacks.onOpenAttachDayNote(iso) },
+                    tooltip = Res.string.agenda_a11y_attach_day_note,
+                    size = 24.dp,
+                    iconSize = 13.dp,
+                    tint = Notee.colors.textMuted,
+                )
+                NoteeIconButton(
+                    icon = ActionbarIconPack.Plus,
+                    onClick = { callbacks.onOpenAddDayTask(iso) },
+                    tooltip = Res.string.agenda_a11y_add_task,
+                    size = 24.dp,
+                    iconSize = 13.dp,
+                    tint = Notee.colors.textMuted,
+                )
+            }
         }
         HorizontalDivider(color = Notee.colors.divider)
 
-        // Middle scrollable area: Day tasks -> Hourly Google Calendar timeline
+        // Middle scrollable area: Day tasks -> Attached standalone day notes -> Hourly Google Calendar timeline
         Column(
             modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -1047,19 +981,33 @@ private fun AgendaDayColumnCard(
                 }
                 HorizontalDivider(color = Notee.colors.divider)
             }
+            if (dayNotes.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    dayNotes.forEach { noteView ->
+                        AgendaDayNoteRow(
+                            view = noteView,
+                            spaceDotColor = spaceDotColorIfNeeded(noteView.pinned.spaceId, scopeAllSpaces, spaceById, defaultAccent),
+                            onOpen = { noteView.noteId?.let(callbacks.onOpenNote) },
+                            onDetach = { callbacks.onDetachDayNote(noteView.pinned.uuid) },
+                        )
+                    }
+                }
+                HorizontalDivider(color = Notee.colors.divider)
+            }
 
             AgendaDayHourlyTimeline(
                 date = date,
                 events = events,
                 isToday = isToday,
                 compact = true,
-                hourHeight = if (isCompactWeekend) 24.dp else 30.dp,
+                hourHeight = 30.dp,
                 scopeAllSpaces = scopeAllSpaces,
                 spaceById = spaceById,
                 defaultAccent = defaultAccent,
                 onEditEvent = callbacks.onEditEvent,
                 onOpenNote = callbacks.onOpenNote,
                 onHourClick = if (isArmed) null else { hour -> callbacks.onOpenNewEventAt(iso, hour) },
+                nowMillis = nowMillis,
             )
         }
 
@@ -1097,6 +1045,7 @@ private fun AgendaListDayRow(
     isDropTarget: Boolean,
     events: List<AgendaCalendarEventView>,
     tasks: List<AgendaTaskView>,
+    dayNotes: List<AgendaPinnedNoteView>,
     magnets: List<AgendaMagnetInstanceView>,
     scopeAllSpaces: Boolean,
     spaceById: Map<Long, SpaceEntity>,
@@ -1170,7 +1119,7 @@ private fun AgendaListDayRow(
                 val openCount = tasks.count { !it.task.done }
                 Text(
                     text = if (openCount > 0) stringResource(Res.string.agenda_tasks_count_short, openCount)
-                    else if (events.isEmpty() && magnets.isEmpty()) stringResource(Res.string.agenda_day_free)
+                    else if (events.isEmpty() && magnets.isEmpty() && dayNotes.isEmpty()) stringResource(Res.string.agenda_day_free)
                     else "",
                     style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
                 )
@@ -1236,6 +1185,35 @@ private fun AgendaListDayRow(
                     )
                 }
             }
+            dayNotes.take(2).forEach { nv ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(Notee.colors.cardBg)
+                        .border(0.5.dp, Notee.colors.cardBorder, RoundedCornerShape(7.dp))
+                        .clickable(enabled = !nv.isLockedOrMissing) { nv.noteId?.let(callbacks.onOpenNote) }
+                        .padding(horizontal = 7.dp, vertical = 4.dp),
+                ) {
+                    Icon(
+                        imageVector = nv.noteIcon?.let(::noteIconVector) ?: ActionbarIconPack.FileDescription,
+                        contentDescription = null,
+                        tint = Notee.colors.accent,
+                        modifier = Modifier.size(12.dp),
+                    )
+                    Text(
+                        text = nv.title,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = NoteeStyle().copy(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (nv.isLockedOrMissing) Notee.colors.textMuted else Notee.colors.text,
+                        ),
+                    )
+                }
+            }
         }
 
         // Right: Magnets
@@ -1264,6 +1242,7 @@ private fun AgendaListDayRow(
 private fun AgendaFocusDayPanel(
     date: AgendaDate,
     isToday: Boolean,
+    nowMillis: Long,
     snapshot: AgendaWeekSnapshot,
     scopeAllSpaces: Boolean,
     spaceById: Map<Long, SpaceEntity>,
@@ -1273,6 +1252,7 @@ private fun AgendaFocusDayPanel(
     val iso = date.toIso()
     val events = snapshot.eventsByDay[iso].orEmpty()
     val tasks = snapshot.dayTasksByDay[iso].orEmpty()
+    val dayNotes = snapshot.dayNotesByDay[iso].orEmpty()
     val magnets = snapshot.magnetInstancesByDay[iso].orEmpty()
 
     Row(
@@ -1327,6 +1307,7 @@ private fun AgendaFocusDayPanel(
             onEditEvent = callbacks.onEditEvent,
             onOpenNote = callbacks.onOpenNote,
             onHourClick = { hour -> callbacks.onOpenNewEventAt(iso, hour) },
+            nowMillis = nowMillis,
         )
     }
 
@@ -1371,6 +1352,50 @@ private fun AgendaFocusDayPanel(
                     onDelete = { callbacks.onDeleteTask(tv.task.uuid) },
                     onOpenNote = { tv.linkedNoteId?.let(callbacks.onOpenNote) },
                 )
+            }
+        }
+    }
+
+    // Day notes (standalone notes attached to this day)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(Notee.colors.insetBg)
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = stringResource(Res.string.agenda_day_notes_title),
+                style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
+            )
+            Text(
+                text = "+",
+                style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.accent),
+                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand).clickable { callbacks.onOpenAttachDayNote(iso) }.padding(horizontal = 4.dp),
+            )
+        }
+        if (dayNotes.isEmpty()) {
+            Text(
+                text = stringResource(Res.string.agenda_day_notes_empty),
+                style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
+            )
+        } else {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                dayNotes.forEach { noteView ->
+                    AgendaPinnedNoteChip(
+                        view = noteView,
+                        spaceDotColor = spaceDotColorIfNeeded(noteView.pinned.spaceId, scopeAllSpaces, spaceById, defaultAccent),
+                        onOpen = { noteView.noteId?.let(callbacks.onOpenNote) },
+                        onUnpin = { callbacks.onDetachDayNote(noteView.pinned.uuid) },
+                        removeLabelRes = Res.string.agenda_menu_detach_day_note,
+                    )
+                }
             }
         }
     }
@@ -2118,11 +2143,91 @@ fun AgendaPlacedMagnetChip(
 }
 
 @Composable
-private fun AgendaPinnedNoteChip(
+private fun AgendaDayNoteRow(
+    view: AgendaPinnedNoteView,
+    spaceDotColor: Color?,
+    onOpen: () -> Unit,
+    onDetach: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    var menuOpen by remember { mutableStateOf(false) }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(7.dp))
+            .background(if (hovered || menuOpen) Notee.colors.insetBgSoft else Notee.colors.insetBg)
+            .border(
+                0.5.dp,
+                if (hovered || menuOpen) Notee.colors.accent.copy(alpha = 0.50f) else Notee.colors.divider,
+                RoundedCornerShape(7.dp),
+            )
+            .pointerHoverIcon(if (view.isLockedOrMissing) PointerIcon.Default else PointerIcon.Hand)
+            .clickable(
+                enabled = !view.isLockedOrMissing,
+                interactionSource = interaction,
+                indication = null,
+                onClick = onOpen,
+            )
+            .padding(start = 7.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+    ) {
+        Icon(
+            imageVector = view.noteIcon?.let(::noteIconVector) ?: ActionbarIconPack.FileDescription,
+            contentDescription = null,
+            tint = Notee.colors.accent,
+            modifier = Modifier.size(13.dp),
+        )
+        Text(
+            text = view.title,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = NoteeStyle().copy(
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = if (view.isLockedOrMissing) Notee.colors.textMuted else Notee.colors.text,
+            ),
+            modifier = Modifier.weight(1f),
+        )
+        if (spaceDotColor != null) {
+            Box(Modifier.size(5.dp).clip(CircleShape).background(spaceDotColor))
+        }
+        Box {
+            NoteeIconButton(
+                icon = ActionbarIconPack.Dots,
+                onClick = { menuOpen = true },
+                tooltip = Res.string.agenda_menu_detach_day_note,
+                size = 16.dp,
+                iconSize = 10.dp,
+                tint = Notee.colors.textMuted.copy(alpha = if (hovered || menuOpen) 0.95f else 0.38f),
+            )
+            if (menuOpen) {
+                NoteeMenu(
+                    expanded = true,
+                    onDismissRequest = { menuOpen = false },
+                    entries = listOf(
+                        NoteeMenuEntry.Action(
+                            label = stringResource(Res.string.agenda_menu_detach_day_note),
+                            icon = ActionbarIconPack.Trash,
+                            isDestructive = true,
+                            onClick = { menuOpen = false; onDetach() },
+                        ),
+                    ),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun AgendaPinnedNoteChip(
     view: AgendaPinnedNoteView,
     spaceDotColor: Color?,
     onOpen: () -> Unit,
     onUnpin: () -> Unit,
+    removeLabelRes: StringResource = Res.string.agenda_menu_unpin_note,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
@@ -2149,7 +2254,7 @@ private fun AgendaPinnedNoteChip(
                 .padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         ) {
             Icon(
-                imageVector = ActionbarIconPack.FileDescription,
+                imageVector = view.noteIcon?.let(::noteIconVector) ?: ActionbarIconPack.FileDescription,
                 contentDescription = null,
                 tint = Notee.colors.accent,
                 modifier = Modifier.size(13.dp),
@@ -2170,7 +2275,7 @@ private fun AgendaPinnedNoteChip(
             NoteeIconButton(
                 icon = ActionbarIconPack.Dots,
                 onClick = { menuOpen = true },
-                tooltip = Res.string.agenda_menu_unpin_note,
+                tooltip = removeLabelRes,
                 size = 16.dp,
                 iconSize = 10.dp,
                 tint = Notee.colors.textMuted.copy(alpha = if (hovered || menuOpen) 0.95f else 0.38f),
@@ -2182,7 +2287,7 @@ private fun AgendaPinnedNoteChip(
                 onDismissRequest = { menuOpen = false },
                 entries = listOf(
                     NoteeMenuEntry.Action(
-                        label = stringResource(Res.string.agenda_menu_unpin_note),
+                        label = stringResource(removeLabelRes),
                         icon = ActionbarIconPack.Trash,
                         isDestructive = true,
                         onClick = { menuOpen = false; onUnpin() },

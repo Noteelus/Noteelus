@@ -146,15 +146,28 @@ interface AgendaDao {
     @Upsert
     suspend fun upsertWeekMetas(metas: List<AgendaWeekMetaEntity>)
 
-    // ---- Pinned Notes ----
-    @Query("SELECT * FROM $AGENDA_PINNED_NOTE_TABLE WHERE spaceId IN (:spaceIds) AND deletedAt IS NULL ORDER BY position, updatedAt")
+    // ---- Pinned Notes & Day Notes ----
+    @Query("SELECT * FROM $AGENDA_PINNED_NOTE_TABLE WHERE spaceId IN (:spaceIds) AND deletedAt IS NULL AND dateIso IS NULL ORDER BY position, updatedAt")
     fun observePinnedNotes(spaceIds: List<Long>): Flow<List<AgendaPinnedNoteEntity>>
+
+    @Query(
+        "SELECT * FROM $AGENDA_PINNED_NOTE_TABLE " +
+            "WHERE spaceId IN (:spaceIds) AND deletedAt IS NULL AND dateIso IS NOT NULL AND dateIso >= :startIso AND dateIso <= :endIso " +
+            "ORDER BY dateIso, position, updatedAt"
+    )
+    fun observeDayNotesInRange(spaceIds: List<Long>, startIso: String, endIso: String): Flow<List<AgendaPinnedNoteEntity>>
 
     @Query("SELECT * FROM $AGENDA_PINNED_NOTE_TABLE WHERE spaceId = :spaceId")
     suspend fun allPinnedNotesForSpace(spaceId: Long): List<AgendaPinnedNoteEntity>
 
-    @Query("SELECT * FROM $AGENDA_PINNED_NOTE_TABLE WHERE spaceId = :spaceId AND noteUuid = :noteUuid AND deletedAt IS NULL")
+    @Query("SELECT * FROM $AGENDA_PINNED_NOTE_TABLE WHERE spaceId = :spaceId AND noteUuid = :noteUuid AND dateIso IS NULL AND deletedAt IS NULL")
     suspend fun activePinnedNote(spaceId: Long, noteUuid: String): AgendaPinnedNoteEntity?
+
+    @Query("SELECT * FROM $AGENDA_PINNED_NOTE_TABLE WHERE spaceId = :spaceId AND dateIso = :dateIso AND noteUuid = :noteUuid AND deletedAt IS NULL")
+    suspend fun activeDayNote(spaceId: Long, dateIso: String, noteUuid: String): AgendaPinnedNoteEntity?
+
+    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM $AGENDA_PINNED_NOTE_TABLE WHERE spaceId = :spaceId AND dateIso = :dateIso")
+    suspend fun nextDayNotePosition(spaceId: Long, dateIso: String): Int
 
     @Query("SELECT * FROM $AGENDA_PINNED_NOTE_TABLE WHERE uuid = :uuid")
     suspend fun pinnedNoteByUuid(uuid: String): AgendaPinnedNoteEntity?

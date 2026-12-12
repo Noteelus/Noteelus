@@ -50,6 +50,7 @@ data class AgendaPinnedNoteView(
     val noteId: Long?,
     val title: String,
     val isLockedOrMissing: Boolean,
+    val noteIcon: String? = null,
 )
 
 data class AgendaCalendarEventView(
@@ -76,6 +77,7 @@ data class AgendaWeekSnapshot(
     val rolloverDismissed: Boolean,
     val weeklyGoal: String,
     val pinnedNotes: List<AgendaPinnedNoteView>,
+    val dayNotesByDay: Map<String, List<AgendaPinnedNoteView>> = emptyMap(),
     val eventsByDay: Map<String, List<AgendaCalendarEventView>>,
 )
 
@@ -194,6 +196,7 @@ class AgendaRepository(
             agendaDao.observeOpenTasksInWeek(safeIds, prevStart.toIso(), prevEnd.toIso(), prevWeekIso),
             agendaDao.observeWeekMeta(safeIds, weekIso),
             agendaDao.observePinnedNotes(safeIds),
+            agendaDao.observeDayNotesInRange(safeIds, startIso, endIso),
             agendaDao.observeCalendarEventsInRange(safeIds, startMs, endMs),
             agendaDao.observeEventNoteLinks(safeIds),
         ) { values ->
@@ -205,8 +208,9 @@ class AgendaRepository(
                 rolloverOpenTasks = values[4] as List<AgendaTaskEntity>,
                 weekMetas = values[5] as List<AgendaWeekMetaEntity>,
                 pinnedNotes = values[6] as List<AgendaPinnedNoteEntity>,
-                calendarEvents = values[7] as List<AgendaCalendarEventCacheEntity>,
-                eventNoteLinks = values[8] as List<AgendaEventNoteLinkEntity>,
+                dayNotes = values[7] as List<AgendaPinnedNoteEntity>,
+                calendarEvents = values[8] as List<AgendaCalendarEventCacheEntity>,
+                eventNoteLinks = values[9] as List<AgendaEventNoteLinkEntity>,
             )
         }
 
@@ -239,6 +243,9 @@ class AgendaRepository(
             val allDismissed = raw.weekMetas.isNotEmpty() && raw.weekMetas.all { it.rolloverDismissed }
 
             val pinnedViews = raw.pinnedNotes.map { toPinnedView(it, notesLookup) }
+            val dayNotesByDay = raw.dayNotes
+                .map { toPinnedView(it, notesLookup) }
+                .groupBy { it.pinned.dateIso.orEmpty() }
 
             val linksByEventKey = raw.eventNoteLinks.associateBy { "${it.spaceId}|${it.calendarId}|${it.eventId}" }
             val eventsByDay = linkedMapOf<String, MutableList<AgendaCalendarEventView>>()
@@ -268,6 +275,7 @@ class AgendaRepository(
                 rolloverDismissed = allDismissed,
                 weeklyGoal = primaryMeta?.goalText.orEmpty(),
                 pinnedNotes = pinnedViews,
+                dayNotesByDay = dayNotesByDay,
                 eventsByDay = eventsByDay,
             )
         }
@@ -691,22 +699,42 @@ class AgendaRepository(
         onMutated()
     }
 
-    // ---- Pinned Notes ----
+    // ---- Pinned Notes & Standalone Day Notes ----
     suspend fun pinNote(spaceId: Long, noteUuid: String) {
         val existing = agendaDao.activePinnedNote(spaceId, noteUuid)
         if (existing != null) return
-        val all = agendaDao.allPinnedNotesForSpace(spaceId).filter { it.deletedAt == null }
+        val all = agendaDao.allPinnedNotesForSpace(spaceId).filter { it.deletedAt == null && it.dateIso == null }
         val nextPos = (all.maxOfOrNull { it.position } ?: -1) + 1
         agendaDao.upsertPinnedNote(
             AgendaPinnedNoteEntity(
                 uuid = Uuid.random().toString(),
                 spaceId = spaceId,
                 noteUuid = noteUuid,
+                dateIso = null,
                 position = nextPos,
                 updatedAt = nowMs(),
             )
         )
         onMutated()
+    }
+
+    suspend fun attachNoteToDay(spaceId: Long, dateIso: String, noteUuid: String): String {
+        val existing = agendaDao.activeDayNote(spaceId, dateIso, noteUuid)
+        if (existing != null) return existing.uuid
+        val uuid = Uuid.random().toString()
+        val nextPos = agendaDao.nextDayNotePosition(spaceId, dateIso)
+        agendaDao.upsertPinnedNote(
+            AgendaPinnedNoteEntity(
+                uuid = uuid,
+                spaceId = spaceId,
+                noteUuid = noteUuid,
+                dateIso = dateIso,
+                position = nextPos,
+                updatedAt = nowMs(),
+            )
+        )
+        onMutated()
+        return uuid
     }
 
     suspend fun unpinNote(pinnedUuid: String) {
@@ -766,6 +794,7 @@ class AgendaRepository(
                 noteId = null,
                 title = lookup.encryptedPlaceholder,
                 isLockedOrMissing = true,
+                noteIcon = null,
             )
         } else {
             AgendaPinnedNoteView(
@@ -773,6 +802,7 @@ class AgendaRepository(
                 noteId = resolved.noteId,
                 title = resolved.title,
                 isLockedOrMissing = resolved.isLocked,
+                noteIcon = resolved.icon,
             )
         }
     }
@@ -797,6 +827,7 @@ class AgendaRepository(
         val rolloverOpenTasks: List<AgendaTaskEntity>,
         val weekMetas: List<AgendaWeekMetaEntity>,
         val pinnedNotes: List<AgendaPinnedNoteEntity>,
+        val dayNotes: List<AgendaPinnedNoteEntity>,
         val calendarEvents: List<AgendaCalendarEventCacheEntity>,
         val eventNoteLinks: List<AgendaEventNoteLinkEntity>,
     )
@@ -805,6 +836,7 @@ class AgendaRepository(
         val noteId: Long?,
         val title: String,
         val isLocked: Boolean,
+        val icon: String? = null,
     )
 
     private class NotesLookup(
@@ -827,12 +859,12 @@ class AgendaRepository(
             val isSealed = note.sealedHead != null || container?.isEncrypted == true
             val isLocked = isSealed && container?.uuid !in openContainerUuids
             if (isLocked) {
-                return ResolvedNote(noteId = null, title = encryptedPlaceholder, isLocked = true)
+                return ResolvedNote(noteId = null, title = encryptedPlaceholder, isLocked = true, icon = null)
             }
             val title = note.title.ifBlank {
                 note.content.lineSequence().firstOrNull()?.trim().orEmpty().ifBlank { "Note" }
             }
-            return ResolvedNote(noteId = note.id, title = title, isLocked = false)
+            return ResolvedNote(noteId = note.id, title = title, isLocked = false, icon = note.icon)
         }
     }
 }

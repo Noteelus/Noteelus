@@ -26,9 +26,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
@@ -48,7 +50,9 @@ import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.agenda_all_day
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.time.Clock
@@ -74,11 +78,29 @@ private data class ClampedDayEvent(
     val endMin: Int,
 )
 
+fun formatClockTime(hour: Int, minute: Int): String =
+    "${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"
+
+@Composable
+fun rememberAgendaNowMillis(overrideNowMillis: Long? = null): Long {
+    if (overrideNowMillis != null) return overrideNowMillis
+    val state = produceState(initialValue = Clock.System.now().toEpochMilliseconds()) {
+        while (true) {
+            val now = Clock.System.now().toEpochMilliseconds()
+            value = now
+            val remainingMs = (60_000L - (now % 60_000L)).coerceAtLeast(1_000L) + 150L
+            delay(remainingMs)
+        }
+    }
+    return state.value
+}
+
 fun layoutDayTimelineEvents(
     date: AgendaDate,
     events: List<AgendaCalendarEventView>,
     defaultStartHour: Int = 8,
     defaultEndHour: Int = 21,
+    includeHour: Int? = null,
 ): DayTimelineLayout {
     val allDay = events.filter { it.event.allDay }
     val dayStartMs = date.toLocalEpochMillis(0, 0)
@@ -97,8 +119,13 @@ fun layoutDayTimelineEvents(
 
     val earliestMin = timed.minOfOrNull { it.startMin }
     val latestMin = timed.maxOfOrNull { it.endMin }
-    val startHour = if (earliestMin != null) min(defaultStartHour, earliestMin / 60).coerceIn(0, 23) else defaultStartHour
-    val endHour = if (latestMin != null) max(defaultEndHour, (latestMin + 59) / 60).coerceIn(startHour + 1, 24) else defaultEndHour
+    var startHour = if (earliestMin != null) min(defaultStartHour, earliestMin / 60).coerceIn(0, 23) else defaultStartHour
+    var endHour = if (latestMin != null) max(defaultEndHour, (latestMin + 59) / 60).coerceIn(startHour + 1, 24) else defaultEndHour
+    if (includeHour != null) {
+        val clampedHour = includeHour.coerceIn(0, 23)
+        startHour = min(startHour, clampedHour)
+        endHour = max(endHour, (clampedHour + 1).coerceIn(startHour + 1, 24))
+    }
 
     if (timed.isEmpty()) {
         return DayTimelineLayout(allDay, emptyList(), startHour, endHour)
@@ -169,19 +196,22 @@ fun AgendaDayHourlyTimeline(
     onEditEvent: (AgendaCalendarEventView) -> Unit,
     onOpenNote: (Long) -> Unit,
     onHourClick: ((Int) -> Unit)? = null,
-    nowMillis: Long = remember { Clock.System.now().toEpochMilliseconds() },
+    nowMillis: Long? = null,
     modifier: Modifier = Modifier,
 ) {
-    val layout = remember(date, events) { layoutDayTimelineEvents(date, events) }
+    val effectiveNowMillis = rememberAgendaNowMillis(nowMillis)
+    val currentNowParts = remember(effectiveNowMillis) { AgendaDate.fromEpochMillisToLocalDateTime(effectiveNowMillis) }
+    val nowMin = currentNowParts.hour * 60 + currentNowParts.minute
+    val nowHourForLayout = if (isToday && currentNowParts.date == date) currentNowParts.hour else null
+    val layout = remember(date, events, nowHourForLayout) {
+        layoutDayTimelineEvents(date, events, includeHour = nowHourForLayout)
+    }
     val totalHours = layout.endHour - layout.startHour
     val totalHeight = hourHeight * totalHours
     val gutterWidth = if (compact) 26.dp else 40.dp
     val gutterGap = if (compact) 6.dp else 8.dp
     val startBaseMin = layout.startHour * 60
     val endBaseMin = layout.endHour * 60
-
-    val currentNowParts = remember(nowMillis) { AgendaDate.fromEpochMillisToLocalDateTime(nowMillis) }
-    val nowMin = currentNowParts.hour * 60 + currentNowParts.minute
     val showNowLine = isToday && currentNowParts.date == date && nowMin in startBaseMin..endBaseMin
 
     Column(
@@ -245,6 +275,7 @@ fun AgendaDayHourlyTimeline(
                         } else {
                             "${hour.toString().padStart(2, '0')}:00"
                         }
+                        val hideHourForNowLabel = showNowLine && !isSlotHovered && abs(hour * 60 - nowMin) <= 14
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -258,11 +289,12 @@ fun AgendaDayHourlyTimeline(
                                 style = NoteeStyle().copy(
                                     fontSize = if (compact) 9.5.sp else 10.5.sp,
                                     fontWeight = if (isSlotHovered) FontWeight.Medium else FontWeight.Normal,
-                                    color = if (isSlotHovered) Notee.colors.text else Notee.colors.textHint,
+                                    color = if (isSlotHovered) Notee.colors.text else Notee.colors.textHint.copy(alpha = 0.78f),
                                 ),
                                 modifier = Modifier
                                     .width(gutterWidth)
-                                    .offset(y = (-5).dp),
+                                    .offset(y = (-5).dp)
+                                    .alpha(if (hideHourForNowLabel) 0f else 1f),
                             )
                             HorizontalDivider(
                                 color = Notee.colors.divider.copy(alpha = 0.55f),
@@ -460,17 +492,33 @@ fun AgendaDayHourlyTimeline(
                 }
             }
 
-            // Live current-time line on Today
+            // Live subtle current-time indicator on Today
             if (showNowLine) {
                 val nowY = ((nowMin - startBaseMin) / 60f) * hourHeight
+                val nowTextY = (nowY - 6.dp).coerceIn(0.dp, (totalHeight - 12.dp).coerceAtLeast(0.dp))
+                val nowLineY = (nowY - 2.dp).coerceIn(0.dp, (totalHeight - 4.dp).coerceAtLeast(0.dp))
+                Text(
+                    text = formatClockTime(currentNowParts.hour, currentNowParts.minute),
+                    maxLines = 1,
+                    softWrap = false,
+                    textAlign = TextAlign.End,
+                    style = NoteeStyle().copy(
+                        fontSize = if (compact) 8.5.sp else 9.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Notee.colors.accent.copy(alpha = 0.88f),
+                    ),
+                    modifier = Modifier
+                        .width(gutterWidth)
+                        .offset(y = nowTextY),
+                )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .offset(x = (contentStartX - 3.dp).coerceAtLeast(0.dp), y = (nowY - 3.dp).coerceAtLeast(0.dp))
-                        .fillMaxWidth(),
+                        .offset(x = (contentStartX - 2.dp).coerceAtLeast(0.dp), y = nowLineY)
+                        .width(contentWidth + 2.dp),
                 ) {
-                    Box(Modifier.size(6.dp).clip(CircleShape).background(Notee.colors.accent))
-                    Box(Modifier.weight(1f).height(1.5.dp).background(Notee.colors.accent))
+                    Box(Modifier.size(4.dp).clip(CircleShape).background(Notee.colors.accent.copy(alpha = 0.85f)))
+                    Box(Modifier.weight(1f).height(1.dp).background(Notee.colors.accent.copy(alpha = 0.55f)))
                 }
             }
             }

@@ -1846,8 +1846,7 @@
     <string name="agenda_week_short">Haf. %1$d</string>
     <string name="agenda_today_pill">Bugün</string>
     <string name="agenda_this_week_button">Bu hafta</string>
-    <string name="agenda_view_5_2">5+2</string>
-    <string name="agenda_view_7d">7g</string>
+    <string name="agenda_view_columns">Sütunlar</string>
     <string name="agenda_view_list">Liste</string>
     <string name="agenda_mobile_day">Gün</string>
     <string name="agenda_mobile_week">Hafta</string>
@@ -1971,6 +1970,14 @@
     <string name="agenda_a11y_next_week">Sonraki hafta</string>
     <string name="agenda_a11y_close">Ajandayı kapat</string>
     <string name="agenda_a11y_add_task">Görev ekle</string>
+    <string name="agenda_day_notes_title">Günün notları</string>
+    <string name="agenda_day_notes_empty">Bu güne eklenmiş not yok</string>
+    <string name="agenda_add_note_short">+ Not</string>
+    <string name="agenda_a11y_attach_day_note">Bu güne not ekle</string>
+    <string name="agenda_note_picker_search_hint">Notları filtrele veya yeni not başlığı gir…</string>
+    <string name="agenda_note_picker_create_new">+ Yeni bağımsız not oluştur</string>
+    <string name="agenda_note_picker_create_named">+ "%1$s" notunu oluştur</string>
+    <string name="agenda_menu_detach_day_note">Günden kaldır</string>
     <string name="agenda_a11y_magnet_options">Mıknatıs seçenekleri</string>
     <string name="agenda_a11y_task_options">Görev seçenekleri</string>
     <string name="agenda_a11y_delete_magnet_template">Mıknatıs şablonunu sil</string>

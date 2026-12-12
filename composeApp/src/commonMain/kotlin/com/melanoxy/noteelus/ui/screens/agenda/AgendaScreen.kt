@@ -28,6 +28,7 @@ import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.compose.currentKoinScope
 
@@ -126,6 +127,7 @@ fun AgendaScreen(
     var showWeeklyGoalDialog by remember { mutableStateOf(false) }
     var showMagnetManager by remember { mutableStateOf(false) }
     var showPinNotePicker by remember { mutableStateOf(false) }
+    var attachingNoteForDateIso by remember { mutableStateOf<String?>(null) }
     var linkingTaskUuid by remember { mutableStateOf<String?>(null) }
 
     val callbacks = remember(
@@ -208,6 +210,8 @@ fun AgendaScreen(
             },
             onOpenPinNotePicker = { showPinNotePicker = true },
             onUnpinNote = { uuid -> scope.launch { repository.unpinNote(uuid) } },
+            onOpenAttachDayNote = { dateIso -> attachingNoteForDateIso = dateIso },
+            onDetachDayNote = { uuid -> scope.launch { repository.unpinNote(uuid) } },
             onOpenNote = onOpenNote,
         )
     }
@@ -371,6 +375,51 @@ fun AgendaScreen(
             onPick = { note ->
                 showPinNotePicker = false
                 scope.launch { repository.pinNote(note.spaceId, note.noteUuid) }
+            },
+            onCreateNewNote = { initialTitle ->
+                showPinNotePicker = false
+                if (primarySpaceId > 0L) {
+                    scope.launch {
+                        val place = noteRepository.defaultNotePlaceInSpace(primarySpaceId, createFolderIfEmpty = true) ?: return@launch
+                        val noteId = noteRepository.createNewNote(place)
+                        if (noteId > 0L) {
+                            if (initialTitle.isNotBlank()) noteRepository.renameNote(noteId, initialTitle)
+                            val createdUuid = noteRepository.getNoteById(noteId).first()?.uuid
+                            if (createdUuid != null) {
+                                repository.pinNote(primarySpaceId, createdUuid)
+                            }
+                            onOpenNote(noteId)
+                        }
+                    }
+                }
+            },
+        )
+    }
+
+    attachingNoteForDateIso?.let { targetDateIso ->
+        AgendaNotePickerDialog(
+            notes = linkableNotes,
+            onDismiss = { attachingNoteForDateIso = null },
+            onPick = { note ->
+                attachingNoteForDateIso = null
+                scope.launch { repository.attachNoteToDay(note.spaceId, targetDateIso, note.noteUuid) }
+            },
+            onCreateNewNote = { initialTitle ->
+                attachingNoteForDateIso = null
+                if (primarySpaceId > 0L) {
+                    scope.launch {
+                        val place = noteRepository.defaultNotePlaceInSpace(primarySpaceId, createFolderIfEmpty = true) ?: return@launch
+                        val noteId = noteRepository.createNewNote(place)
+                        if (noteId > 0L) {
+                            if (initialTitle.isNotBlank()) noteRepository.renameNote(noteId, initialTitle)
+                            val createdUuid = noteRepository.getNoteById(noteId).first()?.uuid
+                            if (createdUuid != null) {
+                                repository.attachNoteToDay(primarySpaceId, targetDateIso, createdUuid)
+                            }
+                            onOpenNote(noteId)
+                        }
+                    }
+                }
             },
         )
     }

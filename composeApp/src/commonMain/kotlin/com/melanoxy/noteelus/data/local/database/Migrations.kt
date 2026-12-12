@@ -342,3 +342,10 @@ val MIGRATION_18_19 = object : Migration(18, 19) {
         connection.execSQL("CREATE INDEX IF NOT EXISTS `index_agenda_event_note_link_spaceId` ON `agenda_event_note_link` (`spaceId`)")
     }
 }
+
+val MIGRATION_19_20 = object : Migration(19, 20) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `agenda_pinned_note` ADD COLUMN `dateIso` TEXT")
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_agenda_pinned_note_spaceId_dateIso` ON `agenda_pinned_note` (`spaceId`, `dateIso`)")
+    }
+}

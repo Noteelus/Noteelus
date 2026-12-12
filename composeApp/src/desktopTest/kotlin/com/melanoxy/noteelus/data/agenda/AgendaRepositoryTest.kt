@@ -180,4 +180,72 @@ class AgendaRepositoryTest {
         assertEquals(rePlacedUuid, repo.observeWeekSnapshot(listOf(spaceId), spaceId, week1).first().magnetInstancesByDay["2026-12-07"]!!.single().instance.uuid)
         assertEquals(1, repo.observeWeekSnapshot(listOf(spaceId), spaceId, week2).first().magnetInstancesByDay["2026-12-14"].orEmpty().size)
     }
+
+    @Test
+    fun attachesAndDetachesStandaloneDayNotesIndependentlyOfWeeklyPinnedNotes() = runTest {
+        val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        val normalContainerId = db.containerDao().insertLast(
+            ContainerEntity(name = "Box", color = ContainerColor.Coral, spaceId = spaceId)
+        )
+        val normalFolderId = db.folderDao().insertLast(
+            FolderEntity(name = "Inbox", containerId = normalContainerId)
+        )
+        val dayNoteUuid = "note-day-1"
+        val weekNoteUuid = "note-week-1"
+        val dayNoteId = db.noteDao().insertLast(
+            NoteEntity(folderId = normalFolderId, title = "Compte-rendu", content = "body", uuid = dayNoteUuid)
+        )
+        db.noteDao().insertLast(
+            NoteEntity(folderId = normalFolderId, title = "Courses semaine", content = "milk", uuid = weekNoteUuid)
+        )
+
+        val keychainContainerId = db.containerDao().insertLast(
+            ContainerEntity(
+                name = "Trousseau",
+                color = ContainerColor.Blue,
+                isEncrypted = true,
+                isKeychain = true,
+                spaceId = spaceId,
+            )
+        )
+        val keychainFolderId = db.folderDao().insertLast(
+            FolderEntity(name = "Logins", containerId = keychainContainerId)
+        )
+        db.noteDao().insertLast(
+            NoteEntity(folderId = keychainFolderId, title = "Secret", content = "pw", uuid = "note-keychain")
+        )
+
+        val weekStart = AgendaDate(2026, 12, 7)
+        val dayAttachmentUuid = repo.attachNoteToDay(spaceId, "2026-12-10", dayNoteUuid)
+        repo.pinNote(spaceId, weekNoteUuid)
+
+        // Idempotent attach on same day returns existing row UUID without creating a duplicate
+        assertEquals(dayAttachmentUuid, repo.attachNoteToDay(spaceId, "2026-12-10", dayNoteUuid))
+
+        // Same standalone note can also be attached to another day independently
+        val secondDayAttachmentUuid = repo.attachNoteToDay(spaceId, "2026-12-11", dayNoteUuid)
+        assertTrue(secondDayAttachmentUuid != dayAttachmentUuid)
+
+        val snap = repo.observeWeekSnapshot(listOf(spaceId), spaceId, weekStart).first()
+        val dec10Notes = snap.dayNotesByDay["2026-12-10"].orEmpty()
+        assertEquals(1, dec10Notes.size)
+        assertEquals(dayNoteId, dec10Notes.single().noteId)
+        assertEquals("Compte-rendu", dec10Notes.single().title)
+        assertEquals("2026-12-10", dec10Notes.single().pinned.dateIso)
+        assertEquals(1, snap.dayNotesByDay["2026-12-11"].orEmpty().size)
+        assertEquals(listOf("Courses semaine"), snap.pinnedNotes.map { it.title })
+
+        // Detaching from Dec 10 clears that day while keeping Dec 11 and the underlying standalone NoteEntity
+        repo.unpinNote(dayAttachmentUuid)
+        val afterDetach = repo.observeWeekSnapshot(listOf(spaceId), spaceId, weekStart).first()
+        assertEquals(0, afterDetach.dayNotesByDay["2026-12-10"].orEmpty().size)
+        assertEquals(1, afterDetach.dayNotesByDay["2026-12-11"].orEmpty().size)
+        assertEquals("Compte-rendu", db.noteDao().getNoteById(dayNoteId).first()?.title)
+
+        // Linkable notes list includes normal notes and excludes Keychain entries
+        val linkableUuids = repo.observeLinkableNotes(listOf(spaceId)).first().map { it.noteUuid }
+        assertTrue(dayNoteUuid in linkableUuids)
+        assertTrue(weekNoteUuid in linkableUuids)
+        assertFalse("note-keychain" in linkableUuids)
+    }
 }

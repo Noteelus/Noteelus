@@ -52,6 +52,7 @@ import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
 import java.awt.event.WindowEvent
 import java.awt.event.WindowFocusListener
+import kotlin.math.roundToInt
 
 @Composable
 internal fun DesktopClipboardPaletteWindow(
@@ -91,6 +92,7 @@ internal fun DesktopClipboardPaletteWindow(
     var query by remember(visible) { mutableStateOf("") }
     var selectedIndex by remember(visible) { mutableIntStateOf(0) }
     var hoveredClipEntry by remember(visible) { mutableStateOf<ClipboardEntry?>(null) }
+    var hoveredRowCenterY by remember(visible) { mutableStateOf<Int?>(null) }
     var paletteBounds by remember(visible) { mutableStateOf<Rectangle?>(null) }
     val allEntries by store.entriesFlow.collectAsState()
     val filtered = remember(allEntries, query) { store.search(query, allEntries) }
@@ -241,6 +243,9 @@ internal fun DesktopClipboardPaletteWindow(
                             autoFocusSearch = true,
                             onHoverEnter = { hoveredClipEntry = it },
                             onHoverExit = { id -> if (hoveredClipEntry?.id == id) hoveredClipEntry = null },
+                            onHoverRowCenterY = { rowYDp ->
+                                hoveredRowCenterY = (paletteBounds?.y?.minus(10) ?: windowState.position.y.value.roundToInt()) + rowYDp
+                            },
                             modifier = Modifier.weight(1f),
                         )
 
@@ -266,6 +271,7 @@ internal fun DesktopClipboardPaletteWindow(
     DesktopClipboardHoverPreviewWindow(
         entry = if (isLockedHidden) null else hoveredClipEntry,
         hostCardBounds = paletteBounds,
+        anchorCenterY = if (isLockedHidden) null else hoveredRowCenterY,
         imageFileOf = store::imageFileOf,
         appearance = appearance,
         onOpenUrl = onOpenClipboardUrl,

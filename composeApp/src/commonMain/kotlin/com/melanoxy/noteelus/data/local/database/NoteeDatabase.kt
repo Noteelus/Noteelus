@@ -84,7 +84,8 @@ import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPref
     // 17: Per-note custom icon & tint (note.icon, note.iconColor, noteSync.icon, noteSync.iconColor), migrated via MIGRATION_16_17.
     // 18: Space.remoteUuid for multi-account DEFAULT_SPACE_UUID disambiguation & folder.spaceId invariant cleanup, migrated via MIGRATION_17_18.
     // 19: Weekly Agenda tables (magnets, tasks, week meta, pinned notes, calendar cache & links), migrated via MIGRATION_18_19.
-    version = 19,
+    // 20: Standalone day-attached notes (`agenda_pinned_note.dateIso`), migrated via MIGRATION_19_20.
+    version = 20,
 )
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class NoteeDatabase : RoomDatabase() {
