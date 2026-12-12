@@ -83,16 +83,32 @@
 
     <h2>Optional Google Drive sync</h2>
     <p>
-      If the user chooses to connect their Google account (or multiple Google accounts across Spaces), the app uses Google sign-in (OAuth) with the scope <code>https://www.googleapis.com/auth/drive.file</code> only.
+      If the user chooses to connect their Google account (or multiple Google accounts across Spaces), the initial sign-in uses Google OAuth with the scope <code>https://www.googleapis.com/auth/drive.file</code> only.
       That scope lets the app see and change only the files and folders it created or opened itself, never the rest of the user's Google Drive.
     </p>
     <p>
-      The app creates a "Noteelus" folder in the user's own Google Drive and keeps the notes there as files.
+      The app creates a "Noteelus" folder in the user's own Google Drive and stores the user's notes, attachments, and Agenda metadata (<code>agenda.json</code>) there.
       Data travels directly between the user's device and Google; it never goes through a server of the developer. Sign-in tokens stay locally on the device.
     </p>
+
+    <h2>Optional Google Calendar sync</h2>
+    <p>
+      If the user also chooses to connect Google Calendar from <strong>Settings → Agenda &amp; Google Calendar</strong>, Noteelus requests incremental OAuth permission for two additional scopes:
+    </p>
+    <ul>
+      <li><code>https://www.googleapis.com/auth/calendar.calendarlist.readonly</code> — to list the user's calendars so they can select which calendars appear in the Weekly Agenda.</li>
+      <li><code>https://www.googleapis.com/auth/calendar.events</code> — to display, create, update, and delete calendar events directly from Noteelus's Weekly Agenda.</li>
+    </ul>
+    <p>
+      Calendar synchronization is strictly optional: initial Drive sign-in never requests Calendar scopes, and local Agenda magnets, tasks, and pinned notes work without connecting Google Calendar.
+      Calendar data and credentials travel directly between the user's device and Google's APIs, are cached locally on the device for offline access, and are never sent to the developer, shared with third parties, sold, used for advertising, or used to train AI/ML models.
+      Disconnecting Google Calendar in Settings immediately removes the Calendar OAuth token and clears cached calendar events on that device.
+    </p>
+
+    <h2>Revoking access and Google API Limited Use</h2>
     <p>
       The user can disconnect in the app at any time and can also revoke access at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.
-      Deleting the app deletes its local data; files already in the user's Drive stay there until the user deletes them.
+      Deleting the app deletes its local data; files and events already in the user's Google Drive or Google Calendar stay there until the user deletes them.
     </p>
     <p>
       Noteelus's use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.
