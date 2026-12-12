@@ -1,0 +1,214 @@
+package com.melanoxy.noteelus.ui.agenda
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.data.agenda.AgendaCalendarSyncStatus
+import com.melanoxy.noteelus.data.agenda.AgendaDate
+import com.melanoxy.noteelus.data.agenda.AgendaDesktopViewMode
+import com.melanoxy.noteelus.data.agenda.AgendaWeekSnapshot
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetTemplateEntity
+import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
+import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.ui.screens.agenda.AgendaDesktopContent
+import com.melanoxy.noteelus.ui.screens.agenda.AgendaUiCallbacks
+import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import java.util.Locale
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+
+class AgendaDragDropTest {
+
+    private fun textEquals(expected: String): (SemanticsNode) -> Boolean = { node ->
+        node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == expected } == true
+    }
+
+    private fun sampleSpaces() = listOf(
+        SpaceEntity(id = 1L, name = "Personnel", accentColor = AccentColor.Coral),
+    )
+
+    private fun sampleSnapshot(): Pair<AgendaDate, AgendaWeekSnapshot> {
+        val weekStart = AgendaDate(2026, 12, 7)
+        val today = AgendaDate(2026, 12, 10)
+        val templates = listOf(
+            AgendaMagnetTemplateEntity("t-sport", 1L, "Sport", "run", "Green", 0),
+            AgendaMagnetTemplateEntity("t-cart", 1L, "Courses", "cart", "Gold", 1),
+        )
+        return today to AgendaWeekSnapshot(
+            weekStart = weekStart,
+            weekIso = weekStart.isoWeekKey(),
+            templates = templates,
+            magnetInstancesByDay = emptyMap(),
+            dayTasksByDay = emptyMap(),
+            weeklyTasks = emptyList(),
+            rolloverOpenTasks = emptyList(),
+            rolloverDismissed = false,
+            weeklyGoal = "",
+            pinnedNotes = emptyList(),
+            eventsByDay = emptyMap(),
+        )
+    }
+
+    private fun callbacks(onPlace: (String, String) -> Unit) = AgendaUiCallbacks(
+        onClose = {}, onShiftWeek = {}, onResetToday = {}, onSelectDay = {},
+        onSetDesktopViewMode = {}, onToggleStripOpen = {}, onSetScopeAllSpaces = {},
+        onSyncCalendar = {}, onOpenCalendarSettings = {}, onOpenNewEvent = {},
+        onEditEvent = {}, onOpenAddDayTask = {}, onOpenAddWeeklyTask = {},
+        onToggleTaskDone = {}, onToggleTaskPriority = {}, onLinkNoteToTask = {},
+        onUnlinkNoteFromTask = {}, onDeleteTask = {}, onPlaceMagnet = onPlace,
+        onToggleMagnetDone = {}, onEditMagnetDetail = {}, onToggleMagnetRepeat = {},
+        onPromoteMagnetToEvent = {}, onDeleteMagnetInstance = {}, onOpenMagnetManager = {},
+        onEditWeeklyGoal = {}, onRolloverPreviousWeek = {}, onDismissRollover = {},
+        onOpenPinNotePicker = {}, onUnpinNote = {}, onOpenNote = {},
+    )
+
+    @Test
+    fun dragMagnetFromDockToDayCardPlacesMagnetInFivePlusTwo() {
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.ENGLISH)
+        try {
+            val placed = mutableListOf<Pair<String, String>>()
+            val spaces = sampleSpaces()
+            val (today, snapshot) = sampleSnapshot()
+
+            TestScene(width = 1600, height = 900, density = 1f) {
+                NoteeTheme(themeMode = ThemeMode.Light) {
+                    // Simulate desktop sidebar (240dp) and top bar (48dp) offset in root coordinates.
+                    Box(Modifier.fillMaxSize().padding(start = 240.dp, top = 48.dp)) {
+                        AgendaDesktopContent(
+                            snapshot = snapshot,
+                            today = today,
+                            selectedDateIso = today.toIso(),
+                            viewMode = AgendaDesktopViewMode.FivePlusTwo,
+                            stripOpen = true,
+                            scopeAllSpaces = false,
+                            spaces = spaces,
+                            activeSpace = spaces.first(),
+                            defaultAccent = AccentColor.Coral,
+                            syncStatus = AgendaCalendarSyncStatus.Synced(0L),
+                            isCalendarConnected = false,
+                            callbacks = callbacks { tmplUuid, dateIso -> placed += tmplUuid to dateIso },
+                        )
+                    }
+                }
+            }.use { scene ->
+                scene.renderFrame()
+                val magnetBounds = assertNotNull(scene.boundsOf(textEquals("Sport")), "Sport magnet bounds")
+                val thuCardBounds = assertNotNull(scene.boundsOf(textEquals("10")), "Thursday 10 card bounds")
+                val dropTarget = thuCardBounds.center
+                scene.drag(magnetBounds.center, dropTarget, steps = 16)
+                scene.renderFrame()
+                assertEquals(
+                    listOf("t-sport" to "2026-12-10"),
+                    placed,
+                    "magnetBounds=$magnetBounds thuCardBounds=$thuCardBounds dropTarget=$dropTarget",
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun dragMagnetFromDockToDayRowPlacesMagnetInListView() {
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.ENGLISH)
+        try {
+            val placed = mutableListOf<Pair<String, String>>()
+            val spaces = sampleSpaces()
+            val (today, snapshot) = sampleSnapshot()
+
+            TestScene(width = 1600, height = 900, density = 1f) {
+                NoteeTheme(themeMode = ThemeMode.Light) {
+                    Box(Modifier.fillMaxSize().padding(start = 240.dp, top = 48.dp)) {
+                        AgendaDesktopContent(
+                            snapshot = snapshot,
+                            today = today,
+                            selectedDateIso = today.toIso(),
+                            viewMode = AgendaDesktopViewMode.List,
+                            stripOpen = false,
+                            scopeAllSpaces = false,
+                            spaces = spaces,
+                            activeSpace = spaces.first(),
+                            defaultAccent = AccentColor.Coral,
+                            syncStatus = AgendaCalendarSyncStatus.Synced(0L),
+                            isCalendarConnected = false,
+                            callbacks = callbacks { tmplUuid, dateIso -> placed += tmplUuid to dateIso },
+                        )
+                    }
+                }
+            }.use { scene ->
+                scene.renderFrame()
+                val magnetBounds = assertNotNull(scene.boundsOf(textEquals("Courses")), "Courses magnet bounds")
+                val friRowBounds = assertNotNull(scene.boundsOf(textEquals("11")), "Friday 11 row bounds")
+                val dropTarget = friRowBounds.center
+                scene.drag(magnetBounds.center, dropTarget, steps = 16)
+                scene.renderFrame()
+                assertEquals(
+                    listOf("t-cart" to "2026-12-11"),
+                    placed,
+                    "magnetBounds=$magnetBounds friRowBounds=$friRowBounds dropTarget=$dropTarget",
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun clickMagnetThenClickDayStillWorks() {
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.ENGLISH)
+        try {
+            val placed = mutableListOf<Pair<String, String>>()
+            val spaces = sampleSpaces()
+            val (today, snapshot) = sampleSnapshot()
+
+            TestScene(width = 1600, height = 900, density = 1f) {
+                NoteeTheme(themeMode = ThemeMode.Light) {
+                    Box(Modifier.fillMaxSize().padding(start = 240.dp, top = 48.dp)) {
+                        AgendaDesktopContent(
+                            snapshot = snapshot,
+                            today = today,
+                            selectedDateIso = today.toIso(),
+                            viewMode = AgendaDesktopViewMode.FivePlusTwo,
+                            stripOpen = true,
+                            scopeAllSpaces = false,
+                            spaces = spaces,
+                            activeSpace = spaces.first(),
+                            defaultAccent = AccentColor.Coral,
+                            syncStatus = AgendaCalendarSyncStatus.Synced(0L),
+                            isCalendarConnected = false,
+                            callbacks = callbacks { tmplUuid, dateIso -> placed += tmplUuid to dateIso },
+                        )
+                    }
+                }
+            }.use { scene ->
+                scene.renderFrame()
+                val sportBounds = assertNotNull(scene.boundsOf(textEquals("Sport")), "Sport bounds")
+                scene.clickAt(sportBounds.center.x, sportBounds.center.y)
+                scene.renderFrame()
+                val cancelBounds = scene.boundsOf(textEquals("Cancel"))
+                val wedCardBounds = assertNotNull(scene.boundsOf(textEquals("9")), "Wednesday 9 card bounds")
+                scene.clickAt(wedCardBounds.center.x, wedCardBounds.center.y)
+                scene.renderFrame()
+                assertEquals(
+                    listOf("t-sport" to "2026-12-09"),
+                    placed,
+                    "sportBounds=$sportBounds cancelBannerAfterClick=$cancelBounds wedCardBounds=$wedCardBounds",
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+}

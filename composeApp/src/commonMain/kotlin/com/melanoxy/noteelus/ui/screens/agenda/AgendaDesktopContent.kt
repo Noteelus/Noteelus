@@ -3,7 +3,8 @@ package com.melanoxy.noteelus.ui.screens.agenda
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -36,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,10 +46,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -202,31 +209,42 @@ fun AgendaDesktopContent(
     var armedTemplate by remember { mutableStateOf<AgendaMagnetTemplateEntity?>(null) }
     var listRightTabIsWeek by remember { mutableStateOf(false) }
 
-    // Pointer drag-and-drop state from Magnet Dock to any day card/row
-    var rootBounds by remember { mutableStateOf(Rect.Zero) }
-    val dayBoundsMap = remember { mutableStateMapOf<String, Rect>() }
+    // Pointer drag-and-drop state relative to the outer Agenda BoxWithConstraints coordinates
+    var rootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var draggingTemplate by remember { mutableStateOf<AgendaMagnetTemplateEntity?>(null) }
-    var dragPointerInRoot by remember { mutableStateOf(Offset.Zero) }
-    val hoveredDropDateIso = remember(draggingTemplate, dragPointerInRoot, dayBoundsMap.size) {
-        if (draggingTemplate == null) null
-        else dayBoundsMap.entries.firstOrNull { (_, rect) -> rect.contains(dragPointerInRoot) }?.key
-    }
+    var dragPointerLocal by remember { mutableStateOf(Offset.Zero) }
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(Notee.colors.windowBg)
-            .onGloballyPositioned { rootBounds = it.boundsInRoot() }
-            .padding(horizontal = 18.dp, vertical = 14.dp),
+            .onGloballyPositioned { rootCoords = it },
     ) {
         val effectiveViewMode = if (maxWidth < 840.dp && viewMode != AgendaDesktopViewMode.List) {
             AgendaDesktopViewMode.List
         } else {
             viewMode
         }
+        val weekDayIsos = remember(weekDays) { weekDays.map { it.toIso() }.toSet() }
+        val dayCoordsMap = remember(snapshot.weekIso, effectiveViewMode) { mutableStateMapOf<String, LayoutCoordinates>() }
+        fun toAgendaLocal(source: LayoutCoordinates, localOffset: Offset): Offset? {
+            val root = rootCoords?.takeIf { it.isAttached } ?: return null
+            if (!source.isAttached) return null
+            return root.localPositionOf(source, localOffset)
+        }
+        fun findDropTarget(posLocal: Offset): String? {
+            val root = rootCoords?.takeIf { it.isAttached } ?: return null
+            return dayCoordsMap.entries.firstOrNull { (iso, coords) ->
+                iso in weekDayIsos && coords.isAttached &&
+                    root.localBoundingBoxOf(coords, clipBounds = false).contains(posLocal)
+            }?.key
+        }
+        val hoveredDropDateIso = if (draggingTemplate == null) null else findDropTarget(dragPointerLocal)
 
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 18.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // Header
@@ -277,16 +295,17 @@ fun AgendaDesktopContent(
                 onToggleArm = { tmpl ->
                     armedTemplate = if (armedTemplate?.uuid == tmpl.uuid) null else tmpl
                 },
-                onDragStart = { tmpl, rootPos ->
+                onDragStart = { tmpl, source, localOffset ->
+                    armedTemplate = null
                     draggingTemplate = tmpl
-                    dragPointerInRoot = rootPos - rootBounds.topLeft
+                    toAgendaLocal(source, localOffset)?.let { dragPointerLocal = it }
                 },
-                onDragMove = { delta ->
-                    dragPointerInRoot += delta
+                onDragMove = { source, localOffset ->
+                    toAgendaLocal(source, localOffset)?.let { dragPointerLocal = it }
                 },
                 onDragEnd = {
                     val tmpl = draggingTemplate
-                    val target = hoveredDropDateIso
+                    val target = findDropTarget(dragPointerLocal)
                     if (tmpl != null && target != null) {
                         callbacks.onPlaceMagnet(tmpl.uuid, target)
                     }
@@ -313,7 +332,7 @@ fun AgendaDesktopContent(
                                 scopeAllSpaces = scopeAllSpaces,
                                 spaceById = spaceById,
                                 defaultAccent = defaultAccent,
-                                onBoundsKnown = { dayBoundsMap[day.toIso()] = it },
+                                onCoordinatesKnown = { dayCoordsMap[day.toIso()] = it },
                                 onDayClick = {
                                     val armed = armedTemplate
                                     if (armed != null) {
@@ -342,7 +361,7 @@ fun AgendaDesktopContent(
                                     scopeAllSpaces = scopeAllSpaces,
                                     spaceById = spaceById,
                                     defaultAccent = defaultAccent,
-                                    onBoundsKnown = { dayBoundsMap[day.toIso()] = it },
+                                    onCoordinatesKnown = { dayCoordsMap[day.toIso()] = it },
                                     onDayClick = {
                                         val armed = armedTemplate
                                         if (armed != null) {
@@ -384,7 +403,7 @@ fun AgendaDesktopContent(
                                 scopeAllSpaces = scopeAllSpaces,
                                 spaceById = spaceById,
                                 defaultAccent = defaultAccent,
-                                onBoundsKnown = { dayBoundsMap[day.toIso()] = it },
+                                onCoordinatesKnown = { dayCoordsMap[day.toIso()] = it },
                                 onDayClick = {
                                     val armed = armedTemplate
                                     if (armed != null) {
@@ -445,7 +464,7 @@ fun AgendaDesktopContent(
                                     scopeAllSpaces = scopeAllSpaces,
                                     spaceById = spaceById,
                                     defaultAccent = defaultAccent,
-                                    onBoundsKnown = { dayBoundsMap[iso] = it },
+                                    onCoordinatesKnown = { dayCoordsMap[iso] = it },
                                     onRowClick = {
                                         val armed = armedTemplate
                                         if (armed != null) {
@@ -538,8 +557,8 @@ fun AgendaDesktopContent(
                     .zIndex(50f)
                     .offset {
                         IntOffset(
-                            (dragPointerInRoot.x - 40f).roundToInt(),
-                            (dragPointerInRoot.y - 16f).roundToInt(),
+                            (dragPointerLocal.x - 40f).roundToInt(),
+                            (dragPointerLocal.y - 16f).roundToInt(),
                         )
                     }
                     .clip(RoundedCornerShape(999.dp))
@@ -782,8 +801,8 @@ private fun AgendaDesktopMagnetDock(
     templates: List<AgendaMagnetTemplateEntity>,
     armedTemplateUuid: String?,
     onToggleArm: (AgendaMagnetTemplateEntity) -> Unit,
-    onDragStart: (AgendaMagnetTemplateEntity, Offset) -> Unit,
-    onDragMove: (Offset) -> Unit,
+    onDragStart: (AgendaMagnetTemplateEntity, LayoutCoordinates, Offset) -> Unit,
+    onDragMove: (LayoutCoordinates, Offset) -> Unit,
     onDragEnd: () -> Unit,
     onDragCancel: () -> Unit,
     onManageMagnets: () -> Unit,
@@ -808,15 +827,20 @@ private fun AgendaDesktopMagnetDock(
                 style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
                 modifier = Modifier.align(Alignment.CenterVertically).padding(end = 4.dp),
             )
+            val currentOnToggleArm by rememberUpdatedState(onToggleArm)
+            val currentOnDragStart by rememberUpdatedState(onDragStart)
+            val currentOnDragMove by rememberUpdatedState(onDragMove)
+            val currentOnDragEnd by rememberUpdatedState(onDragEnd)
+            val currentOnDragCancel by rememberUpdatedState(onDragCancel)
             templates.forEach { tmpl ->
                 val swatch = magnetColorOf(tmpl.color)
                 val armed = tmpl.uuid == armedTemplateUuid
-                var pillBounds by remember { mutableStateOf(Rect.Zero) }
+                var pillCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                     modifier = Modifier
-                        .onGloballyPositioned { pillBounds = it.boundsInRoot() }
+                        .onGloballyPositioned { pillCoords = it }
                         .clip(RoundedCornerShape(999.dp))
                         .background(swatch.copy(alpha = if (armed) 0.26f else 0.13f))
                         .border(
@@ -825,19 +849,44 @@ private fun AgendaDesktopMagnetDock(
                             shape = RoundedCornerShape(999.dp),
                         )
                         .pointerHoverIcon(PointerIcon.Hand)
-                        .clickable { onToggleArm(tmpl) }
+                        .semantics { role = Role.Button }
                         .pointerInput(tmpl.uuid) {
-                            detectDragGestures(
-                                onDragStart = { localOffset ->
-                                    onDragStart(tmpl, pillBounds.topLeft + localOffset)
-                                },
-                                onDrag = { change, dragAmount ->
-                                    change.consume()
-                                    onDragMove(dragAmount)
-                                },
-                                onDragEnd = onDragEnd,
-                                onDragCancel = onDragCancel,
-                            )
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                if (down.type != PointerType.Touch && !currentEvent.buttons.isPrimaryPressed) {
+                                    return@awaitEachGesture
+                                }
+                                var dragged = false
+                                var finished = false
+                                try {
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                        if (!change.pressed) {
+                                            change.consume()
+                                            if (dragged) {
+                                                finished = true
+                                                currentOnDragEnd()
+                                            } else {
+                                                currentOnToggleArm(tmpl)
+                                            }
+                                            break
+                                        }
+                                        if (!dragged && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                                            dragged = true
+                                            pillCoords?.let { currentOnDragStart(tmpl, it, change.position) }
+                                        }
+                                        if (dragged) {
+                                            change.consume()
+                                            pillCoords?.let { currentOnDragMove(it, change.position) }
+                                        }
+                                    }
+                                } finally {
+                                    if (dragged && !finished) {
+                                        currentOnDragCancel()
+                                    }
+                                }
+                            }
                         }
                         .padding(horizontal = 9.dp, vertical = 4.dp),
                 ) {
@@ -887,7 +936,7 @@ private fun AgendaDayColumnCard(
     scopeAllSpaces: Boolean,
     spaceById: Map<Long, SpaceEntity>,
     defaultAccent: AccentColor,
-    onBoundsKnown: (Rect) -> Unit,
+    onCoordinatesKnown: (LayoutCoordinates) -> Unit,
     onDayClick: () -> Unit,
     callbacks: AgendaUiCallbacks,
     modifier: Modifier = Modifier,
@@ -906,7 +955,7 @@ private fun AgendaDayColumnCard(
 
     Column(
         modifier = modifier
-            .onGloballyPositioned { onBoundsKnown(it.boundsInRoot()) }
+            .onGloballyPositioned { onCoordinatesKnown(it) }
             .clip(RoundedCornerShape(12.dp))
             .background(if (isDropTarget) Notee.colors.accent.copy(alpha = 0.05f) else Notee.colors.cardBg)
             .border(if (isToday || isDropTarget) 1.25.dp else 1.dp, borderColor, RoundedCornerShape(12.dp))
@@ -1044,7 +1093,7 @@ private fun AgendaListDayRow(
     scopeAllSpaces: Boolean,
     spaceById: Map<Long, SpaceEntity>,
     defaultAccent: AccentColor,
-    onBoundsKnown: (Rect) -> Unit,
+    onCoordinatesKnown: (LayoutCoordinates) -> Unit,
     onRowClick: () -> Unit,
     callbacks: AgendaUiCallbacks,
 ) {
@@ -1057,7 +1106,7 @@ private fun AgendaListDayRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .onGloballyPositioned { onBoundsKnown(it.boundsInRoot()) }
+            .onGloballyPositioned { onCoordinatesKnown(it) }
             .background(rowBg)
             .then(
                 if (isArmed || isDropTarget) {
