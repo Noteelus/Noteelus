@@ -18,6 +18,18 @@ import noteelus.composeapp.generated.resources.agenda_month_6
 import noteelus.composeapp.generated.resources.agenda_month_7
 import noteelus.composeapp.generated.resources.agenda_month_8
 import noteelus.composeapp.generated.resources.agenda_month_9
+import noteelus.composeapp.generated.resources.agenda_month_full_1
+import noteelus.composeapp.generated.resources.agenda_month_full_10
+import noteelus.composeapp.generated.resources.agenda_month_full_11
+import noteelus.composeapp.generated.resources.agenda_month_full_12
+import noteelus.composeapp.generated.resources.agenda_month_full_2
+import noteelus.composeapp.generated.resources.agenda_month_full_3
+import noteelus.composeapp.generated.resources.agenda_month_full_4
+import noteelus.composeapp.generated.resources.agenda_month_full_5
+import noteelus.composeapp.generated.resources.agenda_month_full_6
+import noteelus.composeapp.generated.resources.agenda_month_full_7
+import noteelus.composeapp.generated.resources.agenda_month_full_8
+import noteelus.composeapp.generated.resources.agenda_month_full_9
 import noteelus.composeapp.generated.resources.agenda_weekday_full_fri
 import noteelus.composeapp.generated.resources.agenda_weekday_full_mon
 import noteelus.composeapp.generated.resources.agenda_weekday_full_sat
@@ -75,6 +87,24 @@ fun monthShortLabel(month: Int): String = stringResource(
         10 -> Res.string.agenda_month_10
         11 -> Res.string.agenda_month_11
         else -> Res.string.agenda_month_12
+    }
+)
+
+@Composable
+fun monthFullLabel(month: Int): String = stringResource(
+    when (month) {
+        1 -> Res.string.agenda_month_full_1
+        2 -> Res.string.agenda_month_full_2
+        3 -> Res.string.agenda_month_full_3
+        4 -> Res.string.agenda_month_full_4
+        5 -> Res.string.agenda_month_full_5
+        6 -> Res.string.agenda_month_full_6
+        7 -> Res.string.agenda_month_full_7
+        8 -> Res.string.agenda_month_full_8
+        9 -> Res.string.agenda_month_full_9
+        10 -> Res.string.agenda_month_full_10
+        11 -> Res.string.agenda_month_full_11
+        else -> Res.string.agenda_month_full_12
     }
 )
 

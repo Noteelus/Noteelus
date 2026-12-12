@@ -134,7 +134,7 @@ fun AgendaDateNavigatorPopover(
                 }
 
                 val headerTitle = when (mode) {
-                    AgendaDateNavMode.Days -> "${monthShortLabel(navMonth).replaceFirstChar { it.uppercase() }} $navYear"
+                    AgendaDateNavMode.Days -> "${monthFullLabel(navMonth)} $navYear"
                     AgendaDateNavMode.Months -> navYear.toString()
                     AgendaDateNavMode.Years -> "$yearPageStart – ${yearPageStart + 11}"
                 }

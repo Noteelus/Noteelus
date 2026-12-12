@@ -142,10 +142,10 @@ import noteelus.composeapp.generated.resources.agenda_rollover_button
 import noteelus.composeapp.generated.resources.agenda_rollover_dismiss
 import noteelus.composeapp.generated.resources.agenda_scope_all
 import noteelus.composeapp.generated.resources.agenda_tasks_count_short
+import noteelus.composeapp.generated.resources.agenda_this_week_title
 import noteelus.composeapp.generated.resources.agenda_today_pill
 import noteelus.composeapp.generated.resources.agenda_view_columns
 import noteelus.composeapp.generated.resources.agenda_view_list
-import noteelus.composeapp.generated.resources.agenda_week_header
 import noteelus.composeapp.generated.resources.agenda_week_short
 import noteelus.composeapp.generated.resources.agenda_weekly_tasks_empty
 import noteelus.composeapp.generated.resources.agenda_weekly_tasks_label
@@ -518,6 +518,7 @@ private fun AgendaDesktopHeader(
     callbacks: AgendaUiCallbacks,
 ) {
     val isCurrentWeek = remember(snapshot.weekStart, today) { today in snapshot.weekStart.weekDays() }
+    val anchorDate = remember(snapshot.weekStart) { snapshot.weekStart.plusDays(3) }
     var datePickerOpen by remember { mutableStateOf(false) }
 
     Row(
@@ -525,10 +526,11 @@ private fun AgendaDesktopHeader(
             .fillMaxWidth()
             .height(32.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // Left: fixed-position week stepper + split Today / calendar navigator
+        // Left: fixed-position week stepper + split Today / calendar navigator + Month Year title
         Row(
+            modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -627,6 +629,42 @@ private fun AgendaDesktopHeader(
                         onJumpToDate = callbacks.onJumpToDate,
                         onResetToday = callbacks.onResetToday,
                         onDismiss = { datePickerOpen = false },
+                    )
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 4.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(7.dp))
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .clickable(onClick = { datePickerOpen = !datePickerOpen })
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = monthFullLabel(anchorDate.month),
+                        style = NoteeStyle().copy(
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Notee.colors.text,
+                        ),
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = anchorDate.year.toString(),
+                        style = NoteeStyle().copy(
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = Notee.colors.textMuted,
+                        ),
+                        maxLines = 1,
                     )
                 }
             }
@@ -1528,9 +1566,8 @@ fun AgendaBottomWeekStrip(
     val openRollover = snapshot.rolloverOpenTasks
     val showRollover = openRollover.isNotEmpty() && !snapshot.rolloverDismissed
     val openWeeklyCount = snapshot.weeklyTasks.count { !it.task.done }
-    val weekNum = snapshot.weekStart.weekNumber()
-    val rangeText = formatWeekRangeLabel(snapshot.weekStart)
-    val weekTitle = stringResource(Res.string.agenda_week_header, weekNum, rangeText)
+    val weekNumBadge = stringResource(Res.string.agenda_week_short, snapshot.weekStart.weekNumber())
+    val thisWeekTitle = stringResource(Res.string.agenda_this_week_title)
 
     Column(
         modifier = Modifier
@@ -1556,9 +1593,21 @@ fun AgendaBottomWeekStrip(
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(
-                        text = weekTitle,
+                        text = thisWeekTitle,
                         style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
                     )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Notee.colors.insetBg)
+                            .border(0.5.dp, Notee.colors.cardBorder, RoundedCornerShape(6.dp))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = weekNumBadge,
+                            style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
+                        )
+                    }
                     if (snapshot.weeklyGoal.isNotBlank()) {
                         Text(
                             text = snapshot.weeklyGoal,
@@ -1601,9 +1650,21 @@ fun AgendaBottomWeekStrip(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = weekTitle,
+                    text = thisWeekTitle,
                     style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
                 )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Notee.colors.insetBg)
+                        .border(0.5.dp, Notee.colors.cardBorder, RoundedCornerShape(6.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = weekNumBadge,
+                        style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
+                    )
+                }
                 if (showRollover) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
