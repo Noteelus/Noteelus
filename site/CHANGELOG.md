@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.169] - 2026-12-12
+- Fixed a macOS AppKit/AWT deadlock when opening capture/tray overlay windows.
+- Made placed **Agenda** magnets persist across weeks by default (with one-shot toggle and clean removal across future weeks).
+- Refined **Agenda** hourly timeline event card padding, right-aligned hour gutter, and rounded inset hour-slot hover states.
+
 ## [1.0.168] - 2026-12-12
 - Anchored the **Agenda** and **Files** capsule at the bottom of the desktop action bar rail (above the collapsed Spaces switcher).
 
