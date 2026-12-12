@@ -13,7 +13,7 @@ OUT_DIR = SITE_DIR / "guide"
 SITEMAP_XML = SITE_DIR / "sitemap.xml"
 
 BASE_URL = "https://noteelus.github.io"
-ASSET_VERSION = "18"
+ASSET_VERSION = "19"
 
 LANGUAGES = [
     {"code": "en", "prefix": "", "full": "English", "short": "EN", "src": GUIDE_SRC},
@@ -979,6 +979,7 @@ def render_page(
   <nav class="foot-links">
     <a href="/" data-i18n="foot.home">Home</a>
     <a href="{guide_home}" data-i18n="nav.guide">Guide</a>
+    <a href="/community/" data-i18n="nav.community">Community</a>
     <a href="/download/" data-i18n="nav.download">Download</a>
     <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
     <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
@@ -989,7 +990,7 @@ def render_page(
   <div>© 2026 Noteelus</div>
 </footer>
 
-<script src="/assets/i18n.js?v=15"></script>
+<script src="/assets/i18n.js?v=16"></script>
 <script src="/assets/site.js?v=12"></script>
 <script src="/assets/guide.js?v=2"></script>
 </body>
@@ -1001,6 +1002,7 @@ def update_sitemap(all_pages: list[tuple[str, list[dict]]]) -> None:
     core_urls = [
         (f"{BASE_URL}/", "1.0"),
         (f"{BASE_URL}/guide/", "0.9"),
+        (f"{BASE_URL}/community/", "0.85"),
         (f"{BASE_URL}/download/", "0.9"),
         (f"{BASE_URL}/release-notes/", "0.8"),
         (f"{BASE_URL}/privacy.html", "0.5"),

@@ -1,0 +1,1517 @@
+/* Noteelus Community Forum — Firebase Auth (Google) + Cloud Firestore (Spark free tier).
+ * Strict DOM-based safe rendering (no HTML string injection); local preview fallback on localhost.
+ */
+(function () {
+  var FIREBASE_VER = "11.6.1";
+  var PAGE_SIZE = 20;
+  var REPLIES_PAGE_SIZE = 50;
+  var PLATFORM_LABELS = {
+    macos: "macOS",
+    windows: "Windows",
+    android: "Android",
+    ios: "iPhone / iPad",
+    other: "Other"
+  };
+
+  var cfg = window.NOTEELUS_FIREBASE_CONFIG || {};
+  var admins = Array.isArray(window.NOTEELUS_COMMUNITY_ADMINS) ? window.NOTEELUS_COMMUNITY_ADMINS : [];
+  var appCheckKey = typeof window.NOTEELUS_APP_CHECK_KEY === "string" ? window.NOTEELUS_APP_CHECK_KEY.trim() : "";
+
+  var isConfigured = Boolean(cfg.apiKey && cfg.projectId && cfg.appId);
+  var isLocalHost = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+  var forceDemo = new URLSearchParams(window.location.search).get("demo") === "1";
+  var useDemoMode = !isConfigured && (isLocalHost || forceDemo);
+
+  var state = {
+    user: null,
+    category: "all",
+    sort: "recent",
+    search: "",
+    threads: [],
+    lastDoc: null,
+    hasMore: false,
+    loading: false,
+    activeThreadId: null,
+    activeThread: null,
+    replies: [],
+    votedIds: new Set(),
+    editingThreadId: null,
+    editingReplyId: null
+  };
+
+  var fb = null; // Holds initialized Firebase SDK references & db/auth instances
+  var demoData = null;
+
+  var els = {
+    signedOut: document.getElementById("com-signed-out"),
+    signedIn: document.getElementById("com-signed-in"),
+    signinBtn: document.getElementById("com-signin-btn"),
+    signoutBtn: document.getElementById("com-signout-btn"),
+    newBtn: document.getElementById("com-new-btn"),
+    userAvatar: document.getElementById("com-user-avatar"),
+    userName: document.getElementById("com-user-name"),
+    teamBadge: document.getElementById("com-team-badge"),
+    demoBanner: document.getElementById("com-demo-banner"),
+    demoClose: document.getElementById("com-demo-close"),
+    setupCard: document.getElementById("com-setup-card"),
+    toast: document.getElementById("com-toast"),
+    listView: document.getElementById("com-list-view"),
+    detailView: document.getElementById("com-detail-view"),
+    catBtns: Array.prototype.slice.call(document.querySelectorAll("[data-cat]")),
+    sortBtns: Array.prototype.slice.call(document.querySelectorAll("[data-sort]")),
+    searchInput: document.getElementById("com-search"),
+    loading: document.getElementById("com-loading"),
+    threadList: document.getElementById("com-thread-list"),
+    empty: document.getElementById("com-empty"),
+    loadMoreBtn: document.getElementById("com-load-more"),
+    backBtn: document.getElementById("com-back-btn"),
+    detailCard: document.getElementById("com-detail-card"),
+    repliesHeading: document.getElementById("com-replies-heading"),
+    repliesList: document.getElementById("com-replies-list"),
+    repliesEmpty: document.getElementById("com-replies-empty"),
+    replyForm: document.getElementById("com-reply-form"),
+    replyInput: document.getElementById("com-reply-input"),
+    replySubmit: document.getElementById("com-reply-submit"),
+    replySigninBox: document.getElementById("com-reply-signin-box"),
+    replySigninBtn: document.getElementById("com-reply-signin-btn"),
+    replyLockedBox: document.getElementById("com-reply-locked-box"),
+    postDialog: document.getElementById("com-post-dialog"),
+    postForm: document.getElementById("com-post-form"),
+    dialogTitle: document.getElementById("com-dialog-title"),
+    dialogClose: document.getElementById("com-dialog-close"),
+    dialogCancel: document.getElementById("com-dialog-cancel"),
+    dialogSubmit: document.getElementById("com-dialog-submit"),
+    postTitleInput: document.getElementById("com-post-title"),
+    titleCount: document.getElementById("com-title-count"),
+    postPlatform: document.getElementById("com-post-platform"),
+    postVersion: document.getElementById("com-post-version"),
+    postBodyInput: document.getElementById("com-post-body"),
+    bodyCount: document.getElementById("com-body-count"),
+    formError: document.getElementById("com-form-error"),
+    confirmDialog: document.getElementById("com-confirm-dialog"),
+    confirmMsg: document.getElementById("com-confirm-msg"),
+    confirmCancel: document.getElementById("com-confirm-cancel"),
+    confirmOk: document.getElementById("com-confirm-ok")
+  };
+
+  function currentLang() {
+    return document.documentElement.lang || "en";
+  }
+
+  function t(key) {
+    var i18n = window.NoteelusI18n && window.NoteelusI18n.dict;
+    var lang = currentLang();
+    var dict = (i18n && (i18n[lang] || i18n.en)) || {};
+    if (dict[key] !== undefined) return dict[key];
+    if (i18n && i18n.en && i18n.en[key] !== undefined) return i18n.en[key];
+    return key;
+  }
+
+  function isUserAdmin(uid) {
+    return Boolean(uid && admins.indexOf(uid) !== -1);
+  }
+
+  function toMillis(ts) {
+    if (!ts) return 0;
+    if (typeof ts === "number") return ts;
+    if (typeof ts.toMillis === "function") return ts.toMillis();
+    if (typeof ts.seconds === "number") return ts.seconds * 1000;
+    return 0;
+  }
+
+  function formatRelativeTime(ts) {
+    var ms = toMillis(ts);
+    if (!ms) return "";
+    var diffSec = Math.round((ms - Date.now()) / 1000);
+    var absSec = Math.abs(diffSec);
+    var lang = currentLang();
+    try {
+      if (typeof Intl !== "undefined" && Intl.RelativeTimeFormat) {
+        var rtf = new Intl.RelativeTimeFormat(lang, { numeric: "auto" });
+        if (absSec < 60) return rtf.format(diffSec, "second");
+        if (absSec < 3600) return rtf.format(Math.round(diffSec / 60), "minute");
+        if (absSec < 86400) return rtf.format(Math.round(diffSec / 3600), "hour");
+        if (absSec < 2592000) return rtf.format(Math.round(diffSec / 86400), "day");
+        return new Intl.DateTimeFormat(lang, { dateStyle: "medium" }).format(new Date(ms));
+      }
+    } catch (_) {}
+    return new Date(ms).toLocaleDateString();
+  }
+
+  function showToast(msg) {
+    if (!els.toast) return;
+    els.toast.textContent = msg;
+    els.toast.hidden = false;
+    window.clearTimeout(showToast._timer);
+    showToast._timer = window.setTimeout(function () {
+      els.toast.hidden = true;
+    }, 5500);
+  }
+
+  function clearNode(node) {
+    while (node.firstChild) node.removeChild(node.firstChild);
+  }
+
+  function svgEl(viewBox, pathD) {
+    var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", viewBox);
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "1.6");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+    var path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", pathD);
+    svg.appendChild(path);
+    return svg;
+  }
+
+  function renderAvatar(container, name, photoUrl) {
+    clearNode(container);
+    var initials = (name || "?").trim().slice(0, 1).toUpperCase() || "?";
+    var fallback = function () {
+      clearNode(container);
+      container.textContent = initials;
+    };
+    if (photoUrl && /^https:\/\//i.test(photoUrl)) {
+      var img = document.createElement("img");
+      img.src = photoUrl;
+      img.alt = "";
+      img.referrerPolicy = "no-referrer";
+      img.addEventListener("error", fallback);
+      container.appendChild(img);
+    } else {
+      fallback();
+    }
+  }
+
+  // Safe DOM formatter for plain text, paragraphs, `inline code`, ```code blocks```, and https:// links.
+  function renderInlineText(parent, text) {
+    var tokenRe = /(`[^`\n]+`|https:\/\/[^\s<>()]+[^\s<>().,;!?])/g;
+    var lastIdx = 0;
+    var match;
+    while ((match = tokenRe.exec(text)) !== null) {
+      if (match.index > lastIdx) {
+        parent.appendChild(document.createTextNode(text.slice(lastIdx, match.index)));
+      }
+      var tok = match[0];
+      if (tok.charAt(0) === "`") {
+        var code = document.createElement("code");
+        code.textContent = tok.slice(1, -1);
+        parent.appendChild(code);
+      } else {
+        var a = document.createElement("a");
+        a.href = tok;
+        a.textContent = tok;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer nofollow";
+        parent.appendChild(a);
+      }
+      lastIdx = tokenRe.lastIndex;
+    }
+    if (lastIdx < text.length) {
+      parent.appendChild(document.createTextNode(text.slice(lastIdx)));
+    }
+  }
+
+  function renderFormattedBody(container, rawText) {
+    clearNode(container);
+    var text = String(rawText || "").replace(/\r\n?/g, "\n");
+    var parts = text.split(/```/);
+    for (var i = 0; i < parts.length; i++) {
+      if (i % 2 === 1) {
+        var pre = document.createElement("pre");
+        var code = document.createElement("code");
+        code.textContent = parts[i].replace(/^\n+|\n+$/g, "");
+        pre.appendChild(code);
+        container.appendChild(pre);
+      } else {
+        var paragraphs = parts[i].split(/\n{2,}/);
+        for (var pIdx = 0; pIdx < paragraphs.length; pIdx++) {
+          var block = paragraphs[pIdx].trim();
+          if (!block) continue;
+          var p = document.createElement("p");
+          var lines = block.split("\n");
+          for (var lIdx = 0; lIdx < lines.length; lIdx++) {
+            if (lIdx > 0) p.appendChild(document.createElement("br"));
+            renderInlineText(p, lines[lIdx]);
+          }
+          container.appendChild(p);
+        }
+      }
+    }
+  }
+
+  function makeBadge(text, className) {
+    var span = document.createElement("span");
+    span.className = "com-badge " + className;
+    span.textContent = text;
+    return span;
+  }
+
+  function renderBadges(thread, includeMeta) {
+    var row = document.createElement("div");
+    row.className = "com-badges";
+
+    if (thread.pinned) {
+      row.appendChild(makeBadge(t("com.badge.pinned"), "com-badge-pinned"));
+    }
+
+    var cat = thread.category || "question";
+    row.appendChild(makeBadge(t("com.cat.one." + cat), "com-badge-" + cat));
+
+    var status = thread.status || "open";
+    if (status !== "open") {
+      row.appendChild(makeBadge(t("com.status." + status), "com-badge-status-" + status));
+    }
+
+    if (thread.locked) {
+      row.appendChild(makeBadge(t("com.badge.locked"), "com-badge-locked"));
+    }
+
+    if (includeMeta && thread.appPlatform) {
+      var platLabel = PLATFORM_LABELS[thread.appPlatform] || thread.appPlatform;
+      var metaTxt = thread.appVersion ? platLabel + " " + thread.appVersion : platLabel;
+      row.appendChild(makeBadge(metaTxt, "com-badge-meta"));
+    }
+
+    return row;
+  }
+
+  function loadLocalVotes(uid) {
+    state.votedIds = new Set();
+    if (!uid) return;
+    try {
+      var raw = localStorage.getItem("noteelus_votes_" + uid);
+      if (raw) {
+        var arr = JSON.parse(raw);
+        if (Array.isArray(arr)) {
+          arr.forEach(function (id) { state.votedIds.add(id); });
+        }
+      }
+    } catch (_) {}
+  }
+
+  function saveLocalVotes(uid) {
+    if (!uid) return;
+    try {
+      localStorage.setItem("noteelus_votes_" + uid, JSON.stringify(Array.from(state.votedIds)));
+    } catch (_) {}
+  }
+
+  function syncUrl() {
+    var params = new URLSearchParams();
+    if (forceDemo) params.set("demo", "1");
+    if (state.activeThreadId) {
+      params.set("t", state.activeThreadId);
+    } else {
+      if (state.category !== "all") params.set("cat", state.category);
+      if (state.sort !== "recent") params.set("sort", state.sort);
+    }
+    var qs = params.toString();
+    var target = window.location.pathname + (qs ? "?" + qs : "");
+    if (window.location.pathname + window.location.search !== target && window.history && window.history.pushState) {
+      window.history.pushState(null, "", target);
+    }
+  }
+
+  function readUrlState() {
+    var params = new URLSearchParams(window.location.search);
+    var cat = params.get("cat");
+    var sort = params.get("sort");
+    var tid = params.get("t");
+    state.category = (cat === "question" || cat === "idea" || cat === "bug") ? cat : "all";
+    state.sort = sort === "votes" ? "votes" : "recent";
+    state.activeThreadId = tid || null;
+  }
+
+  function updateToolbarControls() {
+    els.catBtns.forEach(function (btn) {
+      btn.setAttribute("aria-selected", btn.getAttribute("data-cat") === state.category ? "true" : "false");
+    });
+    els.sortBtns.forEach(function (btn) {
+      btn.setAttribute("aria-pressed", btn.getAttribute("data-sort") === state.sort ? "true" : "false");
+    });
+  }
+
+  function updateAuthBar() {
+    var u = state.user;
+    if (u) {
+      els.signedOut.hidden = true;
+      els.signedIn.hidden = false;
+      els.userName.textContent = u.displayName || "Google User";
+      renderAvatar(els.userAvatar, u.displayName, u.photoURL);
+      els.teamBadge.hidden = !isUserAdmin(u.uid);
+    } else {
+      els.signedOut.hidden = false;
+      els.signedIn.hidden = true;
+    }
+    if (state.activeThreadId && state.activeThread) {
+      updateReplyComposerVisibility();
+    }
+  }
+
+  function updateReplyComposerVisibility() {
+    var thread = state.activeThread;
+    if (!thread) return;
+    var admin = state.user && isUserAdmin(state.user.uid);
+    if (thread.locked && !admin) {
+      els.replyForm.hidden = true;
+      els.replySigninBox.hidden = true;
+      els.replyLockedBox.hidden = false;
+    } else if (!state.user) {
+      els.replyForm.hidden = true;
+      els.replySigninBox.hidden = false;
+      els.replyLockedBox.hidden = true;
+    } else {
+      els.replyForm.hidden = false;
+      els.replySigninBox.hidden = true;
+      els.replyLockedBox.hidden = true;
+    }
+  }
+
+  function getFilteredThreads() {
+    var items = state.threads.slice();
+    if (state.category !== "all") {
+      items = items.filter(function (th) { return th.category === state.category; });
+    }
+    var q = state.search.trim().toLowerCase();
+    if (q) {
+      items = items.filter(function (th) {
+        return (th.title && th.title.toLowerCase().indexOf(q) !== -1)
+          || (th.body && th.body.toLowerCase().indexOf(q) !== -1)
+          || (th.authorName && th.authorName.toLowerCase().indexOf(q) !== -1);
+      });
+    }
+    items.sort(function (a, b) {
+      if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+      if (state.sort === "votes") {
+        var vd = (b.voteCount || 0) - (a.voteCount || 0);
+        if (vd !== 0) return vd;
+      }
+      return toMillis(b.lastActivityAt || b.createdAt) - toMillis(a.lastActivityAt || a.createdAt);
+    });
+    return items;
+  }
+
+  function createVoteButton(thread) {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "com-vote-btn";
+    var voted = Boolean(state.user && state.votedIds.has(thread.id));
+    btn.setAttribute("aria-pressed", voted ? "true" : "false");
+    btn.setAttribute("aria-label", t("com.act.upvote") + " (" + (thread.voteCount || 0) + ")");
+    btn.appendChild(svgEl("0 0 16 16", "M4 10l4-4 4 4"));
+    var cnt = document.createElement("span");
+    cnt.textContent = String(thread.voteCount || 0);
+    btn.appendChild(cnt);
+    btn.addEventListener("click", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      handleToggleVote(thread.id);
+    });
+    return btn;
+  }
+
+  function renderThreadList() {
+    clearNode(els.threadList);
+    var items = getFilteredThreads();
+    if (!items.length && !state.loading) {
+      els.empty.textContent = (state.category !== "all" || state.search.trim()) ? t("com.empty.filter") : t("com.empty");
+      els.empty.hidden = false;
+    } else {
+      els.empty.hidden = true;
+    }
+
+    items.forEach(function (thread) {
+      var card = document.createElement("article");
+      card.className = "com-card";
+
+      card.appendChild(createVoteButton(thread));
+
+      var main = document.createElement("div");
+      main.className = "com-card-main";
+
+      main.appendChild(renderBadges(thread, true));
+
+      var h2 = document.createElement("h2");
+      h2.className = "com-card-title";
+      var link = document.createElement("a");
+      link.className = "com-card-link";
+      link.href = "?t=" + encodeURIComponent(thread.id) + (forceDemo ? "&demo=1" : "");
+      link.textContent = thread.title || "";
+      link.addEventListener("click", function (e) {
+        e.preventDefault();
+        openThread(thread.id, true);
+      });
+      h2.appendChild(link);
+      main.appendChild(h2);
+
+      var excerpt = document.createElement("p");
+      excerpt.className = "com-card-excerpt";
+      excerpt.textContent = (thread.body || "").replace(/\s+/g, " ").trim();
+      main.appendChild(excerpt);
+
+      var meta = document.createElement("div");
+      meta.className = "com-card-meta";
+
+      var author = document.createElement("span");
+      author.className = "com-author-inline";
+      var av = document.createElement("span");
+      av.className = "com-avatar com-avatar-sm";
+      renderAvatar(av, thread.authorName, thread.authorPhoto);
+      author.appendChild(av);
+      var authorName = document.createElement("span");
+      authorName.textContent = thread.authorName || "User";
+      author.appendChild(authorName);
+      if (isUserAdmin(thread.authorUid)) {
+        author.appendChild(makeBadge(t("com.team"), "com-badge-team"));
+      }
+      var dot = document.createElement("span");
+      dot.textContent = "· " + formatRelativeTime(thread.lastActivityAt || thread.createdAt);
+      author.appendChild(dot);
+      meta.appendChild(author);
+
+      var repliesBadge = document.createElement("span");
+      repliesBadge.className = "com-reply-count";
+      repliesBadge.appendChild(svgEl("0 0 16 16", "M2.5 3.8A1.8 1.8 0 0 1 4.3 2h7.4a1.8 1.8 0 0 1 1.8 1.8v5.4a1.8 1.8 0 0 1-1.8 1.8H6.6L3.4 13.7V11A1.8 1.8 0 0 1 2.5 9.2V3.8z"));
+      var rc = document.createElement("span");
+      rc.textContent = String(thread.replyCount || 0);
+      repliesBadge.appendChild(rc);
+      meta.appendChild(repliesBadge);
+
+      main.appendChild(meta);
+      card.appendChild(main);
+      els.threadList.appendChild(card);
+    });
+
+    els.loadMoreBtn.hidden = !state.hasMore || state.loading;
+  }
+
+  function renderDetailView() {
+    var thread = state.activeThread;
+    if (!thread) return;
+    els.listView.hidden = true;
+    els.detailView.hidden = false;
+
+    clearNode(els.detailCard);
+
+    var top = document.createElement("div");
+    top.className = "com-detail-top";
+
+    var headMain = document.createElement("div");
+    headMain.className = "com-detail-head-main";
+    headMain.appendChild(renderBadges(thread, true));
+
+    var titleEl = document.createElement("h1");
+    titleEl.className = "com-detail-title";
+    titleEl.textContent = thread.title || "";
+    headMain.appendChild(titleEl);
+
+    var authorRow = document.createElement("div");
+    authorRow.className = "com-detail-author";
+    var av = document.createElement("span");
+    av.className = "com-avatar com-avatar-md";
+    renderAvatar(av, thread.authorName, thread.authorPhoto);
+    authorRow.appendChild(av);
+    var nameEl = document.createElement("strong");
+    nameEl.textContent = thread.authorName || "User";
+    authorRow.appendChild(nameEl);
+    if (isUserAdmin(thread.authorUid)) {
+      authorRow.appendChild(makeBadge(t("com.team"), "com-badge-team"));
+    }
+    var dateEl = document.createElement("span");
+    dateEl.textContent = "· " + formatRelativeTime(thread.createdAt);
+    authorRow.appendChild(dateEl);
+    headMain.appendChild(authorRow);
+
+    top.appendChild(headMain);
+    top.appendChild(createVoteButton(thread));
+    els.detailCard.appendChild(top);
+
+    var bodyEl = document.createElement("div");
+    bodyEl.className = "com-body";
+    renderFormattedBody(bodyEl, thread.body || "");
+    els.detailCard.appendChild(bodyEl);
+
+    var isOwner = Boolean(state.user && state.user.uid === thread.authorUid);
+    var isAdmin = Boolean(state.user && isUserAdmin(state.user.uid));
+
+    if (isOwner || isAdmin) {
+      var actions = document.createElement("div");
+      actions.className = "com-detail-actions";
+
+      var leftGroup = document.createElement("div");
+      leftGroup.className = "com-action-group";
+
+      if (isOwner && !thread.locked || isAdmin) {
+        var editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "com-mini-btn";
+        editBtn.textContent = t("com.act.edit");
+        editBtn.addEventListener("click", function () { openPostDialog(thread); });
+        leftGroup.appendChild(editBtn);
+      }
+
+      if (isOwner && thread.category === "question" && !thread.locked) {
+        var ansBtn = document.createElement("button");
+        ansBtn.type = "button";
+        ansBtn.className = "com-mini-btn";
+        var nextSt = thread.status === "answered" ? "open" : "answered";
+        ansBtn.textContent = nextSt === "answered" ? t("com.act.markAnswered") : t("com.act.reopen");
+        ansBtn.addEventListener("click", function () {
+          handleUpdateThreadStatus(thread.id, nextSt);
+        });
+        leftGroup.appendChild(ansBtn);
+      }
+
+      if (isAdmin || (isOwner && (thread.replyCount || 0) === 0)) {
+        var delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "com-mini-btn is-danger";
+        delBtn.textContent = t("com.act.delete");
+        delBtn.addEventListener("click", function () {
+          confirmAction(t("com.act.confirmDeleteThread"), function () {
+            handleDeleteThread(thread.id);
+          });
+        });
+        leftGroup.appendChild(delBtn);
+      }
+
+      actions.appendChild(leftGroup);
+
+      if (isAdmin) {
+        var adminGroup = document.createElement("div");
+        adminGroup.className = "com-action-group";
+
+        var statusSel = document.createElement("select");
+        statusSel.className = "com-admin-select";
+        ["open", "answered", "planned", "done", "closed"].forEach(function (st) {
+          var opt = document.createElement("option");
+          opt.value = st;
+          opt.textContent = t("com.status." + st);
+          if ((thread.status || "open") === st) opt.selected = true;
+          statusSel.appendChild(opt);
+        });
+        statusSel.addEventListener("change", function () {
+          handleUpdateThreadStatus(thread.id, statusSel.value);
+        });
+        adminGroup.appendChild(statusSel);
+
+        var pinBtn = document.createElement("button");
+        pinBtn.type = "button";
+        pinBtn.className = "com-mini-btn";
+        pinBtn.textContent = thread.pinned ? t("com.act.unpin") : t("com.act.pin");
+        pinBtn.addEventListener("click", function () {
+          handleToggleThreadFlag(thread.id, "pinned", !thread.pinned);
+        });
+        adminGroup.appendChild(pinBtn);
+
+        var lockBtn = document.createElement("button");
+        lockBtn.type = "button";
+        lockBtn.className = "com-mini-btn";
+        lockBtn.textContent = thread.locked ? t("com.act.unlock") : t("com.act.lock");
+        lockBtn.addEventListener("click", function () {
+          handleToggleThreadFlag(thread.id, "locked", !thread.locked);
+        });
+        adminGroup.appendChild(lockBtn);
+
+        if (thread.authorUid !== state.user.uid) {
+          var banBtn = document.createElement("button");
+          banBtn.type = "button";
+          banBtn.className = "com-mini-btn is-danger";
+          banBtn.textContent = t("com.act.ban");
+          banBtn.addEventListener("click", function () {
+            confirmAction(t("com.act.confirmBan"), function () {
+              handleBanUser(thread.authorUid);
+            });
+          });
+          adminGroup.appendChild(banBtn);
+        }
+
+        actions.appendChild(adminGroup);
+      }
+
+      els.detailCard.appendChild(actions);
+    }
+
+    renderReplies();
+    updateReplyComposerVisibility();
+  }
+
+  function renderReplies() {
+    clearNode(els.repliesList);
+    var count = state.replies.length;
+    els.repliesHeading.textContent = t("com.replies.title") + (count ? " (" + count + ")" : "");
+    els.repliesEmpty.hidden = count > 0;
+
+    state.replies.forEach(function (reply) {
+      var card = document.createElement("article");
+      card.className = "com-reply-card";
+
+      var head = document.createElement("div");
+      head.className = "com-reply-head";
+
+      var author = document.createElement("div");
+      author.className = "com-author-inline";
+      var av = document.createElement("span");
+      av.className = "com-avatar com-avatar-sm";
+      renderAvatar(av, reply.authorName, reply.authorPhoto);
+      author.appendChild(av);
+      var nm = document.createElement("strong");
+      nm.textContent = reply.authorName || "User";
+      author.appendChild(nm);
+      if (reply.isAdmin || isUserAdmin(reply.authorUid)) {
+        author.appendChild(makeBadge(t("com.team"), "com-badge-team"));
+      }
+      var tm = document.createElement("span");
+      tm.style.fontSize = "12.5px";
+      tm.style.color = "var(--muted)";
+      tm.textContent = "· " + formatRelativeTime(reply.createdAt);
+      author.appendChild(tm);
+      head.appendChild(author);
+
+      var isOwner = Boolean(state.user && state.user.uid === reply.authorUid);
+      var isAdmin = Boolean(state.user && isUserAdmin(state.user.uid));
+      if (isOwner || isAdmin) {
+        var act = document.createElement("div");
+        act.className = "com-action-group";
+        var delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "com-mini-btn is-danger";
+        delBtn.textContent = t("com.act.delete");
+        delBtn.addEventListener("click", function () {
+          confirmAction(t("com.act.confirmDeleteReply"), function () {
+            handleDeleteReply(reply.id);
+          });
+        });
+        act.appendChild(delBtn);
+        head.appendChild(act);
+      }
+
+      card.appendChild(head);
+
+      var body = document.createElement("div");
+      body.className = "com-body";
+      renderFormattedBody(body, reply.body || "");
+      card.appendChild(body);
+
+      els.repliesList.appendChild(card);
+    });
+  }
+
+  function confirmAction(message, onConfirm) {
+    els.confirmMsg.textContent = message;
+    var cleanup = function () {
+      els.confirmOk.removeEventListener("click", onOk);
+      els.confirmCancel.removeEventListener("click", onCancel);
+    };
+    var onOk = function () {
+      cleanup();
+      els.confirmDialog.close();
+      onConfirm();
+    };
+    var onCancel = function () {
+      cleanup();
+      els.confirmDialog.close();
+    };
+    els.confirmOk.addEventListener("click", onOk);
+    els.confirmCancel.addEventListener("click", onCancel);
+    els.confirmDialog.showModal();
+  }
+
+  function updateCharCounts() {
+    els.titleCount.textContent = els.postTitleInput.value.length + " / 140";
+    els.bodyCount.textContent = els.postBodyInput.value.length + " / 4000";
+  }
+
+  function openPostDialog(threadToEdit) {
+    if (!state.user) {
+      handleSignIn();
+      return;
+    }
+    state.editingThreadId = threadToEdit ? threadToEdit.id : null;
+    els.dialogTitle.textContent = threadToEdit ? t("com.form.editTitle") : t("com.form.newTitle");
+    els.dialogSubmit.textContent = threadToEdit ? t("com.form.save") : t("com.form.publish");
+    els.formError.hidden = true;
+
+    var cat = threadToEdit ? threadToEdit.category : (state.category !== "all" ? state.category : "question");
+    var radio = els.postForm.querySelector('input[name="category"][value="' + cat + '"]');
+    if (radio) radio.checked = true;
+
+    els.postTitleInput.value = threadToEdit ? (threadToEdit.title || "") : "";
+    els.postPlatform.value = threadToEdit ? (threadToEdit.appPlatform || "") : "";
+    els.postVersion.value = threadToEdit ? (threadToEdit.appVersion || "") : "";
+    els.postBodyInput.value = threadToEdit ? (threadToEdit.body || "") : "";
+    updateCharCounts();
+    els.postDialog.showModal();
+    els.postTitleInput.focus();
+  }
+
+  // ---- DEMO / LOCAL PREVIEW BACKEND ----
+  function initDemoData() {
+    var now = Date.now();
+    demoData = {
+      threads: [
+        {
+          id: "welcome-noteelus",
+          category: "question",
+          title: "How do I sync a Space with a dedicated Google Drive account?",
+          body: "I have two Spaces (Personal and Work) and want each one to sync with a different Google account.\n\nWhere do I configure that in Noteelus?",
+          authorUid: "demo-alice",
+          authorName: "Alice Martin",
+          authorPhoto: "",
+          appPlatform: "macos",
+          appVersion: "1.9.10",
+          status: "answered",
+          pinned: true,
+          locked: false,
+          voteCount: 14,
+          replyCount: 1,
+          createdAt: now - 86400000 * 3,
+          updatedAt: now - 86400000 * 2,
+          lastActivityAt: now - 3600000 * 5
+        },
+        {
+          id: "idea-quick-templates",
+          category: "idea",
+          title: "Reusable templates when creating a new daily or trip note",
+          body: "It would be great to pick a template like `Trip checklist` or `Monthly budget` from the New Note button so recurring notes start pre-filled.",
+          authorUid: "demo-leo",
+          authorName: "Léo Bernard",
+          authorPhoto: "",
+          appPlatform: "windows",
+          appVersion: "1.9.10",
+          status: "planned",
+          pinned: false,
+          locked: false,
+          voteCount: 23,
+          replyCount: 1,
+          createdAt: now - 86400000 * 2,
+          updatedAt: now - 86400000 * 2,
+          lastActivityAt: now - 3600000 * 10
+        },
+        {
+          id: "bug-globe-zoom",
+          category: "bug",
+          title: "3D Globe map resets zoom level after switching back from Split View",
+          body: "Steps to reproduce:\n1. Open a note with a ```map``` block in 3D Globe mode.\n2. Zoom into Tokyo.\n3. Switch from Split View to Pretty View.\n\nExpected: zoom level stays focused on Tokyo.",
+          authorUid: "demo-kenji",
+          authorName: "Kenji Sato",
+          authorPhoto: "",
+          appPlatform: "macos",
+          appVersion: "1.9.10",
+          status: "open",
+          pinned: false,
+          locked: false,
+          voteCount: 7,
+          replyCount: 0,
+          createdAt: now - 3600000 * 14,
+          updatedAt: now - 3600000 * 14,
+          lastActivityAt: now - 3600000 * 14
+        }
+      ],
+      replies: {
+        "welcome-noteelus": [
+          {
+            id: "r1",
+            body: "Open `Settings -> Spaces`, select your Work Space, and click **Connect Google Drive**. Each Space keeps its own independent OAuth token and folder.",
+            authorUid: "demo-team",
+            authorName: "Noteelus",
+            authorPhoto: "",
+            isAdmin: true,
+            createdAt: now - 3600000 * 5,
+            updatedAt: now - 3600000 * 5
+          }
+        ],
+        "idea-quick-templates": [
+          {
+            id: "r2",
+            body: "Love this idea! Note templates are on our roadmap right after the iOS release.",
+            authorUid: "demo-team",
+            authorName: "Noteelus",
+            authorPhoto: "",
+            isAdmin: true,
+            createdAt: now - 3600000 * 10,
+            updatedAt: now - 3600000 * 10
+          }
+        ]
+      }
+    };
+  }
+
+  // ---- FIREBASE INITIALIZATION ----
+  async function initFirebase() {
+    var base = "https://www.gstatic.com/firebasejs/" + FIREBASE_VER + "/";
+    var appMod = await import(base + "firebase-app.js");
+    var authMod = await import(base + "firebase-auth.js");
+    var fsMod = await import(base + "firebase-firestore.js");
+
+    var app = appMod.initializeApp(cfg);
+    if (appCheckKey) {
+      try {
+        var acMod = await import(base + "firebase-app-check.js");
+        acMod.initializeAppCheck(app, {
+          provider: new acMod.ReCaptchaV3Provider(appCheckKey),
+          isTokenAutoRefreshEnabled: true
+        });
+      } catch (_) {}
+    }
+
+    var auth = authMod.getAuth(app);
+    var db = fsMod.getFirestore(app);
+    var provider = new authMod.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+
+    fb = { app: app, auth: auth, db: db, provider: provider, authMod: authMod, fsMod: fsMod };
+
+    try {
+      await authMod.getRedirectResult(auth);
+    } catch (_) {}
+
+    authMod.onAuthStateChanged(auth, function (user) {
+      state.user = user || null;
+      loadLocalVotes(state.user ? state.user.uid : null);
+      updateAuthBar();
+      if (state.activeThreadId) {
+        reconcileActiveThreadVote().then(function () {
+          renderDetailView();
+        });
+      } else {
+        renderThreadList();
+      }
+    });
+  }
+
+  async function mapFirestoreError(err) {
+    var code = err && err.code ? String(err.code) : "";
+    if (code.indexOf("permission-denied") !== -1 && fb && state.user) {
+      try {
+        var rlSnap = await fb.fsMod.getDoc(fb.fsMod.doc(fb.db, "rateLimits", state.user.uid));
+        if (rlSnap.exists()) {
+          var rl = rlSnap.data();
+          if (rl && rl.banned) return t("com.err.banned");
+          if (rl && rl.lastPostAt && Date.now() - toMillis(rl.lastPostAt) < 22000) {
+            return t("com.err.cooldown");
+          }
+        }
+      } catch (_) {}
+    }
+    return t("com.err.generic");
+  }
+
+  // ---- ACTIONS ----
+  async function handleSignIn() {
+    if (useDemoMode) {
+      state.user = { uid: "demo-guest", displayName: "Demo User", photoURL: "" };
+      loadLocalVotes(state.user.uid);
+      updateAuthBar();
+      renderThreadList();
+      if (state.activeThreadId) renderDetailView();
+      return;
+    }
+    if (!fb) return;
+    try {
+      await fb.authMod.signInWithPopup(fb.auth, fb.provider);
+    } catch (err) {
+      if (err && (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment")) {
+        showToast(t("com.err.popupBlocked"));
+        await fb.authMod.signInWithRedirect(fb.auth, fb.provider);
+      } else if (err && err.code !== "auth/popup-closed-by-user") {
+        showToast(t("com.err.generic"));
+      }
+    }
+  }
+
+  async function handleSignOut() {
+    if (useDemoMode) {
+      state.user = null;
+      state.votedIds = new Set();
+      updateAuthBar();
+      renderThreadList();
+      if (state.activeThreadId) renderDetailView();
+      return;
+    }
+    if (!fb) return;
+    await fb.authMod.signOut(fb.auth);
+  }
+
+  async function loadThreads(append) {
+    if (state.loading) return;
+    if (useDemoMode) {
+      state.threads = demoData.threads.slice();
+      state.hasMore = false;
+      renderThreadList();
+      return;
+    }
+    if (!fb) return;
+    state.loading = true;
+    els.loading.hidden = false;
+    if (!append) {
+      state.threads = [];
+      state.lastDoc = null;
+      clearNode(els.threadList);
+      els.empty.hidden = true;
+    }
+
+    var fs = fb.fsMod;
+    var orderField = state.sort === "votes" ? "voteCount" : "lastActivityAt";
+    var colRef = fs.collection(fb.db, "threads");
+    var constraints = [];
+    if (state.category !== "all") {
+      constraints.push(fs.where("category", "==", state.category));
+    }
+    constraints.push(fs.orderBy(orderField, "desc"));
+    if (append && state.lastDoc) {
+      constraints.push(fs.startAfter(state.lastDoc));
+    }
+    constraints.push(fs.limit(PAGE_SIZE));
+
+    try {
+      var snap = await fs.getDocs(fs.query.apply(null, [colRef].concat(constraints)));
+      var docs = snap.docs.map(function (d) {
+        return Object.assign({ id: d.id }, d.data());
+      });
+      state.threads = append ? state.threads.concat(docs) : docs;
+      state.lastDoc = snap.docs.length ? snap.docs[snap.docs.length - 1] : null;
+      state.hasMore = snap.docs.length === PAGE_SIZE;
+    } catch (err) {
+      // Fallback if composite index is still building or missing
+      if (err && err.code === "failed-precondition") {
+        var fallbackSnap = await fs.getDocs(fs.query(colRef, fs.orderBy("lastActivityAt", "desc"), fs.limit(50)));
+        state.threads = fallbackSnap.docs.map(function (d) {
+          return Object.assign({ id: d.id }, d.data());
+        });
+        state.lastDoc = null;
+        state.hasMore = false;
+      } else {
+        showToast(t("com.err.generic"));
+      }
+    } finally {
+      state.loading = false;
+      els.loading.hidden = true;
+      renderThreadList();
+    }
+  }
+
+  async function reconcileActiveThreadVote() {
+    if (useDemoMode || !fb || !state.user || !state.activeThreadId) return;
+    try {
+      var voteSnap = await fb.fsMod.getDoc(
+        fb.fsMod.doc(fb.db, "threads", state.activeThreadId, "votes", state.user.uid)
+      );
+      if (voteSnap.exists()) state.votedIds.add(state.activeThreadId);
+      else state.votedIds.delete(state.activeThreadId);
+      saveLocalVotes(state.user.uid);
+    } catch (_) {}
+  }
+
+  async function openThread(threadId, updateHistory) {
+    state.activeThreadId = threadId;
+    if (updateHistory) syncUrl();
+
+    if (useDemoMode) {
+      var found = demoData.threads.find(function (th) { return th.id === threadId; });
+      if (!found) {
+        showToast(t("com.err.notFound"));
+        closeDetail(true);
+        return;
+      }
+      state.activeThread = found;
+      state.replies = (demoData.replies[threadId] || []).slice();
+      renderDetailView();
+      window.scrollTo({ top: 0, behavior: "auto" });
+      return;
+    }
+    if (!fb) return;
+
+    var fs = fb.fsMod;
+    try {
+      var snap = await fs.getDoc(fs.doc(fb.db, "threads", threadId));
+      if (!snap.exists()) {
+        showToast(t("com.err.notFound"));
+        closeDetail(true);
+        return;
+      }
+      state.activeThread = Object.assign({ id: snap.id }, snap.data());
+
+      var repSnap = await fs.getDocs(
+        fs.query(
+          fs.collection(fb.db, "threads", threadId, "replies"),
+          fs.orderBy("createdAt", "asc"),
+          fs.limit(REPLIES_PAGE_SIZE)
+        )
+      );
+      state.replies = repSnap.docs.map(function (d) {
+        return Object.assign({ id: d.id }, d.data());
+      });
+      await reconcileActiveThreadVote();
+      renderDetailView();
+      window.scrollTo({ top: 0, behavior: "auto" });
+    } catch (_) {
+      showToast(t("com.err.generic"));
+    }
+  }
+
+  function closeDetail(updateHistory) {
+    state.activeThreadId = null;
+    state.activeThread = null;
+    state.replies = [];
+    els.detailView.hidden = true;
+    els.listView.hidden = false;
+    if (updateHistory) syncUrl();
+    if (!state.threads.length) loadThreads(false);
+    else renderThreadList();
+  }
+
+  async function handleToggleVote(threadId) {
+    if (!state.user) {
+      handleSignIn();
+      return;
+    }
+
+    var target = state.threads.find(function (th) { return th.id === threadId; });
+    if (!target && state.activeThread && state.activeThread.id === threadId) {
+      target = state.activeThread;
+    }
+    if (!target) return;
+
+    if (useDemoMode) {
+      var already = state.votedIds.has(threadId);
+      if (already) {
+        state.votedIds.delete(threadId);
+        target.voteCount = Math.max(0, (target.voteCount || 0) - 1);
+      } else {
+        state.votedIds.add(threadId);
+        target.voteCount = (target.voteCount || 0) + 1;
+      }
+      saveLocalVotes(state.user.uid);
+      if (state.activeThreadId === threadId) renderDetailView();
+      else renderThreadList();
+      return;
+    }
+
+    var fs = fb.fsMod;
+    var uid = state.user.uid;
+    var threadRef = fs.doc(fb.db, "threads", threadId);
+    var voteRef = fs.doc(fb.db, "threads", threadId, "votes", uid);
+
+    try {
+      var voteSnap = await fs.getDoc(voteRef);
+      var hasVoted = voteSnap.exists();
+      var batch = fs.writeBatch(fb.db);
+      if (hasVoted) {
+        batch.delete(voteRef);
+        batch.update(threadRef, { voteCount: fs.increment(-1) });
+        await batch.commit();
+        state.votedIds.delete(threadId);
+        target.voteCount = Math.max(0, (target.voteCount || 0) - 1);
+      } else {
+        batch.set(voteRef, { createdAt: fs.serverTimestamp() });
+        batch.update(threadRef, { voteCount: fs.increment(1) });
+        await batch.commit();
+        state.votedIds.add(threadId);
+        target.voteCount = (target.voteCount || 0) + 1;
+      }
+      saveLocalVotes(uid);
+      if (state.activeThread && state.activeThread.id === threadId) {
+        state.activeThread.voteCount = target.voteCount;
+        renderDetailView();
+      } else {
+        renderThreadList();
+      }
+    } catch (err) {
+      showToast(await mapFirestoreError(err));
+    }
+  }
+
+  async function handleSubmitPost(e) {
+    e.preventDefault();
+    if (!state.user) return;
+    var catInput = els.postForm.querySelector('input[name="category"]:checked');
+    var category = catInput ? catInput.value : "question";
+    var title = els.postTitleInput.value.trim();
+    var body = els.postBodyInput.value.trim();
+    var appPlatform = els.postPlatform.value || "";
+    var appVersion = els.postVersion.value.trim();
+
+    if (title.length < 5 || title.length > 140) {
+      els.formError.textContent = t("com.err.titleShort");
+      els.formError.hidden = false;
+      return;
+    }
+    if (body.length < 10 || body.length > 4000) {
+      els.formError.textContent = t("com.err.bodyShort");
+      els.formError.hidden = false;
+      return;
+    }
+    els.formError.hidden = true;
+    els.dialogSubmit.disabled = true;
+
+    try {
+      if (useDemoMode) {
+        var now = Date.now();
+        if (state.editingThreadId) {
+          var ex = demoData.threads.find(function (th) { return th.id === state.editingThreadId; });
+          if (ex) {
+            ex.category = category;
+            ex.title = title;
+            ex.body = body;
+            ex.appPlatform = appPlatform;
+            ex.appVersion = appVersion;
+            ex.updatedAt = now;
+          }
+          els.postDialog.close();
+          if (state.activeThreadId === state.editingThreadId) renderDetailView();
+          else renderThreadList();
+        } else {
+          var newId = "demo-" + now;
+          var newThread = {
+            id: newId,
+            category: category,
+            title: title,
+            body: body,
+            authorUid: state.user.uid,
+            authorName: state.user.displayName || "Demo User",
+            authorPhoto: state.user.photoURL || "",
+            appPlatform: appPlatform,
+            appVersion: appVersion,
+            status: "open",
+            pinned: false,
+            locked: false,
+            voteCount: 0,
+            replyCount: 0,
+            createdAt: now,
+            updatedAt: now,
+            lastActivityAt: now
+          };
+          demoData.threads.unshift(newThread);
+          demoData.replies[newId] = [];
+          els.postDialog.close();
+          await loadThreads(false);
+          await openThread(newId, true);
+        }
+        return;
+      }
+
+      var fs = fb.fsMod;
+      if (state.editingThreadId) {
+        await fs.updateDoc(fs.doc(fb.db, "threads", state.editingThreadId), {
+          category: category,
+          title: title,
+          body: body,
+          appPlatform: appPlatform,
+          appVersion: appVersion,
+          updatedAt: fs.serverTimestamp()
+        });
+        els.postDialog.close();
+        await openThread(state.editingThreadId, false);
+        await loadThreads(false);
+      } else {
+        var threadRef = fs.doc(fs.collection(fb.db, "threads"));
+        var batch = fs.writeBatch(fb.db);
+        var nowTs = fs.serverTimestamp();
+        batch.set(threadRef, {
+          category: category,
+          title: title,
+          body: body,
+          authorUid: state.user.uid,
+          authorName: (state.user.displayName || "User").slice(0, 60),
+          authorPhoto: (state.user.photoURL || "").slice(0, 300),
+          appPlatform: appPlatform,
+          appVersion: appVersion.slice(0, 24),
+          status: "open",
+          pinned: false,
+          locked: false,
+          voteCount: 0,
+          replyCount: 0,
+          lastReplyId: "",
+          lastDeletedReplyId: "",
+          createdAt: nowTs,
+          updatedAt: nowTs,
+          lastActivityAt: nowTs
+        });
+        if (!isUserAdmin(state.user.uid)) {
+          batch.set(fs.doc(fb.db, "rateLimits", state.user.uid), { lastPostAt: nowTs }, { merge: true });
+        }
+        await batch.commit();
+        els.postDialog.close();
+        await loadThreads(false);
+        await openThread(threadRef.id, true);
+      }
+    } catch (err) {
+      els.formError.textContent = await mapFirestoreError(err);
+      els.formError.hidden = false;
+    } finally {
+      els.dialogSubmit.disabled = false;
+    }
+  }
+
+  async function handleSubmitReply(e) {
+    e.preventDefault();
+    if (!state.user || !state.activeThreadId) return;
+    var body = els.replyInput.value.trim();
+    if (body.length < 2 || body.length > 3000) return;
+
+    els.replySubmit.disabled = true;
+    try {
+      if (useDemoMode) {
+        var now = Date.now();
+        var list = demoData.replies[state.activeThreadId] || (demoData.replies[state.activeThreadId] = []);
+        list.push({
+          id: "r-" + now,
+          body: body,
+          authorUid: state.user.uid,
+          authorName: state.user.displayName || "Demo User",
+          authorPhoto: state.user.photoURL || "",
+          isAdmin: isUserAdmin(state.user.uid),
+          createdAt: now,
+          updatedAt: now
+        });
+        state.activeThread.replyCount = list.length;
+        state.activeThread.lastActivityAt = now;
+        els.replyInput.value = "";
+        await openThread(state.activeThreadId, false);
+        return;
+      }
+
+      var fs = fb.fsMod;
+      var threadId = state.activeThreadId;
+      var threadRef = fs.doc(fb.db, "threads", threadId);
+      var replyRef = fs.doc(fs.collection(fb.db, "threads", threadId, "replies"));
+      var batch = fs.writeBatch(fb.db);
+      var nowTs = fs.serverTimestamp();
+
+      batch.set(replyRef, {
+        body: body,
+        authorUid: state.user.uid,
+        authorName: (state.user.displayName || "User").slice(0, 60),
+        authorPhoto: (state.user.photoURL || "").slice(0, 300),
+        isAdmin: isUserAdmin(state.user.uid),
+        createdAt: nowTs,
+        updatedAt: nowTs
+      });
+      batch.update(threadRef, {
+        replyCount: fs.increment(1),
+        lastActivityAt: nowTs,
+        lastReplyId: replyRef.id
+      });
+      if (!isUserAdmin(state.user.uid)) {
+        batch.set(fs.doc(fb.db, "rateLimits", state.user.uid), { lastPostAt: nowTs }, { merge: true });
+      }
+      await batch.commit();
+      els.replyInput.value = "";
+      await openThread(threadId, false);
+    } catch (err) {
+      showToast(await mapFirestoreError(err));
+    } finally {
+      els.replySubmit.disabled = false;
+    }
+  }
+
+  async function handleDeleteReply(replyId) {
+    if (!state.activeThreadId) return;
+    try {
+      if (useDemoMode) {
+        var list = demoData.replies[state.activeThreadId] || [];
+        demoData.replies[state.activeThreadId] = list.filter(function (r) { return r.id !== replyId; });
+        state.activeThread.replyCount = demoData.replies[state.activeThreadId].length;
+        await openThread(state.activeThreadId, false);
+        return;
+      }
+      var fs = fb.fsMod;
+      var threadId = state.activeThreadId;
+      var batch = fs.writeBatch(fb.db);
+      batch.delete(fs.doc(fb.db, "threads", threadId, "replies", replyId));
+      batch.update(fs.doc(fb.db, "threads", threadId), {
+        replyCount: fs.increment(-1),
+        lastDeletedReplyId: replyId
+      });
+      await batch.commit();
+      await openThread(threadId, false);
+    } catch (err) {
+      showToast(await mapFirestoreError(err));
+    }
+  }
+
+  async function handleDeleteThread(threadId) {
+    try {
+      if (useDemoMode) {
+        demoData.threads = demoData.threads.filter(function (th) { return th.id !== threadId; });
+        delete demoData.replies[threadId];
+        closeDetail(true);
+        await loadThreads(false);
+        return;
+      }
+      await fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, "threads", threadId));
+      state.threads = state.threads.filter(function (th) { return th.id !== threadId; });
+      closeDetail(true);
+    } catch (err) {
+      showToast(await mapFirestoreError(err));
+    }
+  }
+
+  async function handleUpdateThreadStatus(threadId, status) {
+    try {
+      if (useDemoMode) {
+        if (state.activeThread && state.activeThread.id === threadId) {
+          state.activeThread.status = status;
+          renderDetailView();
+        }
+        return;
+      }
+      var fs = fb.fsMod;
+      await fs.updateDoc(fs.doc(fb.db, "threads", threadId), {
+        status: status,
+        updatedAt: fs.serverTimestamp()
+      });
+      if (state.activeThread && state.activeThread.id === threadId) {
+        state.activeThread.status = status;
+        renderDetailView();
+      }
+      var inList = state.threads.find(function (th) { return th.id === threadId; });
+      if (inList) inList.status = status;
+    } catch (err) {
+      showToast(await mapFirestoreError(err));
+    }
+  }
+
+  async function handleToggleThreadFlag(threadId, field, value) {
+    try {
+      if (useDemoMode) {
+        if (state.activeThread && state.activeThread.id === threadId) {
+          state.activeThread[field] = value;
+          renderDetailView();
+        }
+        return;
+      }
+      var fs = fb.fsMod;
+      var payload = { updatedAt: fs.serverTimestamp() };
+      payload[field] = value;
+      await fs.updateDoc(fs.doc(fb.db, "threads", threadId), payload);
+      if (state.activeThread && state.activeThread.id === threadId) {
+        state.activeThread[field] = value;
+        renderDetailView();
+      }
+      var inList = state.threads.find(function (th) { return th.id === threadId; });
+      if (inList) inList[field] = value;
+    } catch (err) {
+      showToast(await mapFirestoreError(err));
+    }
+  }
+
+  async function handleBanUser(targetUid) {
+    if (useDemoMode || !fb) return;
+    try {
+      var fs = fb.fsMod;
+      await fs.setDoc(fs.doc(fb.db, "rateLimits", targetUid), { banned: true }, { merge: true });
+      showToast("User restricted.");
+    } catch (err) {
+      showToast(await mapFirestoreError(err));
+    }
+  }
+
+  // ---- EVENT WIRING ----
+  function wireEvents() {
+    els.signinBtn.addEventListener("click", handleSignIn);
+    els.replySigninBtn.addEventListener("click", handleSignIn);
+    els.signoutBtn.addEventListener("click", handleSignOut);
+    els.newBtn.addEventListener("click", function () { openPostDialog(null); });
+    els.demoClose.addEventListener("click", function () { els.demoBanner.hidden = true; });
+
+    els.catBtns.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        state.category = btn.getAttribute("data-cat") || "all";
+        updateToolbarControls();
+        syncUrl();
+        loadThreads(false);
+      });
+    });
+
+    els.sortBtns.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        state.sort = btn.getAttribute("data-sort") === "votes" ? "votes" : "recent";
+        updateToolbarControls();
+        syncUrl();
+        loadThreads(false);
+      });
+    });
+
+    els.searchInput.addEventListener("input", function () {
+      state.search = els.searchInput.value;
+      renderThreadList();
+    });
+
+    els.loadMoreBtn.addEventListener("click", function () { loadThreads(true); });
+    els.backBtn.addEventListener("click", function () { closeDetail(true); });
+    els.replyForm.addEventListener("submit", handleSubmitReply);
+
+    els.dialogClose.addEventListener("click", function () { els.postDialog.close(); });
+    els.dialogCancel.addEventListener("click", function () { els.postDialog.close(); });
+    els.postTitleInput.addEventListener("input", updateCharCounts);
+    els.postBodyInput.addEventListener("input", updateCharCounts);
+    els.postForm.addEventListener("submit", handleSubmitPost);
+
+    window.addEventListener("popstate", function () {
+      readUrlState();
+      updateToolbarControls();
+      if (state.activeThreadId) {
+        openThread(state.activeThreadId, false);
+      } else {
+        closeDetail(false);
+      }
+    });
+
+    document.addEventListener("noteelus:langchange", function () {
+      if (state.activeThreadId && state.activeThread) {
+        renderDetailView();
+      } else {
+        renderThreadList();
+      }
+    });
+  }
+
+  async function boot() {
+    wireEvents();
+    readUrlState();
+    updateToolbarControls();
+    updateAuthBar();
+
+    if (!isConfigured && !useDemoMode) {
+      els.setupCard.hidden = false;
+      els.listView.hidden = true;
+      return;
+    }
+
+    if (useDemoMode) {
+      els.demoBanner.hidden = false;
+      initDemoData();
+      if (state.activeThreadId) {
+        await loadThreads(false);
+        await openThread(state.activeThreadId, false);
+      } else {
+        await loadThreads(false);
+      }
+      return;
+    }
+
+    try {
+      await initFirebase();
+      if (state.activeThreadId) {
+        await openThread(state.activeThreadId, false);
+      } else {
+        await loadThreads(false);
+      }
+    } catch (_) {
+      els.setupCard.hidden = false;
+      els.listView.hidden = true;
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
+  }
+})();

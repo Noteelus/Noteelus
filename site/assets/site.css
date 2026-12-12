@@ -53,7 +53,7 @@ body {
 }
 main { flex: 1; }
 a { color: inherit; }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 img, video { display: block; max-width: 100%; }
 
 :focus-visible {
@@ -174,6 +174,11 @@ img, video { display: block; max-width: 100%; }
 .nav-link:hover, .nav-link:focus-visible {
   background: var(--surface-alt);
   color: var(--ink);
+}
+.nav-link[aria-current="page"] {
+  background: var(--surface-alt);
+  color: var(--ink);
+  font-weight: 600;
 }
 .nav-link svg { width: 15px; height: 15px; display: block; flex-shrink: 0; opacity: .82; }
 .nav-link:hover svg { opacity: 1; }
@@ -1131,22 +1136,24 @@ img, video { display: block; max-width: 100%; }
 }
 
 @media (max-width: 600px) {
-  .topbar-inner { padding: 10px 14px; gap: 6px; }
-  .topbar-left { gap: 8px; }
-  .brand { gap: 6px; font-size: 15.5px; }
-  .tools { gap: 3px; }
+  .topbar-inner { padding: 10px 12px; gap: 6px; }
+  .topbar-left { gap: 6px; }
+  .brand { gap: 6px; font-size: 15px; }
+  .brand img { width: 24px; height: 24px; }
+  .tools { gap: 3px; flex-shrink: 0; }
   .tools-sep { display: none; }
-  .icon-btn { width: 32px; height: 32px; padding: 0; justify-content: center; flex-shrink: 0; }
-  .icon-btn.icon-only { width: 32px; height: 32px; }
+  .icon-btn { width: 30px; height: 30px; padding: 0; justify-content: center; flex-shrink: 0; }
+  .icon-btn.icon-only { width: 30px; height: 30px; }
   .icon-btn [data-theme-label],
   .icon-btn [data-coffee-label] { display: none; }
-  .lang-trigger { height: 32px; padding: 0 7px; gap: 4px; font-size: 12px; }
+  .lang-trigger { height: 30px; padding: 0 6px; gap: 4px; font-size: 12px; }
   .lang-name-full { display: none; }
   .lang-name-short { display: inline; }
-  .nav-link { width: 32px; height: 32px; padding: 0; gap: 0; justify-content: center; flex-shrink: 0; }
+  .nav-link { width: 30px; height: 30px; padding: 0; gap: 0; justify-content: center; flex-shrink: 0; }
+  .nav-link.top-coffee { display: none; }
   .nav-link span { display: none; }
   .nav-link svg { width: 15px; height: 15px; }
-  .btn.small { height: 32px; padding: 0 10px; font-size: 12px; }
+  .btn.small { height: 30px; padding: 0 9px; font-size: 12px; }
   .wrap { padding: 0 16px; }
   .hero { padding: 36px 0 44px; }
   .emblem { width: 50px; height: 50px; }
