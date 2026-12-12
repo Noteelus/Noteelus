@@ -368,9 +368,19 @@ class AgendaRepository(
         dateIso: String,
         detail: String = "",
     ): String {
-        val uuid = Uuid.random().toString()
+        val date = AgendaDate.parse(dateIso)
+        val dayBit = date?.dayBit ?: 0
         val template = agendaDao.templateByUuid(templateUuid)
+        val deterministicUuid = "rec:$spaceId:$templateUuid:$dateIso"
+        val existing = agendaDao.magnetInstanceByUuid(deterministicUuid)
+        val uuid = if (existing == null || existing.deletedAt != null) {
+            deterministicUuid
+        } else {
+            Uuid.random().toString()
+        }
         val pos = agendaDao.nextMagnetInstancePosition(spaceId, dateIso)
+        val now = nowMs()
+        val newTmplMask = (template?.defaultRecurrenceMask ?: 0) or dayBit
         agendaDao.upsertMagnetInstance(
             AgendaMagnetInstanceEntity(
                 uuid = uuid,
@@ -379,11 +389,21 @@ class AgendaRepository(
                 dateIso = dateIso,
                 detail = detail.trim(),
                 done = false,
-                recurrenceMask = template?.defaultRecurrenceMask ?: 0,
+                recurrenceMask = newTmplMask,
+                promotedGoogleEventId = null,
                 position = pos,
-                updatedAt = nowMs(),
+                updatedAt = now,
+                deletedAt = null,
             )
         )
+        if (template != null && dayBit != 0) {
+            if ((template.defaultRecurrenceMask and dayBit) == 0) {
+                agendaDao.upsertTemplate(
+                    template.copy(defaultRecurrenceMask = newTmplMask, updatedAt = now)
+                )
+            }
+            untombstoneFutureRecurringInstances(spaceId, templateUuid, dateIso, dayBit, newTmplMask, now)
+        }
         onMutated()
         return uuid
     }
@@ -414,6 +434,25 @@ class AgendaRepository(
                 template.defaultRecurrenceMask and date.dayBit.inv()
             }
             agendaDao.upsertTemplate(template.copy(defaultRecurrenceMask = tmplMask, updatedAt = now))
+            if (recurring) {
+                untombstoneFutureRecurringInstances(
+                    current.spaceId,
+                    current.templateUuid,
+                    current.dateIso,
+                    date.dayBit,
+                    tmplMask,
+                    now,
+                )
+            }
+        }
+        if (!recurring) {
+            tombstoneFutureUntouchedRecurringInstances(
+                current.spaceId,
+                current.templateUuid,
+                current.dateIso,
+                date.dayBit,
+                now,
+            )
         }
         onMutated()
     }
@@ -422,7 +461,78 @@ class AgendaRepository(
         val current = agendaDao.magnetInstanceByUuid(instanceUuid) ?: return
         val now = nowMs()
         agendaDao.upsertMagnetInstance(current.copy(deletedAt = now, updatedAt = now))
+        if (current.recurrenceMask != 0) {
+            val date = AgendaDate.parse(current.dateIso)
+            if (date != null) {
+                val template = agendaDao.templateByUuid(current.templateUuid)
+                if (template != null && (template.defaultRecurrenceMask and date.dayBit) != 0) {
+                    agendaDao.upsertTemplate(
+                        template.copy(
+                            defaultRecurrenceMask = template.defaultRecurrenceMask and date.dayBit.inv(),
+                            updatedAt = now,
+                        )
+                    )
+                }
+                tombstoneFutureUntouchedRecurringInstances(
+                    current.spaceId,
+                    current.templateUuid,
+                    current.dateIso,
+                    date.dayBit,
+                    now,
+                )
+            }
+        }
         onMutated()
+    }
+
+    private suspend fun untombstoneFutureRecurringInstances(
+        spaceId: Long,
+        templateUuid: String,
+        afterDateIso: String,
+        dayBit: Int,
+        recurrenceMask: Int,
+        now: Long,
+    ) {
+        val toRestore = agendaDao.allMagnetInstancesForSpace(spaceId).filter { inst ->
+            inst.uuid.startsWith("rec:") &&
+                inst.templateUuid == templateUuid &&
+                inst.deletedAt != null &&
+                inst.dateIso > afterDateIso &&
+                AgendaDate.parse(inst.dateIso)?.dayBit == dayBit
+        }.map { inst ->
+            inst.copy(
+                deletedAt = null,
+                done = false,
+                recurrenceMask = recurrenceMask,
+                updatedAt = now,
+            )
+        }
+        if (toRestore.isNotEmpty()) {
+            agendaDao.upsertMagnetInstances(toRestore)
+        }
+    }
+
+    private suspend fun tombstoneFutureUntouchedRecurringInstances(
+        spaceId: Long,
+        templateUuid: String,
+        afterDateIso: String,
+        dayBit: Int,
+        now: Long,
+    ) {
+        val toTombstone = agendaDao.allMagnetInstancesForSpace(spaceId).filter { inst ->
+            inst.uuid.startsWith("rec:") &&
+                inst.templateUuid == templateUuid &&
+                inst.deletedAt == null &&
+                inst.dateIso > afterDateIso &&
+                AgendaDate.parse(inst.dateIso)?.dayBit == dayBit &&
+                !inst.done &&
+                inst.detail.isBlank()
+        }.map { inst ->
+            inst.copy(deletedAt = now, updatedAt = now)
+        }
+        if (toTombstone.isNotEmpty()) {
+            agendaDao.upsertMagnetInstances(toTombstone)
+        }
     }
 
     suspend fun markMagnetPromoted(instanceUuid: String, googleEventId: String) {

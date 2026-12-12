@@ -297,7 +297,7 @@ fun AgendaMobileContent(
                         events = dayEvents,
                         isToday = selectedDate == today,
                         compact = false,
-                        hourHeight = 38.dp,
+                        hourHeight = 46.dp,
                         scopeAllSpaces = scopeAllSpaces,
                         spaceById = spaceById,
                         defaultAccent = defaultAccent,
