@@ -23,17 +23,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,8 +38,8 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -70,7 +67,10 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -82,14 +82,19 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.melanoxy.noteelus.PlatformOs
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
-import com.melanoxy.noteelus.data.local.domain.model.allNotes
 import com.melanoxy.noteelus.data.local.domain.model.keysName
 import com.melanoxy.noteelus.data.search.DeepSearchEngine
 import com.melanoxy.noteelus.data.search.DeepSearchOccurrence
@@ -162,6 +167,24 @@ private data class QuickSearchNoteItem(
     val spaceDotColor: Color?,
     val icon: String? = null,
 )
+
+private class RightAlignedBelowAnchorPositionProvider(
+    private val gapPx: Int,
+    private val marginPx: Int,
+) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val maxX = (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(marginPx)
+        val desiredX = (anchorBounds.right - popupContentSize.width).coerceIn(marginPx, maxX)
+        val maxY = (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx)
+        val desiredY = (anchorBounds.bottom + gapPx).coerceIn(marginPx, maxY)
+        return IntOffset(desiredX, desiredY)
+    }
+}
 
 internal fun buildDeepSearchHighlightedText(
     text: String,
@@ -253,34 +276,23 @@ fun DesktopPureTopBar(
         }.take(6)
     }
 
-    val initialLockedCount = if (scope == DeepSearchScope.ACTIVE_SPACE) {
-        deepSearchCorpus.lockedContainerCountActive
-    } else {
-        deepSearchCorpus.lockedContainerCountAll
-    }
-
-    val deepResults by produceState(
-        initialValue = DeepSearchResults(query = query, lockedContainerCount = initialLockedCount),
-        key1 = deepSearchCorpus,
-        key2 = query,
-        key3 = scope,
-    ) {
+    var deepResults by remember { mutableStateOf(DeepSearchResults(query = "")) }
+    LaunchedEffect(deepSearchCorpus, query, scope, fileInNoteTemplate) {
         val trimmed = query.trim()
-        value = if (trimmed.isEmpty()) {
-            DeepSearchResults(
-                query = query,
-                lockedContainerCount = if (scope == DeepSearchScope.ACTIVE_SPACE) {
-                    deepSearchCorpus.lockedContainerCountActive
-                } else {
-                    deepSearchCorpus.lockedContainerCountAll
-                },
-            )
+        val lockedCount = if (scope == DeepSearchScope.ACTIVE_SPACE) {
+            deepSearchCorpus.lockedContainerCountActive
         } else {
-            withContext(Dispatchers.Default) {
+            deepSearchCorpus.lockedContainerCountAll
+        }
+        if (trimmed.isEmpty()) {
+            deepResults = DeepSearchResults(query = query, lockedContainerCount = lockedCount)
+        } else {
+            deepResults = withContext(Dispatchers.Default) {
                 DeepSearchEngine.search(
                     corpus = deepSearchCorpus,
                     rawQuery = query,
                     scope = scope,
+                    maxTotal = 60,
                     attachedInNoteFormatter = { noteTitle -> fileInNoteTemplate.replace("%1\$s", noteTitle) },
                 )
             }
@@ -363,7 +375,15 @@ fun DesktopPureTopBar(
     val leadingIconTint = if (isPaletteOpen) Notee.colors.accent else Notee.colors.textMuted.copy(alpha = 0.85f)
 
     val hasQuery = query.trim().isNotEmpty()
+    val isQuerySettled = deepResults.query == query
     val activeListSize = if (hasQuery) flatOccurrences.size else recentNotes.size
+
+    val density = LocalDensity.current
+    val windowWidthPx = LocalWindowInfo.current.containerSize.width
+    val expandedWidth = remember(windowWidthPx, density) {
+        if (windowWidthPx <= 0) 680.dp
+        else with(density) { (windowWidthPx.toDp() - 24.dp).coerceIn(340.dp, 680.dp) }
+    }
 
     Box(
         modifier = modifier
@@ -534,9 +554,10 @@ fun DesktopPureTopBar(
             if (isPaletteOpen) {
                 val activeSpaceName = spacesTree.activeBranch()?.space?.name.orEmpty()
                 QuickCommandPaletteMenu(
-                    expanded = true,
                     query = query,
                     hasQuery = hasQuery,
+                    isQuerySettled = isQuerySettled,
+                    expandedWidth = expandedWidth,
                     scope = scope,
                     onScopeChange = {
                         scope = it
@@ -568,9 +589,10 @@ fun DesktopPureTopBar(
 
 @Composable
 private fun QuickCommandPaletteMenu(
-    expanded: Boolean,
     query: String,
     hasQuery: Boolean,
+    isQuerySettled: Boolean,
+    expandedWidth: Dp,
     scope: DeepSearchScope,
     onScopeChange: (DeepSearchScope) -> Unit,
     activeSpaceName: String,
@@ -586,39 +608,51 @@ private fun QuickCommandPaletteMenu(
     onAction: (ActionBarAction) -> Unit,
     onToggleFindInNote: () -> Unit,
 ) {
-    DropdownMenu(
-        expanded = expanded,
+    val density = LocalDensity.current
+    val gapPx = with(density) { 6.dp.roundToPx() }
+    val marginPx = with(density) { 12.dp.roundToPx() }
+    val positionProvider = remember(gapPx, marginPx) {
+        RightAlignedBelowAnchorPositionProvider(gapPx = gapPx, marginPx = marginPx)
+    }
+
+    Popup(
+        popupPositionProvider = positionProvider,
         onDismissRequest = onDismiss,
-        offset = DpOffset(0.dp, 4.dp),
         properties = PopupProperties(focusable = false),
-        shape = RoundedCornerShape(12.dp),
-        containerColor = Notee.colors.menuBg,
-        border = BorderStroke(1.dp, Notee.colors.cardBorder),
     ) {
-        if (!hasQuery) {
-            EmptyQuickPaletteContent(
-                recentNotes = recentNotes,
-                selectedIndex = selectedIndex,
-                lockedContainerCount = deepResults.lockedContainerCount,
-                onSelectRecentNote = onSelectRecentNote,
-                onAction = onAction,
-                onToggleFindInNote = onToggleFindInNote,
-            )
-        } else {
-            ExpandedDeepSearchContent(
-                query = query,
-                scope = scope,
-                onScopeChange = onScopeChange,
-                activeSpaceName = activeSpaceName,
-                defaultAccent = defaultAccent,
-                deepResults = deepResults,
-                flatOccurrences = flatOccurrences,
-                selectedIndex = selectedIndex,
-                onHoverIndex = onHoverIndex,
-                onSelectOccurrence = onSelectOccurrence,
-                onAction = onAction,
-                onToggleFindInNote = onToggleFindInNote,
-            )
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = Notee.colors.menuBg,
+            border = BorderStroke(1.dp, Notee.colors.cardBorder),
+            shadowElevation = 12.dp,
+        ) {
+            if (!hasQuery) {
+                EmptyQuickPaletteContent(
+                    recentNotes = recentNotes,
+                    selectedIndex = selectedIndex,
+                    lockedContainerCount = deepResults.lockedContainerCount,
+                    onSelectRecentNote = onSelectRecentNote,
+                    onAction = onAction,
+                    onToggleFindInNote = onToggleFindInNote,
+                )
+            } else {
+                ExpandedDeepSearchContent(
+                    query = query,
+                    isQuerySettled = isQuerySettled,
+                    expandedWidth = expandedWidth,
+                    scope = scope,
+                    onScopeChange = onScopeChange,
+                    activeSpaceName = activeSpaceName,
+                    defaultAccent = defaultAccent,
+                    deepResults = deepResults,
+                    flatOccurrences = flatOccurrences,
+                    selectedIndex = selectedIndex,
+                    onHoverIndex = onHoverIndex,
+                    onSelectOccurrence = onSelectOccurrence,
+                    onAction = onAction,
+                    onToggleFindInNote = onToggleFindInNote,
+                )
+            }
         }
     }
 }
@@ -634,8 +668,8 @@ private fun EmptyQuickPaletteContent(
 ) {
     Column(
         modifier = Modifier
-            .widthIn(min = 320.dp, max = 380.dp)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .width(360.dp)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
     ) {
         Text(
             text = stringResource(Res.string.top_bar_search_recent_notes),
@@ -761,15 +795,12 @@ private fun EmptyQuickPaletteContent(
     }
 }
 
-private sealed interface PaletteFlatRow {
-    data class SpaceHeader(val group: DeepSearchSpaceGroup) : PaletteFlatRow
-    data class OccurrenceRow(val occurrence: DeepSearchOccurrence, val flatIndex: Int) : PaletteFlatRow
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ExpandedDeepSearchContent(
     query: String,
+    isQuerySettled: Boolean,
+    expandedWidth: Dp,
     scope: DeepSearchScope,
     onScopeChange: (DeepSearchScope) -> Unit,
     activeSpaceName: String,
@@ -783,31 +814,28 @@ private fun ExpandedDeepSearchContent(
     onToggleFindInNote: () -> Unit,
 ) {
     val selectedOccurrence = flatOccurrences.getOrNull(selectedIndex) ?: flatOccurrences.firstOrNull()
-    val flatRows = remember(deepResults.groups) {
-        buildList {
-            var occCounter = 0
-            for (group in deepResults.groups) {
-                add(PaletteFlatRow.SpaceHeader(group))
-                for (occ in group.occurrences) {
-                    add(PaletteFlatRow.OccurrenceRow(occ, occCounter++))
-                }
-            }
-        }
+    val listScrollState = rememberScrollState()
+    val rowBounds = remember { mutableStateMapOf<Int, Pair<Int, Int>>() }
+    var listViewportHeight by remember { mutableStateOf(0) }
+
+    LaunchedEffect(deepResults.query, deepResults.groups.size) {
+        rowBounds.clear()
     }
 
-    val listState = rememberLazyListState()
-    LaunchedEffect(selectedIndex, flatRows.size) {
-        val targetListIdx = flatRows.indexOfFirst { it is PaletteFlatRow.OccurrenceRow && it.flatIndex == selectedIndex }
-        if (targetListIdx >= 0) {
-            val visibleIndices = listState.layoutInfo.visibleItemsInfo.map { it.index }
-            if (targetListIdx !in visibleIndices) {
-                listState.scrollToItem((targetListIdx - 1).coerceAtLeast(0))
-            }
+    LaunchedEffect(selectedIndex, flatOccurrences.size, listViewportHeight) {
+        val bounds = rowBounds[selectedIndex] ?: return@LaunchedEffect
+        val (rowTop, rowHeight) = bounds
+        val rowBottom = rowTop + rowHeight
+        val currentScroll = listScrollState.value
+        if (rowTop < currentScroll) {
+            listScrollState.animateScrollTo(rowTop)
+        } else if (listViewportHeight > 0 && rowBottom > currentScroll + listViewportHeight) {
+            listScrollState.animateScrollTo(rowBottom - listViewportHeight)
         }
     }
 
     Column(
-        modifier = Modifier.width(680.dp),
+        modifier = Modifier.width(expandedWidth),
     ) {
         // 1. Scope selector + summary counts
         DeepSearchScopeBar(
@@ -819,53 +847,49 @@ private fun ExpandedDeepSearchContent(
 
         HorizontalDivider(color = Notee.colors.cardBorder)
 
-        // 2. Space-grouped occurrence list
+        // 2. Space-grouped occurrence list (plain Column + verticalScroll avoids SubcomposeLayout intrinsic crash)
         if (flatOccurrences.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 22.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                Text(
-                    text = stringResource(Res.string.top_bar_no_matching_notes),
-                    color = Notee.colors.textMuted,
-                    fontSize = 12.5.sp,
-                )
+            if (isQuerySettled) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 22.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.top_bar_no_matching_notes),
+                        color = Notee.colors.textMuted,
+                        fontSize = 12.5.sp,
+                    )
+                }
+            } else {
+                Spacer(Modifier.height(48.dp))
             }
         } else {
-            LazyColumn(
-                state = listState,
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 236.dp)
+                    .onGloballyPositioned { listViewportHeight = it.size.height }
+                    .verticalScroll(listScrollState)
                     .padding(vertical = 4.dp),
             ) {
-                itemsIndexed(
-                    items = flatRows,
-                    key = { _, row ->
-                        when (row) {
-                            is PaletteFlatRow.SpaceHeader -> "hdr-${row.group.spaceId}-${row.group.isSharedWithMe}"
-                            is PaletteFlatRow.OccurrenceRow -> row.occurrence.id
-                        }
-                    },
-                ) { _, row ->
-                    when (row) {
-                        is PaletteFlatRow.SpaceHeader -> {
-                            SpaceGroupHeaderRow(
-                                group = row.group,
-                                defaultAccent = defaultAccent,
-                            )
-                        }
-                        is PaletteFlatRow.OccurrenceRow -> {
-                            DeepSearchOccurrenceRow(
-                                occurrence = row.occurrence,
-                                query = query,
-                                isSelected = row.flatIndex == selectedIndex,
-                                onHover = { onHoverIndex(row.flatIndex) },
-                                onClick = { onSelectOccurrence(row.occurrence) },
-                            )
-                        }
+                var runningIndex = 0
+                for (group in deepResults.groups) {
+                    SpaceGroupHeaderRow(
+                        group = group,
+                        defaultAccent = defaultAccent,
+                    )
+                    for (occ in group.occurrences) {
+                        val flatIndex = runningIndex++
+                        DeepSearchOccurrenceRow(
+                            occurrence = occ,
+                            query = deepResults.query.ifBlank { query },
+                            isSelected = flatIndex == selectedIndex,
+                            onBoundsKnown = { top, height -> rowBounds[flatIndex] = top to height },
+                            onHover = { onHoverIndex(flatIndex) },
+                            onClick = { onSelectOccurrence(occ) },
+                        )
                     }
                 }
             }
@@ -876,7 +900,7 @@ private fun ExpandedDeepSearchContent(
             HorizontalDivider(color = Notee.colors.cardBorder)
             DeepSearchPreviewPane(
                 occurrence = selectedOccurrence,
-                query = query,
+                query = deepResults.query.ifBlank { query },
                 defaultAccent = defaultAccent,
                 onOpen = { onSelectOccurrence(selectedOccurrence) },
             )
@@ -994,6 +1018,7 @@ private fun DeepSearchScopeBar(
                 onClick = { onScopeChange(DeepSearchScope.ACTIVE_SPACE) },
             )
         }
+        Spacer(Modifier.width(12.dp))
         Text(
             text = statsSummary,
             color = Notee.colors.textMuted,
@@ -1081,6 +1106,7 @@ private fun DeepSearchOccurrenceRow(
     occurrence: DeepSearchOccurrence,
     query: String,
     isSelected: Boolean,
+    onBoundsKnown: (top: Int, height: Int) -> Unit,
     onHover: () -> Unit,
     onClick: () -> Unit,
 ) {
@@ -1118,6 +1144,9 @@ private fun DeepSearchOccurrenceRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .onGloballyPositioned { coords ->
+                onBoundsKnown(coords.positionInParent().y.toInt(), coords.size.height)
+            }
             .padding(horizontal = 6.dp, vertical = 1.dp)
             .clip(RoundedCornerShape(8.dp))
             .then(
