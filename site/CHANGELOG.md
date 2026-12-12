@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.164] - 2026-12-12
+- Upgraded the top search bar (`⌘P`) into a unified cross-Space deep search panel with a `All Spaces` / `Active Space` scope switch, Space-grouped full-text occurrences, live context preview, attached filename matches, and direct jump to the matched occurrence with pre-filled in-note find.
+- Extended deep search to cover unlocked non-Keychain encrypted containers in memory (purged immediately on lock) and « Shared with me » notes, while excluding Keychain containers and Trash and showing a subtle notice when locked containers are skipped.
+- Connected the same deep full-text search engine to the sidebar Explorer search on Desktop and Mobile.
+
 ## [1.0.163] - 2026-12-12
 - Enriched the clipboard hover preview with clickable links (both standalone URL items and URLs embedded inside copied text), click-to-reveal files in Finder/file manager, and quick **Expand** actions.
 - Added an expanded clipboard lightbox and reader window with zoom/pan/save-to-file for images and full-text search, monospace toggle, selectable text, and clickable links for long text, URLs, and file lists.
