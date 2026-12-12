@@ -11,7 +11,7 @@ window.NOTEELUS_FIREBASE_CONFIG = {
 // Firebase Auth UIDs granted moderator/team controls in the UI
 // (must also match isAdmin() in docs/firebase/firestore.rules).
 window.NOTEELUS_COMMUNITY_ADMINS = [
-  // "REPLACE_WITH_YOUR_ADMIN_UID"
+  "ocPwSnUu8PX1rjoZ26R2Ysp7NcH2"
 ];
 
 // Optional free Firebase App Check (reCAPTCHA v3) site key.

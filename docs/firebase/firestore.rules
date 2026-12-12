@@ -6,7 +6,7 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isSignedIn() && request.auth.uid in ['REPLACE_WITH_YOUR_ADMIN_UID'];
+      return isSignedIn() && request.auth.uid in ['ocPwSnUu8PX1rjoZ26R2Ysp7NcH2'];
     }
 
     function validStr(v, min, max) {
