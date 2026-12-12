@@ -1739,6 +1739,23 @@
     <string name="top_bar_quick_actions">Actions rapides</string>
     <string name="top_bar_find_in_note">Rechercher dans la note</string>
     <string name="top_bar_no_matching_notes">Aucune note correspondante</string>
+    <string name="top_bar_search_scope_all">Tous les Spaces</string>
+    <string name="top_bar_search_scope_active">Space actif</string>
+    <string name="top_bar_search_scope_active_named">Space actif (%1$s)</string>
+    <string name="top_bar_search_active_badge">Actif</string>
+    <string name="top_bar_search_file_badge">Fichier</string>
+    <string name="top_bar_search_open_hint">Ouvrir ↵</string>
+    <string name="top_bar_search_recent_notes">Notes récentes</string>
+    <string name="top_bar_search_file_in_note">Joint dans %1$s</string>
+    <string name="top_bar_search_count_occ_one">1 occurrence</string>
+    <string name="top_bar_search_count_occ_many">%1$d occurrences</string>
+    <string name="top_bar_search_count_note_one">1 note</string>
+    <string name="top_bar_search_count_note_many">%1$d notes</string>
+    <string name="top_bar_search_count_file_one">1 fichier</string>
+    <string name="top_bar_search_count_file_many">%1$d fichiers</string>
+    <string name="top_bar_search_locked_one">1 conteneur verrouillé exclu</string>
+    <string name="top_bar_search_locked_many">%1$d conteneurs verrouillés exclus</string>
+    <string name="top_bar_search_actions_label">Actions :</string>
 
     <!-- Ouverture de fichier depuis le système -->
     <string name="external_import_title_single">Importer un fichier</string>

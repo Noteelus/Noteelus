@@ -62,8 +62,12 @@ import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.isWebUrl
 import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
 import com.melanoxy.noteelus.notee.readNoteeEmbeds
+import com.melanoxy.noteelus.data.search.DeepSearchCorpus
+import com.melanoxy.noteelus.data.search.buildDeepSearchCorpus
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.transformLatest
+import noteelus.composeapp.generated.resources.shared_with_me_title
 import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteAttachmentLocalStatus
 import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteDetailsAttachmentItem
 import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteDetailsUiState
@@ -582,9 +586,12 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     private val explorerSelectionMutableStateFlow = MutableStateFlow<Set<String>>(emptySet())
     val explorerSelectionStateFlow = explorerSelectionMutableStateFlow.asStateFlow()
 
+    private val unlockedEncryptedBodiesMutableStateFlow = MutableStateFlow<Map<Long, String>>(emptyMap())
+
     // The lock of an encrypted container takes its rows out of the selection, of Copier and Couper,
     // and off the highlighted row: nothing of it answers a key or a click while it is locked (§4)
     private val stopListeningToLocks = getKoin().getOrNull<ContainerVault>()?.onLock { locked ->
+        unlockedEncryptedBodiesMutableStateFlow.update { it - locked.noteIds }
         val keys = locked.noteIds.map { "n$it" }.toSet() + locked.folderIds.map(::folderKey) + listOfNotNull(locked.containerId?.let(::containerKey))
         explorerSelectionMutableStateFlow.update { it - keys }
         explorerClipboardMutableStateFlow.update { clipboard -> clipboard?.takeUnless { it.elements.any { element -> element.key in keys } } }
@@ -592,6 +599,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     }
 
     override fun onCleared() {
+        unlockedEncryptedBodiesMutableStateFlow.value = emptyMap()
         stopListeningToLocks?.invoke()
     }
 
@@ -622,6 +630,23 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 showLanInviteDialog(next)
             }
         }
+        val activeVault = vault
+        if (activeVault != null) {
+            viewModelScope.launch {
+                combine(
+                    activeVault.state.map { it.open }.distinctUntilChanged(),
+                    spacesTreeStateFlow,
+                ) { openUuids, _ -> openUuids }.collectLatest { openUuids ->
+                    if (openUuids.isEmpty()) {
+                        unlockedEncryptedBodiesMutableStateFlow.value = emptyMap()
+                    } else {
+                        unlockedEncryptedBodiesMutableStateFlow.value = withContext(Dispatchers.Default) {
+                            activeVault.openNonKeychainBodiesForSearch()
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private val isAnyDriveConnectedStateFlow: StateFlow<Boolean> = (sharedDriveService?.isAnyDriveConnectedFlow
@@ -649,6 +674,55 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = SpacesTree(),
     )
+
+    private val searchFileNamesStateFlow: StateFlow<Map<String, String>> = (documentFileRepository?.getAllDocumentFilesFlow()
+        ?.map { rows -> rows.associate { it.filePath.substringAfterLast('/').substringAfterLast('\\') to it.fileName } }
+        ?: flowOf(emptyMap()))
+        .stateIn(scope = viewModelScope, started = SharingStarted.WhileSubscribed(5_000), initialValue = emptyMap())
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val searchActiveEditorFlow = run {
+        var lastNoteId: Long? = Long.MIN_VALUE
+        noteEditorSession.editorStateFlow
+            .map { it.noteId to it.textFieldValue.text }
+            .distinctUntilChanged()
+            .transformLatest { value ->
+                if (value.first != lastNoteId) {
+                    lastNoteId = value.first
+                    emit(value)
+                } else {
+                    delay(150)
+                    emit(value)
+                }
+            }
+    }
+
+    private val deepSearchCorpusStateFlow: StateFlow<DeepSearchCorpus> = combine(
+        spacesTreeStateFlow,
+        sharedWithMeTreeStateFlow,
+        searchFileNamesStateFlow,
+        unlockedEncryptedBodiesMutableStateFlow,
+        searchActiveEditorFlow,
+    ) { spacesTree, sharedWithMeTree, fileNames, unlockedBodies, (activeNoteId, activeText) ->
+        val sharedWithMeLabel = getString(Res.string.shared_with_me_title)
+        val untitledLabel = getString(Res.string.file_name_untitled)
+        buildDeepSearchCorpus(
+            spacesTree = spacesTree,
+            sharedWithMeTree = sharedWithMeTree,
+            sharedWithMeLabel = sharedWithMeLabel,
+            untitledLabel = untitledLabel,
+            fileNamesByStoredName = fileNames,
+            unlockedEncryptedBodies = unlockedBodies,
+            activeEditorNoteId = activeNoteId,
+            activeEditorText = activeText,
+        )
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = DeepSearchCorpus(),
+        )
 
     // Keychain ("Trousseau") active container state for NoteeMainScreen routing
     data class ActiveKeychainState(
@@ -1308,6 +1382,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             lanRoomStatusStateFlow = lanRoomStatusStateFlow,
             installedBrowsersStateFlow = installedBrowsersStateFlow,
             linkBrowserOverridesStateFlow = linkBrowserPreferences.overridesFlow,
+            deepSearchCorpusStateFlow = deepSearchCorpusStateFlow,
             onToggleFavouritesOnly = {
                 viewModelScope.launch {
                     userPreferencesRepository.setExplorerFavouritesOnly(!favouritesOnlyStateFlow.value)

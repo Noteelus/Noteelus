@@ -1744,6 +1744,23 @@
     <string name="top_bar_quick_actions">Quick actions</string>
     <string name="top_bar_find_in_note">Find in current note</string>
     <string name="top_bar_no_matching_notes">No matching notes</string>
+    <string name="top_bar_search_scope_all">All Spaces</string>
+    <string name="top_bar_search_scope_active">Active Space</string>
+    <string name="top_bar_search_scope_active_named">Active (%1$s)</string>
+    <string name="top_bar_search_active_badge">Active</string>
+    <string name="top_bar_search_file_badge">File</string>
+    <string name="top_bar_search_open_hint">Open ↵</string>
+    <string name="top_bar_search_recent_notes">Recent notes</string>
+    <string name="top_bar_search_file_in_note">Attached in %1$s</string>
+    <string name="top_bar_search_count_occ_one">1 match</string>
+    <string name="top_bar_search_count_occ_many">%1$d matches</string>
+    <string name="top_bar_search_count_note_one">1 note</string>
+    <string name="top_bar_search_count_note_many">%1$d notes</string>
+    <string name="top_bar_search_count_file_one">1 file</string>
+    <string name="top_bar_search_count_file_many">%1$d files</string>
+    <string name="top_bar_search_locked_one">1 locked container excluded</string>
+    <string name="top_bar_search_locked_many">%1$d locked containers excluded</string>
+    <string name="top_bar_search_actions_label">Actions:</string>
 
     <!-- External file open confirmation -->
     <string name="external_import_title_single">Import file</string>
