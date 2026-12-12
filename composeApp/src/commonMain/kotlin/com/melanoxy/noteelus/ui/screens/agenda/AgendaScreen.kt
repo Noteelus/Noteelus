@@ -339,11 +339,13 @@ fun AgendaScreen(
             templates = snapshot.templates,
             onDismiss = { showMagnetManager = false },
             onCreate = { label, iconKey, color, mask ->
+                showMagnetManager = false
                 if (primarySpaceId > 0L) {
                     scope.launch { repository.createMagnetTemplate(primarySpaceId, label, iconKey, color, mask) }
                 }
             },
             onUpdate = { uuid, label, iconKey, color, mask ->
+                showMagnetManager = false
                 scope.launch { repository.updateMagnetTemplate(uuid, label, iconKey, color, mask) }
             },
             onDelete = { uuid ->

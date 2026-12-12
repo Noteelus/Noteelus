@@ -18,8 +18,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -49,10 +51,14 @@ import com.melanoxy.noteelus.data.agenda.toggleDayBit
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetTemplateEntity
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.PlatformCategory
+import com.melanoxy.noteelus.getPlatform
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
+import com.melanoxy.noteelus.ui.components.items.noteIconPicker.NoteIconPickerContent
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
+import com.melanoxy.noteelus.ui.icons.noteIconVector
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.containerSwatchOf
@@ -79,9 +85,11 @@ import noteelus.composeapp.generated.resources.agenda_goal_placeholder
 import noteelus.composeapp.generated.resources.agenda_magnet_add_button
 import noteelus.composeapp.generated.resources.agenda_magnet_color_label
 import noteelus.composeapp.generated.resources.agenda_magnet_create_title
+import noteelus.composeapp.generated.resources.agenda_magnet_edit_title
 import noteelus.composeapp.generated.resources.agenda_magnet_editor_title
 import noteelus.composeapp.generated.resources.agenda_magnet_icon_label
 import noteelus.composeapp.generated.resources.agenda_magnet_name_label
+import noteelus.composeapp.generated.resources.agenda_magnet_new_pill
 import noteelus.composeapp.generated.resources.agenda_magnet_repeat_days_label
 import noteelus.composeapp.generated.resources.agenda_note_picker_empty
 import noteelus.composeapp.generated.resources.agenda_note_picker_title
@@ -506,6 +514,8 @@ fun AgendaMagnetManagerDialog(
     var iconKey by remember { mutableStateOf("run") }
     var color by remember { mutableStateOf(ContainerColor.Green) }
     var recurrenceMask by remember { mutableStateOf(0) }
+    var iconSearchQuery by remember { mutableStateOf("") }
+    val isTouch = getPlatform().platformCategory == PlatformCategory.MOBILE
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = Notee.colors.accent,
@@ -517,13 +527,14 @@ fun AgendaMagnetManagerDialog(
 
     NoteeDialogBox(
         topCenterImageVector = null,
-        dialogTitleResourceId = if (editingUuid == null) Res.string.agenda_magnet_editor_title else Res.string.agenda_magnet_create_title,
+        dialogTitleResourceId = if (editingUuid == null) Res.string.agenda_magnet_create_title else Res.string.agenda_magnet_edit_title,
         dialogTextResourceId = null,
         dialogTextArgument = null,
         dismissTextResourceId = Res.string.dialog_box_dismiss_button,
         onDismissRequest = onDismiss,
-        confirmTextResourceId = if (editingUuid != null || label.isNotBlank()) Res.string.agenda_save else Res.string.agenda_magnet_add_button,
+        confirmTextResourceId = if (editingUuid != null) Res.string.agenda_save else Res.string.agenda_magnet_add_button,
         isConfirmEnabled = label.isNotBlank(),
+        maxWidth = 456.dp,
         onConfirmation = {
             val trimmed = label.trim()
             if (trimmed.isNotEmpty()) {
@@ -535,28 +546,40 @@ fun AgendaMagnetManagerDialog(
                 }
                 editingUuid = null
                 label = ""
+                iconSearchQuery = ""
                 recurrenceMask = 0
             }
         },
         additionalButtonTextResourceId = null,
         onAdditionalButtonClicked = {},
         additionalContent = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 520.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
                 if (templates.isNotEmpty()) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         templates.forEach { tmpl ->
                             val swatch = containerSwatchOf(ContainerColor.entries.firstOrNull { it.name == tmpl.color } ?: ContainerColor.Grey)
+                            val isSelected = editingUuid == tmpl.uuid
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(999.dp))
-                                    .background(swatch.copy(alpha = 0.14f))
-                                    .border(0.75.dp, swatch.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
+                                    .background(swatch.copy(alpha = if (isSelected) 0.28f else 0.14f))
+                                    .border(
+                                        width = if (isSelected) 1.5.dp else 0.75.dp,
+                                        color = if (isSelected) swatch else swatch.copy(alpha = 0.35f),
+                                        shape = RoundedCornerShape(999.dp),
+                                    )
                                     .clickable {
                                         editingUuid = tmpl.uuid
                                         label = tmpl.label
-                                        iconKey = tmpl.iconKey
+                                        iconKey = agendaNoteIconFor(tmpl.iconKey).wireValue
                                         color = ContainerColor.entries.firstOrNull { it.name == tmpl.color } ?: ContainerColor.Grey
                                         recurrenceMask = tmpl.defaultRecurrenceMask
                                     }
@@ -574,7 +597,14 @@ fun AgendaMagnetManagerDialog(
                                 )
                                 NoteeIconButton(
                                     icon = ActionbarIconPack.Trash,
-                                    onClick = { onDelete(tmpl.uuid) },
+                                    onClick = {
+                                        if (editingUuid == tmpl.uuid) {
+                                            editingUuid = null
+                                            label = ""
+                                            recurrenceMask = 0
+                                        }
+                                        onDelete(tmpl.uuid)
+                                    },
                                     tooltip = Res.string.agenda_a11y_delete_magnet_template,
                                     size = 20.dp,
                                     iconSize = 12.dp,
@@ -582,44 +612,90 @@ fun AgendaMagnetManagerDialog(
                                 )
                             }
                         }
+                        if (editingUuid != null) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(Notee.colors.accent.copy(alpha = 0.12f))
+                                    .border(0.75.dp, Notee.colors.accent.copy(alpha = 0.4f), RoundedCornerShape(999.dp))
+                                    .clickable {
+                                        editingUuid = null
+                                        label = ""
+                                        recurrenceMask = 0
+                                    }
+                                    .padding(horizontal = 9.dp, vertical = 4.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.agenda_magnet_new_pill),
+                                    style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.accent),
+                                )
+                            }
+                        }
                     }
                     HorizontalDivider(color = Notee.colors.divider)
                 }
 
-                OutlinedTextField(
-                    value = label,
-                    onValueChange = { label = it },
-                    label = { Text(stringResource(Res.string.agenda_magnet_name_label), fontSize = 12.sp) },
-                    singleLine = true,
-                    colors = fieldColors,
+                // Live preview pill + label input
+                val previewSwatch = containerSwatchOf(color)
+                val selectedNoteIcon = agendaNoteIconFor(iconKey)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxWidth(),
-                )
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(previewSwatch.copy(alpha = 0.16f))
+                            .border(0.75.dp, previewSwatch.copy(alpha = 0.40f), RoundedCornerShape(999.dp))
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    ) {
+                        Icon(
+                            imageVector = noteIconVector(selectedNoteIcon),
+                            contentDescription = null,
+                            tint = previewSwatch,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = label.ifBlank { stringResource(Res.string.agenda_magnet_name_label) },
+                            style = NoteeStyle().copy(
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = if (label.isBlank()) Notee.colors.textMuted else Notee.colors.text,
+                            ),
+                        )
+                    }
+                    OutlinedTextField(
+                        value = label,
+                        onValueChange = { label = it },
+                        label = { Text(stringResource(Res.string.agenda_magnet_name_label), fontSize = 12.sp) },
+                        singleLine = true,
+                        colors = fieldColors,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
 
                 Text(
                     text = stringResource(Res.string.agenda_magnet_icon_label),
                     style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textMuted),
                 )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    AGENDA_ICON_OPTIONS.forEach { opt ->
-                        val selected = iconKey == opt.key
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (selected) Notee.colors.accent.copy(alpha = 0.16f) else Notee.colors.insetBg)
-                                .border(1.dp, if (selected) Notee.colors.accent else Notee.colors.cardBorder, RoundedCornerShape(8.dp))
-                                .clickable { iconKey = opt.key },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = opt.imageVector,
-                                contentDescription = null,
-                                tint = if (selected) Notee.colors.accent else Notee.colors.icon,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
-                    }
-                }
+                NoteIconPickerContent(
+                    previewTitle = null,
+                    noteCount = 1,
+                    selectedIcon = selectedNoteIcon,
+                    isTouch = isTouch,
+                    onSelectIcon = { chosen ->
+                        if (chosen != null) iconKey = chosen.wireValue
+                    },
+                    searchQuery = iconSearchQuery,
+                    onSearchQueryChange = { iconSearchQuery = it },
+                    gridMaxHeight = 190.dp,
+                    showPreviewRow = false,
+                    includeDefaultIcon = false,
+                )
 
                 Text(
                     text = stringResource(Res.string.agenda_magnet_color_label),

@@ -561,6 +561,14 @@
     <string name="note_icon_pill">Medicamento</string>
     <string name="note_icon_paw">Pets</string>
     <string name="note_icon_hammer">Reforma</string>
+    <string name="note_icon_run">Corrida</string>
+    <string name="note_icon_utensils">Refeição</string>
+    <string name="note_icon_laundry">Lavanderia</string>
+    <string name="note_icon_broom">Limpeza</string>
+    <string name="note_icon_stethoscope">Médico</string>
+    <string name="note_icon_bed">Descanso</string>
+    <string name="note_icon_baby">Crianças</string>
+    <string name="note_icon_wine">Bebidas</string>
     <string name="note_icon_map">Mapa</string>
     <string name="note_icon_train">Trem</string>
     <string name="note_icon_bike">Bicicleta</string>
@@ -1911,6 +1919,8 @@
     <string name="agenda_save">Guardar</string>
     <string name="agenda_magnet_editor_title">Ímãs</string>
     <string name="agenda_magnet_create_title">Novo ímã</string>
+    <string name="agenda_magnet_edit_title">Editar ímã</string>
+    <string name="agenda_magnet_new_pill">+ Ímã</string>
     <string name="agenda_magnet_name_label">Rótulo curto</string>
     <string name="agenda_magnet_icon_label">Ícone</string>
     <string name="agenda_magnet_color_label">Cor</string>

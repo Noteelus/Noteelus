@@ -583,6 +583,14 @@
     <string name="note_icon_pill">Медицина</string>
     <string name="note_icon_paw">Питомцы</string>
     <string name="note_icon_hammer">Ремонт</string>
+    <string name="note_icon_run">Бег</string>
+    <string name="note_icon_utensils">Еда</string>
+    <string name="note_icon_laundry">Стирка</string>
+    <string name="note_icon_broom">Уборка</string>
+    <string name="note_icon_stethoscope">Врач</string>
+    <string name="note_icon_bed">Отдых</string>
+    <string name="note_icon_baby">Дети</string>
+    <string name="note_icon_wine">Встреча</string>
     <string name="note_icon_map">Карта</string>
     <string name="note_icon_train">Поезд</string>
     <string name="note_icon_bike">Велосипед</string>
@@ -1967,6 +1975,8 @@
     <string name="agenda_save">Сохранить</string>
     <string name="agenda_magnet_editor_title">Магниты</string>
     <string name="agenda_magnet_create_title">Новый магнит</string>
+    <string name="agenda_magnet_edit_title">Изменить магнит</string>
+    <string name="agenda_magnet_new_pill">+ Магнит</string>
     <string name="agenda_magnet_name_label">Короткая метка</string>
     <string name="agenda_magnet_icon_label">Иконка</string>
     <string name="agenda_magnet_color_label">Цвет</string>

@@ -30,11 +30,15 @@ class NoteIconSyncTest {
 
     @Test
     fun allCuratedIconsAndConvertersBuildCleanly() {
-        assertEquals(127, NoteIcon.entries.size)
-        assertEquals(127, NoteIcon.entries.map { it.wireValue }.toSet().size)
+        assertEquals(135, NoteIcon.entries.size)
+        assertEquals(135, NoteIcon.entries.map { it.wireValue }.toSet().size)
         assertEquals(8, NoteIconCategory.entries.size)
         NoteIconCategory.entries.forEach { category ->
-            val expectedCount = if (category == NoteIconCategory.General) 15 else 16
+            val expectedCount = when (category) {
+                NoteIconCategory.General -> 15
+                NoteIconCategory.Life -> 24
+                else -> 16
+            }
             assertEquals(expectedCount, NoteIcon.entries.count { it.category == category })
             assertNotNull(noteIconCategoryLabelResource(category))
         }

@@ -550,6 +550,14 @@
     <string name="note_icon_pill">药品</string>
     <string name="note_icon_paw">宠物</string>
     <string name="note_icon_hammer">装修</string>
+    <string name="note_icon_run">跑步</string>
+    <string name="note_icon_utensils">餐饮</string>
+    <string name="note_icon_laundry">洗衣</string>
+    <string name="note_icon_broom">保洁</string>
+    <string name="note_icon_stethoscope">医生</string>
+    <string name="note_icon_bed">休息</string>
+    <string name="note_icon_baby">亲子</string>
+    <string name="note_icon_wine">聚会</string>
     <string name="note_icon_map">地图</string>
     <string name="note_icon_train">火车</string>
     <string name="note_icon_bike">骑行</string>
@@ -1883,6 +1891,8 @@
     <string name="agenda_save">保存</string>
     <string name="agenda_magnet_editor_title">磁贴</string>
     <string name="agenda_magnet_create_title">新建磁贴</string>
+    <string name="agenda_magnet_edit_title">编辑磁贴</string>
+    <string name="agenda_magnet_new_pill">+ 磁贴</string>
     <string name="agenda_magnet_name_label">简短名称</string>
     <string name="agenda_magnet_icon_label">图标</string>
     <string name="agenda_magnet_color_label">颜色</string>
