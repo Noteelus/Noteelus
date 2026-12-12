@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.163] - 2026-12-12
+- Enriched the clipboard hover preview with clickable links (both standalone URL items and URLs embedded inside copied text), click-to-reveal files in Finder/file manager, and quick **Expand** actions.
+- Added an expanded clipboard lightbox and reader window with zoom/pan/save-to-file for images and full-text search, monospace toggle, selectable text, and clickable links for long text, URLs, and file lists.
+- Fixed right-click context menu submenus lingering when moving the pointer over dividers, disabled items, or other menu entries.
+
 ## [1.0.162] - 2026-12-11
 - Fixed menu bar tray capture actions refocusing Noteelus's main window or switching Spaces on macOS when triggered from another app, and kept the main window hidden cleanly until capture overlays close.
 
