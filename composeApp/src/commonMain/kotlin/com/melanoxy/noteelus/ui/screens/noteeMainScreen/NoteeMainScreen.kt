@@ -61,6 +61,7 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.SortMode
+import com.melanoxy.noteelus.data.local.domain.model.toShortcut
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
@@ -106,6 +107,7 @@ import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.keychain.KeychainRepository
 import com.melanoxy.noteelus.data.keychain.SecureClipboardController
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
+import com.melanoxy.noteelus.ui.screens.agenda.AgendaScreen
 import com.melanoxy.noteelus.ui.screens.keychain.KeychainScreen
 import com.melanoxy.noteelus.ui.components.fileTree.folderKey
 import com.melanoxy.noteelus.ui.components.fileTree.matchesExplorerQuery
@@ -259,6 +261,8 @@ fun NoteeMainScreen(
     val paneUiState = compositionViewModel.compositionUiState
     val isFullScreen by paneUiState.isFullScreenStateFlow.collectAsStateWithLifecycle()
     val isSettingsOpen by sharedComponentViewModel.isSettingsOpenStateFlow.collectAsStateWithLifecycle()
+    val isAgendaOpen by sharedComponentViewModel.isAgendaOpenStateFlow.collectAsStateWithLifecycle()
+    val mobileAgendaMode by sharedComponentViewModel.mobileAgendaModeStateFlow.collectAsStateWithLifecycle()
     val activeKeychain by sharedComponentViewModel.activeKeychainStateFlow.collectAsStateWithLifecycle()
     val keychainUiTrigger by sharedComponentViewModel.keychainUiTriggerStateFlow.collectAsStateWithLifecycle()
     val keychainRepository = currentKoinScope().getOrNull<KeychainRepository>()
@@ -311,6 +315,26 @@ fun NoteeMainScreen(
         userPreferencesRepository.userPreferencesFlow
     }.collectAsState(null)
     val textScale = userPreferences?.textScale ?: 1.0f
+
+    val agendaSinglePane: (@Composable () -> Unit)? = if (isAgendaOpen) {
+        {
+            NavigationBackHandler(
+                rememberNavigationEventState(NavigationEventInfo.None),
+                onBackCompleted = { sharedComponentViewModel.closeAgenda() },
+            )
+            AgendaScreen(
+                mobileMode = mobileAgendaMode,
+                onMobileModeChange = sharedComponentViewModel::setMobileAgendaMode,
+                onOpenNote = sharedComponentViewModel::openNoteFromAgenda,
+                onOpenCalendarSettings = {
+                    sharedComponentViewModel.closeAgenda()
+                    sharedComponentViewModel.openSettings()
+                },
+                onClose = sharedComponentViewModel::closeAgenda,
+                defaultAccent = userPreferences?.accentColor ?: AccentColor.Coral,
+            )
+        }
+    } else null
 
     // The editor and the pane of the split scroll together, as Réglages say. Full screen shows the pane alone
     val scrollSync = rememberScrollSync(isOn = (userPreferences?.scrollSync ?: true) && !isFullScreen)
@@ -413,7 +437,7 @@ fun NoteeMainScreen(
         )
     }
     if (topBarSlot != null) {
-        val showInTitleBar = platformIsDesktop() && !isFullScreen && !isMinimal && keychainSinglePane == null
+        val showInTitleBar = platformIsDesktop() && !isFullScreen && !isMinimal && keychainSinglePane == null && agendaSinglePane == null
         val latestActionBarUiState by rememberUpdatedState(actionBarUiState)
         val latestIsPaletteOpen by rememberUpdatedState(isQuickPaletteOpen)
         val latestOnToggleFindInNote by rememberUpdatedState {
@@ -466,6 +490,10 @@ fun NoteeMainScreen(
                         isQuickPaletteOpen = !isQuickPaletteOpen
                         return@onPreviewKeyEvent true
                     }
+                    if (event.toShortcut() == KeyShortcut.AGENDA) {
+                        sharedComponentViewModel.toggleAgenda()
+                        return@onPreviewKeyEvent true
+                    }
                     val spacesTree = actionBarUiState.spacesTreeStateFlow.value
                     val spaces = spacesTree.spaces
                     val currentIndex = spaces.indexOfFirst { it.space.id == spacesTree.activeSpaceId }.coerceAtLeast(0)
@@ -499,7 +527,7 @@ fun NoteeMainScreen(
                     )
                 },
             ),
-            singlePaneContent = keychainSinglePane,
+            singlePaneContent = agendaSinglePane ?: keychainSinglePane,
             topBar = if (platformIsDesktop() && topBarSlot == null) {
                 {
                     DesktopPureTopBar(
@@ -552,7 +580,9 @@ fun NoteeMainScreen(
                 onBackCompleted = compositionUiState.onLeaveFullScreen
             )
 
-            if (keychainSinglePane != null) {
+            if (agendaSinglePane != null) {
+                agendaSinglePane()
+            } else if (keychainSinglePane != null) {
                 keychainSinglePane()
             } else {
                 WithTextScale(textScale) {

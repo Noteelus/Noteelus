@@ -129,6 +129,18 @@ actual fun platformModule() = module {
         )
     }
     single { DriveClient(driveHttpClient(Java), get()) }
+    single<com.melanoxy.noteelus.data.agenda.CalendarAuth> {
+        if (System.getProperty(DRIVE_SWITCH) == "off") com.melanoxy.noteelus.data.agenda.UnavailableCalendarAuth()
+        else com.melanoxy.noteelus.data.agenda.DesktopCalendarAuth(
+            clientId = GOOGLE_DESKTOP_CLIENT_ID,
+            clientSecret = GOOGLE_DESKTOP_CLIENT_SECRET,
+            http = driveHttpClient(Java),
+            store = appKeyStore(com.melanoxy.noteelus.data.agenda.CALENDAR_KEYCHAIN_SERVICE),
+        )
+    }
+    single<com.melanoxy.noteelus.data.agenda.CalendarApiClient> {
+        com.melanoxy.noteelus.data.agenda.GoogleCalendarClient(driveHttpClient(Java), get())
+    }
     // The lock's own keychain service. The self-test and the tests say noteelus.lock=memory: a lock
     // the owner set on this machine never meets them, and theirs never reaches his keychain
     single<SystemUnlock> {

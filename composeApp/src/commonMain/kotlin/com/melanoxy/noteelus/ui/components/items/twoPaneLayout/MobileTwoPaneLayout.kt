@@ -47,6 +47,7 @@ import com.melanoxy.noteelus.ui.screens.settings.LocalAppUpdater
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionPanel
+import com.melanoxy.noteelus.ui.components.items.actionBar.AgendaEntryIcon
 import com.melanoxy.noteelus.ui.components.items.actionBar.FilesEntryIcon
 import com.melanoxy.noteelus.ui.components.items.actionBar.LocalPrettyViewFloatingBarState
 import com.melanoxy.noteelus.ui.components.items.actionBar.MobileDrawerHeaderButtonSize
@@ -282,7 +283,8 @@ internal fun ActionBarDrawerContent(
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 beforeFilesIcon()
-                // « Fichiers », in the look that keeps it beside the gear (FilesEntry.kt)
+                // « Agenda » & « Fichiers », places of the app beside the gear
+                AgendaEntryIcon(actionBarUiState.actionStateItems)
                 FilesEntryIcon(actionBarUiState.actionStateItems)
                 beforeSettingsIcon()
                 Box {

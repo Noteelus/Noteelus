@@ -68,11 +68,19 @@ class ActionBarActionTest {
                     ActionBarAction.ToggleFavouriteNote::class.java -> ActionBarAction.ToggleFavouriteNote((element as? NoteElement)?.id ?: 4242)
                     ActionBarAction.RevealNote::class.java -> ActionBarAction.RevealNote((element as? NoteElement)?.id ?: 4242)
                     ActionBarAction.DuplicateNote::class.java -> ActionBarAction.DuplicateNote((element as? NoteElement)?.id ?: 4242)
+                    ActionBarAction.OpenNoteDetails::class.java -> ActionBarAction.OpenNoteDetails((element as? NoteElement)?.id ?: 4242)
+                    ActionBarAction.OpenNoteIconPicker::class.java -> ActionBarAction.OpenNoteIconPicker(listOf((element as? NoteElement)?.id ?: 4242))
+                    ActionBarAction.RestorePreviousNoteVersion::class.java -> ActionBarAction.RestorePreviousNoteVersion((element as? NoteElement)?.id ?: 4242)
+                    ActionBarAction.SetNoteMediaStorage::class.java -> ActionBarAction.SetNoteMediaStorage((element as? NoteElement)?.id ?: 4242, com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage.LOCAL)
+                    ActionBarAction.SetLinkBrowser::class.java -> ActionBarAction.SetLinkBrowser(com.melanoxy.noteelus.data.services.LinkBrowserScope.NOTE, "u-1", com.melanoxy.noteelus.data.services.LinkBrowserChoice.SystemDefault)
                     // An encrypted container's menu: each of its actions on the element's container
                     ActionBarAction.ContainerEncryption::class.java -> (element as? ContainerElement)?.let {
                         ActionBarAction.ContainerEncryption(it.containerEntity, com.melanoxy.noteelus.ui.components.items.actionBar.EncryptionAction.Lock)
                     }
                     // Keychain container actions
+                    ActionBarAction.OpenKeychainContainer::class.java -> (element as? ContainerElement)?.let {
+                        ActionBarAction.OpenKeychainContainer(it.containerEntity.spaceId, it.containerEntity, false)
+                    }
                     ActionBarAction.CreateKeychainEntryIn::class.java -> ActionBarAction.CreateKeychainEntryIn((element as? ContainerElement)?.id ?: 4242)
                     ActionBarAction.OpenKeychainAudit::class.java -> ActionBarAction.OpenKeychainAudit((element as? ContainerElement)?.id ?: 4242)
                     ActionBarAction.ImportKeychainCsv::class.java -> ActionBarAction.ImportKeychainCsv((element as? ContainerElement)?.id ?: 4242)
@@ -149,8 +157,8 @@ class ActionBarActionTest {
         app.noteRepository.createNewNote(NotePlace.Container(containerId))
         val containerElement = ContainerElement(container.id, container.name, emptyList(), container)
 
-        // ActionBarAction has 75 actions (74 apply on a NoteElement since ContainerEncryption requires a ContainerElement)
-        assertEquals(74, everyAction(noteElement).size, "the actions found")
+        // ActionBarAction has 82 actions (80 apply on a NoteElement since ContainerEncryption and OpenKeychainContainer require a ContainerElement)
+        assertEquals(80, everyAction(noteElement).size, "the actions found")
 
         // Each action once with nothing highlighted, then once with each kind of element. The note
         // and the folder come last: their round deletes them

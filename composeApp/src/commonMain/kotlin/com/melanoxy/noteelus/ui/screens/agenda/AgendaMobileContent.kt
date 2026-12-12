@@ -1,0 +1,526 @@
+package com.melanoxy.noteelus.ui.screens.agenda
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.data.agenda.AgendaDate
+import com.melanoxy.noteelus.data.agenda.AgendaMobileMode
+import com.melanoxy.noteelus.data.agenda.AgendaWeekSnapshot
+import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
+import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.NoteeIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Settings
+import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretLeft
+import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretRight
+import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.ui.theme.accentColorOf
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.agenda_a11y_next_week
+import noteelus.composeapp.generated.resources.agenda_a11y_prev_week
+import noteelus.composeapp.generated.resources.agenda_add_task_short
+import noteelus.composeapp.generated.resources.agenda_day_summary_counts
+import noteelus.composeapp.generated.resources.agenda_day_tasks_empty
+import noteelus.composeapp.generated.resources.agenda_day_tasks_title
+import noteelus.composeapp.generated.resources.agenda_google_calendar_none
+import noteelus.composeapp.generated.resources.agenda_google_calendar_title
+import noteelus.composeapp.generated.resources.agenda_magnets_day_title
+import noteelus.composeapp.generated.resources.agenda_magnets_empty_day
+import noteelus.composeapp.generated.resources.agenda_magnets_manage
+import noteelus.composeapp.generated.resources.agenda_magnets_tray_prompt
+import noteelus.composeapp.generated.resources.agenda_mobile_day
+import noteelus.composeapp.generated.resources.agenda_mobile_week
+import noteelus.composeapp.generated.resources.agenda_new_event_short
+import noteelus.composeapp.generated.resources.agenda_scope_all
+import noteelus.composeapp.generated.resources.agenda_week_days_overview
+import noteelus.composeapp.generated.resources.agenda_week_short
+import org.jetbrains.compose.resources.stringResource
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AgendaMobileContent(
+    snapshot: AgendaWeekSnapshot,
+    today: AgendaDate,
+    selectedDateIso: String,
+    mobileMode: AgendaMobileMode,
+    onMobileModeChange: (AgendaMobileMode) -> Unit,
+    scopeAllSpaces: Boolean,
+    spaces: List<SpaceEntity>,
+    activeSpace: SpaceEntity?,
+    defaultAccent: AccentColor,
+    callbacks: AgendaUiCallbacks,
+    modifier: Modifier = Modifier,
+) {
+    val weekDays = remember(snapshot.weekStart) { snapshot.weekStart.weekDays() }
+    val spaceById = remember(spaces) { spaces.associateBy { it.id } }
+    val selectedDate = remember(weekDays, selectedDateIso, today) {
+        AgendaDate.parse(selectedDateIso)?.takeIf { it in weekDays }
+            ?: weekDays.firstOrNull { it == today }
+            ?: weekDays.first()
+    }
+    val selectedIso = selectedDate.toIso()
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Notee.colors.windowBg),
+    ) {
+        // Mobile Header
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                if (spaces.size >= 2 && activeSpace != null) {
+                    val dotColor = accentColorOf(activeSpace.accentColor ?: defaultAccent)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Notee.colors.cardBg)
+                            .border(0.5.dp, Notee.colors.cardBorder, RoundedCornerShape(8.dp))
+                            .clickable { callbacks.onSetScopeAllSpaces(!scopeAllSpaces) }
+                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                    ) {
+                        Box(Modifier.size(7.dp).clip(CircleShape).background(dotColor))
+                        Text(
+                            text = if (scopeAllSpaces) stringResource(Res.string.agenda_scope_all) else activeSpace.name,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    NoteeIconButton(
+                        icon = NoteeIconPack.CaretLeft,
+                        onClick = { callbacks.onShiftWeek(-1) },
+                        tooltip = Res.string.agenda_a11y_prev_week,
+                        size = 24.dp,
+                        iconSize = 14.dp,
+                    )
+                    Text(
+                        text = stringResource(Res.string.agenda_week_short, snapshot.weekStart.weekNumber()),
+                        maxLines = 1,
+                        softWrap = false,
+                        style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
+                        modifier = Modifier.clickable { callbacks.onResetToday() },
+                    )
+                    NoteeIconButton(
+                        icon = NoteeIconPack.CaretRight,
+                        onClick = { callbacks.onShiftWeek(1) },
+                        tooltip = Res.string.agenda_a11y_next_week,
+                        size = 24.dp,
+                        iconSize = 14.dp,
+                    )
+                }
+            }
+
+            // Day | Week segmented pill
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Notee.colors.insetBg)
+                    .border(0.5.dp, Notee.colors.cardBorder, RoundedCornerShape(8.dp))
+                    .padding(2.dp),
+            ) {
+                SegmentedTabPill(
+                    label = stringResource(Res.string.agenda_mobile_day),
+                    selected = mobileMode == AgendaMobileMode.Day,
+                    onClick = { onMobileModeChange(AgendaMobileMode.Day) },
+                )
+                SegmentedTabPill(
+                    label = stringResource(Res.string.agenda_mobile_week),
+                    selected = mobileMode == AgendaMobileMode.Week,
+                    onClick = { onMobileModeChange(AgendaMobileMode.Week) },
+                )
+            }
+        }
+
+        if (mobileMode == AgendaMobileMode.Day) {
+            // 7-day strip
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                weekDays.forEach { day ->
+                    val iso = day.toIso()
+                    val isSelected = iso == selectedIso
+                    val isToday = day == today
+                    val hasEvents = snapshot.eventsByDay[iso].orEmpty().isNotEmpty()
+                    val hasMagnets = snapshot.magnetInstancesByDay[iso].orEmpty().isNotEmpty()
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(
+                                when {
+                                    isSelected -> Notee.colors.accent
+                                    isToday -> Notee.colors.accent.copy(alpha = 0.12f)
+                                    else -> Color.Transparent
+                                }
+                            )
+                            .clickable { callbacks.onSelectDay(iso) }
+                            .padding(vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = weekdayShortLabel(day.dayOfWeek).take(1),
+                            style = NoteeStyle().copy(
+                                fontSize = 11.sp,
+                                color = if (isSelected) Notee.colors.onAccent.copy(alpha = 0.85f) else Notee.colors.textMuted,
+                            ),
+                        )
+                        Text(
+                            text = day.day.toString(),
+                            style = NoteeStyle().copy(
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = when {
+                                    isSelected -> Notee.colors.onAccent
+                                    isToday -> Notee.colors.accent
+                                    else -> Notee.colors.text
+                                },
+                            ),
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.height(5.dp)) {
+                            if (hasEvents) {
+                                Box(
+                                    Modifier.size(4.dp).clip(CircleShape)
+                                        .background(if (isSelected) Notee.colors.onAccent else Notee.colors.accent)
+                                )
+                            }
+                            if (hasMagnets) {
+                                Box(
+                                    Modifier.size(4.dp).clip(CircleShape)
+                                        .background(if (isSelected) Notee.colors.onAccent.copy(alpha = 0.8f) else Color(0xFF74C579))
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            HorizontalDivider(color = Notee.colors.divider)
+
+            // Scrollable day cards
+            val dayEvents = snapshot.eventsByDay[selectedIso].orEmpty()
+            val dayTasks = snapshot.dayTasksByDay[selectedIso].orEmpty()
+            val dayMagnets = snapshot.magnetInstancesByDay[selectedIso].orEmpty()
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                // Card 1: Google Calendar
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Notee.colors.cardBg)
+                        .border(1.dp, Notee.colors.cardBorder, RoundedCornerShape(12.dp))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.agenda_google_calendar_title),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
+                        )
+                        Text(
+                            text = stringResource(Res.string.agenda_new_event_short),
+                            maxLines = 1,
+                            softWrap = false,
+                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.accent),
+                            modifier = Modifier.clickable { callbacks.onOpenNewEvent(selectedIso) },
+                        )
+                    }
+                    if (dayEvents.isEmpty()) {
+                        Text(
+                            text = stringResource(Res.string.agenda_google_calendar_none),
+                            style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
+                        )
+                    } else {
+                        dayEvents.forEach { ev ->
+                            AgendaEventRow(
+                                eventView = ev,
+                                compact = false,
+                                spaceDotColor = spaceDotColorIfNeeded(ev.event.spaceId, scopeAllSpaces, spaceById, defaultAccent),
+                                onClick = { callbacks.onEditEvent(ev) },
+                                onOpenNote = { ev.linkedNoteId?.let(callbacks.onOpenNote) },
+                            )
+                        }
+                    }
+                }
+
+                // Card 2: Day Tasks
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Notee.colors.cardBg)
+                        .border(1.dp, Notee.colors.cardBorder, RoundedCornerShape(12.dp))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.agenda_day_tasks_title),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
+                        )
+                        Text(
+                            text = stringResource(Res.string.agenda_add_task_short),
+                            maxLines = 1,
+                            softWrap = false,
+                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.accent),
+                            modifier = Modifier.clickable { callbacks.onOpenAddDayTask(selectedIso) },
+                        )
+                    }
+                    if (dayTasks.isEmpty()) {
+                        Text(
+                            text = stringResource(Res.string.agenda_day_tasks_empty),
+                            style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
+                        )
+                    } else {
+                        dayTasks.forEach { tv ->
+                            AgendaTaskRow(
+                                taskView = tv,
+                                spaceDotColor = spaceDotColorIfNeeded(tv.task.spaceId, scopeAllSpaces, spaceById, defaultAccent),
+                                onToggleDone = { callbacks.onToggleTaskDone(tv.task.uuid) },
+                                onTogglePriority = { callbacks.onToggleTaskPriority(tv.task.uuid) },
+                                onLinkNote = { callbacks.onLinkNoteToTask(tv.task.uuid) },
+                                onUnlinkNote = { callbacks.onUnlinkNoteFromTask(tv.task.uuid) },
+                                onDelete = { callbacks.onDeleteTask(tv.task.uuid) },
+                                onOpenNote = { tv.linkedNoteId?.let(callbacks.onOpenNote) },
+                            )
+                        }
+                    }
+                }
+
+                // Card 3: Today's magnets
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Notee.colors.cardBg)
+                        .border(1.dp, Notee.colors.cardBorder, RoundedCornerShape(12.dp))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.agenda_magnets_day_title),
+                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
+                    )
+                    if (dayMagnets.isEmpty()) {
+                        Text(
+                            text = stringResource(Res.string.agenda_magnets_empty_day),
+                            style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
+                        )
+                    } else {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            dayMagnets.forEach { inst ->
+                                AgendaPlacedMagnetChip(
+                                    view = inst,
+                                    showDetail = true,
+                                    spaceDotColor = spaceDotColorIfNeeded(inst.instance.spaceId, scopeAllSpaces, spaceById, defaultAccent),
+                                    onToggleDone = { callbacks.onToggleMagnetDone(inst.instance.uuid) },
+                                    onEditDetail = { callbacks.onEditMagnetDetail(inst) },
+                                    onToggleRepeat = { callbacks.onToggleMagnetRepeat(inst) },
+                                    onPromoteToEvent = { callbacks.onPromoteMagnetToEvent(inst) },
+                                    onRemove = { callbacks.onDeleteMagnetInstance(inst.instance.uuid) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Bottom 1-tap Magnet Quick-Tray
+            HorizontalDivider(color = Notee.colors.divider)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Notee.colors.cardBg)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.agenda_magnets_tray_prompt, weekdayFullLabel(selectedDate.dayOfWeek)),
+                        style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
+                    )
+                    NoteeIconButton(
+                        icon = ActionbarIconPack.Settings,
+                        onClick = callbacks.onOpenMagnetManager,
+                        tooltip = Res.string.agenda_magnets_manage,
+                        size = 24.dp,
+                        iconSize = 13.dp,
+                        tint = Notee.colors.textMuted,
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    snapshot.templates.forEach { tmpl ->
+                        val swatch = magnetColorOf(tmpl.color)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(swatch.copy(alpha = 0.14f))
+                                .border(0.75.dp, swatch.copy(alpha = 0.34f), RoundedCornerShape(999.dp))
+                                .clickable { callbacks.onPlaceMagnet(tmpl.uuid, selectedIso) }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                        ) {
+                            Icon(
+                                imageVector = agendaIconFor(tmpl.iconKey),
+                                contentDescription = null,
+                                tint = swatch,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = tmpl.label,
+                                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            // Mobile Week Mode
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                AgendaThisWeekVerticalPanel(
+                    snapshot = snapshot,
+                    scopeAllSpaces = scopeAllSpaces,
+                    spaceById = spaceById,
+                    defaultAccent = defaultAccent,
+                    callbacks = callbacks,
+                )
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Notee.colors.cardBg)
+                        .border(1.dp, Notee.colors.cardBorder, RoundedCornerShape(12.dp))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.agenda_week_days_overview),
+                        style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
+                    )
+                    HorizontalDivider(color = Notee.colors.divider)
+                    weekDays.forEach { day ->
+                        val iso = day.toIso()
+                        val evCount = snapshot.eventsByDay[iso].orEmpty().size
+                        val taskCount = snapshot.dayTasksByDay[iso].orEmpty().count { !it.task.done }
+                        val magCount = snapshot.magnetInstancesByDay[iso].orEmpty().size
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Notee.colors.insetBg)
+                                .clickable {
+                                    callbacks.onSelectDay(iso)
+                                    onMobileModeChange(AgendaMobileMode.Day)
+                                }
+                                .padding(horizontal = 10.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = "${weekdayShortLabel(day.dayOfWeek)} ${day.day}",
+                                style = NoteeStyle().copy(
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (day == today) Notee.colors.accent else Notee.colors.text,
+                                ),
+                            )
+                            Text(
+                                text = stringResource(Res.string.agenda_day_summary_counts, evCount, taskCount, magCount),
+                                style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textMuted),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

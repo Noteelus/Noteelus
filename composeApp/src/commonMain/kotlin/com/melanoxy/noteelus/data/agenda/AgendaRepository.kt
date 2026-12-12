@@ -1,0 +1,728 @@
+package com.melanoxy.noteelus.data.agenda
+
+import com.melanoxy.noteelus.data.local.dao.AgendaDao
+import com.melanoxy.noteelus.data.local.dao.ContainerDao
+import com.melanoxy.noteelus.data.local.dao.FolderDao
+import com.melanoxy.noteelus.data.local.dao.NoteDao
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaEventNoteLinkEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetInstanceEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetTemplateEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaPinnedNoteEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaTaskEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaWeekMetaEntity
+import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
+import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.utils.getString
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.agenda_default_magnet_chores
+import noteelus.composeapp.generated.resources.agenda_default_magnet_doctor
+import noteelus.composeapp.generated.resources.agenda_default_magnet_focus
+import noteelus.composeapp.generated.resources.agenda_default_magnet_groceries
+import noteelus.composeapp.generated.resources.agenda_default_magnet_laundry
+import noteelus.composeapp.generated.resources.agenda_default_magnet_remote
+import noteelus.composeapp.generated.resources.agenda_default_magnet_restaurant
+import noteelus.composeapp.generated.resources.agenda_default_magnet_sport
+import noteelus.composeapp.generated.resources.agenda_encrypted_note_placeholder
+import org.jetbrains.compose.resources.StringResource
+import kotlin.time.Clock
+import kotlin.uuid.Uuid
+
+data class AgendaMagnetInstanceView(
+    val instance: AgendaMagnetInstanceEntity,
+    val template: AgendaMagnetTemplateEntity?,
+)
+
+data class AgendaTaskView(
+    val task: AgendaTaskEntity,
+    val linkedNoteId: Long?,
+    val linkedNoteTitle: String?,
+)
+
+data class AgendaPinnedNoteView(
+    val pinned: AgendaPinnedNoteEntity,
+    val noteId: Long?,
+    val title: String,
+    val isLockedOrMissing: Boolean,
+)
+
+data class AgendaCalendarEventView(
+    val event: AgendaCalendarEventCacheEntity,
+    val linkedNoteId: Long?,
+    val linkedNoteTitle: String?,
+)
+
+data class AgendaLinkableNote(
+    val noteId: Long,
+    val noteUuid: String,
+    val spaceId: Long,
+    val title: String,
+)
+
+data class AgendaWeekSnapshot(
+    val weekStart: AgendaDate,
+    val weekIso: String,
+    val templates: List<AgendaMagnetTemplateEntity>,
+    val magnetInstancesByDay: Map<String, List<AgendaMagnetInstanceView>>,
+    val dayTasksByDay: Map<String, List<AgendaTaskView>>,
+    val weeklyTasks: List<AgendaTaskView>,
+    val rolloverOpenTasks: List<AgendaTaskView>,
+    val rolloverDismissed: Boolean,
+    val weeklyGoal: String,
+    val pinnedNotes: List<AgendaPinnedNoteView>,
+    val eventsByDay: Map<String, List<AgendaCalendarEventView>>,
+)
+
+private data class DefaultMagnetSeed(
+    val key: String,
+    val labelRes: StringResource,
+    val fallbackLabel: String,
+    val iconKey: String,
+    val color: ContainerColor,
+)
+
+private val DEFAULT_MAGNET_SEEDS = listOf(
+    DefaultMagnetSeed("sport", Res.string.agenda_default_magnet_sport, "Sport", "run", ContainerColor.Green),
+    DefaultMagnetSeed("courses", Res.string.agenda_default_magnet_groceries, "Courses", "cart", ContainerColor.Gold),
+    DefaultMagnetSeed("remote", Res.string.agenda_default_magnet_remote, "Télétravail", "home", ContainerColor.Blue),
+    DefaultMagnetSeed("medecin", Res.string.agenda_default_magnet_doctor, "Médecin", "heart", ContainerColor.Coral),
+    DefaultMagnetSeed("lessive", Res.string.agenda_default_magnet_laundry, "Lessive", "droplet", ContainerColor.Violet),
+    DefaultMagnetSeed("resto", Res.string.agenda_default_magnet_restaurant, "Resto", "utensils", ContainerColor.Coral),
+    DefaultMagnetSeed("focus", Res.string.agenda_default_magnet_focus, "Focus", "target", ContainerColor.Blue),
+    DefaultMagnetSeed("menage", Res.string.agenda_default_magnet_chores, "Ménage", "sparkles", ContainerColor.Grey),
+)
+
+class AgendaRepository(
+    private val agendaDao: AgendaDao,
+    private val noteDao: NoteDao,
+    private val folderDao: FolderDao,
+    private val containerDao: ContainerDao,
+    private val vault: ContainerVault? = null,
+    private val clock: Clock = Clock.System,
+    private val onMutated: () -> Unit = {},
+) {
+
+    private fun nowMs(): Long = clock.now().toEpochMilliseconds()
+
+    suspend fun ensureDefaultTemplates(spaceId: Long) {
+        if (spaceId <= 0L) return
+        if (agendaDao.templateCountForSpace(spaceId) > 0) return
+        val now = nowMs()
+        val seeds = DEFAULT_MAGNET_SEEDS.mapIndexed { index, seed ->
+            val label = runCatching { getString(seed.labelRes) }.getOrDefault(seed.fallbackLabel)
+            AgendaMagnetTemplateEntity(
+                uuid = "default:$spaceId:${seed.key}",
+                spaceId = spaceId,
+                label = label,
+                iconKey = seed.iconKey,
+                color = seed.color.name,
+                position = index,
+                defaultRecurrenceMask = 0,
+                updatedAt = now,
+                deletedAt = null,
+            )
+        }
+        agendaDao.upsertTemplates(seeds)
+    }
+
+    suspend fun ensureRecurringMagnetsForWeek(spaceId: Long, weekStart: AgendaDate) {
+        if (spaceId <= 0L) return
+        val templates = agendaDao.allTemplatesForSpace(spaceId)
+            .filter { it.deletedAt == null && it.defaultRecurrenceMask != 0 }
+        if (templates.isEmpty()) return
+        val days = weekStart.weekDays()
+        val existingByUuid = agendaDao.allMagnetInstancesForSpace(spaceId).associateBy { it.uuid }
+        val toInsert = mutableListOf<AgendaMagnetInstanceEntity>()
+        val now = nowMs()
+        for (template in templates) {
+            for (day in days) {
+                if (!template.defaultRecurrenceMask.isDaySelected(day)) continue
+                val dateIso = day.toIso()
+                val deterministicUuid = "rec:$spaceId:${template.uuid}:$dateIso"
+                if (deterministicUuid in existingByUuid) continue
+                toInsert += AgendaMagnetInstanceEntity(
+                    uuid = deterministicUuid,
+                    spaceId = spaceId,
+                    templateUuid = template.uuid,
+                    dateIso = dateIso,
+                    detail = "",
+                    done = false,
+                    recurrenceMask = template.defaultRecurrenceMask,
+                    promotedGoogleEventId = null,
+                    position = template.position,
+                    updatedAt = now,
+                    deletedAt = null,
+                )
+            }
+        }
+        if (toInsert.isNotEmpty()) {
+            agendaDao.upsertMagnetInstances(toInsert)
+        }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    fun observeWeekSnapshot(
+        spaceIds: List<Long>,
+        primarySpaceId: Long,
+        weekStart: AgendaDate,
+    ): Flow<AgendaWeekSnapshot> {
+        val safeIds = if (spaceIds.isEmpty()) listOf(-1L) else spaceIds
+        val weekDays = weekStart.weekDays()
+        val startIso = weekDays.first().toIso()
+        val endIso = weekDays.last().toIso()
+        val weekIso = weekStart.isoWeekKey()
+        val prevStart = weekStart.minusDays(7)
+        val prevEnd = weekStart.minusDays(1)
+        val prevWeekIso = prevStart.isoWeekKey()
+        val startMs = weekDays.first().toLocalEpochMillis(0, 0) - 86_400_000L
+        val endMs = weekDays.last().plusDays(1).toLocalEpochMillis(23, 59) + 86_400_000L
+
+        val vaultStateFlow: Flow<Set<String>> =
+            vault?.state?.map { it.open } ?: kotlinx.coroutines.flow.flowOf(emptySet())
+
+        val agendaDataFlow = combine(
+            agendaDao.observeTemplates(safeIds),
+            agendaDao.observeMagnetInstancesInRange(safeIds, startIso, endIso),
+            agendaDao.observeDayTasksInRange(safeIds, startIso, endIso),
+            agendaDao.observeWeeklyTasks(safeIds, weekIso),
+            agendaDao.observeOpenTasksInWeek(safeIds, prevStart.toIso(), prevEnd.toIso(), prevWeekIso),
+            agendaDao.observeWeekMeta(safeIds, weekIso),
+            agendaDao.observePinnedNotes(safeIds),
+            agendaDao.observeCalendarEventsInRange(safeIds, startMs, endMs),
+            agendaDao.observeEventNoteLinks(safeIds),
+        ) { values ->
+            AgendaRawTables(
+                templates = values[0] as List<AgendaMagnetTemplateEntity>,
+                instances = values[1] as List<AgendaMagnetInstanceEntity>,
+                dayTasks = values[2] as List<AgendaTaskEntity>,
+                weeklyTasks = values[3] as List<AgendaTaskEntity>,
+                rolloverOpenTasks = values[4] as List<AgendaTaskEntity>,
+                weekMetas = values[5] as List<AgendaWeekMetaEntity>,
+                pinnedNotes = values[6] as List<AgendaPinnedNoteEntity>,
+                calendarEvents = values[7] as List<AgendaCalendarEventCacheEntity>,
+                eventNoteLinks = values[8] as List<AgendaEventNoteLinkEntity>,
+            )
+        }
+
+        val notesGraphFlow = combine(
+            containerDao.liveNotesFlow(),
+            folderDao.getAllFoldersFlow(),
+            containerDao.getAllContainersFlow(),
+            vaultStateFlow,
+        ) { notes, folders, containers, openUuids ->
+            val placeholder = runCatching { getString(Res.string.agenda_encrypted_note_placeholder) }
+                .getOrDefault("Note chiffrée")
+            NotesLookup(notes, folders, containers, openUuids, placeholder)
+        }
+
+        return combine(agendaDataFlow, notesGraphFlow) { raw, notesLookup ->
+            val templateMap = raw.templates.associateBy { it.uuid }
+            val instancesByDay = raw.instances
+                .map { AgendaMagnetInstanceView(it, templateMap[it.templateUuid]) }
+                .groupBy { it.instance.dateIso }
+
+            val dayTasksByDay = raw.dayTasks
+                .map { toTaskView(it, notesLookup) }
+                .groupBy { it.task.dateIso.orEmpty() }
+
+            val weeklyTasks = raw.weeklyTasks.map { toTaskView(it, notesLookup) }
+            val rolloverTasks = raw.rolloverOpenTasks.map { toTaskView(it, notesLookup) }
+
+            val primaryMeta = raw.weekMetas.firstOrNull { it.spaceId == primarySpaceId }
+                ?: raw.weekMetas.firstOrNull()
+            val allDismissed = raw.weekMetas.isNotEmpty() && raw.weekMetas.all { it.rolloverDismissed }
+
+            val pinnedViews = raw.pinnedNotes.map { toPinnedView(it, notesLookup) }
+
+            val linksByEventKey = raw.eventNoteLinks.associateBy { "${it.spaceId}|${it.calendarId}|${it.eventId}" }
+            val eventsByDay = linkedMapOf<String, MutableList<AgendaCalendarEventView>>()
+            for (ev in raw.calendarEvents) {
+                val link = linksByEventKey["${ev.spaceId}|${ev.calendarId}|${ev.eventId}"]
+                val resolved = link?.noteUuid?.let { notesLookup.resolve(it) }
+                val view = AgendaCalendarEventView(
+                    event = ev,
+                    linkedNoteId = resolved?.noteId,
+                    linkedNoteTitle = resolved?.title,
+                )
+                for (day in weekDays) {
+                    if (eventCoversDate(ev, day)) {
+                        eventsByDay.getOrPut(day.toIso()) { mutableListOf() }.add(view)
+                    }
+                }
+            }
+
+            AgendaWeekSnapshot(
+                weekStart = weekStart,
+                weekIso = weekIso,
+                templates = raw.templates,
+                magnetInstancesByDay = instancesByDay,
+                dayTasksByDay = dayTasksByDay,
+                weeklyTasks = weeklyTasks,
+                rolloverOpenTasks = rolloverTasks,
+                rolloverDismissed = allDismissed,
+                weeklyGoal = primaryMeta?.goalText.orEmpty(),
+                pinnedNotes = pinnedViews,
+                eventsByDay = eventsByDay,
+            )
+        }
+    }
+
+    fun observeLinkableNotes(spaceIds: List<Long>): Flow<List<AgendaLinkableNote>> {
+        val allowed = spaceIds.toSet()
+        val vaultStateFlow: Flow<Set<String>> =
+            vault?.state?.map { it.open } ?: kotlinx.coroutines.flow.flowOf(emptySet())
+        return combine(
+            containerDao.liveNotesFlow(),
+            folderDao.getAllFoldersFlow(),
+            containerDao.getAllContainersFlow(),
+            vaultStateFlow,
+        ) { notes, folders, containers, openContainerUuids ->
+            val containerById = containers.associateBy { it.id }
+            val folderById = folders.associateBy { it.id }
+            notes.mapNotNull { note ->
+                if (note.deletedAt != null) return@mapNotNull null
+                val folder = note.folderId?.let { folderById[it] }
+                val containerId = folder?.containerId ?: note.containerId
+                val container = containerId?.let { containerById[it] }
+                if (container?.isKeychain == true) return@mapNotNull null
+                val isSealed = note.sealedHead != null || container?.isEncrypted == true
+                if (isSealed && container?.uuid !in openContainerUuids) return@mapNotNull null
+                val spaceId = container?.spaceId ?: folder?.spaceId ?: return@mapNotNull null
+                if (spaceId !in allowed) return@mapNotNull null
+                val title = note.title.ifBlank { note.content.lineSequence().firstOrNull()?.trim().orEmpty() }
+                if (title.isBlank()) return@mapNotNull null
+                AgendaLinkableNote(
+                    noteId = note.id,
+                    noteUuid = note.uuid,
+                    spaceId = spaceId,
+                    title = title,
+                )
+            }.sortedBy { it.title.lowercase() }
+        }
+    }
+
+    // ---- Template CRUD ----
+    suspend fun createMagnetTemplate(
+        spaceId: Long,
+        label: String,
+        iconKey: String,
+        color: ContainerColor,
+        defaultRecurrenceMask: Int = 0,
+    ): String {
+        val uuid = Uuid.random().toString()
+        val existing = agendaDao.allTemplatesForSpace(spaceId).filter { it.deletedAt == null }
+        val nextPos = (existing.maxOfOrNull { it.position } ?: -1) + 1
+        agendaDao.upsertTemplate(
+            AgendaMagnetTemplateEntity(
+                uuid = uuid,
+                spaceId = spaceId,
+                label = label.trim(),
+                iconKey = iconKey,
+                color = color.name,
+                position = nextPos,
+                defaultRecurrenceMask = defaultRecurrenceMask,
+                updatedAt = nowMs(),
+            )
+        )
+        onMutated()
+        return uuid
+    }
+
+    suspend fun updateMagnetTemplate(
+        uuid: String,
+        label: String,
+        iconKey: String,
+        color: ContainerColor,
+        defaultRecurrenceMask: Int,
+    ) {
+        val current = agendaDao.templateByUuid(uuid) ?: return
+        agendaDao.upsertTemplate(
+            current.copy(
+                label = label.trim(),
+                iconKey = iconKey,
+                color = color.name,
+                defaultRecurrenceMask = defaultRecurrenceMask,
+                updatedAt = nowMs(),
+            )
+        )
+        onMutated()
+    }
+
+    suspend fun deleteMagnetTemplate(uuid: String) {
+        val current = agendaDao.templateByUuid(uuid) ?: return
+        val now = nowMs()
+        agendaDao.upsertTemplate(current.copy(deletedAt = now, updatedAt = now))
+        onMutated()
+    }
+
+    // ---- Magnet Instance CRUD ----
+    suspend fun placeMagnet(
+        spaceId: Long,
+        templateUuid: String,
+        dateIso: String,
+        detail: String = "",
+    ): String {
+        val uuid = Uuid.random().toString()
+        val template = agendaDao.templateByUuid(templateUuid)
+        val pos = agendaDao.nextMagnetInstancePosition(spaceId, dateIso)
+        agendaDao.upsertMagnetInstance(
+            AgendaMagnetInstanceEntity(
+                uuid = uuid,
+                spaceId = spaceId,
+                templateUuid = templateUuid,
+                dateIso = dateIso,
+                detail = detail.trim(),
+                done = false,
+                recurrenceMask = template?.defaultRecurrenceMask ?: 0,
+                position = pos,
+                updatedAt = nowMs(),
+            )
+        )
+        onMutated()
+        return uuid
+    }
+
+    suspend fun toggleMagnetDone(instanceUuid: String) {
+        val current = agendaDao.magnetInstanceByUuid(instanceUuid) ?: return
+        agendaDao.upsertMagnetInstance(current.copy(done = !current.done, updatedAt = nowMs()))
+        onMutated()
+    }
+
+    suspend fun updateMagnetDetail(instanceUuid: String, detail: String) {
+        val current = agendaDao.magnetInstanceByUuid(instanceUuid) ?: return
+        agendaDao.upsertMagnetInstance(current.copy(detail = detail.trim(), updatedAt = nowMs()))
+        onMutated()
+    }
+
+    suspend fun setMagnetWeeklyRecurrence(instanceUuid: String, recurring: Boolean) {
+        val current = agendaDao.magnetInstanceByUuid(instanceUuid) ?: return
+        val date = AgendaDate.parse(current.dateIso) ?: return
+        val newMask = if (recurring) current.recurrenceMask or date.dayBit else 0
+        val now = nowMs()
+        agendaDao.upsertMagnetInstance(current.copy(recurrenceMask = newMask, updatedAt = now))
+        val template = agendaDao.templateByUuid(current.templateUuid)
+        if (template != null) {
+            val tmplMask = if (recurring) {
+                template.defaultRecurrenceMask or date.dayBit
+            } else {
+                template.defaultRecurrenceMask and date.dayBit.inv()
+            }
+            agendaDao.upsertTemplate(template.copy(defaultRecurrenceMask = tmplMask, updatedAt = now))
+        }
+        onMutated()
+    }
+
+    suspend fun deleteMagnetInstance(instanceUuid: String) {
+        val current = agendaDao.magnetInstanceByUuid(instanceUuid) ?: return
+        val now = nowMs()
+        agendaDao.upsertMagnetInstance(current.copy(deletedAt = now, updatedAt = now))
+        onMutated()
+    }
+
+    suspend fun markMagnetPromoted(instanceUuid: String, googleEventId: String) {
+        val current = agendaDao.magnetInstanceByUuid(instanceUuid) ?: return
+        val now = nowMs()
+        agendaDao.upsertMagnetInstance(
+            current.copy(
+                promotedGoogleEventId = googleEventId,
+                deletedAt = now,
+                updatedAt = now,
+            )
+        )
+        onMutated()
+    }
+
+    // ---- Task CRUD ----
+    suspend fun addDayTask(
+        spaceId: Long,
+        dateIso: String,
+        title: String,
+        priority: Boolean = false,
+        linkedNoteUuid: String? = null,
+    ): String {
+        val uuid = Uuid.random().toString()
+        val weekIso = AgendaDate.parse(dateIso)?.isoWeekKey()
+        val pos = agendaDao.nextTaskPosition(spaceId)
+        agendaDao.upsertTask(
+            AgendaTaskEntity(
+                uuid = uuid,
+                spaceId = spaceId,
+                dateIso = dateIso,
+                weekIso = weekIso,
+                title = title.trim(),
+                done = false,
+                priority = priority,
+                linkedNoteUuid = linkedNoteUuid,
+                position = pos,
+                updatedAt = nowMs(),
+            )
+        )
+        onMutated()
+        return uuid
+    }
+
+    suspend fun addWeeklyTask(
+        spaceId: Long,
+        weekIso: String,
+        title: String,
+        linkedNoteUuid: String? = null,
+    ): String {
+        val uuid = Uuid.random().toString()
+        val pos = agendaDao.nextTaskPosition(spaceId)
+        agendaDao.upsertTask(
+            AgendaTaskEntity(
+                uuid = uuid,
+                spaceId = spaceId,
+                dateIso = null,
+                weekIso = weekIso,
+                title = title.trim(),
+                done = false,
+                priority = false,
+                linkedNoteUuid = linkedNoteUuid,
+                position = pos,
+                updatedAt = nowMs(),
+            )
+        )
+        onMutated()
+        return uuid
+    }
+
+    suspend fun toggleTaskDone(taskUuid: String) {
+        val current = agendaDao.taskByUuid(taskUuid) ?: return
+        agendaDao.upsertTask(current.copy(done = !current.done, updatedAt = nowMs()))
+        onMutated()
+    }
+
+    suspend fun toggleTaskPriority(taskUuid: String) {
+        val current = agendaDao.taskByUuid(taskUuid) ?: return
+        agendaDao.upsertTask(current.copy(priority = !current.priority, updatedAt = nowMs()))
+        onMutated()
+    }
+
+    suspend fun updateTaskTitle(taskUuid: String, title: String) {
+        val current = agendaDao.taskByUuid(taskUuid) ?: return
+        agendaDao.upsertTask(current.copy(title = title.trim(), updatedAt = nowMs()))
+        onMutated()
+    }
+
+    suspend fun linkNoteToTask(taskUuid: String, noteUuid: String?) {
+        val current = agendaDao.taskByUuid(taskUuid) ?: return
+        agendaDao.upsertTask(current.copy(linkedNoteUuid = noteUuid, updatedAt = nowMs()))
+        onMutated()
+    }
+
+    suspend fun deleteTask(taskUuid: String) {
+        val current = agendaDao.taskByUuid(taskUuid) ?: return
+        val now = nowMs()
+        agendaDao.upsertTask(current.copy(deletedAt = now, updatedAt = now))
+        onMutated()
+    }
+
+    suspend fun rolloverPreviousWeek(spaceIds: List<Long>, currentWeekStart: AgendaDate): Int {
+        if (spaceIds.isEmpty()) return 0
+        val prevStart = currentWeekStart.minusDays(7)
+        val prevEnd = currentWeekStart.minusDays(1)
+        val targetWeekIso = currentWeekStart.isoWeekKey()
+        val openTasks = agendaDao.openTasksInWeek(
+            spaceIds = spaceIds,
+            prevStartIso = prevStart.toIso(),
+            prevEndIso = prevEnd.toIso(),
+            prevWeekIso = prevStart.isoWeekKey(),
+        )
+        if (openTasks.isEmpty()) return 0
+        val now = nowMs()
+        val updated = openTasks.map { task ->
+            task.copy(
+                dateIso = null,
+                weekIso = targetWeekIso,
+                updatedAt = now,
+            )
+        }
+        agendaDao.upsertTasks(updated)
+        onMutated()
+        return updated.size
+    }
+
+    suspend fun dismissRollover(spaceIds: List<Long>, weekIso: String) {
+        val now = nowMs()
+        for (spaceId in spaceIds) {
+            val current = agendaDao.weekMeta(spaceId, weekIso)
+            agendaDao.upsertWeekMeta(
+                AgendaWeekMetaEntity(
+                    spaceId = spaceId,
+                    weekIso = weekIso,
+                    goalText = current?.goalText.orEmpty(),
+                    rolloverDismissed = true,
+                    updatedAt = now,
+                )
+            )
+        }
+        onMutated()
+    }
+
+    // ---- Week Goal ----
+    suspend fun updateWeeklyGoal(spaceId: Long, weekIso: String, goalText: String) {
+        val current = agendaDao.weekMeta(spaceId, weekIso)
+        agendaDao.upsertWeekMeta(
+            AgendaWeekMetaEntity(
+                spaceId = spaceId,
+                weekIso = weekIso,
+                goalText = goalText.trim(),
+                rolloverDismissed = current?.rolloverDismissed ?: false,
+                updatedAt = nowMs(),
+            )
+        )
+        onMutated()
+    }
+
+    // ---- Pinned Notes ----
+    suspend fun pinNote(spaceId: Long, noteUuid: String) {
+        val existing = agendaDao.activePinnedNote(spaceId, noteUuid)
+        if (existing != null) return
+        val all = agendaDao.allPinnedNotesForSpace(spaceId).filter { it.deletedAt == null }
+        val nextPos = (all.maxOfOrNull { it.position } ?: -1) + 1
+        agendaDao.upsertPinnedNote(
+            AgendaPinnedNoteEntity(
+                uuid = Uuid.random().toString(),
+                spaceId = spaceId,
+                noteUuid = noteUuid,
+                position = nextPos,
+                updatedAt = nowMs(),
+            )
+        )
+        onMutated()
+    }
+
+    suspend fun unpinNote(pinnedUuid: String) {
+        val current = agendaDao.pinnedNoteByUuid(pinnedUuid) ?: return
+        val now = nowMs()
+        agendaDao.upsertPinnedNote(current.copy(deletedAt = now, updatedAt = now))
+        onMutated()
+    }
+
+    // ---- Event Note Link ----
+    suspend fun linkNoteToCalendarEvent(
+        spaceId: Long,
+        calendarId: String,
+        eventId: String,
+        noteUuid: String?,
+    ) {
+        val existing = agendaDao.activeEventNoteLink(spaceId, calendarId, eventId)
+        val now = nowMs()
+        if (noteUuid == null) {
+            if (existing != null) {
+                agendaDao.upsertEventNoteLink(existing.copy(deletedAt = now, updatedAt = now))
+                onMutated()
+            }
+            return
+        }
+        if (existing != null) {
+            agendaDao.upsertEventNoteLink(existing.copy(noteUuid = noteUuid, updatedAt = now))
+        } else {
+            agendaDao.upsertEventNoteLink(
+                AgendaEventNoteLinkEntity(
+                    uuid = Uuid.random().toString(),
+                    spaceId = spaceId,
+                    calendarId = calendarId,
+                    eventId = eventId,
+                    noteUuid = noteUuid,
+                    updatedAt = now,
+                )
+            )
+        }
+        onMutated()
+    }
+
+    private fun toTaskView(task: AgendaTaskEntity, lookup: NotesLookup): AgendaTaskView {
+        val resolved = task.linkedNoteUuid?.let { lookup.resolve(it) }
+        return AgendaTaskView(
+            task = task,
+            linkedNoteId = resolved?.noteId,
+            linkedNoteTitle = resolved?.title,
+        )
+    }
+
+    private fun toPinnedView(pinned: AgendaPinnedNoteEntity, lookup: NotesLookup): AgendaPinnedNoteView {
+        val resolved = lookup.resolve(pinned.noteUuid)
+        return if (resolved == null) {
+            AgendaPinnedNoteView(
+                pinned = pinned,
+                noteId = null,
+                title = lookup.encryptedPlaceholder,
+                isLockedOrMissing = true,
+            )
+        } else {
+            AgendaPinnedNoteView(
+                pinned = pinned,
+                noteId = resolved.noteId,
+                title = resolved.title,
+                isLockedOrMissing = resolved.isLocked,
+            )
+        }
+    }
+
+    private fun eventCoversDate(ev: AgendaCalendarEventCacheEntity, date: AgendaDate): Boolean {
+        if (ev.allDay) {
+            // Google Calendar all-day events use UTC midnight-to-midnight exclusive end.
+            val startDate = AgendaDate.fromEpochDay(ev.startEpochMs / 86_400_000L)
+            val exclusiveEndDate = AgendaDate.fromEpochDay(ev.endEpochMs / 86_400_000L)
+            return date >= startDate && date < exclusiveEndDate
+        }
+        val dayStartMs = date.toLocalEpochMillis(0, 0)
+        val dayEndMs = date.plusDays(1).toLocalEpochMillis(0, 0)
+        return ev.startEpochMs < dayEndMs && ev.endEpochMs > dayStartMs
+    }
+
+    private class AgendaRawTables(
+        val templates: List<AgendaMagnetTemplateEntity>,
+        val instances: List<AgendaMagnetInstanceEntity>,
+        val dayTasks: List<AgendaTaskEntity>,
+        val weeklyTasks: List<AgendaTaskEntity>,
+        val rolloverOpenTasks: List<AgendaTaskEntity>,
+        val weekMetas: List<AgendaWeekMetaEntity>,
+        val pinnedNotes: List<AgendaPinnedNoteEntity>,
+        val calendarEvents: List<AgendaCalendarEventCacheEntity>,
+        val eventNoteLinks: List<AgendaEventNoteLinkEntity>,
+    )
+
+    private class ResolvedNote(
+        val noteId: Long?,
+        val title: String,
+        val isLocked: Boolean,
+    )
+
+    private class NotesLookup(
+        notes: List<NoteEntity>,
+        folders: List<FolderEntity>,
+        containers: List<ContainerEntity>,
+        private val openContainerUuids: Set<String>,
+        val encryptedPlaceholder: String,
+    ) {
+        private val byUuid = notes.filter { it.deletedAt == null }.associateBy { it.uuid }
+        private val folderById = folders.associateBy { it.id }
+        private val containerById = containers.associateBy { it.id }
+
+        fun resolve(uuid: String): ResolvedNote? {
+            val note = byUuid[uuid] ?: return null
+            val folder = note.folderId?.let { folderById[it] }
+            val containerId = folder?.containerId ?: note.containerId
+            val container = containerId?.let { containerById[it] }
+            if (container?.isKeychain == true) return null
+            val isSealed = note.sealedHead != null || container?.isEncrypted == true
+            val isLocked = isSealed && container?.uuid !in openContainerUuids
+            if (isLocked) {
+                return ResolvedNote(noteId = null, title = encryptedPlaceholder, isLocked = true)
+            }
+            val title = note.title.ifBlank {
+                note.content.lineSequence().firstOrNull()?.trim().orEmpty().ifBlank { "Note" }
+            }
+            return ResolvedNote(noteId = note.id, title = title, isLocked = false)
+        }
+    }
+}

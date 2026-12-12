@@ -4,6 +4,7 @@ import androidx.room3.ConstructedBy
 import androidx.room3.Database
 import androidx.room3.RoomDatabase
 import androidx.room3.RoomDatabaseConstructor
+import com.melanoxy.noteelus.data.local.dao.AgendaDao
 import com.melanoxy.noteelus.data.local.dao.BorderDao
 import com.melanoxy.noteelus.data.local.dao.ContainerDao
 import com.melanoxy.noteelus.data.local.dao.DocumentFileDao
@@ -16,6 +17,13 @@ import com.melanoxy.noteelus.data.local.dao.SharedDriveDao
 import com.melanoxy.noteelus.data.local.dao.SpaceDao
 import com.melanoxy.noteelus.data.local.dao.TrashDao
 import com.melanoxy.noteelus.data.local.dao.UserPreferencesDao
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaEventNoteLinkEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetInstanceEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetTemplateEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaPinnedNoteEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaTaskEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaWeekMetaEntity
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.ContainerSyncEntity
@@ -59,6 +67,13 @@ import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPref
         SharedOutEntity::class,
         SharedLinkEntity::class,
         SharedRemoteItemEntity::class,
+        AgendaMagnetTemplateEntity::class,
+        AgendaMagnetInstanceEntity::class,
+        AgendaTaskEntity::class,
+        AgendaWeekMetaEntity::class,
+        AgendaPinnedNoteEntity::class,
+        AgendaCalendarEventCacheEntity::class,
+        AgendaEventNoteLinkEntity::class,
     ],
     // 11: Spaces above containers + multi-account Drive sync scoping, migrated forward from v10 via MIGRATION_10_11.
     // 12: Public Drive share manifests + read-only « Partagés avec moi » sync tables, migrated via MIGRATION_11_12.
@@ -68,7 +83,8 @@ import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPref
     // 16: Persistent Drive Changes API token & remote file metadata cache (`driveAccountRoot` + `driveRemoteFile`), migrated via MIGRATION_15_16.
     // 17: Per-note custom icon & tint (note.icon, note.iconColor, noteSync.icon, noteSync.iconColor), migrated via MIGRATION_16_17.
     // 18: Space.remoteUuid for multi-account DEFAULT_SPACE_UUID disambiguation & folder.spaceId invariant cleanup, migrated via MIGRATION_17_18.
-    version = 18,
+    // 19: Weekly Agenda tables (magnets, tasks, week meta, pinned notes, calendar cache & links), migrated via MIGRATION_18_19.
+    version = 19,
 )
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class NoteeDatabase : RoomDatabase() {
@@ -85,6 +101,7 @@ abstract class NoteeDatabase : RoomDatabase() {
     abstract fun sealedDao(): SealedDao
     abstract fun borderDao(): BorderDao
     abstract fun sharedDriveDao(): SharedDriveDao
+    abstract fun agendaDao(): AgendaDao
 }
 
 @Suppress("NO_ACTUAL_FOR_EXPECT")

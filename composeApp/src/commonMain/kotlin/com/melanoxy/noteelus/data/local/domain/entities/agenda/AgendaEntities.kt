@@ -1,0 +1,147 @@
+package com.melanoxy.noteelus.data.local.domain.entities.agenda
+
+import androidx.room3.ColumnInfo
+import androidx.room3.Entity
+import androidx.room3.Index
+import androidx.room3.PrimaryKey
+
+const val AGENDA_MAGNET_TEMPLATE_TABLE = "agenda_magnet_template"
+const val AGENDA_MAGNET_INSTANCE_TABLE = "agenda_magnet_instance"
+const val AGENDA_TASK_TABLE = "agenda_task"
+const val AGENDA_WEEK_META_TABLE = "agenda_week_meta"
+const val AGENDA_PINNED_NOTE_TABLE = "agenda_pinned_note"
+const val AGENDA_CALENDAR_EVENT_CACHE_TABLE = "agenda_calendar_event_cache"
+const val AGENDA_EVENT_NOTE_LINK_TABLE = "agenda_event_note_link"
+
+@Entity(
+    tableName = AGENDA_MAGNET_TEMPLATE_TABLE,
+    indices = [Index(value = ["spaceId"])],
+)
+data class AgendaMagnetTemplateEntity(
+    @PrimaryKey val uuid: String,
+    val spaceId: Long,
+    val label: String,
+    val iconKey: String,
+    val color: String,
+    @ColumnInfo(defaultValue = "0")
+    val position: Int = 0,
+    @ColumnInfo(defaultValue = "0")
+    val defaultRecurrenceMask: Int = 0,
+    val updatedAt: Long = 0L,
+    val deletedAt: Long? = null,
+)
+
+@Entity(
+    tableName = AGENDA_MAGNET_INSTANCE_TABLE,
+    indices = [
+        Index(value = ["spaceId"]),
+        Index(value = ["spaceId", "dateIso"]),
+    ],
+)
+data class AgendaMagnetInstanceEntity(
+    @PrimaryKey val uuid: String,
+    val spaceId: Long,
+    val templateUuid: String,
+    val dateIso: String,
+    @ColumnInfo(defaultValue = "")
+    val detail: String = "",
+    @ColumnInfo(defaultValue = "0")
+    val done: Boolean = false,
+    @ColumnInfo(defaultValue = "0")
+    val recurrenceMask: Int = 0,
+    val promotedGoogleEventId: String? = null,
+    @ColumnInfo(defaultValue = "0")
+    val position: Int = 0,
+    val updatedAt: Long = 0L,
+    val deletedAt: Long? = null,
+)
+
+@Entity(
+    tableName = AGENDA_TASK_TABLE,
+    indices = [
+        Index(value = ["spaceId"]),
+        Index(value = ["spaceId", "dateIso"]),
+        Index(value = ["spaceId", "weekIso"]),
+    ],
+)
+data class AgendaTaskEntity(
+    @PrimaryKey val uuid: String,
+    val spaceId: Long,
+    val dateIso: String? = null,
+    val weekIso: String? = null,
+    val title: String,
+    @ColumnInfo(defaultValue = "0")
+    val done: Boolean = false,
+    @ColumnInfo(defaultValue = "0")
+    val priority: Boolean = false,
+    val linkedNoteUuid: String? = null,
+    @ColumnInfo(defaultValue = "0")
+    val position: Int = 0,
+    val updatedAt: Long = 0L,
+    val deletedAt: Long? = null,
+)
+
+@Entity(
+    tableName = AGENDA_WEEK_META_TABLE,
+    primaryKeys = ["spaceId", "weekIso"],
+)
+data class AgendaWeekMetaEntity(
+    val spaceId: Long,
+    val weekIso: String,
+    @ColumnInfo(defaultValue = "")
+    val goalText: String = "",
+    @ColumnInfo(defaultValue = "0")
+    val rolloverDismissed: Boolean = false,
+    val updatedAt: Long = 0L,
+)
+
+@Entity(
+    tableName = AGENDA_PINNED_NOTE_TABLE,
+    indices = [Index(value = ["spaceId"])],
+)
+data class AgendaPinnedNoteEntity(
+    @PrimaryKey val uuid: String,
+    val spaceId: Long,
+    val noteUuid: String,
+    @ColumnInfo(defaultValue = "0")
+    val position: Int = 0,
+    val updatedAt: Long = 0L,
+    val deletedAt: Long? = null,
+)
+
+@Entity(
+    tableName = AGENDA_CALENDAR_EVENT_CACHE_TABLE,
+    primaryKeys = ["accountEmail", "calendarId", "eventId"],
+    indices = [Index(value = ["spaceId"])],
+)
+data class AgendaCalendarEventCacheEntity(
+    val accountEmail: String,
+    val calendarId: String,
+    val eventId: String,
+    val spaceId: Long,
+    val title: String,
+    val startEpochMs: Long,
+    val endEpochMs: Long,
+    @ColumnInfo(defaultValue = "0")
+    val allDay: Boolean = false,
+    val timeZone: String = "UTC",
+    val colorHex: String? = null,
+    val location: String? = null,
+    val etag: String? = null,
+    val dirtyOp: String? = null,
+    val updatedAt: Long = 0L,
+)
+
+@Entity(
+    tableName = AGENDA_EVENT_NOTE_LINK_TABLE,
+    indices = [Index(value = ["spaceId"])],
+)
+data class AgendaEventNoteLinkEntity(
+    @PrimaryKey val uuid: String,
+    val spaceId: Long,
+    val calendarId: String,
+    val eventId: String,
+    val noteUuid: String,
+    val updatedAt: Long = 0L,
+    val deletedAt: Long? = null,
+)

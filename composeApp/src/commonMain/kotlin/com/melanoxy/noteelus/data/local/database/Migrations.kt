@@ -231,3 +231,114 @@ val MIGRATION_17_18 = object : Migration(17, 18) {
         connection.execSQL("UPDATE `folder` SET `spaceId` = NULL WHERE `containerId` IS NOT NULL AND `spaceId` IS NOT NULL")
     }
 }
+
+val MIGRATION_18_19 = object : Migration(18, 19) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `agenda_magnet_template` (" +
+                "`uuid` TEXT NOT NULL, " +
+                "`spaceId` INTEGER NOT NULL, " +
+                "`label` TEXT NOT NULL, " +
+                "`iconKey` TEXT NOT NULL, " +
+                "`color` TEXT NOT NULL, " +
+                "`position` INTEGER NOT NULL DEFAULT 0, " +
+                "`defaultRecurrenceMask` INTEGER NOT NULL DEFAULT 0, " +
+                "`updatedAt` INTEGER NOT NULL, " +
+                "`deletedAt` INTEGER, " +
+                "PRIMARY KEY(`uuid`))"
+        )
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_agenda_magnet_template_spaceId` ON `agenda_magnet_template` (`spaceId`)")
+
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `agenda_magnet_instance` (" +
+                "`uuid` TEXT NOT NULL, " +
+                "`spaceId` INTEGER NOT NULL, " +
+                "`templateUuid` TEXT NOT NULL, " +
+                "`dateIso` TEXT NOT NULL, " +
+                "`detail` TEXT NOT NULL DEFAULT '', " +
+                "`done` INTEGER NOT NULL DEFAULT 0, " +
+                "`recurrenceMask` INTEGER NOT NULL DEFAULT 0, " +
+                "`promotedGoogleEventId` TEXT, " +
+                "`position` INTEGER NOT NULL DEFAULT 0, " +
+                "`updatedAt` INTEGER NOT NULL, " +
+                "`deletedAt` INTEGER, " +
+                "PRIMARY KEY(`uuid`))"
+        )
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_agenda_magnet_instance_spaceId` ON `agenda_magnet_instance` (`spaceId`)")
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_agenda_magnet_instance_spaceId_dateIso` ON `agenda_magnet_instance` (`spaceId`, `dateIso`)")
+
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `agenda_task` (" +
+                "`uuid` TEXT NOT NULL, " +
+                "`spaceId` INTEGER NOT NULL, " +
+                "`dateIso` TEXT, " +
+                "`weekIso` TEXT, " +
+                "`title` TEXT NOT NULL, " +
+                "`done` INTEGER NOT NULL DEFAULT 0, " +
+                "`priority` INTEGER NOT NULL DEFAULT 0, " +
+                "`linkedNoteUuid` TEXT, " +
+                "`position` INTEGER NOT NULL DEFAULT 0, " +
+                "`updatedAt` INTEGER NOT NULL, " +
+                "`deletedAt` INTEGER, " +
+                "PRIMARY KEY(`uuid`))"
+        )
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_agenda_task_spaceId` ON `agenda_task` (`spaceId`)")
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_agenda_task_spaceId_dateIso` ON `agenda_task` (`spaceId`, `dateIso`)")
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_agenda_task_spaceId_weekIso` ON `agenda_task` (`spaceId`, `weekIso`)")
+
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `agenda_week_meta` (" +
+                "`spaceId` INTEGER NOT NULL, " +
+                "`weekIso` TEXT NOT NULL, " +
+                "`goalText` TEXT NOT NULL DEFAULT '', " +
+                "`rolloverDismissed` INTEGER NOT NULL DEFAULT 0, " +
+                "`updatedAt` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`spaceId`, `weekIso`))"
+        )
+
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `agenda_pinned_note` (" +
+                "`uuid` TEXT NOT NULL, " +
+                "`spaceId` INTEGER NOT NULL, " +
+                "`noteUuid` TEXT NOT NULL, " +
+                "`position` INTEGER NOT NULL DEFAULT 0, " +
+                "`updatedAt` INTEGER NOT NULL, " +
+                "`deletedAt` INTEGER, " +
+                "PRIMARY KEY(`uuid`))"
+        )
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_agenda_pinned_note_spaceId` ON `agenda_pinned_note` (`spaceId`)")
+
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `agenda_calendar_event_cache` (" +
+                "`accountEmail` TEXT NOT NULL, " +
+                "`calendarId` TEXT NOT NULL, " +
+                "`eventId` TEXT NOT NULL, " +
+                "`spaceId` INTEGER NOT NULL, " +
+                "`title` TEXT NOT NULL, " +
+                "`startEpochMs` INTEGER NOT NULL, " +
+                "`endEpochMs` INTEGER NOT NULL, " +
+                "`allDay` INTEGER NOT NULL DEFAULT 0, " +
+                "`timeZone` TEXT NOT NULL, " +
+                "`colorHex` TEXT, " +
+                "`location` TEXT, " +
+                "`etag` TEXT, " +
+                "`dirtyOp` TEXT, " +
+                "`updatedAt` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`accountEmail`, `calendarId`, `eventId`))"
+        )
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_agenda_calendar_event_cache_spaceId` ON `agenda_calendar_event_cache` (`spaceId`)")
+
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `agenda_event_note_link` (" +
+                "`uuid` TEXT NOT NULL, " +
+                "`spaceId` INTEGER NOT NULL, " +
+                "`calendarId` TEXT NOT NULL, " +
+                "`eventId` TEXT NOT NULL, " +
+                "`noteUuid` TEXT NOT NULL, " +
+                "`updatedAt` INTEGER NOT NULL, " +
+                "`deletedAt` INTEGER, " +
+                "PRIMARY KEY(`uuid`))"
+        )
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_agenda_event_note_link_spaceId` ON `agenda_event_note_link` (`spaceId`)")
+    }
+}
