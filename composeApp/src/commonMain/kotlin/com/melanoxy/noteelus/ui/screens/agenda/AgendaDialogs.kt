@@ -644,34 +644,40 @@ fun AgendaMagnetManagerDialog(
                 // Live preview pill + label input
                 val previewSwatch = containerSwatchOf(color)
                 val selectedNoteIcon = agendaNoteIconFor(iconKey)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(previewSwatch.copy(alpha = 0.16f))
-                            .border(0.75.dp, previewSwatch.copy(alpha = 0.40f), RoundedCornerShape(999.dp))
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.CenterStart,
                     ) {
-                        Icon(
-                            imageVector = noteIconVector(selectedNoteIcon),
-                            contentDescription = null,
-                            tint = previewSwatch,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Text(
-                            text = label.ifBlank { stringResource(Res.string.agenda_magnet_name_label) },
-                            style = NoteeStyle().copy(
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = if (label.isBlank()) Notee.colors.textMuted else Notee.colors.text,
-                            ),
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(previewSwatch.copy(alpha = 0.16f))
+                                .border(0.75.dp, previewSwatch.copy(alpha = 0.40f), RoundedCornerShape(999.dp))
+                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                        ) {
+                            Icon(
+                                imageVector = noteIconVector(selectedNoteIcon),
+                                contentDescription = null,
+                                tint = previewSwatch,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = label.ifBlank { stringResource(Res.string.agenda_magnet_name_label) },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = NoteeStyle().copy(
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (label.isBlank()) Notee.colors.textMuted else Notee.colors.text,
+                                ),
+                            )
+                        }
                     }
                     OutlinedTextField(
                         value = label,
@@ -679,7 +685,7 @@ fun AgendaMagnetManagerDialog(
                         label = { Text(stringResource(Res.string.agenda_magnet_name_label), fontSize = 12.sp) },
                         singleLine = true,
                         colors = fieldColors,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
 

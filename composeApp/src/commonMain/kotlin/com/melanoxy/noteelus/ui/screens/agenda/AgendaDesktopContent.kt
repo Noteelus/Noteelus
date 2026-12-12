@@ -1917,9 +1917,9 @@ fun AgendaTaskRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .hoverable(interaction)
             .clip(RoundedCornerShape(6.dp))
-            .clickable(onClick = onToggleDone)
+            .background(if (hovered || menuOpen) Notee.colors.insetBgSoft else Color.Transparent)
+            .clickable(interactionSource = interaction, indication = null, onClick = onToggleDone)
             .padding(vertical = 2.dp, horizontal = 2.dp),
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -1956,7 +1956,7 @@ fun AgendaTaskRow(
                 )
             }
         }
-        Box {
+        Box(modifier = Modifier.size(20.dp), contentAlignment = Alignment.Center) {
             if (hovered || menuOpen) {
                 NoteeIconButton(
                     icon = ActionbarIconPack.Dots,
@@ -2021,16 +2021,25 @@ fun AgendaPlacedMagnetChip(
     var menuOpen by remember { mutableStateOf(false) }
 
     Box {
+        val chipBgAlpha = when {
+            done -> if (hovered || menuOpen) 0.13f else 0.08f
+            hovered || menuOpen -> 0.21f
+            else -> 0.14f
+        }
+        val chipBorderAlpha = when {
+            done -> if (hovered || menuOpen) 0.34f else 0.20f
+            hovered || menuOpen -> 0.62f
+            else -> 0.34f
+        }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier
-                .hoverable(interaction)
                 .clip(RoundedCornerShape(999.dp))
-                .background(swatch.copy(alpha = if (done) 0.08f else 0.14f))
-                .border(0.75.dp, swatch.copy(alpha = if (done) 0.20f else 0.34f), RoundedCornerShape(999.dp))
-                .clickable(onClick = onToggleDone)
-                .padding(start = 7.dp, end = if (hovered || menuOpen) 4.dp else 7.dp, top = 3.dp, bottom = 3.dp),
+                .background(swatch.copy(alpha = chipBgAlpha))
+                .border(0.75.dp, swatch.copy(alpha = chipBorderAlpha), RoundedCornerShape(999.dp))
+                .clickable(interactionSource = interaction, indication = null, onClick = onToggleDone)
+                .padding(start = 7.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
         ) {
             Icon(
                 imageVector = if (done) AgendaIconCheck else agendaIconFor(tmpl?.iconKey ?: "sparkles"),
@@ -2066,16 +2075,14 @@ fun AgendaPlacedMagnetChip(
             if (spaceDotColor != null) {
                 Box(Modifier.size(5.dp).clip(CircleShape).background(spaceDotColor))
             }
-            if (hovered || menuOpen) {
-                NoteeIconButton(
-                    icon = ActionbarIconPack.Dots,
-                    onClick = { menuOpen = true },
-                    tooltip = Res.string.agenda_a11y_magnet_options,
-                    size = 18.dp,
-                    iconSize = 11.dp,
-                    tint = Notee.colors.textMuted,
-                )
-            }
+            NoteeIconButton(
+                icon = ActionbarIconPack.Dots,
+                onClick = { menuOpen = true },
+                tooltip = Res.string.agenda_a11y_magnet_options,
+                size = 16.dp,
+                iconSize = 10.dp,
+                tint = Notee.colors.textMuted.copy(alpha = if (hovered || menuOpen) 0.95f else 0.38f),
+            )
         }
 
         if (menuOpen) {
@@ -2126,12 +2133,20 @@ private fun AgendaPinnedNoteChip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
             modifier = Modifier
-                .hoverable(interaction)
                 .clip(RoundedCornerShape(8.dp))
                 .background(Notee.colors.cardBg)
-                .border(0.5.dp, Notee.colors.cardBorder, RoundedCornerShape(8.dp))
-                .clickable(enabled = !view.isLockedOrMissing, onClick = onOpen)
-                .padding(horizontal = 8.dp, vertical = 5.dp),
+                .border(
+                    0.5.dp,
+                    if (hovered || menuOpen) Notee.colors.accent.copy(alpha = 0.55f) else Notee.colors.cardBorder,
+                    RoundedCornerShape(8.dp),
+                )
+                .clickable(
+                    enabled = !view.isLockedOrMissing,
+                    interactionSource = interaction,
+                    indication = null,
+                    onClick = onOpen,
+                )
+                .padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         ) {
             Icon(
                 imageVector = ActionbarIconPack.FileDescription,
@@ -2152,16 +2167,14 @@ private fun AgendaPinnedNoteChip(
             if (spaceDotColor != null) {
                 Box(Modifier.size(5.dp).clip(CircleShape).background(spaceDotColor))
             }
-            if (hovered || menuOpen) {
-                NoteeIconButton(
-                    icon = ActionbarIconPack.Dots,
-                    onClick = { menuOpen = true },
-                    tooltip = Res.string.agenda_menu_unpin_note,
-                    size = 18.dp,
-                    iconSize = 11.dp,
-                    tint = Notee.colors.textMuted,
-                )
-            }
+            NoteeIconButton(
+                icon = ActionbarIconPack.Dots,
+                onClick = { menuOpen = true },
+                tooltip = Res.string.agenda_menu_unpin_note,
+                size = 16.dp,
+                iconSize = 10.dp,
+                tint = Notee.colors.textMuted.copy(alpha = if (hovered || menuOpen) 0.95f else 0.38f),
+            )
         }
         if (menuOpen) {
             NoteeMenu(
