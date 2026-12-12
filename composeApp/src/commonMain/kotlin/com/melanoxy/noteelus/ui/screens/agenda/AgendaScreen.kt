@@ -116,6 +116,7 @@ fun AgendaScreen(
     // Modal state
     var showEventDialog by remember { mutableStateOf(false) }
     var eventInitialDateIso by remember { mutableStateOf(selectedDateIso) }
+    var eventInitialStartHour by remember { mutableStateOf(9) }
     var editingEventView by remember { mutableStateOf<AgendaCalendarEventView?>(null) }
     var promotingMagnet by remember { mutableStateOf<AgendaMagnetInstanceView?>(null) }
 
@@ -155,6 +156,14 @@ fun AgendaScreen(
                 editingEventView = null
                 promotingMagnet = null
                 eventInitialDateIso = dateIso
+                eventInitialStartHour = 9
+                showEventDialog = true
+            },
+            onOpenNewEventAt = { dateIso, startHour ->
+                editingEventView = null
+                promotingMagnet = null
+                eventInitialDateIso = dateIso
+                eventInitialStartHour = startHour
                 showEventDialog = true
             },
             onEditEvent = { ev ->
@@ -248,6 +257,7 @@ fun AgendaScreen(
             existingEvent = editingEventView?.event,
             initialTitle = promotedTitle,
             initialNoteUuid = null,
+            initialStartHour = eventInitialStartHour,
             linkableNotes = linkableNotes,
             onDismiss = {
                 showEventDialog = false

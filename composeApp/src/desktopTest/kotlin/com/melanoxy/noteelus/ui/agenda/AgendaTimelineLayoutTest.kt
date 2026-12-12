@@ -1,0 +1,85 @@
+package com.melanoxy.noteelus.ui.agenda
+
+import com.melanoxy.noteelus.data.agenda.AgendaCalendarEventView
+import com.melanoxy.noteelus.data.agenda.AgendaDate
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
+import com.melanoxy.noteelus.ui.screens.agenda.layoutDayTimelineEvents
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class AgendaTimelineLayoutTest {
+
+    private val day = AgendaDate(2026, 12, 10)
+
+    private fun timedEvent(id: String, sh: Int, sm: Int, eh: Int, em: Int): AgendaCalendarEventView =
+        AgendaCalendarEventView(
+            event = AgendaCalendarEventCacheEntity(
+                accountEmail = "perso@example.com",
+                calendarId = "primary",
+                eventId = id,
+                spaceId = 1L,
+                title = id,
+                startEpochMs = day.toLocalEpochMillis(sh, sm),
+                endEpochMs = day.toLocalEpochMillis(eh, em),
+            ),
+            linkedNoteId = null,
+            linkedNoteTitle = null,
+        )
+
+    private fun allDayEvent(id: String): AgendaCalendarEventView =
+        AgendaCalendarEventView(
+            event = AgendaCalendarEventCacheEntity(
+                accountEmail = "perso@example.com",
+                calendarId = "primary",
+                eventId = id,
+                spaceId = 1L,
+                title = id,
+                startEpochMs = day.toEpochDay() * 86_400_000L,
+                endEpochMs = day.plusDays(1).toEpochDay() * 86_400_000L,
+                allDay = true,
+            ),
+            linkedNoteId = null,
+            linkedNoteTitle = null,
+        )
+
+    @Test
+    fun emptyDayUsesDefault8To21Hours() {
+        val layout = layoutDayTimelineEvents(day, emptyList())
+        assertEquals(8, layout.startHour)
+        assertEquals(21, layout.endHour)
+        assertEquals(0, layout.placedEvents.size)
+        assertEquals(0, layout.allDayEvents.size)
+    }
+
+    @Test
+    fun earlyAndLateEventsExpandDayRangeAndKeepAllDaySeparate() {
+        val events = listOf(
+            allDayEvent("holiday"),
+            timedEvent("early", 6, 30, 7, 15),
+            timedEvent("late", 21, 30, 22, 15),
+        )
+        val layout = layoutDayTimelineEvents(day, events)
+        assertEquals(listOf("holiday"), layout.allDayEvents.map { it.event.eventId })
+        assertEquals(6, layout.startHour)
+        assertEquals(23, layout.endHour)
+        assertEquals(2, layout.placedEvents.size)
+    }
+
+    @Test
+    fun overlappingEventsShareClusterColumnsWhileIsolatedEventUsesFullWidth() {
+        val events = listOf(
+            timedEvent("a", 9, 0, 10, 30),
+            timedEvent("b", 9, 30, 11, 0),
+            timedEvent("c", 14, 0, 15, 0),
+        )
+        val layout = layoutDayTimelineEvents(day, events)
+        val byId = layout.placedEvents.associateBy { it.eventView.event.eventId }
+
+        assertEquals(2, byId.getValue("a").columnCount)
+        assertEquals(0, byId.getValue("a").columnIndex)
+        assertEquals(2, byId.getValue("b").columnCount)
+        assertEquals(1, byId.getValue("b").columnIndex)
+        assertEquals(1, byId.getValue("c").columnCount)
+        assertEquals(0, byId.getValue("c").columnIndex)
+    }
+}
