@@ -1,0 +1,376 @@
+package com.melanoxy.noteelus.ui.screens.agenda
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import com.melanoxy.noteelus.data.agenda.AgendaCalendarEventView
+import com.melanoxy.noteelus.data.agenda.AgendaCalendarSyncService
+import com.melanoxy.noteelus.data.agenda.AgendaCalendarSyncStatus
+import com.melanoxy.noteelus.data.agenda.AgendaDate
+import com.melanoxy.noteelus.data.agenda.AgendaDesktopViewMode
+import com.melanoxy.noteelus.data.agenda.AgendaMagnetInstanceView
+import com.melanoxy.noteelus.data.agenda.AgendaMobileMode
+import com.melanoxy.noteelus.data.agenda.AgendaPreferences
+import com.melanoxy.noteelus.data.agenda.AgendaRepository
+import com.melanoxy.noteelus.data.agenda.CalendarAccountState
+import com.melanoxy.noteelus.data.agenda.CalendarAuth
+import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
+import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
+import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.utils.platformIsDesktop
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import org.koin.compose.currentKoinScope
+
+@Composable
+fun AgendaScreen(
+    mobileMode: AgendaMobileMode,
+    onMobileModeChange: (AgendaMobileMode) -> Unit,
+    onOpenNote: (Long) -> Unit,
+    onOpenCalendarSettings: () -> Unit,
+    onClose: () -> Unit,
+    defaultAccent: AccentColor,
+    modifier: Modifier = Modifier,
+    repository: AgendaRepository = currentKoinScope().get(),
+    preferences: AgendaPreferences = currentKoinScope().get(),
+    calendarSync: AgendaCalendarSyncService = currentKoinScope().get(),
+    calendarAuth: CalendarAuth? = currentKoinScope().getOrNull(),
+    noteRepository: NoteRepository = currentKoinScope().get(),
+    isDesktop: Boolean = platformIsDesktop(),
+) {
+    val scope = rememberCoroutineScope()
+    val today = remember { AgendaDate.today() }
+    var weekStart by remember { mutableStateOf(today.weekStartMonday()) }
+    var selectedDateIso by remember { mutableStateOf(today.toIso()) }
+
+    val spaces by remember(noteRepository) { noteRepository.spacesFlow }.collectAsState(emptyList())
+    val activeSpaceId by remember(noteRepository) { noteRepository.activeSpaceIdFlow }.collectAsState()
+    val desktopViewMode by preferences.desktopViewModeFlow.collectAsState()
+    val stripOpen by preferences.stripOpenFlow.collectAsState()
+    val scopeAllSpaces by preferences.scopeAllSpacesFlow.collectAsState()
+    val syncStatus by calendarSync.syncState.collectAsState()
+    val calAccounts by (calendarAuth?.accounts ?: MutableStateFlow(emptyMap())).collectAsState()
+
+    val liveSpaces = remember(spaces) { spaces.filterNot { it.isLanSpace } }
+    val activeSpace = remember(liveSpaces, activeSpaceId) {
+        liveSpaces.firstOrNull { it.id == activeSpaceId } ?: liveSpaces.firstOrNull()
+    }
+    val visibleSpaceIds = remember(liveSpaces, activeSpace, scopeAllSpaces) {
+        if (scopeAllSpaces) liveSpaces.map { it.id }
+        else listOfNotNull(activeSpace?.id)
+    }
+    val primarySpaceId = activeSpace?.id ?: liveSpaces.firstOrNull()?.id ?: -1L
+
+    val isCalendarConnected = remember(liveSpaces, calAccounts, calendarAuth) {
+        if (calendarAuth == null) false
+        else liveSpaces.any { space ->
+            val email = calendarSync.accountEmailForSpace(space) ?: return@any false
+            calAccounts[email.lowercase()] is CalendarAccountState.Connected
+        }
+    }
+
+    LaunchedEffect(visibleSpaceIds, weekStart) {
+        for (sid in visibleSpaceIds) {
+            repository.ensureDefaultTemplates(sid)
+            repository.ensureRecurringMagnetsForWeek(sid, weekStart)
+        }
+    }
+
+    LaunchedEffect(isCalendarConnected, weekStart) {
+        if (isCalendarConnected) {
+            calendarSync.syncForSpaces(liveSpaces, weekStart.plusDays(3))
+        }
+    }
+
+    val snapshot by remember(repository, visibleSpaceIds, primarySpaceId, weekStart) {
+        repository.observeWeekSnapshot(visibleSpaceIds, primarySpaceId, weekStart)
+    }.collectAsState(
+        initial = com.melanoxy.noteelus.data.agenda.AgendaWeekSnapshot(
+            weekStart = weekStart,
+            weekIso = weekStart.isoWeekKey(),
+            templates = emptyList(),
+            magnetInstancesByDay = emptyMap(),
+            dayTasksByDay = emptyMap(),
+            weeklyTasks = emptyList(),
+            rolloverOpenTasks = emptyList(),
+            rolloverDismissed = false,
+            weeklyGoal = "",
+            pinnedNotes = emptyList(),
+            eventsByDay = emptyMap(),
+        )
+    )
+
+    val linkableNotes by remember(repository, visibleSpaceIds) {
+        repository.observeLinkableNotes(visibleSpaceIds)
+    }.collectAsState(emptyList())
+
+    // Modal state
+    var showEventDialog by remember { mutableStateOf(false) }
+    var eventInitialDateIso by remember { mutableStateOf(selectedDateIso) }
+    var editingEventView by remember { mutableStateOf<AgendaCalendarEventView?>(null) }
+    var promotingMagnet by remember { mutableStateOf<AgendaMagnetInstanceView?>(null) }
+
+    var showDayTaskDialogForDate by remember { mutableStateOf<String?>(null) }
+    var showWeeklyTaskDialog by remember { mutableStateOf(false) }
+    var editingMagnetDetail by remember { mutableStateOf<AgendaMagnetInstanceView?>(null) }
+    var showWeeklyGoalDialog by remember { mutableStateOf(false) }
+    var showMagnetManager by remember { mutableStateOf(false) }
+    var showPinNotePicker by remember { mutableStateOf(false) }
+    var linkingTaskUuid by remember { mutableStateOf<String?>(null) }
+
+    val callbacks = remember(
+        weekStart,
+        primarySpaceId,
+        activeSpace,
+        visibleSpaceIds,
+        liveSpaces,
+    ) {
+        AgendaUiCallbacks(
+            onClose = onClose,
+            onShiftWeek = { delta ->
+                val next = weekStart.plusDays(delta * 7)
+                weekStart = next
+                selectedDateIso = next.toIso()
+            },
+            onResetToday = {
+                weekStart = today.weekStartMonday()
+                selectedDateIso = today.toIso()
+            },
+            onSelectDay = { iso -> selectedDateIso = iso },
+            onSetDesktopViewMode = preferences::setDesktopViewMode,
+            onToggleStripOpen = { preferences.setStripOpen(!stripOpen) },
+            onSetScopeAllSpaces = preferences::setScopeAllSpaces,
+            onSyncCalendar = { scope.launch { calendarSync.syncForSpaces(liveSpaces, weekStart.plusDays(3)) } },
+            onOpenCalendarSettings = onOpenCalendarSettings,
+            onOpenNewEvent = { dateIso ->
+                editingEventView = null
+                promotingMagnet = null
+                eventInitialDateIso = dateIso
+                showEventDialog = true
+            },
+            onEditEvent = { ev ->
+                editingEventView = ev
+                promotingMagnet = null
+                eventInitialDateIso = AgendaDate.fromEpochMillisToLocalDateTime(ev.event.startEpochMs).date.toIso()
+                showEventDialog = true
+            },
+            onOpenAddDayTask = { dateIso -> showDayTaskDialogForDate = dateIso },
+            onOpenAddWeeklyTask = { showWeeklyTaskDialog = true },
+            onToggleTaskDone = { uuid -> scope.launch { repository.toggleTaskDone(uuid) } },
+            onToggleTaskPriority = { uuid -> scope.launch { repository.toggleTaskPriority(uuid) } },
+            onLinkNoteToTask = { uuid -> linkingTaskUuid = uuid },
+            onUnlinkNoteFromTask = { uuid -> scope.launch { repository.linkNoteToTask(uuid, null) } },
+            onDeleteTask = { uuid -> scope.launch { repository.deleteTask(uuid) } },
+            onPlaceMagnet = { tmplUuid, dateIso ->
+                if (primarySpaceId > 0L) {
+                    scope.launch { repository.placeMagnet(primarySpaceId, tmplUuid, dateIso) }
+                }
+            },
+            onToggleMagnetDone = { uuid -> scope.launch { repository.toggleMagnetDone(uuid) } },
+            onEditMagnetDetail = { inst -> editingMagnetDetail = inst },
+            onToggleMagnetRepeat = { inst ->
+                scope.launch {
+                    repository.setMagnetWeeklyRecurrence(inst.instance.uuid, inst.instance.recurrenceMask == 0)
+                }
+            },
+            onPromoteMagnetToEvent = { inst ->
+                editingEventView = null
+                promotingMagnet = inst
+                eventInitialDateIso = inst.instance.dateIso
+                showEventDialog = true
+            },
+            onDeleteMagnetInstance = { uuid -> scope.launch { repository.deleteMagnetInstance(uuid) } },
+            onOpenMagnetManager = { showMagnetManager = true },
+            onEditWeeklyGoal = { showWeeklyGoalDialog = true },
+            onRolloverPreviousWeek = {
+                scope.launch { repository.rolloverPreviousWeek(visibleSpaceIds, weekStart) }
+            },
+            onDismissRollover = {
+                scope.launch { repository.dismissRollover(visibleSpaceIds, weekStart.isoWeekKey()) }
+            },
+            onOpenPinNotePicker = { showPinNotePicker = true },
+            onUnpinNote = { uuid -> scope.launch { repository.unpinNote(uuid) } },
+            onOpenNote = onOpenNote,
+        )
+    }
+
+    Column(modifier = modifier.fillMaxSize()) {
+        if (isDesktop) {
+            AgendaDesktopContent(
+                snapshot = snapshot,
+                today = today,
+                selectedDateIso = selectedDateIso,
+                viewMode = desktopViewMode,
+                stripOpen = stripOpen,
+                scopeAllSpaces = scopeAllSpaces,
+                spaces = liveSpaces,
+                activeSpace = activeSpace,
+                defaultAccent = defaultAccent,
+                syncStatus = syncStatus,
+                isCalendarConnected = isCalendarConnected,
+                callbacks = callbacks,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            AgendaMobileContent(
+                snapshot = snapshot,
+                today = today,
+                selectedDateIso = selectedDateIso,
+                mobileMode = mobileMode,
+                onMobileModeChange = onMobileModeChange,
+                scopeAllSpaces = scopeAllSpaces,
+                spaces = liveSpaces,
+                activeSpace = activeSpace,
+                defaultAccent = defaultAccent,
+                callbacks = callbacks,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+
+    if (showEventDialog && activeSpace != null) {
+        val promotedTitle = promotingMagnet?.let { m ->
+            val base = m.template?.label ?: "Magnet"
+            if (m.instance.detail.isNotBlank()) "$base (${m.instance.detail})" else base
+        }.orEmpty()
+        AgendaEventDialog(
+            weekDays = weekStart.weekDays(),
+            initialDateIso = eventInitialDateIso,
+            existingEvent = editingEventView?.event,
+            initialTitle = promotedTitle,
+            initialNoteUuid = null,
+            linkableNotes = linkableNotes,
+            onDismiss = {
+                showEventDialog = false
+                editingEventView = null
+                promotingMagnet = null
+            },
+            onSave = { draft, linkedNoteUuid ->
+                val targetSpace = editingEventView?.event?.spaceId?.let { sid ->
+                    liveSpaces.firstOrNull { it.id == sid }
+                } ?: activeSpace
+                val existing = editingEventView?.event
+                val promoted = promotingMagnet
+                showEventDialog = false
+                editingEventView = null
+                promotingMagnet = null
+                scope.launch {
+                    val eventId = calendarSync.createOrUpdateEvent(targetSpace, existing, draft)
+                    val calId = existing?.calendarId ?: "primary"
+                    if (linkedNoteUuid != null) {
+                        repository.linkNoteToCalendarEvent(targetSpace.id, calId, eventId, linkedNoteUuid)
+                    } else if (existing != null) {
+                        repository.linkNoteToCalendarEvent(targetSpace.id, calId, eventId, null)
+                    }
+                    if (promoted != null) {
+                        repository.markMagnetPromoted(promoted.instance.uuid, eventId)
+                    }
+                }
+            },
+            onDelete = editingEventView?.let { ev ->
+                {
+                    showEventDialog = false
+                    editingEventView = null
+                    scope.launch { calendarSync.deleteEvent(ev.event) }
+                }
+            },
+        )
+    }
+
+    showDayTaskDialogForDate?.let { targetDateIso ->
+        AgendaTaskDialog(
+            onDismiss = { showDayTaskDialogForDate = null },
+            onSave = { title, priority ->
+                showDayTaskDialogForDate = null
+                if (primarySpaceId > 0L) {
+                    scope.launch { repository.addDayTask(primarySpaceId, targetDateIso, title, priority) }
+                }
+            },
+        )
+    }
+
+    if (showWeeklyTaskDialog) {
+        AgendaTaskDialog(
+            onDismiss = { showWeeklyTaskDialog = false },
+            onSave = { title, _ ->
+                showWeeklyTaskDialog = false
+                if (primarySpaceId > 0L) {
+                    scope.launch { repository.addWeeklyTask(primarySpaceId, weekStart.isoWeekKey(), title) }
+                }
+            },
+        )
+    }
+
+    editingMagnetDetail?.let { inst ->
+        AgendaDetailDialog(
+            initialDetail = inst.instance.detail,
+            onDismiss = { editingMagnetDetail = null },
+            onSave = { detail ->
+                editingMagnetDetail = null
+                scope.launch { repository.updateMagnetDetail(inst.instance.uuid, detail) }
+            },
+        )
+    }
+
+    if (showWeeklyGoalDialog) {
+        AgendaWeeklyGoalDialog(
+            initialGoal = snapshot.weeklyGoal,
+            onDismiss = { showWeeklyGoalDialog = false },
+            onSave = { goal ->
+                showWeeklyGoalDialog = false
+                if (primarySpaceId > 0L) {
+                    scope.launch { repository.updateWeeklyGoal(primarySpaceId, weekStart.isoWeekKey(), goal) }
+                }
+            },
+        )
+    }
+
+    if (showMagnetManager) {
+        AgendaMagnetManagerDialog(
+            templates = snapshot.templates,
+            onDismiss = { showMagnetManager = false },
+            onCreate = { label, iconKey, color, mask ->
+                if (primarySpaceId > 0L) {
+                    scope.launch { repository.createMagnetTemplate(primarySpaceId, label, iconKey, color, mask) }
+                }
+            },
+            onUpdate = { uuid, label, iconKey, color, mask ->
+                scope.launch { repository.updateMagnetTemplate(uuid, label, iconKey, color, mask) }
+            },
+            onDelete = { uuid ->
+                scope.launch { repository.deleteMagnetTemplate(uuid) }
+            },
+        )
+    }
+
+    if (showPinNotePicker) {
+        AgendaNotePickerDialog(
+            notes = linkableNotes,
+            onDismiss = { showPinNotePicker = false },
+            onPick = { note ->
+                showPinNotePicker = false
+                scope.launch { repository.pinNote(note.spaceId, note.noteUuid) }
+            },
+        )
+    }
+
+    linkingTaskUuid?.let { taskUuid ->
+        AgendaNotePickerDialog(
+            notes = linkableNotes,
+            onDismiss = { linkingTaskUuid = null },
+            onPick = { note ->
+                linkingTaskUuid = null
+                scope.launch { repository.linkNoteToTask(taskUuid, note.noteUuid) }
+            },
+        )
+    }
+}

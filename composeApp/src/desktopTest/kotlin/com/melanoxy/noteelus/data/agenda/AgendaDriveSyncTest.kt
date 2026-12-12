@@ -1,0 +1,62 @@
+package com.melanoxy.noteelus.data.agenda
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+class AgendaDriveSyncTest {
+
+    @Test
+    fun mergeAgendaPayloadsAppliesPerItemLastWriteWinsAndTombstoneTieBreak() {
+        val local = AgendaDrivePayload(
+            templates = listOf(
+                AgendaMagnetTemplateDto("t1", "Sport", "run", "Green", updatedAt = 100L),
+                AgendaMagnetTemplateDto("t2", "Courses", "cart", "Gold", updatedAt = 200L),
+            ),
+            magnetInstances = listOf(
+                AgendaMagnetInstanceDto("i1", "t1", "2026-12-07", done = false, updatedAt = 100L),
+                AgendaMagnetInstanceDto("i2", "t2", "2026-12-08", done = false, updatedAt = 300L),
+            ),
+            tasks = listOf(
+                AgendaTaskDto("k1", dateIso = "2026-12-10", title = "Local newer", updatedAt = 500L),
+                AgendaTaskDto("k2", dateIso = "2026-12-10", title = "Tied", updatedAt = 400L, deletedAt = null),
+            ),
+            weekMetas = listOf(
+                AgendaWeekMetaDto("2026-W50", goalText = "Old goal", updatedAt = 100L),
+            ),
+        )
+        val remote = AgendaDrivePayload(
+            templates = listOf(
+                AgendaMagnetTemplateDto("t1", "Sport +", "run", "Green", updatedAt = 250L),
+                AgendaMagnetTemplateDto("t3", "Médecin", "heart", "Coral", updatedAt = 150L),
+            ),
+            magnetInstances = listOf(
+                AgendaMagnetInstanceDto("i1", "t1", "2026-12-07", done = true, updatedAt = 250L),
+                AgendaMagnetInstanceDto("i3", "t3", "2026-12-09", done = false, updatedAt = 200L),
+            ),
+            tasks = listOf(
+                AgendaTaskDto("k1", dateIso = "2026-12-10", title = "Remote older", updatedAt = 300L),
+                AgendaTaskDto("k2", dateIso = "2026-12-10", title = "Tied", updatedAt = 400L, deletedAt = 400L),
+            ),
+            weekMetas = listOf(
+                AgendaWeekMetaDto("2026-W50", goalText = "Updated goal", updatedAt = 350L),
+            ),
+        )
+
+        val merged = mergeAgendaPayloads(local, remote)
+
+        // Both devices' distinct items survive
+        assertEquals(setOf("t1", "t2", "t3"), merged.templates.map { it.uuid }.toSet())
+        assertEquals("Sport +", merged.templates.first { it.uuid == "t1" }.label)
+
+        assertEquals(setOf("i1", "i2", "i3"), merged.magnetInstances.map { it.uuid }.toSet())
+        assertTrue(merged.magnetInstances.first { it.uuid == "i1" }.done)
+
+        assertEquals("Local newer", merged.tasks.first { it.uuid == "k1" }.title)
+        // Tombstone wins timestamp ties
+        assertNotNull(merged.tasks.first { it.uuid == "k2" }.deletedAt)
+
+        assertEquals("Updated goal", merged.weekMetas.single().goalText)
+    }
+}

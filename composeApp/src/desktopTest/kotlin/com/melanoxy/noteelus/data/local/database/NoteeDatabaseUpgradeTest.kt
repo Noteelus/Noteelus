@@ -98,7 +98,7 @@ class NoteeDatabaseUpgradeTest {
             assertEquals(listOf(containerId), reopened.folderDao().getAllFoldersFlow().first().map { it.containerId })
             assertEquals(1, reopened.noteDao().getNotesAssociatedWithAFolderFlow(folderId).first().size)
             reopened.close()
-            assertEquals(18, withoutRoom { it.readLong("PRAGMA user_version") })
+            assertEquals(19, withoutRoom { it.readLong("PRAGMA user_version") })
         }
     }
 
@@ -117,11 +117,11 @@ class NoteeDatabaseUpgradeTest {
     fun aFreshInstallIsVersion12AsExported() = runTest {
         writeDatabaseWithOneFolder()
 
-        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/18.json").readText()
+        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/19.json").readText()
         val identityHash = Json.parseToJsonElement(exported).jsonObject.getValue("database").jsonObject
             .getValue("identityHash").jsonPrimitive.content
         withoutRoom { connection ->
-            assertEquals(18, connection.readLong("PRAGMA user_version"))
+            assertEquals(19, connection.readLong("PRAGMA user_version"))
             assertEquals(listOf(listOf(identityHash)), connection.readRows("SELECT identity_hash FROM room_master_table"))
             // The guard of encrypted containers comes with the file, not with Room's schema
             assertEquals(
@@ -166,11 +166,11 @@ class NoteeDatabaseUpgradeTest {
         assertEquals("mf11", database.sharedDriveDao().allSharedOut().single().manifestFileId)
         database.close()
 
-        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/18.json").readText()
+        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/19.json").readText()
         val identityHash = Json.parseToJsonElement(exported).jsonObject.getValue("database").jsonObject
             .getValue("identityHash").jsonPrimitive.content
         withoutRoom { connection ->
-            assertEquals(18, connection.readLong("PRAGMA user_version"))
+            assertEquals(19, connection.readLong("PRAGMA user_version"))
             assertEquals(listOf(listOf(identityHash)), connection.readRows("SELECT identity_hash FROM room_master_table"))
         }
     }
@@ -210,7 +210,40 @@ class NoteeDatabaseUpgradeTest {
         database.close()
 
         withoutRoom { connection ->
-            assertEquals(18, connection.readLong("PRAGMA user_version"))
+            assertEquals(19, connection.readLong("PRAGMA user_version"))
+        }
+    }
+
+    @Test
+    fun aVersion18DatabaseMigratesToVersion19PreservingDataAndCreatingAgendaTables() = runTest {
+        writeDatabaseFromSchema(18)
+        withoutRoom { connection ->
+            SEALED_ROW_TRIGGERS.forEach { connection.execSQL(it) }
+            connection.execSQL("INSERT INTO space (id, name, uuid, creationInstant, updatedInstant, position) VALUES (1, 'Personnel', '$DEFAULT_SPACE_UUID', 10, 100, 0)")
+            connection.execSQL("INSERT INTO container (id, name, color, updatedInstant, uuid, creationInstant, position, isEncrypted, spaceId) VALUES (1, 'Box18', 'Coral', 100, 'c18', 10, 0, 0, 1)")
+            connection.execSQL("INSERT INTO folder (id, name, updatedInstant, uuid, creationInstant, position, containerId, spaceId) VALUES (1, 'Folder18', 100, 'f18', 10, 0, 1, NULL)")
+            connection.execSQL("INSERT INTO note (id, folderId, title, content, creationInstant, updatedInstant, uuid, position, isFavorite) VALUES (1, 1, 'Note18', 'kept v18', 10, 100, 'n18', 0, 0)")
+        }
+
+        val database = openDatabase()
+        val note = database.noteDao().getNoteById(1).first()
+        assertEquals("Note18", note?.title)
+        assertEquals("kept v18", note?.content)
+        database.agendaDao().upsertTemplate(
+            com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetTemplateEntity(
+                uuid = "t-v19",
+                spaceId = 1L,
+                label = "Sport",
+                iconKey = "run",
+                color = "Green",
+                updatedAt = 123L,
+            )
+        )
+        assertEquals(1, database.agendaDao().templateCountForSpace(1L))
+        database.close()
+
+        withoutRoom { connection ->
+            assertEquals(19, connection.readLong("PRAGMA user_version"))
         }
     }
 
@@ -235,7 +268,7 @@ class NoteeDatabaseUpgradeTest {
         database.close()
 
         withoutRoom { connection ->
-            assertEquals(18, connection.readLong("PRAGMA user_version"))
+            assertEquals(19, connection.readLong("PRAGMA user_version"))
         }
     }
 
@@ -263,11 +296,11 @@ class NoteeDatabaseUpgradeTest {
         assertEquals(emptyList(), database.driveDao().remoteFiles(""))
         database.close()
 
-        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/18.json").readText()
+        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/19.json").readText()
         val identityHash = Json.parseToJsonElement(exported).jsonObject.getValue("database").jsonObject
             .getValue("identityHash").jsonPrimitive.content
         withoutRoom { connection ->
-            assertEquals(18, connection.readLong("PRAGMA user_version"))
+            assertEquals(19, connection.readLong("PRAGMA user_version"))
             assertEquals(listOf(listOf(identityHash)), connection.readRows("SELECT identity_hash FROM room_master_table"))
         }
     }
@@ -294,11 +327,11 @@ class NoteeDatabaseUpgradeTest {
         assertEquals("SafeNote", database.noteDao().getNoteById(1).first()?.title)
         database.close()
 
-        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/18.json").readText()
+        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/19.json").readText()
         val identityHash = Json.parseToJsonElement(exported).jsonObject.getValue("database").jsonObject
             .getValue("identityHash").jsonPrimitive.content
         withoutRoom { connection ->
-            assertEquals(18, connection.readLong("PRAGMA user_version"))
+            assertEquals(19, connection.readLong("PRAGMA user_version"))
             assertEquals(listOf(listOf(identityHash)), connection.readRows("SELECT identity_hash FROM room_master_table"))
         }
     }
@@ -353,11 +386,11 @@ class NoteeDatabaseUpgradeTest {
         assertEquals(DEFAULT_SPACE_UUID, containerSync.spaceUuid)
         database.close()
 
-        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/18.json").readText()
+        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/19.json").readText()
         val identityHash = Json.parseToJsonElement(exported).jsonObject.getValue("database").jsonObject
             .getValue("identityHash").jsonPrimitive.content
         withoutRoom { connection ->
-            assertEquals(18, connection.readLong("PRAGMA user_version"))
+            assertEquals(19, connection.readLong("PRAGMA user_version"))
             assertEquals(listOf(listOf(identityHash)), connection.readRows("SELECT identity_hash FROM room_master_table"))
             assertEquals(
                 listOf(
@@ -406,7 +439,7 @@ class NoteeDatabaseUpgradeTest {
         database.close()
 
         withoutRoom { connection ->
-            assertEquals(18, connection.readLong("PRAGMA user_version"))
+            assertEquals(19, connection.readLong("PRAGMA user_version"))
             assertEquals(emptyList(), connection.readRows("SELECT title, content FROM note"))
             assertEquals(0, connection.readLong("SELECT COUNT(*) FROM containerKey"))
         }
@@ -431,9 +464,9 @@ class NoteeDatabaseUpgradeTest {
     @Test
     fun aDatabaseOfANewerAppFailsInsteadOfBeingWiped() = runTest {
         writeDatabaseWithOneFolder()
-        withoutRoom { it.execSQL("PRAGMA user_version = 19") }
+        withoutRoom { it.execSQL("PRAGMA user_version = 20") }
 
-        assertOpeningFailsAndKeepsTheFolder("A migration from 19 to 18 was required")
+        assertOpeningFailsAndKeepsTheFolder("A migration from 20 to 19 was required")
     }
 
     @Test

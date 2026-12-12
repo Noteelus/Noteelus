@@ -1,6 +1,6 @@
 # Noteelus: what is done, what is left
 
-Last updated: 6 December 2026. This file is the one place that says where the app stands. Update it at the end of every batch of work, in the same commit as the merge.
+Last updated: 12 December 2026. This file is the one place that says where the app stands. Update it at the end of every batch of work, in the same commit as the merge.
 
 - **One branch:** everything lives on `main`. A task may use a temporary branch or worktree; it is merged into `main` and deleted when the task ends.
 - **Commit and push when finished (owner rule, 18 November):** every completed task or batch must be committed on `main` and pushed to `origin/main` as soon as its checks pass — never leave finished changes uncommitted in the working tree.
@@ -10,6 +10,8 @@ Last updated: 6 December 2026. This file is the one place that says where the ap
 - **Audit of the app as it was:** `docs/AUDIT-2026-11.md`.
 
 ## Done
+
+- **Weekly Agenda B1 (magnets, tasks, week focus, Google Drive & Calendar sync), 12 December:** Implemented the Weekly Agenda planner across `commonMain`, Desktop, Android, and iOS stubs: Room schema `v19` with `MIGRATION_18_19` (`agenda_magnet_template`, `agenda_magnet_instance`, `agenda_task`, `agenda_week_meta`, `agenda_pinned_note`, `agenda_calendar_event_cache`, `agenda_event_note_link`, schema `19.json` exported), `AgendaDate`, `AgendaPreferences`, and `AgendaRepository` (lazy default magnets, weekly recurrence, incomplete-task rollover, locked/keychain container protection). Added Space-scoped `agenda.json` LWW Google Drive sync (`AgendaDriveSyncService`), Google Calendar REST v3 + incremental OAuth (`DesktopCalendarAuth`, `AndroidCalendarAuth`, offline dirty-op queue, `AgendaSettingsSection`), Desktop (`5+2 | 7d | List` + collapsible weekly strip + `Cmd/Ctrl+Shift+A`) and Mobile (`Day | Week` + magnet dock) UIs localized across all 7 `strings.xml` files, targeted tests, and Light/Dark previews in `docs/design/agenda/`.
 
 - **« Éditer un fichier » in « Joindre des fichiers » (pre-import Media Editor), 6 December:**
   - **Join dialog mode:** « Éditer un fichier » opens a dedicated single-media picker (`ImageAndVideo`) and launches the Media Editor before storing the file into the open note, preserving the typed legend, undo step, and encrypted-container sealing border (zero orphan files, zero DB schema change).

@@ -219,12 +219,14 @@ import noteelus.composeapp.generated.resources.settings_ask_import_destination
 import noteelus.composeapp.generated.resources.settings_ask_import_destination_description
 import noteelus.composeapp.generated.resources.settings_reopen_last_note
 import noteelus.composeapp.generated.resources.settings_section_about
+import noteelus.composeapp.generated.resources.settings_section_agenda
 import noteelus.composeapp.generated.resources.settings_section_appearance
 import noteelus.composeapp.generated.resources.settings_section_editor
 import noteelus.composeapp.generated.resources.settings_section_general
 import noteelus.composeapp.generated.resources.settings_section_notes_and_data
 import noteelus.composeapp.generated.resources.settings_section_shortcuts
 import noteelus.composeapp.generated.resources.settings_section_window
+import noteelus.composeapp.generated.resources.settings_shortcut_agenda
 import noteelus.composeapp.generated.resources.settings_shortcut_back
 import noteelus.composeapp.generated.resources.settings_shortcut_bold
 import noteelus.composeapp.generated.resources.settings_shortcut_forward
@@ -514,6 +516,10 @@ fun SettingsScreen(
                         coroutineScope.launch { userPreferencesRepository.setDefaultNoteMediaStorage(mode) }
                     },
                 ))
+
+                // AGENDA & GOOGLE AGENDA
+                SettingsSectionHeader(stringResource(Res.string.settings_section_agenda))
+                AgendaSettingsSection(spaces = spaces, driveAuth = driveAuth)
 
                 // VERROUILLAGE
                 if (appLock != null) LockSection(appLock)
@@ -849,6 +855,7 @@ fun SettingsScreen(
                         Res.string.settings_shortcut_replace to shortcutLabel(KeyShortcut.REPLACE, isMac),
                         Res.string.settings_shortcut_back to shortcutLabel(KeyShortcut.NAVIGATE_BACK, isMac),
                         Res.string.settings_shortcut_forward to shortcutLabel(KeyShortcut.NAVIGATE_FORWARD, isMac),
+                        Res.string.settings_shortcut_agenda to shortcutLabel(KeyShortcut.AGENDA, isMac),
                         Res.string.settings_shortcut_files to shortcutLabel(KeyShortcut.FILES, isMac),
                     )
                     SettingsCard(*shortcuts.map { (labelRes, keyLabel) ->
@@ -1164,6 +1171,7 @@ private fun shortcutLabel(shortcut: KeyShortcut, isMac: Boolean): String {
         KeyShortcut.REDO -> if (isMac) "Shift+$mod+Z" else "$mod+Y"
         KeyShortcut.FIND -> "$mod+F"
         KeyShortcut.FILES -> "Shift+$mod+F"
+        KeyShortcut.AGENDA -> "Shift+$mod+J"
         KeyShortcut.REPLACE -> if (isMac) "Option+$mod+F" else "$mod+H"
         KeyShortcut.NAVIGATE_BACK -> if (isMac) "$mod+[" else "Alt+←"
         KeyShortcut.NAVIGATE_FORWARD -> if (isMac) "$mod+]" else "Alt+→"

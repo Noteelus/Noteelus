@@ -34,6 +34,8 @@ sealed class ActionBarAction {
     object OpenNoteeSettings : ActionBarAction()
     // « Fichiers »: the files of the notes as a library (docs/design/files-gallery.md)
     object OpenFilesLibrary : ActionBarAction()
+    // « Agenda »: weekly planner & Google Calendar (docs/design/agenda.md)
+    object OpenAgenda : ActionBarAction()
     object CreateNewNote : ActionBarAction()
     object BookmarkCurrentNote : ActionBarAction()
     object DownloadCurrentFolder : ActionBarAction()

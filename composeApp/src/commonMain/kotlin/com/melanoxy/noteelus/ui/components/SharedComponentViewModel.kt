@@ -192,7 +192,12 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileSymlink
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypeJpg
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
+import com.melanoxy.noteelus.data.agenda.AgendaMobileMode
+import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
+import com.melanoxy.noteelus.ui.components.items.actionBar.AgendaEntrySign
 import com.melanoxy.noteelus.ui.components.items.actionBar.FilesEntrySign
+import noteelus.composeapp.generated.resources.action_item_agenda
+import noteelus.composeapp.generated.resources.action_item_agenda_short
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Files
 import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
@@ -430,6 +435,37 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     private val isSettingsOpenMutableStateFlow = MutableStateFlow(false)
     val isSettingsOpenStateFlow = isSettingsOpenMutableStateFlow.asStateFlow()
 
+    // ---- AGENDA ----
+    private val isAgendaOpenMutableStateFlow = MutableStateFlow(false)
+    val isAgendaOpenStateFlow: StateFlow<Boolean> = isAgendaOpenMutableStateFlow.asStateFlow()
+
+    private val mobileAgendaModeMutableStateFlow = MutableStateFlow(AgendaMobileMode.Day)
+    val mobileAgendaModeStateFlow: StateFlow<AgendaMobileMode> = mobileAgendaModeMutableStateFlow.asStateFlow()
+
+    fun openAgenda() {
+        closeDrawer()
+        isAgendaOpenMutableStateFlow.value = true
+    }
+
+    fun closeAgenda() {
+        isAgendaOpenMutableStateFlow.value = false
+    }
+
+    fun toggleAgenda() {
+        if (isAgendaOpenMutableStateFlow.value) closeAgenda() else openAgenda()
+    }
+
+    fun setMobileAgendaMode(mode: AgendaMobileMode) {
+        mobileAgendaModeMutableStateFlow.value = mode
+    }
+
+    fun openNoteFromAgenda(noteId: Long) {
+        closeAgenda()
+        viewModelScope.launch {
+            noteEditorSession.openNote(noteId)
+        }
+    }
+
     private fun closeDrawer() {
         viewModelScope.launch { _twoPaneLayoutEventMutableSharedFlow.emit(TwoPaneEvent.CloseDrawer) }
     }
@@ -623,6 +659,16 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     private val promptedInviteRoomUuids = mutableSetOf<String>()
 
     init {
+        viewModelScope.launch {
+            noteEditorSession.editorStateFlow
+                .map { it.noteId }
+                .distinctUntilChanged()
+                .collect { noteId ->
+                    if (noteId != null && isAgendaOpenMutableStateFlow.value) {
+                        isAgendaOpenMutableStateFlow.value = false
+                    }
+                }
+        }
         viewModelScope.launch {
             lanSpaceService?.pendingInvitesFlow?.collect { invites ->
                 val next = invites.firstOrNull { it.roomUuid !in promptedInviteRoomUuids } ?: return@collect
@@ -1352,6 +1398,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         get() = ActionBarUiState(
             actionStateItems = actionStateItems(
                 isOpenNoteFavorite = isOpenNoteFavoriteStateFlow.value,
+                isAgendaOpen = isAgendaOpenStateFlow.value,
                 onActionClick = ::onActionClick
             ),
             explorerToolItem = explorerToolItems,
@@ -1396,7 +1443,16 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
 
             // ---- MOBILE ONLY ----
 
-            ActionBarAction.OnToggleSwitchViewButtonClicked -> togglePane()
+            ActionBarAction.OnToggleSwitchViewButtonClicked -> {
+                if (isAgendaOpenMutableStateFlow.value) {
+                    mobileAgendaModeMutableStateFlow.value = when (mobileAgendaModeMutableStateFlow.value) {
+                        AgendaMobileMode.Day -> AgendaMobileMode.Week
+                        AgendaMobileMode.Week -> AgendaMobileMode.Day
+                    }
+                } else {
+                    togglePane()
+                }
+            }
 
             ActionBarAction.OnToggleDrawerButtonClicked -> {
 
@@ -1415,6 +1471,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             // ---- ACTIONS ITEMS ----
             ActionBarAction.OpenNoteeSettings -> openSettings()
             ActionBarAction.OpenFilesLibrary -> noteeManager.requestFilesLibrary()
+            ActionBarAction.OpenAgenda -> toggleAgenda()
             //---
             ActionBarAction.BookmarkCurrentNote -> {
                 val openNoteId = noteEditorSession.editorStateFlow.value.noteId
@@ -1572,6 +1629,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
 
             is ActionBarAction.SelectExplorerItem -> {
 
+                closeAgenda()
                 explorerElementSelectedMutableStateFlow.value = actionBarAction.explorerElement
 
                 when (actionBarAction.explorerElement) {
@@ -1793,6 +1851,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 }
             }
             is ActionBarAction.SelectSpaceAndOpenNote -> viewModelScope.launch {
+                closeAgenda()
                 noteRepository.openNoteAcrossSpaces(actionBarAction.noteId, withItsCaret = actionBarAction.withItsCaret)
             }
             ActionBarAction.CreateNewSpace -> createSpaceDialog()
@@ -3573,6 +3632,7 @@ fun firstPaneIndex(isDesktop: Boolean): Int = if (isDesktop) 0 else 1
 // view model so that a test can see what each one sends
 fun actionStateItems(
     isOpenNoteFavorite: Boolean = false,
+    isAgendaOpen: Boolean = false,
     onActionClick: (ActionBarAction) -> Unit
 ) = listOf(
     ActionStateItem(imageVector = if (isOpenNoteFavorite) ActionbarIconPack.BookmarkFilled else ActionbarIconPack.Bookmark,
@@ -3624,10 +3684,18 @@ fun actionStateItems(
     ActionStateItem(
         imageVector = ActionbarIconPack.Dots,
     ),
+    ActionStateItem(imageVector = AgendaEntrySign,
+        labelResourceId = Res.string.action_item_agenda,
+        shortLabelResourceId = Res.string.action_item_agenda_short,
+        isAPlace = true,
+        shortcut = KeyShortcut.AGENDA,
+        isSelected = isAgendaOpen,
+        onClick = { onActionClick(ActionBarAction.OpenAgenda) }),
     ActionStateItem(imageVector = FilesEntrySign,
         labelResourceId = Res.string.action_item_files,
         shortLabelResourceId = Res.string.action_item_files_short,
         isAPlace = true,
+        shortcut = KeyShortcut.FILES,
         onClick = { onActionClick(ActionBarAction.OpenFilesLibrary) }),
 )
 

@@ -56,6 +56,12 @@ actual fun platformModule() = module {
     // Until the sign-in of this platform is built: Drive is not set up, and sync stays off
     single<DriveAuth> { UnavailableDriveAuth() }
     single { DriveClient(driveHttpClient(Darwin), get()) }
+    single<com.melanoxy.noteelus.data.agenda.CalendarAuth> {
+        com.melanoxy.noteelus.data.agenda.UnavailableCalendarAuth()
+    }
+    single<com.melanoxy.noteelus.data.agenda.CalendarApiClient> {
+        com.melanoxy.noteelus.data.agenda.GoogleCalendarClient(driveHttpClient(Darwin), get())
+    }
     single { AppLock(KeychainNoteeKeyStore(service = LOCK_KEYCHAIN_SERVICE), get(), get()) }
     single {
         AppUpdater(

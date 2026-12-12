@@ -26,7 +26,7 @@ internal val MobileDrawerHeaderIconSize = 20.dp
 // to a screen reader, and under a finger that holds it (the bars' own tooltip)
 @Composable
 fun FilesEntryIcon(actionStateItems: List<ActionStateItem>, modifier: Modifier = Modifier) {
-    val item = actionStateItems.firstOrNull { it.isAPlace } ?: return
+    val item = actionStateItems.firstOrNull { it.imageVector == FilesEntrySign } ?: return
     NoteeIconButton(
         icon = item.imageVector,
         onClick = { item.onClick?.invoke() },

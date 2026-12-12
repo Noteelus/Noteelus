@@ -124,6 +124,7 @@ import kotlinx.coroutines.withContext
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.a11y_gallery_clear_search
 import noteelus.composeapp.generated.resources.a11y_icon_settings
+import noteelus.composeapp.generated.resources.action_item_agenda
 import noteelus.composeapp.generated.resources.action_item_files
 import noteelus.composeapp.generated.resources.action_item_import_note
 import noteelus.composeapp.generated.resources.action_item_new_note
@@ -777,6 +778,12 @@ private fun EmptyQuickPaletteContent(
             onClick = { onAction(ActionBarAction.CreateNewNote) },
         )
         QuickActionRow(
+            label = stringResource(Res.string.action_item_agenda),
+            icon = AgendaEntrySign,
+            shortcut = KeyShortcut.AGENDA.keysName(),
+            onClick = { onAction(ActionBarAction.OpenAgenda) },
+        )
+        QuickActionRow(
             label = stringResource(Res.string.action_item_files),
             icon = FilesEntrySign,
             shortcut = KeyShortcut.FILES.keysName(),
@@ -935,6 +942,11 @@ private fun ExpandedDeepSearchContent(
                 QuickActionChip(
                     label = stringResource(Res.string.action_item_new_note),
                     onClick = { onAction(ActionBarAction.CreateNewNote) },
+                )
+                QuickActionChip(
+                    label = stringResource(Res.string.action_item_agenda),
+                    shortcut = KeyShortcut.AGENDA.keysName(),
+                    onClick = { onAction(ActionBarAction.OpenAgenda) },
                 )
                 QuickActionChip(
                     label = stringResource(Res.string.action_item_files),

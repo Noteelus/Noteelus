@@ -21,6 +21,7 @@ import com.melanoxy.noteelus.data.local.database.MIGRATION_14_15
 import com.melanoxy.noteelus.data.local.database.MIGRATION_15_16
 import com.melanoxy.noteelus.data.local.database.MIGRATION_16_17
 import com.melanoxy.noteelus.data.local.database.MIGRATION_17_18
+import com.melanoxy.noteelus.data.local.database.MIGRATION_18_19
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.database.SealedRowsGuard
 import com.melanoxy.noteelus.data.local.database.SecureDeleteDriver
@@ -102,7 +103,7 @@ fun RoomDatabase.Builder<NoteeDatabase>.buildNoteeDatabase(): NoteeDatabase {
         // (do NOT add 10+ here; backward compatibility is not required). One from a newer app is
         // refused, never wiped
         .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2, 3, 4, 5, 6, 7, 8, 9)
-        .addMigrations(MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18)
+        .addMigrations(MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19)
         .addCallback(SealedRowsGuard)
         .build()
 }
@@ -122,6 +123,7 @@ val databaseModule = module {
     single { get<NoteeDatabase>().containerDao() }
     single { get<NoteeDatabase>().sealedDao() }
     single { get<NoteeDatabase>().sharedDriveDao() }
+    single { get<NoteeDatabase>().agendaDao() }
 }
 
 val viewModelModule = module {
@@ -239,7 +241,10 @@ val repositoryModule = module {
             isHeld = { koinScope.getOrNullIfOpen<AppLock>()?.holdsSync == true },
             storage = get(),
             vault = get(),
-            onAfterSync = { koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.drive.SharedDriveService>()?.refreshAllSharedOutManifests() },
+            onAfterSync = {
+                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.drive.SharedDriveService>()?.refreshAllSharedOutManifests()
+                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaDriveSyncService>()?.syncAllAccounts()
+            },
             backgroundSync = getOrNull() ?: com.melanoxy.noteelus.data.drive.NoOpDriveBackgroundSync,
             isFileActivelyPlaying = { name -> koinScope.getOrNullIfOpen<NoteeManager>()?.isPlaybackActiveFor(name) == true },
             versionHistory = get(),
@@ -322,6 +327,37 @@ val repositoryModule = module {
             noteFiles = get(),
             vault = getOrNull(),
             appLock = getOrNull(),
+        )
+    }
+    single { com.melanoxy.noteelus.data.agenda.AgendaPreferences(getOrNull<DeviceSettings>() ?: InMemoryDeviceSettings()) }
+    single {
+        val koinScope = this
+        com.melanoxy.noteelus.data.agenda.AgendaDriveSyncService(
+            auth = get(),
+            drive = get(),
+            database = get(),
+            scope = get(),
+            isHeld = { koinScope.getOrNullIfOpen<AppLock>()?.holdsSync == true },
+        )
+    }
+    single {
+        val koinScope = this
+        com.melanoxy.noteelus.data.agenda.AgendaRepository(
+            agendaDao = get(),
+            noteDao = get(),
+            folderDao = get(),
+            containerDao = get(),
+            vault = getOrNull(),
+            onMutated = { koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaDriveSyncService>()?.scheduleSync() },
+        )
+    }
+    single {
+        com.melanoxy.noteelus.data.agenda.AgendaCalendarSyncService(
+            calendarAuth = getOrNull() ?: com.melanoxy.noteelus.data.agenda.UnavailableCalendarAuth(),
+            driveAuth = get(),
+            api = get(),
+            agendaDao = get(),
+            preferences = get(),
         )
     }
 }

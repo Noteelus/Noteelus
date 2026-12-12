@@ -2166,6 +2166,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             KeyShortcut.FIND -> toggleSearchBarForEditor()
             // A desktop's window takes it first; an iPad's keyboard reaches it here
             KeyShortcut.FILES -> openFilesLibrary()
+            KeyShortcut.AGENDA -> Unit
             KeyShortcut.REPLACE -> toggleSearchBarForEditor()
             KeyShortcut.UNDO -> noteEditorSession.undo(editorStateFlow.value.bufferId)
             KeyShortcut.REDO -> noteEditorSession.redo(editorStateFlow.value.bufferId)

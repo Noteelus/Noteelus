@@ -39,17 +39,20 @@ internal fun authorizationUrl(
     state: String,
     loginHint: String? = null,
     selectAccount: Boolean = false,
+    scopes: List<String> = listOf(DRIVE_FILE_SCOPE),
+    includeGrantedScopes: Boolean = false,
 ): String {
     val parameters = buildList {
         add("client_id" to clientId)
         add("redirect_uri" to redirectUri)
         add("response_type" to "code")
-        add("scope" to DRIVE_FILE_SCOPE)
+        add("scope" to scopes.joinToString(" "))
         add("code_challenge" to challenge)
         add("code_challenge_method" to "S256")
         add("state" to state)
         loginHint?.let { add("login_hint" to it) }
         if (selectAccount && loginHint == null) add("prompt" to "select_account")
+        if (includeGrantedScopes) add("include_granted_scopes" to "true")
     }
     return AUTHORIZATION_URL + "?" + parameters.joinToString("&") { (name, value) ->
         name + "=" + URLEncoder.encode(value, Charsets.UTF_8)

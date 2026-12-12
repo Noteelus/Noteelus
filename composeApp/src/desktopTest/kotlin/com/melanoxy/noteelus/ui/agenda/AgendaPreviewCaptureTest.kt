@@ -1,0 +1,242 @@
+package com.melanoxy.noteelus.ui.agenda
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import com.melanoxy.noteelus.data.agenda.AgendaCalendarEventView
+import com.melanoxy.noteelus.data.agenda.AgendaCalendarSyncStatus
+import com.melanoxy.noteelus.data.agenda.AgendaDate
+import com.melanoxy.noteelus.data.agenda.AgendaDesktopViewMode
+import com.melanoxy.noteelus.data.agenda.AgendaMagnetInstanceView
+import com.melanoxy.noteelus.data.agenda.AgendaMobileMode
+import com.melanoxy.noteelus.data.agenda.AgendaPinnedNoteView
+import com.melanoxy.noteelus.data.agenda.AgendaTaskView
+import com.melanoxy.noteelus.data.agenda.AgendaWeekSnapshot
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetInstanceEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetTemplateEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaPinnedNoteEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaTaskEntity
+import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
+import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
+import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.ui.screens.agenda.AgendaDesktopContent
+import com.melanoxy.noteelus.ui.screens.agenda.AgendaMobileContent
+import com.melanoxy.noteelus.ui.screens.agenda.AgendaUiCallbacks
+import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import java.io.File
+import java.util.Locale
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+/**
+ * Renders Light & Dark previews of the B1 Desktop (5+2, List) and Mobile Agenda screens into
+ * `docs/design/agenda/`.
+ * Run with `NOTEELUS_CAPTURE_AGENDA=1 ./gradlew :composeApp:desktopTest --tests "com.melanoxy.noteelus.ui.agenda.AgendaPreviewCaptureTest"`.
+ */
+class AgendaPreviewCaptureTest {
+
+    private fun outDir(): File {
+        val cwd = File(".").canonicalFile
+        val root = if (cwd.name == "composeApp") cwd.parentFile else cwd
+        return File(root, "docs/design/agenda").apply { mkdirs() }
+    }
+
+    private fun sampleSpaces(): List<SpaceEntity> = listOf(
+        SpaceEntity(id = 1L, name = "Personnel", accentColor = AccentColor.Coral),
+        SpaceEntity(id = 2L, name = "Travail", accentColor = AccentColor.Blue),
+    )
+
+    private fun sampleSnapshot(): Pair<AgendaDate, AgendaWeekSnapshot> {
+        val weekStart = AgendaDate(2026, 12, 7)
+        val today = AgendaDate(2026, 12, 10)
+        val tSport = AgendaMagnetTemplateEntity("t-sport", 1L, "Sport", "run", "Green", 0)
+        val tCart = AgendaMagnetTemplateEntity("t-cart", 1L, "Courses", "cart", "Gold", 1)
+        val tHome = AgendaMagnetTemplateEntity("t-home", 1L, "Télétravail", "home", "Blue", 2)
+        val tHeart = AgendaMagnetTemplateEntity("t-heart", 1L, "Médecin", "heart", "Coral", 3)
+        val tLaundry = AgendaMagnetTemplateEntity("t-laundry", 1L, "Lessive", "droplet", "Violet", 4)
+        val tResto = AgendaMagnetTemplateEntity("t-resto", 1L, "Resto", "utensils", "Coral", 5)
+        val tFocus = AgendaMagnetTemplateEntity("t-focus", 1L, "Focus", "target", "Blue", 6)
+        val tChores = AgendaMagnetTemplateEntity("t-chores", 1L, "Ménage", "sparkles", "Grey", 7)
+        val templates = listOf(tSport, tCart, tHome, tHeart, tLaundry, tResto, tFocus, tChores)
+
+        fun ev(id: String, d: AgendaDate, sh: Int, sm: Int, eh: Int, em: Int, title: String, note: String? = null) =
+            AgendaCalendarEventView(
+                event = AgendaCalendarEventCacheEntity(
+                    accountEmail = "perso@example.com",
+                    calendarId = "primary",
+                    eventId = id,
+                    spaceId = 1L,
+                    title = title,
+                    startEpochMs = d.toLocalEpochMillis(sh, sm),
+                    endEpochMs = d.toLocalEpochMillis(eh, em),
+                    colorHex = "#ff876f",
+                ),
+                linkedNoteId = if (note != null) 1L else null,
+                linkedNoteTitle = note,
+            )
+
+        fun task(id: String, dateIso: String?, weekIso: String?, title: String, done: Boolean = false, priority: Boolean = false, note: String? = null) =
+            AgendaTaskView(
+                task = AgendaTaskEntity(id, 1L, dateIso, weekIso, title, done, priority),
+                linkedNoteId = if (note != null) 1L else null,
+                linkedNoteTitle = note,
+            )
+
+        fun mag(id: String, tmpl: AgendaMagnetTemplateEntity, dateIso: String, detail: String = "", done: Boolean = false, rec: Int = 0) =
+            AgendaMagnetInstanceView(
+                instance = AgendaMagnetInstanceEntity(id, 1L, tmpl.uuid, dateIso, detail, done, rec),
+                template = tmpl,
+            )
+
+        val snapshot = AgendaWeekSnapshot(
+            weekStart = weekStart,
+            weekIso = weekStart.isoWeekKey(),
+            templates = templates,
+            magnetInstancesByDay = mapOf(
+                "2026-12-07" to listOf(mag("m1", tHome, "2026-12-07", done = true), mag("m2", tSport, "2026-12-07", "19h", done = true)),
+                "2026-12-08" to listOf(mag("m3", tLaundry, "2026-12-08", done = true)),
+                "2026-12-09" to listOf(mag("m4", tCart, "2026-12-09", "Drive")),
+                "2026-12-10" to listOf(mag("m5", tSport, "2026-12-10", "18h · Escalade", rec = 8)),
+                "2026-12-11" to listOf(mag("m6", tResto, "2026-12-11", "20h")),
+                "2026-12-12" to listOf(mag("m7", tChores, "2026-12-12")),
+            ),
+            dayTasksByDay = mapOf(
+                "2026-12-07" to listOf(task("tk1", "2026-12-07", "2026-W50", "Sortir recyclage", done = true)),
+                "2026-12-09" to listOf(task("tk2", "2026-12-09", "2026-W50", "Compléter liste avant samedi", note = "Courses")),
+                "2026-12-10" to listOf(task("tk3", "2026-12-10", "2026-W50", "Préparer sac escalade", priority = true)),
+                "2026-12-11" to listOf(task("tk4", "2026-12-11", "2026-W50", "Appeler maman")),
+            ),
+            weeklyTasks = listOf(
+                task("wt1", null, "2026-W50", "Renouveler carte médiathèque"),
+                task("wt2", null, "2026-W50", "Trier papiers assurance", done = true),
+            ),
+            rolloverOpenTasks = listOf(
+                task("ro1", "2026-12-03", "2026-W49", "Prendre RDV contrôle technique"),
+            ),
+            rolloverDismissed = false,
+            weeklyGoal = "Garder le rythme sport (3×) et boucle de menus simple",
+            pinnedNotes = listOf(
+                AgendaPinnedNoteView(AgendaPinnedNoteEntity("p1", 1L, "n1"), 1L, "Courses", false),
+                AgendaPinnedNoteView(AgendaPinnedNoteEntity("p2", 1L, "n2"), 2L, "Menus de la semaine", false),
+            ),
+            eventsByDay = mapOf(
+                "2026-12-07" to listOf(ev("e1", AgendaDate(2026, 12, 7), 9, 30, 10, 15, "Point hebdo")),
+                "2026-12-08" to listOf(ev("e2", AgendaDate(2026, 12, 8), 18, 15, 19, 0, "Kiné genou")),
+                "2026-12-10" to listOf(ev("e3", AgendaDate(2026, 12, 10), 12, 30, 13, 30, "Déjeuner avec Camille")),
+                "2026-12-12" to listOf(ev("e4", AgendaDate(2026, 12, 12), 10, 30, 12, 0, "Marché quartier", "Courses")),
+            ),
+        )
+        return today to snapshot
+    }
+
+    private fun noopCallbacks() = AgendaUiCallbacks(
+        onClose = {}, onShiftWeek = {}, onResetToday = {}, onSelectDay = {},
+        onSetDesktopViewMode = {}, onToggleStripOpen = {}, onSetScopeAllSpaces = {},
+        onSyncCalendar = {}, onOpenCalendarSettings = {}, onOpenNewEvent = {},
+        onEditEvent = {}, onOpenAddDayTask = {}, onOpenAddWeeklyTask = {},
+        onToggleTaskDone = {}, onToggleTaskPriority = {}, onLinkNoteToTask = {},
+        onUnlinkNoteFromTask = {}, onDeleteTask = {}, onPlaceMagnet = { _, _ -> },
+        onToggleMagnetDone = {}, onEditMagnetDetail = {}, onToggleMagnetRepeat = {},
+        onPromoteMagnetToEvent = {}, onDeleteMagnetInstance = {}, onOpenMagnetManager = {},
+        onEditWeeklyGoal = {}, onRolloverPreviousWeek = {}, onDismissRollover = {},
+        onOpenPinNotePicker = {}, onUnpinNote = {}, onOpenNote = {},
+    )
+
+    @Test
+    fun renderLightAndDarkAgendaPreviews() {
+        val writeToDisk = System.getenv("NOTEELUS_CAPTURE_AGENDA") == "1"
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.FRENCH)
+        try {
+            val spaces = sampleSpaces()
+            val (today, snapshot) = sampleSnapshot()
+            val callbacks = noopCallbacks()
+            val dir = if (writeToDisk) outDir() else null
+
+            listOf("light" to ThemeMode.Light, "dark" to ThemeMode.Dark).forEach { (suffix, mode) ->
+                // Desktop 5+2 (1280x800dp at 2x)
+                TestScene(width = 2560, height = 1600, density = 2f) {
+                    NoteeTheme(themeMode = mode, darkBackground = DarkBackground.Graphite) {
+                        Box(Modifier.fillMaxSize().background(Notee.colors.windowBg)) {
+                            AgendaDesktopContent(
+                                snapshot = snapshot,
+                                today = today,
+                                selectedDateIso = today.toIso(),
+                                viewMode = AgendaDesktopViewMode.FivePlusTwo,
+                                stripOpen = true,
+                                scopeAllSpaces = false,
+                                spaces = spaces,
+                                activeSpace = spaces.first(),
+                                defaultAccent = AccentColor.Coral,
+                                syncStatus = AgendaCalendarSyncStatus.Synced(0L),
+                                isCalendarConnected = true,
+                                callbacks = callbacks,
+                            )
+                        }
+                    }
+                }.use { scene ->
+                    val bytes = scene.png()
+                    assertTrue(bytes.isNotEmpty())
+                    dir?.let { File(it, "agenda-desktop-5-2-$suffix.png").writeBytes(bytes) }
+                }
+
+                // Desktop Liste (1280x800dp at 2x)
+                TestScene(width = 2560, height = 1600, density = 2f) {
+                    NoteeTheme(themeMode = mode, darkBackground = DarkBackground.Graphite) {
+                        Box(Modifier.fillMaxSize().background(Notee.colors.windowBg)) {
+                            AgendaDesktopContent(
+                                snapshot = snapshot,
+                                today = today,
+                                selectedDateIso = today.toIso(),
+                                viewMode = AgendaDesktopViewMode.List,
+                                stripOpen = true,
+                                scopeAllSpaces = false,
+                                spaces = spaces,
+                                activeSpace = spaces.first(),
+                                defaultAccent = AccentColor.Coral,
+                                syncStatus = AgendaCalendarSyncStatus.Synced(0L),
+                                isCalendarConnected = true,
+                                callbacks = callbacks,
+                            )
+                        }
+                    }
+                }.use { scene ->
+                    val bytes = scene.png()
+                    assertTrue(bytes.isNotEmpty())
+                    dir?.let { File(it, "agenda-desktop-list-$suffix.png").writeBytes(bytes) }
+                }
+
+                // Mobile Jour (390x840dp at 2x)
+                TestScene(width = 780, height = 1680, density = 2f) {
+                    NoteeTheme(themeMode = mode, darkBackground = DarkBackground.Graphite) {
+                        Box(Modifier.fillMaxSize().background(Notee.colors.windowBg)) {
+                            AgendaMobileContent(
+                                snapshot = snapshot,
+                                today = today,
+                                selectedDateIso = today.toIso(),
+                                mobileMode = AgendaMobileMode.Day,
+                                onMobileModeChange = {},
+                                scopeAllSpaces = false,
+                                spaces = spaces,
+                                activeSpace = spaces.first(),
+                                defaultAccent = AccentColor.Coral,
+                                callbacks = callbacks,
+                            )
+                        }
+                    }
+                }.use { scene ->
+                    val bytes = scene.png()
+                    assertTrue(bytes.isNotEmpty())
+                    dir?.let { File(it, "agenda-mobile-day-$suffix.png").writeBytes(bytes) }
+                }
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+}

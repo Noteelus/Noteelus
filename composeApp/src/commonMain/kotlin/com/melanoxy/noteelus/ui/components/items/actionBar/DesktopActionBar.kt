@@ -417,19 +417,25 @@ fun DesktopActionBar(
                                 }
                             }
                         } else {
+                            val selectedBg = if (actionItem.isSelected) {
+                                Modifier.background(Notee.colors.accent.copy(alpha = 0.14f), RoundedCornerShape(7.dp))
+                            } else {
+                                Modifier
+                            }
                             NoteeIconButtonBox(
                                 onClick = { actionItem.onClick?.invoke() },
+                                modifier = selectedBg,
                                 size = ActionBarButtonSize,
                                 label = actionItem.labelResourceId?.let { stringResource(it) },
                                 tooltip = actionItem.labelResourceId,
-                                // « Fichiers » has keys of its own, said after its name
-                                shortcut = if (actionItem.isAPlace) KeyShortcut.FILES.keysName() else null,
+                                shortcut = actionItem.shortcut?.keysName(),
+                                isSelected = actionItem.isSelected,
                             ) {
                                 Icon(
                                     imageVector = actionItem.imageVector,
                                     contentDescription = null,
                                     modifier = Modifier.size(ActionBarIconSize),
-                                    tint = actionItem.iconTint ?: railIconTint,
+                                    tint = if (actionItem.isSelected) Notee.colors.accent else (actionItem.iconTint ?: railIconTint),
                                 )
                             }
                         }
