@@ -320,6 +320,48 @@ class NoteeMenuLookTest {
         }
     }
 
+    @Test
+    fun hoveringADisabledEntryClosesAnOpenSubMenuQuickly() {
+        val menuEntries = listOf(
+            NoteeMenuEntry.SubMenu("Aligner", entries = listOf(NoteeMenuEntry.Action("Centre") { chosen += "Centre" })),
+            NoteeMenuEntry.Action("Réinitialiser", isEnabled = false) { chosen += "Réinitialiser" },
+            NoteeMenuEntry.Action("Supprimer") { chosen += "Supprimer" },
+        )
+        val scene = TestScene {
+            NoteeTheme(themeMode = ThemeMode.Light, darkBackground = DarkBackground.Graphite) {
+                var isOpen by remember { mutableStateOf(true) }
+                Box(Modifier.fillMaxSize().background(under)) {
+                    NoteeMenu(
+                        expanded = isOpen,
+                        onDismissRequest = { dismissed++; isOpen = false },
+                        entries = menuEntries,
+                        at = Offset(100f, 100f),
+                    )
+                }
+            }
+        }
+        try {
+            scene.renderFrame()
+            waitFor("the menu is open") { scene.boundsOf(isText("Aligner")) != null }
+            scene.clockMillis += 5_000
+            scene.renderFrame()
+
+            val aligner = scene.boundsOf(isText("Aligner"))!!
+            scene.hoverAt(aligner.center.x, aligner.center.y)
+            waitFor("the sub-menu is open") { scene.renderFrame(); scene.boundsOf(isText("Centre")) != null }
+
+            val disabled = scene.boundsOf(isText("Réinitialiser"))!!
+            scene.hoverAt(disabled.center.x, disabled.center.y)
+            waitFor("the sub-menu is closed") { scene.renderFrame(); scene.boundsOf(isText("Centre")) == null }
+            assertTrue(
+                near(scene.colorAt(disabled.left.toInt() + 4, disabled.center.y.toInt()), lightNoteeColors().menuBg),
+                "the disabled entry is not visually lit on hover",
+            )
+        } finally {
+            scene.close()
+        }
+    }
+
     // Outside the pane, as in the editor, Compose's own text menu is the app's menu, in its language
     @Test
     fun aRightClickInATextFieldOpensTheAppsMenu() = runBlocking {

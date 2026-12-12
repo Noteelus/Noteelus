@@ -195,7 +195,8 @@ internal object NoteeMenuLook {
     // under a phone's status bar: it is cut short of that, with a little to spare
     val WindowMargin = 50.dp
     val TouchTarget = 44.dp // the least a finger's target is, in each direction
-    val HoverDelayMillis = 180L // the pointer passing over a sub-menu's entry on its way opens nothing
+    val HoverDelayMillis = 120L // the pointer passing over a sub-menu's entry on its way opens nothing
+    val SubMenuCloseDelayMillis = 40L // brief diagonal grace before closing an open sub-menu when moving to another row
 }
 
 // The style of a menu's words: Inter, as the rest of the app, at Réglages' weight
@@ -296,12 +297,21 @@ fun NoteeDropdownMenu(
 
 // A line between two groups of entries, as Réglages' between two rows
 @Composable
-internal fun NoteeMenuDivider() {
-    HorizontalDivider(
-        thickness = NoteeMenuLook.Border,
-        color = Notee.colors.menuBorder,
-        modifier = Modifier.padding(horizontal = NoteeMenuLook.Inset + NoteeMenuLook.EntryPadding, vertical = NoteeMenuLook.Inset),
-    )
+internal fun NoteeMenuDivider(onHover: (Boolean) -> Unit = {}) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    LaunchedEffect(isHovered) { onHover(isHovered) }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .hoverable(interactionSource)
+            .padding(horizontal = NoteeMenuLook.Inset + NoteeMenuLook.EntryPadding, vertical = NoteeMenuLook.Inset),
+    ) {
+        HorizontalDivider(
+            thickness = NoteeMenuLook.Border,
+            color = Notee.colors.menuBorder,
+        )
+    }
 }
 
 // A menu's entries, its sub-menus beside it. A sub-menu opens when the pointer rests on its entry,
@@ -321,16 +331,25 @@ private fun NoteeMenuPopup(
     // too, and the pointer could no longer close it by resting on another entry
     var subMenuTakesKeys by remember { mutableStateOf(false) }
     // The entry the pointer rests on: once it has stayed there a moment, its sub-menu opens, or the
-    // sub-menu of another entry closes
+    // sub-menu of another entry closes quickly without resetting while sweeping across rows
     var hovered by remember { mutableStateOf<Int?>(null) }
+    val hoveringOtherEntry = openSubMenu != null && hovered != null && hovered != openSubMenu
+    LaunchedEffect(openSubMenu, hoveringOtherEntry) {
+        if (!hoveringOtherEntry) return@LaunchedEffect
+        delay(NoteeMenuLook.SubMenuCloseDelayMillis)
+        val current = hovered
+        if (current != null && current != openSubMenu) {
+            subMenuTakesKeys = false
+            openSubMenu = current.takeIf { entries.getOrNull(it) is NoteeMenuEntry.SubMenu }
+        }
+    }
     LaunchedEffect(hovered) {
         val index = hovered ?: return@LaunchedEffect
+        if (entries.getOrNull(index) !is NoteeMenuEntry.SubMenu) return@LaunchedEffect
+        if (openSubMenu == index) return@LaunchedEffect
         delay(NoteeMenuLook.HoverDelayMillis)
-        val shown = index.takeIf { entries.getOrNull(it) is NoteeMenuEntry.SubMenu }
-        if (shown != openSubMenu) {
-            subMenuTakesKeys = false
-            openSubMenu = shown
-        }
+        subMenuTakesKeys = false
+        openSubMenu = index
     }
     // When one entry has an icon or dot, the words of all of them start at the same place
     val reservesIcon = entries.any { it.icon != null || (it as? NoteeMenuEntry.Action)?.dotColor != null }
@@ -401,17 +420,19 @@ private fun NoteeMenuPopup(
                     // The sub-menu opens at the entry's right edge, level with it
                     Box(Modifier.matchParentSize()) {
                         Box(Modifier.align(Alignment.TopEnd).size(0.dp)) {
-                            NoteeMenuPopup(
-                                expanded = openSubMenu == index,
-                                onDismissRequest = { openSubMenu = null },
-                                onChosen = {
-                                    openSubMenu = null
-                                    onChosen()
-                                },
-                                entries = entry.entries,
-                                isFocusable = isFocusable && subMenuTakesKeys,
-                                isSubMenu = true,
-                            )
+                            if (openSubMenu == index) {
+                                NoteeMenuPopup(
+                                    expanded = true,
+                                    onDismissRequest = { openSubMenu = null },
+                                    onChosen = {
+                                        openSubMenu = null
+                                        onChosen()
+                                    },
+                                    entries = entry.entries,
+                                    isFocusable = isFocusable && subMenuTakesKeys,
+                                    isSubMenu = true,
+                                )
+                            }
                         }
                     }
                 }
@@ -428,7 +449,7 @@ private fun NoteeMenuPopup(
                     button.onClick()
                 }
 
-                NoteeMenuEntry.Divider -> NoteeMenuDivider()
+                NoteeMenuEntry.Divider -> NoteeMenuDivider(onHover)
             }
         }
     }
@@ -713,7 +734,7 @@ internal fun NoteeMenuItem(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxSize()
-                .hoverable(interactionSource, enabled = isEnabled)
+                .hoverable(interactionSource)
                 // → opens the sub-menu, as a click does
                 .onPreviewKeyEvent { event ->
                     if (hasSubMenu && event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight) {
