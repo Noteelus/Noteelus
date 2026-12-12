@@ -2,6 +2,12 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.166] - 2026-12-12
+- Added a Weekly **Agenda** planner (`⌘⇧A` / `Ctrl+Shift+A` on Desktop and from the bottom navigation on Mobile) with `5+2`, `7d`, and `List` desktop views alongside `Day` and `Week` mobile views.
+- Added reusable tactile **Magnets** with drag-and-drop or click placement, custom labels/icons/colors, optional day details, weekly recurrence, and one-click promotion to Google Calendar events.
+- Added daily and undated weekly tasks, priority highlighting, weekly focus, open-task rollover from the previous week, note linking, and pinned notes (while hiding locked/keychain containers until unlocked).
+- Synced Agenda data per Space (`agenda.json`) privately through Google Drive, and added optional two-way Google Calendar sync with incremental OAuth in **Settings → Agenda & Google Calendar** and offline queue support.
+
 ## [1.0.165] - 2026-12-12
 - Fixed a crash in the top bar deep search popup (`SubcomposeLayout` intrinsic measurement inside Material3 `DropdownMenu`) when typing queries that return results.
 - Right-aligned and clamped the expanded deep search popup inside the window bounds so it never clips past the right edge, and eliminated the 1-frame empty-state flash while typing.

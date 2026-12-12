@@ -12,10 +12,11 @@
 -dontwarn java.awt.**
 -dontwarn javax.swing.**
 
-# Keychain Autofill & @Serializable models
+# Keychain Autofill & Agenda (@Serializable models)
 -keep class com.melanoxy.noteelus.data.keychain.autofill.NoteelusAutofillService { *; }
 -keep class com.melanoxy.noteelus.data.keychain.autofill.AutofillAuthActivity { *; }
 -keep class com.melanoxy.noteelus.data.keychain.** { *; }
+-keep class com.melanoxy.noteelus.data.agenda.** { *; }
 
 # WorkManager background Drive sync worker
 -keep class com.melanoxy.noteelus.data.drive.DriveSyncWorker { <init>(android.content.Context, androidx.work.WorkerParameters); }
