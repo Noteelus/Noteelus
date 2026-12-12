@@ -368,6 +368,18 @@
     return items;
   }
 
+  function fillTriEl() {
+    var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 12 12");
+    svg.setAttribute("fill", "currentColor");
+    svg.setAttribute("stroke", "none");
+    svg.setAttribute("aria-hidden", "true");
+    var path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", "M5.35 3.1a.8.8 0 0 1 1.3 0l3.7 5.2A.8.8 0 0 1 9.7 9.5H2.3a.8.8 0 0 1-.65-1.2l3.7-5.2z");
+    svg.appendChild(path);
+    return svg;
+  }
+
   function createVoteButton(thread) {
     var btn = document.createElement("button");
     btn.type = "button";
@@ -375,7 +387,7 @@
     var voted = Boolean(state.user && state.votedIds.has(thread.id));
     btn.setAttribute("aria-pressed", voted ? "true" : "false");
     btn.setAttribute("aria-label", t("com.act.upvote") + " (" + (thread.voteCount || 0) + ")");
-    btn.appendChild(svgEl("0 0 16 16", "M4 10l4-4 4 4"));
+    btn.appendChild(fillTriEl());
     var cnt = document.createElement("span");
     cnt.textContent = String(thread.voteCount || 0);
     btn.appendChild(cnt);
@@ -405,8 +417,6 @@
       row.addEventListener("click", function () {
         openThread(thread.id, true);
       });
-
-      row.appendChild(createVoteButton(thread));
 
       var main = document.createElement("div");
       main.className = "com-row-main";
@@ -478,16 +488,23 @@
       timeSpan.textContent = formatRelativeTime(thread.lastActivityAt || thread.createdAt);
       meta.appendChild(timeSpan);
 
+      main.appendChild(meta);
+      row.appendChild(main);
+
+      var aside = document.createElement("div");
+      aside.className = "com-row-aside";
+
       var repliesBadge = document.createElement("span");
       repliesBadge.className = "com-reply-count";
       repliesBadge.appendChild(svgEl("0 0 16 16", "M2.5 3.8A1.8 1.8 0 0 1 4.3 2h7.4a1.8 1.8 0 0 1 1.8 1.8v5.4a1.8 1.8 0 0 1-1.8 1.8H6.6L3.4 13.7V11A1.8 1.8 0 0 1 2.5 9.2V3.8z"));
       var rc = document.createElement("span");
       rc.textContent = String(thread.replyCount || 0);
       repliesBadge.appendChild(rc);
-      meta.appendChild(repliesBadge);
+      aside.appendChild(repliesBadge);
 
-      main.appendChild(meta);
-      row.appendChild(main);
+      aside.appendChild(createVoteButton(thread));
+      row.appendChild(aside);
+
       els.threadList.appendChild(row);
     });
 
