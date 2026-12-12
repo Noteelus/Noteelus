@@ -105,6 +105,7 @@ fun AgendaEventDialog(
     existingEvent: AgendaCalendarEventCacheEntity?,
     initialTitle: String = "",
     initialNoteUuid: String? = null,
+    initialStartHour: Int = 9,
     linkableNotes: List<AgendaLinkableNote>,
     onDismiss: () -> Unit,
     onSave: (draft: GoogleCalendarEventDraft, linkedNoteUuid: String?) -> Unit,
@@ -117,19 +118,23 @@ fun AgendaEventDialog(
         AgendaDate.fromEpochMillisToLocalDateTime(it.endEpochMs)
     }
 
+    val safeStartHour = initialStartHour.coerceIn(0, 23)
+    val defaultStartStr = "${safeStartHour.toString().padStart(2, '0')}:00"
+    val defaultEndStr = if (safeStartHour >= 23) "23:59" else "${(safeStartHour + 1).toString().padStart(2, '0')}:00"
+
     var title by remember { mutableStateOf(existingEvent?.title ?: initialTitle) }
     var dateIso by remember { mutableStateOf(startParts?.date?.toIso() ?: initialDateIso) }
     var allDay by remember { mutableStateOf(existingEvent?.allDay ?: false) }
     var startTime by remember {
         mutableStateOf(
             startParts?.let { "${it.hour.toString().padStart(2, '0')}:${it.minute.toString().padStart(2, '0')}" }
-                ?: "09:00"
+                ?: defaultStartStr
         )
     }
     var endTime by remember {
         mutableStateOf(
             endParts?.let { "${it.hour.toString().padStart(2, '0')}:${it.minute.toString().padStart(2, '0')}" }
-                ?: "10:00"
+                ?: defaultEndStr
         )
     }
     var location by remember { mutableStateOf(existingEvent?.location.orEmpty()) }

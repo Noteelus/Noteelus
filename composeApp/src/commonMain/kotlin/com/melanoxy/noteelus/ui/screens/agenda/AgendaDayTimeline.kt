@@ -1,0 +1,396 @@
+package com.melanoxy.noteelus.ui.screens.agenda
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.times
+import com.melanoxy.noteelus.data.agenda.AgendaCalendarEventView
+import com.melanoxy.noteelus.data.agenda.AgendaDate
+import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
+import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.agenda_all_day
+import org.jetbrains.compose.resources.stringResource
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.time.Clock
+
+data class DayTimelinePlacedEvent(
+    val eventView: AgendaCalendarEventView,
+    val startMin: Int,
+    val endMin: Int,
+    val columnIndex: Int,
+    val columnCount: Int,
+)
+
+data class DayTimelineLayout(
+    val allDayEvents: List<AgendaCalendarEventView>,
+    val placedEvents: List<DayTimelinePlacedEvent>,
+    val startHour: Int,
+    val endHour: Int,
+)
+
+private data class ClampedDayEvent(
+    val view: AgendaCalendarEventView,
+    val startMin: Int,
+    val endMin: Int,
+)
+
+fun layoutDayTimelineEvents(
+    date: AgendaDate,
+    events: List<AgendaCalendarEventView>,
+    defaultStartHour: Int = 8,
+    defaultEndHour: Int = 21,
+): DayTimelineLayout {
+    val allDay = events.filter { it.event.allDay }
+    val dayStartMs = date.toLocalEpochMillis(0, 0)
+    val dayEndMs = date.plusDays(1).toLocalEpochMillis(0, 0)
+    val daySpanMin = 1440
+
+    val timed = events.filter { !it.event.allDay }.mapNotNull { ev ->
+        val sMs = ev.event.startEpochMs
+        val eMs = max(ev.event.endEpochMs, sMs + 60_000L)
+        if (eMs <= dayStartMs || sMs >= dayEndMs) return@mapNotNull null
+        val startMin = if (sMs <= dayStartMs) 0 else ((sMs - dayStartMs) / 60_000L).toInt().coerceIn(0, daySpanMin - 15)
+        val rawEndMin = if (eMs >= dayEndMs) daySpanMin else ((eMs - dayStartMs) / 60_000L).toInt().coerceIn(1, daySpanMin)
+        val endMin = max(rawEndMin, startMin + 15).coerceAtMost(daySpanMin)
+        ClampedDayEvent(ev, startMin, endMin)
+    }.sortedWith(compareBy<ClampedDayEvent> { it.startMin }.thenByDescending { it.endMin })
+
+    val earliestMin = timed.minOfOrNull { it.startMin }
+    val latestMin = timed.maxOfOrNull { it.endMin }
+    val startHour = if (earliestMin != null) min(defaultStartHour, earliestMin / 60).coerceIn(0, 23) else defaultStartHour
+    val endHour = if (latestMin != null) max(defaultEndHour, (latestMin + 59) / 60).coerceIn(startHour + 1, 24) else defaultEndHour
+
+    if (timed.isEmpty()) {
+        return DayTimelineLayout(allDay, emptyList(), startHour, endHour)
+    }
+
+    // Group connected overlapping clusters so columnCount stays tight per cluster.
+    val clusters = mutableListOf<MutableList<ClampedDayEvent>>()
+    var currentCluster = mutableListOf<ClampedDayEvent>()
+    var clusterEnd = -1
+    for (item in timed) {
+        if (currentCluster.isEmpty() || item.startMin < clusterEnd) {
+            currentCluster.add(item)
+            clusterEnd = max(clusterEnd, item.endMin)
+        } else {
+            clusters.add(currentCluster)
+            currentCluster = mutableListOf(item)
+            clusterEnd = item.endMin
+        }
+    }
+    if (currentCluster.isNotEmpty()) clusters.add(currentCluster)
+
+    val placed = mutableListOf<DayTimelinePlacedEvent>()
+    for (cluster in clusters) {
+        val colEnds = mutableListOf<Int>()
+        val assignments = mutableListOf<Pair<ClampedDayEvent, Int>>()
+        for (item in cluster) {
+            var assigned = colEnds.indexOfFirst { it <= item.startMin }
+            if (assigned < 0) {
+                assigned = colEnds.size
+                colEnds.add(item.endMin)
+            } else {
+                colEnds[assigned] = item.endMin
+            }
+            assignments.add(item to assigned)
+        }
+        val totalCols = colEnds.size.coerceAtLeast(1)
+        for ((item, col) in assignments) {
+            placed.add(
+                DayTimelinePlacedEvent(
+                    eventView = item.view,
+                    startMin = item.startMin,
+                    endMin = item.endMin,
+                    columnIndex = col,
+                    columnCount = totalCols,
+                )
+            )
+        }
+    }
+
+    return DayTimelineLayout(
+        allDayEvents = allDay,
+        placedEvents = placed,
+        startHour = startHour,
+        endHour = endHour,
+    )
+}
+
+@Composable
+fun AgendaDayHourlyTimeline(
+    date: AgendaDate,
+    events: List<AgendaCalendarEventView>,
+    isToday: Boolean,
+    compact: Boolean,
+    hourHeight: Dp,
+    scopeAllSpaces: Boolean,
+    spaceById: Map<Long, SpaceEntity>,
+    defaultAccent: AccentColor,
+    onEditEvent: (AgendaCalendarEventView) -> Unit,
+    onOpenNote: (Long) -> Unit,
+    onHourClick: ((Int) -> Unit)? = null,
+    nowMillis: Long = remember { Clock.System.now().toEpochMilliseconds() },
+    modifier: Modifier = Modifier,
+) {
+    val layout = remember(date, events) { layoutDayTimelineEvents(date, events) }
+    val totalHours = layout.endHour - layout.startHour
+    val totalHeight = hourHeight * totalHours
+    val gutterWidth = if (compact) 25.dp else 38.dp
+    val startBaseMin = layout.startHour * 60
+    val endBaseMin = layout.endHour * 60
+
+    val currentNowParts = remember(nowMillis) { AgendaDate.fromEpochMillisToLocalDateTime(nowMillis) }
+    val nowMin = currentNowParts.hour * 60 + currentNowParts.minute
+    val showNowLine = isToday && currentNowParts.date == date && nowMin in startBaseMin..endBaseMin
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp),
+    ) {
+        if (layout.allDayEvents.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                layout.allDayEvents.forEach { evView ->
+                    val stripe = parseHexColorOrNull(evView.event.colorHex)
+                        ?: spaceDotColorIfNeeded(evView.event.spaceId, scopeAllSpaces, spaceById, defaultAccent)
+                        ?: Notee.colors.accent
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(stripe.copy(alpha = 0.14f))
+                            .border(0.5.dp, stripe.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .clickable { onEditEvent(evView) }
+                            .padding(horizontal = 6.dp, vertical = 3.dp),
+                    ) {
+                        Box(Modifier.width(2.5.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(stripe))
+                        Text(
+                            text = "${stringResource(Res.string.agenda_all_day)} · ${evView.event.title}",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
+
+        Box(modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp)) {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(totalHeight),
+            ) {
+            val contentWidth = (maxWidth - gutterWidth - 4.dp).coerceAtLeast(36.dp)
+            val contentStartX = gutterWidth + 4.dp
+
+            // Hour grid rows + labels
+            Column(modifier = Modifier.fillMaxSize()) {
+                for (hour in layout.startHour until layout.endHour) {
+                    val label = if (compact) {
+                        "${hour.toString().padStart(2, '0')}h"
+                    } else {
+                        "${hour.toString().padStart(2, '0')}:00"
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(hourHeight)
+                            .then(
+                                if (onHourClick != null) {
+                                    Modifier
+                                        .pointerHoverIcon(PointerIcon.Hand)
+                                        .clickable { onHourClick(hour) }
+                                } else Modifier
+                            ),
+                    ) {
+                        Text(
+                            text = label,
+                            style = NoteeStyle().copy(
+                                fontSize = if (compact) 9.5.sp else 10.5.sp,
+                                color = Notee.colors.textHint,
+                            ),
+                            modifier = Modifier
+                                .width(gutterWidth)
+                                .offset(y = (-5).dp),
+                        )
+                        HorizontalDivider(
+                            color = Notee.colors.divider.copy(alpha = 0.55f),
+                            modifier = Modifier
+                                .padding(start = contentStartX)
+                                .align(Alignment.TopStart),
+                        )
+                    }
+                }
+            }
+
+            // Bottom closing hairline
+            HorizontalDivider(
+                color = Notee.colors.divider.copy(alpha = 0.45f),
+                modifier = Modifier
+                    .padding(start = contentStartX)
+                    .align(Alignment.BottomStart),
+            )
+
+            // Timed events overlay
+            layout.placedEvents.forEach { placed ->
+                val evView = placed.eventView
+                val ev = evView.event
+                val stripeColor = parseHexColorOrNull(ev.colorHex)
+                    ?: spaceDotColorIfNeeded(ev.spaceId, scopeAllSpaces, spaceById, defaultAccent)
+                    ?: Notee.colors.accent
+                val spaceDot = spaceDotColorIfNeeded(ev.spaceId, scopeAllSpaces, spaceById, defaultAccent)
+
+                val topDp = ((placed.startMin - startBaseMin) / 60f) * hourHeight
+                val rawHeightDp = ((placed.endMin - placed.startMin) / 60f) * hourHeight
+                val blockHeightDp = max(rawHeightDp.value, if (compact) 22f else 28f).dp
+                    .coerceAtMost((totalHeight - topDp).coerceAtLeast(18.dp))
+
+                val gap = 3.dp
+                val colWidth = ((contentWidth - gap * (placed.columnCount - 1)) / placed.columnCount)
+                    .coerceAtLeast(24.dp)
+                val xDp = contentStartX + (colWidth + gap) * placed.columnIndex
+
+                val startShort = AgendaDate.startTimeShort(ev.startEpochMs, ev.allDay)
+                val timeLabel = if (compact) startShort else AgendaDate.formatTimeRange(ev.startEpochMs, ev.endEpochMs, ev.allDay)
+
+                Row(
+                    modifier = Modifier
+                        .offset(x = xDp, y = topDp)
+                        .width(colWidth)
+                        .height(blockHeightDp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Notee.colors.cardBg)
+                        .background(stripeColor.copy(alpha = if (Notee.colors.isDark) 0.22f else 0.14f))
+                        .border(0.75.dp, stripeColor.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .clickable { onEditEvent(evView) }
+                        .padding(horizontal = if (compact) 4.dp else 7.dp, vertical = if (compact) 2.dp else 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(2.5.dp)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(stripeColor),
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(1.dp),
+                    ) {
+                        if (compact && blockHeightDp < 34.dp) {
+                            Text(
+                                text = "$timeLabel ${ev.title}",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = NoteeStyle().copy(
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Notee.colors.text,
+                                ),
+                            )
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = timeLabel,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = NoteeStyle().copy(
+                                        fontSize = if (compact) 9.5.sp else 10.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Notee.colors.textMuted,
+                                    ),
+                                )
+                                if (spaceDot != null) {
+                                    Box(Modifier.size(5.dp).clip(CircleShape).background(spaceDot))
+                                }
+                            }
+                            Text(
+                                text = ev.title,
+                                maxLines = if (compact) 1 else 2,
+                                overflow = TextOverflow.Ellipsis,
+                                style = NoteeStyle().copy(
+                                    fontSize = if (compact) 11.sp else 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Notee.colors.text,
+                                ),
+                            )
+                            if (evView.linkedNoteTitle != null && !compact && blockHeightDp >= 48.dp) {
+                                Text(
+                                    text = "↗ ${evView.linkedNoteTitle}",
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = NoteeStyle().copy(
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Notee.colors.accent,
+                                    ),
+                                    modifier = Modifier.clickable { evView.linkedNoteId?.let(onOpenNote) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Live current-time line on Today
+            if (showNowLine) {
+                val nowY = ((nowMin - startBaseMin) / 60f) * hourHeight
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .offset(x = (contentStartX - 3.dp).coerceAtLeast(0.dp), y = (nowY - 3.dp).coerceAtLeast(0.dp))
+                        .fillMaxWidth(),
+                ) {
+                    Box(Modifier.size(6.dp).clip(CircleShape).background(Notee.colors.accent))
+                    Box(Modifier.weight(1f).height(1.5.dp).background(Notee.colors.accent))
+                }
+            }
+            }
+        }
+    }
+}

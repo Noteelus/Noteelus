@@ -292,22 +292,19 @@ fun AgendaMobileContent(
                             modifier = Modifier.clickable { callbacks.onOpenNewEvent(selectedIso) },
                         )
                     }
-                    if (dayEvents.isEmpty()) {
-                        Text(
-                            text = stringResource(Res.string.agenda_google_calendar_none),
-                            style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
-                        )
-                    } else {
-                        dayEvents.forEach { ev ->
-                            AgendaEventRow(
-                                eventView = ev,
-                                compact = false,
-                                spaceDotColor = spaceDotColorIfNeeded(ev.event.spaceId, scopeAllSpaces, spaceById, defaultAccent),
-                                onClick = { callbacks.onEditEvent(ev) },
-                                onOpenNote = { ev.linkedNoteId?.let(callbacks.onOpenNote) },
-                            )
-                        }
-                    }
+                    AgendaDayHourlyTimeline(
+                        date = selectedDate,
+                        events = dayEvents,
+                        isToday = selectedDate == today,
+                        compact = false,
+                        hourHeight = 38.dp,
+                        scopeAllSpaces = scopeAllSpaces,
+                        spaceById = spaceById,
+                        defaultAccent = defaultAccent,
+                        onEditEvent = callbacks.onEditEvent,
+                        onOpenNote = callbacks.onOpenNote,
+                        onHourClick = { hour -> callbacks.onOpenNewEventAt(selectedIso, hour) },
+                    )
                 }
 
                 // Card 2: Day Tasks

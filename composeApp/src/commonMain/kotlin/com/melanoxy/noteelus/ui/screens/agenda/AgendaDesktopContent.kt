@@ -165,6 +165,7 @@ data class AgendaUiCallbacks(
     val onSyncCalendar: () -> Unit,
     val onOpenCalendarSettings: () -> Unit,
     val onOpenNewEvent: (String) -> Unit,
+    val onOpenNewEventAt: (dateIso: String, startHour: Int) -> Unit = { _, _ -> },
     val onEditEvent: (AgendaCalendarEventView) -> Unit,
     val onOpenAddDayTask: (String) -> Unit,
     val onOpenAddWeeklyTask: () -> Unit,
@@ -358,6 +359,7 @@ fun AgendaDesktopContent(
                                     isToday = day == today,
                                     isArmed = armedTemplate != null,
                                     isDropTarget = hoveredDropDateIso == day.toIso(),
+                                    isCompactWeekend = true,
                                     snapshot = snapshot,
                                     scopeAllSpaces = scopeAllSpaces,
                                     spaceById = spaceById,
@@ -526,6 +528,7 @@ fun AgendaDesktopContent(
                                 if (!listRightTabIsWeek) {
                                     AgendaFocusDayPanel(
                                         date = selectedDate,
+                                        isToday = selectedDate == today,
                                         snapshot = snapshot,
                                         scopeAllSpaces = scopeAllSpaces,
                                         spaceById = spaceById,
@@ -956,6 +959,7 @@ private fun AgendaDayColumnCard(
     onDayClick: () -> Unit,
     callbacks: AgendaUiCallbacks,
     modifier: Modifier = Modifier,
+    isCompactWeekend: Boolean = false,
 ) {
     val iso = date.toIso()
     val events = snapshot.eventsByDay[iso].orEmpty()
@@ -1021,29 +1025,11 @@ private fun AgendaDayColumnCard(
         }
         HorizontalDivider(color = Notee.colors.divider)
 
-        // Middle scrollable area: Google Calendar -> Day tasks
+        // Middle scrollable area: Day tasks -> Hourly Google Calendar timeline
         Column(
             modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            if (events.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    events.forEach { ev ->
-                        AgendaEventRow(
-                            eventView = ev,
-                            compact = true,
-                            spaceDotColor = spaceDotColorIfNeeded(ev.event.spaceId, scopeAllSpaces, spaceById, defaultAccent),
-                            onClick = { callbacks.onEditEvent(ev) },
-                            onOpenNote = { ev.linkedNoteId?.let(callbacks.onOpenNote) },
-                        )
-                    }
-                }
-            }
-
-            if (events.isNotEmpty() && tasks.isNotEmpty()) {
-                HorizontalDivider(color = Notee.colors.divider)
-            }
-
             if (tasks.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     tasks.forEach { taskView ->
@@ -1059,16 +1045,22 @@ private fun AgendaDayColumnCard(
                         )
                     }
                 }
+                HorizontalDivider(color = Notee.colors.divider)
             }
 
-            if (events.isEmpty() && tasks.isEmpty()) {
-                Text(
-                    text = if (isDropTarget) stringResource(Res.string.agenda_magnets_drop_hint)
-                    else stringResource(Res.string.agenda_day_free),
-                    style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textHint),
-                    modifier = Modifier.padding(vertical = 8.dp),
-                )
-            }
+            AgendaDayHourlyTimeline(
+                date = date,
+                events = events,
+                isToday = isToday,
+                compact = true,
+                hourHeight = if (isCompactWeekend) 24.dp else 30.dp,
+                scopeAllSpaces = scopeAllSpaces,
+                spaceById = spaceById,
+                defaultAccent = defaultAccent,
+                onEditEvent = callbacks.onEditEvent,
+                onOpenNote = callbacks.onOpenNote,
+                onHourClick = if (isArmed) null else { hour -> callbacks.onOpenNewEventAt(iso, hour) },
+            )
         }
 
         // Bottom horizon: Magnets
@@ -1271,6 +1263,7 @@ private fun AgendaListDayRow(
 @Composable
 private fun AgendaFocusDayPanel(
     date: AgendaDate,
+    isToday: Boolean,
     snapshot: AgendaWeekSnapshot,
     scopeAllSpaces: Boolean,
     spaceById: Map<Long, SpaceEntity>,
@@ -1322,22 +1315,19 @@ private fun AgendaFocusDayPanel(
             text = stringResource(Res.string.agenda_google_calendar_title),
             style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
         )
-        if (events.isEmpty()) {
-            Text(
-                text = stringResource(Res.string.agenda_google_calendar_none),
-                style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
-            )
-        } else {
-            events.forEach { ev ->
-                AgendaEventRow(
-                    eventView = ev,
-                    compact = false,
-                    spaceDotColor = spaceDotColorIfNeeded(ev.event.spaceId, scopeAllSpaces, spaceById, defaultAccent),
-                    onClick = { callbacks.onEditEvent(ev) },
-                    onOpenNote = { ev.linkedNoteId?.let(callbacks.onOpenNote) },
-                )
-            }
-        }
+        AgendaDayHourlyTimeline(
+            date = date,
+            events = events,
+            isToday = isToday,
+            compact = false,
+            hourHeight = 38.dp,
+            scopeAllSpaces = scopeAllSpaces,
+            spaceById = spaceById,
+            defaultAccent = defaultAccent,
+            onEditEvent = callbacks.onEditEvent,
+            onOpenNote = callbacks.onOpenNote,
+            onHourClick = { hour -> callbacks.onOpenNewEventAt(iso, hour) },
+        )
     }
 
     // Day tasks
