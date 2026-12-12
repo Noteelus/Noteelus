@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.173] - 2026-12-12
+- Added a clickable localized **Month Year** title (e.g., *December 2026*) beside **Today** in the Desktop **Agenda** top bar (and used full month names in the calendar navigator popover).
+- Restored the **This week** title paired with a subtle week-number pill (e.g., *Wk 50*, without the date range) in the bottom week strip.
+
 ## [1.0.172] - 2026-12-12
 - Added a built-in **Note** magnet to the **Agenda** dock (drag-and-drop or click-to-arm onto any day on Desktop, and one-tap in Mobile) to attach or create standalone day notes, replacing the per-day header button.
 - Turned **Today** in Desktop **Agenda** into a split `[ Today | ▾ ]` calendar navigator popover with direct week-number, month, and year jumps.
