@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.167] - 2026-12-12
+- Added a proportional hourly day timeline (`08:00`–`21:00`, auto-expanding for earlier or later events, with side-by-side overlaps, a live current-time marker on Today, and click-an-hour event creation) across Desktop (`5+2`, `7d`, `List` Focus panel) and Mobile (`Day`).
+- Added a `+ Magnet` creator button directly in the Desktop dock and Mobile magnet tray powered by the shared searchable Note icon library, expanded with 8 new everyday icons (`Run`, `Utensils`, `Laundry`, `Broom`, `Stethoscope`, `Bed`, `Baby`, `Wine` — 135 icons total for both Notes and Magnets) and a live pill preview.
+- Fixed desktop magnet drag-and-drop gesture handling and coordinate alignment when the sidebar or top bar is visible.
+
 ## [1.0.166] - 2026-12-12
 - Added a Weekly **Agenda** planner (`⌘⇧A` / `Ctrl+Shift+A` on Desktop and from the bottom navigation on Mobile) with `5+2`, `7d`, and `List` desktop views alongside `Day` and `Week` mobile views.
 - Added reusable tactile **Magnets** with drag-and-drop or click placement, custom labels/icons/colors, optional day details, weekly recurrence, and one-click promotion to Google Calendar events.
