@@ -1892,6 +1892,7 @@
     <string name="agenda_magnet_editor_title">磁贴</string>
     <string name="agenda_magnet_create_title">新建磁贴</string>
     <string name="agenda_magnet_edit_title">编辑磁贴</string>
+    <string name="agenda_magnet_note_label">笔记</string>
     <string name="agenda_magnet_new_pill">+ 磁贴</string>
     <string name="agenda_magnet_name_label">简短名称</string>
     <string name="agenda_magnet_icon_label">图标</string>

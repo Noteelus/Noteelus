@@ -1920,6 +1920,7 @@
     <string name="agenda_magnet_editor_title">Imanes</string>
     <string name="agenda_magnet_create_title">Nuevo imán</string>
     <string name="agenda_magnet_edit_title">Editar imán</string>
+    <string name="agenda_magnet_note_label">Nota</string>
     <string name="agenda_magnet_new_pill">+ Imán</string>
     <string name="agenda_magnet_name_label">Etiqueta corta</string>
     <string name="agenda_magnet_icon_label">Icono</string>

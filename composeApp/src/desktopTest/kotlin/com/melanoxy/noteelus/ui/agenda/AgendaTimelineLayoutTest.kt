@@ -3,9 +3,11 @@ package com.melanoxy.noteelus.ui.agenda
 import com.melanoxy.noteelus.data.agenda.AgendaCalendarEventView
 import com.melanoxy.noteelus.data.agenda.AgendaDate
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
+import com.melanoxy.noteelus.ui.screens.agenda.buildCalendarMonthGrid
 import com.melanoxy.noteelus.ui.screens.agenda.layoutDayTimelineEvents
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class AgendaTimelineLayoutTest {
 
@@ -96,5 +98,21 @@ class AgendaTimelineLayoutTest {
         val daytimeNow = layoutDayTimelineEvents(day, emptyList(), includeHour = 14)
         assertEquals(8, daytimeNow.startHour)
         assertEquals(21, daytimeNow.endHour)
+    }
+
+    @Test
+    fun calendarMonthGridCoversFullSixWeeksIncludingLeapDay() {
+        val dec2026 = buildCalendarMonthGrid(2026, 12)
+        assertEquals(6, dec2026.size)
+        assertTrue(dec2026.all { it.size == 7 })
+        // Dec 1, 2026 is Tuesday -> grid starts Monday Nov 30, 2026
+        assertEquals(AgendaDate(2026, 11, 30), dec2026.first().first())
+        val allDecDays = dec2026.flatten()
+        assertTrue(AgendaDate(2026, 12, 1) in allDecDays)
+        assertTrue(AgendaDate(2026, 12, 31) in allDecDays)
+
+        val feb2024 = buildCalendarMonthGrid(2024, 2)
+        val allFeb2024Days = feb2024.flatten()
+        assertTrue(AgendaDate(2024, 2, 29) in allFeb2024Days)
     }
 }

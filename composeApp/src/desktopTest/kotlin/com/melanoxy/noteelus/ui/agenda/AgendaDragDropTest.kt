@@ -58,7 +58,10 @@ class AgendaDragDropTest {
         )
     }
 
-    private fun callbacks(onPlace: (String, String) -> Unit) = AgendaUiCallbacks(
+    private fun callbacks(
+        onAttachDayNote: (String) -> Unit = {},
+        onPlace: (String, String) -> Unit,
+    ) = AgendaUiCallbacks(
         onClose = {}, onShiftWeek = {}, onResetToday = {}, onSelectDay = {},
         onSetDesktopViewMode = {}, onToggleStripOpen = {}, onSetScopeAllSpaces = {},
         onSyncCalendar = {}, onOpenCalendarSettings = {}, onOpenNewEvent = {},
@@ -68,7 +71,9 @@ class AgendaDragDropTest {
         onToggleMagnetDone = {}, onEditMagnetDetail = {}, onToggleMagnetRepeat = {},
         onPromoteMagnetToEvent = {}, onDeleteMagnetInstance = {}, onOpenMagnetManager = {},
         onEditWeeklyGoal = {}, onRolloverPreviousWeek = {}, onDismissRollover = {},
-        onOpenPinNotePicker = {}, onUnpinNote = {}, onOpenNote = {},
+        onOpenPinNotePicker = {}, onUnpinNote = {},
+        onOpenAttachDayNote = onAttachDayNote,
+        onOpenNote = {},
     )
 
     @Test
@@ -206,6 +211,52 @@ class AgendaDragDropTest {
                     placed,
                     "sportBounds=$sportBounds cancelBannerAfterClick=$cancelBounds wedCardBounds=$wedCardBounds",
                 )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun dragNoteMagnetFromDockToDayCardOpensDayNoteAttach() {
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.ENGLISH)
+        try {
+            val placed = mutableListOf<Pair<String, String>>()
+            val attachedDays = mutableListOf<String>()
+            val spaces = sampleSpaces()
+            val (today, snapshot) = sampleSnapshot()
+
+            TestScene(width = 1600, height = 900, density = 1f) {
+                NoteeTheme(themeMode = ThemeMode.Light) {
+                    Box(Modifier.fillMaxSize().padding(start = 240.dp, top = 48.dp)) {
+                        AgendaDesktopContent(
+                            snapshot = snapshot,
+                            today = today,
+                            selectedDateIso = today.toIso(),
+                            viewMode = AgendaDesktopViewMode.Columns,
+                            stripOpen = true,
+                            scopeAllSpaces = false,
+                            spaces = spaces,
+                            activeSpace = spaces.first(),
+                            defaultAccent = AccentColor.Coral,
+                            syncStatus = AgendaCalendarSyncStatus.Synced(0L),
+                            isCalendarConnected = false,
+                            callbacks = callbacks(
+                                onPlace = { tmplUuid, dateIso -> placed += tmplUuid to dateIso },
+                                onAttachDayNote = { dateIso -> attachedDays += dateIso },
+                            ),
+                        )
+                    }
+                }
+            }.use { scene ->
+                scene.renderFrame()
+                val noteMagnetBounds = assertNotNull(scene.boundsOf(textEquals("Note")), "Note magnet bounds")
+                val thuCardBounds = assertNotNull(scene.boundsOf(textEquals("10")), "Thursday 10 card bounds")
+                scene.drag(noteMagnetBounds.center, thuCardBounds.center, steps = 16)
+                scene.renderFrame()
+                assertEquals(listOf("2026-12-10"), attachedDays)
+                assertEquals(emptyList(), placed)
             }
         } finally {
             Locale.setDefault(prevLocale)
