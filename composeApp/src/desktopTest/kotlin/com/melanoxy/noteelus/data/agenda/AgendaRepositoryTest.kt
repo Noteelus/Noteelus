@@ -124,4 +124,60 @@ class AgendaRepositoryTest {
         assertEquals(0, after.rolloverOpenTasks.size)
         assertEquals(2, after.weeklyTasks.size)
     }
+
+    @Test
+    fun placedMagnetPersistsAcrossWeeksByDefaultUntilRemovedOrMadeOneShot() = runTest {
+        val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        repo.ensureDefaultTemplates(spaceId)
+        val tmplUuid = db.agendaDao().allTemplatesForSpace(spaceId).first().uuid
+
+        val week1 = AgendaDate(2026, 12, 7)
+        val week2 = AgendaDate(2026, 12, 14)
+        val week3 = AgendaDate(2026, 12, 21)
+
+        // Placing a magnet on Monday of week 1 enables weekly recurrence on Mondays by default
+        val placedUuid = repo.placeMagnet(spaceId, tmplUuid, "2026-12-07")
+        repo.ensureRecurringMagnetsForWeek(spaceId, week1)
+        val snapW1 = repo.observeWeekSnapshot(listOf(spaceId), spaceId, week1).first()
+        val w1Instances = snapW1.magnetInstancesByDay["2026-12-07"].orEmpty()
+        assertEquals(1, w1Instances.size)
+        assertEquals(placedUuid, w1Instances.single().instance.uuid)
+        assertTrue(w1Instances.single().instance.recurrenceMask != 0)
+
+        // Switching to week 2 carries it automatically onto next Monday
+        repo.ensureRecurringMagnetsForWeek(spaceId, week2)
+        val snapW2 = repo.observeWeekSnapshot(listOf(spaceId), spaceId, week2).first()
+        assertEquals(1, snapW2.magnetInstancesByDay["2026-12-14"].orEmpty().size)
+
+        // Turning off weekly recurrence makes it one-shot: stays in week 1, cleared in untouched week 2 & week 3
+        repo.setMagnetWeeklyRecurrence(placedUuid, false)
+        repo.ensureRecurringMagnetsForWeek(spaceId, week3)
+        val snapW1OneShot = repo.observeWeekSnapshot(listOf(spaceId), spaceId, week1).first()
+        val snapW2OneShot = repo.observeWeekSnapshot(listOf(spaceId), spaceId, week2).first()
+        val snapW3OneShot = repo.observeWeekSnapshot(listOf(spaceId), spaceId, week3).first()
+        assertEquals(1, snapW1OneShot.magnetInstancesByDay["2026-12-07"].orEmpty().size)
+        assertEquals(0, snapW1OneShot.magnetInstancesByDay["2026-12-07"]!!.single().instance.recurrenceMask)
+        assertEquals(0, snapW2OneShot.magnetInstancesByDay["2026-12-14"].orEmpty().size)
+        assertEquals(0, snapW3OneShot.magnetInstancesByDay["2026-12-21"].orEmpty().size)
+
+        // Re-enabling recurrence (or deleting & placing again) restores week 2 persistence, and deleting removes current + untouched future weeks
+        repo.setMagnetWeeklyRecurrence(placedUuid, true)
+        repo.ensureRecurringMagnetsForWeek(spaceId, week2)
+        val restored = repo.observeWeekSnapshot(listOf(spaceId), spaceId, week2).first()
+        assertEquals(1, restored.magnetInstancesByDay["2026-12-14"].orEmpty().size)
+
+        val currentW1Uuid = repo.observeWeekSnapshot(listOf(spaceId), spaceId, week1).first()
+            .magnetInstancesByDay["2026-12-07"]!!.single().instance.uuid
+        repo.deleteMagnetInstance(currentW1Uuid)
+        repo.ensureRecurringMagnetsForWeek(spaceId, week3)
+        assertEquals(0, repo.observeWeekSnapshot(listOf(spaceId), spaceId, week1).first().magnetInstancesByDay["2026-12-07"].orEmpty().size)
+        assertEquals(0, repo.observeWeekSnapshot(listOf(spaceId), spaceId, week2).first().magnetInstancesByDay["2026-12-14"].orEmpty().size)
+        assertEquals(0, repo.observeWeekSnapshot(listOf(spaceId), spaceId, week3).first().magnetInstancesByDay["2026-12-21"].orEmpty().size)
+
+        // Placing again on that Monday after deletion reuses the slot and persists across future weeks
+        val rePlacedUuid = repo.placeMagnet(spaceId, tmplUuid, "2026-12-07")
+        repo.ensureRecurringMagnetsForWeek(spaceId, week2)
+        assertEquals(rePlacedUuid, repo.observeWeekSnapshot(listOf(spaceId), spaceId, week1).first().magnetInstancesByDay["2026-12-07"]!!.single().instance.uuid)
+        assertEquals(1, repo.observeWeekSnapshot(listOf(spaceId), spaceId, week2).first().magnetInstancesByDay["2026-12-14"].orEmpty().size)
+    }
 }

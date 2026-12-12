@@ -3,6 +3,8 @@ package com.melanoxy.noteelus.ui.screens.agenda
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,6 +24,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -170,7 +175,8 @@ fun AgendaDayHourlyTimeline(
     val layout = remember(date, events) { layoutDayTimelineEvents(date, events) }
     val totalHours = layout.endHour - layout.startHour
     val totalHeight = hourHeight * totalHours
-    val gutterWidth = if (compact) 25.dp else 38.dp
+    val gutterWidth = if (compact) 26.dp else 40.dp
+    val gutterGap = if (compact) 6.dp else 8.dp
     val startBaseMin = layout.startHour * 60
     val endBaseMin = layout.endHour * 60
 
@@ -185,30 +191,35 @@ fun AgendaDayHourlyTimeline(
         if (layout.allDayEvents.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 layout.allDayEvents.forEach { evView ->
-                    val stripe = parseHexColorOrNull(evView.event.colorHex)
-                        ?: spaceDotColorIfNeeded(evView.event.spaceId, scopeAllSpaces, spaceById, defaultAccent)
-                        ?: Notee.colors.accent
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(IntrinsicSize.Min)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(stripe.copy(alpha = 0.14f))
-                            .border(0.5.dp, stripe.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .clickable { onEditEvent(evView) }
-                            .padding(horizontal = 6.dp, vertical = 3.dp),
-                    ) {
-                        Box(Modifier.width(2.5.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(stripe))
-                        Text(
-                            text = "${stringResource(Res.string.agenda_all_day)} · ${evView.event.title}",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
-                            modifier = Modifier.weight(1f),
-                        )
+                    val ev = evView.event
+                    key(ev.accountEmail, ev.calendarId, ev.eventId) {
+                        val interaction = remember { MutableInteractionSource() }
+                        val isHovered by interaction.collectIsHoveredAsState()
+                        val stripe = parseHexColorOrNull(evView.event.colorHex)
+                            ?: spaceDotColorIfNeeded(evView.event.spaceId, scopeAllSpaces, spaceById, defaultAccent)
+                            ?: Notee.colors.accent
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Min)
+                                .clip(RoundedCornerShape(7.dp))
+                                .background(stripe.copy(alpha = if (isHovered) 0.22f else 0.14f))
+                                .border(0.75.dp, stripe.copy(alpha = if (isHovered) 0.70f else 0.35f), RoundedCornerShape(7.dp))
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .clickable(interactionSource = interaction, indication = null) { onEditEvent(evView) }
+                                .padding(horizontal = 8.dp, vertical = 5.dp),
+                        ) {
+                            Box(Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(999.dp)).background(stripe))
+                            Text(
+                                text = "${stringResource(Res.string.agenda_all_day)} · ${evView.event.title}",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
                 }
             }
@@ -220,45 +231,85 @@ fun AgendaDayHourlyTimeline(
                     .fillMaxWidth()
                     .height(totalHeight),
             ) {
-            val contentWidth = (maxWidth - gutterWidth - 4.dp).coerceAtLeast(36.dp)
-            val contentStartX = gutterWidth + 4.dp
+            val contentStartX = gutterWidth + gutterGap
+            val contentWidth = (maxWidth - contentStartX).coerceAtLeast(36.dp)
 
             // Hour grid rows + labels
             Column(modifier = Modifier.fillMaxSize()) {
                 for (hour in layout.startHour until layout.endHour) {
-                    val label = if (compact) {
-                        "${hour.toString().padStart(2, '0')}h"
-                    } else {
-                        "${hour.toString().padStart(2, '0')}:00"
-                    }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(hourHeight)
-                            .then(
-                                if (onHourClick != null) {
-                                    Modifier
+                    key(hour) {
+                        val slotInteraction = remember { MutableInteractionSource() }
+                        val isSlotHovered by slotInteraction.collectIsHoveredAsState()
+                        val label = if (compact) {
+                            "${hour.toString().padStart(2, '0')}h"
+                        } else {
+                            "${hour.toString().padStart(2, '0')}:00"
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(hourHeight),
+                        ) {
+                            Text(
+                                text = label,
+                                maxLines = 1,
+                                softWrap = false,
+                                textAlign = TextAlign.End,
+                                style = NoteeStyle().copy(
+                                    fontSize = if (compact) 9.5.sp else 10.5.sp,
+                                    fontWeight = if (isSlotHovered) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (isSlotHovered) Notee.colors.accent else Notee.colors.textHint,
+                                ),
+                                modifier = Modifier
+                                    .width(gutterWidth)
+                                    .offset(y = (-5).dp),
+                            )
+                            HorizontalDivider(
+                                color = Notee.colors.divider.copy(alpha = 0.55f),
+                                modifier = Modifier
+                                    .padding(start = contentStartX)
+                                    .align(Alignment.TopStart),
+                            )
+                            if (onHourClick != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(start = contentStartX, top = 2.dp, bottom = 2.dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .then(
+                                            if (isSlotHovered) {
+                                                Modifier
+                                                    .background(Notee.colors.accent.copy(alpha = if (Notee.colors.isDark) 0.13f else 0.08f))
+                                                    .border(
+                                                        0.75.dp,
+                                                        Notee.colors.accent.copy(alpha = if (Notee.colors.isDark) 0.34f else 0.26f),
+                                                        RoundedCornerShape(6.dp),
+                                                    )
+                                            } else {
+                                                Modifier
+                                            }
+                                        )
                                         .pointerHoverIcon(PointerIcon.Hand)
-                                        .clickable { onHourClick(hour) }
-                                } else Modifier
-                            ),
-                    ) {
-                        Text(
-                            text = label,
-                            style = NoteeStyle().copy(
-                                fontSize = if (compact) 9.5.sp else 10.5.sp,
-                                color = Notee.colors.textHint,
-                            ),
-                            modifier = Modifier
-                                .width(gutterWidth)
-                                .offset(y = (-5).dp),
-                        )
-                        HorizontalDivider(
-                            color = Notee.colors.divider.copy(alpha = 0.55f),
-                            modifier = Modifier
-                                .padding(start = contentStartX)
-                                .align(Alignment.TopStart),
-                        )
+                                        .clickable(interactionSource = slotInteraction, indication = null) { onHourClick(hour) },
+                                ) {
+                                    if (isSlotHovered) {
+                                        Text(
+                                            text = "+ $label",
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            style = NoteeStyle().copy(
+                                                fontSize = if (compact) 9.5.sp else 10.5.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = Notee.colors.accent.copy(alpha = 0.88f),
+                                            ),
+                                            modifier = Modifier
+                                                .align(Alignment.CenterStart)
+                                                .padding(horizontal = if (compact) 7.dp else 9.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -275,102 +326,134 @@ fun AgendaDayHourlyTimeline(
             layout.placedEvents.forEach { placed ->
                 val evView = placed.eventView
                 val ev = evView.event
-                val stripeColor = parseHexColorOrNull(ev.colorHex)
-                    ?: spaceDotColorIfNeeded(ev.spaceId, scopeAllSpaces, spaceById, defaultAccent)
-                    ?: Notee.colors.accent
-                val spaceDot = spaceDotColorIfNeeded(ev.spaceId, scopeAllSpaces, spaceById, defaultAccent)
+                key(ev.accountEmail, ev.calendarId, ev.eventId) {
+                    val cardInteraction = remember { MutableInteractionSource() }
+                    val isCardHovered by cardInteraction.collectIsHoveredAsState()
+                    val stripeColor = parseHexColorOrNull(ev.colorHex)
+                        ?: spaceDotColorIfNeeded(ev.spaceId, scopeAllSpaces, spaceById, defaultAccent)
+                        ?: Notee.colors.accent
+                    val spaceDot = spaceDotColorIfNeeded(ev.spaceId, scopeAllSpaces, spaceById, defaultAccent)
 
-                val topDp = ((placed.startMin - startBaseMin) / 60f) * hourHeight
-                val rawHeightDp = ((placed.endMin - placed.startMin) / 60f) * hourHeight
-                val blockHeightDp = max(rawHeightDp.value, if (compact) 22f else 28f).dp
-                    .coerceAtMost((totalHeight - topDp).coerceAtLeast(18.dp))
+                    val topDp = ((placed.startMin - startBaseMin) / 60f) * hourHeight
+                    val rawHeightDp = ((placed.endMin - placed.startMin) / 60f) * hourHeight
+                    val verticalInset = if (rawHeightDp >= 24.dp) 1.dp else 0.dp
+                    val adjustedTopDp = topDp + verticalInset
+                    val blockHeightDp = max(rawHeightDp.value - (verticalInset.value * 2f), if (compact) 24f else 30f).dp
+                        .coerceAtMost((totalHeight - adjustedTopDp).coerceAtLeast(18.dp))
 
-                val gap = 3.dp
-                val colWidth = ((contentWidth - gap * (placed.columnCount - 1)) / placed.columnCount)
-                    .coerceAtLeast(24.dp)
-                val xDp = contentStartX + (colWidth + gap) * placed.columnIndex
+                    val gap = 3.dp
+                    val colWidth = ((contentWidth - gap * (placed.columnCount - 1)) / placed.columnCount)
+                        .coerceAtLeast(24.dp)
+                    val xDp = contentStartX + (colWidth + gap) * placed.columnIndex
 
-                val startShort = AgendaDate.startTimeShort(ev.startEpochMs, ev.allDay)
-                val timeLabel = if (compact) startShort else AgendaDate.formatTimeRange(ev.startEpochMs, ev.endEpochMs, ev.allDay)
+                    val startShort = AgendaDate.startTimeShort(ev.startEpochMs, ev.allDay)
+                    val timeLabel = if (compact) startShort else AgendaDate.formatTimeRange(ev.startEpochMs, ev.endEpochMs, ev.allDay)
+                    val isSingleLine = (compact && blockHeightDp < 40.dp) || (!compact && blockHeightDp < 34.dp)
+                    val isTightMultiLine = !isSingleLine && blockHeightDp < 50.dp
+                    val verticalPad = when {
+                        isSingleLine -> 3.dp
+                        isTightMultiLine -> 4.dp
+                        compact -> 7.dp
+                        else -> 8.dp
+                    }
+                    val textSpacing = when {
+                        isTightMultiLine -> 1.dp
+                        compact -> 2.dp
+                        else -> 3.dp
+                    }
+                    val cardCorner = if (isSingleLine) 6.dp else 8.dp
+                    val tintAlpha = if (Notee.colors.isDark) {
+                        if (isCardHovered) 0.30f else 0.22f
+                    } else {
+                        if (isCardHovered) 0.22f else 0.14f
+                    }
+                    val borderAlpha = if (isCardHovered) 0.80f else 0.45f
 
-                Row(
-                    modifier = Modifier
-                        .offset(x = xDp, y = topDp)
-                        .width(colWidth)
-                        .height(blockHeightDp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Notee.colors.cardBg)
-                        .background(stripeColor.copy(alpha = if (Notee.colors.isDark) 0.22f else 0.14f))
-                        .border(0.75.dp, stripeColor.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
-                        .pointerHoverIcon(PointerIcon.Hand)
-                        .clickable { onEditEvent(evView) }
-                        .padding(horizontal = if (compact) 4.dp else 7.dp, vertical = if (compact) 2.dp else 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    Box(
+                    Row(
                         modifier = Modifier
-                            .width(2.5.dp)
-                            .fillMaxHeight()
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(stripeColor),
-                    )
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(1.dp),
+                            .offset(x = xDp, y = adjustedTopDp)
+                            .width(colWidth)
+                            .height(blockHeightDp)
+                            .clip(RoundedCornerShape(cardCorner))
+                            .background(Notee.colors.cardBg)
+                            .background(stripeColor.copy(alpha = tintAlpha))
+                            .border(0.75.dp, stripeColor.copy(alpha = borderAlpha), RoundedCornerShape(cardCorner))
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .clickable(interactionSource = cardInteraction, indication = null) { onEditEvent(evView) }
+                            .padding(
+                                start = if (isSingleLine) 6.dp else if (compact) 8.dp else 10.dp,
+                                end = if (isSingleLine) 6.dp else if (compact) 9.dp else 11.dp,
+                                top = verticalPad,
+                                bottom = verticalPad,
+                            ),
+                        horizontalArrangement = Arrangement.spacedBy(if (isSingleLine) 6.dp else 8.dp),
+                        verticalAlignment = if (isSingleLine) Alignment.CenterVertically else Alignment.Top,
                     ) {
-                        if (compact && blockHeightDp < 34.dp) {
-                            Text(
-                                text = "$timeLabel ${ev.title}",
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                style = NoteeStyle().copy(
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = Notee.colors.text,
-                                ),
-                            )
-                        } else {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
+                        Box(
+                            modifier = Modifier
+                                .width(3.dp)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(stripeColor),
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(textSpacing),
+                        ) {
+                            if (isSingleLine) {
                                 Text(
-                                    text = timeLabel,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = NoteeStyle().copy(
-                                        fontSize = if (compact) 9.5.sp else 10.5.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = Notee.colors.textMuted,
-                                    ),
-                                )
-                                if (spaceDot != null) {
-                                    Box(Modifier.size(5.dp).clip(CircleShape).background(spaceDot))
-                                }
-                            }
-                            Text(
-                                text = ev.title,
-                                maxLines = if (compact) 1 else 2,
-                                overflow = TextOverflow.Ellipsis,
-                                style = NoteeStyle().copy(
-                                    fontSize = if (compact) 11.sp else 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Notee.colors.text,
-                                ),
-                            )
-                            if (evView.linkedNoteTitle != null && !compact && blockHeightDp >= 48.dp) {
-                                Text(
-                                    text = "↗ ${evView.linkedNoteTitle}",
+                                    text = if (compact) "$timeLabel ${ev.title}" else "$timeLabel · ${ev.title}",
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     style = NoteeStyle().copy(
                                         fontSize = 10.5.sp,
                                         fontWeight = FontWeight.Medium,
-                                        color = Notee.colors.accent,
+                                        color = Notee.colors.text,
                                     ),
-                                    modifier = Modifier.clickable { evView.linkedNoteId?.let(onOpenNote) },
                                 )
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = timeLabel,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = NoteeStyle().copy(
+                                            fontSize = if (compact) 9.5.sp else 10.5.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = Notee.colors.textMuted,
+                                        ),
+                                    )
+                                    if (spaceDot != null) {
+                                        Box(Modifier.size(5.dp).clip(CircleShape).background(spaceDot))
+                                    }
+                                }
+                                Text(
+                                    text = ev.title,
+                                    maxLines = if (compact && blockHeightDp < 64.dp) 1 else 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = NoteeStyle().copy(
+                                        fontSize = if (compact) 11.sp else 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Notee.colors.text,
+                                    ),
+                                )
+                                if (evView.linkedNoteTitle != null && !compact && blockHeightDp >= 48.dp) {
+                                    Text(
+                                        text = "↗ ${evView.linkedNoteTitle}",
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = NoteeStyle().copy(
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = Notee.colors.accent,
+                                        ),
+                                        modifier = Modifier.clickable { evView.linkedNoteId?.let(onOpenNote) },
+                                    )
+                                }
                             }
                         }
                     }
