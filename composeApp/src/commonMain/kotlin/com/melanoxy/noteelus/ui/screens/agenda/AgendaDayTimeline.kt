@@ -257,8 +257,8 @@ fun AgendaDayHourlyTimeline(
                                 textAlign = TextAlign.End,
                                 style = NoteeStyle().copy(
                                     fontSize = if (compact) 9.5.sp else 10.5.sp,
-                                    fontWeight = if (isSlotHovered) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = if (isSlotHovered) Notee.colors.accent else Notee.colors.textHint,
+                                    fontWeight = if (isSlotHovered) FontWeight.Medium else FontWeight.Normal,
+                                    color = if (isSlotHovered) Notee.colors.text else Notee.colors.textHint,
                                 ),
                                 modifier = Modifier
                                     .width(gutterWidth)
@@ -279,10 +279,10 @@ fun AgendaDayHourlyTimeline(
                                         .then(
                                             if (isSlotHovered) {
                                                 Modifier
-                                                    .background(Notee.colors.accent.copy(alpha = if (Notee.colors.isDark) 0.13f else 0.08f))
+                                                    .background(Notee.colors.text.copy(alpha = if (Notee.colors.isDark) 0.055f else 0.045f))
                                                     .border(
-                                                        0.75.dp,
-                                                        Notee.colors.accent.copy(alpha = if (Notee.colors.isDark) 0.34f else 0.26f),
+                                                        0.5.dp,
+                                                        Notee.colors.border.copy(alpha = 0.65f),
                                                         RoundedCornerShape(6.dp),
                                                     )
                                             } else {
@@ -294,13 +294,13 @@ fun AgendaDayHourlyTimeline(
                                 ) {
                                     if (isSlotHovered) {
                                         Text(
-                                            text = "+ $label",
+                                            text = "+",
                                             maxLines = 1,
                                             softWrap = false,
                                             style = NoteeStyle().copy(
-                                                fontSize = if (compact) 9.5.sp else 10.5.sp,
+                                                fontSize = if (compact) 11.sp else 12.sp,
                                                 fontWeight = FontWeight.Medium,
-                                                color = Notee.colors.accent.copy(alpha = 0.88f),
+                                                color = Notee.colors.textMuted,
                                             ),
                                             modifier = Modifier
                                                 .align(Alignment.CenterStart)
