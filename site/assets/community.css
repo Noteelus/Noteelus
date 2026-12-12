@@ -536,7 +536,9 @@
 }
 
 .com-loading[hidden],
-.com-empty[hidden] { display: none; }
+.com-empty[hidden],
+.com-badge[hidden],
+#com-load-more[hidden] { display: none; }
 
 .com-loadmore-wrap {
   margin-top: 16px;
