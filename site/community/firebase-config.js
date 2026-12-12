@@ -2,10 +2,10 @@
 // Fill these values from Firebase Console → Project Settings → Your apps (Web app),
 // then publish with ./tools/site/sync_public_repo.sh.
 window.NOTEELUS_FIREBASE_CONFIG = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  appId: ""
+  apiKey: "AIzaSyBv59jcQsl6X3gPYG9xo3yoHuhFSM4IFGU",
+  authDomain: "noteelus-community.firebaseapp.com",
+  projectId: "noteelus-community",
+  appId: "1:719711440830:web:8648146f262eb36f18f3ef"
 };
 
 // Firebase Auth UIDs granted moderator/team controls in the UI
