@@ -48,7 +48,13 @@
     toast: document.getElementById("com-toast"),
     listView: document.getElementById("com-list-view"),
     detailView: document.getElementById("com-detail-view"),
-    catBtns: Array.prototype.slice.call(document.querySelectorAll("[data-cat]")),
+    filterMenu: document.getElementById("com-filter-menu"),
+    filterTrigger: document.getElementById("com-filter-trigger"),
+    filterPopover: document.getElementById("com-filter-popover"),
+    filterIco: document.getElementById("com-filter-ico"),
+    filterDot: document.getElementById("com-filter-dot"),
+    filterLabel: document.getElementById("com-filter-label"),
+    catBtns: Array.prototype.slice.call(document.querySelectorAll("#com-filter-popover [data-cat]")),
     sortBtns: Array.prototype.slice.call(document.querySelectorAll("[data-sort]")),
     loading: document.getElementById("com-loading"),
     feed: document.getElementById("com-feed"),
@@ -96,7 +102,7 @@
   }
 
   function isUserAdmin(uid) {
-    return Boolean(uid && admins.indexOf(uid) !== -1);
+    return Boolean(uid && (uid === "noteelus-team" || admins.indexOf(uid) !== -1));
   }
 
   function toMillis(ts) {
@@ -311,6 +317,21 @@
     els.catBtns.forEach(function (btn) {
       btn.setAttribute("aria-selected", btn.getAttribute("data-cat") === state.category ? "true" : "false");
     });
+    if (els.filterLabel) {
+      var key = "com.cat." + state.category;
+      els.filterLabel.setAttribute("data-i18n", key);
+      els.filterLabel.textContent = t(key);
+    }
+    if (els.filterIco && els.filterDot) {
+      if (state.category === "all") {
+        els.filterIco.removeAttribute("hidden");
+        els.filterDot.setAttribute("hidden", "");
+      } else {
+        els.filterIco.setAttribute("hidden", "");
+        els.filterDot.className = "com-dot com-dot-" + state.category;
+        els.filterDot.removeAttribute("hidden");
+      }
+    }
     els.sortBtns.forEach(function (btn) {
       btn.setAttribute("aria-pressed", btn.getAttribute("data-sort") === state.sort ? "true" : "false");
     });
@@ -756,12 +777,12 @@
     demoData = {
       threads: [
         {
-          id: "welcome-noteelus",
+          id: "sync-spaces-drive",
           category: "question",
-          title: "How do I sync a Space with a dedicated Google Drive account?",
-          body: "I have two Spaces (Personal and Work) and want each one to sync with a different Google account.\n\nWhere do I configure that in Noteelus?",
-          authorUid: "demo-alice",
-          authorName: "Alice Martin",
+          title: "How to sync separate Spaces with different Google Drive accounts?",
+          body: "You can connect each Space (for example Personal and Work) to its own Google account so notes and attachments never mix.\n\nWhere is this configured in the app?",
+          authorUid: "noteelus-team",
+          authorName: "Noteelus",
           authorPhoto: "",
           status: "answered",
           pinned: true,
@@ -773,12 +794,12 @@
           lastActivityAt: now - 3600000 * 5
         },
         {
-          id: "idea-quick-templates",
+          id: "reusable-note-templates",
           category: "idea",
-          title: "Reusable templates when creating a new daily or trip note",
-          body: "It would be great to pick a template like `Trip checklist` or `Monthly budget` from the New Note button so recurring notes start pre-filled.",
-          authorUid: "demo-leo",
-          authorName: "Léo Bernard",
+          title: "Reusable note templates for trips and monthly budgets",
+          body: "Being able to pick a starter template such as `Trip checklist` or `Monthly budget` when creating a new note would save time for recurring itineraries and trackers.",
+          authorUid: "noteelus-team",
+          authorName: "Noteelus",
           authorPhoto: "",
           status: "planned",
           pinned: false,
@@ -790,29 +811,46 @@
           lastActivityAt: now - 3600000 * 10
         },
         {
-          id: "bug-globe-zoom",
+          id: "globe-zoom-split-view",
           category: "bug",
-          title: "3D Globe map resets zoom level after switching back from Split View",
-          body: "Steps to reproduce:\n1. Open a note with a ```map``` block in 3D Globe mode.\n2. Zoom into Tokyo.\n3. Switch from Split View to Pretty View.\n\nExpected: zoom level stays focused on Tokyo.",
-          authorUid: "demo-kenji",
-          authorName: "Kenji Sato",
+          title: "3D Globe map resets zoom level after switching from Split View",
+          body: "Steps to reproduce:\n1. Open a note with a ```map``` block in 3D Globe mode.\n2. Zoom into a city.\n3. Switch from Split View to Pretty View.\n\nExpected: the globe keeps the current zoom level and camera position.",
+          authorUid: "noteelus-team",
+          authorName: "Noteelus",
           authorPhoto: "",
           status: "open",
           pinned: false,
           locked: false,
           voteCount: 7,
-          replyCount: 0,
+          replyCount: 1,
           createdAt: now - 3600000 * 14,
-          updatedAt: now - 3600000 * 14,
-          lastActivityAt: now - 3600000 * 14
+          updatedAt: now - 3600000 * 12,
+          lastActivityAt: now - 3600000 * 12
+        },
+        {
+          id: "export-folder-pdf-markdown",
+          category: "question",
+          title: "Exporting a folder of notes to PDF or Markdown",
+          body: "Can I back up or share an entire folder of notes outside Noteelus, including attached photos?",
+          authorUid: "noteelus-team",
+          authorName: "Noteelus",
+          authorPhoto: "",
+          status: "open",
+          pinned: false,
+          locked: false,
+          voteCount: 5,
+          replyCount: 1,
+          createdAt: now - 3600000 * 20,
+          updatedAt: now - 3600000 * 18,
+          lastActivityAt: now - 3600000 * 18
         }
       ],
       replies: {
-        "welcome-noteelus": [
+        "sync-spaces-drive": [
           {
             id: "r1",
-            body: "Open `Settings -> Spaces`, select your Work Space, and click Connect Google Drive. Each Space keeps its own independent OAuth token and folder.",
-            authorUid: "demo-team",
+            body: "Open `Settings -> Spaces`, select the Space you want to sync, and click Connect Google Drive. Each Space keeps its own independent OAuth token and Drive folder.",
+            authorUid: "noteelus-team",
             authorName: "Noteelus",
             authorPhoto: "",
             isAdmin: true,
@@ -820,16 +858,40 @@
             updatedAt: now - 3600000 * 5
           }
         ],
-        "idea-quick-templates": [
+        "reusable-note-templates": [
           {
             id: "r2",
-            body: "Love this idea! Note templates are on our roadmap right after the iOS release.",
-            authorUid: "demo-team",
+            body: "Upvote this post or reply below with the templates you would use most often (travel itinerary, expense log, packing list, weekly review).",
+            authorUid: "noteelus-team",
             authorName: "Noteelus",
             authorPhoto: "",
             isAdmin: true,
             createdAt: now - 3600000 * 10,
             updatedAt: now - 3600000 * 10
+          }
+        ],
+        "globe-zoom-split-view": [
+          {
+            id: "r3",
+            body: "Tracked for an upcoming release so the 3D globe camera state persists when toggling between Split View and Pretty View.",
+            authorUid: "noteelus-team",
+            authorName: "Noteelus",
+            authorPhoto: "",
+            isAdmin: true,
+            createdAt: now - 3600000 * 12,
+            updatedAt: now - 3600000 * 12
+          }
+        ],
+        "export-folder-pdf-markdown": [
+          {
+            id: "r4",
+            body: "Yes. Right-click (or long-press) any folder or Space and choose `Export -> Folder (.zip)` to export all Markdown files and attachments, or export an individual note as `.md`, `.png`, or `.pdf`.",
+            authorUid: "noteelus-team",
+            authorName: "Noteelus",
+            authorPhoto: "",
+            isAdmin: true,
+            createdAt: now - 3600000 * 18,
+            updatedAt: now - 3600000 * 18
           }
         ]
       }
@@ -1391,14 +1453,65 @@
     els.newBtn.addEventListener("click", function () { openPostDialog(null); });
     els.demoClose.addEventListener("click", function () { els.demoBanner.hidden = true; });
 
-    els.catBtns.forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        state.category = btn.getAttribute("data-cat") || "all";
-        updateToolbarControls();
-        syncUrl();
-        loadThreads(false);
+    var closeFilterMenu = function (restoreFocus) {
+      if (!els.filterPopover || els.filterPopover.hidden) return;
+      els.filterPopover.hidden = true;
+      els.filterTrigger.setAttribute("aria-expanded", "false");
+      if (restoreFocus) els.filterTrigger.focus();
+    };
+
+    var openFilterMenu = function (focusTarget) {
+      if (!els.filterPopover) return;
+      els.filterPopover.hidden = false;
+      els.filterTrigger.setAttribute("aria-expanded", "true");
+      if (focusTarget) focusTarget.focus();
+    };
+
+    if (els.filterTrigger && els.filterPopover) {
+      els.filterTrigger.addEventListener("click", function (e) {
+        e.stopPropagation();
+        if (els.filterPopover.hidden) openFilterMenu(null);
+        else closeFilterMenu(false);
       });
-    });
+
+      els.filterTrigger.addEventListener("keydown", function (e) {
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          var selected = els.filterPopover.querySelector('[aria-selected="true"]');
+          var fallback = e.key === "ArrowUp" ? els.catBtns[els.catBtns.length - 1] : els.catBtns[0];
+          openFilterMenu(selected || fallback);
+        }
+      });
+
+      els.catBtns.forEach(function (btn, idx) {
+        btn.addEventListener("click", function () {
+          state.category = btn.getAttribute("data-cat") || "all";
+          updateToolbarControls();
+          closeFilterMenu(true);
+          syncUrl();
+          loadThreads(false);
+        });
+        btn.addEventListener("keydown", function (e) {
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            els.catBtns[(idx + 1) % els.catBtns.length].focus();
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            els.catBtns[(idx - 1 + els.catBtns.length) % els.catBtns.length].focus();
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            closeFilterMenu(true);
+          }
+        });
+      });
+
+      document.addEventListener("click", function (e) {
+        if (els.filterMenu && !els.filterMenu.contains(e.target)) closeFilterMenu(false);
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") closeFilterMenu(false);
+      });
+    }
 
     els.sortBtns.forEach(function (btn) {
       btn.addEventListener("click", function () {
@@ -1428,6 +1541,7 @@
     });
 
     document.addEventListener("noteelus:langchange", function () {
+      updateToolbarControls();
       if (state.activeThreadId && state.activeThread) {
         renderDetailView();
       } else {
@@ -1449,7 +1563,6 @@
     }
 
     if (useDemoMode) {
-      els.demoBanner.hidden = false;
       initDemoData();
       if (state.activeThreadId) {
         await loadThreads(false);
