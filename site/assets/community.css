@@ -296,11 +296,11 @@
 }
 
 .com-row {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
+  display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 14px 16px;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 15px 18px;
   cursor: pointer;
   transition: background .15s;
 }
@@ -313,43 +313,55 @@
   background: var(--surface-alt);
 }
 
+.com-row-aside {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
 .com-vote-btn {
-  display: flex;
-  flex-direction: column;
+  display: inline-flex;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 1px;
-  width: 44px;
-  min-height: 44px;
-  padding: 4px 2px;
-  border-radius: 10px;
-  border: 1px solid var(--rule-strong);
-  background: var(--bg);
-  color: var(--ink);
+  gap: 5px;
+  height: 28px;
+  min-width: 48px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
+  flex-shrink: 0;
   transition: border-color .15s, background .15s, color .15s;
 }
 
 .com-vote-btn:hover {
-  border-color: var(--coral);
+  border-color: var(--rule-strong);
+  background: var(--surface-alt);
+  color: var(--ink);
 }
 
 .com-vote-btn[aria-pressed="true"] {
-  border-color: var(--coral);
+  border-color: transparent;
   background: var(--coral-soft);
   color: var(--coral);
 }
 
 .com-vote-btn svg {
-  width: 13px;
-  height: 13px;
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
 }
 
 .com-row-main {
   min-width: 0;
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -405,8 +417,8 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-left: auto;
   font-variant-numeric: tabular-nums;
+  font-size: 12.5px;
   color: var(--muted);
 }
 
@@ -906,16 +918,19 @@
   font-weight: 500;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 560px) {
   .com-row {
-    grid-template-columns: 40px minmax(0, 1fr);
-    gap: 12px;
-    padding: 13px 12px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 14px 15px;
   }
-  .com-vote-btn {
-    width: 40px;
-    min-height: 40px;
+  .com-row-aside {
+    justify-content: flex-end;
   }
+}
+
+@media (max-width: 600px) {
   .com-detail-card { padding: 18px 16px; }
   .com-dialog-form { padding: 18px 16px; }
   .com-reply-signin-box { flex-direction: column; align-items: flex-start; }
