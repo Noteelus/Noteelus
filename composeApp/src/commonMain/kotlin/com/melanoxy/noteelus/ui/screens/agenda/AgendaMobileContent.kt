@@ -41,6 +41,7 @@ import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Settings
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretLeft
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretRight
@@ -60,6 +61,7 @@ import noteelus.composeapp.generated.resources.agenda_day_tasks_title
 import noteelus.composeapp.generated.resources.agenda_google_calendar_none
 import noteelus.composeapp.generated.resources.agenda_google_calendar_title
 import noteelus.composeapp.generated.resources.agenda_magnet_new_pill
+import noteelus.composeapp.generated.resources.agenda_magnet_note_label
 import noteelus.composeapp.generated.resources.agenda_magnets_day_title
 import noteelus.composeapp.generated.resources.agenda_magnets_empty_day
 import noteelus.composeapp.generated.resources.agenda_magnets_manage
@@ -486,6 +488,27 @@ fun AgendaMobileContent(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Notee.colors.accent.copy(alpha = 0.14f))
+                            .border(0.75.dp, Notee.colors.accent.copy(alpha = 0.34f), RoundedCornerShape(999.dp))
+                            .clickable { callbacks.onOpenAttachDayNote(selectedIso) }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    ) {
+                        Icon(
+                            imageVector = ActionbarIconPack.FileDescription,
+                            contentDescription = null,
+                            tint = Notee.colors.accent,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = stringResource(Res.string.agenda_magnet_note_label),
+                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
+                        )
+                    }
                     snapshot.templates.forEach { tmpl ->
                         val swatch = magnetColorOf(tmpl.color)
                         Row(

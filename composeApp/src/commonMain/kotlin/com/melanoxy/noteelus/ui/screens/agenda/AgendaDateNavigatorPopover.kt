@@ -1,0 +1,423 @@
+package com.melanoxy.noteelus.ui.screens.agenda
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import com.melanoxy.noteelus.data.agenda.AgendaDate
+import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.agenda_today_pill
+import org.jetbrains.compose.resources.stringResource
+
+internal fun buildCalendarMonthGrid(year: Int, month: Int): List<List<AgendaDate>> {
+    val firstOfMonth = AgendaDate(year, month, 1)
+    val gridStart = firstOfMonth.weekStartMonday()
+    return List(6) { weekIdx ->
+        val monday = gridStart.plusDays(weekIdx * 7)
+        List(7) { dayIdx -> monday.plusDays(dayIdx) }
+    }
+}
+
+internal enum class AgendaDateNavMode {
+    Days,
+    Months,
+    Years,
+}
+
+@Composable
+fun AgendaDateNavigatorPopover(
+    currentWeekStart: AgendaDate,
+    today: AgendaDate,
+    onJumpToDate: (AgendaDate) -> Unit,
+    onResetToday: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val anchorDate = remember(currentWeekStart) { currentWeekStart.plusDays(3) }
+    var navYear by remember(currentWeekStart) { mutableIntStateOf(anchorDate.year) }
+    var navMonth by remember(currentWeekStart) { mutableIntStateOf(anchorDate.month) }
+    var yearPageStart by remember(currentWeekStart) { mutableIntStateOf(anchorDate.year - 4) }
+    var mode by remember { mutableStateOf(AgendaDateNavMode.Days) }
+
+    val yOffsetPx = with(LocalDensity.current) { 34.dp.roundToPx() }
+    val shape = RoundedCornerShape(12.dp)
+
+    Popup(
+        alignment = Alignment.TopStart,
+        offset = IntOffset(0, yOffsetPx),
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true),
+    ) {
+        Column(
+            modifier = Modifier
+                .width(276.dp)
+                .clip(shape)
+                .background(Notee.colors.menuBg)
+                .border(0.5.dp, Notee.colors.menuBorder, shape)
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            // Navigation header: [<]  Month Year / Year / Year-Range  [>]
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .clickable {
+                            when (mode) {
+                                AgendaDateNavMode.Days -> {
+                                    if (navMonth == 1) {
+                                        navYear = (navYear - 1).coerceAtLeast(1900)
+                                        navMonth = 12
+                                    } else {
+                                        navMonth -= 1
+                                    }
+                                }
+                                AgendaDateNavMode.Months -> navYear = (navYear - 1).coerceAtLeast(1900)
+                                AgendaDateNavMode.Years -> yearPageStart = (yearPageStart - 12).coerceAtLeast(1900)
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                        contentDescription = null,
+                        tint = Notee.colors.textMuted,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+
+                val headerTitle = when (mode) {
+                    AgendaDateNavMode.Days -> "${monthShortLabel(navMonth).replaceFirstChar { it.uppercase() }} $navYear"
+                    AgendaDateNavMode.Months -> navYear.toString()
+                    AgendaDateNavMode.Years -> "$yearPageStart – ${yearPageStart + 11}"
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(26.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Notee.colors.insetBg)
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .clickable {
+                            mode = when (mode) {
+                                AgendaDateNavMode.Days -> AgendaDateNavMode.Months
+                                AgendaDateNavMode.Months -> {
+                                    yearPageStart = (navYear - 4).coerceAtLeast(1900)
+                                    AgendaDateNavMode.Years
+                                }
+                                AgendaDateNavMode.Years -> AgendaDateNavMode.Days
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = headerTitle,
+                        maxLines = 1,
+                        softWrap = false,
+                        style = NoteeStyle().copy(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Notee.colors.text,
+                        ),
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .clickable {
+                            when (mode) {
+                                AgendaDateNavMode.Days -> {
+                                    if (navMonth == 12) {
+                                        navYear += 1
+                                        navMonth = 1
+                                    } else {
+                                        navMonth += 1
+                                    }
+                                }
+                                AgendaDateNavMode.Months -> navYear += 1
+                                AgendaDateNavMode.Years -> yearPageStart += 12
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = Notee.colors.textMuted,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+
+            when (mode) {
+                AgendaDateNavMode.Days -> {
+                    val grid = remember(navYear, navMonth) { buildCalendarMonthGrid(navYear, navMonth) }
+
+                    // Weekday headers aligned with week-number column
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Spacer(Modifier.width(26.dp))
+                        for (dow in 1..7) {
+                            Text(
+                                text = weekdayShortLabel(dow).take(1).uppercase(),
+                                textAlign = TextAlign.Center,
+                                style = NoteeStyle().copy(
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Notee.colors.textHint,
+                                ),
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        grid.forEach { week ->
+                            val rowMonday = week.first()
+                            val isActiveWeek = rowMonday == currentWeekStart
+                            val rowInteraction = remember(rowMonday) { MutableInteractionSource() }
+                            val isRowHovered by rowInteraction.collectIsHoveredAsState()
+                            val rowBg = when {
+                                isActiveWeek -> Notee.colors.accent.copy(alpha = 0.13f)
+                                isRowHovered -> Notee.colors.menuLit
+                                else -> Color.Transparent
+                            }
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(7.dp))
+                                    .background(rowBg)
+                                    .hoverable(rowInteraction),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                // Clickable ISO week number jumps directly to that week
+                                Box(
+                                    modifier = Modifier
+                                        .width(26.dp)
+                                        .height(28.dp)
+                                        .pointerHoverIcon(PointerIcon.Hand)
+                                        .clickable {
+                                            onJumpToDate(rowMonday)
+                                            onDismiss()
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = rowMonday.weekNumber().toString(),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        style = NoteeStyle().copy(
+                                            fontSize = 10.sp,
+                                            fontWeight = if (isActiveWeek) FontWeight.SemiBold else FontWeight.Normal,
+                                            color = if (isActiveWeek) Notee.colors.accent else Notee.colors.textHint,
+                                        ),
+                                    )
+                                }
+
+                                week.forEach { day ->
+                                    val isTodayCell = day == today
+                                    val isInMonth = day.month == navMonth
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(28.dp)
+                                            .pointerHoverIcon(PointerIcon.Hand)
+                                            .clickable {
+                                                onJumpToDate(day)
+                                                onDismiss()
+                                            },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(24.dp)
+                                                .clip(CircleShape)
+                                                .background(if (isTodayCell) Notee.colors.accent else Color.Transparent),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                text = day.day.toString(),
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                style = NoteeStyle().copy(
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = if (isTodayCell || isActiveWeek) FontWeight.SemiBold else FontWeight.Normal,
+                                                    color = when {
+                                                        isTodayCell -> Notee.colors.onAccent
+                                                        isInMonth -> Notee.colors.text
+                                                        else -> Notee.colors.textHint.copy(alpha = 0.55f)
+                                                    },
+                                                ),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                AgendaDateNavMode.Months -> {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (rowIdx in 0 until 4) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                for (colIdx in 0 until 3) {
+                                    val m = rowIdx * 3 + colIdx + 1
+                                    val isSelectedMonth = navYear == anchorDate.year && m == anchorDate.month
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(34.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(if (isSelectedMonth) Notee.colors.accent.copy(alpha = 0.14f) else Notee.colors.insetBg)
+                                            .pointerHoverIcon(PointerIcon.Hand)
+                                            .clickable {
+                                                navMonth = m
+                                                mode = AgendaDateNavMode.Days
+                                            },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = monthShortLabel(m).replaceFirstChar { it.uppercase() },
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            style = NoteeStyle().copy(
+                                                fontSize = 12.sp,
+                                                fontWeight = if (isSelectedMonth) FontWeight.SemiBold else FontWeight.Medium,
+                                                color = if (isSelectedMonth) Notee.colors.accent else Notee.colors.text,
+                                            ),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                AgendaDateNavMode.Years -> {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (rowIdx in 0 until 4) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                for (colIdx in 0 until 3) {
+                                    val y = yearPageStart + rowIdx * 3 + colIdx
+                                    val isSelectedYear = y == anchorDate.year
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(34.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(if (isSelectedYear) Notee.colors.accent.copy(alpha = 0.14f) else Notee.colors.insetBg)
+                                            .pointerHoverIcon(PointerIcon.Hand)
+                                            .clickable {
+                                                navYear = y
+                                                mode = AgendaDateNavMode.Months
+                                            },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = y.toString(),
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            style = NoteeStyle().copy(
+                                                fontSize = 12.sp,
+                                                fontWeight = if (isSelectedYear) FontWeight.SemiBold else FontWeight.Medium,
+                                                color = if (isSelectedYear) Notee.colors.accent else Notee.colors.text,
+                                            ),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(color = Notee.colors.divider)
+
+            // Quick return to Today shortcut
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(28.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(Notee.colors.insetBg)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .clickable {
+                        onResetToday()
+                        onDismiss()
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "${stringResource(Res.string.agenda_today_pill)} · ${weekdayShortLabel(today.dayOfWeek)} ${today.day} ${monthShortLabel(today.month)}",
+                    maxLines = 1,
+                    softWrap = false,
+                    style = NoteeStyle().copy(
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Notee.colors.accent,
+                    ),
+                )
+            }
+        }
+    }
+}

@@ -1915,6 +1915,7 @@
     <string name="agenda_magnet_editor_title">Magnets</string>
     <string name="agenda_magnet_create_title">Nouveau magnet</string>
     <string name="agenda_magnet_edit_title">Modifier le magnet</string>
+    <string name="agenda_magnet_note_label">Note</string>
     <string name="agenda_magnet_new_pill">+ Magnet</string>
     <string name="agenda_magnet_name_label">Libellé court</string>
     <string name="agenda_magnet_icon_label">Icône</string>

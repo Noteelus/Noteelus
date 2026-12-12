@@ -1976,6 +1976,7 @@
     <string name="agenda_magnet_editor_title">Магниты</string>
     <string name="agenda_magnet_create_title">Новый магнит</string>
     <string name="agenda_magnet_edit_title">Изменить магнит</string>
+    <string name="agenda_magnet_note_label">Заметка</string>
     <string name="agenda_magnet_new_pill">+ Магнит</string>
     <string name="agenda_magnet_name_label">Короткая метка</string>
     <string name="agenda_magnet_icon_label">Иконка</string>

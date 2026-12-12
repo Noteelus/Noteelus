@@ -1920,6 +1920,7 @@
     <string name="agenda_magnet_editor_title">Ímãs</string>
     <string name="agenda_magnet_create_title">Novo ímã</string>
     <string name="agenda_magnet_edit_title">Editar ímã</string>
+    <string name="agenda_magnet_note_label">Nota</string>
     <string name="agenda_magnet_new_pill">+ Ímã</string>
     <string name="agenda_magnet_name_label">Rótulo curto</string>
     <string name="agenda_magnet_icon_label">Ícone</string>

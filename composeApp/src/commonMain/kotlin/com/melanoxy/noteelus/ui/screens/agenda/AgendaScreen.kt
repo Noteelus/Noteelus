@@ -148,6 +148,10 @@ fun AgendaScreen(
                 weekStart = today.weekStartMonday()
                 selectedDateIso = today.toIso()
             },
+            onJumpToDate = { target ->
+                weekStart = target.weekStartMonday()
+                selectedDateIso = target.toIso()
+            },
             onSelectDay = { iso -> selectedDateIso = iso },
             onSetDesktopViewMode = preferences::setDesktopViewMode,
             onToggleStripOpen = { preferences.setStripOpen(!stripOpen) },

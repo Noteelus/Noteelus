@@ -1920,6 +1920,7 @@
     <string name="agenda_magnet_editor_title">Mıknatıslar</string>
     <string name="agenda_magnet_create_title">Yeni mıknatıs</string>
     <string name="agenda_magnet_edit_title">Mıknatısı düzenle</string>
+    <string name="agenda_magnet_note_label">Not</string>
     <string name="agenda_magnet_new_pill">+ Mıknatıs</string>
     <string name="agenda_magnet_name_label">Kısa etiket</string>
     <string name="agenda_magnet_icon_label">Simge</string>
