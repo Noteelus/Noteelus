@@ -1,6 +1,8 @@
 package com.melanoxy.noteelus.ui.agenda
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
@@ -14,20 +16,26 @@ import com.melanoxy.noteelus.data.agenda.AgendaDate
 import com.melanoxy.noteelus.data.agenda.AgendaDesktopViewMode
 import com.melanoxy.noteelus.data.agenda.AgendaTaskView
 import com.melanoxy.noteelus.data.agenda.AgendaWeekSnapshot
+import com.melanoxy.noteelus.data.agenda.DEFAULT_AGENDA_BOARD_HEIGHT_DP
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetTemplateEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaTaskEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.ui.screens.agenda.AgendaBoardPanel
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaDesktopContent
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaUiCallbacks
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import java.io.File
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 class AgendaDragDropTest {
 
@@ -321,6 +329,54 @@ class AgendaDragDropTest {
                 scene.drag(taskBounds.center, thuCardBounds.center, steps = 16)
                 scene.renderFrame()
                 assertEquals(listOf<Pair<String, String?>>("bt-1" to "2026-12-10"), scheduled)
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun renderAgendaBoardPanelLightAndDark() {
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.FRENCH)
+        try {
+            val (today, snapshot) = sampleSnapshot()
+            val outPath = System.getenv("NOTEELUS_CAPTURE_AGENDA_BOARD")
+            TestScene(width = 2000, height = 960, density = 2f) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    listOf(ThemeMode.Light, ThemeMode.Dark).forEach { mode ->
+                        NoteeTheme(themeMode = mode, darkBackground = DarkBackground.Graphite, accent = AccentColor.Coral) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxSize()
+                                    .background(Notee.colors.windowBg)
+                                    .padding(16.dp),
+                            ) {
+                                AgendaBoardPanel(
+                                    snapshot = snapshot,
+                                    today = today,
+                                    stripOpen = true,
+                                    boardHeightDp = DEFAULT_AGENDA_BOARD_HEIGHT_DP,
+                                    onBoardHeightChange = {},
+                                    hoveredDropStatus = null,
+                                    onColumnCoordinatesKnown = { _, _ -> },
+                                    onTaskDragStart = { _, _, _ -> },
+                                    onTaskDragMove = { _, _ -> },
+                                    onTaskDragEnd = {},
+                                    onTaskDragCancel = {},
+                                    callbacks = callbacks { _, _ -> },
+                                )
+                            }
+                        }
+                    }
+                }
+            }.use { scene ->
+                val bytes = scene.png()
+                assertTrue(bytes.isNotEmpty())
+                if (!outPath.isNullOrBlank()) {
+                    File(outPath).apply { parentFile?.mkdirs() }.writeBytes(bytes)
+                }
             }
         } finally {
             Locale.setDefault(prevLocale)
