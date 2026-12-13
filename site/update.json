@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.183",
+  "version": "1.0.184",
   "publishedAt": "2026-12-13",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.183",
-  "summary": "- Redesigned the bottom **Agenda** panel into a continuous GTD task board (**To do**, **Waiting**, **Done**, plus **Pinned notes** on the right) with Room v22 migration, Google Drive `agenda.json` sync, drag-and-drop between columns and onto calendar days to sync deadlines, hover-expanding compact task chips, a top-edge vertical resize handle, and a compact tabbed layout on Mobile and Desktop List view. - Added automatic expiration for overdue open board tasks (moving them into a discrete **Expired / Archives** drawer with one-click rescue) and 7-day auto-archiving (plus manual *Clear*) for completed board tasks.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.184",
+  "summary": "- Added local **MCP Server** mode on Desktop (loopback Streamable HTTP + `Noteelus --mcp` stdio bridge with background wake-up) so AI tools such as Claude Desktop, Claude Code, Cursor, and Antigravity can search, read, and edit notes, Notee 1 fields and tables, Weekly Agenda items, attachments, and optional Maccy clipboard history. - Added **Settings -> MCP Server** with one-click client configuration, Bearer token rotation, per-Space access filtering, read-only toggle, recent activity log, automatic `MCP_EDIT` version snapshots before every write, floating write notifications, and strict Keychain / AppLock / encrypted-border safeguards. - Compacted the default height and vertical padding of the bottom **Agenda** board so more of the calendar grid remains visible by default.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.183-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.183/Noteelus-1.0.183-mac-apple-silicon.pkg",
-      "size": 131331428,
-      "sha256": "17b7e85381961f2d8f542ce38d639752e8770d1b59e0174436e0f26178681960"
+      "name": "Noteelus-1.0.184-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.184/Noteelus-1.0.184-mac-apple-silicon.pkg",
+      "size": 131873574,
+      "sha256": "37d7749a58ce9445c6ff951dba5c949e402d98137fc01bd26ae94c704f2fcfe9"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.183-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.183/Noteelus-1.0.183-mac-intel.pkg",
-      "size": 143119799,
-      "sha256": "100e0f59c2150106eb1f6636f9d75c6dc4b93d8e4a0926709fe53194a99cdb68"
+      "name": "Noteelus-1.0.184-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.184/Noteelus-1.0.184-mac-intel.pkg",
+      "size": 143664637,
+      "sha256": "ebada584fc5a7a7d5907e2bcd90d64f713356b7cd90a1e6d5fe10652dfe59bb6"
     },
     "windows": {
-      "name": "Noteelus-1.0.183-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.183/Noteelus-1.0.183-windows.exe",
-      "size": 98667207,
-      "sha256": "2806a538154de41883f546995e822e0604b433513d1181ccf8ac18b51128bdf6"
+      "name": "Noteelus-1.0.184-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.184/Noteelus-1.0.184-windows.exe",
+      "size": 99197381,
+      "sha256": "49c45b5e9fd4ab7662b7752a39b9dd3a1037dc43849d1a27243b11d4cd03e90c"
     },
     "android": {
-      "name": "Noteelus-1.0.183-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.183/Noteelus-1.0.183-android.apk",
-      "size": 15973802,
-      "sha256": "eb56a346fb676dc50595ba1128e0aa393aae85a47dc435c77c587109e8eeb00a"
+      "name": "Noteelus-1.0.184-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.184/Noteelus-1.0.184-android.apk",
+      "size": 15997310,
+      "sha256": "49e5d0c4507d5170006bbbf3ca31d64631e032a4433038e2a9ffdf2b045fd829"
     }
   }
 }
