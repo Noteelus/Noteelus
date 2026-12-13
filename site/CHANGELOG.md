@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.189] - 2026-12-13
+- Added a touch-friendly **week, month, and year calendar navigator** to the mobile **Agenda**: tapping the week/month trigger (`Sem. 50 · Déc. ▾`) opens a calendar dialog to jump directly to any day, ISO week number, month, year, or back to Today, with horizontal swipe navigation on both the calendar and the 7-day strip.
+- Aligned the mobile **Agenda** header with a fixed-position week stepper (`< | >`) and added the week date range to the mobile Week overview card.
+
 ## [1.0.188] - 2026-12-13
 - Refined the **Settings** panel to use monochrome `26 dp` icon tiles, subtle uppercase group headers, sharper card corners, and a monospace version tag.
 - Restored **click-to-deploy** on all **Agenda** board task cards (with zero hover expansion), revealing the deadline, linked note, substep checkboxes, and inline `+ Add a substep…` trigger directly inside any clicked card.
