@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.185",
+  "version": "1.0.186",
   "publishedAt": "2026-12-13",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.185",
-  "summary": "- Made all **Settings** sections collapsible and collapsed by default for faster scanning. - Simplified the desktop clipboard hover preview to a single footer **Expand** (`Agrandir`) action and replaced dot-separated metadata in both hover and expanded clipboard previews with a type badge pill, right-aligned relative age, and subtle hairline dividers. - Balanced top and bottom white margins on the bottom **Agenda** board by overlaying its top-edge resize handle in the top padding strip. - Added the **AI Assistants (MCP)** User Guide page across all 7 languages.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.186",
+  "summary": "- Redesigned collapsible **Settings** sections as clean borderless disclosure rows with dedicated thin-stroke monochrome outline icons and trailing chevrons (eliminating stacked header boxes and double borders when expanded). - Added a clickable **Edit** (`\u00c9diter`) action button, thumbnail preview, and hover auto-dismiss pause to the bottom-right silent capture notification so screenshots and recordings can jump straight into the annotation/media editor. - Added dedicated content-type icons (`Image`, `Texte`, `Lien`, `Fichiers`) inside the clipboard hover and expanded preview header badges. - Enlarged the bottom **Agenda** board resize handle (`44\u00d74 dp` with vertical resize cursor), increased symmetric outer frame padding (`16 dp`) around the tinted columns, and fixed root-coordinate dragging so the chosen board height persists reliably across restarts.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.185-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.185/Noteelus-1.0.185-mac-apple-silicon.pkg",
-      "size": 131902227,
-      "sha256": "0e856861b6709e8b5894c5503585f50e506580f9b791075d08a4b5b1941f98e3"
+      "name": "Noteelus-1.0.186-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.186/Noteelus-1.0.186-mac-apple-silicon.pkg",
+      "size": 131934820,
+      "sha256": "6a95770ebeb8df1cc7ecb1b951fc231a64b479b3cba0d1da9555b910c6c0b45c"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.185-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.185/Noteelus-1.0.185-mac-intel.pkg",
-      "size": 143696211,
-      "sha256": "58a52b47da2ce8e285cbab78d6ed652cfa19165f42cee04976389a7ea9ea1625"
+      "name": "Noteelus-1.0.186-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.186/Noteelus-1.0.186-mac-intel.pkg",
+      "size": 143730488,
+      "sha256": "5b997f1c72fa5d44939d6c4a09144f4d07192b28994a27f999936bfc4097e5a8"
     },
     "windows": {
-      "name": "Noteelus-1.0.185-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.185/Noteelus-1.0.185-windows.exe",
-      "size": 99225579,
-      "sha256": "aa37c2c064241bbe08bea43c38e06a7314d5933fcbe0fa5a27daef04459bf5e5"
+      "name": "Noteelus-1.0.186-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.186/Noteelus-1.0.186-windows.exe",
+      "size": 99261836,
+      "sha256": "94a3ae9286c325c8425126c32231ffa59eedac7752c9c074881a51e4fd452ffa"
     },
     "android": {
-      "name": "Noteelus-1.0.185-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.185/Noteelus-1.0.185-android.apk",
+      "name": "Noteelus-1.0.186-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.186/Noteelus-1.0.186-android.apk",
       "size": 15997310,
-      "sha256": "a7516f59305b6edc680575e520184ed54214120313412f712342c3f4bf152148"
+      "sha256": "3e9cb986f69a89b499675daf7065fd145fb224c49a8b0f1de3a5c74c1f376756"
     }
   }
 }
