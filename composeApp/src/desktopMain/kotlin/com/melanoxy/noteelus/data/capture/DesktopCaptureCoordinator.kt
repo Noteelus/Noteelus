@@ -140,6 +140,8 @@ class DesktopCaptureCoordinator(
     private var notesObserverJob: Job? = null
     private var entriesObserverJob: Job? = null
     private var toastDismissJob: Job? = null
+    @Volatile
+    private var toastHovered: Boolean = false
 
     private val backgroundSession = BackgroundCaptureSessionController(platform)
 
@@ -490,15 +492,14 @@ class DesktopCaptureCoordinator(
                                 if (cap.isSuccess && tmp.isFile && tmp.length() > 0L) {
                                     val pngBytes = tmp.readBytes()
                                     val img = SkiaImage.makeFromEncoded(pngBytes)
-                                    copyArtifactToClipboard(
-                                        CapturedArtifact.Image(
-                                            pngBytes = pngBytes,
-                                            width = img.width,
-                                            height = img.height,
-                                            fileName = "webclip-${System.currentTimeMillis()}.png",
-                                        )
+                                    val easelArtifact = CapturedArtifact.Image(
+                                        pngBytes = pngBytes,
+                                        width = img.width,
+                                        height = img.height,
+                                        fileName = "webclip-${System.currentTimeMillis()}.png",
                                     )
-                                    showToast(-1L, "", "Copié dans le presse-papiers")
+                                    copyArtifactToClipboard(easelArtifact)
+                                    showToast(-1L, "", "Copié dans le presse-papiers", editableArtifact = easelArtifact)
                                 } else {
                                     noteeManager.triggerNoteeSnackBar(
                                         NativeText.StringText(cap.exceptionOrNull()?.message ?: "Capture webclip impossible")
@@ -527,13 +528,13 @@ class DesktopCaptureCoordinator(
         if (settings.defaultDestinationKind == CaptureDestinationKind.CLIPBOARD) {
             copyArtifactToClipboard(artifact)
             if (settings.directSilentSave) {
-                showToast(-1L, "Presse-papiers", "Copié dans le presse-papiers")
+                showToast(-1L, "Presse-papiers", "Copié dans le presse-papiers", editableArtifact = artifact)
                 return
             }
         } else if (settings.directSilentSave) {
             val res = saveCapturedArtifact(artifact, settings.defaultDestinationKind, "")
             if (res is CaptureWriteResult.Saved) {
-                showToast(res.noteId, res.noteTitle, "Enregistré dans ${res.noteTitle}")
+                showToast(res.noteId, res.noteTitle, "Enregistré dans ${res.noteTitle}", editableArtifact = artifact)
                 return
             }
         }
@@ -764,11 +765,21 @@ class DesktopCaptureCoordinator(
         }
     }
 
-    private fun showToast(noteId: Long, noteTitle: String, summary: String) {
+    private fun showToast(
+        noteId: Long,
+        noteTitle: String,
+        summary: String,
+        editableArtifact: CapturedArtifact? = null,
+    ) {
         toastDismissJob?.cancel()
-        _uiState.update { it.copy(silentToast = SilentCaptureToast(noteId, noteTitle, summary)) }
+        toastHovered = false
+        _uiState.update { it.copy(silentToast = SilentCaptureToast(noteId, noteTitle, summary, editableArtifact)) }
         toastDismissJob = scope.launch {
-            delay(4_000L)
+            delay(if (editableArtifact != null) 5_000L else 4_000L)
+            while (toastHovered) {
+                delay(200L)
+                if (!toastHovered) delay(1_000L)
+            }
             _uiState.update { it.copy(silentToast = null) }
         }
     }
@@ -1158,6 +1169,7 @@ class DesktopCaptureCoordinator(
                 }
                 _uiState.update { it.copy(editingArtifact = null, hudArtifact = updated) }
             },
+            onConfigureWindow = { title -> platform.configureOverlayWindow(title, isScreenOverlay = false) },
             onDismiss = {
                 _uiState.update { it.copy(editingArtifact = null) }
                 endBackgroundCaptureIfIdle()
@@ -1208,11 +1220,26 @@ class DesktopCaptureCoordinator(
             toast = state.silentToast,
             appearance = appearance,
             onOpenNote = { noteId ->
+                toastDismissJob?.cancel()
+                toastHovered = false
                 _uiState.update { it.copy(silentToast = null) }
                 openMainWindowCleanly()
                 scope.launch { noteRepository.openNoteAcrossSpaces(noteId) }
             },
-            onDismiss = { _uiState.update { it.copy(silentToast = null) } },
+            onEdit = { artifact ->
+                toastDismissJob?.cancel()
+                toastHovered = false
+                backgroundSession.onAuxiliaryOverlayOpening()
+                _uiState.update { it.copy(silentToast = null, editingArtifact = artifact) }
+            },
+            onHoverChanged = { hovered ->
+                toastHovered = hovered
+            },
+            onDismiss = {
+                toastDismissJob?.cancel()
+                toastHovered = false
+                _uiState.update { it.copy(silentToast = null) }
+            },
             onConfigureWindow = { platform.configureOverlayWindow("Noteelus Toast", isScreenOverlay = false) },
         )
     }

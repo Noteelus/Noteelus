@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -35,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -43,8 +45,10 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,7 +72,9 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.VideoFrame
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.skia.Image as SkiaImage
 import java.awt.GraphicsEnvironment
 import java.awt.Toolkit
@@ -99,6 +105,7 @@ data class SilentCaptureToast(
     val noteId: Long,
     val noteTitle: String,
     val summary: String,
+    val editableArtifact: CapturedArtifact? = null,
 )
 
 @Composable
@@ -591,19 +598,35 @@ internal fun DesktopSilentToastWindow(
     toast: SilentCaptureToast?,
     appearance: UserPreferencesEntity,
     onOpenNote: (Long) -> Unit,
+    onEdit: (CapturedArtifact) -> Unit = {},
+    onHoverChanged: (Boolean) -> Unit = {},
     onDismiss: () -> Unit,
     onConfigureWindow: () -> Unit = {},
 ) {
     if (toast == null) return
     val toastPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 20.dp)
-    val toastW = 364.dp
+    val toastW = when {
+        toast.editableArtifact != null && toast.noteId > 0L -> 436.dp
+        toast.editableArtifact != null -> 396.dp
+        else -> 364.dp
+    }
     val toastH = 88.dp
-    val pos = remember(toast) {
+    val pos = remember(toast, toastW) {
         val cfg = activeScreenConfiguration()
         val bounds = cfg?.bounds ?: java.awt.Rectangle(0, 0, 1440, 900)
         WindowPosition((bounds.x + bounds.width - toastW.value.toInt() - 4).dp, (bounds.y + bounds.height - toastH.value.toInt() - 12).dp)
     }
     val state = rememberWindowState(position = pos, size = DpSize(toastW, toastH))
+    LaunchedEffect(pos, toastW, toastH) {
+        state.size = DpSize(toastW, toastH)
+        state.position = pos
+    }
+    val thumbBitmap by produceState<ImageBitmap?>(null, toast.editableArtifact) {
+        val img = toast.editableArtifact as? CapturedArtifact.Image
+        value = if (img == null) null else withContext(Dispatchers.IO) {
+            runCatching { SkiaImage.makeFromEncoded(img.pngBytes).toComposeImageBitmap() }.getOrNull()
+        }
+    }
     Window(
         onCloseRequest = onDismiss,
         visible = true,
@@ -625,45 +648,120 @@ internal fun DesktopSilentToastWindow(
             darkBackground = appearance.darkBackground,
             accent = appearance.accentColor,
         ) {
-            val shape = RoundedCornerShape(12.dp)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .pointerInput(toast) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                when (event.type) {
+                                    PointerEventType.Enter, PointerEventType.Move -> onHoverChanged(true)
+                                    PointerEventType.Exit -> onHoverChanged(false)
+                                }
+                            }
+                        }
+                    }
                     .padding(toastPadding),
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .captureWindowShadow(
-                            cornerRadius = 12.dp,
-                            isDark = Notee.colors.isDark,
-                            ambientSigma = 7.dp,
-                            ambientOffsetY = 4.dp,
-                            contactSigma = 2.5.dp,
-                            contactOffsetY = 1.5.dp,
-                        )
-                        .clip(shape)
-                        .background(Notee.colors.menuBg)
-                        .border(0.5.dp, Notee.colors.menuBorder, shape)
-                        .padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = toast.summary,
-                        style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (toast.noteId > 0L) {
-                            HudTextActionButton("Ouvrir") { onOpenNote(toast.noteId) }
-                        }
-                        HudCloseButton(onClick = onDismiss)
-                    }
-                }
+                SilentCaptureToastCard(
+                    toast = toast,
+                    thumbnail = thumbBitmap,
+                    onOpenNote = onOpenNote,
+                    onEdit = onEdit,
+                    onDismiss = onDismiss,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
+    }
+}
+
+@Composable
+internal fun SilentCaptureToastCard(
+    toast: SilentCaptureToast,
+    thumbnail: ImageBitmap? = null,
+    onOpenNote: (Long) -> Unit = {},
+    onEdit: (CapturedArtifact) -> Unit = {},
+    onDismiss: () -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier = modifier
+            .captureWindowShadow(
+                cornerRadius = 12.dp,
+                isDark = Notee.colors.isDark,
+                ambientSigma = 7.dp,
+                ambientOffsetY = 4.dp,
+                contactSigma = 2.5.dp,
+                contactOffsetY = 1.5.dp,
+            )
+            .clip(shape)
+            .background(Notee.colors.menuBg)
+            .border(0.5.dp, Notee.colors.menuBorder, shape)
+            .padding(horizontal = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
+    ) {
+        if (thumbnail != null) {
+            Image(
+                bitmap = thumbnail,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .border(0.5.dp, Notee.colors.border, RoundedCornerShape(6.dp))
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .clickable {
+                        toast.editableArtifact?.let(onEdit)
+                    },
+            )
+        }
+        Text(
+            text = toast.summary,
+            style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            toast.editableArtifact?.let { artifact ->
+                ToastAccentActionButton("Éditer") { onEdit(artifact) }
+            }
+            if (toast.noteId > 0L) {
+                HudTextActionButton("Ouvrir") { onOpenNote(toast.noteId) }
+            }
+            HudCloseButton(onClick = onDismiss)
+        }
+    }
+}
+
+@Composable
+private fun ToastAccentActionButton(
+    label: String,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(Notee.colors.accent.copy(alpha = if (hovered) 0.20f else 0.12f))
+            .hoverable(interaction)
+            .clickable(onClick = onClick)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .padding(horizontal = 9.dp, vertical = 5.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = NoteeStyle().copy(
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = Notee.colors.accent,
+            ),
+        )
     }
 }
