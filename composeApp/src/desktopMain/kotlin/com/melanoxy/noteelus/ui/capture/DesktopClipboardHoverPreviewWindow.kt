@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -57,6 +58,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Window
@@ -447,7 +449,6 @@ internal fun DesktopClipboardHoverPreviewWindow(
             darkBackground = appearance.darkBackground,
             accent = appearance.accentColor,
         ) {
-            val shape = RoundedCornerShape(12.dp)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -464,418 +465,447 @@ internal fun DesktopClipboardHoverPreviewWindow(
                     }
                     .padding(HoverPreviewShadowPad),
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .captureWindowShadow(
-                            cornerRadius = 12.dp,
-                            isDark = Notee.colors.isDark,
-                            ambientSigma = 8.dp,
-                            ambientOffsetY = 5.dp,
-                            contactSigma = 2.5.dp,
-                            contactOffsetY = 1.5.dp,
-                        )
-                        .clip(shape)
-                        .background(Notee.colors.menuBg)
-                        .border(0.5.dp, Notee.colors.menuBorder, shape)
-                        .padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp),
-                ) {
-                    val kindLabel = when (active.kind) {
-                        ClipboardItemKind.TEXT -> "Texte"
-                        ClipboardItemKind.URL -> "Lien"
-                        ClipboardItemKind.IMAGE -> "Image"
-                        ClipboardItemKind.FILES -> "Fichiers (${active.filePaths.size})"
-                    }
-                    val metaText = listOfNotNull(
-                        kindLabel,
-                        active.sourceApp?.takeIf { it.isNotBlank() },
-                        formatRelativeAge(active.createdAtMs),
-                    ).joinToString(" · ")
-                    val offerExpand = shouldOfferExpandInHover(active, scrollState.maxValue > 0)
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = metaText,
-                            style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            if (active.isPinned) {
-                                Icon(
-                                    imageVector = ActionbarIconPack.PinFilled,
-                                    contentDescription = null,
-                                    tint = Notee.colors.accent,
-                                    modifier = Modifier.size(11.dp),
-                                )
-                            }
-                            if (active.kind == ClipboardItemKind.URL) {
-                                val normalized = normalizePreviewUrl(active.text.orEmpty())
-                                if (normalized != null) {
-                                    PreviewHeaderIconButton(
-                                        icon = ActionbarIconPack.ExternalLink,
-                                        onClick = { onOpenUrl(normalized) },
-                                    )
-                                }
-                            }
-                            if (offerExpand) {
-                                PreviewHeaderIconButton(
-                                    icon = ActionbarIconPack.ArrowsDiagonal,
-                                    onClick = { onExpandEntry(active) },
-                                )
-                            }
-                        }
-                    }
-
-                    HorizontalDivider(thickness = 0.5.dp, color = Notee.colors.border)
-
-                    when (active.kind) {
-                        ClipboardItemKind.IMAGE -> {
-                            val imgHoverSource = remember { MutableInteractionSource() }
-                            val isImgHovered by imgHoverSource.collectIsHoveredAsState()
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(7.dp))
-                                    .background(Notee.colors.insetBg)
-                                    .border(0.5.dp, Notee.colors.border, RoundedCornerShape(7.dp))
-                                    .hoverable(imgHoverSource)
-                                    .pointerHoverIcon(PointerIcon.Hand)
-                                    .clickable(enabled = previewBitmap != null) { onExpandEntry(active) },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                if (previewBitmap != null) {
-                                    Image(
-                                        bitmap = previewBitmap!!,
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Fit,
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
-                                    if (isImgHovered) {
-                                        Row(
-                                            modifier = Modifier
-                                                .align(Alignment.BottomEnd)
-                                                .padding(6.dp)
-                                                .clip(RoundedCornerShape(6.dp))
-                                                .background(Notee.colors.cardBg.copy(alpha = 0.92f))
-                                                .border(0.5.dp, Notee.colors.menuBorder, RoundedCornerShape(6.dp))
-                                                .padding(horizontal = 7.dp, vertical = 4.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Icon(
-                                                imageVector = ActionbarIconPack.ArrowsDiagonal,
-                                                contentDescription = null,
-                                                tint = Notee.colors.text,
-                                                modifier = Modifier.size(11.dp),
-                                            )
-                                            Text(
-                                                text = "Agrandir",
-                                                style = NoteeStyle().copy(
-                                                    fontSize = 10.5.sp,
-                                                    fontWeight = FontWeight.Medium,
-                                                    color = Notee.colors.text,
-                                                ),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            val sizeLabel = formatBytesCompact(imageSizeBytes)
-                            val dimText = listOfNotNull(
-                                if (active.imageWidth > 0 && active.imageHeight > 0) "${active.imageWidth} × ${active.imageHeight} px" else null,
-                                sizeLabel,
-                            ).joinToString(" · ")
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = dimText,
-                                    style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textHint),
-                                    maxLines = 1,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                PreviewFooterActionLink(
-                                    label = "Agrandir",
-                                    icon = ActionbarIconPack.ArrowsDiagonal,
-                                    onClick = { onExpandEntry(active) },
-                                )
-                            }
-                        }
-
-                        ClipboardItemKind.URL -> {
-                            val rawUrl = active.text.orEmpty().trim()
-                            val normalizedUrl = normalizePreviewUrl(rawUrl)
-                            val urlHoverSource = remember { MutableInteractionSource() }
-                            val isUrlHovered by urlHoverSource.collectIsHoveredAsState()
-                            Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .verticalScroll(scrollState)
-                                        .padding(end = if (scrollState.maxValue > 0) 8.dp else 0.dp),
-                                ) {
-                                    Text(
-                                        text = rawUrl,
-                                        style = NoteeStyle().copy(
-                                            fontSize = 12.sp,
-                                            lineHeight = 17.sp,
-                                            color = Notee.colors.link,
-                                            textDecoration = if (isUrlHovered) TextDecoration.Underline else TextDecoration.None,
-                                        ),
-                                        modifier = if (normalizedUrl != null) {
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .hoverable(urlHoverSource)
-                                                .pointerHoverIcon(PointerIcon.Hand)
-                                                .clickable { onOpenUrl(normalizedUrl) }
-                                        } else Modifier.fillMaxWidth(),
-                                    )
-                                }
-                                if (scrollState.maxValue > 0) {
-                                    VerticalScrollbar(
-                                        adapter = rememberScrollbarAdapter(scrollState),
-                                        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
-                                    )
-                                }
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                val urlMeta = listOfNotNull(
-                                    extractUrlHost(rawUrl),
-                                    "${rawUrl.length} car.",
-                                ).joinToString(" · ")
-                                Text(
-                                    text = urlMeta,
-                                    style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textHint),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    if (offerExpand) {
-                                        PreviewFooterActionLink(
-                                            label = "Agrandir",
-                                            icon = ActionbarIconPack.ArrowsDiagonal,
-                                            onClick = { onExpandEntry(active) },
-                                        )
-                                    }
-                                    if (normalizedUrl != null) {
-                                        PreviewFooterActionLink(
-                                            label = "Ouvrir",
-                                            icon = ActionbarIconPack.ExternalLink,
-                                            tint = Notee.colors.link,
-                                            onClick = { onOpenUrl(normalizedUrl) },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        ClipboardItemKind.TEXT -> {
-                            val fullText = active.text.orEmpty()
-                            val isTruncated = fullText.length > PREVIEW_MAX_CHARS
-                            val shownText = if (isTruncated) fullText.substring(0, PREVIEW_MAX_CHARS) else fullText
-                            val linkColor = Notee.colors.link
-                            val linkedText = remember(shownText, linkColor) {
-                                buildLinkifiedPreviewText(
-                                    text = shownText,
-                                    linkColor = linkColor,
-                                    onOpenUrl = onOpenUrl,
-                                )
-                            }
-                            Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .verticalScroll(scrollState)
-                                        .padding(end = if (scrollState.maxValue > 0) 8.dp else 0.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    Text(
-                                        text = linkedText,
-                                        style = NoteeStyle().copy(
-                                            fontSize = 12.sp,
-                                            lineHeight = 17.sp,
-                                            color = Notee.colors.text,
-                                        ),
-                                    )
-                                    if (isTruncated) {
-                                        Text(
-                                            text = "Aperçu limité aux $PREVIEW_MAX_CHARS premiers caractères…",
-                                            style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
-                                        )
-                                    }
-                                }
-                                if (scrollState.maxValue > 0) {
-                                    VerticalScrollbar(
-                                        adapter = rememberScrollbarAdapter(scrollState),
-                                        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
-                                    )
-                                }
-                            }
-                            val lines = fullText.count { it == '\n' } + 1
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = "${fullText.length} car. · $lines ligne${if (lines > 1) "s" else ""}",
-                                    style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textHint),
-                                )
-                                if (offerExpand) {
-                                    PreviewFooterActionLink(
-                                        label = "Agrandir",
-                                        icon = ActionbarIconPack.ArrowsDiagonal,
-                                        onClick = { onExpandEntry(active) },
-                                    )
-                                } else if (scrollState.maxValue > 0) {
-                                    Text(
-                                        text = "Défiler ↕",
-                                        style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textHint),
-                                    )
-                                }
-                            }
-                        }
-
-                        ClipboardItemKind.FILES -> {
-                            Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .verticalScroll(scrollState)
-                                        .padding(end = if (scrollState.maxValue > 0) 8.dp else 0.dp),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                                ) {
-                                    active.filePaths.take(100).forEach { path ->
-                                        val f = File(path)
-                                        val canReveal = remember(path) { f.exists() || f.parentFile?.isDirectory == true }
-                                        val rowHover = remember { MutableInteractionSource() }
-                                        val isRowHovered by rowHover.collectIsHoveredAsState()
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(5.dp))
-                                                .then(
-                                                    if (isRowHovered && canReveal) Modifier.background(Notee.colors.menuLit) else Modifier
-                                                )
-                                                .then(
-                                                    if (canReveal) {
-                                                        Modifier
-                                                            .hoverable(rowHover)
-                                                            .pointerHoverIcon(PointerIcon.Hand)
-                                                            .clickable { onRevealFile(path) }
-                                                    } else Modifier
-                                                )
-                                                .padding(horizontal = 4.dp, vertical = 3.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        ) {
-                                            Icon(
-                                                imageVector = ActionbarIconPack.Files,
-                                                contentDescription = null,
-                                                tint = if (isRowHovered && canReveal) Notee.colors.accent else Notee.colors.textMuted,
-                                                modifier = Modifier.size(12.dp),
-                                            )
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = f.name.ifBlank { path },
-                                                    style = NoteeStyle().copy(
-                                                        fontSize = 12.sp,
-                                                        fontWeight = FontWeight.Medium,
-                                                        color = Notee.colors.text,
-                                                    ),
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                                f.parent?.let { parent ->
-                                                    Text(
-                                                        text = parent,
-                                                        style = NoteeStyle().copy(fontSize = 10.sp, color = Notee.colors.textHint),
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                    if (active.filePaths.size > 100) {
-                                        Spacer(Modifier.height(2.dp))
-                                        Text(
-                                            text = "+${active.filePaths.size - 100} autres fichiers",
-                                            style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
-                                        )
-                                    }
-                                }
-                                if (scrollState.maxValue > 0) {
-                                    VerticalScrollbar(
-                                        adapter = rememberScrollbarAdapter(scrollState),
-                                        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
-                                    )
-                                }
-                            }
-                            if (offerExpand) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.End,
-                                ) {
-                                    PreviewFooterActionLink(
-                                        label = "Agrandir",
-                                        icon = ActionbarIconPack.ArrowsDiagonal,
-                                        onClick = { onExpandEntry(active) },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+                ClipboardHoverPreviewCard(
+                    entry = active,
+                    previewBitmap = previewBitmap,
+                    imageSizeBytes = imageSizeBytes,
+                    scrollState = scrollState,
+                    onOpenUrl = onOpenUrl,
+                    onExpandEntry = onExpandEntry,
+                    onRevealFile = onRevealFile,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
     }
 }
 
+internal fun clipboardKindLabel(entry: ClipboardEntry): String = when (entry.kind) {
+    ClipboardItemKind.TEXT -> "Texte"
+    ClipboardItemKind.URL -> "Lien"
+    ClipboardItemKind.IMAGE -> "Image"
+    ClipboardItemKind.FILES -> "Fichiers (${entry.filePaths.size})"
+}
+
 @Composable
-private fun PreviewHeaderIconButton(
-    icon: ImageVector,
-    onClick: () -> Unit,
+internal fun ClipboardKindBadge(
+    label: String,
+    fontSize: TextUnit = 10.5.sp,
 ) {
-    val hoverSource = remember { MutableInteractionSource() }
-    val hovered by hoverSource.collectIsHoveredAsState()
     Box(
         modifier = Modifier
-            .size(22.dp)
             .clip(RoundedCornerShape(5.dp))
-            .background(if (hovered) Notee.colors.menuLit else Color.Transparent)
-            .hoverable(hoverSource)
-            .pointerHoverIcon(PointerIcon.Hand)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
+            .background(Notee.colors.menuLit)
+            .padding(horizontal = 6.dp, vertical = 2.dp),
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (hovered) Notee.colors.text else Notee.colors.textMuted,
-            modifier = Modifier.size(13.dp),
+        Text(
+            text = label,
+            style = NoteeStyle().copy(
+                fontSize = fontSize,
+                fontWeight = FontWeight.Medium,
+                color = Notee.colors.text,
+            ),
+            maxLines = 1,
         )
+    }
+}
+
+@Composable
+internal fun PreviewMetaInlineRow(
+    items: List<String>,
+    color: Color,
+    fontSize: TextUnit,
+    modifier: Modifier = Modifier,
+    flexIndex: Int = items.lastIndex,
+) {
+    if (items.isEmpty()) return
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        items.forEachIndexed { index, item ->
+            if (index > 0) {
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .height(9.dp)
+                        .background(Notee.colors.border),
+                )
+            }
+            Text(
+                text = item,
+                style = NoteeStyle().copy(fontSize = fontSize, color = color),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = if (index == flexIndex) Modifier.weight(1f, fill = false) else Modifier,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun ClipboardHoverPreviewCard(
+    entry: ClipboardEntry,
+    previewBitmap: ImageBitmap?,
+    imageSizeBytes: Long,
+    scrollState: androidx.compose.foundation.ScrollState = rememberScrollState(),
+    onOpenUrl: (String) -> Unit = {},
+    onExpandEntry: (ClipboardEntry) -> Unit = {},
+    onRevealFile: (String) -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    val active = entry
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        modifier = modifier
+            .captureWindowShadow(
+                cornerRadius = 12.dp,
+                isDark = Notee.colors.isDark,
+                ambientSigma = 8.dp,
+                ambientOffsetY = 5.dp,
+                contactSigma = 2.5.dp,
+                contactOffsetY = 1.5.dp,
+            )
+            .clip(shape)
+            .background(Notee.colors.menuBg)
+            .border(0.5.dp, Notee.colors.menuBorder, shape)
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        val offerExpand = shouldOfferExpandInHover(active, scrollState.maxValue > 0)
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ClipboardKindBadge(label = clipboardKindLabel(active))
+                active.sourceApp?.takeIf { it.isNotBlank() }?.let { app ->
+                    Text(
+                        text = app,
+                        style = NoteeStyle().copy(
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Notee.colors.textMuted,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (active.isPinned) {
+                    Icon(
+                        imageVector = ActionbarIconPack.PinFilled,
+                        contentDescription = null,
+                        tint = Notee.colors.accent,
+                        modifier = Modifier.size(11.dp),
+                    )
+                }
+                Text(
+                    text = formatRelativeAge(active.createdAtMs),
+                    style = NoteeStyle().copy(
+                        fontSize = 10.5.sp,
+                        color = Notee.colors.textMuted.copy(alpha = 0.85f),
+                    ),
+                    maxLines = 1,
+                )
+            }
+        }
+
+        HorizontalDivider(thickness = 0.5.dp, color = Notee.colors.border)
+
+        when (active.kind) {
+            ClipboardItemKind.IMAGE -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(Notee.colors.insetBg)
+                        .border(0.5.dp, Notee.colors.border, RoundedCornerShape(7.dp))
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .clickable(enabled = previewBitmap != null) { onExpandEntry(active) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (previewBitmap != null) {
+                        Image(
+                            bitmap = previewBitmap,
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+                val dimItems = listOfNotNull(
+                    if (active.imageWidth > 0 && active.imageHeight > 0) "${active.imageWidth} × ${active.imageHeight} px" else null,
+                    formatBytesCompact(imageSizeBytes),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PreviewMetaInlineRow(
+                        items = dimItems,
+                        color = Notee.colors.textHint,
+                        fontSize = 11.sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    PreviewFooterActionLink(
+                        label = "Agrandir",
+                        icon = ActionbarIconPack.ArrowsDiagonal,
+                        onClick = { onExpandEntry(active) },
+                    )
+                }
+            }
+
+            ClipboardItemKind.URL -> {
+                val rawUrl = active.text.orEmpty().trim()
+                val normalizedUrl = normalizePreviewUrl(rawUrl)
+                val urlHoverSource = remember { MutableInteractionSource() }
+                val isUrlHovered by urlHoverSource.collectIsHoveredAsState()
+                Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(scrollState)
+                            .padding(end = if (scrollState.maxValue > 0) 8.dp else 0.dp),
+                    ) {
+                        Text(
+                            text = rawUrl,
+                            style = NoteeStyle().copy(
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                                color = Notee.colors.link,
+                                textDecoration = if (isUrlHovered) TextDecoration.Underline else TextDecoration.None,
+                            ),
+                            modifier = if (normalizedUrl != null) {
+                                Modifier
+                                    .fillMaxWidth()
+                                    .hoverable(urlHoverSource)
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .clickable { onOpenUrl(normalizedUrl) }
+                            } else Modifier.fillMaxWidth(),
+                        )
+                    }
+                    if (scrollState.maxValue > 0) {
+                        VerticalScrollbar(
+                            adapter = rememberScrollbarAdapter(scrollState),
+                            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val urlMetaItems = listOfNotNull(
+                        extractUrlHost(rawUrl),
+                        "${rawUrl.length} car.",
+                    )
+                    PreviewMetaInlineRow(
+                        items = urlMetaItems,
+                        color = Notee.colors.textHint,
+                        fontSize = 10.5.sp,
+                        flexIndex = 0,
+                        modifier = Modifier.weight(1f).padding(end = 6.dp),
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (offerExpand) {
+                            PreviewFooterActionLink(
+                                label = "Agrandir",
+                                icon = ActionbarIconPack.ArrowsDiagonal,
+                                onClick = { onExpandEntry(active) },
+                            )
+                        }
+                        if (normalizedUrl != null) {
+                            PreviewFooterActionLink(
+                                label = "Ouvrir",
+                                icon = ActionbarIconPack.ExternalLink,
+                                tint = Notee.colors.link,
+                                onClick = { onOpenUrl(normalizedUrl) },
+                            )
+                        }
+                    }
+                }
+            }
+
+            ClipboardItemKind.TEXT -> {
+                val fullText = active.text.orEmpty()
+                val isTruncated = fullText.length > PREVIEW_MAX_CHARS
+                val shownText = if (isTruncated) fullText.substring(0, PREVIEW_MAX_CHARS) else fullText
+                val linkColor = Notee.colors.link
+                val linkedText = remember(shownText, linkColor) {
+                    buildLinkifiedPreviewText(
+                        text = shownText,
+                        linkColor = linkColor,
+                        onOpenUrl = onOpenUrl,
+                    )
+                }
+                Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(scrollState)
+                            .padding(end = if (scrollState.maxValue > 0) 8.dp else 0.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = linkedText,
+                            style = NoteeStyle().copy(
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                                color = Notee.colors.text,
+                            ),
+                        )
+                        if (isTruncated) {
+                            Text(
+                                text = "Aperçu limité aux $PREVIEW_MAX_CHARS premiers caractères…",
+                                style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
+                            )
+                        }
+                    }
+                    if (scrollState.maxValue > 0) {
+                        VerticalScrollbar(
+                            adapter = rememberScrollbarAdapter(scrollState),
+                            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+                        )
+                    }
+                }
+                val lines = fullText.count { it == '\n' } + 1
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PreviewMetaInlineRow(
+                        items = listOf(
+                            "${fullText.length} car.",
+                            "$lines ligne${if (lines > 1) "s" else ""}",
+                        ),
+                        color = Notee.colors.textHint,
+                        fontSize = 10.5.sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (offerExpand) {
+                        PreviewFooterActionLink(
+                            label = "Agrandir",
+                            icon = ActionbarIconPack.ArrowsDiagonal,
+                            onClick = { onExpandEntry(active) },
+                        )
+                    } else if (scrollState.maxValue > 0) {
+                        Text(
+                            text = "Défiler ↕",
+                            style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textHint),
+                        )
+                    }
+                }
+            }
+
+            ClipboardItemKind.FILES -> {
+                Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(scrollState)
+                            .padding(end = if (scrollState.maxValue > 0) 8.dp else 0.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        active.filePaths.take(100).forEach { path ->
+                            val f = File(path)
+                            val canReveal = remember(path) { f.exists() || f.parentFile?.isDirectory == true }
+                            val rowHover = remember { MutableInteractionSource() }
+                            val isRowHovered by rowHover.collectIsHoveredAsState()
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(5.dp))
+                                    .then(
+                                        if (isRowHovered && canReveal) Modifier.background(Notee.colors.menuLit) else Modifier
+                                    )
+                                    .then(
+                                        if (canReveal) {
+                                            Modifier
+                                                .hoverable(rowHover)
+                                                .pointerHoverIcon(PointerIcon.Hand)
+                                                .clickable { onRevealFile(path) }
+                                        } else Modifier
+                                    )
+                                    .padding(horizontal = 4.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(
+                                    imageVector = ActionbarIconPack.Files,
+                                    contentDescription = null,
+                                    tint = if (isRowHovered && canReveal) Notee.colors.accent else Notee.colors.textMuted,
+                                    modifier = Modifier.size(12.dp),
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = f.name.ifBlank { path },
+                                        style = NoteeStyle().copy(
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = Notee.colors.text,
+                                        ),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    f.parent?.let { parent ->
+                                        Text(
+                                            text = parent,
+                                            style = NoteeStyle().copy(fontSize = 10.sp, color = Notee.colors.textHint),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        if (active.filePaths.size > 100) {
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = "+${active.filePaths.size - 100} autres fichiers",
+                                style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
+                            )
+                        }
+                    }
+                    if (scrollState.maxValue > 0) {
+                        VerticalScrollbar(
+                            adapter = rememberScrollbarAdapter(scrollState),
+                            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+                        )
+                    }
+                }
+                if (offerExpand) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        PreviewFooterActionLink(
+                            label = "Agrandir",
+                            icon = ActionbarIconPack.ArrowsDiagonal,
+                            onClick = { onExpandEntry(active) },
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

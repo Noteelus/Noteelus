@@ -1,14 +1,36 @@
 package com.melanoxy.noteelus.capture
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardEntry
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardItemKind
+import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
+import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.ui.capture.ClipboardHoverPreviewCard
 import com.melanoxy.noteelus.ui.capture.computeExpandedPreviewSizeDp
 import com.melanoxy.noteelus.ui.capture.countSearchMatches
 import com.melanoxy.noteelus.ui.capture.extractUrlHost
 import com.melanoxy.noteelus.ui.capture.extractUrlSpans
 import com.melanoxy.noteelus.ui.capture.normalizePreviewUrl
 import com.melanoxy.noteelus.ui.capture.shouldOfferExpandInHover
+import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import org.jetbrains.skia.Paint
+import org.jetbrains.skia.Rect
+import org.jetbrains.skia.Surface
 import java.awt.Rectangle
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -123,5 +145,93 @@ class DesktopClipboardPreviewUtilsTest {
 
         assertEquals(2, countSearchMatches("Alpha beta ALPHA", "alpha"))
         assertEquals(0, countSearchMatches("Alpha beta", " "))
+    }
+
+    @Test
+    fun renderHoverPreviewCardLightAndDark() {
+        val now = System.currentTimeMillis()
+        val sampleBitmap = Surface.makeRasterN32Premul(614, 340).use { surf ->
+            val canvas = surf.canvas
+            canvas.clear(0xFFF3F4F6.toInt())
+            val cardPaint = Paint().apply { color = 0xFFFFFFFF.toInt() }
+            canvas.drawRect(Rect.makeXYWH(28f, 24f, 558f, 292f), cardPaint)
+            val barPaint = Paint().apply { color = 0xFFE5E7EB.toInt() }
+            canvas.drawRect(Rect.makeXYWH(56f, 58f, 360f, 28f), barPaint)
+            canvas.drawRect(Rect.makeXYWH(56f, 108f, 440f, 28f), barPaint)
+            canvas.drawRect(Rect.makeXYWH(56f, 158f, 310f, 28f), barPaint)
+            val accentPaint = Paint().apply { color = 0xFFFF876F.toInt() }
+            canvas.drawRect(Rect.makeXYWH(56f, 224f, 120f, 32f), accentPaint)
+            surf.makeImageSnapshot().toComposeImageBitmap()
+        }
+        val imageEntry = ClipboardEntry(
+            id = "img-sample",
+            kind = ClipboardItemKind.IMAGE,
+            imageFileName = "sample.png",
+            imageWidth = 614,
+            imageHeight = 340,
+            sourceApp = "Noteelus",
+            createdAtMs = now - 14 * 60_000L,
+            contentHash = "h-img",
+        )
+        val textEntry = ClipboardEntry(
+            id = "txt-sample",
+            kind = ClipboardItemKind.TEXT,
+            text = "Résumé de la réunion produit :\n- Valider le mode sombre\n- Simplifier l'aperçu du presse-papiers\n- Préparer la mise à jour desktop\n- Vérifier la synchro Google Drive\n- Publier les notes de version sur https://noteelus.github.io/guide/",
+            sourceApp = "Safari",
+            isPinned = true,
+            createdAtMs = now - 60 * 60_000L,
+            contentHash = "h-txt",
+        )
+        val urlEntry = ClipboardEntry(
+            id = "url-sample",
+            kind = ClipboardItemKind.URL,
+            text = "https://noteelus.github.io/guide/fr/quick-capture-and-clipboard/?utm_source=desktop&ref=clipboard-preview-long-link-demo",
+            sourceApp = "Antigravity",
+            createdAtMs = now - 2 * 60 * 60_000L,
+            contentHash = "h-url",
+        )
+
+        val outPath = System.getenv("NOTEELUS_CAPTURE_CLIPBOARD_PREVIEW")
+        TestScene(width = 1520, height = 1360, density = 2f) {
+            Row(modifier = Modifier.fillMaxSize()) {
+                listOf(ThemeMode.Light, ThemeMode.Dark).forEach { mode ->
+                    NoteeTheme(themeMode = mode, darkBackground = DarkBackground.Graphite, accent = AccentColor.Coral) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxSize()
+                                .background(Notee.colors.windowBg)
+                                .padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            ClipboardHoverPreviewCard(
+                                entry = imageEntry,
+                                previewBitmap = sampleBitmap,
+                                imageSizeBytes = 33_792L,
+                                modifier = Modifier.width(340.dp).height(260.dp),
+                            )
+                            ClipboardHoverPreviewCard(
+                                entry = textEntry,
+                                previewBitmap = null,
+                                imageSizeBytes = 0L,
+                                modifier = Modifier.width(340.dp).height(195.dp),
+                            )
+                            ClipboardHoverPreviewCard(
+                                entry = urlEntry,
+                                previewBitmap = null,
+                                imageSizeBytes = 0L,
+                                modifier = Modifier.width(340.dp).height(145.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }.use { scene ->
+            val bytes = scene.png()
+            assertTrue(bytes.isNotEmpty())
+            if (!outPath.isNullOrBlank()) {
+                File(outPath).apply { parentFile?.mkdirs() }.writeBytes(bytes)
+            }
+        }
     }
 }
