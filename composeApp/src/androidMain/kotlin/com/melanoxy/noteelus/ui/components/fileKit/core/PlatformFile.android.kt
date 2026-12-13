@@ -60,6 +60,29 @@ actual data class PlatformFile(
 
     actual fun supportsStreams(): Boolean = true
 
+    actual fun canWriteBack(): Boolean = when (uri.scheme) {
+        ContentResolver.SCHEME_FILE -> uri.path?.let { File(it).canWrite() } == true
+        ContentResolver.SCHEME_CONTENT -> true
+        else -> false
+    }
+
+    actual suspend fun writeText(text: String): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            val bytes = text.encodeToByteArray()
+            if (uri.scheme == ContentResolver.SCHEME_FILE) {
+                val target = uri.path?.let(::File) ?: return@runCatching false
+                target.writeBytes(bytes)
+            } else {
+                val out = context.contentResolver.openOutputStream(uri, "wt")
+                    ?: context.contentResolver.openOutputStream(uri, "w")
+                    ?: return@runCatching false
+                out.use { it.write(bytes) }
+            }
+            if (preloadedBytes != null) preloadedBytes = bytes
+            true
+        }.getOrDefault(false)
+    }
+
     private fun Context.getFileName(uri: Uri): String? = when (uri.scheme) {
         ContentResolver.SCHEME_CONTENT -> getContentFileName(uri)
         else -> uri.path?.let(::File)?.name

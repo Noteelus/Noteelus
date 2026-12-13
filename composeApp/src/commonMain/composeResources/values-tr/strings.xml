@@ -2138,4 +2138,37 @@
     <string name="mcp_settings_activity_read_badge">OKUMA</string>
     <string name="mcp_settings_activity_write_badge">YAZMA</string>
     <string name="mcp_settings_activity_error_badge">HATA</string>
+
+    <!-- Tiny Noteelus (ephemeral external file viewer) -->
+    <string name="tiny_window_title">Tiny Noteelus</string>
+    <string name="tiny_mode_rendered">Önizleme</string>
+    <string name="tiny_mode_split">Bölünmüş</string>
+    <string name="tiny_mode_source">Kaynak</string>
+    <string name="tiny_action_save">Kaydet</string>
+    <string name="tiny_action_integrate">Noteelus’a ekle</string>
+    <string name="tiny_action_integrate_all">Tümünü ekle (%1$s)</string>
+    <string name="tiny_action_open_noteelus">Noteelus’u aç</string>
+    <string name="tiny_action_open_file">Dosya aç</string>
+    <string name="tiny_action_close_tab">Sekmeyi kapat</string>
+    <string name="tiny_action_close">Kapat</string>
+    <string name="tiny_badge_converted">Dönüştürülmüş önizleme</string>
+    <string name="tiny_badge_read_only">Salt okunur</string>
+    <string name="tiny_external_saved">Diske kaydedildi</string>
+    <string name="tiny_external_save_failed">Dosya kaydedilemedi</string>
+    <string name="tiny_loading">Dosya açılıyor…</string>
+    <string name="tiny_empty_hint">Boş dosya</string>
+    <string name="tiny_drop_hint">Yeni sekmelerde açmak için dosyaları bırakın</string>
+    <string name="tiny_integrate_title_single">Noteelus’a ekle</string>
+    <string name="tiny_integrate_title_multiple">%1$s dosyayı Noteelus’a ekle</string>
+    <string name="tiny_integrate_open_after">Ekledikten sonra Noteelus’u aç</string>
+    <string name="tiny_unlock_title">Noteelus kilidini aç</string>
+    <string name="tiny_unlock_subtitle">Klasör seçip bu dosyayı eklemek için kitaplığınızın kilidini açın.</string>
+    <string name="tiny_unlock_password_hint">Parola</string>
+    <string name="tiny_unlock_button">Kilidi aç</string>
+    <string name="tiny_unlock_system_button">Sistemle kilidi aç</string>
+    <string name="tiny_unlock_wrong_password">Yanlış parola</string>
+    <string name="tiny_unsaved_title">Kaydedilmemiş değişiklikler</string>
+    <string name="tiny_unsaved_message">Açık dosyalarda diske kaydedilmemiş düzenlemeler var. Kapatmadan önce kaydedilsin mi?</string>
+    <string name="tiny_unsaved_save">Kaydet ve kapat</string>
+    <string name="tiny_unsaved_discard">Vazgeç</string>
 </resources>

@@ -9,14 +9,19 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-/** Queues files opened from the OS so Noteelus imports them once unlocked and ready. */
+/** Queues files opened from the OS so Tiny Noteelus opens them in ephemeral tabs. */
 class ExternalFileOpenQueue {
 
     private val pendingFilesMutable = MutableStateFlow<List<PlatformFile>>(emptyList())
     val pendingFiles: StateFlow<List<PlatformFile>> = pendingFilesMutable.asStateFlow()
 
+    // Fired whenever external files arrive (focuses the Tiny Noteelus window on desktop)
     private val focusRequestsMutable = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
     val focusRequests: SharedFlow<Unit> = focusRequestsMutable.asSharedFlow()
+
+    // Fired when the user launches Noteelus with no files or explicitly asks to open the main window
+    private val mainWindowFocusRequestsMutable = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
+    val mainWindowFocusRequests: SharedFlow<Unit> = mainWindowFocusRequestsMutable.asSharedFlow()
 
     fun enqueue(files: List<PlatformFile>) {
         if (files.isEmpty()) return
@@ -43,5 +48,9 @@ class ExternalFileOpenQueue {
 
     fun requestFocus() {
         focusRequestsMutable.tryEmit(Unit)
+    }
+
+    fun requestMainWindowFocus() {
+        mainWindowFocusRequestsMutable.tryEmit(Unit)
     }
 }

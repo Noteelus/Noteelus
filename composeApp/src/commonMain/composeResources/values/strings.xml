@@ -2138,4 +2138,37 @@
     <string name="mcp_settings_activity_read_badge">READ</string>
     <string name="mcp_settings_activity_write_badge">WRITE</string>
     <string name="mcp_settings_activity_error_badge">ERR</string>
+
+    <!-- Tiny Noteelus (ephemeral external file viewer) -->
+    <string name="tiny_window_title">Tiny Noteelus</string>
+    <string name="tiny_mode_rendered">Preview</string>
+    <string name="tiny_mode_split">Split</string>
+    <string name="tiny_mode_source">Source</string>
+    <string name="tiny_action_save">Save</string>
+    <string name="tiny_action_integrate">Add to Noteelus</string>
+    <string name="tiny_action_integrate_all">Add all (%1$s)</string>
+    <string name="tiny_action_open_noteelus">Open Noteelus</string>
+    <string name="tiny_action_open_file">Open file</string>
+    <string name="tiny_action_close_tab">Close tab</string>
+    <string name="tiny_action_close">Close</string>
+    <string name="tiny_badge_converted">Converted preview</string>
+    <string name="tiny_badge_read_only">Read-only</string>
+    <string name="tiny_external_saved">Saved to file</string>
+    <string name="tiny_external_save_failed">Could not save file</string>
+    <string name="tiny_loading">Opening file…</string>
+    <string name="tiny_empty_hint">Empty file</string>
+    <string name="tiny_drop_hint">Drop files to open in new tabs</string>
+    <string name="tiny_integrate_title_single">Add to Noteelus</string>
+    <string name="tiny_integrate_title_multiple">Add %1$s files to Noteelus</string>
+    <string name="tiny_integrate_open_after">Open Noteelus after integrating</string>
+    <string name="tiny_unlock_title">Unlock Noteelus</string>
+    <string name="tiny_unlock_subtitle">Unlock your library to choose a folder and integrate this file.</string>
+    <string name="tiny_unlock_password_hint">Password</string>
+    <string name="tiny_unlock_button">Unlock</string>
+    <string name="tiny_unlock_system_button">Unlock with system</string>
+    <string name="tiny_unlock_wrong_password">Incorrect password</string>
+    <string name="tiny_unsaved_title">Unsaved changes</string>
+    <string name="tiny_unsaved_message">Some opened files have unsaved edits on disk. Save them before closing?</string>
+    <string name="tiny_unsaved_save">Save &amp; close</string>
+    <string name="tiny_unsaved_discard">Discard</string>
 </resources>

@@ -2138,4 +2138,37 @@
     <string name="mcp_settings_activity_read_badge">LECTURA</string>
     <string name="mcp_settings_activity_write_badge">ESCRITURA</string>
     <string name="mcp_settings_activity_error_badge">ERR</string>
+
+    <!-- Tiny Noteelus (ephemeral external file viewer) -->
+    <string name="tiny_window_title">Tiny Noteelus</string>
+    <string name="tiny_mode_rendered">Vista previa</string>
+    <string name="tiny_mode_split">Dividido</string>
+    <string name="tiny_mode_source">Fuente</string>
+    <string name="tiny_action_save">Guardar</string>
+    <string name="tiny_action_integrate">Integrar</string>
+    <string name="tiny_action_integrate_all">Integrar todo (%1$s)</string>
+    <string name="tiny_action_open_noteelus">Abrir Noteelus</string>
+    <string name="tiny_action_open_file">Abrir archivo</string>
+    <string name="tiny_action_close_tab">Cerrar pestaña</string>
+    <string name="tiny_action_close">Cerrar</string>
+    <string name="tiny_badge_converted">Vista convertida</string>
+    <string name="tiny_badge_read_only">Solo lectura</string>
+    <string name="tiny_external_saved">Guardado en disco</string>
+    <string name="tiny_external_save_failed">No se pudo guardar el archivo</string>
+    <string name="tiny_loading">Abriendo archivo…</string>
+    <string name="tiny_empty_hint">Archivo vacío</string>
+    <string name="tiny_drop_hint">Suelta archivos para abrirlos en pestañas</string>
+    <string name="tiny_integrate_title_single">Integrar en Noteelus</string>
+    <string name="tiny_integrate_title_multiple">Integrar %1$s archivos en Noteelus</string>
+    <string name="tiny_integrate_open_after">Abrir Noteelus tras integrar</string>
+    <string name="tiny_unlock_title">Desbloquear Noteelus</string>
+    <string name="tiny_unlock_subtitle">Desbloquea tu biblioteca para elegir una carpeta e integrar este archivo.</string>
+    <string name="tiny_unlock_password_hint">Contraseña</string>
+    <string name="tiny_unlock_button">Desbloquear</string>
+    <string name="tiny_unlock_system_button">Desbloquear con el sistema</string>
+    <string name="tiny_unlock_wrong_password">Contraseña incorrecta</string>
+    <string name="tiny_unsaved_title">Cambios sin guardar</string>
+    <string name="tiny_unsaved_message">Algunos archivos abiertos tienen cambios sin guardar en disco. ¿Guardar antes de cerrar?</string>
+    <string name="tiny_unsaved_save">Guardar y cerrar</string>
+    <string name="tiny_unsaved_discard">Descartar</string>
 </resources>

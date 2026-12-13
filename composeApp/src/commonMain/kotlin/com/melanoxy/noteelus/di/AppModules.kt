@@ -95,6 +95,7 @@ val appModules = module {
     single<FileSaver> { FileKitSaver() }
     single<FilePicker> { FileKitPicker() }
     single { ExternalFileOpenQueue() }
+    single { com.melanoxy.noteelus.ui.tiny.TinyExternalSession(getOrNull()) }
 }
 
 // Also called by the tests, so they open the database exactly like the app does

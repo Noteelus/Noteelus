@@ -2110,4 +2110,37 @@
     <string name="mcp_settings_activity_read_badge">读取</string>
     <string name="mcp_settings_activity_write_badge">写入</string>
     <string name="mcp_settings_activity_error_badge">错误</string>
+
+    <!-- Tiny Noteelus (ephemeral external file viewer) -->
+    <string name="tiny_window_title">Tiny Noteelus</string>
+    <string name="tiny_mode_rendered">预览</string>
+    <string name="tiny_mode_split">分屏</string>
+    <string name="tiny_mode_source">源码</string>
+    <string name="tiny_action_save">保存</string>
+    <string name="tiny_action_integrate">导入 Noteelus</string>
+    <string name="tiny_action_integrate_all">全部导入 (%1$s)</string>
+    <string name="tiny_action_open_noteelus">打开 Noteelus</string>
+    <string name="tiny_action_open_file">打开文件</string>
+    <string name="tiny_action_close_tab">关闭标签页</string>
+    <string name="tiny_action_close">关闭</string>
+    <string name="tiny_badge_converted">转换预览</string>
+    <string name="tiny_badge_read_only">只读</string>
+    <string name="tiny_external_saved">已保存到文件</string>
+    <string name="tiny_external_save_failed">无法保存文件</string>
+    <string name="tiny_loading">正在打开文件…</string>
+    <string name="tiny_empty_hint">空文件</string>
+    <string name="tiny_drop_hint">拖放文件以在新标签页中打开</string>
+    <string name="tiny_integrate_title_single">导入到 Noteelus</string>
+    <string name="tiny_integrate_title_multiple">导入 %1$s 个文件到 Noteelus</string>
+    <string name="tiny_integrate_open_after">导入后打开 Noteelus</string>
+    <string name="tiny_unlock_title">解锁 Noteelus</string>
+    <string name="tiny_unlock_subtitle">解锁笔记库以选择文件夹并导入此文件。</string>
+    <string name="tiny_unlock_password_hint">密码</string>
+    <string name="tiny_unlock_button">解锁</string>
+    <string name="tiny_unlock_system_button">使用系统验证解锁</string>
+    <string name="tiny_unlock_wrong_password">密码错误</string>
+    <string name="tiny_unsaved_title">未保存的更改</string>
+    <string name="tiny_unsaved_message">部分打开的文件在磁盘上有未保存的修改。关闭前是否保存？</string>
+    <string name="tiny_unsaved_save">保存并关闭</string>
+    <string name="tiny_unsaved_discard">放弃</string>
 </resources>

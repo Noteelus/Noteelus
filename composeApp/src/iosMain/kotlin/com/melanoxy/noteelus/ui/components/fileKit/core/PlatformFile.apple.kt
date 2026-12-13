@@ -4,11 +4,13 @@ import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCObjectVar
+import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.pointed
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.refTo
+import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -19,7 +21,9 @@ import platform.Foundation.NSError
 import platform.Foundation.NSInputStream
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLFileSizeKey
+import platform.Foundation.create
 import platform.Foundation.dataWithContentsOfURL
+import platform.Foundation.writeToURL
 import platform.posix.memcpy
 
 actual data class PlatformFile(
@@ -69,6 +73,29 @@ actual data class PlatformFile(
     }
 
     actual fun supportsStreams(): Boolean = true
+
+    actual fun canWriteBack(): Boolean = nsUrl.isFileURL()
+
+    @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
+    actual suspend fun writeText(text: String): Boolean = withContext(Dispatchers.IO) {
+        if (!nsUrl.isFileURL()) return@withContext false
+        val bytes = text.encodeToByteArray()
+        val accessed = nsUrl.startAccessingSecurityScopedResource()
+        try {
+            val data = if (bytes.isEmpty()) {
+                NSData()
+            } else {
+                bytes.usePinned { pinned ->
+                    NSData.create(bytes = pinned.addressOf(0), length = bytes.size.toULong())
+                }
+            }
+            data.writeToURL(nsUrl, atomically = true)
+        } catch (_: Throwable) {
+            false
+        } finally {
+            if (accessed) nsUrl.stopAccessingSecurityScopedResource()
+        }
+    }
 }
 
 actual data class PlatformDirectory(
