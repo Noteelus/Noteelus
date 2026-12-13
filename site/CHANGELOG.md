@@ -2,6 +2,12 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.185] - 2026-12-13
+- Made all **Settings** sections collapsible and collapsed by default for faster scanning.
+- Simplified the desktop clipboard hover preview to a single footer **Expand** (`Agrandir`) action and replaced dot-separated metadata in both hover and expanded clipboard previews with a type badge pill, right-aligned relative age, and subtle hairline dividers.
+- Balanced top and bottom white margins on the bottom **Agenda** board by overlaying its top-edge resize handle in the top padding strip.
+- Added the **AI Assistants (MCP)** User Guide page across all 7 languages.
+
 ## [1.0.184] - 2026-12-13
 - Added local **MCP Server** mode on Desktop (loopback Streamable HTTP + `Noteelus --mcp` stdio bridge with background wake-up) so AI tools such as Claude Desktop, Claude Code, Cursor, and Antigravity can search, read, and edit notes, Notee 1 fields and tables, Weekly Agenda items, attachments, and optional Maccy clipboard history.
 - Added **Settings -> MCP Server** with one-click client configuration, Bearer token rotation, per-Space access filtering, read-only toggle, recent activity log, automatic `MCP_EDIT` version snapshots before every write, floating write notifications, and strict Keychain / AppLock / encrypted-border safeguards.
