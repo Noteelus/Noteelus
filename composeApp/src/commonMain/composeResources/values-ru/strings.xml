@@ -2141,6 +2141,16 @@
     <string name="mcp_toast_badge">MCP</string>
     <string name="mcp_toast_open">Открыть</string>
     <string name="settings_section_mcp">ИИ-коннектор (MCP)</string>
+    <string name="settings_subtitle_general">Язык и запуск</string>
+    <string name="settings_subtitle_google">Синхронизация и Календарь</string>
+    <string name="settings_subtitle_lock">Приложение и сейфы</string>
+    <string name="settings_subtitle_keychain">Пароли и буфер обмена</string>
+    <string name="settings_subtitle_capture">Меню, скриншоты и буфер</string>
+    <string name="settings_subtitle_mcp">Локальный мост для ИИ</string>
+    <string name="settings_subtitle_window">Поведение окна</string>
+    <string name="settings_subtitle_notes_data">Корзина, бэкапы и экспорт</string>
+    <string name="settings_subtitle_shortcuts">Горячие клавиши</string>
+    <string name="settings_subtitle_about">Обновления, справка и поддержка</string>
     <string name="mcp_settings_enable">Включить локальный MCP-сервер</string>
     <string name="mcp_settings_enable_desc">Подключите локальных ИИ-ассистентов (Claude, Cursor, Antigravity) к заметкам, формулам и расписанию в реальном времени.</string>
     <string name="mcp_settings_status_listening">Активен · %1$s</string>

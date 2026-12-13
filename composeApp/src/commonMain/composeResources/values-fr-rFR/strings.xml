@@ -2080,6 +2080,16 @@
     <string name="mcp_toast_badge">MCP</string>
     <string name="mcp_toast_open">Ouvrir</string>
     <string name="settings_section_mcp">Connecteur IA (MCP)</string>
+    <string name="settings_subtitle_general">Langue et démarrage</string>
+    <string name="settings_subtitle_google">Synchro &amp; Google Agenda</string>
+    <string name="settings_subtitle_lock">App et coffres chiffrés</string>
+    <string name="settings_subtitle_keychain">Mots de passe &amp; presse-papiers</string>
+    <string name="settings_subtitle_capture">Barre de menus et captures</string>
+    <string name="settings_subtitle_mcp">Pont IA local</string>
+    <string name="settings_subtitle_window">Comportement &amp; épinglage</string>
+    <string name="settings_subtitle_notes_data">Corbeille, sauvegarde &amp; export</string>
+    <string name="settings_subtitle_shortcuts">Raccourcis clavier</string>
+    <string name="settings_subtitle_about">Mises à jour, guide &amp; aide</string>
     <string name="mcp_settings_enable">Activer le serveur MCP local</string>
     <string name="mcp_settings_enable_desc">Connecte vos assistants IA locaux (Claude, Cursor, Antigravity) à vos notes, formules et agenda en temps réel.</string>
     <string name="mcp_settings_status_listening">En écoute · %1$s</string>
