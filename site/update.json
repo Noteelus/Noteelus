@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.189",
+  "version": "1.0.190",
   "publishedAt": "2026-12-13",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.189",
-  "summary": "- Added a touch-friendly **week, month, and year calendar navigator** to the mobile **Agenda**: tapping the week/month trigger (`Sem. 50 \u00b7 D\u00e9c. \u25be`) opens a calendar dialog to jump directly to any day, ISO week number, month, year, or back to Today, with horizontal swipe navigation on both the calendar and the 7-day strip. - Aligned the mobile **Agenda** header with a fixed-position week stepper (`< | >`) and added the week date range to the mobile Week overview card.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.190",
+  "summary": "- Added **Tiny Noteelus** mode for opening external files (`.md`, `.markdown`, `.txt`, `.json`, `.docx`, `.odt`, `.rtf`, `.html`, `.pdf`) without importing them immediately: files accumulate in ephemeral tabs in an independent lightweight desktop window (or dedicated full-screen view on mobile), work even while the library is locked, support live **Preview / Split / Source** switching with direct disk save (`Cmd/Ctrl+S`) for text formats, and let you selectively **Add to Noteelus** or **Add all** into any chosen space, container, or folder. - Redesigned **NoteeGraph** charts (`graph-line`, `graph-bar`, `graph-pie`) with framed top-lit cards, dashed horizontal guides, tabular Inter labels, sculpted gradient bars with rounded outer tips, smooth monotone curves with translucent area washes and ringed nodes, dimensional donut charts with center totals and share badges, and interactive hover tooltips and slice lift.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.189-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.189/Noteelus-1.0.189-mac-apple-silicon.pkg",
-      "size": 132070892,
-      "sha256": "dd1caff8c1ed6a596b17f901d552e747f96a2fa687cdf41bd5194f8fd96a29e6"
+      "name": "Noteelus-1.0.190-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.190/Noteelus-1.0.190-mac-apple-silicon.pkg",
+      "size": 132448891,
+      "sha256": "98ab90d5369bc52796204dcec3dc05d98ee10e815db4d45a66d1a2f029e016c8"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.189-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.189/Noteelus-1.0.189-mac-intel.pkg",
-      "size": 143862105,
-      "sha256": "19c750e2df6cb8e83b639d0607809f8603fa9cbbb95d87de94fdebf965f14a58"
+      "name": "Noteelus-1.0.190-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.190/Noteelus-1.0.190-mac-intel.pkg",
+      "size": 144243746,
+      "sha256": "9ed2742bc51a8e69f7f2a47d0e330acae0e12e615827d64e4662275975df7de4"
     },
     "windows": {
-      "name": "Noteelus-1.0.189-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.189/Noteelus-1.0.189-windows.exe",
-      "size": 99396022,
-      "sha256": "f7746831cbbfd54ba241b77162d0b17437d668527637dc7ca02a677c42511812"
+      "name": "Noteelus-1.0.190-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.190/Noteelus-1.0.190-windows.exe",
+      "size": 99773381,
+      "sha256": "829762b4e1cdccbf0a896ae0f5508cbb84378348d0c43551c5aefd63d38b004d"
     },
     "android": {
-      "name": "Noteelus-1.0.189-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.189/Noteelus-1.0.189-android.apk",
-      "size": 16032390,
-      "sha256": "bd35934c700ab520457a6cb792d69eb5081a47cbdd12e9e37d399769e65fcd04"
+      "name": "Noteelus-1.0.190-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.190/Noteelus-1.0.190-android.apk",
+      "size": 16084890,
+      "sha256": "b36ace48512f4daa0beefde0fd5e05846fc76160c23f0cdb3f57151abb21b417"
     }
   }
 }
