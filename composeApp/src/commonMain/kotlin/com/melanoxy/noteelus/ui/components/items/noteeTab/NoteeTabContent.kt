@@ -47,6 +47,7 @@ fun NoteeTabContent(
     withDriveWarning: Boolean = platformIsDesktop() && getPlatform().platformOs != PlatformOs.MAC,
     // What a tab's menu does to the note of that tab; no menu without it
     onTabMenuAction: ((noteId: Long, NoteTabMenuAction) -> Unit)? = null,
+    showAdditionalOptions: Boolean = true,
 ) {
 
     val tabs by noteeTabUiState.tabListStateFlow.collectAsStateWithLifecycle()
@@ -122,11 +123,13 @@ fun NoteeTabContent(
             DriveWarning(modifier = Modifier.padding(start = SmallPadding, end = SmallPadding, bottom = SmallPadding), buttonSize = DefaultBarSize)
         }
 
-        AdditionalTabOptionContent(
-            modifier = Modifier.padding(bottom = SmallPadding),
-            onAdditionalTabAction = noteeTabUiState.onAdditionalTabAction,
-            isMinimal = isMinimal,
-        )
+        if (showAdditionalOptions) {
+            AdditionalTabOptionContent(
+                modifier = Modifier.padding(bottom = SmallPadding),
+                onAdditionalTabAction = noteeTabUiState.onAdditionalTabAction,
+                isMinimal = isMinimal,
+            )
+        }
 
     }
 

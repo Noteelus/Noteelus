@@ -1,5 +1,8 @@
 package com.melanoxy.noteelus.ui.screens.agenda
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -12,13 +15,16 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,10 +42,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.agenda.MAX_AGENDA_SIDE_NOTE_SPLIT_RATIO
 import com.melanoxy.noteelus.data.agenda.MIN_AGENDA_SIDE_NOTE_SPLIT_RATIO
+import com.melanoxy.noteelus.ui.components.items.HoverAccentIcon
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
+import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowsDiagonal
+import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretLeft
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.utils.horizontalResizePointerIcon
@@ -48,23 +57,27 @@ import noteelus.composeapp.generated.resources.agenda_side_note_close
 import noteelus.composeapp.generated.resources.agenda_side_note_editor
 import noteelus.composeapp.generated.resources.agenda_side_note_expand
 import noteelus.composeapp.generated.resources.agenda_side_note_preview
+import noteelus.composeapp.generated.resources.agenda_side_note_toggle_tooltip
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun AgendaNoteSplitPane(
+    isSideNoteOpen: Boolean,
+    onOpenSideNote: () -> Unit,
     splitRatio: Float,
     onSplitRatioChange: (Float) -> Unit,
     agendaContent: @Composable () -> Unit,
     noteContent: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val splitterWidth = 12.dp
+    val splitterWidth = 14.dp
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .testTag("agenda_note_split_pane"),
     ) {
         val density = LocalDensity.current
+        val containerHeight = maxHeight
         val totalPx = with(density) { (maxWidth - splitterWidth).coerceAtLeast(1.dp).toPx() }
         val minAgendaPx = with(density) { (if (maxWidth >= 720.dp) 380.dp else 240.dp).toPx() }
         val minNotePx = with(density) { (if (maxWidth >= 720.dp) 320.dp else 240.dp).toPx() }
@@ -85,71 +98,116 @@ fun AgendaNoteSplitPane(
         val clampedRatio = liveRatio.coerceIn(minFraction, maxFraction)
         val interactionSource = remember { MutableInteractionSource() }
         val isHovered by interactionSource.collectIsHoveredAsState()
+        val scaleInDp by animateDpAsState(
+            targetValue = if (isHovered || isDragging) 12.dp else 8.dp,
+            animationSpec = tween(durationMillis = 300),
+            label = "agenda_splitter_width",
+        )
+        val colorAnimated by animateColorAsState(
+            targetValue = if (isHovered || isDragging) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+            },
+            animationSpec = tween(durationMillis = 300),
+            label = "agenda_splitter_color",
+        )
 
         Row(modifier = Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
-                    .weight(clampedRatio.coerceAtLeast(0.01f))
+                    .weight(if (isSideNoteOpen) clampedRatio.coerceAtLeast(0.01f) else 1f)
                     .fillMaxHeight(),
             ) {
                 agendaContent()
             }
 
-            Box(
-                modifier = Modifier
-                    .testTag("agenda_note_splitter")
-                    .width(splitterWidth)
-                    .fillMaxHeight()
-                    .pointerHoverIcon(horizontalResizePointerIcon())
-                    .hoverable(interactionSource)
-                    .pointerInput(totalPx, minFraction, maxFraction) {
-                        detectHorizontalDragGestures(
-                            onDragStart = { isDragging = true },
-                            onDragEnd = {
-                                isDragging = false
-                                onSplitRatioChange(
-                                    liveRatio.coerceIn(MIN_AGENDA_SIDE_NOTE_SPLIT_RATIO, MAX_AGENDA_SIDE_NOTE_SPLIT_RATIO)
-                                )
-                            },
-                            onDragCancel = {
-                                isDragging = false
-                                onSplitRatioChange(
-                                    liveRatio.coerceIn(MIN_AGENDA_SIDE_NOTE_SPLIT_RATIO, MAX_AGENDA_SIDE_NOTE_SPLIT_RATIO)
-                                )
-                            },
-                            onHorizontalDrag = { change, dragAmount ->
-                                change.consume()
-                                if (totalPx > 0f) {
-                                    liveRatio = (liveRatio + dragAmount / totalPx).coerceIn(minFraction, maxFraction)
-                                }
-                            },
+            if (!isSideNoteOpen) {
+                NoteeTooltip(labelResourceId = Res.string.agenda_side_note_toggle_tooltip) {
+                    Box(
+                        modifier = Modifier
+                            .testTag("agenda_side_note_unfold")
+                            .width(16.dp)
+                            .fillMaxHeight(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        HoverAccentIcon(
+                            modifier = Modifier
+                                .size(20.dp)
+                                .padding(2.dp)
+                                .aspectRatio(1f),
+                            imageVector = NoteeIconPack.CaretLeft,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            accentColor = MaterialTheme.colorScheme.primary,
+                            contentDescription = stringResource(Res.string.agenda_side_note_toggle_tooltip),
+                            onClick = onOpenSideNote,
                         )
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
+                    }
+                }
+            } else {
                 Box(
                     modifier = Modifier
-                        .width(1.dp)
+                        .testTag("agenda_note_splitter")
+                        .width(splitterWidth)
                         .fillMaxHeight()
-                        .background(Notee.colors.cardBorder.copy(alpha = 0.65f)),
-                )
+                        .hoverable(interactionSource)
+                        .pointerHoverIcon(horizontalResizePointerIcon())
+                        .pointerInput(totalPx, minFraction, maxFraction) {
+                            detectHorizontalDragGestures(
+                                onDragStart = { isDragging = true },
+                                onDragEnd = {
+                                    isDragging = false
+                                    onSplitRatioChange(
+                                        liveRatio.coerceIn(MIN_AGENDA_SIDE_NOTE_SPLIT_RATIO, MAX_AGENDA_SIDE_NOTE_SPLIT_RATIO)
+                                    )
+                                },
+                                onDragCancel = {
+                                    isDragging = false
+                                    onSplitRatioChange(
+                                        liveRatio.coerceIn(MIN_AGENDA_SIDE_NOTE_SPLIT_RATIO, MAX_AGENDA_SIDE_NOTE_SPLIT_RATIO)
+                                    )
+                                },
+                                onHorizontalDrag = { change, dragAmount ->
+                                    change.consume()
+                                    if (totalPx > 0f) {
+                                        liveRatio = (liveRatio + dragAmount / totalPx).coerceIn(minFraction, maxFraction)
+                                    }
+                                },
+                            )
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .width(scaleInDp)
+                            .height(containerHeight / 2 + scaleInDp * 6)
+                            .background(colorAnimated, RoundedCornerShape(4.dp)),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        repeat(3) {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Box(
+                                modifier = Modifier
+                                    .height(8.dp)
+                                    .width(4.dp)
+                                    .background(
+                                        MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f),
+                                        RoundedCornerShape(4.dp),
+                                    ),
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                        }
+                    }
+                }
+
                 Box(
                     modifier = Modifier
-                        .width(if (isHovered || isDragging) 5.dp else 4.dp)
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(
-                            if (isHovered || isDragging) Notee.colors.accent else Notee.colors.cardBorder,
-                        ),
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .weight((1f - clampedRatio).coerceAtLeast(0.01f))
-                    .fillMaxHeight(),
-            ) {
-                noteContent()
+                        .weight((1f - clampedRatio).coerceAtLeast(0.01f))
+                        .fillMaxHeight(),
+                ) {
+                    noteContent()
+                }
             }
         }
     }

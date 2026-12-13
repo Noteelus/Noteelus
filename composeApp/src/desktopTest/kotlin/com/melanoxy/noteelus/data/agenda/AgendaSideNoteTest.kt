@@ -10,12 +10,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
-import com.melanoxy.noteelus.ui.screens.agenda.AgendaDesktopContent
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaNoteSplitPane
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaSideNotePanel
-import com.melanoxy.noteelus.ui.screens.agenda.AgendaUiCallbacks
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
@@ -29,6 +26,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class AgendaSideNoteTest {
@@ -72,6 +70,8 @@ class AgendaSideNoteTest {
             NoteeTheme {
                 var isPreview by remember { mutableStateOf(false) }
                 AgendaNoteSplitPane(
+                    isSideNoteOpen = true,
+                    onOpenSideNote = {},
                     splitRatio = 0.58f,
                     onSplitRatioChange = {},
                     agendaContent = {
@@ -125,79 +125,45 @@ class AgendaSideNoteTest {
     }
 
     @Test
-    fun agendaHeaderNoteToggleCallsCallback() = runBlocking {
-        var toggled = 0
-        val today = AgendaDate(2026, 12, 13)
-        val weekStart = today.weekStartMonday()
-        val snapshot = AgendaWeekSnapshot(
-            weekStart = weekStart,
-            weekIso = weekStart.isoWeekKey(),
-            templates = emptyList(),
-            magnetInstancesByDay = emptyMap(),
-            dayTasksByDay = emptyMap(),
-            weeklyTasks = emptyList(),
-            rolloverOpenTasks = emptyList(),
-            rolloverDismissed = false,
-            weeklyGoal = "",
-            pinnedNotes = emptyList(),
-            eventsByDay = emptyMap(),
-        )
-        val noopCallbacks = AgendaUiCallbacks(
-            onClose = {},
-            onShiftWeek = {},
-            onResetToday = {},
-            onSelectDay = {},
-            onSetDesktopViewMode = {},
-            onToggleStripOpen = {},
-            onSyncCalendar = {},
-            onOpenCalendarSettings = {},
-            onOpenNewEvent = {},
-            onEditEvent = {},
-            onOpenAddDayTask = {},
-            onOpenAddWeeklyTask = {},
-            onToggleTaskDone = {},
-            onToggleTaskPriority = {},
-            onLinkNoteToTask = {},
-            onUnlinkNoteFromTask = {},
-            onDeleteTask = {},
-            onPlaceMagnet = { _, _ -> },
-            onToggleMagnetDone = {},
-            onEditMagnetDetail = {},
-            onToggleMagnetRepeat = {},
-            onPromoteMagnetToEvent = {},
-            onDeleteMagnetInstance = {},
-            onOpenMagnetManager = {},
-            onEditWeeklyGoal = {},
-            onRolloverPreviousWeek = {},
-            onDismissRollover = {},
-            onOpenPinNotePicker = {},
-            onUnpinNote = {},
-            onOpenNote = {},
-        )
-
+    fun foldedSplitPaneShowsRightEdgeCaretAndUnfoldsOnClick() = runBlocking {
+        var openCalls = 0
         TestScene {
             NoteeTheme {
-                AgendaDesktopContent(
-                    snapshot = snapshot,
-                    today = today,
-                    selectedDateIso = today.toIso(),
-                    viewMode = AgendaDesktopViewMode.Columns,
-                    stripOpen = true,
-                    spaces = emptyList(),
-                    activeSpace = null,
-                    defaultAccent = AccentColor.Coral,
-                    syncStatus = AgendaCalendarSyncStatus.Idle,
-                    isCalendarConnected = false,
-                    callbacks = noopCallbacks,
-                    isSideNoteOpen = false,
-                    onToggleSideNote = { toggled++ },
+                var isOpen by remember { mutableStateOf(false) }
+                AgendaNoteSplitPane(
+                    isSideNoteOpen = isOpen,
+                    onOpenSideNote = {
+                        openCalls++
+                        isOpen = true
+                    },
+                    splitRatio = 0.58f,
+                    onSplitRatioChange = {},
+                    agendaContent = {
+                        Box(Modifier.fillMaxSize()) {
+                            Text("AGENDA_BODY")
+                        }
+                    },
+                    noteContent = {
+                        Box(Modifier.fillMaxSize()) {
+                            Text("EDITOR_BODY")
+                        }
+                    },
                 )
             }
         }.use { scene ->
             scene.renderFrame()
-            scene.clickOn { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_side_note_toggle" }
+            assertNotNull(scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_side_note_unfold" })
+            assertNull(scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_note_splitter" })
+            assertTrue(scene.texts.any { it.first == "AGENDA_BODY" })
+            assertFalse(scene.texts.any { it.first == "EDITOR_BODY" })
+
+            scene.clickOn { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_side_note_unfold" }
             scene.renderFrame()
-            assertEquals(1, toggled)
+
+            assertEquals(1, openCalls)
+            assertTrue(scene.texts.any { it.first == "EDITOR_BODY" })
+            assertNotNull(scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_note_splitter" })
+            assertNull(scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_side_note_unfold" })
         }
     }
 }

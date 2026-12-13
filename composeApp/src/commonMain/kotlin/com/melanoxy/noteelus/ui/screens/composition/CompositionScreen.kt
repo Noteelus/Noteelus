@@ -175,6 +175,8 @@ fun CompositionScreen(
     // A finger's pane: the phone's, or a test's that draws it (as a parameter or through LocalPaneIsTouch)
     isTouch: Boolean = LocalPaneIsTouch.current ?: !platformIsDesktop(),
     paneLineSpacing: Float = currentKoinScope().getOrNull<UserPreferencesRepository>()?.paneLineSpacingFlow?.collectAsState()?.value ?: EDITOR_LINE_SPACING_DEFAULT,
+    embeddedUnderTabs: Boolean = false,
+    embeddedTopStartRounded: Boolean = false,
 ) {
 
     val scrollState = rememberKeptLazyListState("pane")
@@ -304,6 +306,13 @@ fun CompositionScreen(
     var isEditingTopBarTitle by remember { mutableStateOf(false) }
     var isSearchBarFocused by remember { mutableStateOf(false) }
 
+    val embeddedCardShape = RoundedCornerShape(
+        topStart = if (embeddedTopStartRounded) 10.dp else 0.dp,
+        topEnd = 10.dp,
+        bottomEnd = 10.dp,
+        bottomStart = 10.dp,
+    )
+
     Card(
         modifier = Modifier.fillMaxSize().leadsTheScroll(scrollSync, SyncSide.Pane)
             // Before any paragraph or cell of the pane: files or a picture copied go in as blocks,
@@ -328,9 +337,9 @@ fun CompositionScreen(
                 } else !isEditingTopBarTitle && event.isPasteKey() && compositionUiState.onPasteFiles()
             }
             .onFocusChanged { paneBlocks.cardHasFocus = it.hasFocus }
-            .padding(top = if (isDesktopChrome && !isFullScreen) DefaultPadding else 0.dp)
-            .padding(horizontal = if (isDesktopChrome && !isFullScreen) DefaultPadding else 0.dp),
-        shape = RoundedCornerShape(if (isDesktopChrome && !isFullScreen) 10.dp else 0.dp),
+            .padding(top = if (isDesktopChrome && !isFullScreen && !embeddedUnderTabs) DefaultPadding else 0.dp)
+            .padding(horizontal = if (isDesktopChrome && !isFullScreen && !embeddedUnderTabs) DefaultPadding else 0.dp),
+        shape = if (embeddedUnderTabs) embeddedCardShape else RoundedCornerShape(if (isDesktopChrome && !isFullScreen) 10.dp else 0.dp),
         border = if (isDesktopChrome && !isFullScreen) BorderStroke(1.dp, Notee.colors.cardBorder) else null,
         elevation = CardDefaults.cardElevation(
             defaultElevation = 0.dp
@@ -342,7 +351,7 @@ fun CompositionScreen(
 
         val headerBandBg = if (Notee.colors.isDark) Notee.colors.headerBg else Color(0xFFF4F5F8)
         val hostTitleBarTakesMaximizedHeader = isFullScreen && LocalWindowTitleBarHostsMaximizedNoteHeader.current
-        if (isDesktopChrome && !hostTitleBarTakesMaximizedHeader) Column(
+        if (isDesktopChrome && !hostTitleBarTakesMaximizedHeader && !embeddedUnderTabs) Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(32.dp)
@@ -390,7 +399,7 @@ fun CompositionScreen(
                 color = Notee.colors.cardBorder.copy(alpha = 0.85f),
             )
 
-        } else if (isDesktopChrome && hostTitleBarTakesMaximizedHeader) {
+        } else if (isDesktopChrome && hostTitleBarTakesMaximizedHeader && !embeddedUnderTabs) {
             HorizontalDivider(
                 thickness = 1.dp,
                 color = Notee.colors.cardBorder.copy(alpha = 0.85f),

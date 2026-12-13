@@ -47,8 +47,6 @@ fun AgendaScreen(
     calendarAuth: CalendarAuth? = currentKoinScope().getOrNull(),
     noteRepository: NoteRepository = currentKoinScope().get(),
     isDesktop: Boolean = platformIsDesktop(),
-    isSideNoteOpen: Boolean = false,
-    onToggleSideNote: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val today = remember { AgendaDate.today() }
@@ -259,8 +257,6 @@ fun AgendaScreen(
                 syncStatus = syncStatus,
                 isCalendarConnected = isCalendarConnected,
                 callbacks = callbacks,
-                isSideNoteOpen = isSideNoteOpen,
-                onToggleSideNote = onToggleSideNote,
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
