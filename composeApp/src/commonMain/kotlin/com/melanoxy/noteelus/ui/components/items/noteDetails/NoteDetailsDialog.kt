@@ -84,6 +84,7 @@ import noteelus.composeapp.generated.resources.note_details_version_reason_confl
 import noteelus.composeapp.generated.resources.note_details_version_reason_drive_pull
 import noteelus.composeapp.generated.resources.note_details_version_reason_inbox
 import noteelus.composeapp.generated.resources.note_details_version_reason_restore
+import noteelus.composeapp.generated.resources.note_details_version_reason_mcp_edit
 import noteelus.composeapp.generated.resources.note_details_version_restore
 import noteelus.composeapp.generated.resources.note_details_versions_section
 import noteelus.composeapp.generated.resources.note_storage_download_all_local
@@ -556,6 +557,7 @@ private fun VersionHistoryRow(
             NoteSnapshotReason.CONFLICT_DRIVE -> Res.string.note_details_version_reason_conflict_drive
             NoteSnapshotReason.CONFLICT_MERGE -> Res.string.note_details_version_reason_conflict_merge
             NoteSnapshotReason.BEFORE_RESTORE -> Res.string.note_details_version_reason_restore
+            NoteSnapshotReason.MCP_EDIT -> Res.string.note_details_version_reason_mcp_edit
         }
     )
     Row(

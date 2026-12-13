@@ -17,6 +17,7 @@ enum class NoteSnapshotReason {
     CONFLICT_DRIVE,
     CONFLICT_MERGE,
     BEFORE_RESTORE,
+    MCP_EDIT,
 }
 
 @Serializable

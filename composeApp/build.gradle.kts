@@ -190,6 +190,8 @@ tasks.named<Test>("desktopTest") {
     systemProperty("noteelus.drive", "off")
     // Nor check GitHub for updates while tests run
     systemProperty("noteelus.update", "off")
+    // Nor start the local MCP HTTP server while tests run
+    systemProperty("noteelus.mcp", "off")
     // Nor the lock the owner may have set in it (data/lock/AppLock.kt)
     systemProperty("noteelus.lock", "memory")
     // Nor any item of his keychain: the api keys and the Drive sign-in stay in memory (di/AppModules.desktop.kt).

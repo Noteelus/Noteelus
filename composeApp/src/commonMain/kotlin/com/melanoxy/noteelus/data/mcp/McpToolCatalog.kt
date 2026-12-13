@@ -1,0 +1,440 @@
+package com.melanoxy.noteelus.data.mcp
+
+object McpToolCatalog {
+
+    val WRITE_TOOL_NAMES: Set<String> = setOf(
+        "create_note",
+        "patch_note",
+        "append_note",
+        "overwrite_note",
+        "set_field",
+        "append_table_row",
+        "update_table_cell",
+        "rename_note",
+        "move_note",
+        "trash_note",
+        "create_folder",
+        "create_container",
+        "add_agenda_task",
+        "update_agenda_task",
+        "delete_agenda_task",
+        "set_weekly_goal",
+        "place_agenda_magnet",
+        "toggle_agenda_magnet",
+        "attach_file",
+    )
+
+    val CLIPBOARD_TOOL_NAMES: Set<String> = setOf(
+        "search_clipboard",
+        "read_clipboard_image",
+    )
+
+    private val allTools: List<McpToolDefinition> = listOf(
+        // ---- DISCOVERY, CONTEXT & NOTEE 1 READS ----
+        McpToolDefinition(
+            name = "get_workspace_tree",
+            description = "List allowed Spaces, Containers (colour, encrypted/locked flags; Keychain excluded), Folders, and Notes.",
+            inputSchema = schemaObject {
+                put("space", propString("Optional Space name or UUID to filter results."))
+                put("include_notes", propBool("Include notes under each folder/container (default true)."))
+            },
+            annotations = McpToolAnnotations(title = "Get Workspace Tree", readOnlyHint = true, idempotentHint = true),
+        ),
+        McpToolDefinition(
+            name = "get_active_context",
+            description = "Return the currently active Space, the note currently open in Noteelus (with content_hash and optional content), and the current ISO week.",
+            inputSchema = schemaObject {
+                put("include_content", propBool("Include full content of the open note (default true)."))
+            },
+            annotations = McpToolAnnotations(title = "Get Active Context", readOnlyHint = true, idempotentHint = true),
+        ),
+        McpToolDefinition(
+            name = "search_notes",
+            description = "Accent- and case-insensitive deep search across allowed Spaces (titles, paths, note bodies, and attached file names).",
+            inputSchema = schemaObject(required = listOf("query")) {
+                put("query", propString("Search query text."))
+                put("space", propString("Optional Space name or UUID to scope search."))
+                put("max_results", propInt("Maximum occurrences to return (default 30, max 100)."))
+            },
+            annotations = McpToolAnnotations(title = "Search Notes", readOnlyHint = true, idempotentHint = true),
+        ),
+        McpToolDefinition(
+            name = "read_note",
+            description = "Read a note by UUID or numeric note_id, including content_hash, evaluated Notee 1 fields/tables, diagnostics, and embedded attachments.",
+            inputSchema = schemaObject {
+                put("uuid", propString("Note UUID (preferred)."))
+                put("note_id", propInt("Local numeric note ID (alternative to uuid)."))
+                put("include_notee", propBool("Include evaluated ::var fields, Table: values, and diagnostics (default true)."))
+            },
+            annotations = McpToolAnnotations(title = "Read Note", readOnlyHint = true, idempotentHint = true),
+        ),
+        McpToolDefinition(
+            name = "evaluate_note",
+            description = "Evaluate Notee 1 ::var fields, 1-hop ::note links, Table: formulas, and syntax diagnostics for an existing note or a raw markdown snippet.",
+            inputSchema = schemaObject {
+                put("uuid", propString("Existing note UUID to evaluate."))
+                put("note_id", propInt("Existing numeric note ID to evaluate."))
+                put("markdown", propString("Raw Notee 1 Markdown snippet to evaluate as a dry-run."))
+            },
+            annotations = McpToolAnnotations(title = "Evaluate Notee 1", readOnlyHint = true, idempotentHint = true),
+        ),
+
+        // ---- ATOMIC NOTE & STRUCTURE EDITING ----
+        McpToolDefinition(
+            name = "create_note",
+            description = "Create a new note in Noteelus (auto-creating missing plain container/folder if named, or using Inbox/active Space).",
+            inputSchema = schemaObject(required = listOf("title")) {
+                put("title", propString("Title of the new note."))
+                put("content", propString("Notee 1 Markdown content (default empty)."))
+                put("space", propString("Target Space name or UUID (default active Space)."))
+                put("container", propString("Target Container name or UUID (auto-created as plain if absent)."))
+                put("container_color", propString("Optional colour when auto-creating a container.", enum = listOf("Grey", "Coral", "Blue", "Green", "Violet", "Gold")))
+                put("folder", propString("Target Folder name or UUID inside container or Space root (auto-created if absent)."))
+                put("favorite", propBool("Mark note as favorite (default false)."))
+                put("icon", propString("Optional NoteIcon key (e.g. 'book', 'rocket', 'calendar')."))
+                put("open", propBool("Open the newly created note in Noteelus (default false)."))
+            },
+            annotations = McpToolAnnotations(title = "Create Note", readOnlyHint = false, destructiveHint = false),
+        ),
+        McpToolDefinition(
+            name = "patch_note",
+            description = "Targeted search-and-replace inside a note. Creates an automatic version snapshot and live Undo step.",
+            inputSchema = schemaObject(required = listOf("old_text", "new_text")) {
+                put("uuid", propString("Note UUID."))
+                put("note_id", propInt("Local numeric note ID."))
+                put("old_text", propString("Exact substring to replace (must be unique unless replace_all=true)."))
+                put("new_text", propString("Replacement text."))
+                put("replace_all", propBool("Replace every occurrence instead of requiring a single unique match (default false)."))
+                put("base_hash", propString("Optional content_hash from read_note to prevent overwriting concurrent edits."))
+            },
+            annotations = McpToolAnnotations(title = "Patch Note", readOnlyHint = false, destructiveHint = false),
+        ),
+        McpToolDefinition(
+            name = "append_note",
+            description = "Append (or prepend) Notee 1 Markdown to a note. Creates an automatic version snapshot and live Undo step.",
+            inputSchema = schemaObject(required = listOf("markdown")) {
+                put("uuid", propString("Note UUID."))
+                put("note_id", propInt("Local numeric note ID."))
+                put("markdown", propString("Markdown snippet to append or prepend."))
+                put("prepend", propBool("Prepend to top of note instead of appending to bottom (default false)."))
+                put("base_hash", propString("Optional content_hash from read_note for optimistic locking."))
+            },
+            annotations = McpToolAnnotations(title = "Append to Note", readOnlyHint = false, destructiveHint = false),
+        ),
+        McpToolDefinition(
+            name = "overwrite_note",
+            description = "Replace the entire content of a note. Requires base_hash from read_note and saves a version snapshot.",
+            inputSchema = schemaObject(required = listOf("content", "base_hash")) {
+                put("uuid", propString("Note UUID."))
+                put("note_id", propInt("Local numeric note ID."))
+                put("content", propString("Complete new Notee 1 Markdown content."))
+                put("base_hash", propString("Required content_hash returned by read_note to prevent blind clobbering."))
+            },
+            annotations = McpToolAnnotations(title = "Overwrite Note", readOnlyHint = false, destructiveHint = true),
+        ),
+        McpToolDefinition(
+            name = "set_field",
+            description = "Update an editable Notee 1 ::var field by name while preserving quotes, formatting, and type rules.",
+            inputSchema = schemaObject(required = listOf("field_name", "value")) {
+                put("uuid", propString("Note UUID."))
+                put("note_id", propInt("Local numeric note ID."))
+                put("field_name", propString("Name of the ::var field (case-insensitive)."))
+                put("value", propString("New value as text (e.g. '120', 'true', 'Market')."))
+                put("base_hash", propString("Optional content_hash from read_note."))
+            },
+            annotations = McpToolAnnotations(title = "Set Notee Field", readOnlyHint = false, idempotentHint = true),
+        ),
+        McpToolDefinition(
+            name = "append_table_row",
+            description = "Append a new row to a Notee 1 Table: (automatically inserted before any footer/total row).",
+            inputSchema = schemaObject {
+                put("uuid", propString("Note UUID."))
+                put("note_id", propInt("Local numeric note ID."))
+                put("table_name", propString("Caption name from 'Table: name' (case-insensitive)."))
+                put("table_index", propInt("0-based table index if table has no name (default 0)."))
+                put("values", propStringMap("Map of column slug/header -> cell text or formula (e.g. {\"item\": \"Pasta\", \"total\": \"=qty * price\"})."))
+                put("cells", propStringArray("Alternative positional list of cell texts in column order."))
+                put("base_hash", propString("Optional content_hash from read_note."))
+            },
+            annotations = McpToolAnnotations(title = "Append Table Row", readOnlyHint = false),
+        ),
+        McpToolDefinition(
+            name = "update_table_cell",
+            description = "Update a single cell (value or =formula) in a Notee 1 Table: while preserving table structure and escaping.",
+            inputSchema = schemaObject(required = listOf("row_index", "column", "value")) {
+                put("uuid", propString("Note UUID."))
+                put("note_id", propInt("Local numeric note ID."))
+                put("table_name", propString("Caption name from 'Table: name' (case-insensitive)."))
+                put("table_index", propInt("0-based table index if table has no name (default 0)."))
+                put("row_index", propInt("0-based body row index."))
+                put("column", propString("Column slug, header text, or 0-based column index."))
+                put("value", propString("New cell text or formula starting with '='."))
+                put("base_hash", propString("Optional content_hash from read_note."))
+            },
+            annotations = McpToolAnnotations(title = "Update Table Cell", readOnlyHint = false, idempotentHint = true),
+        ),
+        McpToolDefinition(
+            name = "rename_note",
+            description = "Rename a note and/or update its favorite status or icon.",
+            inputSchema = schemaObject {
+                put("uuid", propString("Note UUID."))
+                put("note_id", propInt("Local numeric note ID."))
+                put("title", propString("New title."))
+                put("favorite", propBool("Set favorite flag."))
+                put("icon", propString("NoteIcon key, or empty string to clear."))
+            },
+            annotations = McpToolAnnotations(title = "Rename / Update Note Metadata", readOnlyHint = false, idempotentHint = true),
+        ),
+        McpToolDefinition(
+            name = "move_note",
+            description = "Move a note into another folder, container, or Space (refuses leaving an encrypted container or targeting Keychain).",
+            inputSchema = schemaObject {
+                put("uuid", propString("Note UUID."))
+                put("note_id", propInt("Local numeric note ID."))
+                put("space", propString("Target Space name or UUID (default note's current Space)."))
+                put("container", propString("Target Container name or UUID."))
+                put("folder", propString("Target Folder name or UUID."))
+            },
+            annotations = McpToolAnnotations(title = "Move Note", readOnlyHint = false),
+        ),
+        McpToolDefinition(
+            name = "trash_note",
+            description = "Move a note to the recoverable Corbeille (Trash). Permanent deletion is never performed via MCP.",
+            inputSchema = schemaObject {
+                put("uuid", propString("Note UUID."))
+                put("note_id", propInt("Local numeric note ID."))
+            },
+            annotations = McpToolAnnotations(title = "Move Note to Trash", readOnlyHint = false, destructiveHint = true),
+        ),
+        McpToolDefinition(
+            name = "create_folder",
+            description = "Create a new folder at a Space root or inside a plain/unlocked container.",
+            inputSchema = schemaObject(required = listOf("name")) {
+                put("name", propString("Folder name."))
+                put("space", propString("Target Space name or UUID (default active Space)."))
+                put("container", propString("Optional parent Container name or UUID."))
+            },
+            annotations = McpToolAnnotations(title = "Create Folder", readOnlyHint = false),
+        ),
+        McpToolDefinition(
+            name = "create_container",
+            description = "Create a new plain coloured container in a Space.",
+            inputSchema = schemaObject(required = listOf("name")) {
+                put("name", propString("Container name."))
+                put("color", propString("Container colour.", enum = listOf("Grey", "Coral", "Blue", "Green", "Violet", "Gold")))
+                put("space", propString("Target Space name or UUID (default active Space)."))
+            },
+            annotations = McpToolAnnotations(title = "Create Container", readOnlyHint = false),
+        ),
+
+        // ---- UI NAVIGATION ----
+        McpToolDefinition(
+            name = "open_note",
+            description = "Open a specific note inside the Noteelus desktop window.",
+            inputSchema = schemaObject {
+                put("uuid", propString("Note UUID."))
+                put("note_id", propInt("Local numeric note ID."))
+                put("focus_window", propBool("Show and bring Noteelus window to foreground (default true)."))
+            },
+            annotations = McpToolAnnotations(title = "Open Note in Noteelus", readOnlyHint = true, idempotentHint = true),
+        ),
+
+        // ---- WEEKLY AGENDA ----
+        McpToolDefinition(
+            name = "get_agenda_week",
+            description = "Read the Weekly Agenda snapshot (weekly goal, day tasks, weekly tasks, Kanban board tasks, magnets & templates, pinned notes, cached Google Calendar events).",
+            inputSchema = schemaObject {
+                put("date", propString("Optional ISO date 'YYYY-MM-DD' within the desired week (default today)."))
+                put("space", propString("Optional Space name or UUID (default all allowed Spaces, primary = active Space)."))
+            },
+            annotations = McpToolAnnotations(title = "Get Agenda Week", readOnlyHint = true, idempotentHint = true),
+        ),
+        McpToolDefinition(
+            name = "add_agenda_task",
+            description = "Create a day task (with date), weekly task (with week_iso), or Kanban board task (with board_status).",
+            inputSchema = schemaObject(required = listOf("title")) {
+                put("title", propString("Task title."))
+                put("space", propString("Target Space name or UUID (default active Space)."))
+                put("date", propString("ISO date 'YYYY-MM-DD' for a day task."))
+                put("week_iso", propString("ISO week 'YYYY-Www' for a weekly task (if date is omitted)."))
+                put("board_status", propString("Kanban board column for a board task.", enum = listOf("TODO", "WAITING", "DONE")))
+                put("due_date", propString("Optional ISO due date 'YYYY-MM-DD' for a board task."))
+                put("priority", propBool("Mark task as high priority (default false)."))
+                put("linked_note_uuid", propString("Optional UUID of a note to link to this task."))
+            },
+            annotations = McpToolAnnotations(title = "Add Agenda Task", readOnlyHint = false),
+        ),
+        McpToolDefinition(
+            name = "update_agenda_task",
+            description = "Update an existing agenda task (done state, board status, title, priority, due date, linked note).",
+            inputSchema = schemaObject(required = listOf("task_uuid")) {
+                put("task_uuid", propString("UUID of the agenda task."))
+                put("done", propBool("Set completion state."))
+                put("board_status", propString("Move board task to column.", enum = listOf("TODO", "WAITING", "DONE")))
+                put("title", propString("Updated task title."))
+                put("priority", propBool("Set priority flag."))
+                put("due_date", propString("Set ISO due date 'YYYY-MM-DD', or empty string to clear."))
+                put("linked_note_uuid", propString("Set linked note UUID, or empty string to unlink."))
+            },
+            annotations = McpToolAnnotations(title = "Update Agenda Task", readOnlyHint = false, idempotentHint = true),
+        ),
+        McpToolDefinition(
+            name = "delete_agenda_task",
+            description = "Delete an agenda task by its UUID.",
+            inputSchema = schemaObject(required = listOf("task_uuid")) {
+                put("task_uuid", propString("UUID of the agenda task."))
+            },
+            annotations = McpToolAnnotations(title = "Delete Agenda Task", readOnlyHint = false, destructiveHint = true),
+        ),
+        McpToolDefinition(
+            name = "set_weekly_goal",
+            description = "Set the weekly focus goal text for a week in a Space.",
+            inputSchema = schemaObject(required = listOf("goal")) {
+                put("goal", propString("Weekly goal text (empty string clears it)."))
+                put("date", propString("Optional ISO date 'YYYY-MM-DD' in the target week (default today)."))
+                put("week_iso", propString("Optional ISO week 'YYYY-Www' (overrides date)."))
+                put("space", propString("Target Space name or UUID (default active Space)."))
+            },
+            annotations = McpToolAnnotations(title = "Set Weekly Goal", readOnlyHint = false, idempotentHint = true),
+        ),
+        McpToolDefinition(
+            name = "place_agenda_magnet",
+            description = "Place a magnet (e.g. Sport, Focus, Courses) on a specific day in the Weekly Agenda.",
+            inputSchema = schemaObject(required = listOf("date")) {
+                put("date", propString("ISO date 'YYYY-MM-DD'."))
+                put("template_uuid", propString("Magnet template UUID (from get_agenda_week)."))
+                put("template_label", propString("Magnet template label (case-insensitive alternative to template_uuid)."))
+                put("detail", propString("Optional short detail/time note (e.g. '18h · Escalade')."))
+                put("weekly_recurring", propBool("Repeat every week on this weekday (default false)."))
+                put("space", propString("Target Space name or UUID (default active Space)."))
+            },
+            annotations = McpToolAnnotations(title = "Place Agenda Magnet", readOnlyHint = false),
+        ),
+        McpToolDefinition(
+            name = "toggle_agenda_magnet",
+            description = "Toggle completion, update detail, or remove an existing placed magnet instance.",
+            inputSchema = schemaObject(required = listOf("instance_uuid")) {
+                put("instance_uuid", propString("UUID of the magnet instance."))
+                put("done", propBool("Set done state (if omitted and no detail/delete given, toggles done)."))
+                put("detail", propString("Update magnet detail text."))
+                put("delete", propBool("Remove this magnet instance if true."))
+            },
+            annotations = McpToolAnnotations(title = "Update / Toggle Agenda Magnet", readOnlyHint = false),
+        ),
+
+        // ---- ATTACHMENTS ----
+        McpToolDefinition(
+            name = "list_attachments",
+            description = "List all embedded files/media referenced in a note (stored name, original display name, legend, MIME type, size).",
+            inputSchema = schemaObject {
+                put("uuid", propString("Note UUID."))
+                put("note_id", propInt("Local numeric note ID."))
+            },
+            annotations = McpToolAnnotations(title = "List Note Attachments", readOnlyHint = true, idempotentHint = true),
+        ),
+        McpToolDefinition(
+            name = "read_attachment",
+            description = "Read an attachment of a note: extracts text from PDF/DOCX/ODT/RTF/HTML/plain text, returns native MCP image for pictures, or metadata for other binaries.",
+            inputSchema = schemaObject(required = listOf("stored_name")) {
+                put("uuid", propString("Note UUID."))
+                put("note_id", propInt("Local numeric note ID."))
+                put("stored_name", propString("Stored attachment filename (e.g. '<uuid>.pdf' from list_attachments or note Markdown)."))
+            },
+            annotations = McpToolAnnotations(title = "Read Note Attachment", readOnlyHint = true, idempotentHint = true),
+        ),
+        McpToolDefinition(
+            name = "attach_file",
+            description = "Attach a local file from disk to a note (copied/sealed into Noteelus storage; sensitive system paths are blocked) and optionally append its Markdown embed.",
+            inputSchema = schemaObject(required = listOf("local_path")) {
+                put("uuid", propString("Note UUID."))
+                put("note_id", propInt("Local numeric note ID."))
+                put("local_path", propString("Absolute local file path on disk (max 50 MiB)."))
+                put("legend", propString("Optional caption/legend for the attachment."))
+                put("append_to_note", propBool("Append the Markdown embed line to the note automatically (default true)."))
+            },
+            annotations = McpToolAnnotations(title = "Attach Local File", readOnlyHint = false),
+        ),
+
+        // ---- CLIPBOARD HISTORY (MACCY — OPT-IN) ----
+        McpToolDefinition(
+            name = "search_clipboard",
+            description = "Search or list recent entries in Noteelus's local Maccy clipboard history (requires clipboard opt-in enabled in Settings > MCP).",
+            inputSchema = schemaObject {
+                put("query", propString("Optional search query."))
+                put("kind", propString("Optional entry kind filter.", enum = listOf("text", "url", "image", "files")))
+                put("pinned_only", propBool("Return only pinned clipboard entries (default false)."))
+                put("limit", propInt("Maximum entries to return (default 20, max 100)."))
+            },
+            annotations = McpToolAnnotations(title = "Search Clipboard History", readOnlyHint = true, idempotentHint = true),
+        ),
+        McpToolDefinition(
+            name = "read_clipboard_image",
+            description = "Read the image of an IMAGE clipboard history entry as native MCP image content.",
+            inputSchema = schemaObject(required = listOf("entry_id")) {
+                put("entry_id", propString("Clipboard entry ID from search_clipboard."))
+            },
+            annotations = McpToolAnnotations(title = "Read Clipboard Image", readOnlyHint = true, idempotentHint = true),
+        ),
+    )
+
+    val RESOURCES: List<McpResourceDefinition> = listOf(
+        McpResourceDefinition(
+            uri = "noteelus://guide/notee1",
+            name = "Notee 1 Syntax Reference",
+            description = "Complete Notee 1 Markdown, ::var fields, Table: formulas, ::note links, charts, and travel maps syntax guide.",
+            mimeType = "text/markdown",
+        ),
+        McpResourceDefinition(
+            uri = "noteelus://workspace/index",
+            name = "Workspace Tree Index",
+            description = "Live JSON overview of allowed Spaces, Containers, Folders, and Notes.",
+            mimeType = "application/json",
+        ),
+        McpResourceDefinition(
+            uri = "noteelus://active-note",
+            name = "Currently Open Note",
+            description = "Content and metadata of the note currently open in Noteelus.",
+            mimeType = "text/markdown",
+        ),
+        McpResourceDefinition(
+            uri = "noteelus://agenda/this-week",
+            name = "This Week's Agenda",
+            description = "Live JSON snapshot of the current week's goal, tasks, board, magnets, and calendar events.",
+            mimeType = "application/json",
+        ),
+    )
+
+    val PROMPTS: List<McpPromptDefinition> = listOf(
+        McpPromptDefinition(
+            name = "summarize_active_note",
+            description = "Summarize the note currently open in Noteelus, highlighting key decisions, open tasks, and computed formula values.",
+            arguments = listOf(
+                McpPromptArgument("style", "Optional summary style (e.g. 'bullet points', 'executive', 'action items').", required = false),
+            ),
+        ),
+        McpPromptDefinition(
+            name = "weekly_review",
+            description = "Review this week's Noteelus Agenda (goal, unfinished tasks, Kanban board, calendar events) and propose a prioritized plan.",
+            arguments = listOf(
+                McpPromptArgument("date", "Optional ISO date 'YYYY-MM-DD' within the target week.", required = false),
+            ),
+        ),
+        McpPromptDefinition(
+            name = "create_structured_note",
+            description = "Draft and save a rich Notee 1 note (using ::var fields, Table: formulas, callouts, or :::details sections) into Noteelus.",
+            arguments = listOf(
+                McpPromptArgument("topic", "Topic or goal of the note to create.", required = true),
+                McpPromptArgument("destination", "Optional Space / Container / Folder target.", required = false),
+            ),
+        ),
+    )
+
+    fun toolsFor(writeEnabled: Boolean, clipboardEnabled: Boolean): List<McpToolDefinition> =
+        allTools.filter { tool ->
+            (writeEnabled || tool.name !in WRITE_TOOL_NAMES) &&
+                (clipboardEnabled || tool.name !in CLIPBOARD_TOOL_NAMES)
+        }
+
+    fun isWriteTool(toolName: String): Boolean = toolName in WRITE_TOOL_NAMES
+    fun isClipboardTool(toolName: String): Boolean = toolName in CLIPBOARD_TOOL_NAMES
+}
