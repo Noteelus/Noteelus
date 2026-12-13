@@ -65,6 +65,10 @@
     <priority>0.75</priority>
   </url>
   <url>
+    <loc>https://noteelus.github.io/guide/ai-assistants-mcp/</loc>
+    <priority>0.75</priority>
+  </url>
+  <url>
     <loc>https://noteelus.github.io/guide/privacy-and-vaults/</loc>
     <priority>0.75</priority>
   </url>
@@ -126,6 +130,10 @@
   </url>
   <url>
     <loc>https://noteelus.github.io/guide/zh-cn/teamwork-and-sharing/</loc>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/guide/zh-cn/ai-assistants-mcp/</loc>
     <priority>0.7</priority>
   </url>
   <url>
@@ -193,6 +201,10 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://noteelus.github.io/guide/ru/ai-assistants-mcp/</loc>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://noteelus.github.io/guide/ru/privacy-and-vaults/</loc>
     <priority>0.7</priority>
   </url>
@@ -254,6 +266,10 @@
   </url>
   <url>
     <loc>https://noteelus.github.io/guide/es/teamwork-and-sharing/</loc>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/guide/es/ai-assistants-mcp/</loc>
     <priority>0.7</priority>
   </url>
   <url>
@@ -321,6 +337,10 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://noteelus.github.io/guide/pt-br/ai-assistants-mcp/</loc>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://noteelus.github.io/guide/pt-br/privacy-and-vaults/</loc>
     <priority>0.7</priority>
   </url>
@@ -385,6 +405,10 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://noteelus.github.io/guide/fr/ai-assistants-mcp/</loc>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://noteelus.github.io/guide/fr/privacy-and-vaults/</loc>
     <priority>0.7</priority>
   </url>
@@ -446,6 +470,10 @@
   </url>
   <url>
     <loc>https://noteelus.github.io/guide/tr/teamwork-and-sharing/</loc>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/guide/tr/ai-assistants-mcp/</loc>
     <priority>0.7</priority>
   </url>
   <url>

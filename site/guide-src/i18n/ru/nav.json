@@ -67,6 +67,12 @@
           "title": "Совместная работа и локальный Wi-Fi",
           "description": "Делитесь живой заметкой или папкой через Google Drive либо редактируйте заметки вместе в реальном времени по одному Wi-Fi в LAN-пространствах.",
           "file": "teamwork-and-sharing.md"
+        },
+        {
+          "slug": "ai-assistants-mcp",
+          "title": "ИИ-ассистенты (MCP)",
+          "description": "Подключайте локальных ИИ-ассистентов, таких как Claude, Cursor или Antigravity, к заметкам, живым формулам, еженедельнику и вложениям.",
+          "file": "ai-assistants-mcp.md"
         }
       ]
     },

@@ -67,6 +67,12 @@
           "title": "Ekip Çalışması, Paylaşım ve Yerel Wi-Fi",
           "description": "Google Drive üzerinden canlı bir not veya klasör paylaşın ya da LAN Alanları ile aynı Wi-Fi ağında gerçek zamanlı olarak birlikte düzenleyin.",
           "file": "teamwork-and-sharing.md"
+        },
+        {
+          "slug": "ai-assistants-mcp",
+          "title": "Yapay Zeka Asistanları (MCP)",
+          "description": "Claude, Cursor veya Antigravity gibi yerel yapay zeka asistanlarını notlarınıza, canlı formüllerinize, ajandanıza ve dosya eklerinize bağlayın.",
+          "file": "ai-assistants-mcp.md"
         }
       ]
     },

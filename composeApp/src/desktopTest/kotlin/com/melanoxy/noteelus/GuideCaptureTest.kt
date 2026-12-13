@@ -56,6 +56,18 @@ import com.melanoxy.noteelus.data.keychain.KeychainCustomField
 import com.melanoxy.noteelus.data.keychain.KeychainEntry
 import com.melanoxy.noteelus.data.keychain.KeychainEntryKind
 import com.melanoxy.noteelus.data.keychain.KeychainRepository
+import com.melanoxy.noteelus.data.mcp.DesktopMcpSettingsSnapshot
+import com.melanoxy.noteelus.data.mcp.McpActivityEntry
+import com.melanoxy.noteelus.data.mcp.McpClientApp
+import com.melanoxy.noteelus.data.mcp.McpClientInstallStatus
+import com.melanoxy.noteelus.data.mcp.McpServerRunState
+import com.melanoxy.noteelus.data.mcp.McpSpaceChoice
+import com.melanoxy.noteelus.data.mcp.McpToastNotification
+import com.melanoxy.noteelus.ui.capture.captureWindowShadow
+import com.melanoxy.noteelus.ui.mcp.McpToastCard
+import com.melanoxy.noteelus.ui.screens.settings.McpActivityCard
+import com.melanoxy.noteelus.ui.screens.settings.McpClientsCard
+import com.melanoxy.noteelus.ui.screens.settings.McpControlsCard
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetInstanceEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetTemplateEntity
@@ -1481,5 +1493,150 @@ class GuideCaptureTest {
 
         captureVariant("guide-agenda.png", ThemeMode.Light, DarkBackground.Graphite)
         captureVariant("guide-agenda-dark.png", ThemeMode.Dark, DarkBackground.Ink)
+    }
+
+    @Test
+    fun captureMcpServerGuide() {
+        if (!shouldRun()) return
+        val prevLocale = java.util.Locale.getDefault()
+        java.util.Locale.setDefault(java.util.Locale.ENGLISH)
+        try {
+            val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
+            val snapshot = DesktopMcpSettingsSnapshot(
+                isAvailable = true,
+                enabled = true,
+                runState = McpServerRunState.LISTENING,
+                writeEnabled = true,
+                clipboardEnabled = false,
+                showWriteToast = true,
+                endpointUrl = "http://127.0.0.1:41731/mcp",
+                activePort = 41731,
+                maskedToken = "8f4a9c••••••d21e",
+                spaces = listOf(
+                    McpSpaceChoice(1L, "s-personal", "Personal", allowed = true),
+                    McpSpaceChoice(2L, "s-work", "Work", allowed = true),
+                    McpSpaceChoice(3L, "s-travel", "Travel", allowed = true),
+                ),
+                allSpacesAllowed = true,
+                clients = listOf(
+                    McpClientInstallStatus(McpClientApp.CLAUDE_DESKTOP, detected = true, installed = true),
+                    McpClientInstallStatus(McpClientApp.CURSOR, detected = true, installed = false),
+                    McpClientInstallStatus(McpClientApp.CLAUDE_CODE, detected = true, installed = true, needsUpdate = true),
+                    McpClientInstallStatus(McpClientApp.ANTIGRAVITY, detected = true, installed = true),
+                ),
+                recentActivity = listOf(
+                    McpActivityEntry("a1", now - 12_000L, "append_table_row", "Added table row in \"Lisbon Budget\"", isWrite = true, success = true, noteId = 1L, noteTitle = "Lisbon Budget"),
+                    McpActivityEntry("a2", now - 75_000L, "read_note", "Read \"Q4 Product Plan\"", isWrite = false, success = true, noteId = 2L, noteTitle = "Q4 Product Plan"),
+                    McpActivityEntry("a4", now - 600_000L, "move_note", "Refused (encrypted border)", isWrite = true, success = false, errorMessage = "ENCRYPTED_BORDER"),
+                ),
+            )
+            val toast = McpToastNotification(
+                id = 1L,
+                summary = "Added table row in \"Lisbon Budget\"",
+                noteId = 1L,
+                noteTitle = "Lisbon Budget",
+            )
+
+            fun captureVariant(outName: String, themeMode: ThemeMode, darkBg: DarkBackground) {
+                val isDark = themeMode == ThemeMode.Dark
+                val backdropBg = if (isDark) Color(0xFF0E131B) else Color(0xFFECEAE3)
+                TestScene(width = 1880, height = 1340, density = 2f) {
+                    NoteeTheme(
+                        themeMode = themeMode,
+                        darkBackground = darkBg,
+                        accent = AccentColor.Coral,
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(backdropBg)
+                                .padding(horizontal = 28.dp, vertical = 24.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "Settings  /  AI Connector (MCP)",
+                                    style = com.melanoxy.noteelus.ui.theme.NoteeStyle().copy(
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Notee.colors.text,
+                                    ),
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(Notee.colors.menuBg)
+                                        .border(0.5.dp, Notee.colors.menuBorder, RoundedCornerShape(999.dp))
+                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                ) {
+                                    Text(
+                                        text = "Local loopback only (127.0.0.1)",
+                                        style = com.melanoxy.noteelus.ui.theme.NoteeStyle().copy(
+                                            fontSize = 11.sp,
+                                            color = Notee.colors.textMuted,
+                                        ),
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth().weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                                verticalAlignment = Alignment.Top,
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                                ) {
+                                    McpControlsCard(state = snapshot)
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        contentAlignment = Alignment.CenterStart,
+                                    ) {
+                                        McpToastCard(
+                                            toast = toast,
+                                            onOpenNote = {},
+                                            onDismiss = {},
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .captureWindowShadow(
+                                                    cornerRadius = 12.dp,
+                                                    isDark = Notee.colors.isDark,
+                                                    ambientSigma = 7.dp,
+                                                    ambientOffsetY = 4.dp,
+                                                    contactSigma = 2.5.dp,
+                                                    contactOffsetY = 1.5.dp,
+                                                ),
+                                        )
+                                    }
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                                ) {
+                                    McpClientsCard(
+                                        state = snapshot,
+                                        feedbackMessage = "Antigravity configured",
+                                    )
+                                    McpActivityCard(state = snapshot)
+                                }
+                            }
+                        }
+                    }
+                }.use { scene ->
+                    scene.stepFrames(15, 24L)
+                    savePng(decodePng(scene.pngAtTheClock()), File(outRoot, outName))
+                }
+            }
+
+            captureVariant("guide-mcp-server.png", ThemeMode.Light, DarkBackground.Graphite)
+            captureVariant("guide-mcp-server-dark.png", ThemeMode.Dark, DarkBackground.Ink)
+        } finally {
+            java.util.Locale.setDefault(prevLocale)
+        }
     }
 }

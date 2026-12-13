@@ -67,6 +67,12 @@
           "title": "团队协作、分享与局域网",
           "description": "通过 Google Drive 分享实时笔记或文件夹，或在同一 Wi-Fi 下使用局域网空间实时协作编辑。",
           "file": "teamwork-and-sharing.md"
+        },
+        {
+          "slug": "ai-assistants-mcp",
+          "title": "AI 助手（MCP）",
+          "description": "将 Claude、Cursor 或 Antigravity 等本地 AI 助手直接连接到你的笔记、实时公式、每周日程与附件。",
+          "file": "ai-assistants-mcp.md"
         }
       ]
     },

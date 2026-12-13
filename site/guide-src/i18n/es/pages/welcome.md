@@ -17,6 +17,7 @@ Todo se guarda en local en tu ordenador o teléfono. No necesitas crear ninguna 
 - [Capturas en barra y portapapeles](/guide/quick-capture-and-clipboard/) | Haz capturas de pantalla, páginas con desplazamiento manual, vídeos con audio, clips web, texto OCR e historial local del portapapeles desde la barra del sistema.
 - [Sincronización entre ordenador y móvil](/guide/phone-and-sync/) | Envía la app de Android a tu teléfono con un código QR y sincroniza entre dispositivos mediante tu propio Google Drive.
 - [Colaboración, enlaces y Wi-Fi local](/guide/teamwork-and-sharing/) | Comparte un plan de viaje con un enlace o edita notas en tiempo real en la misma red Wi-Fi con Espacios LAN.
+- [Asistentes de IA (MCP)](/guide/ai-assistants-mcp/) | Conecta Claude, Cursor o Antigravity en local para buscar y editar notas, fórmulas, agenda y archivos adjuntos.
 - [Carpetas privadas bloqueadas](/guide/privacy-and-vaults/) | Protege pasaportes, documentos fiscales y diarios personales con contraseña o biometría.
 - [Contraseñas, códigos 2FA y tarjetas](/guide/keychain/) | Guarda inicios de sesión, códigos 2FA de 6 dígitos y tarjetas de pago con autocompletado en Android y escritura automática en escritorio.
 :::

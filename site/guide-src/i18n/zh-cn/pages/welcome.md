@@ -17,6 +17,7 @@ Noteelus 是一款支持 macOS、Windows 与 Android 的离线笔记本。你可
 - [菜单栏捕获与剪贴板](/guide/quick-capture-and-clipboard/) | 从菜单栏快速截图、手动滚动截长图、录制带声音的屏幕视频、剪藏网页、OCR 取字并查看本地剪贴板历史。
 - [电脑与手机同步](/guide/phone-and-sync/) | 通过二维码将 Android 应用发送到手机，并利用你自己的 Google Drive 在多设备间同步。
 - [团队协作、分享与局域网](/guide/teamwork-and-sharing/) | 通过链接分享旅行计划，或在同一 Wi-Fi 下使用局域网空间实时协同编辑笔记。
+- [AI 助手（MCP）](/guide/ai-assistants-mcp/) | 在本地连接 Claude、Cursor 或 Antigravity，直接搜索和编辑笔记、公式、日程与附件。
 - [私密加密文件夹](/guide/privacy-and-vaults/) | 使用密码或生物识别锁定护照、税务文档和个人日记。
 - [密码、2FA 验证码与银行卡](/guide/keychain/) | 保存登录信息、6 位 2FA 验证码与银行卡，支持 Android 自动填充与桌面端自动输入。
 :::
