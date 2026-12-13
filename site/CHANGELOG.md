@@ -2,6 +2,13 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.174] - 2026-12-13
+- Unified **Agenda** into a single global view (removing the *Active | All* space switcher and deduplicating default magnets across spaces), while keeping access to notes from all spaces with Space badges in the note picker.
+- Added standalone Google Calendar account sign-in directly from Settings (independent of Google Drive), multi-account calendar sync, and a target calendar selector when creating events.
+- Added event recurrence frequencies (*None*, *Daily*, *Mon–Fri*, *Weekly*, *Monthly*, *Yearly*) with Google Calendar `RRULE` support and local recurring expansion (Room v21 migration), alongside a redesigned **Agenda** event dialog.
+- Replaced the Desktop **Agenda** *Today* pill with a clickable full date title (`Weekday Day Month Year ▾`) anchored to the calendar navigator popover.
+- Made the *Visible calendars* list (with compact checkboxes) and non-empty *Trash* section collapsed by default in Settings.
+
 ## [1.0.173] - 2026-12-12
 - Added a clickable localized **Month Year** title (e.g., *December 2026*) beside **Today** in the Desktop **Agenda** top bar (and used full month names in the calendar navigator popover).
 - Restored the **This week** title paired with a subtle week-number pill (e.g., *Wk 50*, without the date range) in the bottom week strip.
