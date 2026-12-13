@@ -5,7 +5,9 @@ import com.melanoxy.noteelus.notee.NoteeKey
 import kotlinx.serialization.Serializable
 import java.io.File
 import java.nio.charset.StandardCharsets
+import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.PosixFilePermission
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -37,27 +39,37 @@ internal fun constantTimeEquals(a: String, b: String): Boolean =
         b.toByteArray(StandardCharsets.UTF_8),
     )
 
+internal fun writeTextAtomically(target: File, content: String, ownerOnly: Boolean = false) {
+    target.parentFile?.mkdirs()
+    val tmp = File(target.parentFile, "${target.name}.noteelus.tmp")
+    val ownerPerms = setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)
+    tmp.writeText(content, StandardCharsets.UTF_8)
+    if (ownerOnly) {
+        runCatching { Files.setPosixFilePermissions(tmp.toPath(), ownerPerms) }
+    }
+    try {
+        try {
+            Files.move(
+                tmp.toPath(),
+                target.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE,
+            )
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
+    } catch (e: Throwable) {
+        runCatching { tmp.delete() }
+        throw e
+    }
+    if (ownerOnly) {
+        runCatching { Files.setPosixFilePermissions(target.toPath(), ownerPerms) }
+    }
+}
+
 internal fun writeMcpRuntimeInfo(file: File, info: DesktopMcpRuntimeInfo) {
-    file.parentFile?.mkdirs()
-    val tmp = File(file.parentFile, "${file.name}.tmp")
     val payload = mcpJson.encodeToString(DesktopMcpRuntimeInfo.serializer(), info)
-    tmp.writeText(payload, StandardCharsets.UTF_8)
-    runCatching {
-        Files.setPosixFilePermissions(
-            tmp.toPath(),
-            setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE),
-        )
-    }
-    if (!tmp.renameTo(file)) {
-        file.writeText(payload, StandardCharsets.UTF_8)
-        tmp.delete()
-    }
-    runCatching {
-        Files.setPosixFilePermissions(
-            file.toPath(),
-            setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE),
-        )
-    }
+    writeTextAtomically(file, payload, ownerOnly = true)
 }
 
 internal fun readMcpRuntimeInfo(file: File): DesktopMcpRuntimeInfo? {

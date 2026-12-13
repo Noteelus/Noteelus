@@ -151,6 +151,18 @@ class DesktopMcpTransportAndInstallerTest {
             )
             assertEquals(401, revoked.statusCode())
             assertEquals(rotated, readMcpRuntimeInfo(runtimeFile)?.token)
+
+            // 7. Strict Host & Origin URI validation blocks userinfo/suffix spoofing and allows IPv6 loopback
+            assertTrue(DesktopMcpHttpServer.isLoopbackHost("127.0.0.1:41731"))
+            assertTrue(DesktopMcpHttpServer.isLoopbackHost("localhost"))
+            assertTrue(DesktopMcpHttpServer.isLoopbackHost("[::1]:41731"))
+            assertFalse(DesktopMcpHttpServer.isLoopbackHost("127.0.0.1:80@evil.com"))
+            assertFalse(DesktopMcpHttpServer.isLoopbackHost("[::1]evil.com"))
+            assertTrue(DesktopMcpHttpServer.isLoopbackOrigin("https://[::1]:41731"))
+            assertTrue(DesktopMcpHttpServer.isLoopbackOrigin("http://localhost:41731"))
+            assertFalse(DesktopMcpHttpServer.isLoopbackOrigin("http://localhost:80@evil.com"))
+            assertFalse(DesktopMcpHttpServer.isLoopbackOrigin("http://127.0.0.1.evil.com"))
+            assertFalse(DesktopMcpHttpServer.isLoopbackOrigin("http://localhost:41731/path"))
         } finally {
             server.close()
             cleanup()
@@ -213,6 +225,14 @@ class DesktopMcpTransportAndInstallerTest {
             val resultJson = mcpJson.parseToJsonElement(callOut).jsonObject["result"]!!.jsonObject
             val bodyText = resultJson["content"]!!.jsonArray.first().jsonObject["text"]!!.jsonPrimitive.content
             assertTrue("Perso" in bodyText)
+
+            // Rotate server token while bridge has cached the old token -> bridge transparently recovers from 401
+            lazyServer!!.updateToken(generateMcpBearerToken())
+            val afterRotateOut = bridge.handleLine("""{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"get_workspace_tree","arguments":{}}}""")
+            assertNotNull(afterRotateOut)
+            val afterRotateObj = mcpJson.parseToJsonElement(afterRotateOut).jsonObject
+            assertNull(afterRotateObj["error"], "Bridge must recover from 401 after token rotation: $afterRotateOut")
+            assertEquals(1, wakeCount.get(), "Token rotation recovery must not spawn a second Noteelus process")
         } finally {
             lazyServer?.close()
             cleanup()

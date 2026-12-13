@@ -380,15 +380,24 @@ class McpServerEngineTest {
         h.repo.createNote(NotePlace.Folder(persoFolder), "Perso Secret", "Mon journal perso", persoNoteUuid)
         h.repo.createNote(NotePlace.Folder(travailFolder), "Spec Travail", "Architecture MCP", travailNoteUuid)
 
-        // 1. Space allowlist isolates Perso when only Travail is allowed
+        // 1. Space allowlist isolates Perso when only Travail is allowed (and toggle UX behaves cleanly)
+        val persoSpaceUuid = perso.uuid
         val travailSpaceUuid = h.db.spaceDao().spaceById(travailId)!!.uuid
-        h.settingsStore.setAllowedSpaceUuids(setOf(travailSpaceUuid))
+        val allSpaceUuids = setOf(persoSpaceUuid, travailSpaceUuid)
+        h.settingsStore.toggleAllowedSpace(travailSpaceUuid, allSpaceUuids)
+        assertEquals(setOf(travailSpaceUuid), h.settingsStore.current.allowedSpaceUuids)
         val (readPersoErr, _) = h.callTool("read_note", buildJsonObject { put("uuid", persoNoteUuid) })
         assertTrue(readPersoErr, "Note in disallowed Space must not be readable")
         val (readTravailErr, travailRead) = h.callTool("read_note", buildJsonObject { put("uuid", travailNoteUuid) })
         assertFalse(readTravailErr)
         assertEquals("Spec Travail", travailRead["title"]!!.jsonPrimitive.content)
-        h.settingsStore.setAllowedSpaceUuids(emptySet())
+        // Toggling the remaining Space returns to "All Spaces" (emptySet)
+        h.settingsStore.toggleAllowedSpace(persoSpaceUuid, allSpaceUuids)
+        assertEquals(emptySet(), h.settingsStore.current.allowedSpaceUuids)
+        // Toggling off the only allowed Space also returns to "All Spaces"
+        h.settingsStore.toggleAllowedSpace(travailSpaceUuid, allSpaceUuids)
+        h.settingsStore.toggleAllowedSpace(travailSpaceUuid, allSpaceUuids)
+        assertEquals(emptySet(), h.settingsStore.current.allowedSpaceUuids)
 
         // 2. Keychain container is ALWAYS invisible & forbidden
         val kcPrepared = h.vault.prepareKeychainCreation("Trousseau", ContainerColor.Green, perso.id, "SuperPass123!".toCharArray())
@@ -405,6 +414,24 @@ class McpServerEngineTest {
         assertFalse(kcNoteUuid in treeText)
         val (kcReadErr, _) = h.callTool("read_note", buildJsonObject { put("uuid", kcNoteUuid) })
         assertTrue(kcReadErr, "Keychain note must never be readable even while unlocked")
+        val (kcCreateErr, kcCreateRes) = h.callTool(
+            "create_note",
+            buildJsonObject {
+                put("title", "Should Fail")
+                put("container", "Trousseau")
+            },
+        )
+        assertTrue(kcCreateErr, "Creating a note targeting a Keychain container name must be refused")
+        assertEquals("KEYCHAIN_FORBIDDEN", kcCreateRes["code"]!!.jsonPrimitive.content)
+        val (kcFolderErr, kcFolderRes) = h.callTool(
+            "create_folder",
+            buildJsonObject {
+                put("name", "Subfolder")
+                put("container", "Trousseau")
+            },
+        )
+        assertTrue(kcFolderErr, "Creating a folder inside a Keychain container name must be refused")
+        assertEquals("KEYCHAIN_FORBIDDEN", kcFolderRes["code"]!!.jsonPrimitive.content)
 
         // 3. Normal encrypted container: accessible when unlocked, blocked when locked, never crosses border outward
         val encId = h.db.containerDao().insertLast(ContainerEntity(name = "Coffre", color = ContainerColor.Violet, spaceId = perso.id))
@@ -424,6 +451,21 @@ class McpServerEngineTest {
         val (unlockedReadErr, unlockedRead) = h.callTool("read_note", buildJsonObject { put("uuid", encNoteUuid) })
         assertFalse(unlockedReadErr)
         assertEquals("Clause confidentielle", unlockedRead["content"]!!.jsonPrimitive.content)
+
+        // Attachment inside an unlocked encrypted container reports non-null sealed size_bytes
+        val sealedSample = File(h.tempDir, "contrat-annexe.txt").apply { writeText("Contenu chiffré 12345") }
+        val (encAttErr, encAttRes) = h.callTool(
+            "attach_file",
+            buildJsonObject {
+                put("uuid", encNoteUuid)
+                put("local_path", sealedSample.absolutePath)
+            },
+        )
+        assertFalse(encAttErr, "Attaching to unlocked encrypted note failed: $encAttRes")
+        val (encListErr, encListRes) = h.callTool("list_attachments", buildJsonObject { put("uuid", encNoteUuid) })
+        assertFalse(encListErr)
+        val encSize = encListRes["attachments"]!!.jsonArray.first().jsonObject["size_bytes"]!!.jsonPrimitive.long
+        assertTrue(encSize > 0L, "Encrypted attachment size_bytes must be resolved via file UUID")
 
         val (borderErr, borderRes) = h.callTool(
             "move_note",
@@ -491,6 +533,21 @@ class McpServerEngineTest {
         )
         assertFalse(updErr2)
 
+        // Place an agenda magnet without weekly_recurring -> defaults to false (matching schema)
+        val (preWeekErr, preWeekRes) = h.callTool("get_agenda_week", buildJsonObject { put("date", todayIso) })
+        assertFalse(preWeekErr)
+        val firstTemplateUuid = preWeekRes["templates"]!!.jsonArray.first().jsonObject["uuid"]!!.jsonPrimitive.content
+        val (magErr, magRes) = h.callTool(
+            "place_agenda_magnet",
+            buildJsonObject {
+                put("template_uuid", firstTemplateUuid)
+                put("date", todayIso)
+                put("detail", "18h")
+            },
+        )
+        assertFalse(magErr, "place_agenda_magnet failed: $magRes")
+        assertFalse(magRes["recurring"]!!.jsonPrimitive.boolean)
+
         val (weekErr, weekRes) = h.callTool("get_agenda_week", buildJsonObject { put("date", todayIso) })
         assertFalse(weekErr)
         assertEquals("Finir le mode MCP", weekRes["weekly_goal"]!!.jsonPrimitive.content)
@@ -498,6 +555,9 @@ class McpServerEngineTest {
         val dayTasks = dayObj["tasks"]!!.jsonArray
         assertEquals(1, dayTasks.size)
         assertTrue(dayTasks[0].jsonObject["done"]!!.jsonPrimitive.boolean)
+        val dayMagnets = dayObj["magnets"]!!.jsonArray
+        assertEquals(1, dayMagnets.size)
+        assertFalse(dayMagnets[0].jsonObject["recurring"]!!.jsonPrimitive.boolean)
 
         // Attachments: attach valid local text file, read it back, reject sensitive path
         val validFile = File(h.tempDir, "notes-annexe.txt").apply { writeText("Contenu annexe important 42") }

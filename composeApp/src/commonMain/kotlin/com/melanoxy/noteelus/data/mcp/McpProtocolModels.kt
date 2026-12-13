@@ -1,13 +1,19 @@
 package com.melanoxy.noteelus.data.mcp
 
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 const val MCP_PROTOCOL_VERSION_LATEST = "2025-03-26"
@@ -52,6 +58,11 @@ data class JsonRpcResponse(
     val id: JsonElement? = null,
     val result: JsonElement? = null,
     val error: JsonRpcError? = null,
+)
+
+data class McpRawDispatchResult(
+    val responseJson: String?,
+    val isInitialize: Boolean = false,
 )
 
 @Serializable
@@ -113,9 +124,6 @@ data class McpToolCallResult(
     val isError: Boolean = false,
 ) {
     companion object {
-        fun text(text: String, isError: Boolean = false): McpToolCallResult =
-            McpToolCallResult(content = listOf(McpContentBlock.text(text)), isError = isError)
-
         fun json(payload: JsonElement, isError: Boolean = false): McpToolCallResult =
             McpToolCallResult(
                 content = listOf(McpContentBlock.text(mcpJson.encodeToString(JsonElement.serializer(), payload))),
@@ -158,6 +166,74 @@ fun jsonRpcSuccess(id: JsonElement?, result: JsonElement): JsonRpcResponse =
 
 fun jsonRpcFailure(id: JsonElement?, code: Int, message: String, data: JsonElement? = null): JsonRpcResponse =
     JsonRpcResponse(id = id, error = JsonRpcError(code = code, message = message, data = data))
+
+internal sealed interface StaticMcpOutcome {
+    data object NotStatic : StaticMcpOutcome
+    data object NotificationIgnored : StaticMcpOutcome
+    data class Replied(val response: JsonRpcResponse) : StaticMcpOutcome
+}
+
+/**
+ * Shared handler for stateless MCP lifecycle & catalog methods (`initialize`, `ping`,
+ * `tools/list`, `resources/list`, `prompts/list`, and client notifications).
+ * Reused by both [McpServerEngine] and the offline `--mcp` stdio bridge so their responses stay identical.
+ */
+internal fun handleStaticMcpMethod(
+    method: String,
+    id: JsonElement?,
+    params: JsonObject,
+    appVersion: String,
+    writeEnabled: Boolean,
+    clipboardEnabled: Boolean,
+): StaticMcpOutcome {
+    val isNotification = id == null
+    return when (method) {
+        "initialize" -> {
+            val requested = params.str("protocolVersion")
+            val negotiated = requested?.takeIf { it in MCP_SUPPORTED_PROTOCOL_VERSIONS } ?: MCP_PROTOCOL_VERSION_LATEST
+            val result = buildJsonObject {
+                put("protocolVersion", negotiated)
+                put("capabilities", buildJsonObject {
+                    put("tools", buildJsonObject { put("listChanged", true) })
+                    put("resources", buildJsonObject { put("subscribe", false); put("listChanged", false) })
+                    put("prompts", buildJsonObject { put("listChanged", false) })
+                })
+                put("serverInfo", buildJsonObject {
+                    put("name", "noteelus")
+                    put("version", appVersion)
+                })
+                put("instructions", MCP_SERVER_INSTRUCTIONS)
+            }
+            StaticMcpOutcome.Replied(jsonRpcSuccess(id, result))
+        }
+        "notifications/initialized", "notifications/cancelled" -> StaticMcpOutcome.NotificationIgnored
+        "ping" -> if (isNotification) StaticMcpOutcome.NotificationIgnored
+        else StaticMcpOutcome.Replied(jsonRpcSuccess(id, JsonObject(emptyMap())))
+        "tools/list" -> {
+            val tools = McpToolCatalog.toolsFor(writeEnabled = writeEnabled, clipboardEnabled = clipboardEnabled)
+            StaticMcpOutcome.Replied(jsonRpcSuccess(id, buildJsonObject { put("tools", mcpJson.encodeToJsonElement(tools)) }))
+        }
+        "resources/list" -> StaticMcpOutcome.Replied(
+            jsonRpcSuccess(id, buildJsonObject { put("resources", mcpJson.encodeToJsonElement(McpToolCatalog.RESOURCES)) })
+        )
+        "prompts/list" -> StaticMcpOutcome.Replied(
+            jsonRpcSuccess(id, buildJsonObject { put("prompts", mcpJson.encodeToJsonElement(McpToolCatalog.PROMPTS)) })
+        )
+        else -> StaticMcpOutcome.NotStatic
+    }
+}
+
+internal fun JsonObject.str(key: String): String? =
+    (this[key] as? JsonPrimitive)?.takeUnless { it is JsonNull }?.contentOrNull
+
+internal fun JsonObject.bool(key: String): Boolean? =
+    (this[key] as? JsonPrimitive)?.takeUnless { it is JsonNull }?.booleanOrNull
+
+internal fun JsonObject.int(key: String): Int? =
+    (this[key] as? JsonPrimitive)?.takeUnless { it is JsonNull }?.intOrNull
+
+internal fun JsonObject.long(key: String): Long? =
+    (this[key] as? JsonPrimitive)?.takeUnless { it is JsonNull }?.longOrNull
 
 internal fun schemaObject(
     required: List<String> = emptyList(),

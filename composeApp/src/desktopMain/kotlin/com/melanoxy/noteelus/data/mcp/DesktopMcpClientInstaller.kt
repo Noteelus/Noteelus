@@ -168,14 +168,8 @@ class DesktopMcpClientInstaller(
     }
 
     private fun writeJsonAtomically(target: File, root: JsonObject) {
-        target.parentFile?.mkdirs()
         val encoded = prettyMcpJson.encodeToString(JsonElement.serializer(), root) + "\n"
-        val tmp = File(target.parentFile, "${target.name}.noteelus.tmp")
-        tmp.writeText(encoded, StandardCharsets.UTF_8)
-        if (!tmp.renameTo(target)) {
-            target.writeText(encoded, StandardCharsets.UTF_8)
-            tmp.delete()
-        }
+        writeTextAtomically(target, encoded, ownerOnly = false)
     }
 
     companion object {

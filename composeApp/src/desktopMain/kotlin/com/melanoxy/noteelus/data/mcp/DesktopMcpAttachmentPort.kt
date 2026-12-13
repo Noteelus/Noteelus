@@ -10,10 +10,10 @@ import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.data.services.appDataDirectory
 import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.vault.uuidPartOf
 import com.melanoxy.noteelus.notee.noteeEscapedAlt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.Paint
@@ -47,8 +47,8 @@ class DesktopMcpAttachmentPort(
     override suspend fun sizeOfAttachment(storedName: String, encryptedContainerUuid: String?): Long? {
         if (encryptedContainerUuid != null) {
             val v = vault ?: return null
-            val info = v.sealedFilesHere(encryptedContainerUuid)[storedName]
-            return info?.first
+            val uuid = uuidPartOf(storedName) ?: return null
+            return v.sealedFilesHere(encryptedContainerUuid)[uuid]?.first
         }
         return storage.fileSize("${storage.getStoragePath()}/$storedName")
     }
@@ -175,53 +175,20 @@ class DesktopMcpAttachmentPort(
     }
 
     private fun encodeImageForMcp(meta: McpAttachmentMeta, bytes: ByteArray, originalMime: String): McpAttachmentReadResult {
-        return try {
-            val image = Image.makeFromEncoded(bytes)
-            val w = image.width
-            val h = image.height
-            val needsResize = w > MAX_IMAGE_EDGE_PX || h > MAX_IMAGE_EDGE_PX
-            val finalBytes: ByteArray
-            val finalMime: String
-            val outW: Int
-            val outH: Int
-            if (!needsResize && bytes.size <= MAX_IMAGE_ENCODED_BYTES && originalMime in setOf("image/png", "image/jpeg", "image/webp", "image/gif")) {
-                finalBytes = bytes
-                finalMime = originalMime
-                outW = w
-                outH = h
-            } else {
-                val scale = minOf(1.0f, MAX_IMAGE_EDGE_PX.toFloat() / maxOf(w, h).coerceAtLeast(1))
-                outW = (w * scale).toInt().coerceAtLeast(1)
-                outH = (h * scale).toInt().coerceAtLeast(1)
-                val surface = Surface.makeRasterN32Premul(outW, outH)
-                surface.canvas.drawImageRect(
-                    image = image,
-                    src = Rect.makeWH(w.toFloat(), h.toFloat()),
-                    dst = Rect.makeWH(outW.toFloat(), outH.toFloat()),
-                    samplingMode = SamplingMode.LINEAR,
-                    paint = Paint(),
-                    strict = true,
-                )
-                val resized = surface.makeImageSnapshot()
-                val encoded = resized.encodeToData(EncodedImageFormat.JPEG, 82)?.bytes
-                    ?: resized.encodeToData(EncodedImageFormat.PNG)?.bytes
-                    ?: bytes
-                finalBytes = encoded
-                finalMime = "image/jpeg"
-                surface.close()
-                resized.close()
-            }
-            image.close()
-            McpAttachmentReadResult.ImageContent(
-                meta = meta,
-                base64Data = Base64.getEncoder().encodeToString(finalBytes),
-                mimeType = finalMime,
-                width = outW,
-                height = outH,
-            )
-        } catch (_: Throwable) {
-            McpAttachmentReadResult.BinaryMetaOnly(meta, "Image could not be decoded for inline preview.")
-        }
+        val encoded = encodeSkiaImageForMcp(
+            bytes = bytes,
+            originalMime = originalMime,
+            maxEdgePx = MAX_IMAGE_EDGE_PX,
+            maxEncodedBytes = MAX_IMAGE_ENCODED_BYTES,
+            preferPng = false,
+        ) ?: return McpAttachmentReadResult.BinaryMetaOnly(meta, "Image could not be decoded for inline preview.")
+        return McpAttachmentReadResult.ImageContent(
+            meta = meta,
+            base64Data = Base64.getEncoder().encodeToString(encoded.bytes),
+            mimeType = encoded.mimeType,
+            width = encoded.width,
+            height = encoded.height,
+        )
     }
 
     companion object {
@@ -266,3 +233,58 @@ class DesktopMcpAttachmentPort(
         }
     }
 }
+
+internal data class EncodedMcpImage(
+    val bytes: ByteArray,
+    val mimeType: String,
+    val width: Int,
+    val height: Int,
+)
+
+private val PASSTHROUGH_IMAGE_MIMES = setOf("image/png", "image/jpeg", "image/webp", "image/gif")
+
+internal fun encodeSkiaImageForMcp(
+    bytes: ByteArray,
+    originalMime: String,
+    maxEdgePx: Int,
+    maxEncodedBytes: Int,
+    preferPng: Boolean,
+): EncodedMcpImage? = runCatching {
+    Image.makeFromEncoded(bytes).use { image ->
+        val w = image.width
+        val h = image.height
+        val needsResize = w > maxEdgePx || h > maxEdgePx
+        if (!needsResize && bytes.size <= maxEncodedBytes && originalMime in PASSTHROUGH_IMAGE_MIMES) {
+            return@use EncodedMcpImage(bytes = bytes, mimeType = originalMime, width = w, height = h)
+        }
+        val scale = minOf(1.0f, maxEdgePx.toFloat() / maxOf(w, h).coerceAtLeast(1))
+        val outW = (w * scale).toInt().coerceAtLeast(1)
+        val outH = (h * scale).toInt().coerceAtLeast(1)
+        Surface.makeRasterN32Premul(outW, outH).use { surface ->
+            Paint().use { paint ->
+                surface.canvas.drawImageRect(
+                    image = image,
+                    src = Rect.makeWH(w.toFloat(), h.toFloat()),
+                    dst = Rect.makeWH(outW.toFloat(), outH.toFloat()),
+                    samplingMode = SamplingMode.LINEAR,
+                    paint = paint,
+                    strict = true,
+                )
+            }
+            surface.makeImageSnapshot().use { resized ->
+                val encodedPair = if (preferPng) {
+                    resized.encodeToData(EncodedImageFormat.PNG)?.use { it.bytes to "image/png" }
+                        ?: resized.encodeToData(EncodedImageFormat.JPEG, 82)?.use { it.bytes to "image/jpeg" }
+                } else {
+                    resized.encodeToData(EncodedImageFormat.JPEG, 82)?.use { it.bytes to "image/jpeg" }
+                        ?: resized.encodeToData(EncodedImageFormat.PNG)?.use { it.bytes to "image/png" }
+                }
+                if (encodedPair != null) {
+                    EncodedMcpImage(bytes = encodedPair.first, mimeType = encodedPair.second, width = outW, height = outH)
+                } else {
+                    EncodedMcpImage(bytes = bytes, mimeType = originalMime, width = w, height = h)
+                }
+            }
+        }
+    }
+}.getOrNull()

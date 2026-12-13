@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -25,6 +24,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,8 +46,10 @@ import com.melanoxy.noteelus.data.mcp.McpServerRunState
 import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.utils.getString
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.mcp_settings_activity_clear
 import noteelus.composeapp.generated.resources.mcp_settings_activity_empty
@@ -89,6 +91,7 @@ import noteelus.composeapp.generated.resources.mcp_settings_token_regenerated
 import noteelus.composeapp.generated.resources.mcp_settings_write_toast
 import noteelus.composeapp.generated.resources.mcp_settings_write_toast_desc
 import noteelus.composeapp.generated.resources.settings_section_mcp
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
 
@@ -103,6 +106,7 @@ internal fun McpSettingsSection() {
     if (!state.isAvailable) return
     val controller = DesktopMcpBridge.controller ?: return
 
+    val uiScope = rememberCoroutineScope()
     var feedbackMessage by remember { mutableStateOf<String?>(null) }
     var feedbackSeq by remember { mutableStateOf(0) }
     LaunchedEffect(feedbackSeq) {
@@ -112,15 +116,11 @@ internal fun McpSettingsSection() {
         }
     }
 
-    val copiedText = stringResource(Res.string.mcp_settings_copied)
-    val regeneratedText = stringResource(Res.string.mcp_settings_token_regenerated)
-    val installedFmt = stringResource(Res.string.mcp_settings_client_installed_feedback, "%s")
-    val removedFmt = stringResource(Res.string.mcp_settings_client_removed_feedback, "%s")
-    val errorFmt = stringResource(Res.string.mcp_settings_client_error_feedback, "%s", "%s")
-
-    fun notify(msg: String) {
-        feedbackMessage = msg
-        feedbackSeq++
+    fun notifyRes(res: StringResource, vararg args: Any) {
+        uiScope.launch {
+            feedbackMessage = getString(res, *args)
+            feedbackSeq++
+        }
     }
 
     McpSettingsContent(
@@ -134,29 +134,23 @@ internal fun McpSettingsSection() {
         onToggleSpaceAllowed = controller::toggleSpaceAllowed,
         onInstallClient = { client ->
             controller.installClient(client)
-                .onSuccess { notify(installedFmt.replace("%s", client.displayName)) }
+                .onSuccess { notifyRes(Res.string.mcp_settings_client_installed_feedback, client.displayName) }
                 .onFailure { err ->
-                    val first = errorFmt.replaceFirst("%s", client.displayName)
-                    notify(first.replaceFirst("%s", err.message ?: "error"))
+                    notifyRes(Res.string.mcp_settings_client_error_feedback, client.displayName, err.message ?: "error")
                 }
         },
         onUninstallClient = { client ->
             controller.uninstallClient(client)
-                .onSuccess { notify(removedFmt.replace("%s", client.displayName)) }
+                .onSuccess { notifyRes(Res.string.mcp_settings_client_removed_feedback, client.displayName) }
                 .onFailure { err ->
-                    val first = errorFmt.replaceFirst("%s", client.displayName)
-                    notify(first.replaceFirst("%s", err.message ?: "error"))
+                    notifyRes(Res.string.mcp_settings_client_error_feedback, client.displayName, err.message ?: "error")
                 }
         },
-        onCopyHttp = {
-            if (controller.copyHttpConfig()) notify(copiedText)
-        },
-        onCopyStdio = {
-            if (controller.copyStdioConfig()) notify(copiedText)
-        },
+        onCopyHttp = { if (controller.copyHttpConfig()) notifyRes(Res.string.mcp_settings_copied) },
+        onCopyStdio = { if (controller.copyStdioConfig()) notifyRes(Res.string.mcp_settings_copied) },
         onRegenerateToken = {
             controller.regenerateToken()
-            notify(regeneratedText)
+            notifyRes(Res.string.mcp_settings_token_regenerated)
         },
         onClearActivity = controller::clearActivity,
         onOpenNote = controller::openNoteFromActivity,
@@ -184,7 +178,6 @@ internal fun McpSettingsContent(
 ) {
     SettingsSectionHeader(stringResource(Res.string.settings_section_mcp))
 
-    // Card 1: Server toggle, live status, permissions, Spaces allowlist, sensitive toggles
     SettingsCard(
         {
             Column(Modifier.fillMaxWidth()) {
@@ -227,15 +220,15 @@ internal fun McpSettingsContent(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            McpFilterChip(
-                                label = stringResource(Res.string.mcp_settings_spaces_all),
-                                selected = state.allSpacesAllowed,
+                            McpChipButton(
+                                text = stringResource(Res.string.mcp_settings_spaces_all),
+                                emphasized = state.allSpacesAllowed,
                                 onClick = onSetAllSpacesAllowed,
                             )
                             state.spaces.forEach { space ->
-                                McpFilterChip(
-                                    label = space.name,
-                                    selected = !state.allSpacesAllowed && space.allowed,
+                                McpChipButton(
+                                    text = space.name,
+                                    emphasized = !state.allSpacesAllowed && space.allowed,
                                     onClick = { onToggleSpaceAllowed(space.uuid) },
                                 )
                             }
@@ -266,7 +259,6 @@ internal fun McpSettingsContent(
         } else null,
     )
 
-    // Card 2: 1-click AI assistant setup + manual HTTP/stdio config & token management
     AnimatedVisibility(visible = state.enabled) {
         Column(Modifier.fillMaxWidth()) {
             Spacer(Modifier.height(10.dp))
@@ -276,10 +268,7 @@ internal fun McpSettingsContent(
                         label = stringResource(Res.string.mcp_settings_clients_title),
                         description = stringResource(Res.string.mcp_settings_clients_desc),
                         below = {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 state.clients.forEach { item ->
                                     McpClientRow(
                                         status = item,
@@ -306,10 +295,7 @@ internal fun McpSettingsContent(
                     SettingsRow(
                         label = stringResource(Res.string.mcp_settings_manual_title),
                         below = {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -338,21 +324,9 @@ internal fun McpSettingsContent(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     verticalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
-                                    McpPillButton(
-                                        text = stringResource(Res.string.mcp_settings_copy_http),
-                                        emphasized = true,
-                                        onClick = onCopyHttp,
-                                    )
-                                    McpPillButton(
-                                        text = stringResource(Res.string.mcp_settings_copy_stdio),
-                                        emphasized = false,
-                                        onClick = onCopyStdio,
-                                    )
-                                    McpPillButton(
-                                        text = stringResource(Res.string.mcp_settings_regenerate_token),
-                                        emphasized = false,
-                                        onClick = onRegenerateToken,
-                                    )
+                                    McpChipButton(stringResource(Res.string.mcp_settings_copy_http), emphasized = true, onClick = onCopyHttp)
+                                    McpChipButton(stringResource(Res.string.mcp_settings_copy_stdio), emphasized = false, onClick = onCopyStdio)
+                                    McpChipButton(stringResource(Res.string.mcp_settings_regenerate_token), emphasized = false, onClick = onRegenerateToken)
                                 }
                             }
                         },
@@ -360,19 +334,13 @@ internal fun McpSettingsContent(
                 },
             )
 
-            // Card 3: Recent MCP activity log
             Spacer(Modifier.height(10.dp))
             SettingsCard(
                 {
                     SettingsRow(
                         label = stringResource(Res.string.mcp_settings_activity_title),
                         trailing = if (state.recentActivity.isNotEmpty()) {
-                            {
-                                SettingsAction(
-                                    text = stringResource(Res.string.mcp_settings_activity_clear),
-                                    onClick = onClearActivity,
-                                )
-                            }
+                            { SettingsAction(stringResource(Res.string.mcp_settings_activity_clear), onClick = onClearActivity) }
                         } else null,
                         below = {
                             if (state.recentActivity.isEmpty()) {
@@ -381,10 +349,7 @@ internal fun McpSettingsContent(
                                     style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textMuted),
                                 )
                             } else {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalArrangement = Arrangement.spacedBy(5.dp),
-                                ) {
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     state.recentActivity.take(8).forEach { entry ->
                                         McpActivityRow(entry = entry, onOpenNote = onOpenNote)
                                     }
@@ -421,48 +386,10 @@ private fun McpStatusBadge(state: DesktopMcpSettingsSnapshot) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(7.dp)
-                .clip(CircleShape)
-                .background(dotColor),
-        )
+        Box(Modifier.size(7.dp).clip(CircleShape).background(dotColor))
         Text(
             text = text,
             style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-private fun McpFilterChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val shape = RoundedCornerShape(7.dp)
-    Box(
-        modifier = Modifier
-            .clip(shape)
-            .background(if (selected) Notee.colors.accent.copy(alpha = 0.16f) else Notee.colors.insetBg)
-            .border(
-                width = 0.75.dp,
-                color = if (selected) Notee.colors.accent else Notee.colors.border,
-                shape = shape,
-            )
-            .pointerHoverIcon(PointerIcon.Hand)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 9.dp, vertical = 5.dp),
-    ) {
-        Text(
-            text = label,
-            style = NoteeStyle().copy(
-                fontSize = 11.5.sp,
-                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                color = if (selected) Notee.colors.accent else Notee.colors.text,
-            ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -520,10 +447,7 @@ private fun McpClientRow(
         }
         if (status.installed) {
             if (status.needsUpdate) {
-                SettingsAction(
-                    text = stringResource(Res.string.mcp_settings_client_update),
-                    onClick = onInstall,
-                )
+                SettingsAction(stringResource(Res.string.mcp_settings_client_update), onClick = onInstall)
             }
             SettingsAction(
                 text = stringResource(Res.string.mcp_settings_client_remove),
@@ -531,7 +455,7 @@ private fun McpClientRow(
                 onClick = onUninstall,
             )
         } else {
-            McpPillButton(
+            McpChipButton(
                 text = stringResource(Res.string.mcp_settings_client_install),
                 emphasized = status.detected,
                 onClick = onInstall,
@@ -541,7 +465,7 @@ private fun McpClientRow(
 }
 
 @Composable
-private fun McpPillButton(
+private fun McpChipButton(
     text: String,
     emphasized: Boolean,
     onClick: () -> Unit,
@@ -553,7 +477,7 @@ private fun McpPillButton(
             .background(if (emphasized) Notee.colors.accent.copy(alpha = 0.16f) else Notee.colors.insetBg)
             .border(
                 width = 0.75.dp,
-                color = if (emphasized) Notee.colors.accent.copy(alpha = 0.75f) else Notee.colors.border,
+                color = if (emphasized) Notee.colors.accent.copy(alpha = 0.85f) else Notee.colors.border,
                 shape = shape,
             )
             .pointerHoverIcon(PointerIcon.Hand)
@@ -564,10 +488,11 @@ private fun McpPillButton(
             text = text,
             style = NoteeStyle().copy(
                 fontSize = 11.5.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = if (emphasized) FontWeight.Medium else FontWeight.Normal,
                 color = if (emphasized) Notee.colors.accent else Notee.colors.text,
             ),
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -588,21 +513,17 @@ private fun McpActivityRow(
         else -> stringResource(Res.string.mcp_settings_activity_read_badge)
     }
     val noteId = entry.noteId
-    val rowMod = Modifier
-        .fillMaxWidth()
-        .clip(RoundedCornerShape(7.dp))
-        .background(Notee.colors.insetBg)
-        .then(
-            if (noteId != null && noteId > 0L) {
-                Modifier
-                    .pointerHoverIcon(PointerIcon.Hand)
-                    .clickable(role = Role.Button) { onOpenNote(noteId) }
-            } else Modifier
-        )
-        .padding(horizontal = 8.dp, vertical = 6.dp)
-
     Row(
-        modifier = rowMod,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(7.dp))
+            .background(Notee.colors.insetBg)
+            .then(
+                if (noteId != null && noteId > 0L) {
+                    Modifier.pointerHoverIcon(PointerIcon.Hand).clickable(role = Role.Button) { onOpenNote(noteId) }
+                } else Modifier
+            )
+            .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {

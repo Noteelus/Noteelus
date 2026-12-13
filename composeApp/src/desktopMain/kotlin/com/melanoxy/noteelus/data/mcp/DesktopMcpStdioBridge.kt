@@ -7,25 +7,22 @@ import com.melanoxy.noteelus.data.services.appDataDirectory
 import com.melanoxy.noteelus.ui.screens.settings.getAppVersion
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.encodeToJsonElement
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.put
 import java.io.BufferedReader
 import java.io.BufferedWriter
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.io.InputStreamReader
 import java.io.OutputStream
 import java.io.OutputStreamWriter
 import java.net.URI
 import java.net.http.HttpClient
+import java.net.http.HttpConnectTimeoutException
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.net.http.HttpTimeoutException
 import java.nio.charset.StandardCharsets
 import java.time.Duration
-import java.util.concurrent.atomic.AtomicBoolean
 
 private const val WAKE_POLL_INTERVAL_MS = 200L
 private const val WAKE_TIMEOUT_MS = 12_000L
@@ -55,7 +52,13 @@ class DesktopMcpStdioBridge(
 
     @Volatile
     private var sessionId: String? = null
-    private val wakeAttemptedThisCall = AtomicBoolean(false)
+    @Volatile
+    private var lastRuntime: DesktopMcpRuntimeInfo? = null
+
+    private sealed interface ProxyAttempt {
+        data class Replied(val body: String?) : ProxyAttempt
+        data object Unreachable : ProxyAttempt
+    }
 
     fun runLoop(input: InputStream = System.`in`, output: OutputStream = System.out): Int {
         val reader = BufferedReader(InputStreamReader(input, StandardCharsets.UTF_8))
@@ -84,87 +87,79 @@ class DesktopMcpStdioBridge(
             )
         }
 
-        // If live server is already up, proxy directly
-        val live = findLiveRuntime()
-        if (live != null) {
-            return proxyToHttp(live, line)
-        }
-
-        // Offline handling: answer metadata/handshake methods without waking Noteelus
-        val obj = parsed as? JsonObject
-        if (obj != null) {
-            val method = obj["method"]?.jsonPrimitive?.contentOrNull
-            val id = obj["id"]
-            val isNotification = id == null
-            val params = obj["params"] as? JsonObject ?: JsonObject(emptyMap())
-            when (method) {
-                "initialize" -> {
-                    val requested = params["protocolVersion"]?.jsonPrimitive?.contentOrNull
-                    val negotiated = if (requested != null && requested in MCP_SUPPORTED_PROTOCOL_VERSIONS) {
-                        requested
-                    } else MCP_PROTOCOL_VERSION_LATEST
-                    val result = buildJsonObject {
-                        put("protocolVersion", negotiated)
-                        put("capabilities", buildJsonObject {
-                            put("tools", buildJsonObject { put("listChanged", true) })
-                            put("resources", buildJsonObject { put("subscribe", false); put("listChanged", false) })
-                            put("prompts", buildJsonObject { put("listChanged", false) })
-                        })
-                        put("serverInfo", buildJsonObject {
-                            put("name", "noteelus")
-                            put("version", appVersion)
-                        })
-                        put("instructions", MCP_SERVER_INSTRUCTIONS)
-                    }
-                    return mcpJson.encodeToString(JsonRpcResponse.serializer(), jsonRpcSuccess(id, result))
-                }
-                "notifications/initialized", "notifications/cancelled" -> return null
-                "ping" -> return if (isNotification) null else mcpJson.encodeToString(
-                    JsonRpcResponse.serializer(),
-                    jsonRpcSuccess(id, JsonObject(emptyMap())),
-                )
-                "tools/list" -> {
-                    val cfg = McpSettingsStore(deviceSettingsProvider()).current
-                    val tools = McpToolCatalog.toolsFor(cfg.writeEnabled, cfg.clipboardEnabled)
-                    val result = buildJsonObject { put("tools", mcpJson.encodeToJsonElement(tools)) }
-                    return mcpJson.encodeToString(JsonRpcResponse.serializer(), jsonRpcSuccess(id, result))
-                }
-                "resources/list" -> {
-                    val result = buildJsonObject { put("resources", mcpJson.encodeToJsonElement(McpToolCatalog.RESOURCES)) }
-                    return mcpJson.encodeToString(JsonRpcResponse.serializer(), jsonRpcSuccess(id, result))
-                }
-                "prompts/list" -> {
-                    val result = buildJsonObject { put("prompts", mcpJson.encodeToJsonElement(McpToolCatalog.PROMPTS)) }
-                    return mcpJson.encodeToString(JsonRpcResponse.serializer(), jsonRpcSuccess(id, result))
+        // 1. Reuse the last live runtime first to avoid an extra /health round-trip per call
+        lastRuntime?.let { cached ->
+            when (val attempt = proxyToHttp(cached, line, allowRefreshRetry = true)) {
+                is ProxyAttempt.Replied -> return attempt.body
+                ProxyAttempt.Unreachable -> {
+                    lastRuntime = null
+                    sessionId = null
                 }
             }
         }
 
-        // Actual execution call while Noteelus is closed -> check mcp.enabled before silent tray wake-up
+        // 2. Discover a live runtime from mcp-server.json
+        findLiveRuntime()?.let { live ->
+            lastRuntime = live
+            when (val attempt = proxyToHttp(live, line, allowRefreshRetry = true)) {
+                is ProxyAttempt.Replied -> return attempt.body
+                ProxyAttempt.Unreachable -> {
+                    lastRuntime = null
+                    sessionId = null
+                }
+            }
+        }
+
+        // 3. Offline handling: answer metadata/handshake methods without waking Noteelus
         val cfg = McpSettingsStore(deviceSettingsProvider()).current
-        val reqId = (parsed as? JsonObject)?.get("id")
+        val obj = parsed as? JsonObject
+        if (obj != null) {
+            val method = obj.str("method")
+            val id = obj["id"]
+            val params = obj["params"] as? JsonObject ?: JsonObject(emptyMap())
+            if (method != null) {
+                when (
+                    val outcome = handleStaticMcpMethod(
+                        method = method,
+                        id = id,
+                        params = params,
+                        appVersion = appVersion,
+                        writeEnabled = cfg.writeEnabled,
+                        clipboardEnabled = cfg.clipboardEnabled,
+                    )
+                ) {
+                    StaticMcpOutcome.NotificationIgnored -> return null
+                    is StaticMcpOutcome.Replied -> return mcpJson.encodeToString(JsonRpcResponse.serializer(), outcome.response)
+                    StaticMcpOutcome.NotStatic -> Unit
+                }
+            }
+        }
+
+        // 4. Actual execution call while Noteelus is closed -> check mcp.enabled before silent tray wake-up
+        val reqId = obj?.get("id")
         if (!cfg.enabled) {
-            return if (reqId == null && parsed !is JsonArray) null else mcpJson.encodeToString(
-                JsonRpcResponse.serializer(),
-                jsonRpcFailure(
-                    reqId,
-                    MCP_ERROR_DISABLED,
-                    "Noteelus MCP server is disabled. Open Noteelus > Settings > MCP to enable it.",
-                ),
+            return if (reqId == null && parsed !is JsonArray) null else encodeFailure(
+                reqId,
+                MCP_ERROR_DISABLED,
+                "Noteelus MCP server is disabled. Open Noteelus > Settings > MCP to enable it.",
             )
         }
 
         val woken = wakeAndWaitForServer()
         if (woken != null) {
-            return proxyToHttp(woken, line)
+            lastRuntime = woken
+            when (val attempt = proxyToHttp(woken, line, allowRefreshRetry = true)) {
+                is ProxyAttempt.Replied -> return attempt.body
+                ProxyAttempt.Unreachable -> {
+                    lastRuntime = null
+                    sessionId = null
+                }
+            }
         }
-        return if (reqId == null && parsed !is JsonArray) null else mcpJson.encodeToString(
-            JsonRpcResponse.serializer(),
-            jsonRpcFailure(
-                reqId,
-                JSON_RPC_INTERNAL_ERROR,
-                "Could not connect to Noteelus MCP server after background launch. Please open Noteelus.",
-            ),
+        return if (reqId == null && parsed !is JsonArray) null else encodeFailure(
+            reqId,
+            JSON_RPC_INTERNAL_ERROR,
+            "Could not connect to Noteelus MCP server after background launch. Please open Noteelus.",
         )
     }
 
@@ -203,7 +198,11 @@ class DesktopMcpStdioBridge(
         return findLiveRuntime()
     }
 
-    private fun proxyToHttp(info: DesktopMcpRuntimeInfo, rawJson: String): String? {
+    private fun proxyToHttp(
+        info: DesktopMcpRuntimeInfo,
+        rawJson: String,
+        allowRefreshRetry: Boolean,
+    ): ProxyAttempt {
         return try {
             val builder = HttpRequest.newBuilder()
                 .uri(URI.create(info.url))
@@ -216,24 +215,58 @@ class DesktopMcpStdioBridge(
             val resp = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
             resp.headers().firstValue("Mcp-Session-Id").ifPresent { sessionId = it }
             when (resp.statusCode()) {
-                202, 204 -> null
-                200 -> resp.body().takeIf { it.isNotBlank() }
-                401 -> mcpJson.encodeToString(
-                    JsonRpcResponse.serializer(),
-                    jsonRpcFailure(extractId(rawJson), MCP_ERROR_UNAUTHORIZED, "MCP authentication failed. Retry to pick up the refreshed token."),
-                )
-                else -> mcpJson.encodeToString(
-                    JsonRpcResponse.serializer(),
-                    jsonRpcFailure(extractId(rawJson), JSON_RPC_INTERNAL_ERROR, "Noteelus MCP HTTP error ${resp.statusCode()}"),
+                202, 204 -> ProxyAttempt.Replied(null)
+                200 -> ProxyAttempt.Replied(resp.body().takeIf { it.isNotBlank() })
+                401 -> {
+                    if (allowRefreshRetry) {
+                        val refreshed = readMcpRuntimeInfo(runtimeFile)
+                        if (refreshed != null && (refreshed.token != info.token || refreshed.port != info.port)) {
+                            lastRuntime = refreshed
+                            sessionId = null
+                            return proxyToHttp(refreshed, rawJson, allowRefreshRetry = false)
+                        }
+                    }
+                    ProxyAttempt.Replied(
+                        encodeFailure(
+                            extractId(rawJson),
+                            MCP_ERROR_UNAUTHORIZED,
+                            "MCP authentication failed. Retry to pick up the refreshed token.",
+                        ),
+                    )
+                }
+                else -> ProxyAttempt.Replied(
+                    encodeFailure(
+                        extractId(rawJson),
+                        JSON_RPC_INTERNAL_ERROR,
+                        "Noteelus MCP HTTP error ${resp.statusCode()}",
+                    ),
                 )
             }
+        } catch (_: HttpConnectTimeoutException) {
+            ProxyAttempt.Unreachable
+        } catch (t: HttpTimeoutException) {
+            ProxyAttempt.Replied(
+                encodeFailure(
+                    extractId(rawJson),
+                    JSON_RPC_INTERNAL_ERROR,
+                    "Timed out waiting for Noteelus MCP server: ${t.message}",
+                ),
+            )
+        } catch (_: IOException) {
+            ProxyAttempt.Unreachable
         } catch (t: Throwable) {
-            mcpJson.encodeToString(
-                JsonRpcResponse.serializer(),
-                jsonRpcFailure(extractId(rawJson), JSON_RPC_INTERNAL_ERROR, "Failed to reach Noteelus MCP server: ${t.message}"),
+            ProxyAttempt.Replied(
+                encodeFailure(
+                    extractId(rawJson),
+                    JSON_RPC_INTERNAL_ERROR,
+                    "Failed to reach Noteelus MCP server: ${t.message}",
+                ),
             )
         }
     }
+
+    private fun encodeFailure(id: kotlinx.serialization.json.JsonElement?, code: Int, message: String): String =
+        mcpJson.encodeToString(JsonRpcResponse.serializer(), jsonRpcFailure(id, code, message))
 
     private fun extractId(rawJson: String) =
         runCatching { (mcpJson.parseToJsonElement(rawJson) as? JsonObject)?.get("id") }.getOrNull()

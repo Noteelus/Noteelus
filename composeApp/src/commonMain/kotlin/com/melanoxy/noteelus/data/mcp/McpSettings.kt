@@ -41,12 +41,6 @@ class McpSettingsStore(
 
     val current: McpConfig get() = _config.value
 
-    fun reload(): McpConfig {
-        val loaded = readFromSettings()
-        _config.value = loaded
-        return loaded
-    }
-
     fun setEnabled(enabled: Boolean): McpConfig {
         settings.setBoolean(McpSettingKeys.ENABLED, enabled)
         return update { it.copy(enabled = enabled) }
@@ -67,29 +61,30 @@ class McpSettingsStore(
         return update { it.copy(showWriteToast = show) }
     }
 
-    fun setPreferredPort(port: Int): McpConfig {
-        val clamped = port.coerceIn(1024, 65535)
-        settings.setInt(McpSettingKeys.PORT, clamped)
-        return update { it.copy(preferredPort = clamped) }
-    }
-
     fun setAllowedSpaceUuids(uuids: Set<String>): McpConfig {
         val cleaned = uuids.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
         settings.setString(McpSettingKeys.ALLOWED_SPACE_UUIDS, cleaned.sorted().joinToString(","))
         return update { it.copy(allowedSpaceUuids = cleaned) }
     }
 
+    /**
+     * Toggles a single Space filter chip:
+     * - From "All Spaces" (empty set, chips shown unselected), clicking a Space selects ONLY that Space.
+     * - Otherwise toggles membership; selecting all Spaces or unselecting the last one returns to "All Spaces".
+     */
     fun toggleAllowedSpace(spaceUuid: String, allSpaceUuids: Set<String>): McpConfig {
         val cur = _config.value.allowedSpaceUuids
-        val effective = if (cur.isEmpty()) allSpaceUuids else cur
-        val next = if (spaceUuid in effective) {
-            val reduced = effective - spaceUuid
-            if (reduced.isEmpty()) effective else reduced // always keep at least one Space
-        } else {
-            effective + spaceUuid
+        val next = when {
+            cur.isEmpty() -> setOf(spaceUuid)
+            spaceUuid in cur -> cur - spaceUuid
+            else -> cur + spaceUuid
         }
-        val stored = if (allSpaceUuids.isNotEmpty() && next.containsAll(allSpaceUuids)) emptySet() else next
-        return setAllowedSpaceUuids(stored)
+        val normalized = if (next.isEmpty() || (allSpaceUuids.isNotEmpty() && next.containsAll(allSpaceUuids))) {
+            emptySet()
+        } else {
+            next
+        }
+        return setAllowedSpaceUuids(normalized)
     }
 
     private fun update(block: (McpConfig) -> McpConfig): McpConfig {

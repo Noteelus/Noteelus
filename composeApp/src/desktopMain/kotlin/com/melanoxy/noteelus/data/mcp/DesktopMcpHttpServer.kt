@@ -10,9 +10,9 @@ import java.io.File
 import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.URI
 import java.nio.charset.StandardCharsets
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -34,7 +34,6 @@ class DesktopMcpHttpServer(
 ) : Closeable {
 
     private val closed = AtomicBoolean(false)
-    private val sessions = ConcurrentHashMap.newKeySet<String>()
     private val executor = Executors.newCachedThreadPool { runnable ->
         Thread(runnable, "noteelus-mcp-http").apply { isDaemon = true }
     }
@@ -55,7 +54,6 @@ class DesktopMcpHttpServer(
 
     fun updateToken(newToken: String) {
         bearerToken = newToken
-        sessions.clear()
         publishRuntimeFile()
     }
 
@@ -122,10 +120,7 @@ class DesktopMcpHttpServer(
                     exchange.responseHeaders.set("Allow", "POST, DELETE")
                     sendEmpty(exchange, 204)
                 }
-                "DELETE" -> {
-                    exchange.requestHeaders.getFirst("Mcp-Session-Id")?.let { sessions.remove(it) }
-                    sendEmpty(exchange, 204)
-                }
+                "DELETE" -> sendEmpty(exchange, 204)
                 "GET" -> {
                     exchange.responseHeaders.set("Allow", "POST, DELETE")
                     sendEmpty(exchange, 405)
@@ -161,16 +156,14 @@ class DesktopMcpHttpServer(
         }
         val bodyText = rawBytes.toString(StandardCharsets.UTF_8)
         val incomingSession = exchange.requestHeaders.getFirst("Mcp-Session-Id")?.trim()?.takeIf { it.isNotEmpty() }
-        val responseJson = runBlocking { engine.handleRawJson(bodyText) }
+        val dispatch = runBlocking { engine.dispatchRawJson(bodyText) }
 
-        val sessionId = incomingSession ?: if (bodyText.contains("\"initialize\"")) {
-            UUID.randomUUID().toString().also { sessions.add(it) }
-        } else null
+        val sessionId = incomingSession ?: if (dispatch.isInitialize) UUID.randomUUID().toString() else null
         if (sessionId != null) {
-            sessions.add(sessionId)
             exchange.responseHeaders.set("Mcp-Session-Id", sessionId)
         }
 
+        val responseJson = dispatch.responseJson
         if (responseJson == null) {
             sendEmpty(exchange, 202)
         } else {
@@ -254,21 +247,18 @@ class DesktopMcpHttpServer(
     companion object {
         internal fun isLoopbackHost(hostHeader: String?): Boolean {
             if (hostHeader.isNullOrBlank()) return false
-            val h = hostHeader.lowercase()
-            val hostOnly = when {
-                h.startsWith("[") -> h.substringBefore(']') + "]"
-                else -> h.substringBefore(':')
-            }
-            return hostOnly == "127.0.0.1" || hostOnly == "localhost" || hostOnly == "[::1]"
+            return isLoopbackOrigin("http://$hostHeader")
         }
 
         internal fun isLoopbackOrigin(originHeader: String): Boolean {
-            val o = originHeader.lowercase()
-            return o == "http://127.0.0.1" || o.startsWith("http://127.0.0.1:") ||
-                o == "http://localhost" || o.startsWith("http://localhost:") ||
-                o == "http://[::1]" || o.startsWith("http://[::1]:") ||
-                o == "https://127.0.0.1" || o.startsWith("https://127.0.0.1:") ||
-                o == "https://localhost" || o.startsWith("https://localhost:")
+            val uri = runCatching { URI(originHeader) }.getOrNull() ?: return false
+            val scheme = uri.scheme?.lowercase() ?: return false
+            if (scheme != "http" && scheme != "https") return false
+            if (uri.userInfo != null) return false
+            if (!uri.rawPath.isNullOrEmpty() || uri.rawQuery != null || uri.rawFragment != null) return false
+            if (uri.port != -1 && uri.port !in 1..65535) return false
+            val host = uri.host?.lowercase() ?: return false
+            return host == "127.0.0.1" || host == "localhost" || host == "::1" || host == "[::1]"
         }
     }
 }
