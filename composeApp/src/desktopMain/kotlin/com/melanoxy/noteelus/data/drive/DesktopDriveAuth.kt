@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.data.drive
 
+import com.melanoxy.noteelus.data.agenda.CALENDAR_EVENTS_SCOPE
+import com.melanoxy.noteelus.data.agenda.CALENDAR_LIST_READONLY_SCOPE
 import com.melanoxy.noteelus.data.services.NoteeKeyStore
 import com.melanoxy.noteelus.data.services.desktopNoteeKeyStore
 import com.melanoxy.noteelus.data.services.isOnThePath
@@ -63,6 +65,7 @@ class DesktopDriveAuth(
     private val openBrowser: (String) -> Boolean = ::openInBrowser,
     private val timeout: Duration = 5.minutes,
     private val now: () -> Long = System::currentTimeMillis,
+    private val onCalendarGrant: (suspend (email: String, refreshToken: String, accessToken: String, expiresInSeconds: Long) -> Unit)? = null,
 ) : DriveAuth {
 
     private class BrowserSignInResult(
@@ -138,6 +141,9 @@ class DesktopDriveAuth(
                 accountState.value = DriveAccount.SignedIn(email)
             }
             onChanged()
+            if (CALENDAR_EVENTS_SCOPE in grant.scopes) {
+                onCalendarGrant?.invoke(email, refresh, grant.accessToken, grant.expiresInSeconds)
+            }
         }
 
         // Forgets the token on this device without calling Google's /revoke endpoint, because
@@ -266,7 +272,12 @@ class DesktopDriveAuth(
             }
             pendingSignIn.getAndSet(receiver)?.replace()
             try {
-                if (!openBrowser(authorizationUrl(clientId, receiver.redirectUri, pkceChallenge(verifier), state, loginHint, selectAccount))) {
+                val scopes = if (onCalendarGrant != null) {
+                    listOf(DRIVE_FILE_SCOPE, CALENDAR_EVENTS_SCOPE, CALENDAR_LIST_READONLY_SCOPE)
+                } else {
+                    listOf(DRIVE_FILE_SCOPE)
+                }
+                if (!openBrowser(authorizationUrl(clientId, receiver.redirectUri, pkceChallenge(verifier), state, loginHint, selectAccount, scopes = scopes))) {
                     return@withContext null
                 }
                 val redirect = withTimeoutOrNull(timeout) { receiver.await() }

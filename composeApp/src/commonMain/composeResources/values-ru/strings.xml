@@ -2055,6 +2055,8 @@
     <string name="agenda_settings_drive_required">Сначала подключите аккаунт Google Drive выше, чтобы привязать Google Календарь.</string>
     <string name="agenda_settings_connect">Подключить Google Календарь</string>
     <string name="agenda_settings_add_calendar_account">Добавить аккаунт Google Календаря</string>
+    <string name="settings_section_google">Google Диск и Календарь</string>
+    <string name="agenda_settings_disconnect_calendar">Отключить Google Календарь</string>
     <string name="agenda_event_calendar_label">Календарь</string>
     <string name="agenda_event_recurrence_label">Повтор</string>
     <string name="agenda_event_recurrence_none">Нет</string>

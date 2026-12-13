@@ -1999,6 +1999,8 @@
     <string name="agenda_settings_drive_required">Connect a Google Drive account above first to link its Google Calendar.</string>
     <string name="agenda_settings_connect">Connect Google Calendar</string>
     <string name="agenda_settings_add_calendar_account">Add a Google Calendar account</string>
+    <string name="settings_section_google">Google Drive &amp; Calendar</string>
+    <string name="agenda_settings_disconnect_calendar">Disconnect Google Calendar</string>
     <string name="agenda_event_calendar_label">Calendar</string>
     <string name="agenda_event_recurrence_label">Repeat</string>
     <string name="agenda_event_recurrence_none">None</string>

@@ -83,7 +83,16 @@ actual fun platformModule(
     }
     single<MediaEditorEngine> { AndroidMediaEditorEngine() }
     single<DeviceSettings> { AndroidDeviceSettings(androidContext()) }
-    single<DriveAuth> { AndroidDriveAuth(androidContext(), driveHttpClient(OkHttp)) }
+    single<DriveAuth> {
+        val calendarAuth = get<com.melanoxy.noteelus.data.agenda.CalendarAuth>() as? com.melanoxy.noteelus.data.agenda.AndroidCalendarAuth
+        AndroidDriveAuth(
+            context = androidContext(),
+            http = driveHttpClient(OkHttp),
+            onCalendarGrant = calendarAuth?.let { cal ->
+                { email, accessToken -> cal.adoptGrant(email, accessToken) }
+            },
+        )
+    }
     single<DriveBackgroundSync> { AndroidDriveBackgroundSync(androidContext()) }
     single { DriveClient(driveHttpClient(OkHttp), get()) }
     single<com.melanoxy.noteelus.data.agenda.CalendarAuth> {

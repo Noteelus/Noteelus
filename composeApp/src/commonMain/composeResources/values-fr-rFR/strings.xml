@@ -1994,6 +1994,8 @@
     <string name="agenda_settings_drive_required">Connectez d’abord un compte Google Drive ci-dessus pour lier son Google Agenda.</string>
     <string name="agenda_settings_connect">Connecter Google Agenda</string>
     <string name="agenda_settings_add_calendar_account">Ajouter un compte Google Agenda</string>
+    <string name="settings_section_google">Google Drive &amp; Agenda</string>
+    <string name="agenda_settings_disconnect_calendar">Déconnecter Google Agenda</string>
     <string name="agenda_event_calendar_label">Calendrier</string>
     <string name="agenda_event_recurrence_label">Répétition</string>
     <string name="agenda_event_recurrence_none">Aucune</string>

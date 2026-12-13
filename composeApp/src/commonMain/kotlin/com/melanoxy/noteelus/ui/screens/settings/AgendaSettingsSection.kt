@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -18,7 +20,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,46 +43,119 @@ import com.melanoxy.noteelus.data.agenda.AgendaCalendarSyncService
 import com.melanoxy.noteelus.data.agenda.AgendaPreferences
 import com.melanoxy.noteelus.data.agenda.CalendarAccountState
 import com.melanoxy.noteelus.data.agenda.CalendarAuth
-import com.melanoxy.noteelus.data.drive.DriveAccount
-import com.melanoxy.noteelus.data.drive.DriveAuth
+import com.melanoxy.noteelus.data.agenda.GoogleCalendarInfo
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
+import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Logout
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Refresh
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.agenda_settings_add_calendar_account
+import noteelus.composeapp.generated.resources.a11y_drive_account_menu
+import noteelus.composeapp.generated.resources.agenda_google_calendar_title
 import noteelus.composeapp.generated.resources.agenda_settings_calendars_header
 import noteelus.composeapp.generated.resources.agenda_settings_connect
 import noteelus.composeapp.generated.resources.agenda_settings_connected_badge
-import noteelus.composeapp.generated.resources.agenda_settings_disconnect
+import noteelus.composeapp.generated.resources.agenda_settings_disconnect_calendar
 import noteelus.composeapp.generated.resources.agenda_settings_disconnected_badge
 import noteelus.composeapp.generated.resources.agenda_settings_no_calendars
 import noteelus.composeapp.generated.resources.agenda_settings_reconnect
-import noteelus.composeapp.generated.resources.agenda_settings_scope_note
 import noteelus.composeapp.generated.resources.agenda_settings_sync_now
-import noteelus.composeapp.generated.resources.drive_not_set_up
+import noteelus.composeapp.generated.resources.drive_sync_now
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.currentKoinScope
 
+class AgendaCalendarSettingsState(
+    private val spaces: List<SpaceEntity>,
+    private val scope: CoroutineScope,
+    private val calendarAuth: CalendarAuth,
+    private val calendarSync: AgendaCalendarSyncService?,
+    private val preferences: AgendaPreferences?,
+    private val calStates: Map<String, CalendarAccountState>,
+    private val calendarsByAccount: Map<String, List<GoogleCalendarInfo>>,
+    @Suppress("unused") private val selectionRevision: Int,
+) {
+    fun stateFor(email: String): CalendarAccountState =
+        calStates[email.lowercase()] ?: calendarAuth.stateFor(email)
+
+    fun calendarsFor(email: String): List<GoogleCalendarInfo> =
+        calendarsByAccount[email.lowercase()].orEmpty()
+
+    fun selectedIdsFor(email: String): Set<String> {
+        val cals = calendarsFor(email)
+        return preferences?.selectedCalendarIds(email) ?: cals.map { it.id }.toSet()
+    }
+
+    fun standaloneCalendarEmails(driveEmailsLower: Set<String>): List<String> = buildList<String> {
+        calStates.values.forEach { state ->
+            val email = when (state) {
+                is CalendarAccountState.Connected -> state.email
+                is CalendarAccountState.MustReconnect -> state.email
+                else -> null
+            } ?: return@forEach
+            val lower = email.lowercase()
+            if (lower !in driveEmailsLower && none { it.equals(email, ignoreCase = true) }) {
+                add(email)
+            }
+        }
+    }
+
+    fun connect(email: String) {
+        scope.launch {
+            if (calendarAuth.connect(email)) {
+                calendarSync?.syncForSpaces(spaces)
+            }
+        }
+    }
+
+    fun connectNewAccount() {
+        scope.launch {
+            val added = calendarAuth.connectNewAccount()
+            if (added != null) {
+                calendarSync?.refreshCalendarsForAccount(added)
+                calendarSync?.syncForSpaces(spaces)
+            }
+        }
+    }
+
+    fun syncNow() {
+        scope.launch {
+            calendarSync?.syncForSpaces(spaces)
+        }
+    }
+
+    fun disconnect(email: String) {
+        scope.launch {
+            calendarSync?.disconnectAndClearAccount(email)
+        }
+    }
+
+    fun toggleCalendar(email: String, calendarId: String, checked: Boolean) {
+        val prefs = preferences ?: return
+        val current = selectedIdsFor(email)
+        val next = if (checked) current + calendarId else current - calendarId
+        prefs.setSelectedCalendarIds(email, next)
+        scope.launch { calendarSync?.syncForSpaces(spaces) }
+    }
+}
+
 @Composable
-fun AgendaSettingsSection(
+fun rememberAgendaCalendarSettingsState(
     spaces: List<SpaceEntity>,
-    driveAuth: DriveAuth?,
     calendarAuth: CalendarAuth? = currentKoinScope().getOrNull(),
     calendarSync: AgendaCalendarSyncService? = currentKoinScope().getOrNull(),
     preferences: AgendaPreferences? = currentKoinScope().getOrNull(),
-) {
+): AgendaCalendarSettingsState? {
+    if (calendarAuth == null || !calendarAuth.isAvailable) return null
     val scope = rememberCoroutineScope()
-    val primaryDrive by remember(driveAuth) {
-        driveAuth?.account ?: MutableStateFlow<DriveAccount>(DriveAccount.NotSetUp)
-    }.collectAsState()
-    val secondaryDrive by remember(driveAuth) {
-        driveAuth?.secondaryAccounts ?: MutableStateFlow(emptyList())
-    }.collectAsState()
-    val calStates by remember(calendarAuth) {
-        calendarAuth?.accounts ?: MutableStateFlow(emptyMap())
-    }.collectAsState()
+    val calStates by remember(calendarAuth) { calendarAuth.accounts }.collectAsState()
     val calendarsByAccount by remember(calendarSync) {
         calendarSync?.calendarsByAccount ?: MutableStateFlow(emptyMap())
     }.collectAsState()
@@ -89,248 +163,277 @@ fun AgendaSettingsSection(
         preferences?.selectedCalendarsRevisionFlow ?: MutableStateFlow(0)
     }.collectAsState()
 
-    val connectedDriveEmails = remember(primaryDrive, secondaryDrive) {
-        buildList {
-            when (val p = primaryDrive) {
-                is DriveAccount.SignedIn -> add(p.email)
-                is DriveAccount.MustReconnect -> add(p.email)
-                else -> Unit
-            }
-            secondaryDrive.forEach { sec ->
-                val e = when (val acc = sec.account) {
-                    is DriveAccount.SignedIn -> acc.email
-                    is DriveAccount.MustReconnect -> acc.email
-                    else -> null
-                }
-                if (e != null && none { it.equals(e, ignoreCase = true) }) add(e)
-            }
-        }
-    }
-
-    val calendarAccountEmails = remember(connectedDriveEmails, calStates) {
-        buildList<String> {
-            fun addUnique(email: String) {
-                if (email.isNotBlank() && none { it.equals(email, ignoreCase = true) }) {
-                    add(email)
-                }
-            }
-            connectedDriveEmails.forEach(::addUnique)
-            calStates.values.forEach { state ->
-                when (state) {
-                    is CalendarAccountState.Connected -> addUnique(state.email)
-                    is CalendarAccountState.MustReconnect -> addUnique(state.email)
-                    else -> Unit
-                }
-            }
-        }
-    }
-
-    LaunchedEffect(calendarAccountEmails, calStates) {
+    LaunchedEffect(calStates) {
         val sync = calendarSync ?: return@LaunchedEffect
-        calendarAccountEmails.forEach { email ->
-            if (calStates[email.lowercase()] is CalendarAccountState.Connected) {
-                if (calendarsByAccount[email.lowercase()].isNullOrEmpty()) {
-                    sync.refreshCalendarsForAccount(email)
-                }
+        var refreshedAny = false
+        calStates.values.filterIsInstance<CalendarAccountState.Connected>().forEach { acc ->
+            if (calendarsByAccount[acc.email.lowercase()].isNullOrEmpty()) {
+                sync.refreshCalendarsForAccount(acc.email)
+                refreshedAny = true
             }
+        }
+        if (refreshedAny) {
+            sync.syncForSpaces(spaces)
         }
     }
 
-    if (calendarAuth == null || !calendarAuth.isAvailable) {
-        SettingsCard(
-            {
-                SettingsRow(
-                    label = stringResource(Res.string.drive_not_set_up),
-                    description = stringResource(Res.string.agenda_settings_scope_note),
-                    labelColor = Notee.colors.textMuted,
-                )
-            },
+    return remember(spaces, calendarAuth, calendarSync, preferences, calStates, calendarsByAccount, selectionRevision) {
+        AgendaCalendarSettingsState(
+            spaces = spaces,
+            scope = scope,
+            calendarAuth = calendarAuth,
+            calendarSync = calendarSync,
+            preferences = preferences,
+            calStates = calStates,
+            calendarsByAccount = calendarsByAccount,
+            selectionRevision = selectionRevision,
         )
-        return
     }
+}
 
-    SettingsCard(
-        *calendarAccountEmails.map { email ->
-            @Composable {
-                val calState = calStates[email.lowercase()] ?: calendarAuth.stateFor(email)
-                val isConnected = calState is CalendarAccountState.Connected
-                val needsReconnect = calState is CalendarAccountState.MustReconnect
+/** Embedded Google Calendar control/list rendered directly inside an account block. */
+@Composable
+fun AccountCalendarSubSection(
+    email: String,
+    state: AgendaCalendarSettingsState,
+) {
+    val calState = state.stateFor(email)
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        HorizontalDivider(
+            thickness = 0.5.dp,
+            color = Notee.colors.divider,
+            modifier = Modifier.padding(horizontal = 12.dp),
+        )
+        when (calState) {
+            is CalendarAccountState.Connected -> {
+                val accountCalendars = state.calendarsFor(email)
+                val selectedIds = remember(calState, accountCalendars, state) {
+                    state.selectedIdsFor(email)
+                }
+                var expanded by remember(email) { mutableStateOf(false) }
+                val selectedCount = accountCalendars.count { it.id in selectedIds }
 
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    SettingsRow(
-                        label = email,
-                        description = when {
-                            isConnected -> stringResource(Res.string.agenda_settings_connected_badge)
-                            else -> stringResource(Res.string.agenda_settings_disconnected_badge)
-                        },
-                        trailingGoesUnderWhenNarrow = true,
-                        trailing = {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                when {
-                                    isConnected -> {
-                                        SettingsAction(stringResource(Res.string.agenda_settings_sync_now)) {
-                                            scope.launch { calendarSync?.syncForSpaces(spaces) }
-                                        }
-                                        SettingsAction(
-                                            text = stringResource(Res.string.agenda_settings_disconnect),
-                                            color = MaterialTheme.colorScheme.error,
-                                        ) {
-                                            scope.launch { calendarSync?.disconnectAndClearAccount(email) }
-                                        }
-                                    }
-                                    needsReconnect -> {
-                                        SettingsAction(stringResource(Res.string.agenda_settings_reconnect)) {
-                                            scope.launch {
-                                                if (calendarAuth.connect(email)) {
-                                                    calendarSync?.syncForSpaces(spaces)
-                                                }
-                                            }
-                                        }
-                                    }
-                                    else -> {
-                                        SettingsAction(stringResource(Res.string.agenda_settings_connect)) {
-                                            scope.launch {
-                                                if (calendarAuth.connect(email)) {
-                                                    calendarSync?.syncForSpaces(spaces)
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        },
-                    )
-
-                    if (isConnected && preferences != null) {
-                        val accountCalendars = calendarsByAccount[email.lowercase()].orEmpty()
-                        val selectedIds = remember(selectionRevision, email, accountCalendars) {
-                            preferences.selectedCalendarIds(email) ?: accountCalendars.map { it.id }.toSet()
-                        }
-                        var calendarsExpanded by remember(email) { mutableStateOf(false) }
-                        val selectedCount = accountCalendars.count { it.id in selectedIds }
-
-                        HorizontalDivider(thickness = 0.5.dp, color = Notee.colors.divider)
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(6.dp))
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .clickable { expanded = !expanded }
+                            .padding(horizontal = 6.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .pointerHoverIcon(PointerIcon.Hand)
-                                    .clickable { calendarsExpanded = !calendarsExpanded }
-                                    .padding(horizontal = 6.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
+                            Icon(
+                                imageVector = if (expanded) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = Notee.colors.textMuted,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Text(
+                                text = stringResource(Res.string.agenda_settings_calendars_header),
+                                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
+                            )
+                        }
+                        if (accountCalendars.isNotEmpty()) {
+                            Text(
+                                text = "$selectedCount/${accountCalendars.size}",
+                                style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textHint),
+                            )
+                        }
+                    }
+                    if (expanded) {
+                        if (accountCalendars.isEmpty()) {
+                            Text(
+                                text = stringResource(Res.string.agenda_settings_no_calendars),
+                                modifier = Modifier.padding(start = 24.dp, top = 2.dp, bottom = 4.dp),
+                                style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
+                            )
+                        } else {
+                            accountCalendars.forEach { cal ->
+                                val checked = cal.id in selectedIds
                                 Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .pointerHoverIcon(PointerIcon.Hand)
+                                        .clickable { state.toggleCalendar(email, cal.id, !checked) }
+                                        .padding(horizontal = 6.dp, vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    Icon(
-                                        imageVector = if (calendarsExpanded) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                        contentDescription = null,
-                                        tint = Notee.colors.textMuted,
-                                        modifier = Modifier.size(15.dp),
-                                    )
-                                    Text(
-                                        text = stringResource(Res.string.agenda_settings_calendars_header),
-                                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
-                                    )
-                                }
-                                if (accountCalendars.isNotEmpty()) {
-                                    Text(
-                                        text = "$selectedCount/${accountCalendars.size}",
-                                        style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textHint),
-                                    )
-                                }
-                            }
-                            if (calendarsExpanded) {
-                                if (accountCalendars.isEmpty()) {
-                                    Text(
-                                        text = stringResource(Res.string.agenda_settings_no_calendars),
-                                        modifier = Modifier.padding(start = 24.dp, top = 2.dp, bottom = 4.dp),
-                                        style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
-                                    )
-                                } else {
-                                    accountCalendars.forEach { cal ->
-                                        val checked = cal.id in selectedIds
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(6.dp))
-                                                .pointerHoverIcon(PointerIcon.Hand)
-                                                .clickable {
-                                                    val next = if (checked) selectedIds - cal.id else selectedIds + cal.id
-                                                    preferences.setSelectedCalendarIds(email, next)
-                                                    scope.launch { calendarSync?.syncForSpaces(spaces) }
-                                                }
-                                                .padding(horizontal = 6.dp, vertical = 4.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(15.dp)
-                                                    .clip(RoundedCornerShape(4.dp))
-                                                    .background(if (checked) Notee.colors.accent else Color.Transparent)
-                                                    .border(
-                                                        1.5.dp,
-                                                        if (checked) Notee.colors.accent else Notee.colors.textHint,
-                                                        RoundedCornerShape(4.dp),
-                                                    ),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                if (checked) {
-                                                    Icon(
-                                                        imageVector = Icons.Filled.Check,
-                                                        contentDescription = null,
-                                                        tint = Color.White,
-                                                        modifier = Modifier.size(11.dp),
-                                                    )
-                                                }
-                                            }
-                                            val dotColor = parseCalendarHex(cal.colorHex) ?: Notee.colors.accent
-                                            Box(Modifier.size(7.dp).clip(CircleShape).background(dotColor))
-                                            Text(
-                                                text = cal.summary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                style = NoteeStyle().copy(fontSize = 12.5.sp, color = Notee.colors.text),
+                                    Box(
+                                        modifier = Modifier
+                                            .size(15.dp)
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .background(if (checked) Notee.colors.accent else Color.Transparent)
+                                            .border(
+                                                1.5.dp,
+                                                if (checked) Notee.colors.accent else Notee.colors.textHint,
+                                                RoundedCornerShape(4.dp),
+                                            ),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        if (checked) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Check,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(11.dp),
                                             )
                                         }
                                     }
+                                    val dotColor = parseCalendarHex(cal.colorHex) ?: Notee.colors.accent
+                                    Box(Modifier.size(7.dp).clip(CircleShape).background(dotColor))
+                                    Text(
+                                        text = cal.summary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = NoteeStyle().copy(fontSize = 12.5.sp, color = Notee.colors.text),
+                                    )
                                 }
                             }
                         }
                     }
                 }
             }
-        }.toTypedArray(),
-        {
-            SettingsRow(
-                label = stringResource(Res.string.agenda_settings_add_calendar_account),
-                trailing = {
-                    SettingsAction(stringResource(Res.string.agenda_settings_connect)) {
-                        scope.launch {
-                            val added = calendarAuth.connectNewAccount()
-                            if (added != null) {
-                                calendarSync?.refreshCalendarsForAccount(added)
-                                calendarSync?.syncForSpaces(spaces)
-                            }
-                        }
+            is CalendarAccountState.MustReconnect -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.agenda_google_calendar_title),
+                        style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textMuted),
+                    )
+                    SettingsAction(stringResource(Res.string.agenda_settings_reconnect)) {
+                        state.connect(email)
                     }
-                },
+                }
+            }
+            else -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.agenda_google_calendar_title),
+                        style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textMuted),
+                    )
+                    SettingsAction(stringResource(Res.string.agenda_settings_connect)) {
+                        state.connect(email)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Standalone Google Calendar account card matching `DriveAccountBlock` styling. */
+@Composable
+fun StandaloneCalendarAccountBlock(
+    email: String,
+    state: AgendaCalendarSettingsState,
+) {
+    val calState = state.stateFor(email)
+    val isConnected = calState is CalendarAccountState.Connected
+    val mustReconnect = calState is CalendarAccountState.MustReconnect
+    var menuOpen by remember { mutableStateOf(false) }
+
+    val syncLabel = stringResource(Res.string.agenda_settings_sync_now)
+    val disconnectLabel = stringResource(Res.string.agenda_settings_disconnect_calendar)
+    val menuEntries = buildList<NoteeMenuEntry> {
+        if (isConnected) {
+            add(
+                NoteeMenuEntry.Action(
+                    label = syncLabel,
+                    icon = ActionbarIconPack.Refresh,
+                    onClick = state::syncNow,
+                )
             )
-        },
-        {
-            SettingsRow(
-                label = stringResource(Res.string.agenda_settings_scope_note),
-                labelColor = Notee.colors.textMuted,
+            add(NoteeMenuEntry.Divider)
+        }
+        add(
+            NoteeMenuEntry.Action(
+                label = disconnectLabel,
+                icon = ActionbarIconPack.Logout,
+                isDestructive = true,
+                onClick = { state.disconnect(email) },
             )
-        },
-    )
+        )
+    }
+
+    Column(Modifier.fillMaxWidth().padding(top = 9.dp, bottom = 2.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = email,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
+            )
+            Spacer(Modifier.width(3.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(1.dp),
+            ) {
+                if (mustReconnect) {
+                    SettingsAction(
+                        text = stringResource(Res.string.agenda_settings_reconnect),
+                        onClick = { state.connect(email) },
+                    )
+                } else if (isConnected) {
+                    NoteeIconButton(
+                        icon = ActionbarIconPack.Refresh,
+                        onClick = state::syncNow,
+                        tooltip = Res.string.drive_sync_now,
+                        size = 22.dp,
+                        iconSize = 14.dp,
+                        tint = Notee.colors.icon.copy(alpha = 0.72f),
+                    )
+                }
+                Box {
+                    NoteeIconButton(
+                        icon = ActionbarIconPack.Dots,
+                        onClick = { menuOpen = true },
+                        tooltip = Res.string.a11y_drive_account_menu,
+                        size = 22.dp,
+                        iconSize = 14.dp,
+                        tint = Notee.colors.icon.copy(alpha = 0.72f),
+                    )
+                    NoteeMenu(
+                        expanded = menuOpen,
+                        onDismissRequest = { menuOpen = false },
+                        entries = menuEntries,
+                    )
+                }
+            }
+        }
+        Text(
+            text = stringResource(
+                if (isConnected) Res.string.agenda_settings_connected_badge
+                else Res.string.agenda_settings_disconnected_badge
+            ),
+            style = NoteeStyle().copy(
+                fontSize = 11.5.sp,
+                color = if (mustReconnect) Notee.colors.error else Notee.colors.textMuted,
+            ),
+            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 1.dp),
+        )
+        AccountCalendarSubSection(email = email, state = state)
+    }
 }
 
 private fun parseCalendarHex(hex: String?): Color? {

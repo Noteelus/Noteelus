@@ -73,9 +73,13 @@ fun AgendaScreen(
     val primarySpaceId = homeSpace?.id ?: -1L
     val createNoteSpaceId = activeSpace?.id ?: primarySpaceId
 
-    val isCalendarConnected = remember(calAccounts) {
-        calAccounts.values.any { it is CalendarAccountState.Connected }
+    val connectedCalendarEmails = remember(calAccounts) {
+        calAccounts.values
+            .filterIsInstance<CalendarAccountState.Connected>()
+            .map { it.email.lowercase() }
+            .sorted()
     }
+    val isCalendarConnected = connectedCalendarEmails.isNotEmpty()
     val writableCalendars = remember(calendarsByAccount, calAccounts, selectionRevision) {
         buildList {
             calAccounts.values.filterIsInstance<CalendarAccountState.Connected>().forEach { acc ->
@@ -106,8 +110,8 @@ fun AgendaScreen(
         }
     }
 
-    LaunchedEffect(isCalendarConnected, weekStart) {
-        if (isCalendarConnected) {
+    LaunchedEffect(connectedCalendarEmails, weekStart) {
+        if (connectedCalendarEmails.isNotEmpty()) {
             calendarSync.syncForSpaces(liveSpaces, weekStart.plusDays(3))
         }
     }

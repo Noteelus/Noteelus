@@ -1971,6 +1971,8 @@
     <string name="agenda_settings_drive_required">请先在上方连接 Google Drive 账号，以关联其 Google 日历。</string>
     <string name="agenda_settings_connect">连接 Google 日历</string>
     <string name="agenda_settings_add_calendar_account">添加 Google 日历账号</string>
+    <string name="settings_section_google">Google 云端硬盘与日历</string>
+    <string name="agenda_settings_disconnect_calendar">断开 Google 日历</string>
     <string name="agenda_event_calendar_label">日历</string>
     <string name="agenda_event_recurrence_label">重复</string>
     <string name="agenda_event_recurrence_none">不重复</string>

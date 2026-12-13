@@ -13,6 +13,8 @@ import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Scope
 import com.google.android.gms.tasks.Task
+import com.melanoxy.noteelus.data.agenda.CALENDAR_EVENTS_SCOPE
+import com.melanoxy.noteelus.data.agenda.CALENDAR_LIST_READONLY_SCOPE
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -42,12 +44,21 @@ private const val TOKEN_REUSE_MILLIS = 10 * 60_000L
 // without a screen. No refresh token is on the device, as Google asks: only the account's address
 // is kept, in the app's preferences, so that the app knows at launch it is signed in. Google
 // matches the app by its package and the SHA-1 of its key, so no client id is in the code
-class AndroidDriveAuth(context: Context, private val http: HttpClient) : DriveAuth {
+class AndroidDriveAuth(
+    context: Context,
+    private val http: HttpClient,
+    private val onCalendarGrant: (suspend (email: String, accessToken: String) -> Unit)? = null,
+) : DriveAuth {
     private val appContext = context.applicationContext
     private val preferences = appContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
     private val secondaryPreferences = appContext.getSharedPreferences(SECONDARY_PREFERENCES, Context.MODE_PRIVATE)
     private val client = Identity.getAuthorizationClient(appContext)
-    private val scopes = listOf(Scope(DRIVE_FILE_SCOPE))
+    private val driveScopes = listOf(Scope(DRIVE_FILE_SCOPE))
+    private val signInScopes = if (onCalendarGrant != null) {
+        listOf(Scope(DRIVE_FILE_SCOPE), Scope(CALENDAR_EVENTS_SCOPE), Scope(CALENDAR_LIST_READONLY_SCOPE))
+    } else {
+        driveScopes
+    }
 
     private val tokens = Mutex()
     private val turns = SignInTurns()
@@ -117,7 +128,7 @@ class AndroidDriveAuth(context: Context, private val http: HttpClient) : DriveAu
             return cachedToken
         }
         val request = AuthorizationRequest.builder()
-            .setRequestedScopes(scopes)
+            .setRequestedScopes(driveScopes)
             .setAccount(Account(email, "com.google"))
             .build()
         val result = try {
@@ -140,7 +151,7 @@ class AndroidDriveAuth(context: Context, private val http: HttpClient) : DriveAu
     // attempt at launch waits for it, and shows the screen only if it did not connect
     override suspend fun signIn() = turns.byTap(stillNeeded = { accountState.value !is DriveAccount.SignedIn }) {
         try {
-            var result = client.authorize(AuthorizationRequest.builder().setRequestedScopes(scopes).build()).await()
+            var result = client.authorize(AuthorizationRequest.builder().setRequestedScopes(signInScopes).build()).await()
             if (result.hasResolution()) {
                 val answer = consent(result.pendingIntent ?: return@byTap) ?: return@byTap
                 result = client.getAuthorizationResultFromIntent(answer)
@@ -162,7 +173,7 @@ class AndroidDriveAuth(context: Context, private val http: HttpClient) : DriveAu
         turns.quietly {
             val known = (account as? DriveAccount.MustReconnect)?.email
             val (email, accessToken) = quietlyConnectedAccount(preferences.getBoolean(SIGNED_OUT_HERE, false), http) {
-                val request = AuthorizationRequest.builder().setRequestedScopes(scopes)
+                val request = AuthorizationRequest.builder().setRequestedScopes(driveScopes)
                 known?.let { request.setAccount(Account(it, "com.google")) }
                 val result = try {
                     client.authorize(request.build()).await()
@@ -183,6 +194,9 @@ class AndroidDriveAuth(context: Context, private val http: HttpClient) : DriveAu
         if (DRIVE_FILE_SCOPE !in result.grantedScopes) return
         val email = driveAccountEmail(http, accessToken) ?: return
         signedIn(email, accessToken)
+        if (CALENDAR_EVENTS_SCOPE in result.grantedScopes) {
+            onCalendarGrant?.invoke(email, accessToken)
+        }
     }
 
     private suspend fun signedIn(email: String, accessToken: String) {
@@ -237,7 +251,7 @@ class AndroidDriveAuth(context: Context, private val http: HttpClient) : DriveAu
     }
 
     override suspend fun signInSecondary(): String? = try {
-        var result = client.authorize(AuthorizationRequest.builder().setRequestedScopes(scopes).build()).await()
+        var result = client.authorize(AuthorizationRequest.builder().setRequestedScopes(signInScopes).build()).await()
         if (result.hasResolution()) {
             val answer = consent(result.pendingIntent ?: return null) ?: return null
             result = client.getAuthorizationResultFromIntent(answer)
@@ -252,6 +266,9 @@ class AndroidDriveAuth(context: Context, private val http: HttpClient) : DriveAu
         }
         if (primaryEmail != null && primaryEmail.equals(email, ignoreCase = true)) {
             signedIn(email, accessToken)
+            if (CALENDAR_EVENTS_SCOPE in result.grantedScopes) {
+                onCalendarGrant?.invoke(email, accessToken)
+            }
             return null
         }
         val key = email.lowercase()
@@ -261,6 +278,9 @@ class AndroidDriveAuth(context: Context, private val http: HttpClient) : DriveAu
         slot.markSignedIn(accessToken)
         persistSecondaryEmails()
         refreshSecondaryState()
+        if (CALENDAR_EVENTS_SCOPE in result.grantedScopes) {
+            onCalendarGrant?.invoke(email, accessToken)
+        }
         email
     } catch (cancelled: CancellationException) {
         throw cancelled
@@ -320,7 +340,7 @@ class AndroidDriveAuth(context: Context, private val http: HttpClient) : DriveAu
         override suspend fun signIn() {
             try {
                 var result = client.authorize(
-                    AuthorizationRequest.builder().setRequestedScopes(scopes).setAccount(Account(email, "com.google")).build()
+                    AuthorizationRequest.builder().setRequestedScopes(signInScopes).setAccount(Account(email, "com.google")).build()
                 ).await()
                 if (result.hasResolution()) {
                     val answer = consent(result.pendingIntent ?: return) ?: return
@@ -330,6 +350,9 @@ class AndroidDriveAuth(context: Context, private val http: HttpClient) : DriveAu
                 if (DRIVE_FILE_SCOPE !in result.grantedScopes) return
                 markSignedIn(accessToken)
                 refreshSecondaryState()
+                if (CALENDAR_EVENTS_SCOPE in result.grantedScopes) {
+                    onCalendarGrant?.invoke(email, accessToken)
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
