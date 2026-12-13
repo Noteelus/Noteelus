@@ -53,6 +53,7 @@ import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.screens.noteeMainScreen.ExplorerContent
 import com.melanoxy.noteelus.ui.screens.settings.SettingsScreen
+import com.melanoxy.noteelus.ui.screens.settings.SettingsSection
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import com.melanoxy.noteelus.ui.theme.darkNoteeColors
@@ -429,7 +430,12 @@ class EncryptedContainerPicturesTest {
             try {
                 app.threeContainers()
                 val scene = TestScene((400 * scale).toInt(), (720 * scale).toInt(), scale) {
-                    Themed(mode, 400, 720) { SettingsScreen(onClose = {}) }
+                    Themed(mode, 400, 720) {
+                        SettingsScreen(
+                            onClose = {},
+                            initialExpandedSections = setOf(SettingsSection.LOCK, SettingsSection.NOTES_AND_DATA),
+                        )
+                    }
                 }
                 scene.use {
                     for ((name, title) in listOf("settings-containers" to Res.string.settings_containers, "trash-locked-line" to Res.string.settings_trash_title)) {

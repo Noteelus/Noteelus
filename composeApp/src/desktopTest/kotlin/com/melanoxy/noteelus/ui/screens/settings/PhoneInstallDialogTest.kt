@@ -213,6 +213,7 @@ class PhoneInstallDialogTest {
                     sharedComponentViewModel = app.sharedComponentViewModel,
                     fileStorageManager = app.fileStorageManager,
                     phoneInstaller = installer,
+                    initialExpandedSections = setOf(SettingsSection.NOTES_AND_DATA),
                 )
             }
         }.use { scene ->
@@ -242,6 +243,7 @@ class PhoneInstallDialogTest {
                     fileStorageManager = app.fileStorageManager,
                     driveAuth = com.melanoxy.noteelus.data.drive.FakeDriveAuth(),
                     phoneInstaller = installer,
+                    initialExpandedSections = setOf(SettingsSection.NOTES_AND_DATA),
                 )
             }
         }.use { scene ->

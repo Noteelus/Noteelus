@@ -1,17 +1,32 @@
 package com.melanoxy.noteelus.ui.screens.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.AppLanguage
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import java.io.File
 import java.util.Locale
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -61,6 +76,13 @@ class SettingsAppearanceTest {
             }
         }.use { screen ->
             app.settle()
+            // Sections start collapsed by default
+            assertTrue(screen.boundsOf(text("Sombre")) == null, "Apparence should start collapsed")
+            assertTrue(screen.boundsOf(text("Langue")) == null, "Général should start collapsed")
+
+            // Expand Apparence and store choices
+            screen.tap(text("Apparence"))
+            app.waitUntil("Apparence expands") { screen.boundsOf(text("Sombre")) != null }
             screen.tap(text("Sombre"))
             app.waitUntil("Sombre is stored") { preferences.userPreferencesFlow.first().themeMode == ThemeMode.Dark }
 
@@ -70,6 +92,25 @@ class SettingsAppearanceTest {
             screen.tap(described("Violet"))
             app.waitUntil("Violet is stored") { preferences.userPreferencesFlow.first().accentColor == AccentColor.Violet }
 
+            // Collapse Apparence again and verify it hides
+            screen.tap(text("Apparence"))
+            app.waitUntil("Apparence collapses") {
+                screen.clockMillis += 100L
+                screen.renderFrame()
+                screen.boundsOf(text("Sombre")) == null
+            }
+
+            // Expand Général and change language
+            screen.tap(text("Général"))
+            app.waitUntil("Général expands") {
+                screen.clockMillis += 100L
+                screen.renderFrame()
+                screen.boundsOf(text("Langue"))?.height?.let { it > 10f } == true
+            }
+            repeat(5) {
+                screen.clockMillis += 100L
+                screen.renderFrame()
+            }
             screen.tap(text("Langue"))
             app.waitUntil("language dropdown opens") { screen.boundsOf(text("English")) != null }
             screen.clickOn(text("English"))
@@ -98,6 +139,8 @@ class SettingsAppearanceTest {
         }.use { screen ->
             preferences.setAnimateGifs(true)
             app.settle()
+            screen.tap(text("Apparence"))
+            app.waitUntil("Apparence expands for GIF row") { screen.boundsOf(text("Animer les GIF")) != null }
             screen.scrollIntoView(text("Animer les GIF"))
             app.waitUntil("the line of the switch on") { screen.allBoundsOf(text(on)).isNotEmpty() }
             assertTrue(screen.allBoundsOf(text(off)).isEmpty(), "a switch that is on says it is off")
@@ -106,6 +149,65 @@ class SettingsAppearanceTest {
             app.waitUntil("the line of the switch off") { screen.allBoundsOf(text(off)).isNotEmpty() }
             assertTrue(screen.allBoundsOf(text(on)).isEmpty(), "a switch that is off says it is on")
             preferences.setAnimateGifs(true)
+        }
+    }
+
+    @Test
+    fun renderCollapsibleSettingsPreviewWhenRequested() {
+        if (System.getenv("NOTEELUS_CAPTURE_SETTINGS_PREVIEW") != "1") return
+        val out = File("build/settings-preview").apply { mkdirs() }
+        for ((suffix, mode) in listOf("light" to ThemeMode.Light, "dark" to ThemeMode.Dark)) {
+            TestScene(width = 1480, height = 1400, density = 2f) {
+                NoteeTheme(themeMode = mode, darkBackground = DarkBackground.Ink, accent = AccentColor.Coral) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Notee.colors.windowBg)
+                            .padding(20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    ) {
+                        // Left: all sections collapsed (default on open)
+                        Box(
+                            Modifier
+                                .width(340.dp)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(14.dp))
+                                .border(1.dp, Notee.colors.border, RoundedCornerShape(14.dp)),
+                        ) {
+                            SettingsScreen(
+                                onClose = {},
+                                userPreferencesRepository = app.userPreferencesRepository,
+                                noteRepository = app.noteRepository,
+                                sharedComponentViewModel = app.sharedComponentViewModel,
+                                fileStorageManager = app.fileStorageManager,
+                            )
+                        }
+                        // Right: Apparence expanded
+                        Box(
+                            Modifier
+                                .width(340.dp)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(14.dp))
+                                .border(1.dp, Notee.colors.border, RoundedCornerShape(14.dp)),
+                        ) {
+                            SettingsScreen(
+                                onClose = {},
+                                userPreferencesRepository = app.userPreferencesRepository,
+                                noteRepository = app.noteRepository,
+                                sharedComponentViewModel = app.sharedComponentViewModel,
+                                fileStorageManager = app.fileStorageManager,
+                                initialExpandedSections = setOf(SettingsSection.APPEARANCE),
+                            )
+                        }
+                    }
+                }
+            }.use { scene ->
+                repeat(15) {
+                    scene.clockMillis += 24L
+                    scene.renderFrame()
+                }
+                File(out, "settings-collapsible-$suffix.png").writeBytes(scene.png())
+            }
         }
     }
 }

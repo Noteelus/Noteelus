@@ -43,6 +43,7 @@ class SettingsBackupTest {
                 sharedComponentViewModel = app.sharedComponentViewModel,
                 fileStorageManager = app.fileStorageManager,
                 filePicker = app.filePicker,
+                initialExpandedSections = setOf(SettingsSection.NOTES_AND_DATA),
             )
         }
     }
