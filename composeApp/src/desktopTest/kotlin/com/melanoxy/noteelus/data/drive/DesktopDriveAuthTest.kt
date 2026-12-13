@@ -1,5 +1,9 @@
 package com.melanoxy.noteelus.data.drive
 
+import com.melanoxy.noteelus.data.agenda.CALENDAR_EVENTS_SCOPE
+import com.melanoxy.noteelus.data.agenda.CALENDAR_LIST_READONLY_SCOPE
+import com.melanoxy.noteelus.data.agenda.CalendarAccountState
+import com.melanoxy.noteelus.data.agenda.DesktopCalendarAuth
 import com.melanoxy.noteelus.data.services.MacFileNoteeKeyStore
 import com.melanoxy.noteelus.data.services.NOTEE_KEYS_SERVICE
 import com.melanoxy.noteelus.data.services.NoteeKeyInfo
@@ -83,7 +87,11 @@ class DesktopDriveAuthTest {
 
     private var clock = 1_000_000L
 
-    private fun auth(secret: String = SECRET, timeout: kotlin.time.Duration = 10.seconds) = DesktopDriveAuth(
+    private fun auth(
+        secret: String = SECRET,
+        timeout: kotlin.time.Duration = 10.seconds,
+        onCalendarGrant: (suspend (email: String, refreshToken: String, accessToken: String, expiresInSeconds: Long) -> Unit)? = null,
+    ) = DesktopDriveAuth(
         clientId = CLIENT_ID,
         clientSecret = secret,
         http = driveHttpClient(engine),
@@ -96,6 +104,7 @@ class DesktopDriveAuthTest {
         },
         timeout = timeout,
         now = { clock },
+        onCalendarGrant = onCalendarGrant,
     )
 
     // signIn() returns as soon as the loopback server has what Google sent back; the browser's own thread
@@ -421,6 +430,59 @@ class DesktopDriveAuthTest {
             assertFalse(everything.contains(secret), "a secret is in what was printed")
         }
         assertTrue(messages.any { it.contains("invalid_client") })
+    }
+
+    @Test
+    fun aSingleSignInWithCalendarCallbackRequestsBothScopesAndConnectsCalendar() = runBlocking<Unit> {
+        val calStore = MemoryStore()
+        val calendarAuth = DesktopCalendarAuth(
+            clientId = CLIENT_ID,
+            clientSecret = SECRET,
+            http = driveHttpClient(engine),
+            store = calStore,
+            now = { clock },
+        )
+        tokenAnswer = {
+            json("""{"access_token":"$ACCESS","expires_in":3599,"refresh_token":"$REFRESH","scope":"$DRIVE_FILE_SCOPE $CALENDAR_EVENTS_SCOPE $CALENDAR_LIST_READONLY_SCOPE","token_type":"Bearer"}""")
+        }
+        val driveAuth = auth(onCalendarGrant = { email, refresh, access, expires ->
+            calendarAuth.adoptGrant(email, refresh, access, expires)
+        })
+
+        driveAuth.signIn()
+
+        val requestedScopes = queryOf(URI(opened.single()).rawQuery)["scope"]?.split(' ').orEmpty().toSet()
+        assertEquals(
+            setOf(DRIVE_FILE_SCOPE, CALENDAR_EVENTS_SCOPE, CALENDAR_LIST_READONLY_SCOPE),
+            requestedScopes,
+        )
+        assertEquals(DriveAccount.SignedIn(EMAIL), driveAuth.account.value)
+        assertEquals(CalendarAccountState.Connected(EMAIL), calendarAuth.stateFor(EMAIL))
+        assertEquals(ACCESS, calendarAuth.accessToken(EMAIL))
+        assertEquals(1, tokenCalls.size)
+    }
+
+    @Test
+    fun aSingleSignInWhereUserUnticksCalendarStillConnectsDriveOnly() = runBlocking<Unit> {
+        val calStore = MemoryStore()
+        val calendarAuth = DesktopCalendarAuth(
+            clientId = CLIENT_ID,
+            clientSecret = SECRET,
+            http = driveHttpClient(engine),
+            store = calStore,
+            now = { clock },
+        )
+        tokenAnswer = {
+            json("""{"access_token":"$ACCESS","expires_in":3599,"refresh_token":"$REFRESH","scope":"$DRIVE_FILE_SCOPE","token_type":"Bearer"}""")
+        }
+        val driveAuth = auth(onCalendarGrant = { email, refresh, access, expires ->
+            calendarAuth.adoptGrant(email, refresh, access, expires)
+        })
+
+        driveAuth.signIn()
+
+        assertEquals(DriveAccount.SignedIn(EMAIL), driveAuth.account.value)
+        assertEquals(CalendarAccountState.Disconnected, calendarAuth.stateFor(EMAIL))
     }
 
     // The browser comes back to the app's loopback address with these values

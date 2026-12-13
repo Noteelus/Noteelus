@@ -224,8 +224,10 @@ import noteelus.composeapp.generated.resources.settings_ask_import_destination
 import noteelus.composeapp.generated.resources.settings_ask_import_destination_description
 import noteelus.composeapp.generated.resources.settings_reopen_last_note
 import noteelus.composeapp.generated.resources.settings_section_about
-import noteelus.composeapp.generated.resources.settings_section_agenda
 import noteelus.composeapp.generated.resources.settings_section_appearance
+import noteelus.composeapp.generated.resources.settings_section_editor
+import noteelus.composeapp.generated.resources.settings_section_general
+import noteelus.composeapp.generated.resources.settings_section_google
 import noteelus.composeapp.generated.resources.settings_section_editor
 import noteelus.composeapp.generated.resources.settings_section_general
 import noteelus.composeapp.generated.resources.settings_section_notes_and_data
@@ -460,13 +462,14 @@ fun SettingsScreen(
                     },
                 )
 
-                // GOOGLE DRIVE
+                // GOOGLE DRIVE & AGENDA
                 val defaultSpaceName = stringResource(Res.string.space_default_name)
                 val primarySpaceCount = if (spaces.size >= 2 || secondaryDriveStatuses.isNotEmpty()) {
                     spaces.count { it.driveAccountEmail.isNullOrBlank() }
                 } else null
+                val calendarSettings = rememberAgendaCalendarSettingsState(spaces = spaces)
                 Box(Modifier.onGloballyPositioned { driveTop = it.positionInParent().y }) {
-                    SettingsSectionHeader(stringResource(Res.string.drive_title))
+                    SettingsSectionHeader(stringResource(Res.string.settings_section_google))
                 }
                 SettingsCard(*driveSettingsRows(
                     account = driveAccount,
@@ -521,11 +524,8 @@ fun SettingsScreen(
                     onDefaultMediaStorageChange = { mode ->
                         coroutineScope.launch { userPreferencesRepository.setDefaultNoteMediaStorage(mode) }
                     },
+                    calendarSettings = calendarSettings,
                 ))
-
-                // AGENDA & GOOGLE AGENDA
-                SettingsSectionHeader(stringResource(Res.string.settings_section_agenda))
-                AgendaSettingsSection(spaces = spaces, driveAuth = driveAuth)
 
                 // VERROUILLAGE
                 if (appLock != null) LockSection(appLock)

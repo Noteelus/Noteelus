@@ -142,6 +142,11 @@ class AndroidCalendarAuth(
         null
     }
 
+    suspend fun adoptGrant(email: String, accessToken: String) {
+        if (email.isBlank() || accessToken.isBlank()) return
+        recordConnected(email, accessToken)
+    }
+
     private suspend fun recordConnected(email: String, accessToken: String) {
         val key = email.lowercase()
         mutex.withLock {

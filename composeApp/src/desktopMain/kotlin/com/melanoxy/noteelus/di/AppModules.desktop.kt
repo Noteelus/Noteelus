@@ -121,12 +121,20 @@ actual fun platformModule() = module {
     // before the graph is built, and Drive then does not exist for them
     single<DriveAuth> {
         if (System.getProperty(DRIVE_SWITCH) == "off") UnavailableDriveAuth()
-        else DesktopDriveAuth(
-            clientId = GOOGLE_DESKTOP_CLIENT_ID,
-            clientSecret = GOOGLE_DESKTOP_CLIENT_SECRET,
-            http = driveHttpClient(Java),
-            store = appKeyStore(DRIVE_KEYCHAIN_SERVICE),
-        )
+        else {
+            val calendarAuth = get<com.melanoxy.noteelus.data.agenda.CalendarAuth>() as? com.melanoxy.noteelus.data.agenda.DesktopCalendarAuth
+            DesktopDriveAuth(
+                clientId = GOOGLE_DESKTOP_CLIENT_ID,
+                clientSecret = GOOGLE_DESKTOP_CLIENT_SECRET,
+                http = driveHttpClient(Java),
+                store = appKeyStore(DRIVE_KEYCHAIN_SERVICE),
+                onCalendarGrant = calendarAuth?.let { cal ->
+                    { email, refresh, access, expires ->
+                        cal.adoptGrant(email, refresh, access, expires)
+                    }
+                },
+            )
+        }
     }
     single { DriveClient(driveHttpClient(Java), get()) }
     single<com.melanoxy.noteelus.data.agenda.CalendarAuth> {

@@ -1999,6 +1999,8 @@
     <string name="agenda_settings_drive_required">Google Takvim’i bağlamak için önce yukarıdan bir Google Drive hesabı bağlayın.</string>
     <string name="agenda_settings_connect">Google Takvim’i bağla</string>
     <string name="agenda_settings_add_calendar_account">Google Takvim hesabı ekle</string>
+    <string name="settings_section_google">Google Drive ve Takvim</string>
+    <string name="agenda_settings_disconnect_calendar">Google Takvim bağlantısını kes</string>
     <string name="agenda_event_calendar_label">Takvim</string>
     <string name="agenda_event_recurrence_label">Tekrar</string>
     <string name="agenda_event_recurrence_none">Yok</string>

@@ -147,6 +147,23 @@ class DesktopCalendarAuth(
         return signedIn.email
     }
 
+    suspend fun adoptGrant(
+        email: String,
+        refreshToken: String,
+        accessToken: String,
+        expiresInSeconds: Long,
+    ) {
+        if (clientSecret.isEmpty() || email.isBlank() || refreshToken.isBlank()) return
+        saveConnectedSlot(
+            CalendarGrantResult(
+                email = email,
+                accessToken = accessToken,
+                expiresInSeconds = expiresInSeconds,
+                refreshToken = refreshToken,
+            )
+        )
+    }
+
     private suspend fun runOAuthLoopback(
         loginHint: String?,
         selectAccount: Boolean,

@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.data.agenda.CalendarAccountState
 import com.melanoxy.noteelus.data.drive.DriveAccount
 import com.melanoxy.noteelus.data.drive.DriveConflict
 import com.melanoxy.noteelus.data.drive.DriveQuota
@@ -104,6 +105,8 @@ import org.jetbrains.compose.resources.pluralStringResource
 import com.melanoxy.noteelus.data.services.localOffsetAt
 import com.melanoxy.noteelus.ui.theme.Notee
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.agenda_settings_add_calendar_account
+import noteelus.composeapp.generated.resources.agenda_settings_disconnect_calendar
 import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
 import noteelus.composeapp.generated.resources.drive_conflict_changed_both
 import noteelus.composeapp.generated.resources.drive_conflict_choose
@@ -133,6 +136,7 @@ import noteelus.composeapp.generated.resources.drive_state_syncing
 import noteelus.composeapp.generated.resources.drive_sync_now
 import noteelus.composeapp.generated.resources.drive_title
 import noteelus.composeapp.generated.resources.drive_untitled
+import noteelus.composeapp.generated.resources.settings_section_google
 import org.jetbrains.compose.resources.stringResource
 import com.melanoxy.noteelus.ui.components.fileTree.explorerDateLabel
 import kotlin.time.Instant
@@ -388,14 +392,17 @@ private fun DriveAccountBlock(
     quota: DriveQuota? = null,
     onSyncNow: (() -> Unit)? = null,
     onOpenFolder: (() -> Unit)? = null,
+    onDisconnectCalendar: (() -> Unit)? = null,
     onDisconnect: () -> Unit,
+    belowContent: (@Composable () -> Unit)? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val syncLabel = stringResource(Res.string.drive_sync_now)
     val openFolderLabel = stringResource(Res.string.drive_open_folder)
+    val disconnectCalendarLabel = stringResource(Res.string.agenda_settings_disconnect_calendar)
     val signOutLabel = stringResource(Res.string.drive_sign_out)
 
-    val menuEntries = buildList {
+    val menuEntries = buildList<NoteeMenuEntry> {
         if (onSyncNow != null) {
             add(
                 NoteeMenuEntry.Action(
@@ -417,6 +424,16 @@ private fun DriveAccountBlock(
         if (isNotEmpty()) {
             add(NoteeMenuEntry.Divider)
         }
+        if (onDisconnectCalendar != null) {
+            add(
+                NoteeMenuEntry.Action(
+                    label = disconnectCalendarLabel,
+                    icon = ActionbarIconPack.Logout,
+                    isDestructive = true,
+                    onClick = onDisconnectCalendar,
+                )
+            )
+        }
         add(
             NoteeMenuEntry.Action(
                 label = signOutLabel,
@@ -427,7 +444,7 @@ private fun DriveAccountBlock(
         )
     }
 
-    Column(Modifier.fillMaxWidth().padding(top = 9.dp, bottom = 10.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 9.dp, bottom = if (belowContent != null) 2.dp else 10.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -515,6 +532,7 @@ private fun DriveAccountBlock(
                 DriveQuotaBar(quota)
             }
         }
+        belowContent?.invoke()
     }
 }
 
@@ -586,6 +604,7 @@ fun driveSettingsRows(
     onAddSecondaryAccount: (() -> Unit)? = null,
     defaultMediaStorage: NoteMediaStorage = NoteMediaStorage.ONLINE_ONLY_LARGE,
     onDefaultMediaStorageChange: ((NoteMediaStorage) -> Unit)? = null,
+    calendarSettings: AgendaCalendarSettingsState? = null,
 ): Array<(@Composable () -> Unit)?> {
     val rows = mutableListOf<(@Composable () -> Unit)?>()
 
@@ -598,7 +617,7 @@ fun driveSettingsRows(
         is DriveAccount.SignedOut -> {
             rows.add {
                 SettingsRow(
-                    label = stringResource(Res.string.drive_title),
+                    label = stringResource(if (calendarSettings != null) Res.string.settings_section_google else Res.string.drive_title),
                     description = stringResource(Res.string.drive_signed_out_description),
                     trailingGoesUnderWhenNarrow = true,
                     trailing = {
@@ -632,6 +651,9 @@ fun driveSettingsRows(
             val showQuota = state is DriveSyncState.Synced && quota != null
             rows.add {
                 var showConfirmDialog by remember { mutableStateOf(false) }
+                val calState = calendarSettings?.stateFor(account.email)
+                val calConnected = calState is CalendarAccountState.Connected
+                val calCanDisconnect = calConnected || calState is CalendarAccountState.MustReconnect
                 DriveAccountBlock(
                     email = account.email,
                     statusText = driveStateText(state),
@@ -641,15 +663,25 @@ fun driveSettingsRows(
                     isErrorState = state is DriveSyncState.Error,
                     onReconnect = onSignIn,
                     quota = if (showQuota) quota else null,
-                    onSyncNow = if (state !is DriveSyncState.Syncing) onSyncNow else null,
+                    onSyncNow = if (state !is DriveSyncState.Syncing) {
+                        {
+                            onSyncNow()
+                            if (calConnected) calendarSettings?.syncNow()
+                        }
+                    } else null,
                     onOpenFolder = folderId?.let { id -> { onOpenFolder(id) } },
+                    onDisconnectCalendar = if (calCanDisconnect) {
+                        { calendarSettings?.disconnect(account.email) }
+                    } else null,
                     onDisconnect = { showConfirmDialog = true },
+                    belowContent = calendarSettings?.let { cs -> { AccountCalendarSubSection(account.email, cs) } },
                 )
                 if (showConfirmDialog) {
                     PrimarySignOutConfirmDialog(
                         onDismiss = { showConfirmDialog = false },
                         onConfirm = { deleteLocalWorkspace ->
                             showConfirmDialog = false
+                            if (calCanDisconnect) calendarSettings?.disconnect(account.email)
                             onSignOut(deleteLocalWorkspace)
                         },
                     )
@@ -690,6 +722,8 @@ fun driveSettingsRows(
         is DriveAccount.MustReconnect -> {
             rows.add {
                 var showConfirmDialog by remember { mutableStateOf(false) }
+                val calState = calendarSettings?.stateFor(account.email)
+                val calCanDisconnect = calState is CalendarAccountState.Connected || calState is CalendarAccountState.MustReconnect
                 DriveAccountBlock(
                     email = account.email,
                     statusText = stringResource(Res.string.drive_error_must_reconnect),
@@ -701,13 +735,18 @@ fun driveSettingsRows(
                     quota = null,
                     onSyncNow = null,
                     onOpenFolder = null,
+                    onDisconnectCalendar = if (calCanDisconnect) {
+                        { calendarSettings?.disconnect(account.email) }
+                    } else null,
                     onDisconnect = { showConfirmDialog = true },
+                    belowContent = calendarSettings?.let { cs -> { AccountCalendarSubSection(account.email, cs) } },
                 )
                 if (showConfirmDialog) {
                     PrimarySignOutConfirmDialog(
                         onDismiss = { showConfirmDialog = false },
                         onConfirm = { deleteLocalWorkspace ->
                             showConfirmDialog = false
+                            if (calCanDisconnect) calendarSettings?.disconnect(account.email)
                             onSignOut(deleteLocalWorkspace)
                         },
                     )
@@ -767,6 +806,9 @@ fun driveSettingsRows(
                 val secQuota = status.quota
                 val showSecQuota = status.state is DriveSyncState.Synced && secQuota != null
                 val secFolderId = status.folderId?.takeIf { it.isNotBlank() }
+                val calState = calendarSettings?.stateFor(status.email)
+                val calConnected = calState is CalendarAccountState.Connected
+                val calCanDisconnect = calConnected || calState is CalendarAccountState.MustReconnect
                 DriveAccountBlock(
                     email = status.email,
                     statusText = statusText,
@@ -777,12 +819,19 @@ fun driveSettingsRows(
                     onReconnect = { onReconnectSecondary(status.email) },
                     quota = if (showSecQuota) secQuota else null,
                     onSyncNow = if (status.state !is DriveSyncState.Syncing && status.account is DriveAccount.SignedIn) {
-                        { onSyncSecondaryNow(status.email) }
+                        {
+                            onSyncSecondaryNow(status.email)
+                            if (calConnected) calendarSettings?.syncNow()
+                        }
                     } else null,
                     onOpenFolder = if (secFolderId != null && status.account is DriveAccount.SignedIn) {
                         { onOpenFolder(secFolderId) }
                     } else null,
+                    onDisconnectCalendar = if (calCanDisconnect) {
+                        { calendarSettings?.disconnect(status.email) }
+                    } else null,
                     onDisconnect = { onRequestDisconnectSecondary(status) },
+                    belowContent = calendarSettings?.let { cs -> { AccountCalendarSubSection(status.email, cs) } },
                 )
             }
         }
@@ -795,6 +844,31 @@ fun driveSettingsRows(
                 )
             }
         }
+    }
+
+    if (calendarSettings != null) {
+        val driveEmailsLower = buildSet<String> {
+            when (account) {
+                is DriveAccount.SignedIn -> add(account.email.lowercase())
+                is DriveAccount.MustReconnect -> add(account.email.lowercase())
+                else -> Unit
+            }
+            secondaryAccounts.forEach { add(it.email.lowercase()) }
+        }
+        calendarSettings.standaloneCalendarEmails(driveEmailsLower).forEach { calEmail ->
+            rows.add {
+                StandaloneCalendarAccountBlock(email = calEmail, state = calendarSettings)
+            }
+        }
+        rows.add {
+            DrivePlusActionRow(
+                text = stringResource(Res.string.agenda_settings_add_calendar_account),
+                onClick = calendarSettings::connectNewAccount,
+            )
+        }
+    }
+
+    if (account !is DriveAccount.NotSetUp) {
 
         if (onDefaultMediaStorageChange != null && (account is DriveAccount.SignedIn || account is DriveAccount.MustReconnect || secondaryAccounts.isNotEmpty())) {
             rows.add {
