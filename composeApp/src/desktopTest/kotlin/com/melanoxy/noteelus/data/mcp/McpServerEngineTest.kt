@@ -1,0 +1,562 @@
+package com.melanoxy.noteelus.data.mcp
+
+import com.melanoxy.noteelus.data.agenda.AgendaDate
+import com.melanoxy.noteelus.data.agenda.AgendaRepository
+import com.melanoxy.noteelus.data.capture.clipboard.ClipboardHistoryStore
+import com.melanoxy.noteelus.data.cipher.CipherAvailability
+import com.melanoxy.noteelus.data.cipher.ContainerCipher
+import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
+import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
+import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.data.lock.AppLock
+import com.melanoxy.noteelus.data.lock.InMemoryLockStore
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
+import com.melanoxy.noteelus.data.services.FolderFileStorageManager
+import com.melanoxy.noteelus.data.services.NoteFiles
+import com.melanoxy.noteelus.data.services.NoteSnapshotReason
+import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
+import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.vault.Encryption
+import com.melanoxy.noteelus.data.vault.KeychainCreation
+import com.melanoxy.noteelus.data.vault.KeychainPreparation
+import com.melanoxy.noteelus.data.vault.SealedFiles
+import com.melanoxy.noteelus.data.vault.VaultAnswer
+import com.melanoxy.noteelus.ui.theme.AppearanceState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import kotlinx.serialization.json.put
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class McpServerEngineTest {
+
+    private val cleanups = mutableListOf<() -> Unit>()
+
+    @AfterTest
+    fun tearDown() {
+        cleanups.asReversed().forEach { runCatching(it) }
+        cleanups.clear()
+    }
+
+    private data class Harness(
+        val tempDir: File,
+        val db: com.melanoxy.noteelus.data.local.database.NoteeDatabase,
+        val scope: CoroutineScope,
+        val deviceSettings: InMemoryDeviceSettings,
+        val settingsStore: McpSettingsStore,
+        val appLock: AppLock,
+        val vault: ContainerVault,
+        val versionHistory: NoteVersionHistoryStore,
+        val repo: NoteRepositoryImp,
+        val agendaRepo: AgendaRepository,
+        val clipboardStore: ClipboardHistoryStore,
+        val activities: MutableList<McpActivityEntry>,
+        val openedNoteIds: MutableList<Long>,
+        val engine: McpServerEngine,
+    )
+
+    private fun createHarness(): Harness {
+        val tempDir = Files.createTempDirectory("noteelus-mcp-test").toFile()
+        val db = inMemoryNoteeDatabase()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val deviceSettings = InMemoryDeviceSettings()
+        val settingsStore = McpSettingsStore(deviceSettings).apply { setEnabled(true) }
+        val appLock = AppLock(store = InMemoryLockStore(), driveAuth = null, scope = scope, iterations = 1_000)
+        val storageDir = File(tempDir, "files").apply { mkdirs() }
+        val storage = FolderFileStorageManager(storageDir)
+        val versionHistory = NoteVersionHistoryStore(storage)
+        val cipher = (ContainerCipher.onThisSystem() as? CipherAvailability.Available)?.cipher
+        val vault = ContainerVault(
+            cipher = cipher,
+            database = db,
+            scope = scope,
+            files = SealedFiles(storageDir.absolutePath),
+            settings = deviceSettings,
+            versionHistory = versionHistory,
+        )
+        val repo = NoteRepositoryImp(
+            folderDao = db.folderDao(),
+            noteDao = db.noteDao(),
+            explorerOrderDao = db.explorerOrderDao(),
+            trashDao = db.trashDao(),
+            containerDao = db.containerDao(),
+            applicationScope = scope,
+            appearanceState = AppearanceState(),
+            fileStorageManager = storage,
+            vault = vault,
+            spaceDao = db.spaceDao(),
+            noteVersionHistoryStore = versionHistory,
+        )
+        val noteFiles = NoteFiles(storage, db, vault = vault, session = { repo.noteEditorSession })
+        val agendaRepo = AgendaRepository(
+            agendaDao = db.agendaDao(),
+            noteDao = db.noteDao(),
+            folderDao = db.folderDao(),
+            containerDao = db.containerDao(),
+            vault = vault,
+        )
+        val clipboardStore = ClipboardHistoryStore(File(tempDir, "clipboard"))
+        val activities = mutableListOf<McpActivityEntry>()
+        val openedNoteIds = mutableListOf<Long>()
+        val uiActions = object : McpUiActionsPort {
+            override suspend fun openNote(noteId: Long, focusWindow: Boolean): Boolean {
+                openedNoteIds += noteId
+                repo.openNoteAcrossSpaces(noteId)
+                return true
+            }
+            override fun onActivity(entry: McpActivityEntry) {
+                activities += entry
+            }
+        }
+        val attachmentPort = DesktopMcpAttachmentPort(
+            storage = storage,
+            noteFiles = noteFiles,
+            vault = vault,
+            sensitiveDirRoots = { listOf(File(tempDir, "forbidden-ssh")) },
+        )
+        val engine = McpServerEngine(
+            noteRepository = repo,
+            containerDao = db.containerDao(),
+            documentFileDao = db.documentFileDao(),
+            agendaRepository = agendaRepo,
+            versionHistoryStore = versionHistory,
+            settingsStore = settingsStore,
+            appLock = appLock,
+            attachmentPort = attachmentPort,
+            clipboardPort = DesktopMcpClipboardPort { clipboardStore },
+            uiActions = uiActions,
+            appVersion = "1.0.182-test",
+        )
+        cleanups += {
+            scope.cancel()
+            db.close()
+            tempDir.deleteRecursively()
+        }
+        return Harness(
+            tempDir = tempDir,
+            db = db,
+            scope = scope,
+            deviceSettings = deviceSettings,
+            settingsStore = settingsStore,
+            appLock = appLock,
+            vault = vault,
+            versionHistory = versionHistory,
+            repo = repo,
+            agendaRepo = agendaRepo,
+            clipboardStore = clipboardStore,
+            activities = activities,
+            openedNoteIds = openedNoteIds,
+            engine = engine,
+        )
+    }
+
+    private suspend fun Harness.rpc(method: String, params: JsonObject = JsonObject(emptyMap()), id: Int = 1): JsonObject {
+        val req = buildJsonObject {
+            put("jsonrpc", "2.0")
+            put("id", id)
+            put("method", method)
+            put("params", params)
+        }
+        val raw = engine.handleRawJson(mcpJson.encodeToString(JsonObject.serializer(), req))
+        assertNotNull(raw)
+        return mcpJson.parseToJsonElement(raw).jsonObject
+    }
+
+    private suspend fun Harness.callTool(name: String, args: JsonObject = JsonObject(emptyMap())): Pair<Boolean, JsonObject> {
+        val resp = rpc(
+            "tools/call",
+            buildJsonObject {
+                put("name", name)
+                put("arguments", args)
+            },
+        )
+        assertNull(resp["error"], "Unexpected JSON-RPC error for $name: ${resp["error"]}")
+        val result = resp["result"]!!.jsonObject
+        val isError = result["isError"]?.jsonPrimitive?.boolean ?: false
+        val text = result["content"]!!.jsonArray.first().jsonObject["text"]!!.jsonPrimitive.content
+        return isError to mcpJson.parseToJsonElement(text).jsonObject
+    }
+
+    @Test
+    fun initializeListsResourcesAndRespectsDynamicToolFiltering() = runBlocking<Unit> {
+        val h = createHarness()
+        val init = h.rpc("initialize", buildJsonObject { put("protocolVersion", MCP_PROTOCOL_VERSION_LATEST) })
+        val initRes = init["result"]!!.jsonObject
+        assertEquals(MCP_PROTOCOL_VERSION_LATEST, initRes["protocolVersion"]!!.jsonPrimitive.content)
+        assertTrue(initRes["instructions"]!!.jsonPrimitive.content.contains("Notee 1"))
+
+        // Default: writeEnabled=true, clipboardEnabled=false
+        val toolsDefault = h.rpc("tools/list")["result"]!!.jsonObject["tools"]!!.jsonArray
+            .map { it.jsonObject["name"]!!.jsonPrimitive.content }.toSet()
+        assertTrue("create_note" in toolsDefault)
+        assertTrue("set_field" in toolsDefault)
+        assertFalse("search_clipboard" in toolsDefault)
+
+        // Enable clipboard -> clipboard tools appear
+        h.settingsStore.setClipboardEnabled(true)
+        val toolsWithClip = h.rpc("tools/list")["result"]!!.jsonObject["tools"]!!.jsonArray
+            .map { it.jsonObject["name"]!!.jsonPrimitive.content }.toSet()
+        assertTrue("search_clipboard" in toolsWithClip)
+
+        // Read-only mode -> write tools disappear
+        h.settingsStore.setWriteEnabled(false)
+        val toolsReadOnly = h.rpc("tools/list")["result"]!!.jsonObject["tools"]!!.jsonArray
+            .map { it.jsonObject["name"]!!.jsonPrimitive.content }.toSet()
+        assertFalse("create_note" in toolsReadOnly)
+        assertTrue("read_note" in toolsReadOnly)
+
+        // Read Notee 1 guide resource
+        val guideResp = h.rpc("resources/read", buildJsonObject { put("uri", "noteelus://guide/notee1") })
+        val guideText = guideResp["result"]!!.jsonObject["contents"]!!.jsonArray.first().jsonObject["text"]!!.jsonPrimitive.content
+        assertTrue("::var" in guideText && "Table:" in guideText)
+    }
+
+    @Test
+    fun notesNoteeFieldsTablesOptimisticLockSnapshotsAndDiagnosticsWorkEndToEnd() = runBlocking<Unit> {
+        val h = createHarness()
+        h.repo.ensureDefaultSpace("Perso")
+
+        val initialMarkdown = """
+            # Budget vacances
+
+            ::var[Budget (€)]{budget=200}
+            ::var[Magasin]{store=Marché options=Marché,"Super U"}
+
+            Table: depenses
+            | Article | Qté | Prix | Total |
+            |---|---:|---:|---:|
+            | Pâtes | 2 | 1.50 | =qté * prix |
+            | **Total** | | | =sum(depenses.total) |
+        """.trimIndent()
+
+        // Create note
+        val (createErr, created) = h.callTool(
+            "create_note",
+            buildJsonObject {
+                put("title", "Budget vacances")
+                put("container", "Projets")
+                put("container_color", "Blue")
+                put("folder", "Été")
+                put("content", initialMarkdown)
+                put("open", true)
+            },
+        )
+        assertFalse(createErr, "create_note failed: $created")
+        val noteUuid = created["uuid"]!!.jsonPrimitive.content
+        val noteId = created["note_id"]!!.jsonPrimitive.long
+        val hash0 = created["content_hash"]!!.jsonPrimitive.content
+        assertTrue(noteId in h.openedNoteIds)
+
+        // Verify get_active_context reports the opened note
+        val (ctxErr, ctx) = h.callTool("get_active_context")
+        assertFalse(ctxErr)
+        assertEquals(noteUuid, ctx["open_note"]!!.jsonObject["uuid"]!!.jsonPrimitive.content)
+
+        // DeepSearch finds accent-insensitive match ("Pates" -> "Pâtes")
+        val (searchErr, searchRes) = h.callTool("search_notes", buildJsonObject { put("query", "Pates") })
+        assertFalse(searchErr)
+        assertEquals(1, searchRes["total_notes"]!!.jsonPrimitive.int)
+
+        // Read note & check evaluated Notee 1 fields + table totals
+        val (readErr, readRes) = h.callTool("read_note", buildJsonObject { put("uuid", noteUuid) })
+        assertFalse(readErr)
+        val noteeObj = readRes["notee"]!!.jsonObject
+        val fields = noteeObj["fields"]!!.jsonArray
+        assertEquals(200, fields[0].jsonObject["evaluated"]!!.jsonPrimitive.int)
+
+        // Atomic set_field preserves format & creates MCP_EDIT version snapshot
+        val (sfErr, sfRes) = h.callTool(
+            "set_field",
+            buildJsonObject {
+                put("uuid", noteUuid)
+                put("field_name", "budget")
+                put("value", "350")
+                put("base_hash", hash0)
+            },
+        )
+        assertFalse(sfErr, "set_field failed: $sfRes")
+        val hash1 = sfRes["content_hash"]!!.jsonPrimitive.content
+        assertTrue(hash1 != hash0)
+        val snapshots = h.versionHistory.snapshotsFor(noteUuid)
+        assertEquals(1, snapshots.size)
+        assertEquals(NoteSnapshotReason.MCP_EDIT, snapshots.first().reason)
+
+        // Stale base_hash on overwrite_note is rejected with HASH_MISMATCH
+        val (staleErr, staleRes) = h.callTool(
+            "overwrite_note",
+            buildJsonObject {
+                put("uuid", noteUuid)
+                put("content", "# Écrasement aveugle")
+                put("base_hash", hash0)
+            },
+        )
+        assertTrue(staleErr)
+        assertEquals("HASH_MISMATCH", staleRes["code"]!!.jsonPrimitive.content)
+
+        // Atomic append_table_row inserts BEFORE footer row and updates sum!
+        val (rowErr, rowRes) = h.callTool(
+            "append_table_row",
+            buildJsonObject {
+                put("uuid", noteUuid)
+                put("table_name", "depenses")
+                put("values", buildJsonObject {
+                    put("article", "Tomates")
+                    put("qté", "3")
+                    put("prix", "2.00")
+                    put("total", "=qté * prix")
+                })
+            },
+        )
+        assertFalse(rowErr, "append_table_row failed: $rowRes")
+        val tableRows = rowRes["notee"]!!.jsonObject["tables"]!!.jsonArray[0].jsonObject["rows"]!!.jsonArray
+        assertEquals(3, tableRows.size) // Pâtes, Tomates, Total (footer)
+        assertTrue(tableRows[2].jsonObject["is_footer"]!!.jsonPrimitive.boolean)
+        // Pâtes = 2*1.5 = 3, Tomates = 3*2 = 6 -> Total = 9!
+        assertEquals(9, tableRows[2].jsonObject["cells"]!!.jsonArray[3].jsonObject["evaluated"]!!.jsonPrimitive.int)
+
+        // Atomic update_table_cell with a division-by-zero formula reports diagnostic immediately
+        val (cellErr, cellRes) = h.callTool(
+            "update_table_cell",
+            buildJsonObject {
+                put("uuid", noteUuid)
+                put("table_name", "depenses")
+                put("row_index", 1)
+                put("column", "total")
+                put("value", "=prix / 0")
+            },
+        )
+        assertFalse(cellErr, "update_table_cell failed: $cellRes")
+        val diags = cellRes["diagnostics"]!!.jsonArray
+        assertTrue(diags.any { it.jsonObject["code"]!!.jsonPrimitive.content == "#DIV/0" })
+
+        // Patch note & Trash note (recoverable)
+        val (patchErr, _) = h.callTool(
+            "patch_note",
+            buildJsonObject {
+                put("uuid", noteUuid)
+                put("old_text", "# Budget vacances")
+                put("new_text", "# Budget été 2026")
+            },
+        )
+        assertFalse(patchErr)
+        val (trashErr, trashRes) = h.callTool("trash_note", buildJsonObject { put("uuid", noteUuid) })
+        assertFalse(trashErr)
+        assertTrue(trashRes["trashed"]!!.jsonPrimitive.boolean)
+    }
+
+    @Test
+    fun securityEnforcesAppLockKeychainEncryptedContainersBorderAndSpaceAllowlist() = runBlocking<Unit> {
+        val h = createHarness()
+        val perso = h.repo.ensureDefaultSpace("Perso")
+        val travailId = h.repo.createSpace("Travail")
+        val persoFolder = h.repo.createFolder(FolderEntity(name = "Notes", spaceId = perso.id))
+        val travailFolder = h.repo.createFolder(FolderEntity(name = "Projets", spaceId = travailId))
+        val persoNoteUuid = "11111111-1111-4111-8111-111111111111"
+        val travailNoteUuid = "22222222-2222-4222-8222-222222222222"
+        h.repo.createNote(NotePlace.Folder(persoFolder), "Perso Secret", "Mon journal perso", persoNoteUuid)
+        h.repo.createNote(NotePlace.Folder(travailFolder), "Spec Travail", "Architecture MCP", travailNoteUuid)
+
+        // 1. Space allowlist isolates Perso when only Travail is allowed
+        val travailSpaceUuid = h.db.spaceDao().spaceById(travailId)!!.uuid
+        h.settingsStore.setAllowedSpaceUuids(setOf(travailSpaceUuid))
+        val (readPersoErr, _) = h.callTool("read_note", buildJsonObject { put("uuid", persoNoteUuid) })
+        assertTrue(readPersoErr, "Note in disallowed Space must not be readable")
+        val (readTravailErr, travailRead) = h.callTool("read_note", buildJsonObject { put("uuid", travailNoteUuid) })
+        assertFalse(readTravailErr)
+        assertEquals("Spec Travail", travailRead["title"]!!.jsonPrimitive.content)
+        h.settingsStore.setAllowedSpaceUuids(emptySet())
+
+        // 2. Keychain container is ALWAYS invisible & forbidden
+        val kcPrepared = h.vault.prepareKeychainCreation("Trousseau", ContainerColor.Green, perso.id, "SuperPass123!".toCharArray())
+        val kcReady = kcPrepared as KeychainPreparation.Prepared
+        val kcCreated = h.vault.commitKeychainCreation(kcReady.creation) as KeychainCreation.Created
+        kcCreated.recoveryKey.wipe()
+        val kcNoteUuid = "33333333-3333-4333-8333-333333333333"
+        h.repo.createNote(NotePlace.Container(kcCreated.containerId), "Bank Login", "secret-password", kcNoteUuid)
+
+        val (treeErr, treeRes) = h.callTool("get_workspace_tree")
+        assertFalse(treeErr)
+        val treeText = treeRes.toString()
+        assertFalse("Trousseau" in treeText, "Keychain container must never appear in workspace tree")
+        assertFalse(kcNoteUuid in treeText)
+        val (kcReadErr, _) = h.callTool("read_note", buildJsonObject { put("uuid", kcNoteUuid) })
+        assertTrue(kcReadErr, "Keychain note must never be readable even while unlocked")
+
+        // 3. Normal encrypted container: accessible when unlocked, blocked when locked, never crosses border outward
+        val encId = h.db.containerDao().insertLast(ContainerEntity(name = "Coffre", color = ContainerColor.Violet, spaceId = perso.id))
+        val encFolderId = h.repo.createFolder(FolderEntity(name = "Docs", containerId = encId))
+        val encNoteUuid = "44444444-4444-4444-8444-444444444444"
+        h.repo.createNote(NotePlace.Folder(encFolderId), "Contrat", "Clause confidentielle", encNoteUuid)
+        val sealRes = h.vault.encrypt(encId, "VaultPass99!".toCharArray())
+        assertTrue(sealRes is Encryption.Encrypted)
+        // Lock all encrypted containers
+        h.vault.lockAllUntilLocked()
+        val (lockedReadErr, _) = h.callTool("read_note", buildJsonObject { put("uuid", encNoteUuid) })
+        assertTrue(lockedReadErr, "Locked encrypted note must be refused")
+
+        // Unlock encrypted container -> readable & writable, but move_note OUT of encrypted container is refused!
+        val unlockRes = h.vault.unlock(encId, "VaultPass99!".toCharArray())
+        assertTrue(unlockRes is VaultAnswer.Done)
+        val (unlockedReadErr, unlockedRead) = h.callTool("read_note", buildJsonObject { put("uuid", encNoteUuid) })
+        assertFalse(unlockedReadErr)
+        assertEquals("Clause confidentielle", unlockedRead["content"]!!.jsonPrimitive.content)
+
+        val (borderErr, borderRes) = h.callTool(
+            "move_note",
+            buildJsonObject {
+                put("uuid", encNoteUuid)
+                put("space", "Perso")
+                put("folder", "Notes")
+            },
+        )
+        assertTrue(borderErr, "Moving note out of encrypted container via MCP must be refused")
+        assertEquals("ENCRYPTED_BORDER", borderRes["code"]!!.jsonPrimitive.content)
+
+        // 4. AppLock blocks all MCP calls with MCP_ERROR_APP_LOCKED
+        h.appLock.setPassword("MyAppLockPass!", lockNow = true)
+        val lockedResp = h.rpc("tools/call", buildJsonObject { put("name", "get_workspace_tree") })
+        assertEquals(MCP_ERROR_APP_LOCKED, lockedResp["error"]!!.jsonObject["code"]!!.jsonPrimitive.int)
+        h.appLock.unlock("MyAppLockPass!")
+
+        // 5. Disabled MCP blocks with MCP_ERROR_DISABLED
+        h.settingsStore.setEnabled(false)
+        val disabledResp = h.rpc("tools/call", buildJsonObject { put("name", "get_workspace_tree") })
+        assertEquals(MCP_ERROR_DISABLED, disabledResp["error"]!!.jsonObject["code"]!!.jsonPrimitive.int)
+    }
+
+    @Test
+    fun agendaAttachmentsAndOptInClipboardToolsWorkProperly() = runBlocking<Unit> {
+        val h = createHarness()
+        val perso = h.repo.ensureDefaultSpace("Perso")
+        val folderId = h.repo.createFolder(FolderEntity(name = "Inbox", spaceId = perso.id))
+        val noteUuid = "55555555-5555-4555-8555-555555555555"
+        h.repo.createNote(NotePlace.Folder(folderId), "Semaine", "# Notes semaine", noteUuid)
+
+        // Agenda: goal, day task, update task, magnet
+        val todayIso = AgendaDate.today().toIso()
+        val (goalErr, _) = h.callTool("set_weekly_goal", buildJsonObject { put("goal", "Finir le mode MCP") })
+        assertFalse(goalErr)
+
+        val (addTaskErr, addedTask) = h.callTool(
+            "add_agenda_task",
+            buildJsonObject {
+                put("title", "Tester Streamable HTTP")
+                put("date", todayIso)
+                put("priority", true)
+                put("linked_note_uuid", noteUuid)
+            },
+        )
+        assertFalse(addTaskErr, "add_agenda_task failed: $addedTask")
+        val taskUuid = addedTask["task_uuid"]!!.jsonPrimitive.content
+
+        val (updErr, _) = h.callTool(
+            "update_agenda_task",
+            buildJsonObject {
+                put("task_uuid", taskUuid)
+                put("done", true)
+            },
+        )
+        assertFalse(updErr)
+        // Idempotent second call with done=true keeps done=true
+        val (updErr2, _) = h.callTool(
+            "update_agenda_task",
+            buildJsonObject {
+                put("task_uuid", taskUuid)
+                put("done", true)
+            },
+        )
+        assertFalse(updErr2)
+
+        val (weekErr, weekRes) = h.callTool("get_agenda_week", buildJsonObject { put("date", todayIso) })
+        assertFalse(weekErr)
+        assertEquals("Finir le mode MCP", weekRes["weekly_goal"]!!.jsonPrimitive.content)
+        val dayObj = weekRes["days"]!!.jsonArray.first { it.jsonObject["date"]!!.jsonPrimitive.content == todayIso }.jsonObject
+        val dayTasks = dayObj["tasks"]!!.jsonArray
+        assertEquals(1, dayTasks.size)
+        assertTrue(dayTasks[0].jsonObject["done"]!!.jsonPrimitive.boolean)
+
+        // Attachments: attach valid local text file, read it back, reject sensitive path
+        val validFile = File(h.tempDir, "notes-annexe.txt").apply { writeText("Contenu annexe important 42") }
+        val (attErr, attRes) = h.callTool(
+            "attach_file",
+            buildJsonObject {
+                put("uuid", noteUuid)
+                put("local_path", validFile.absolutePath)
+                put("legend", "Annexe")
+            },
+        )
+        assertFalse(attErr, "attach_file failed: $attRes")
+        val storedName = attRes["stored_name"]!!.jsonPrimitive.content
+
+        val (listErr, listRes) = h.callTool("list_attachments", buildJsonObject { put("uuid", noteUuid) })
+        assertFalse(listErr)
+        assertEquals(1, listRes["attachments"]!!.jsonArray.size)
+
+        val (readAttErr, readAttRes) = h.callTool(
+            "read_attachment",
+            buildJsonObject {
+                put("uuid", noteUuid)
+                put("stored_name", storedName)
+            },
+        )
+        assertFalse(readAttErr)
+        assertTrue("Contenu annexe important 42" in readAttRes["text"]!!.jsonPrimitive.content)
+
+        // Sensitive path denylist blocks forbidden directory & .env files
+        val forbiddenDir = File(h.tempDir, "forbidden-ssh").apply { mkdirs() }
+        val secretKey = File(forbiddenDir, "mykey").apply { writeText("PRIVATE KEY") }
+        val (secErr, _) = h.callTool(
+            "attach_file",
+            buildJsonObject {
+                put("uuid", noteUuid)
+                put("local_path", secretKey.absolutePath)
+            },
+        )
+        assertTrue(secErr, "Protected directory must be blocked")
+
+        val envFile = File(h.tempDir, ".env").apply { writeText("API_KEY=secret") }
+        val (envErr, _) = h.callTool(
+            "attach_file",
+            buildJsonObject {
+                put("uuid", noteUuid)
+                put("local_path", envFile.absolutePath)
+            },
+        )
+        assertTrue(envErr, ".env credential file must be blocked")
+
+        // Clipboard (Maccy): blocked when opt-in disabled, works when enabled
+        h.clipboardStore.recordText("https://noteelus.github.io/mcp", sourceApp = "Safari")
+        val (clipBlockedErr, clipBlockedRes) = h.callTool("search_clipboard")
+        assertTrue(clipBlockedErr)
+        assertEquals("CLIPBOARD_DISABLED", clipBlockedRes["code"]!!.jsonPrimitive.content)
+
+        h.settingsStore.setClipboardEnabled(true)
+        val (clipOkErr, clipOkRes) = h.callTool("search_clipboard", buildJsonObject { put("query", "noteelus") })
+        assertFalse(clipOkErr)
+        assertEquals(1, clipOkRes["count"]!!.jsonPrimitive.int)
+    }
+}

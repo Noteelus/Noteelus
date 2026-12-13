@@ -89,6 +89,10 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.capture.DesktopCaptureCoordinator
+import com.melanoxy.noteelus.data.mcp.BACKGROUND_ARGUMENT
+import com.melanoxy.noteelus.data.mcp.DesktopMcpCoordinator
+import com.melanoxy.noteelus.data.mcp.MCP_ARGUMENT
+import com.melanoxy.noteelus.data.mcp.runMcpStdioBridge
 import com.melanoxy.noteelus.data.keychain.DesktopAutoType
 import com.melanoxy.noteelus.data.keychain.DesktopGlobalHotkey
 import com.melanoxy.noteelus.data.keychain.DesktopQuickFillWindow
@@ -125,6 +129,11 @@ fun main(args: Array<String>) {
     // Before any connection, for the self-test and the demo too: on Windows, HTTPS also trusts the
     // roots of Windows's store, where an antivirus that scans HTTPS puts its own
     SystemTrust.installAtStart()
+    // Noteelus --mcp: stdio JSON-RPC bridge for MCP hosts (Claude Desktop, Cursor, Antigravity...).
+    // Runs before AWT/Compose or Room init so it never opens a window or locks the SQLite database.
+    if (args.firstOrNull() == MCP_ARGUMENT) {
+        exitProcess(runMcpStdioBridge())
+    }
     // Noteelus --self-test [report]: the checks of a shrunk build, with no window and away from the
     // notes. Before anything else, so that nothing is opened in the real data folder
     if (args.firstOrNull() == SELF_TEST_ARGUMENT) {
@@ -147,12 +156,16 @@ fun main(args: Array<String>) {
 }
 
 private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
+    val startInBackground = perfRun == null && args.any { it == BACKGROUND_ARGUMENT }
     val initialFiles = if (perfRun == null) extractFileArguments(args) else emptyList()
     val ipcFile = File(databaseFile().parentFile, "noteelus.ipc")
 
     // Held while the window runs, so that a --demo run can tell the app is open.
     // If another desktop instance already holds the lock, hand off any opened files and exit.
     if (perfRun == null && holdTheDataFolder() == false) {
+        if (startInBackground) {
+            exitProcess(0)
+        }
         if (tryForwardToRunningInstance(ipcFile, initialFiles)) {
             exitProcess(0)
         }
@@ -283,7 +296,7 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
             position = firstPlace?.position ?: WindowPosition.PlatformDefault,
             size = firstPlace?.size ?: DpSize(800.dp, 600.dp),
         )
-        var isMainWindowVisible by remember { mutableStateOf(true) }
+        var isMainWindowVisible by remember { mutableStateOf(!startInBackground) }
         var reopenRequestSeq by remember { mutableStateOf(0) }
         val captureCoordinator = remember(perfRun) {
             if (perfRun != null) null
@@ -308,6 +321,30 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
                 onDispose { captureCoordinator.stop() }
             }
             captureCoordinator.HostOverlays(appearance)
+        }
+        val mcpCoordinator = remember(perfRun) {
+            if (perfRun != null) null
+            else DesktopMcpCoordinator(
+                koin = koin,
+                scope = koin.get(),
+                clipboardStoreProvider = { captureCoordinator?.clipboardStore },
+                onOpenMainWindow = {
+                    isMainWindowVisible = true
+                    reopenRequestSeq += 1
+                },
+            )
+        }
+        if (mcpCoordinator != null) {
+            DisposableEffect(mcpCoordinator) {
+                mcpCoordinator.start()
+                val shutdownThread = Thread { mcpCoordinator.stop() }
+                runCatching { Runtime.getRuntime().addShutdownHook(shutdownThread) }
+                onDispose {
+                    runCatching { Runtime.getRuntime().removeShutdownHook(shutdownThread) }
+                    mcpCoordinator.stop()
+                }
+            }
+            mcpCoordinator.HostOverlays(appearance)
         }
 
         // On Windows and Linux a window with no icon shows Java's in the taskbar. The Mac shows

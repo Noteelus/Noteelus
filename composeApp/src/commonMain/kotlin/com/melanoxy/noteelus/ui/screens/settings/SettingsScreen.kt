@@ -541,6 +541,7 @@ fun SettingsScreen(
 
                 // CAPTURE & PRESSE-PAPIERS (DESKTOP)
                 CaptureSettingsSection()
+                McpSettingsSection()
 
                 // APPARENCE
                 SettingsSectionHeader(stringResource(Res.string.settings_section_appearance))

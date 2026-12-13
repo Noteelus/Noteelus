@@ -519,6 +519,16 @@ class AgendaRepository(
         return uuid
     }
 
+    suspend fun magnetInstanceSpaceId(instanceUuid: String): Long? =
+        agendaDao.magnetInstanceByUuid(instanceUuid)?.takeIf { it.deletedAt == null }?.spaceId
+
+    suspend fun setMagnetDone(instanceUuid: String, done: Boolean) {
+        val current = agendaDao.magnetInstanceByUuid(instanceUuid) ?: return
+        if (current.done == done) return
+        agendaDao.upsertMagnetInstance(current.copy(done = done, updatedAt = nowMs()))
+        onMutated()
+    }
+
     suspend fun toggleMagnetDone(instanceUuid: String) {
         val current = agendaDao.magnetInstanceByUuid(instanceUuid) ?: return
         agendaDao.upsertMagnetInstance(current.copy(done = !current.done, updatedAt = nowMs()))
@@ -833,6 +843,22 @@ class AgendaRepository(
         agendaDao.upsertTasks(updated)
         onMutated()
         return updated.size
+    }
+
+    suspend fun taskSpaceId(taskUuid: String): Long? =
+        agendaDao.taskByUuid(taskUuid)?.takeIf { it.deletedAt == null }?.spaceId
+
+    suspend fun setTaskDone(taskUuid: String, done: Boolean) {
+        val current = agendaDao.taskByUuid(taskUuid) ?: return
+        if (current.done == done) return
+        toggleTaskDone(taskUuid)
+    }
+
+    suspend fun setTaskPriority(taskUuid: String, priority: Boolean) {
+        val current = agendaDao.taskByUuid(taskUuid) ?: return
+        if (current.priority == priority) return
+        agendaDao.upsertTask(current.copy(priority = priority, updatedAt = nowMs()))
+        onMutated()
     }
 
     suspend fun toggleTaskDone(taskUuid: String) {
