@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.182] - 2026-12-13
+- Removed the full-column grey hover overlay on desktop **Agenda** day cards and list rows so only the hovered hour slot, item, or drop target highlights.
+- Removed the duplicate in-app *"Copied to clipboard"* snackbar during desktop captures when the external floating toast or post-capture preview is already shown.
+
 ## [1.0.181] - 2026-12-13
 - Fixed macOS screen video recording crashes in AVFoundation/ScreenCaptureKit by filtering incomplete `SCStream` frames, using `AVAssetWriterInputPixelBufferAdaptor`, synchronizing microphone audio timestamps to the host clock, guarding `stop()` on failed writers, and cleaning up empty temporary capture files.
 - Aligned the **Show preview after capture** (`Aperçu après capture`) label vertically with its toggle switch in the desktop menu bar popover.
