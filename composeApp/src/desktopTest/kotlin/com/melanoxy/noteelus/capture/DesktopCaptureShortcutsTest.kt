@@ -27,6 +27,7 @@ import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.capture_settings_shortcut_recording
 import noteelus.composeapp.generated.resources.capture_settings_shortcuts_title
+import noteelus.composeapp.generated.resources.capture_settings_silent_save
 import noteelus.composeapp.generated.resources.capture_shortcut_ocr
 import org.jetbrains.compose.resources.getString
 import java.awt.Component
@@ -220,12 +221,17 @@ class DesktopCaptureShortcutsTest {
         val settings = DesktopCaptureSettings(raw, isMacOs = isMac)
         val recordingTransitions = mutableListOf<Boolean>()
         val savedCalls = mutableListOf<Triple<CaptureShortcutAction, Int, Int>>()
+        val silentSaveCalls = mutableListOf<Boolean>()
 
         val controller = object : DesktopCaptureController {
             override fun setTrayEnabled(enabled: Boolean) = Unit
             override fun setCloseToTray(enabled: Boolean) = Unit
             override fun setDefaultDestination(kind: CaptureDestinationKind, noteId: Long?) = Unit
-            override fun setDirectSilentSave(enabled: Boolean) = Unit
+            override fun setDirectSilentSave(enabled: Boolean) {
+                silentSaveCalls += enabled
+                settings.directSilentSave = enabled
+                DesktopCaptureBridge.update(settings.toSnapshot(0, emptyList()))
+            }
             override fun setVideoFormat(format: CaptureVideoFormat) = Unit
             override fun setVideoFps(fps: Int) = Unit
             override fun setVideoAudioSource(source: CaptureAudioSource) = Unit
@@ -342,6 +348,20 @@ class DesktopCaptureShortcutsTest {
 
                     assertEquals(countBeforeEsc, savedCalls.size)
                     assertFalse(DesktopCaptureBridge.isRecordingShortcut)
+
+                    // 4. Toggle "Show preview after capture" switch (maps to !directSilentSave)
+                    val previewLabel = getString(Res.string.capture_settings_silent_save)
+                    scene.clickOn { node ->
+                        node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == previewLabel } == true
+                    }
+                    app.settle()
+                    assertEquals(listOf(true), silentSaveCalls)
+
+                    scene.clickOn { node ->
+                        node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == previewLabel } == true
+                    }
+                    app.settle()
+                    assertEquals(listOf(true, false), silentSaveCalls)
                 }
             } finally {
                 DesktopCaptureBridge.detach()

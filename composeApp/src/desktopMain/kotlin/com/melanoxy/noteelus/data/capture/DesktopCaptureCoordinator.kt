@@ -431,6 +431,24 @@ class DesktopCaptureCoordinator(
                         noteeManager.triggerNoteeSnackBar(NativeText.StringText(it.message ?: "OCR indisponible"))
                         return@launch
                     }
+                    if (settings.directSilentSave) {
+                        if (text.isBlank()) {
+                            noteeManager.triggerNoteeSnackBar(NativeText.StringText("Aucun texte détecté"))
+                            return@launch
+                        }
+                        if (settings.defaultDestinationKind == CaptureDestinationKind.CLIPBOARD) {
+                            copyTextToClipboard(text)
+                            showToast(-1L, "Presse-papiers", "Texte OCR copié")
+                            return@launch
+                        } else {
+                            val res = noteWriter.writeTextCapture(destinationForKind(settings.defaultDestinationKind), text)
+                            if (res is CaptureWriteResult.Saved) {
+                                flushDriveInBackground()
+                                showToast(res.noteId, res.noteTitle, "Texte OCR enregistré dans ${res.noteTitle}")
+                                return@launch
+                            }
+                        }
+                    }
                     if (settings.defaultDestinationKind == CaptureDestinationKind.CLIPBOARD && text.isNotBlank()) {
                         copyTextToClipboard(text)
                     }
@@ -917,6 +935,7 @@ class DesktopCaptureCoordinator(
                 onQuitApp()
             },
             onSelectDestination = { kind -> setDefaultDestination(kind, null) },
+            onTogglePostCapturePreview = { show -> setDirectSilentSave(!show) },
             onTriggerAction = ::triggerCapture,
             onTriggerOcr = ::triggerOcrCapture,
             onStopRecording = ::stopActiveVideoRecording,

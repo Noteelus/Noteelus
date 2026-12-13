@@ -1804,8 +1804,8 @@
     <string name="capture_settings_dest_new">New note</string>
     <string name="capture_settings_dest_clipboard">Clipboard</string>
     <string name="capture_settings_dest_specific">Specific note</string>
-    <string name="capture_settings_silent_save">Direct silent save</string>
-    <string name="capture_settings_silent_save_desc">Skip the post-capture preview card and save straight into the default destination.</string>
+    <string name="capture_settings_silent_save">Show preview after capture</string>
+    <string name="capture_settings_silent_save_desc">Shows the preview window after a screenshot, video, or OCR capture. Turn off to copy or save straight away.</string>
     <string name="capture_settings_video_format">Default video format</string>
     <string name="capture_settings_video_audio">Default recording audio</string>
     <string name="capture_settings_audio_none">No audio</string>

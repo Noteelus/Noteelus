@@ -1804,8 +1804,8 @@
     <string name="capture_settings_dest_new">Yeni not</string>
     <string name="capture_settings_dest_clipboard">Pano</string>
     <string name="capture_settings_dest_specific">Belirli bir not</string>
-    <string name="capture_settings_silent_save">Sessiz doğrudan kaydetme</string>
-    <string name="capture_settings_silent_save_desc">Yakalama sonrası önizleme kartını atlar ve doğrudan varsayılan hedefe kaydeder.</string>
+    <string name="capture_settings_silent_save">Yakalama sonrası önizlemeyi göster</string>
+    <string name="capture_settings_silent_save_desc">Ekran görüntüsü, video veya OCR yakalamasından sonra önizleme penceresini gösterir. Doğrudan kopyalamak veya kaydetmek için kapatın.</string>
     <string name="capture_settings_video_format">Varsayılan video biçimi</string>
     <string name="capture_settings_video_audio">Varsayılan kayıt sesi</string>
     <string name="capture_settings_audio_none">Ses yok</string>

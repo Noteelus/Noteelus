@@ -1776,8 +1776,8 @@
     <string name="capture_settings_dest_new">新建笔记</string>
     <string name="capture_settings_dest_clipboard">剪贴板</string>
     <string name="capture_settings_dest_specific">指定笔记</string>
-    <string name="capture_settings_silent_save">静默直接保存</string>
-    <string name="capture_settings_silent_save_desc">跳过捕获后预览卡片，直接保存到默认目标。</string>
+    <string name="capture_settings_silent_save">捕获后显示预览</string>
+    <string name="capture_settings_silent_save_desc">在截图、录屏或 OCR 后显示预览窗口。关闭后将直接复制或保存。</string>
     <string name="capture_settings_video_format">默认视频格式</string>
     <string name="capture_settings_video_audio">默认录制音频</string>
     <string name="capture_settings_audio_none">无音频</string>
