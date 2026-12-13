@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.176] - 2026-12-13
+- Added an optional, resizable right-hand **Note** workspace beside the Desktop **Agenda** via a header **Note** toggle and draggable split divider, with **Editor | Preview** mode switching, note tabs, and direct note opening from **Agenda** and the explorer.
+- Kept **Agenda** usable in split view with automatic compact full-width list layout when the left column narrows.
+
 ## [1.0.175] - 2026-12-13
 - Merged **Google Drive** and **Google Calendar** into a single **Google Drive & Calendar** Settings section, placing each account's collapsible *Visible calendars* list and controls inside one account card while keeping support for Calendar-only accounts.
 - Enabled single Google OAuth sign-in on Desktop and Android so signing into a Google account grants and connects both Drive and Google Calendar in one consent flow, with automatic initial calendar sync and unified sign-out handling.
