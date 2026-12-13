@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -91,6 +92,7 @@ internal fun DesktopAnnotationEditorWindow(
     vaultState: StateFlow<VaultState>?,
     onApplyImage: (ByteArray, width: Int, height: Int) -> Unit,
     onApplyVideo: (newPath: String) -> Unit,
+    onConfigureWindow: (String) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     if (artifact == null) return
@@ -108,6 +110,13 @@ internal fun DesktopAnnotationEditorWindow(
             state = windowState,
             alwaysOnTop = true,
         ) {
+            LaunchedEffect(window) {
+                onConfigureWindow("Éditer la vidéo")
+                window.toFront()
+                window.requestFocus()
+                kotlinx.coroutines.delay(50L)
+                onConfigureWindow("Éditer la vidéo")
+            }
             NoteeTheme(
                 themeMode = appearance.themeMode,
                 darkBackground = appearance.darkBackground,
@@ -177,6 +186,13 @@ internal fun DesktopAnnotationEditorWindow(
             } else false
         },
     ) {
+        LaunchedEffect(window) {
+            onConfigureWindow("Annoter la capture")
+            window.toFront()
+            window.requestFocus()
+            kotlinx.coroutines.delay(50L)
+            onConfigureWindow("Annoter la capture")
+        }
         NoteeTheme(
             themeMode = appearance.themeMode,
             darkBackground = appearance.darkBackground,
