@@ -2,6 +2,12 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.186] - 2026-12-13
+- Redesigned collapsible **Settings** sections as clean borderless disclosure rows with dedicated thin-stroke monochrome outline icons and trailing chevrons (eliminating stacked header boxes and double borders when expanded).
+- Added a clickable **Edit** (`Éditer`) action button, thumbnail preview, and hover auto-dismiss pause to the bottom-right silent capture notification so screenshots and recordings can jump straight into the annotation/media editor.
+- Added dedicated content-type icons (`Image`, `Texte`, `Lien`, `Fichiers`) inside the clipboard hover and expanded preview header badges.
+- Enlarged the bottom **Agenda** board resize handle (`44×4 dp` with vertical resize cursor), increased symmetric outer frame padding (`16 dp`) around the tinted columns, and fixed root-coordinate dragging so the chosen board height persists reliably across restarts.
+
 ## [1.0.185] - 2026-12-13
 - Made all **Settings** sections collapsible and collapsed by default for faster scanning.
 - Simplified the desktop clipboard hover preview to a single footer **Expand** (`Agrandir`) action and replaced dot-separated metadata in both hover and expanded clipboard previews with a type badge pill, right-aligned relative age, and subtle hairline dividers.
