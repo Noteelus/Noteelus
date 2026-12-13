@@ -400,7 +400,59 @@ class AgendaDragDropTest {
         val prevLocale = Locale.getDefault()
         Locale.setDefault(Locale.FRENCH)
         try {
-            val (today, snapshot) = sampleSnapshot()
+            val (today, baseSnapshot) = sampleSnapshot()
+            val snapshot = baseSnapshot.copy(
+                boardTodoTasks = listOf(
+                    AgendaTaskView(
+                        task = AgendaTaskEntity(
+                            uuid = "p-1",
+                            spaceId = 1L,
+                            title = "Carte d'identité",
+                            priority = true,
+                            boardStatus = AgendaBoardStatus.TODO.wire,
+                            dueDateIso = today.toIso(),
+                        ),
+                        linkedNoteId = null,
+                        linkedNoteTitle = null,
+                    ),
+                    AgendaTaskView(
+                        task = AgendaTaskEntity(
+                            uuid = "p-2",
+                            spaceId = 1L,
+                            title = "Relire le contrat",
+                            boardStatus = AgendaBoardStatus.TODO.wire,
+                        ),
+                        linkedNoteId = 1L,
+                        linkedNoteTitle = "Contrat",
+                    ),
+                ),
+                boardWaitingTasks = listOf(
+                    AgendaTaskView(
+                        task = AgendaTaskEntity(
+                            uuid = "p-3",
+                            spaceId = 1L,
+                            title = "Réponse assurance",
+                            boardStatus = AgendaBoardStatus.WAITING.wire,
+                            dueDateIso = today.plusDays(2).toIso(),
+                        ),
+                        linkedNoteId = null,
+                        linkedNoteTitle = null,
+                    ),
+                ),
+                boardDoneTasks = listOf(
+                    AgendaTaskView(
+                        task = AgendaTaskEntity(
+                            uuid = "p-4",
+                            spaceId = 1L,
+                            title = "Envoyer la facture",
+                            done = true,
+                            boardStatus = AgendaBoardStatus.DONE.wire,
+                        ),
+                        linkedNoteId = null,
+                        linkedNoteTitle = null,
+                    ),
+                ),
+            )
             val outPath = System.getenv("NOTEELUS_CAPTURE_AGENDA_BOARD")
             TestScene(width = 2000, height = 960, density = 2f) {
                 Column(modifier = Modifier.fillMaxSize()) {

@@ -1,8 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.agenda
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -95,8 +93,6 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.agenda_a11y_task_options
 import noteelus.composeapp.generated.resources.agenda_board_a11y_add_in_col
 import noteelus.composeapp.generated.resources.agenda_board_a11y_toggle_urgent
-import noteelus.composeapp.generated.resources.agenda_board_add_due
-import noteelus.composeapp.generated.resources.agenda_board_add_note
 import noteelus.composeapp.generated.resources.agenda_board_add_task
 import noteelus.composeapp.generated.resources.agenda_board_archives_link
 import noteelus.composeapp.generated.resources.agenda_board_clear_done
@@ -732,13 +728,11 @@ fun AgendaBoardTaskChip(
     val done = task.done
     val status = AgendaBoardStatus.fromWire(task.boardStatus)
         ?: if (done) AgendaBoardStatus.DONE else AgendaBoardStatus.TODO
-    val greenColor = if (Notee.colors.isDark) ForestGreenColor else Color(0xFF4B9E51)
 
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    var tappedExpanded by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
-    val expanded = hovered || tappedExpanded || menuOpen
+    val showHoverActions = hovered || menuOpen || !dragEnabled
 
     var chipCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val currentTaskView by rememberUpdatedState(taskView)
@@ -749,32 +743,24 @@ fun AgendaBoardTaskChip(
 
     val dueInfo = task.dueDateIso?.let { formatBoardDueDate(it, today) }
 
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .onGloballyPositioned { chipCoords = it }
-            .animateContentSize(animationSpec = tween(durationMillis = 140))
             .clip(RoundedCornerShape(9.dp))
-            .background(
-                when {
-                    expanded -> Notee.colors.cardBg
-                    task.priority && !done -> Notee.colors.cardBg
-                    else -> Notee.colors.cardBg
-                }
-            )
+            .background(Notee.colors.cardBg)
             .border(
-                width = if (expanded || (task.priority && !done)) 1.dp else 0.75.dp,
+                width = if (hovered || menuOpen || (task.priority && !done)) 1.dp else 0.75.dp,
                 color = when {
-                    expanded -> Notee.colors.accent.copy(alpha = 0.42f)
-                    task.priority && !done -> Notee.colors.accent.copy(alpha = 0.30f)
+                    hovered || menuOpen -> Notee.colors.border
+                    task.priority && !done -> Notee.colors.accent.copy(alpha = 0.35f)
                     else -> Notee.colors.cardBorder
                 },
                 shape = RoundedCornerShape(9.dp),
             )
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null) {
-                tappedExpanded = !tappedExpanded
-            }
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(interactionSource = interaction, indication = null, onClick = onEdit)
             .then(
                 if (dragEnabled) {
                     Modifier.pointerInput(task.uuid) {
@@ -815,101 +801,52 @@ fun AgendaBoardTaskChip(
                     }
                 } else Modifier
             )
-            .padding(horizontal = 8.dp, vertical = 5.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+            .padding(horizontal = 9.dp, vertical = 6.dp)
+            .heightIn(min = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        // Row 1: Always crisp single line (rest = Style 2)
+        Text(
+            text = task.title,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = NoteeStyle().copy(
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                fontWeight = if (task.priority && !done) FontWeight.Medium else FontWeight.Normal,
+                textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None,
+                color = if (done) Notee.colors.textMuted else Notee.colors.text,
+            ),
+            modifier = Modifier.weight(1f),
+        )
+
         Row(
-            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            // Rounded-square checkbox (matching AgendaCheckboxBox)
-            val checkboxShape = RoundedCornerShape(4.dp)
-            Box(
-                modifier = Modifier
-                    .size(14.dp)
-                    .clip(checkboxShape)
-                    .background(
-                        when {
-                            done -> greenColor
-                            task.priority -> Notee.colors.accent.copy(alpha = 0.12f)
-                            else -> Color.Transparent
-                        },
-                    )
-                    .border(
-                        width = 1.25.dp,
-                        color = when {
-                            done -> greenColor
-                            task.priority -> Notee.colors.accent
-                            else -> Notee.colors.border
-                        },
-                        shape = checkboxShape,
-                    )
-                    .pointerHoverIcon(PointerIcon.Hand)
-                    .clickable(onClick = onToggleDone),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (done) {
-                    Icon(
-                        imageVector = AgendaIconCheck,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(10.dp),
-                    )
-                }
+            if (taskView.linkedNoteTitle != null) {
+                Icon(
+                    imageVector = ActionbarIconPack.FileDescription,
+                    contentDescription = null,
+                    tint = Notee.colors.accent.copy(alpha = 0.85f),
+                    modifier = Modifier
+                        .size(12.dp)
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .clickable(onClick = onOpenNote),
+                )
             }
-
-            // Title (1 line at rest, expands to up to 2 lines on hover/tap)
-            Text(
-                text = task.title,
-                maxLines = if (expanded) 2 else 1,
-                overflow = TextOverflow.Ellipsis,
-                style = NoteeStyle().copy(
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    fontWeight = if (task.priority && !done) FontWeight.Medium else FontWeight.Normal,
-                    textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None,
-                    color = if (done) Notee.colors.textMuted else Notee.colors.text,
-                ),
-                modifier = Modifier.weight(1f),
-            )
-
-            // Right cluster
-            if (!expanded) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    if (taskView.linkedNoteTitle != null) {
-                        Icon(
-                            imageVector = ActionbarIconPack.FileDescription,
-                            contentDescription = null,
-                            tint = Notee.colors.accent.copy(alpha = 0.85f),
-                            modifier = Modifier.size(12.dp),
-                        )
-                    }
-                    if (dueInfo != null) {
-                        val (label, isToday) = dueInfo
-                        Text(
-                            text = label,
-                            style = NoteeStyle().copy(
-                                fontSize = 11.sp,
-                                fontWeight = if (isToday && !done) FontWeight.Medium else FontWeight.Normal,
-                                color = if (isToday && !done) Notee.colors.accent else Notee.colors.textMuted,
-                            ),
-                        )
-                    }
-                    if (task.priority && !done) {
-                        Icon(
-                            imageVector = AgendaIconStar,
-                            contentDescription = null,
-                            tint = Notee.colors.accent,
-                            modifier = Modifier.size(11.dp),
-                        )
-                    }
-                }
-            } else {
+            if (dueInfo != null && !showHoverActions) {
+                val (label, isToday) = dueInfo
+                Text(
+                    text = label,
+                    style = NoteeStyle().copy(
+                        fontSize = 11.sp,
+                        fontWeight = if (isToday && !done) FontWeight.Medium else FontWeight.Normal,
+                        color = if (isToday && !done) Notee.colors.accent else Notee.colors.textMuted,
+                    ),
+                )
+            }
+            if (showHoverActions) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -987,84 +924,13 @@ fun AgendaBoardTaskChip(
                         }
                     }
                 }
-            }
-        }
-
-        // Row 2: Smoothly deployed on hover/tap (Style 1 details)
-        if (expanded) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 22.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                // Deadline action
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(5.dp))
-                        .pointerHoverIcon(PointerIcon.Hand)
-                        .clickable(onClick = onEdit)
-                        .padding(vertical = 1.dp, horizontal = 2.dp),
-                ) {
-                    Icon(
-                        imageVector = AgendaIconCalendar,
-                        contentDescription = null,
-                        tint = if (dueInfo?.second == true && !done) Notee.colors.accent else Notee.colors.textMuted,
-                        modifier = Modifier.size(11.dp),
-                    )
-                    Text(
-                        text = dueInfo?.first ?: stringResource(Res.string.agenda_board_add_due),
-                        style = NoteeStyle().copy(
-                            fontSize = 11.sp,
-                            color = when {
-                                dueInfo?.second == true && !done -> Notee.colors.accent
-                                dueInfo != null -> Notee.colors.textMuted
-                                else -> Notee.colors.textHint
-                            },
-                        ),
-                    )
-                }
-
-                // Linked note action
-                val noteTitle = taskView.linkedNoteTitle
-                if (noteTitle != null) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .clip(RoundedCornerShape(5.dp))
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .clickable(onClick = onOpenNote)
-                            .padding(vertical = 1.dp, horizontal = 2.dp),
-                    ) {
-                        Icon(
-                            imageVector = ActionbarIconPack.FileDescription,
-                            contentDescription = null,
-                            tint = Notee.colors.accent,
-                            modifier = Modifier.size(11.dp),
-                        )
-                        Text(
-                            text = noteTitle,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.accent),
-                        )
-                    }
-                } else {
-                    Text(
-                        text = stringResource(Res.string.agenda_board_add_note),
-                        style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textHint),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(5.dp))
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .clickable(onClick = onLinkNote)
-                            .padding(vertical = 1.dp, horizontal = 2.dp),
-                    )
-                }
+            } else if (task.priority && !done) {
+                Icon(
+                    imageVector = AgendaIconStar,
+                    contentDescription = null,
+                    tint = Notee.colors.accent,
+                    modifier = Modifier.size(11.dp),
+                )
             }
         }
     }
