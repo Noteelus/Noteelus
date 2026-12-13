@@ -308,7 +308,7 @@ internal fun DesktopClipboardExpandedPreviewWindow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                ClipboardKindBadge(label = clipboardKindLabel(entry), fontSize = 11.sp)
+                                ClipboardKindBadge(kind = entry.kind, label = clipboardKindLabel(entry), fontSize = 11.sp)
                                 PreviewMetaInlineRow(
                                     items = headerMetaItems,
                                     color = Notee.colors.textMuted,

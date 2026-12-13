@@ -179,6 +179,92 @@ internal object CapturePopoverIcons {
             }
         }
     }
+
+    val ClipboardKindImage: ImageVector by lazy {
+        strokeIcon("ClipboardKindImage") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.85f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                // Rounded frame
+                moveTo(5.5f, 4.5f); horizontalLineTo(18.5f); quadTo(20.5f, 4.5f, 20.5f, 6.5f)
+                verticalLineTo(17.5f); quadTo(20.5f, 19.5f, 18.5f, 19.5f)
+                horizontalLineTo(5.5f); quadTo(3.5f, 19.5f, 3.5f, 17.5f)
+                verticalLineTo(6.5f); quadTo(3.5f, 4.5f, 5.5f, 4.5f); close()
+                // Mountain silhouette
+                moveTo(4f, 16.5f); lineTo(9.2f, 11.3f); lineTo(13.2f, 15.3f)
+                lineTo(15.7f, 12.8f); lineTo(20f, 17f)
+                // Sun dot
+                moveTo(15.5f, 8.8f); lineTo(15.51f, 8.8f)
+            }
+        }
+    }
+
+    val ClipboardKindText: ImageVector by lazy {
+        strokeIcon("ClipboardKindText") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.85f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(4.5f, 6.5f); horizontalLineTo(19.5f)
+                moveTo(4.5f, 12f); horizontalLineTo(16.5f)
+                moveTo(4.5f, 17.5f); horizontalLineTo(12.5f)
+            }
+        }
+    }
+
+    val ClipboardKindLink: ImageVector by lazy {
+        strokeIcon("ClipboardKindLink") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.85f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                // Top-right link loop
+                moveTo(10.5f, 13.5f)
+                curveTo(11.9f, 14.9f, 14.1f, 14.9f, 15.5f, 13.5f)
+                lineTo(18.5f, 10.5f)
+                curveTo(19.9f, 9.1f, 19.9f, 6.9f, 18.5f, 5.5f)
+                curveTo(17.1f, 4.1f, 14.9f, 4.1f, 13.5f, 5.5f)
+                lineTo(12f, 7f)
+                // Bottom-left link loop
+                moveTo(13.5f, 10.5f)
+                curveTo(12.1f, 9.1f, 9.9f, 9.1f, 8.5f, 10.5f)
+                lineTo(5.5f, 13.5f)
+                curveTo(4.1f, 14.9f, 4.1f, 17.1f, 5.5f, 18.5f)
+                curveTo(6.9f, 19.9f, 9.1f, 19.9f, 10.5f, 18.5f)
+                lineTo(12f, 17f)
+            }
+        }
+    }
+
+    val ClipboardKindFiles: ImageVector by lazy {
+        strokeIcon("ClipboardKindFiles") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.85f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(3.5f, 7f)
+                curveTo(3.5f, 5.9f, 4.4f, 5f, 5.5f, 5f)
+                horizontalLineTo(9.4f)
+                lineTo(11.3f, 7.2f)
+                horizontalLineTo(18.5f)
+                curveTo(19.6f, 7.2f, 20.5f, 8.1f, 20.5f, 9.2f)
+                verticalLineTo(17f)
+                curveTo(20.5f, 18.1f, 19.6f, 19f, 18.5f, 19f)
+                horizontalLineTo(5.5f)
+                curveTo(4.4f, 19f, 3.5f, 18.1f, 3.5f, 17f)
+                close()
+            }
+        }
+    }
 }
 
 private inline fun strokeIcon(name: String, block: ImageVector.Builder.() -> Unit): ImageVector =

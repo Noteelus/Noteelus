@@ -487,17 +487,33 @@ internal fun clipboardKindLabel(entry: ClipboardEntry): String = when (entry.kin
     ClipboardItemKind.FILES -> "Fichiers (${entry.filePaths.size})"
 }
 
+internal fun clipboardKindIcon(kind: ClipboardItemKind): ImageVector = when (kind) {
+    ClipboardItemKind.IMAGE -> CapturePopoverIcons.ClipboardKindImage
+    ClipboardItemKind.TEXT -> CapturePopoverIcons.ClipboardKindText
+    ClipboardItemKind.URL -> CapturePopoverIcons.ClipboardKindLink
+    ClipboardItemKind.FILES -> CapturePopoverIcons.ClipboardKindFiles
+}
+
 @Composable
 internal fun ClipboardKindBadge(
+    kind: ClipboardItemKind,
     label: String,
     fontSize: TextUnit = 10.5.sp,
 ) {
-    Box(
+    Row(
         modifier = Modifier
             .clip(RoundedCornerShape(5.dp))
             .background(Notee.colors.menuLit)
             .padding(horizontal = 6.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        Icon(
+            imageVector = clipboardKindIcon(kind),
+            contentDescription = null,
+            tint = Notee.colors.textMuted,
+            modifier = Modifier.size(11.5.dp),
+        )
         Text(
             text = label,
             style = NoteeStyle().copy(
@@ -585,7 +601,7 @@ internal fun ClipboardHoverPreviewCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ClipboardKindBadge(label = clipboardKindLabel(active))
+                ClipboardKindBadge(kind = active.kind, label = clipboardKindLabel(active))
                 active.sourceApp?.takeIf { it.isNotBlank() }?.let { app ->
                     Text(
                         text = app,

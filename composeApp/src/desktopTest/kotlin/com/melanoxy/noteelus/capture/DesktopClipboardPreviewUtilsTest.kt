@@ -190,9 +190,22 @@ class DesktopClipboardPreviewUtilsTest {
             createdAtMs = now - 2 * 60 * 60_000L,
             contentHash = "h-url",
         )
+        val filesEntry = ClipboardEntry(
+            id = "files-sample",
+            kind = ClipboardItemKind.FILES,
+            filePaths = listOf(
+                "/Users/demo/Documents/Rapport-Q4.pdf",
+                "/Users/demo/Documents/Budget-2026.xlsx",
+                "/Users/demo/Documents/Maquette-v2.png",
+                "/Users/demo/Documents/Notes-reunion.md",
+            ),
+            sourceApp = "Finder",
+            createdAtMs = now - 5 * 60_000L,
+            contentHash = "h-files",
+        )
 
         val outPath = System.getenv("NOTEELUS_CAPTURE_CLIPBOARD_PREVIEW")
-        TestScene(width = 1520, height = 1360, density = 2f) {
+        TestScene(width = 1520, height = 1720, density = 2f) {
             Row(modifier = Modifier.fillMaxSize()) {
                 listOf(ThemeMode.Light, ThemeMode.Dark).forEach { mode ->
                     NoteeTheme(themeMode = mode, darkBackground = DarkBackground.Graphite, accent = AccentColor.Coral) {
@@ -208,19 +221,25 @@ class DesktopClipboardPreviewUtilsTest {
                                 entry = imageEntry,
                                 previewBitmap = sampleBitmap,
                                 imageSizeBytes = 33_792L,
-                                modifier = Modifier.width(340.dp).height(260.dp),
+                                modifier = Modifier.width(340.dp).height(250.dp),
                             )
                             ClipboardHoverPreviewCard(
                                 entry = textEntry,
                                 previewBitmap = null,
                                 imageSizeBytes = 0L,
-                                modifier = Modifier.width(340.dp).height(195.dp),
+                                modifier = Modifier.width(340.dp).height(185.dp),
                             )
                             ClipboardHoverPreviewCard(
                                 entry = urlEntry,
                                 previewBitmap = null,
                                 imageSizeBytes = 0L,
-                                modifier = Modifier.width(340.dp).height(145.dp),
+                                modifier = Modifier.width(340.dp).height(140.dp),
+                            )
+                            ClipboardHoverPreviewCard(
+                                entry = filesEntry,
+                                previewBitmap = null,
+                                imageSizeBytes = 0L,
+                                modifier = Modifier.width(340.dp).height(195.dp),
                             )
                         }
                     }
