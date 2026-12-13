@@ -192,6 +192,7 @@ import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteDetailsDialog
 import com.melanoxy.noteelus.ui.components.items.noteExport.NoteExportDialog
+import com.melanoxy.noteelus.ui.components.items.noteeTab.AdditionalTabAction
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabContent
 import com.melanoxy.noteelus.ui.components.items.noteeTab.forNote
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
@@ -436,6 +437,8 @@ fun NoteeMainScreen(
         )
     }
 
+    val isMinimal by sharedComponentViewModel.twoPaneLayoutUiState.isOnMinimalistVersionStateFlow.collectAsStateWithLifecycle()
+
     val agendaSinglePane: (@Composable () -> Unit)? = if (isAgendaOpen) {
         {
             NavigationBackHandler(
@@ -465,8 +468,13 @@ fun NoteeMainScreen(
                     noteContent = {
                         AgendaSideNotePanel(
                             isPreview = isAgendaSideNotePreview,
+                            isMinimal = isMinimal,
                             onSetPreview = sharedComponentViewModel::setAgendaSideNotePreview,
-                            onExpandFullNote = { sharedComponentViewModel.closeAgenda() },
+                            onToggleMinimalist = {
+                                editorViewModel.editorUiState.noteeTabUiState.onAdditionalTabAction(
+                                    AdditionalTabAction.OnToggleMaximiseMinimiseEditorClicked,
+                                )
+                            },
                             onCloseSideNote = { sharedComponentViewModel.setAgendaSideNoteOpen(false) },
                             editorContent = {
                                 WithTextScale(textScale) {
@@ -530,7 +538,6 @@ fun NoteeMainScreen(
     var searchBarRootBounds by remember { mutableStateOf<Rect?>(null) }
     val isMacDesktop = getPlatform().platformOs == PlatformOs.MAC
     val topBarSlot = LocalDesktopTopBarSlot.current
-    val isMinimal by sharedComponentViewModel.twoPaneLayoutUiState.isOnMinimalistVersionStateFlow.collectAsStateWithLifecycle()
     val latestOnOpenDeepSearchResult by rememberUpdatedState<(DeepSearchOccurrence, String) -> Unit> { occ, effectiveQuery ->
         sharedComponentViewModel.closeAgenda()
         editorViewModel.openNoteAtSearchMatch(

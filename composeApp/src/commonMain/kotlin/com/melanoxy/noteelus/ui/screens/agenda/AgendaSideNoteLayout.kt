@@ -55,9 +55,10 @@ import com.melanoxy.noteelus.utils.horizontalResizePointerIcon
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.agenda_side_note_close
 import noteelus.composeapp.generated.resources.agenda_side_note_editor
-import noteelus.composeapp.generated.resources.agenda_side_note_expand
 import noteelus.composeapp.generated.resources.agenda_side_note_preview
 import noteelus.composeapp.generated.resources.agenda_side_note_toggle_tooltip
+import noteelus.composeapp.generated.resources.tab_bar_to_advanced
+import noteelus.composeapp.generated.resources.tab_bar_to_minimal
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -216,8 +217,9 @@ fun AgendaNoteSplitPane(
 @Composable
 fun AgendaSideNotePanel(
     isPreview: Boolean,
+    isMinimal: Boolean,
     onSetPreview: (Boolean) -> Unit,
-    onExpandFullNote: () -> Unit,
+    onToggleMinimalist: () -> Unit,
     onCloseSideNote: () -> Unit,
     editorContent: @Composable () -> Unit,
     previewContent: @Composable () -> Unit,
@@ -264,10 +266,12 @@ fun AgendaSideNotePanel(
             ) {
                 NoteeIconButton(
                     icon = ActionbarIconPack.ArrowsDiagonal,
-                    onClick = onExpandFullNote,
-                    tooltip = Res.string.agenda_side_note_expand,
+                    onClick = onToggleMinimalist,
+                    tooltip = if (isMinimal) Res.string.tab_bar_to_advanced else Res.string.tab_bar_to_minimal,
                     size = 28.dp,
                     iconSize = 15.dp,
+                    tint = if (isMinimal) Notee.colors.accent else Notee.colors.icon.copy(alpha = 0.55f),
+                    isSelected = isMinimal,
                 )
                 NoteeIconButton(
                     icon = NoteeIconPack.X,

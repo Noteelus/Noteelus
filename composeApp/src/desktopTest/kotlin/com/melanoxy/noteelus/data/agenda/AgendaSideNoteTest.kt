@@ -19,8 +19,9 @@ import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.agenda_side_note_close
 import noteelus.composeapp.generated.resources.agenda_side_note_editor
-import noteelus.composeapp.generated.resources.agenda_side_note_expand
 import noteelus.composeapp.generated.resources.agenda_side_note_preview
+import noteelus.composeapp.generated.resources.tab_bar_to_advanced
+import noteelus.composeapp.generated.resources.tab_bar_to_minimal
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -60,15 +61,17 @@ class AgendaSideNoteTest {
     fun splitPaneAndSideNotePanelSwitchModesAndTriggerCallbacks() = runBlocking {
         val editorLabel = getString(Res.string.agenda_side_note_editor)
         val previewLabel = getString(Res.string.agenda_side_note_preview)
-        val expandTooltip = getString(Res.string.agenda_side_note_expand)
+        val expandTooltip = getString(Res.string.tab_bar_to_minimal)
+        val shrinkTooltip = getString(Res.string.tab_bar_to_advanced)
         val closeTooltip = getString(Res.string.agenda_side_note_close)
 
-        var expanded = false
+        var minimalToggled = 0
         var closed = false
 
         TestScene {
             NoteeTheme {
                 var isPreview by remember { mutableStateOf(false) }
+                var isMinimal by remember { mutableStateOf(false) }
                 AgendaNoteSplitPane(
                     isSideNoteOpen = true,
                     onOpenSideNote = {},
@@ -82,8 +85,12 @@ class AgendaSideNoteTest {
                     noteContent = {
                         AgendaSideNotePanel(
                             isPreview = isPreview,
+                            isMinimal = isMinimal,
                             onSetPreview = { isPreview = it },
-                            onExpandFullNote = { expanded = true },
+                            onToggleMinimalist = {
+                                minimalToggled++
+                                isMinimal = !isMinimal
+                            },
                             onCloseSideNote = { closed = true },
                             editorContent = { Text("EDITOR_BODY") },
                             previewContent = { Text("PREVIEW_BODY") },
@@ -115,11 +122,14 @@ class AgendaSideNoteTest {
             scene.clickOn { node ->
                 node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(expandTooltip) == true
             }
+            scene.renderFrame()
+            assertEquals(1, minimalToggled)
+            assertNotNull(scene.boundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(shrinkTooltip) == true })
+
             scene.clickOn { node ->
                 node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(closeTooltip) == true
             }
             scene.renderFrame()
-            assertTrue(expanded)
             assertTrue(closed)
         }
     }

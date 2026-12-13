@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -490,28 +492,33 @@ fun AgendaDayHourlyTimeline(
             // Live subtle current-time indicator on Today
             if (showNowLine) {
                 val nowY = ((nowMin - startBaseMin) / 60f) * hourHeight
-                val nowTextY = (nowY - 6.dp).coerceIn(0.dp, (totalHeight - 12.dp).coerceAtLeast(0.dp))
-                val nowLineY = (nowY - 2.dp).coerceIn(0.dp, (totalHeight - 4.dp).coerceAtLeast(0.dp))
-                Text(
-                    text = formatClockTime(currentNowParts.hour, currentNowParts.minute),
-                    maxLines = 1,
-                    softWrap = false,
-                    textAlign = TextAlign.End,
-                    style = NoteeStyle().copy(
-                        fontSize = if (compact) 8.5.sp else 9.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Notee.colors.accent.copy(alpha = 0.88f),
-                    ),
-                    modifier = Modifier
-                        .width(gutterWidth)
-                        .offset(y = nowTextY),
-                )
+                val rowHeight = 14.dp
+                val nowRowY = (nowY - rowHeight / 2).coerceIn(-rowHeight / 2, (totalHeight - rowHeight / 2).coerceAtLeast(0.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .offset(x = (contentStartX - 2.dp).coerceAtLeast(0.dp), y = nowLineY)
-                        .width(contentWidth + 2.dp),
+                        .fillMaxWidth()
+                        .height(rowHeight)
+                        .offset(y = nowRowY),
                 ) {
+                    Text(
+                        text = formatClockTime(currentNowParts.hour, currentNowParts.minute),
+                        maxLines = 1,
+                        softWrap = false,
+                        textAlign = TextAlign.End,
+                        style = NoteeStyle().copy(
+                            fontSize = if (compact) 8.5.sp else 9.5.sp,
+                            lineHeight = if (compact) 9.sp else 10.sp,
+                            lineHeightStyle = LineHeightStyle(
+                                alignment = LineHeightStyle.Alignment.Center,
+                                trim = LineHeightStyle.Trim.Both,
+                            ),
+                            fontWeight = FontWeight.Medium,
+                            color = Notee.colors.accent.copy(alpha = 0.88f),
+                        ),
+                        modifier = Modifier.width(gutterWidth),
+                    )
+                    Spacer(Modifier.width((gutterGap - 2.dp).coerceAtLeast(0.dp)))
                     Box(Modifier.size(4.dp).clip(CircleShape).background(Notee.colors.accent.copy(alpha = 0.85f)))
                     Box(Modifier.weight(1f).height(1.dp).background(Notee.colors.accent.copy(alpha = 0.55f)))
                 }
