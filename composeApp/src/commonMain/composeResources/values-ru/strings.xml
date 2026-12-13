@@ -1860,8 +1860,8 @@
     <string name="capture_settings_dest_new">Новая заметка</string>
     <string name="capture_settings_dest_clipboard">Буфер обмена</string>
     <string name="capture_settings_dest_specific">Выбранная заметка</string>
-    <string name="capture_settings_silent_save">Тихое прямое сохранение</string>
-    <string name="capture_settings_silent_save_desc">Пропускать карточку предпросмотра и сохранять сразу в место по умолчанию.</string>
+    <string name="capture_settings_silent_save">Показывать предпросмотр после захвата</string>
+    <string name="capture_settings_silent_save_desc">Показывать окно предпросмотра после скриншота, видео или OCR. Отключите для мгновенного копирования или сохранения.</string>
     <string name="capture_settings_video_format">Формат видео по умолчанию</string>
     <string name="capture_settings_video_audio">Аудио при записи по умолчанию</string>
     <string name="capture_settings_audio_none">Без звука</string>

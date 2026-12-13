@@ -1804,8 +1804,8 @@
     <string name="capture_settings_dest_new">Nueva nota</string>
     <string name="capture_settings_dest_clipboard">Portapapeles</string>
     <string name="capture_settings_dest_specific">Nota específica</string>
-    <string name="capture_settings_silent_save">Guardado directo silencioso</string>
-    <string name="capture_settings_silent_save_desc">Omite la vista previa tras la captura y guarda directamente en el destino predeterminado.</string>
+    <string name="capture_settings_silent_save">Mostrar vista previa tras la captura</string>
+    <string name="capture_settings_silent_save_desc">Muestra la ventana de vista previa tras una captura de pantalla, vídeo u OCR. Desactívalo para copiar o guardar directamente.</string>
     <string name="capture_settings_video_format">Formato de vídeo predeterminado</string>
     <string name="capture_settings_video_audio">Audio de grabación predeterminado</string>
     <string name="capture_settings_audio_none">Sin audio</string>

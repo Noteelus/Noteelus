@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -60,6 +61,7 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,6 +84,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPref
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeDropdownMenu
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Settings
+import com.melanoxy.noteelus.ui.screens.settings.SettingsSwitch
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
@@ -111,6 +114,7 @@ internal fun DesktopTrayPopoverWindow(
     onOpenSettings: () -> Unit,
     onQuitApp: () -> Unit,
     onSelectDestination: (CaptureDestinationKind) -> Unit,
+    onTogglePostCapturePreview: (Boolean) -> Unit = {},
     onTriggerAction: (CaptureShortcutAction) -> Unit,
     onTriggerOcr: () -> Unit,
     onStopRecording: () -> Unit,
@@ -144,8 +148,8 @@ internal fun DesktopTrayPopoverWindow(
     val popoverShadowPad = PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 24.dp)
     val popoverW = 328.dp
     val popoverH = when {
-        activeTab == 0 && isRecording -> 440.dp
-        activeTab == 0 -> 398.dp
+        activeTab == 0 && isRecording -> 470.dp
+        activeTab == 0 -> 428.dp
         isRecording -> 474.dp
         else -> 432.dp
     }
@@ -215,6 +219,7 @@ internal fun DesktopTrayPopoverWindow(
                 onOpenSettings = onOpenSettings,
                 onQuitApp = onQuitApp,
                 onSelectDestination = onSelectDestination,
+                onTogglePostCapturePreview = onTogglePostCapturePreview,
                 onTriggerAction = onTriggerAction,
                 onTriggerOcr = onTriggerOcr,
                 onStopRecording = onStopRecording,
@@ -268,6 +273,7 @@ internal fun TrayPopoverCardContent(
     onOpenSettings: () -> Unit,
     onQuitApp: () -> Unit,
     onSelectDestination: (CaptureDestinationKind) -> Unit,
+    onTogglePostCapturePreview: (Boolean) -> Unit = {},
     onTriggerAction: (CaptureShortcutAction) -> Unit,
     onTriggerOcr: () -> Unit,
     onStopRecording: () -> Unit,
@@ -432,6 +438,10 @@ internal fun TrayPopoverCardContent(
                 expanded = destMenuOpen,
                 onExpandedChange = { destMenuOpen = it },
                 onSelect = { kind -> onSelectDestination(kind) },
+            )
+            PostCapturePreviewToggleRow(
+                showPreview = !settingsSnapshot.directSilentSave,
+                onToggle = onTogglePostCapturePreview,
             )
             Spacer(Modifier.weight(1f))
         } else {
@@ -712,6 +722,33 @@ private fun TrayMenuRow(
                 maxLines = 1,
             )
         }
+    }
+}
+
+@Composable
+private fun PostCapturePreviewToggleRow(
+    showPreview: Boolean,
+    onToggle: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(6.dp))
+            .toggleable(
+                value = showPreview,
+                role = Role.Switch,
+                onValueChange = onToggle,
+            )
+            .pointerHoverIcon(PointerIcon.Hand)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "Aperçu après capture",
+            style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textMuted),
+        )
+        SettingsSwitch(checked = showPreview)
     }
 }
 

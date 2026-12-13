@@ -1799,8 +1799,8 @@
     <string name="capture_settings_dest_new">Nouvelle note</string>
     <string name="capture_settings_dest_clipboard">Presse-papiers</string>
     <string name="capture_settings_dest_specific">Note spécifique</string>
-    <string name="capture_settings_silent_save">Enregistrement direct silencieux</string>
-    <string name="capture_settings_silent_save_desc">Ignore la carte d’aperçu post-capture et enregistre directement dans la destination par défaut.</string>
+    <string name="capture_settings_silent_save">Aperçu après une capture</string>
+    <string name="capture_settings_silent_save_desc">Affiche la fenêtre d’aperçu après une capture d’écran, une vidéo ou un OCR. Désactivez pour copier ou enregistrer directement.</string>
     <string name="capture_settings_video_format">Format vidéo par défaut</string>
     <string name="capture_settings_video_audio">Audio d’enregistrement par défaut</string>
     <string name="capture_settings_audio_none">Aucun audio</string>

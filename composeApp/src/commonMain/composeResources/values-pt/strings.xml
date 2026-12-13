@@ -1804,8 +1804,8 @@
     <string name="capture_settings_dest_new">Nova nota</string>
     <string name="capture_settings_dest_clipboard">Área de transferência</string>
     <string name="capture_settings_dest_specific">Nota específica</string>
-    <string name="capture_settings_silent_save">Gravação direta silenciosa</string>
-    <string name="capture_settings_silent_save_desc">Ignora o cartão de pré-visualização após a captura e grava diretamente no destino predefinido.</string>
+    <string name="capture_settings_silent_save">Mostrar pré-visualização após captura</string>
+    <string name="capture_settings_silent_save_desc">Mostra a janela de pré-visualização após uma captura de ecrã, vídeo ou OCR. Desative para copiar ou guardar diretamente.</string>
     <string name="capture_settings_video_format">Formato de vídeo predefinido</string>
     <string name="capture_settings_video_audio">Áudio de gravação predefinido</string>
     <string name="capture_settings_audio_none">Sem áudio</string>

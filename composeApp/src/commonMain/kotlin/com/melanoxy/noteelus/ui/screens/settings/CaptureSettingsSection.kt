@@ -214,8 +214,8 @@ internal fun CaptureSettingsSection() {
             SettingsSwitchRow(
                 label = stringResource(Res.string.capture_settings_silent_save),
                 description = stringResource(Res.string.capture_settings_silent_save_desc),
-                checked = state.directSilentSave,
-                onCheckedChange = controller::setDirectSilentSave,
+                checked = !state.directSilentSave,
+                onCheckedChange = { showPreview -> controller.setDirectSilentSave(!showPreview) },
             )
         },
         {
