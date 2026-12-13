@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.data.agenda
 
 import com.melanoxy.noteelus.data.drive.DriveException
+import com.melanoxy.noteelus.data.services.localTimeZoneId
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
@@ -15,6 +16,8 @@ import io.ktor.http.encodeURLPathPart
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -38,8 +41,32 @@ data class GoogleCalendarEvent(
     val timeZone: String = "UTC",
     val location: String? = null,
     val etag: String? = null,
+    val recurrenceRule: String? = null,
     val cancelled: Boolean = false,
 )
+
+enum class AgendaEventRecurrence(val rrule: String?) {
+    None(null),
+    Daily("RRULE:FREQ=DAILY"),
+    Weekdays("RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"),
+    Weekly("RRULE:FREQ=WEEKLY"),
+    Monthly("RRULE:FREQ=MONTHLY"),
+    Yearly("RRULE:FREQ=YEARLY");
+
+    companion object {
+        fun fromRrule(rrule: String?): AgendaEventRecurrence =
+            entries.firstOrNull { it.rrule != null && it.rrule.equals(rrule?.trim(), ignoreCase = true) }
+                ?: when {
+                    rrule == null -> None
+                    rrule.contains("FREQ=DAILY", ignoreCase = true) -> Daily
+                    rrule.contains("BYDAY=MO,TU,WE,TH,FR", ignoreCase = true) -> Weekdays
+                    rrule.contains("FREQ=WEEKLY", ignoreCase = true) -> Weekly
+                    rrule.contains("FREQ=MONTHLY", ignoreCase = true) -> Monthly
+                    rrule.contains("FREQ=YEARLY", ignoreCase = true) -> Yearly
+                    else -> None
+                }
+    }
+}
 
 data class GoogleCalendarEventDraft(
     val title: String,
@@ -50,6 +77,7 @@ data class GoogleCalendarEventDraft(
     val endMinute: Int = 0,
     val allDay: Boolean = false,
     val location: String? = null,
+    val recurrence: AgendaEventRecurrence = AgendaEventRecurrence.None,
 )
 
 data class CalendarEventsPage(
@@ -164,8 +192,18 @@ class GoogleCalendarClient(
                 val startMs = date.toLocalEpochMillis(draft.startHour, draft.startMinute)
                 var endMs = date.toLocalEpochMillis(draft.endHour, draft.endMinute)
                 if (endMs <= startMs) endMs = startMs + 3_600_000L
-                put("start", buildJsonObject { put("dateTime", AgendaDate.formatRfc3339Utc(startMs)) })
-                put("end", buildJsonObject { put("dateTime", AgendaDate.formatRfc3339Utc(endMs)) })
+                val tz = localTimeZoneId()
+                put("start", buildJsonObject {
+                    put("dateTime", AgendaDate.formatRfc3339Utc(startMs))
+                    put("timeZone", tz)
+                })
+                put("end", buildJsonObject {
+                    put("dateTime", AgendaDate.formatRfc3339Utc(endMs))
+                    put("timeZone", tz)
+                })
+            }
+            draft.recurrence.rrule?.let { rule ->
+                put("recurrence", buildJsonArray { add(JsonPrimitive(rule)) })
             }
         }
         val (method, url) = if (existingEventId != null && !existingEventId.startsWith("local:")) {
@@ -270,12 +308,28 @@ class GoogleCalendarClient(
             timeZone = start.timeZone ?: "UTC",
             location = item.location,
             etag = item.etag,
+            recurrenceRule = item.recurrence?.firstOrNull(),
             cancelled = false,
         )
     }
 }
 
 private val calJson = Json { ignoreUnknownKeys = true }
+
+/** Resolves the Google email of a Calendar OAuth token via calendarList/primary (no Drive scope required). */
+suspend fun calendarAccountEmail(http: HttpClient, accessToken: String): String? = try {
+    val response = http.request("$CALENDAR_BASE_URL/users/me/calendarList/primary") {
+        method = HttpMethod.Get
+        header(HttpHeaders.Authorization, "Bearer $accessToken")
+        parameter("fields", "id")
+    }
+    if (response.status.value !in 200..299) null
+    else calJson.decodeFromString<CalendarListItem>(response.bodyAsText()).id.takeIf { it.contains('@') }
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (_: Exception) {
+    null
+}
 
 @Serializable
 private class CalendarListResponse(
@@ -307,6 +361,7 @@ private class EventItem(
     val summary: String? = null,
     val location: String? = null,
     val etag: String? = null,
+    val recurrence: List<String>? = null,
     val start: EventDateTime? = null,
     val end: EventDateTime? = null,
 )

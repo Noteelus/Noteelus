@@ -16,3 +16,5 @@ internal actual fun localOffsetAt(instant: Instant): Duration {
     val date = NSDate.dateWithTimeIntervalSince1970(instant.epochSeconds.toDouble())
     return NSTimeZone.localTimeZone.secondsFromGMTForDate(date).seconds
 }
+
+internal actual fun localTimeZoneId(): String = NSTimeZone.localTimeZone.name

@@ -57,6 +57,7 @@ data class AgendaCalendarEventView(
     val event: AgendaCalendarEventCacheEntity,
     val linkedNoteId: Long?,
     val linkedNoteTitle: String?,
+    val linkedNoteUuid: String? = null,
 )
 
 data class AgendaLinkableNote(
@@ -252,22 +253,22 @@ class AgendaRepository(
             for (ev in raw.calendarEvents) {
                 val link = linksByEventKey["${ev.spaceId}|${ev.calendarId}|${ev.eventId}"]
                 val resolved = link?.noteUuid?.let { notesLookup.resolve(it) }
-                val view = AgendaCalendarEventView(
-                    event = ev,
-                    linkedNoteId = resolved?.noteId,
-                    linkedNoteTitle = resolved?.title,
-                )
                 for (day in weekDays) {
-                    if (eventCoversDate(ev, day)) {
-                        eventsByDay.getOrPut(day.toIso()) { mutableListOf() }.add(view)
-                    }
+                    val dayEvent = eventOccurrenceOnDay(ev, day) ?: continue
+                    val view = AgendaCalendarEventView(
+                        event = dayEvent,
+                        linkedNoteId = resolved?.noteId,
+                        linkedNoteTitle = resolved?.title,
+                        linkedNoteUuid = if (resolved != null) link?.noteUuid else null,
+                    )
+                    eventsByDay.getOrPut(day.toIso()) { mutableListOf() }.add(view)
                 }
             }
 
             AgendaWeekSnapshot(
                 weekStart = weekStart,
                 weekIso = weekIso,
-                templates = raw.templates,
+                templates = deduplicateDockTemplates(raw.templates, primarySpaceId),
                 magnetInstancesByDay = instancesByDay,
                 dayTasksByDay = dayTasksByDay,
                 weeklyTasks = weeklyTasks,
@@ -367,6 +368,30 @@ class AgendaRepository(
         val now = nowMs()
         agendaDao.upsertTemplate(current.copy(deletedAt = now, updatedAt = now))
         onMutated()
+    }
+
+    /** Soft-deletes unused seeded `default:<sid>:*` templates on secondary spaces so the global dock has no duplicates. */
+    suspend fun cleanupDuplicateDefaultTemplates(allSpaceIds: List<Long>, primarySpaceId: Long) {
+        if (primarySpaceId <= 0L) return
+        val toDelete = mutableListOf<AgendaMagnetTemplateEntity>()
+        val now = nowMs()
+        for (sid in allSpaceIds) {
+            if (sid <= 0L || sid == primarySpaceId) continue
+            val prefix = "default:$sid:"
+            val templates = agendaDao.allTemplatesForSpace(sid)
+            if (templates.none { it.deletedAt == null && it.uuid.startsWith(prefix) }) continue
+            val usedUuids = agendaDao.allMagnetInstancesForSpace(sid)
+                .asSequence()
+                .filter { it.deletedAt == null }
+                .map { it.templateUuid }
+                .toSet()
+            templates.filter { it.deletedAt == null && it.uuid.startsWith(prefix) && it.uuid !in usedUuids }
+                .forEach { tmpl -> toDelete += tmpl.copy(deletedAt = now, updatedAt = now) }
+        }
+        if (toDelete.isNotEmpty()) {
+            agendaDao.upsertTemplates(toDelete)
+            onMutated()
+        }
     }
 
     // ---- Magnet Instance CRUD ----
@@ -807,6 +832,16 @@ class AgendaRepository(
         }
     }
 
+    private fun eventOccurrenceOnDay(
+        ev: AgendaCalendarEventCacheEntity,
+        day: AgendaDate,
+    ): AgendaCalendarEventCacheEntity? {
+        if (ev.accountEmail.isEmpty() && !ev.recurrenceRule.isNullOrBlank()) {
+            return localRecurringOccurrenceOnDay(ev, day)
+        }
+        return if (eventCoversDate(ev, day)) ev else null
+    }
+
     private fun eventCoversDate(ev: AgendaCalendarEventCacheEntity, date: AgendaDate): Boolean {
         if (ev.allDay) {
             // Google Calendar all-day events use UTC midnight-to-midnight exclusive end.
@@ -867,4 +902,81 @@ class AgendaRepository(
             return ResolvedNote(noteId = note.id, title = title, isLocked = false, icon = note.icon)
         }
     }
+}
+
+internal fun deduplicateDockTemplates(
+    templates: List<AgendaMagnetTemplateEntity>,
+    primarySpaceId: Long,
+): List<AgendaMagnetTemplateEntity> {
+    if (templates.size <= 1) return templates
+    val result = mutableListOf<AgendaMagnetTemplateEntity>()
+    val defaultIndexByKey = linkedMapOf<String, Int>()
+    val seenCustomUuids = hashSetOf<String>()
+    for (tmpl in templates) {
+        if (tmpl.uuid.startsWith("default:")) {
+            val key = tmpl.uuid.substringAfterLast(':')
+            val existingIdx = defaultIndexByKey[key]
+            if (existingIdx == null) {
+                defaultIndexByKey[key] = result.size
+                result += tmpl
+            } else {
+                val existing = result[existingIdx]
+                val preferNew = (tmpl.spaceId == primarySpaceId && existing.spaceId != primarySpaceId) ||
+                    ((tmpl.spaceId == primarySpaceId) == (existing.spaceId == primarySpaceId) && tmpl.updatedAt > existing.updatedAt)
+                if (preferNew) result[existingIdx] = tmpl
+            }
+        } else if (seenCustomUuids.add(tmpl.uuid)) {
+            result += tmpl
+        }
+    }
+    return result
+}
+
+internal fun localRecurringOccurrenceOnDay(
+    ev: AgendaCalendarEventCacheEntity,
+    day: AgendaDate,
+): AgendaCalendarEventCacheEntity? {
+    val recurrence = AgendaEventRecurrence.fromRrule(ev.recurrenceRule)
+    val originDate: AgendaDate
+    val startHour: Int
+    val startMin: Int
+    val durationMs: Long
+    if (ev.allDay) {
+        originDate = AgendaDate.fromEpochDay(ev.startEpochMs / 86_400_000L)
+        startHour = 0
+        startMin = 0
+        val spanDays = ((ev.endEpochMs - ev.startEpochMs) / 86_400_000L).coerceAtLeast(1L)
+        durationMs = spanDays * 86_400_000L
+    } else {
+        val parts = AgendaDate.fromEpochMillisToLocalDateTime(ev.startEpochMs)
+        originDate = parts.date
+        startHour = parts.hour
+        startMin = parts.minute
+        durationMs = (ev.endEpochMs - ev.startEpochMs).coerceAtLeast(15 * 60_000L)
+    }
+
+    if (day < originDate) return null
+    val matches = when (recurrence) {
+        AgendaEventRecurrence.None -> day == originDate
+        AgendaEventRecurrence.Daily -> true
+        AgendaEventRecurrence.Weekdays -> day.dayOfWeek in 1..5
+        AgendaEventRecurrence.Weekly -> day.dayOfWeek == originDate.dayOfWeek
+        AgendaEventRecurrence.Monthly -> day.day == originDate.day.coerceAtMost(AgendaDate.daysInMonth(day.year, day.month))
+        AgendaEventRecurrence.Yearly -> {
+            day.month == originDate.month && day.day == originDate.day.coerceAtMost(AgendaDate.daysInMonth(day.year, day.month))
+        }
+    }
+    if (!matches) return null
+    if (day == originDate) return ev
+
+    val newStartMs: Long
+    val newEndMs: Long
+    if (ev.allDay) {
+        newStartMs = day.toEpochDay() * 86_400_000L
+        newEndMs = newStartMs + durationMs
+    } else {
+        newStartMs = day.toLocalEpochMillis(startHour, startMin)
+        newEndMs = newStartMs + durationMs
+    }
+    return ev.copy(startEpochMs = newStartMs, endEpochMs = newEndMs)
 }

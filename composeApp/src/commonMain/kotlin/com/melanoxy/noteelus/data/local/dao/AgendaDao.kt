@@ -185,7 +185,8 @@ interface AgendaDao {
     @Query(
         "SELECT * FROM $AGENDA_CALENDAR_EVENT_CACHE_TABLE " +
             "WHERE spaceId IN (:spaceIds) AND (dirtyOp IS NULL OR dirtyOp != 'DELETE') " +
-            "AND endEpochMs >= :startMs AND startEpochMs <= :endMs " +
+            "AND ((endEpochMs >= :startMs AND startEpochMs <= :endMs) " +
+            "OR (accountEmail = '' AND recurrenceRule IS NOT NULL AND startEpochMs <= :endMs)) " +
             "ORDER BY allDay DESC, startEpochMs, title"
     )
     fun observeCalendarEventsInRange(spaceIds: List<Long>, startMs: Long, endMs: Long): Flow<List<AgendaCalendarEventCacheEntity>>

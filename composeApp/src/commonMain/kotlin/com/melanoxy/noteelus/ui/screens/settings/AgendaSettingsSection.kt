@@ -50,12 +50,12 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.agenda_settings_add_calendar_account
 import noteelus.composeapp.generated.resources.agenda_settings_calendars_header
 import noteelus.composeapp.generated.resources.agenda_settings_connect
 import noteelus.composeapp.generated.resources.agenda_settings_connected_badge
 import noteelus.composeapp.generated.resources.agenda_settings_disconnect
 import noteelus.composeapp.generated.resources.agenda_settings_disconnected_badge
-import noteelus.composeapp.generated.resources.agenda_settings_drive_required
 import noteelus.composeapp.generated.resources.agenda_settings_no_calendars
 import noteelus.composeapp.generated.resources.agenda_settings_reconnect
 import noteelus.composeapp.generated.resources.agenda_settings_scope_note
@@ -107,9 +107,27 @@ fun AgendaSettingsSection(
         }
     }
 
-    LaunchedEffect(connectedDriveEmails, calStates) {
+    val calendarAccountEmails = remember(connectedDriveEmails, calStates) {
+        buildList<String> {
+            fun addUnique(email: String) {
+                if (email.isNotBlank() && none { it.equals(email, ignoreCase = true) }) {
+                    add(email)
+                }
+            }
+            connectedDriveEmails.forEach(::addUnique)
+            calStates.values.forEach { state ->
+                when (state) {
+                    is CalendarAccountState.Connected -> addUnique(state.email)
+                    is CalendarAccountState.MustReconnect -> addUnique(state.email)
+                    else -> Unit
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(calendarAccountEmails, calStates) {
         val sync = calendarSync ?: return@LaunchedEffect
-        connectedDriveEmails.forEach { email ->
+        calendarAccountEmails.forEach { email ->
             if (calStates[email.lowercase()] is CalendarAccountState.Connected) {
                 if (calendarsByAccount[email.lowercase()].isNullOrEmpty()) {
                     sync.refreshCalendarsForAccount(email)
@@ -118,7 +136,7 @@ fun AgendaSettingsSection(
         }
     }
 
-    if (calendarAuth == null || primaryDrive is DriveAccount.NotSetUp) {
+    if (calendarAuth == null || !calendarAuth.isAvailable) {
         SettingsCard(
             {
                 SettingsRow(
@@ -131,21 +149,8 @@ fun AgendaSettingsSection(
         return
     }
 
-    if (connectedDriveEmails.isEmpty()) {
-        SettingsCard(
-            {
-                SettingsRow(
-                    label = stringResource(Res.string.agenda_settings_drive_required),
-                    description = stringResource(Res.string.agenda_settings_scope_note),
-                    labelColor = Notee.colors.textMuted,
-                )
-            },
-        )
-        return
-    }
-
     SettingsCard(
-        *connectedDriveEmails.map { email ->
+        *calendarAccountEmails.map { email ->
             @Composable {
                 val calState = calStates[email.lowercase()] ?: calendarAuth.stateFor(email)
                 val isConnected = calState is CalendarAccountState.Connected
@@ -303,6 +308,22 @@ fun AgendaSettingsSection(
                 }
             }
         }.toTypedArray(),
+        {
+            SettingsRow(
+                label = stringResource(Res.string.agenda_settings_add_calendar_account),
+                trailing = {
+                    SettingsAction(stringResource(Res.string.agenda_settings_connect)) {
+                        scope.launch {
+                            val added = calendarAuth.connectNewAccount()
+                            if (added != null) {
+                                calendarSync?.refreshCalendarsForAccount(added)
+                                calendarSync?.syncForSpaces(spaces)
+                            }
+                        }
+                    }
+                },
+            )
+        },
         {
             SettingsRow(
                 label = stringResource(Res.string.agenda_settings_scope_note),

@@ -154,7 +154,7 @@ class AgendaPreviewCaptureTest {
 
     private fun noopCallbacks() = AgendaUiCallbacks(
         onClose = {}, onShiftWeek = {}, onResetToday = {}, onSelectDay = {},
-        onSetDesktopViewMode = {}, onToggleStripOpen = {}, onSetScopeAllSpaces = {},
+        onSetDesktopViewMode = {}, onToggleStripOpen = {},
         onSyncCalendar = {}, onOpenCalendarSettings = {}, onOpenNewEvent = {},
         onEditEvent = {}, onOpenAddDayTask = {}, onOpenAddWeeklyTask = {},
         onToggleTaskDone = {}, onToggleTaskPriority = {}, onLinkNoteToTask = {},
@@ -188,7 +188,6 @@ class AgendaPreviewCaptureTest {
                                 selectedDateIso = today.toIso(),
                                 viewMode = AgendaDesktopViewMode.Columns,
                                 stripOpen = true,
-                                scopeAllSpaces = false,
                                 spaces = spaces,
                                 activeSpace = spaces.first(),
                                 defaultAccent = AccentColor.Coral,
@@ -215,7 +214,6 @@ class AgendaPreviewCaptureTest {
                                 selectedDateIso = today.toIso(),
                                 viewMode = AgendaDesktopViewMode.List,
                                 stripOpen = true,
-                                scopeAllSpaces = false,
                                 spaces = spaces,
                                 activeSpace = spaces.first(),
                                 defaultAccent = AccentColor.Coral,
@@ -242,7 +240,6 @@ class AgendaPreviewCaptureTest {
                                 selectedDateIso = today.toIso(),
                                 mobileMode = AgendaMobileMode.Day,
                                 onMobileModeChange = {},
-                                scopeAllSpaces = false,
                                 spaces = spaces,
                                 activeSpace = spaces.first(),
                                 defaultAccent = AccentColor.Coral,

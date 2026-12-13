@@ -59,6 +59,7 @@ class DesktopCalendarAuth(
     private val pendingSignIn = AtomicReference<LoopbackReceiver?>(null)
     private val slots = ConcurrentHashMap<String, Slot>()
     private val accountsState = MutableStateFlow<Map<String, CalendarAccountState>>(emptyMap())
+    override val isAvailable: Boolean get() = clientSecret.isNotEmpty()
     override val accounts: StateFlow<Map<String, CalendarAccountState>> = accountsState.asStateFlow()
 
     init {
@@ -126,42 +127,67 @@ class DesktopCalendarAuth(
 
     override suspend fun connect(email: String): Boolean {
         if (clientSecret.isEmpty() || email.isBlank()) return false
-        val signedIn = withContext(Dispatchers.IO) {
-            val verifier = randomUrlSafe(32)
-            val state = randomUrlSafe(16)
-            val receiver = try {
-                LoopbackReceiver(state)
-            } catch (_: java.io.IOException) {
-                return@withContext null
-            }
-            pendingSignIn.getAndSet(receiver)?.replace()
-            try {
-                val url = authorizationUrl(
-                    clientId = clientId,
-                    redirectUri = receiver.redirectUri,
-                    challenge = pkceChallenge(verifier),
-                    state = state,
-                    loginHint = email,
-                    selectAccount = false,
-                    scopes = listOf(CALENDAR_EVENTS_SCOPE, CALENDAR_LIST_READONLY_SCOPE),
-                    includeGrantedScopes = true,
-                )
-                if (!openBrowser(url)) return@withContext null
-                val redirect = withTimeoutOrNull(timeout) { receiver.await() }
-                val code = (redirect as? LoopbackRedirect.Code)?.code ?: return@withContext null
-                receiver.close()
-                exchangeCodeForCalendarGrant(code, verifier, receiver.redirectUri, expectedEmail = email)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                null
-            } finally {
-                receiver.close()
-                pendingSignIn.compareAndSet(receiver, null)
-            }
-        } ?: return false
+        val signedIn = runOAuthLoopback(
+            loginHint = email,
+            selectAccount = false,
+            expectedEmail = email,
+        ) ?: return false
+        saveConnectedSlot(signedIn)
+        return true
+    }
 
-        val key = email.lowercase()
+    override suspend fun connectNewAccount(): String? {
+        if (clientSecret.isEmpty()) return null
+        val signedIn = runOAuthLoopback(
+            loginHint = null,
+            selectAccount = true,
+            expectedEmail = null,
+        ) ?: return null
+        saveConnectedSlot(signedIn)
+        return signedIn.email
+    }
+
+    private suspend fun runOAuthLoopback(
+        loginHint: String?,
+        selectAccount: Boolean,
+        expectedEmail: String?,
+    ): CalendarGrantResult? = withContext(Dispatchers.IO) {
+        val verifier = randomUrlSafe(32)
+        val state = randomUrlSafe(16)
+        val receiver = try {
+            LoopbackReceiver(state)
+        } catch (_: java.io.IOException) {
+            return@withContext null
+        }
+        pendingSignIn.getAndSet(receiver)?.replace()
+        try {
+            val url = authorizationUrl(
+                clientId = clientId,
+                redirectUri = receiver.redirectUri,
+                challenge = pkceChallenge(verifier),
+                state = state,
+                loginHint = loginHint,
+                selectAccount = selectAccount,
+                scopes = listOf(CALENDAR_EVENTS_SCOPE, CALENDAR_LIST_READONLY_SCOPE),
+                includeGrantedScopes = expectedEmail != null,
+            )
+            if (!openBrowser(url)) return@withContext null
+            val redirect = withTimeoutOrNull(timeout) { receiver.await() }
+            val code = (redirect as? LoopbackRedirect.Code)?.code ?: return@withContext null
+            receiver.close()
+            exchangeCodeForCalendarGrant(code, verifier, receiver.redirectUri, expectedEmail = expectedEmail)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        } finally {
+            receiver.close()
+            pendingSignIn.compareAndSet(receiver, null)
+        }
+    }
+
+    private suspend fun saveConnectedSlot(signedIn: CalendarGrantResult) {
+        val key = signedIn.email.lowercase()
         val slot = slots.computeIfAbsent(key) { Slot(key, signedIn.email) }
         slot.mutex.withLock {
             slot.refreshToken = signedIn.refreshToken
@@ -173,7 +199,6 @@ class DesktopCalendarAuth(
             }
         }
         refreshSnapshot()
-        return true
     }
 
     override suspend fun disconnect(email: String) {
@@ -206,7 +231,7 @@ class DesktopCalendarAuth(
         code: String,
         verifier: String,
         redirectUri: String,
-        expectedEmail: String,
+        expectedEmail: String?,
     ): CalendarGrantResult? {
         val answer = tokenCall(
             "code" to code,
@@ -217,12 +242,14 @@ class DesktopCalendarAuth(
         val granted = answer as? CalTokenAnswer.Granted ?: return null
         val refresh = granted.refreshToken ?: return null
         if (CALENDAR_EVENTS_SCOPE !in granted.scopes) return null
-        val resolvedEmail = runCatching { driveAccountEmail(http, granted.accessToken) }.getOrNull()
-        if (resolvedEmail != null && !resolvedEmail.equals(expectedEmail, ignoreCase = true)) {
+        val resolvedEmail = calendarAccountEmail(http, granted.accessToken)
+            ?: runCatching { driveAccountEmail(http, granted.accessToken) }.getOrNull()
+        if (expectedEmail != null && resolvedEmail != null && !resolvedEmail.equals(expectedEmail, ignoreCase = true)) {
             return null
         }
+        val finalEmail = resolvedEmail ?: expectedEmail ?: return null
         return CalendarGrantResult(
-            email = resolvedEmail ?: expectedEmail,
+            email = finalEmail,
             accessToken = granted.accessToken,
             expiresInSeconds = granted.expiresInSeconds,
             refreshToken = refresh,

@@ -349,3 +349,9 @@ val MIGRATION_19_20 = object : Migration(19, 20) {
         connection.execSQL("CREATE INDEX IF NOT EXISTS `index_agenda_pinned_note_spaceId_dateIso` ON `agenda_pinned_note` (`spaceId`, `dateIso`)")
     }
 }
+
+val MIGRATION_20_21 = object : Migration(20, 21) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `agenda_calendar_event_cache` ADD COLUMN `recurrenceRule` TEXT")
+    }
+}

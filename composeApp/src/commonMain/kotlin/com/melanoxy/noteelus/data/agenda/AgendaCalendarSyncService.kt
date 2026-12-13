@@ -7,6 +7,7 @@ import com.melanoxy.noteelus.data.local.dao.AgendaDao
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
+import com.melanoxy.noteelus.data.services.localTimeZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -75,13 +76,20 @@ class AgendaCalendarSyncService(
         val liveSpaces = spaces.filterNot { it.isLanSpace }
         if (liveSpaces.isEmpty()) return@withLock
 
-        val accountToSpaces = linkedMapOf<String, MutableList<SpaceEntity>>()
+        val homeSpaceId = (liveSpaces.firstOrNull { it.driveAccountEmail.isNullOrBlank() } ?: liveSpaces.minByOrNull { it.id })?.id
+            ?: return@withLock
+        val accountsToSync = linkedMapOf<String, Pair<String, Long>>()
         for (space in liveSpaces) {
             val email = accountEmailForSpace(space) ?: continue
             if (calendarAuth.stateFor(email) !is CalendarAccountState.Connected) continue
-            accountToSpaces.getOrPut(email) { mutableListOf() }.add(space)
+            accountsToSync.getOrPut(email.lowercase()) { email to space.id }
         }
-        if (accountToSpaces.isEmpty()) {
+        for (state in calendarAuth.accounts.value.values) {
+            if (state is CalendarAccountState.Connected) {
+                accountsToSync.getOrPut(state.email.lowercase()) { state.email to homeSpaceId }
+            }
+        }
+        if (accountsToSync.isEmpty()) {
             syncStateFlow.value = AgendaCalendarSyncStatus.Idle
             return@withLock
         }
@@ -91,8 +99,7 @@ class AgendaCalendarSyncService(
         val timeMaxMs = centerDate.plusDays(84).toLocalEpochMillis(23, 59)
 
         try {
-            for ((email, mappedSpaces) in accountToSpaces) {
-                val defaultSpaceId = mappedSpaces.first().id
+            for ((email, defaultSpaceId) in accountsToSync.values) {
                 flushDirtyEvents(email)
                 val calendars = api.listCalendars(email)
                 calendarsByAccountFlow.value = calendarsByAccountFlow.value + (email.lowercase() to calendars)
@@ -143,6 +150,7 @@ class AgendaCalendarSyncService(
                         endMinute = endParts.minute,
                         allDay = row.allDay,
                         location = row.location,
+                        recurrence = AgendaEventRecurrence.fromRrule(row.recurrenceRule),
                     )
                     val created = api.upsertEvent(
                         accountEmail = accountEmail,
@@ -217,6 +225,7 @@ class AgendaCalendarSyncService(
                     etag = ev.etag,
                     dirtyOp = null,
                     updatedAt = now,
+                    recurrenceRule = ev.recurrenceRule ?: existing?.recurrenceRule,
                 )
             }
         }
@@ -231,6 +240,7 @@ class AgendaCalendarSyncService(
         existingEvent: AgendaCalendarEventCacheEntity?,
         draft: GoogleCalendarEventDraft,
         calendarIdOverride: String? = null,
+        accountEmailOverride: String? = null,
     ): String {
         val date = AgendaDate.parse(draft.dateIso) ?: AgendaDate.today(clock)
         val startMs: Long
@@ -244,9 +254,13 @@ class AgendaCalendarSyncService(
             endMs = if (candidateEnd > startMs) candidateEnd else startMs + 3_600_000L
         }
 
-        val email = existingEvent?.accountEmail?.takeIf { it.isNotEmpty() } ?: accountEmailForSpace(space)
+        val email = accountEmailOverride?.takeIf { it.isNotEmpty() }
+            ?: existingEvent?.accountEmail?.takeIf { it.isNotEmpty() }
+            ?: accountEmailForSpace(space)?.takeIf { calendarAuth.stateFor(it) is CalendarAccountState.Connected }
+            ?: calendarAuth.accounts.value.values.filterIsInstance<CalendarAccountState.Connected>().firstOrNull()?.email
         val isCalendarConnected = email != null && calendarAuth.stateFor(email) is CalendarAccountState.Connected
         val now = clock.now().toEpochMilliseconds()
+        val tzId = localTimeZoneId()
 
         if (!isCalendarConnected || email == null) {
             val eventId = existingEvent?.eventId ?: "local:${Uuid.random()}"
@@ -261,12 +275,13 @@ class AgendaCalendarSyncService(
                     startEpochMs = startMs,
                     endEpochMs = endMs,
                     allDay = draft.allDay,
-                    timeZone = "UTC",
+                    timeZone = tzId,
                     colorHex = existingEvent?.colorHex,
                     location = draft.location?.trim()?.takeIf { it.isNotEmpty() },
                     etag = null,
                     dirtyOp = null,
                     updatedAt = now,
+                    recurrenceRule = draft.recurrence.rrule,
                 )
             )
             return eventId
@@ -278,7 +293,8 @@ class AgendaCalendarSyncService(
             ?: calendars.firstOrNull { it.primary && it.writable }?.id
             ?: calendars.firstOrNull { it.writable }?.id
             ?: "primary"
-        val colorHex = calendars.firstOrNull { it.id == chosenCalId }?.colorHex ?: existingEvent?.colorHex
+        val chosenCal = calendars.firstOrNull { it.id == chosenCalId }
+        val colorHex = chosenCal?.colorHex ?: existingEvent?.colorHex
 
         val provisionalId = existingEvent?.eventId ?: "local:${Uuid.random()}"
         val optimistic = AgendaCalendarEventCacheEntity(
@@ -290,12 +306,13 @@ class AgendaCalendarSyncService(
             startEpochMs = startMs,
             endEpochMs = endMs,
             allDay = draft.allDay,
-            timeZone = "UTC",
+            timeZone = tzId,
             colorHex = colorHex,
             location = draft.location?.trim()?.takeIf { it.isNotEmpty() },
             etag = existingEvent?.etag,
             dirtyOp = DIRTY_UPSERT,
             updatedAt = now,
+            recurrenceRule = draft.recurrence.rrule,
         )
         agendaDao.upsertCalendarEvent(optimistic)
 
@@ -315,8 +332,27 @@ class AgendaCalendarSyncService(
                     etag = remote.etag,
                     dirtyOp = null,
                     updatedAt = clock.now().toEpochMilliseconds(),
+                    recurrenceRule = remote.recurrenceRule ?: draft.recurrence.rrule,
                 )
             )
+            if (draft.recurrence != AgendaEventRecurrence.None) {
+                val targetCal = chosenCal ?: GoogleCalendarInfo(
+                    id = chosenCalId,
+                    summary = chosenCalId,
+                    colorHex = colorHex,
+                    writable = true,
+                )
+                preferences.setCalendarSyncToken(email, chosenCalId, null)
+                runCatching {
+                    pullCalendar(
+                        accountEmail = email,
+                        calendar = targetCal,
+                        targetSpaceId = existingEvent?.spaceId ?: space.id,
+                        timeMinMs = date.minusDays(28).toLocalEpochMillis(0, 0),
+                        timeMaxMs = date.plusDays(84).toLocalEpochMillis(23, 59),
+                    )
+                }
+            }
             remote.id
         } catch (cancelled: CancellationException) {
             throw cancelled
