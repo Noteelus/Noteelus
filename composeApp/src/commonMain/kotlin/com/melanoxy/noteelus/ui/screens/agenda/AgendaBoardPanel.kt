@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -825,20 +824,27 @@ fun AgendaBoardTaskChip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
-            // Circular check dot
+            // Rounded-square checkbox (matching AgendaCheckboxBox)
+            val checkboxShape = RoundedCornerShape(4.dp)
             Box(
                 modifier = Modifier
-                    .size(15.dp)
-                    .clip(CircleShape)
-                    .background(if (done) greenColor else Color.Transparent)
+                    .size(14.dp)
+                    .clip(checkboxShape)
+                    .background(
+                        when {
+                            done -> greenColor
+                            task.priority -> Notee.colors.accent.copy(alpha = 0.12f)
+                            else -> Color.Transparent
+                        },
+                    )
                     .border(
-                        width = 1.4.dp,
+                        width = 1.25.dp,
                         color = when {
                             done -> greenColor
                             task.priority -> Notee.colors.accent
                             else -> Notee.colors.border
                         },
-                        shape = CircleShape,
+                        shape = checkboxShape,
                     )
                     .pointerHoverIcon(PointerIcon.Hand)
                     .clickable(onClick = onToggleDone),
@@ -849,7 +855,7 @@ fun AgendaBoardTaskChip(
                         imageVector = AgendaIconCheck,
                         contentDescription = null,
                         tint = Color.White,
-                        modifier = Modifier.size(9.5.dp),
+                        modifier = Modifier.size(10.dp),
                     )
                 }
             }
