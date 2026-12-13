@@ -22,9 +22,11 @@ import com.melanoxy.noteelus.data.agenda.AgendaPreferences
 import com.melanoxy.noteelus.data.agenda.AgendaRepository
 import com.melanoxy.noteelus.data.agenda.CalendarAccountState
 import com.melanoxy.noteelus.data.agenda.CalendarAuth
+import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -137,6 +139,78 @@ fun AgendaScreen(
     val linkableNotes by remember(repository, allSpaceIds) {
         repository.observeLinkableNotes(allSpaceIds)
     }.collectAsState(emptyList())
+    val spacesTree by remember(noteRepository) { noteRepository.getSpacesTreeFlow() }.collectAsState(initial = null)
+    val noteDestinations = remember(spacesTree, liveSpaces) {
+        buildList<AgendaNoteDestination> {
+            spacesTree?.spaces
+                .orEmpty()
+                .filterNot { it.space.isLanSpace }
+                .forEach { branch ->
+                    val sid = branch.space.id
+                    branch.tree.folders.forEach { fb ->
+                        add(
+                            AgendaNoteDestination.ExistingPlace(
+                                spaceId = sid,
+                                place = NotePlace.Folder(fb.folder.id),
+                                label = fb.folder.name,
+                            ),
+                        )
+                    }
+                    branch.tree.containers
+                        .filterNot { it.isLocked }
+                        .forEach { cb ->
+                            cb.folders.forEach { fb ->
+                                add(
+                                    AgendaNoteDestination.ExistingPlace(
+                                        spaceId = sid,
+                                        place = NotePlace.Folder(fb.folder.id),
+                                        label = fb.folder.name,
+                                        parentContainerName = cb.container.name,
+                                    ),
+                                )
+                            }
+                            add(
+                                AgendaNoteDestination.ExistingPlace(
+                                    spaceId = sid,
+                                    place = NotePlace.Container(cb.container.id),
+                                    label = cb.container.name,
+                                ),
+                            )
+                        }
+                    if (branch.tree.folders.none { it.folder.name.equals("Agenda", ignoreCase = true) }) {
+                        add(AgendaNoteDestination.CreateAgendaFolder(spaceId = sid))
+                    }
+                }
+        }
+    }
+
+    suspend fun createAndBindAgendaNote(
+        title: String,
+        destination: AgendaNoteDestination,
+        targetDateIso: String?,
+    ) {
+        val resolvedPlace: NotePlace = when (destination) {
+            is AgendaNoteDestination.ExistingPlace -> destination.place
+            is AgendaNoteDestination.CreateAgendaFolder -> {
+                val folderId = noteRepository.createFolder(FolderEntity(name = "Agenda", spaceId = destination.spaceId))
+                NotePlace.Folder(folderId)
+            }
+        }
+        preferences.setLastNoteDestination(destination.spaceId, resolvedPlace)
+        val noteId = noteRepository.createNewNote(resolvedPlace)
+        if (noteId > 0L) {
+            if (title.isNotBlank()) noteRepository.renameNote(noteId, title)
+            val createdUuid = noteRepository.getNoteById(noteId).first()?.uuid
+            if (createdUuid != null) {
+                if (targetDateIso != null) {
+                    repository.attachNoteToDay(destination.spaceId, targetDateIso, createdUuid)
+                } else {
+                    repository.pinNote(destination.spaceId, createdUuid)
+                }
+            }
+            onOpenNote(noteId)
+        }
+    }
 
     // Modal state
     var showEventDialog by remember { mutableStateOf(false) }
@@ -407,28 +481,19 @@ fun AgendaScreen(
         AgendaNotePickerDialog(
             notes = linkableNotes,
             spaces = liveSpaces,
+            destinations = noteDestinations,
+            initialSpaceId = createNoteSpaceId,
+            lastSpaceId = preferences.lastNoteSpaceId(),
+            lastPlace = preferences.lastNotePlace(),
             defaultAccent = defaultAccent,
             onDismiss = { showPinNotePicker = false },
             onPick = { note ->
                 showPinNotePicker = false
                 scope.launch { repository.pinNote(note.spaceId, note.noteUuid) }
             },
-            onCreateNewNote = { initialTitle ->
+            onCreateNewNote = { initialTitle, destination ->
                 showPinNotePicker = false
-                if (createNoteSpaceId > 0L) {
-                    scope.launch {
-                        val place = noteRepository.defaultNotePlaceInSpace(createNoteSpaceId, createFolderIfEmpty = true) ?: return@launch
-                        val noteId = noteRepository.createNewNote(place)
-                        if (noteId > 0L) {
-                            if (initialTitle.isNotBlank()) noteRepository.renameNote(noteId, initialTitle)
-                            val createdUuid = noteRepository.getNoteById(noteId).first()?.uuid
-                            if (createdUuid != null) {
-                                repository.pinNote(createNoteSpaceId, createdUuid)
-                            }
-                            onOpenNote(noteId)
-                        }
-                    }
-                }
+                scope.launch { createAndBindAgendaNote(initialTitle, destination, targetDateIso = null) }
             },
         )
     }
@@ -437,28 +502,19 @@ fun AgendaScreen(
         AgendaNotePickerDialog(
             notes = linkableNotes,
             spaces = liveSpaces,
+            destinations = noteDestinations,
+            initialSpaceId = createNoteSpaceId,
+            lastSpaceId = preferences.lastNoteSpaceId(),
+            lastPlace = preferences.lastNotePlace(),
             defaultAccent = defaultAccent,
             onDismiss = { attachingNoteForDateIso = null },
             onPick = { note ->
                 attachingNoteForDateIso = null
                 scope.launch { repository.attachNoteToDay(note.spaceId, targetDateIso, note.noteUuid) }
             },
-            onCreateNewNote = { initialTitle ->
+            onCreateNewNote = { initialTitle, destination ->
                 attachingNoteForDateIso = null
-                if (createNoteSpaceId > 0L) {
-                    scope.launch {
-                        val place = noteRepository.defaultNotePlaceInSpace(createNoteSpaceId, createFolderIfEmpty = true) ?: return@launch
-                        val noteId = noteRepository.createNewNote(place)
-                        if (noteId > 0L) {
-                            if (initialTitle.isNotBlank()) noteRepository.renameNote(noteId, initialTitle)
-                            val createdUuid = noteRepository.getNoteById(noteId).first()?.uuid
-                            if (createdUuid != null) {
-                                repository.attachNoteToDay(createNoteSpaceId, targetDateIso, createdUuid)
-                            }
-                            onOpenNote(noteId)
-                        }
-                    }
-                }
+                scope.launch { createAndBindAgendaNote(initialTitle, destination, targetDateIso = targetDateIso) }
             },
         )
     }

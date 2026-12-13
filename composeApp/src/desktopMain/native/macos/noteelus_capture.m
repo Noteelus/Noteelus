@@ -7,6 +7,7 @@
 #import <AudioToolbox/AudioToolbox.h>
 #import <Vision/Vision.h>
 #import <WebKit/WebKit.h>
+#import <Carbon/Carbon.h>
 #if __has_include(<ScreenCaptureKit/ScreenCaptureKit.h>)
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
 #endif
@@ -1330,6 +1331,102 @@ int32_t ncap_webclip_snapshot(
         return 0;
     }
     return 1;
+}
+
+// ---- KEYBOARD LAYOUT / VIRTUAL KEY RESOLUTION ----
+
+static int32_t gAsciiToMacVk[128];
+static volatile int32_t gKeyboardLayoutLoaded = 0;
+static ncap_void_cb gKeyboardLayoutChangedCb = NULL;
+static BOOL gKeyboardObserverInstalled = NO;
+
+static void ncap_refresh_keyboard_layout_on_main(void) {
+    int32_t table[128];
+    for (int i = 0; i < 128; i++) table[i] = -1;
+
+    TISInputSourceRef source = TISCopyCurrentASCIICapableKeyboardLayoutInputSource();
+    if (!source) source = TISCopyCurrentKeyboardLayoutInputSource();
+    if (source) {
+        CFDataRef layoutData = (CFDataRef)TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData);
+        if (layoutData) {
+            const UCKeyboardLayout *keyboardLayout = (const UCKeyboardLayout *)CFDataGetBytePtr(layoutData);
+            if (keyboardLayout) {
+                UInt32 kbdType = LMGetKbdType();
+                for (uint16_t vk = 0; vk <= 0x32; vk++) {
+                    UInt32 deadKeyState = 0;
+                    UniChar chars[4] = {0};
+                    UniCharCount actualLen = 0;
+                    OSStatus status = UCKeyTranslate(
+                        keyboardLayout,
+                        vk,
+                        kUCKeyActionDisplay,
+                        0,
+                        kbdType,
+                        kUCKeyTranslateNoDeadKeysBit,
+                        &deadKeyState,
+                        4,
+                        &actualLen,
+                        chars
+                    );
+                    if (status == noErr && actualLen == 1) {
+                        UniChar ch = chars[0];
+                        if (ch >= 'a' && ch <= 'z') ch = (UniChar)(ch - ('a' - 'A'));
+                        if (ch >= 'A' && ch <= 'Z' && table[ch] < 0) {
+                            table[ch] = (int32_t)vk;
+                        }
+                    }
+                }
+            }
+        }
+        CFRelease(source);
+    }
+
+    for (int i = 0; i < 128; i++) {
+        gAsciiToMacVk[i] = table[i];
+    }
+    gKeyboardLayoutLoaded = 1;
+}
+
+static void ncap_keyboard_layout_notification(
+    CFNotificationCenterRef center,
+    void *observer,
+    CFNotificationName name,
+    const void *object,
+    CFDictionaryRef userInfo
+) {
+    ncap_run_on_main_async(^{
+        ncap_refresh_keyboard_layout_on_main();
+        if (gKeyboardLayoutChangedCb) gKeyboardLayoutChangedCb();
+    });
+}
+
+void ncap_init_keyboard_layout(ncap_void_cb onChanged) {
+    ncap_run_on_main_async(^{
+        int32_t wasLoaded = gKeyboardLayoutLoaded;
+        gKeyboardLayoutChangedCb = onChanged;
+        ncap_refresh_keyboard_layout_on_main();
+        if (!gKeyboardObserverInstalled) {
+            gKeyboardObserverInstalled = YES;
+            CFNotificationCenterAddObserver(
+                CFNotificationCenterGetDistributedCenter(),
+                &gKeyboardObserverInstalled,
+                ncap_keyboard_layout_notification,
+                kTISNotifySelectedKeyboardInputSourceChanged,
+                NULL,
+                CFNotificationSuspensionBehaviorDeliverImmediately
+            );
+        }
+        if (!wasLoaded && gKeyboardLayoutChangedCb) gKeyboardLayoutChangedCb();
+    });
+}
+
+int32_t ncap_mac_vk_for_ascii(int32_t asciiUpper) {
+    if (asciiUpper < 0 || asciiUpper >= 128) return -1;
+    if (!gKeyboardLayoutLoaded && [NSThread isMainThread]) {
+        ncap_refresh_keyboard_layout_on_main();
+    }
+    if (!gKeyboardLayoutLoaded) return -1;
+    return gAsciiToMacVk[asciiUpper];
 }
 
 #pragma clang diagnostic pop

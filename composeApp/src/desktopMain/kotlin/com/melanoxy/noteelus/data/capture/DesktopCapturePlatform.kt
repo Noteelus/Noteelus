@@ -79,6 +79,8 @@ interface DesktopCapturePlatform {
         configureOverlayWindow(windowTitle, isScreenOverlay = true)
     }
     fun registerOutsideClickDismiss(ownerWindowTitle: String, onOutsideClick: () -> Unit): () -> Unit = {}
+    fun initKeyboardLayoutListener(onChanged: () -> Unit) = Unit
+    fun macVirtualKeyCodeForAscii(asciiUpper: Int): Int? = null
 
     fun listWindows(): List<CaptureWindowInfo>
     fun captureRectToPng(x: Double, y: Double, w: Double, h: Double, windowId: Long, outPngPath: String): Result<Unit>

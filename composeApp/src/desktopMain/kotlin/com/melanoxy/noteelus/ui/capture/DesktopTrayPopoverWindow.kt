@@ -355,21 +355,21 @@ internal fun TrayPopoverCardContent(
             TraySectionHeader("ÉCRAN")
             TrayMenuRow(
                 label = "Capture d’écran",
-                shortcut = shortcutsByAction[CaptureShortcutAction.SCREENSHOT_AREA]?.displayLabel,
+                shortcut = shortcutsByAction[CaptureShortcutAction.SCREENSHOT_AREA]?.takeIf { it.enabled }?.displayLabel,
                 icon = CapturePopoverIcons.ScreenshotArea,
             ) {
                 onTriggerAction(CaptureShortcutAction.SCREENSHOT_AREA)
             }
             TrayMenuRow(
                 label = "Capture défilante",
-                shortcut = shortcutsByAction[CaptureShortcutAction.SCROLL_SCREENSHOT]?.displayLabel,
+                shortcut = shortcutsByAction[CaptureShortcutAction.SCROLL_SCREENSHOT]?.takeIf { it.enabled }?.displayLabel,
                 icon = CapturePopoverIcons.ScrollCapture,
             ) {
                 onTriggerAction(CaptureShortcutAction.SCROLL_SCREENSHOT)
             }
             TrayMenuRow(
                 label = "Enregistrer la vidéo",
-                shortcut = shortcutsByAction[CaptureShortcutAction.VIDEO_CAPTURE]?.displayLabel,
+                shortcut = shortcutsByAction[CaptureShortcutAction.VIDEO_CAPTURE]?.takeIf { it.enabled }?.displayLabel,
                 iconContent = { tint ->
                     Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) {
                         Icon(
@@ -394,21 +394,21 @@ internal fun TrayPopoverCardContent(
             TraySectionHeader("CONTENU")
             TrayMenuRow(
                 label = "Note rapide",
-                shortcut = shortcutsByAction[CaptureShortcutAction.TEXT_CAPTURE]?.displayLabel,
+                shortcut = shortcutsByAction[CaptureShortcutAction.TEXT_CAPTURE]?.takeIf { it.enabled }?.displayLabel,
                 icon = CapturePopoverIcons.QuickNote,
             ) {
                 onTriggerAction(CaptureShortcutAction.TEXT_CAPTURE)
             }
             TrayMenuRow(
                 label = "Extraire le texte (OCR)",
-                shortcut = null,
+                shortcut = shortcutsByAction[CaptureShortcutAction.OCR_CAPTURE]?.takeIf { it.enabled }?.displayLabel,
                 icon = CapturePopoverIcons.OcrScan,
             ) {
-                onTriggerOcr()
+                onTriggerAction(CaptureShortcutAction.OCR_CAPTURE)
             }
             TrayMenuRow(
                 label = "Webclip",
-                shortcut = shortcutsByAction[CaptureShortcutAction.WEBCLIP]?.displayLabel,
+                shortcut = shortcutsByAction[CaptureShortcutAction.WEBCLIP]?.takeIf { it.enabled }?.displayLabel,
                 icon = CapturePopoverIcons.WebClipCard,
             ) {
                 onTriggerAction(CaptureShortcutAction.WEBCLIP)
@@ -469,7 +469,7 @@ internal fun TrayPopoverCardContent(
                     onClearUnpinned = onClearUnpinned,
                     autoFocusSearch = autoFocusClipboardSearch,
                     compact = true,
-                    shortcutHint = shortcutsByAction[CaptureShortcutAction.CLIPBOARD_HISTORY]?.displayLabel,
+                    shortcutHint = shortcutsByAction[CaptureShortcutAction.CLIPBOARD_HISTORY]?.takeIf { it.enabled }?.displayLabel,
                     onHoverEnter = onClipHoverEnter,
                     onHoverExit = onClipHoverExit,
                     onHoverRowCenterY = onClipHoverRowCenterY,

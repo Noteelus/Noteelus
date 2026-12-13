@@ -33,6 +33,7 @@ enum class CaptureShortcutAction(
     SCREENSHOT_AREA("screenshot_area", "Ctrl+Shift+2", "Ctrl+Alt+Shift+2", 0x32 /* 2 */),
     SCROLL_SCREENSHOT("scroll_screenshot", "Ctrl+Shift+3", "Ctrl+Alt+Shift+3", 0x33 /* 3 */),
     VIDEO_CAPTURE("video_capture", "Ctrl+Shift+4", "Ctrl+Alt+Shift+4", 0x34 /* 4 */),
+    OCR_CAPTURE("ocr_capture", "Ctrl+Shift+O", "Ctrl+Alt+Shift+O", 0x4F /* O */),
     WEBCLIP("webclip", "Ctrl+Shift+W", "Ctrl+Alt+Shift+W", 0x57 /* W */);
 
     fun defaultModifiersMask(isMacOs: Boolean): Int =
@@ -131,6 +132,8 @@ interface DesktopCaptureController {
     fun setLinkedNoteIncludeImages(include: Boolean)
     fun setShortcut(action: CaptureShortcutAction, enabled: Boolean, keyCode: Int, modifiersMask: Int)
     fun resetShortcutsToDefaults()
+    fun setShortcutRecording(active: Boolean) {}
+    fun resolveShortcutKeyCode(nativeKeyEvent: Any?): Int? = null
     fun openClipboardPalette()
     fun openCapturePopover()
     fun triggerCapture(action: CaptureShortcutAction)
@@ -144,6 +147,10 @@ object DesktopCaptureBridge {
     var controller: DesktopCaptureController? = null
         private set
 
+    @Volatile
+    var isRecordingShortcut: Boolean = false
+        private set
+
     fun attach(controller: DesktopCaptureController, initial: DesktopCaptureSettingsSnapshot) {
         this.controller = controller
         _settings.value = initial.copy(isAvailable = true)
@@ -153,8 +160,31 @@ object DesktopCaptureBridge {
         _settings.value = snapshot.copy(isAvailable = controller != null)
     }
 
+    fun setShortcutRecording(active: Boolean) {
+        isRecordingShortcut = active
+    }
+
     fun detach() {
+        isRecordingShortcut = false
         controller = null
         _settings.value = DesktopCaptureSettingsSnapshot(isAvailable = false)
     }
+}
+
+internal fun mapShortcutCharToJvm(ch: Char): Int? = when (ch) {
+    in 'A'..'Z' -> ch.code
+    in 'a'..'z' -> ch.code - ('a'.code - 'A'.code)
+    in '0'..'9' -> ch.code
+    ' ' -> 0x20
+    '&' -> 0x31 // AZERTY 1
+    'é', 'É' -> 0x32 // AZERTY 2
+    '"' -> 0x33 // AZERTY 3
+    '\'' -> 0x34 // AZERTY 4
+    '(' -> 0x35 // AZERTY 5
+    '§' -> 0x36 // AZERTY 6 (Mac)
+    'è', 'È' -> 0x37 // AZERTY 7
+    '!' -> 0x38 // AZERTY 8
+    'ç', 'Ç' -> 0x39 // AZERTY 9
+    'à', 'À' -> 0x30 // AZERTY 0
+    else -> null
 }

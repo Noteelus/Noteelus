@@ -1802,11 +1802,13 @@
     <string name="capture_settings_linked_note_images">在关联笔记中包含复制的图片</string>
     <string name="capture_settings_shortcuts_title">全局快捷键</string>
     <string name="capture_settings_shortcuts_reset">恢复默认</string>
+    <string name="capture_settings_shortcut_recording">请按键…</string>
     <string name="capture_shortcut_clipboard">剪贴板历史</string>
     <string name="capture_shortcut_text">快速文本捕获</string>
     <string name="capture_shortcut_screenshot">屏幕截图（区域 / 窗口）</string>
     <string name="capture_shortcut_scroll">滚动截图（手动）</string>
     <string name="capture_shortcut_video">视频录制</string>
+    <string name="capture_shortcut_ocr">提取文字 (OCR)</string>
     <string name="capture_shortcut_webclip">Webclip</string>
 
     <!-- 每周日程 -->
@@ -1893,7 +1895,7 @@
     <string name="agenda_magnet_create_title">新建磁贴</string>
     <string name="agenda_magnet_edit_title">编辑磁贴</string>
     <string name="agenda_magnet_note_label">笔记</string>
-    <string name="agenda_magnet_new_pill">+ 磁贴</string>
+    <string name="agenda_magnet_new_pill">创建磁贴</string>
     <string name="agenda_magnet_name_label">简短名称</string>
     <string name="agenda_magnet_icon_label">图标</string>
     <string name="agenda_magnet_color_label">颜色</string>
@@ -1963,6 +1965,16 @@
     <string name="agenda_note_picker_search_hint">筛选笔记或输入新笔记标题…</string>
     <string name="agenda_note_picker_create_new">+ 创建新独立笔记</string>
     <string name="agenda_note_picker_create_named">+ 创建笔记“%1$s”</string>
+    <string name="agenda_note_picker_tab_existing">已有笔记</string>
+    <string name="agenda_note_picker_tab_new">新建笔记</string>
+    <string name="agenda_note_picker_search_existing">筛选笔记…</string>
+    <string name="agenda_note_picker_new_title_label">标题</string>
+    <string name="agenda_note_picker_new_title_hint">例如：会议准备</string>
+    <string name="agenda_note_picker_space_label">Space</string>
+    <string name="agenda_note_picker_location_label">保存到</string>
+    <string name="agenda_note_picker_create_agenda_folder">+ 创建“Agenda”文件夹</string>
+    <string name="agenda_note_picker_create_confirm">创建并关联</string>
+    <string name="agenda_note_picker_switch_to_create">创建“%1$s”…</string>
     <string name="agenda_menu_detach_day_note">从此日移除</string>
     <string name="agenda_a11y_magnet_options">磁贴选项</string>
     <string name="agenda_a11y_task_options">任务选项</string>

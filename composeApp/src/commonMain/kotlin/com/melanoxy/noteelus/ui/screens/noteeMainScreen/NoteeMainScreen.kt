@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalViewConfiguration
+import com.melanoxy.noteelus.data.capture.DesktopCaptureBridge
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
@@ -595,6 +596,7 @@ fun NoteeMainScreen(
                 }
             }
             .onPreviewKeyEvent { event ->
+                if (DesktopCaptureBridge.isRecordingShortcut) return@onPreviewKeyEvent false
                 if (event.type == KeyEventType.KeyDown) {
                     val isCmdMod = if (isMacDesktop) event.isMetaPressed && !event.isCtrlPressed else event.isCtrlPressed && !event.isMetaPressed
                     if (platformIsDesktop() && !isFullScreen && isCmdMod && !event.isShiftPressed && !event.isAltPressed && event.key == Key.P) {

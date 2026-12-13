@@ -1830,11 +1830,13 @@
     <string name="capture_settings_linked_note_images">Kopyalanan görselleri bağlı nota ekle</string>
     <string name="capture_settings_shortcuts_title">Genel kısayollar</string>
     <string name="capture_settings_shortcuts_reset">Varsayılanlara sıfırla</string>
+    <string name="capture_settings_shortcut_recording">Tuşlara basın…</string>
     <string name="capture_shortcut_clipboard">Pano geçmişi</string>
     <string name="capture_shortcut_text">Hızlı metin yakalama</string>
     <string name="capture_shortcut_screenshot">Ekran görüntüsü (alan / pencere)</string>
     <string name="capture_shortcut_scroll">Kaydırmalı ekran görüntüsü (manuel)</string>
     <string name="capture_shortcut_video">Video yakalama</string>
+    <string name="capture_shortcut_ocr">Metni çıkar (OCR)</string>
     <string name="capture_shortcut_webclip">Webclip</string>
 
     <!-- Haftalık Ajanda -->
@@ -1921,7 +1923,7 @@
     <string name="agenda_magnet_create_title">Yeni mıknatıs</string>
     <string name="agenda_magnet_edit_title">Mıknatısı düzenle</string>
     <string name="agenda_magnet_note_label">Not</string>
-    <string name="agenda_magnet_new_pill">+ Mıknatıs</string>
+    <string name="agenda_magnet_new_pill">Mıknatıs oluştur</string>
     <string name="agenda_magnet_name_label">Kısa etiket</string>
     <string name="agenda_magnet_icon_label">Simge</string>
     <string name="agenda_magnet_color_label">Renk</string>
@@ -1991,6 +1993,16 @@
     <string name="agenda_note_picker_search_hint">Notları filtrele veya yeni not başlığı gir…</string>
     <string name="agenda_note_picker_create_new">+ Yeni bağımsız not oluştur</string>
     <string name="agenda_note_picker_create_named">+ "%1$s" notunu oluştur</string>
+    <string name="agenda_note_picker_tab_existing">Mevcut not</string>
+    <string name="agenda_note_picker_tab_new">Yeni not</string>
+    <string name="agenda_note_picker_search_existing">Notları filtrele…</string>
+    <string name="agenda_note_picker_new_title_label">Başlık</string>
+    <string name="agenda_note_picker_new_title_hint">örn. Toplantı hazırlığı</string>
+    <string name="agenda_note_picker_space_label">Space</string>
+    <string name="agenda_note_picker_location_label">Kaydetme yeri</string>
+    <string name="agenda_note_picker_create_agenda_folder">+ "Agenda" klasörü oluştur</string>
+    <string name="agenda_note_picker_create_confirm">Oluştur ve bağla</string>
+    <string name="agenda_note_picker_switch_to_create">"%1$s" oluştur…</string>
     <string name="agenda_menu_detach_day_note">Günden kaldır</string>
     <string name="agenda_a11y_magnet_options">Mıknatıs seçenekleri</string>
     <string name="agenda_a11y_task_options">Görev seçenekleri</string>

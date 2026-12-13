@@ -1,5 +1,8 @@
 package com.melanoxy.noteelus.data.agenda
 
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.data.local.domain.model.containerId
+import com.melanoxy.noteelus.data.local.domain.model.folderId
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,6 +36,9 @@ internal const val MIN_AGENDA_SIDE_NOTE_SPLIT_RATIO = 0.35f
 internal const val MAX_AGENDA_SIDE_NOTE_SPLIT_RATIO = 0.75f
 private const val KEY_SELECTED_CALENDARS_PREFIX = "agenda.selected_calendars."
 private const val KEY_CALENDAR_SYNC_TOKEN_PREFIX = "agenda.calendar_sync_token."
+private const val KEY_LAST_NOTE_SPACE_ID = "agenda.note.last_space_id"
+private const val KEY_LAST_NOTE_PLACE_KIND = "agenda.note.last_place_kind"
+private const val KEY_LAST_NOTE_PLACE_ID = "agenda.note.last_place_id"
 
 class AgendaPreferences(private val settings: DeviceSettings) {
 
@@ -108,6 +114,31 @@ class AgendaPreferences(private val settings: DeviceSettings) {
 
     fun setCalendarSyncToken(accountEmail: String, calendarId: String, token: String?) {
         settings.setString(syncTokenKey(accountEmail, calendarId), token.orEmpty())
+    }
+
+    fun lastNoteSpaceId(): Long? = settings.long(KEY_LAST_NOTE_SPACE_ID)?.takeIf { it > 0L }
+
+    fun lastNotePlace(): NotePlace? {
+        val id = settings.long(KEY_LAST_NOTE_PLACE_ID)?.takeIf { it > 0L } ?: return null
+        return when (settings.string(KEY_LAST_NOTE_PLACE_KIND)) {
+            "folder" -> NotePlace.Folder(id)
+            "container" -> NotePlace.Container(id)
+            else -> null
+        }
+    }
+
+    fun setLastNoteDestination(spaceId: Long, place: NotePlace) {
+        settings.setLong(KEY_LAST_NOTE_SPACE_ID, spaceId)
+        when (place) {
+            is NotePlace.Folder -> {
+                settings.setString(KEY_LAST_NOTE_PLACE_KIND, "folder")
+                settings.setLong(KEY_LAST_NOTE_PLACE_ID, place.folderId)
+            }
+            is NotePlace.Container -> {
+                settings.setString(KEY_LAST_NOTE_PLACE_KIND, "container")
+                settings.setLong(KEY_LAST_NOTE_PLACE_ID, place.containerId)
+            }
+        }
     }
 
     private fun selectedKey(email: String) = "$KEY_SELECTED_CALENDARS_PREFIX${email.lowercase()}"

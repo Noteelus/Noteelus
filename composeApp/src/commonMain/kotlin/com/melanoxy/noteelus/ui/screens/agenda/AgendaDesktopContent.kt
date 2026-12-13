@@ -61,6 +61,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -1985,23 +1986,25 @@ fun AgendaTaskRow(
             .clip(RoundedCornerShape(6.dp))
             .background(if (hovered || menuOpen) Notee.colors.insetBgSoft else Color.Transparent)
             .clickable(interactionSource = interaction, indication = null, onClick = onToggleDone)
-            .padding(vertical = 2.dp, horizontal = 2.dp),
+            .padding(vertical = 3.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(modifier = Modifier.padding(top = 2.dp)) {
+        Box(modifier = Modifier.height(18.dp), contentAlignment = Alignment.Center) {
             AgendaCheckboxBox(done = task.done, priority = task.priority)
         }
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                if (task.priority && !task.done) {
-                    Box(Modifier.size(6.dp).clip(CircleShape).background(Notee.colors.accent))
-                }
                 Text(
                     text = task.title,
                     style = NoteeStyle().copy(
                         fontSize = 12.sp,
-                        fontWeight = if (task.priority && !task.done) FontWeight.SemiBold else FontWeight.Normal,
+                        lineHeight = 18.sp,
+                        lineHeightStyle = LineHeightStyle(
+                            alignment = LineHeightStyle.Alignment.Center,
+                            trim = LineHeightStyle.Trim.None,
+                        ),
+                        fontWeight = if (task.priority && !task.done) FontWeight.Medium else FontWeight.Normal,
                         textDecoration = if (task.done) TextDecoration.LineThrough else TextDecoration.None,
                         color = if (task.done) Notee.colors.textMuted else Notee.colors.text,
                     ),
@@ -2021,15 +2024,22 @@ fun AgendaTaskRow(
                 )
             }
         }
-        Box(modifier = Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.size(18.dp), contentAlignment = Alignment.Center) {
             if (hovered || menuOpen) {
                 NoteeIconButton(
                     icon = ActionbarIconPack.Dots,
                     onClick = { menuOpen = true },
                     tooltip = Res.string.agenda_a11y_task_options,
-                    size = 20.dp,
+                    size = 18.dp,
                     iconSize = 13.dp,
                     tint = Notee.colors.textMuted,
+                )
+            } else if (task.priority && !task.done) {
+                Icon(
+                    imageVector = AgendaIconStar,
+                    contentDescription = null,
+                    tint = Notee.colors.accent.copy(alpha = 0.85f),
+                    modifier = Modifier.size(11.dp),
                 )
             }
             if (menuOpen) {
@@ -2342,14 +2352,19 @@ fun AgendaPinnedNoteChip(
 fun AgendaCheckboxBox(done: Boolean, priority: Boolean) {
     Box(
         modifier = Modifier
-            .size(15.dp)
+            .size(14.dp)
             .clip(RoundedCornerShape(4.dp))
-            .background(if (done) Notee.colors.accent else Color.Transparent)
+            .background(
+                when {
+                    done -> Notee.colors.accent
+                    priority -> Notee.colors.accent.copy(alpha = 0.12f)
+                    else -> Color.Transparent
+                },
+            )
             .border(
                 width = 1.25.dp,
                 color = when {
-                    done -> Notee.colors.accent
-                    priority -> Notee.colors.accent
+                    done || priority -> Notee.colors.accent
                     else -> Notee.colors.border
                 },
                 shape = RoundedCornerShape(4.dp),
@@ -2361,7 +2376,7 @@ fun AgendaCheckboxBox(done: Boolean, priority: Boolean) {
                 imageVector = AgendaIconCheck,
                 contentDescription = null,
                 tint = Notee.colors.onAccent,
-                modifier = Modifier.size(11.dp),
+                modifier = Modifier.size(10.dp),
             )
         }
     }

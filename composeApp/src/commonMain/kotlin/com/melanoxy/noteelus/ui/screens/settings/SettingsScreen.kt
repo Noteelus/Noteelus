@@ -91,6 +91,7 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.melanoxy.noteelus.PlatformOs
+import com.melanoxy.noteelus.data.capture.DesktopCaptureBridge
 import com.melanoxy.noteelus.data.drive.DriveAccount
 import com.melanoxy.noteelus.data.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveSync
@@ -371,16 +372,19 @@ fun SettingsScreen(
         modifier = modifier
             .fillMaxSize()
             .background(background)
-            .focusRequester(focusRequester)
-            .focusable()
             .onPreviewKeyEvent { event ->
-                if (event.key == Key.Escape && event.type == KeyEventType.KeyDown) {
+                if (!DesktopCaptureBridge.isRecordingShortcut &&
+                    event.key == Key.Escape &&
+                    event.type == KeyEventType.KeyDown
+                ) {
                     onClose()
                     true
                 } else {
                     false
                 }
             }
+            .focusRequester(focusRequester)
+            .focusable()
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // The title, and the way out

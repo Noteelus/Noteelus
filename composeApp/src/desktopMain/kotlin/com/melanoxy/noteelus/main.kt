@@ -57,6 +57,7 @@ import com.melanoxy.noteelus.ui.window.placeOnScreens
 import com.melanoxy.noteelus.data.services.restoreLayoutFrom
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.window.WindowPosition
+import com.melanoxy.noteelus.data.capture.DesktopCaptureBridge
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import com.melanoxy.noteelus.ui.components.items.drive.DriveConflictQueue
@@ -351,6 +352,7 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
             state = windowState,
             alwaysOnTop = alwaysOnTop && !windowState.isMinimized,
             onPreviewKeyEvent = { event ->
+                if (DesktopCaptureBridge.isRecordingShortcut) return@Window false
                 takeHistoryKeyUnlessLocked(event, koin.getOrNull<AppLock>(), noteSession, historyScope) ||
                     com.melanoxy.noteelus.ui.window.takeFilesKeyUnlessLocked(event, koin.getOrNull<AppLock>(), koin.getOrNull<com.melanoxy.noteelus.data.services.NoteeManager>())
             },

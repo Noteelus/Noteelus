@@ -63,7 +63,9 @@ import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.StringSelection
 import java.awt.datatransfer.Transferable
 import java.awt.datatransfer.UnsupportedFlavorException
+import java.awt.event.KeyEvent as AwtKeyEvent
 import java.io.File
+import javax.swing.SwingUtilities
 
 data class DesktopCaptureUiState(
     val popoverVisible: Boolean = false,
@@ -111,7 +113,13 @@ class DesktopCaptureCoordinator(
 
     val settings = DesktopCaptureSettings(deviceSettings, isMacOs)
     private val trayController = DesktopTrayController(platform, isMacOs)
-    private val hotkeyRegistry = DesktopGlobalHotkeyRegistry()
+    private val hotkeyRegistry = DesktopGlobalHotkeyRegistry(
+        macVkResolver = { code ->
+            if (code in AwtKeyEvent.VK_A..AwtKeyEvent.VK_Z) platform.macVirtualKeyCodeForAscii(code) else null
+        },
+    )
+    @Volatile
+    private var isShortcutRecording = false
     val clipboardStore = ClipboardHistoryStore(
         baseDir = File(appDataDirectory(), "clipboard-history"),
         maxUnpinnedItems = { settings.clipboardMaxItems },
@@ -184,6 +192,11 @@ class DesktopCaptureCoordinator(
     fun start() {
         if (!isEnabledEnvironment()) return
         DesktopCaptureBridge.attach(this, buildSnapshot())
+        platform.initKeyboardLayoutListener {
+            SwingUtilities.invokeLater {
+                if (!isShortcutRecording) syncHotkeys()
+            }
+        }
         syncTray()
         syncHotkeys()
         clipboardMonitor.start()
@@ -244,6 +257,10 @@ class DesktopCaptureCoordinator(
     }
 
     private fun syncHotkeys() {
+        if (isShortcutRecording) {
+            hotkeyRegistry.setBindings(emptyList())
+            return
+        }
         val bindings = CaptureShortcutAction.entries.mapNotNull { action ->
             if (!settings.isShortcutEnabled(action)) return@mapNotNull null
             HotkeyBinding(
@@ -318,6 +335,7 @@ class DesktopCaptureCoordinator(
                     launchSelector(CaptureOverlayPurpose.VIDEO)
                 }
             }
+            CaptureShortcutAction.OCR_CAPTURE -> triggerOcrCapture()
             CaptureShortcutAction.WEBCLIP -> openWebClipDialog()
         }
     }
@@ -843,15 +861,30 @@ class DesktopCaptureCoordinator(
     }
 
     override fun setShortcut(action: CaptureShortcutAction, enabled: Boolean, keyCode: Int, modifiersMask: Int) {
+        isShortcutRecording = false
+        DesktopCaptureBridge.setShortcutRecording(false)
         settings.setShortcut(action, enabled, keyCode, modifiersMask)
         syncHotkeys()
         publishSettingsSnapshot()
     }
 
     override fun resetShortcutsToDefaults() {
+        isShortcutRecording = false
+        DesktopCaptureBridge.setShortcutRecording(false)
         settings.resetShortcuts()
         syncHotkeys()
         publishSettingsSnapshot()
+    }
+
+    override fun setShortcutRecording(active: Boolean) {
+        isShortcutRecording = active
+        DesktopCaptureBridge.setShortcutRecording(active)
+        if (active) hotkeyRegistry.setBindings(emptyList()) else syncHotkeys()
+    }
+
+    override fun resolveShortcutKeyCode(nativeKeyEvent: Any?): Int? {
+        val awtEvent = nativeKeyEvent as? AwtKeyEvent ?: return null
+        return DesktopGlobalHotkeyRegistry.resolveAwtShortcutKeyCode(awtEvent)
     }
 
     @Composable
