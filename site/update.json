@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.188",
+  "version": "1.0.189",
   "publishedAt": "2026-12-13",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.188",
-  "summary": "- Refined the **Settings** panel to use monochrome `26 dp` icon tiles, subtle uppercase group headers, sharper card corners, and a monospace version tag. - Restored **click-to-deploy** on all **Agenda** board task cards (with zero hover expansion), revealing the deadline, linked note, substep checkboxes, and inline `+ Add a substep\u2026` trigger directly inside any clicked card.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.189",
+  "summary": "- Added a touch-friendly **week, month, and year calendar navigator** to the mobile **Agenda**: tapping the week/month trigger (`Sem. 50 \u00b7 D\u00e9c. \u25be`) opens a calendar dialog to jump directly to any day, ISO week number, month, year, or back to Today, with horizontal swipe navigation on both the calendar and the 7-day strip. - Aligned the mobile **Agenda** header with a fixed-position week stepper (`< | >`) and added the week date range to the mobile Week overview card.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.188-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.188/Noteelus-1.0.188-mac-apple-silicon.pkg",
-      "size": 132033976,
-      "sha256": "4596556c772360d4651ac43e21ec3a11cc659959dd9f293cebabe042efe44eb5"
+      "name": "Noteelus-1.0.189-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.189/Noteelus-1.0.189-mac-apple-silicon.pkg",
+      "size": 132070892,
+      "sha256": "dd1caff8c1ed6a596b17f901d552e747f96a2fa687cdf41bd5194f8fd96a29e6"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.188-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.188/Noteelus-1.0.188-mac-intel.pkg",
-      "size": 143827983,
-      "sha256": "8da4090be3d5a92802d425b3061d54535b682c0b5a768633aca759b94eedcc02"
+      "name": "Noteelus-1.0.189-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.189/Noteelus-1.0.189-mac-intel.pkg",
+      "size": 143862105,
+      "sha256": "19c750e2df6cb8e83b639d0607809f8603fa9cbbb95d87de94fdebf965f14a58"
     },
     "windows": {
-      "name": "Noteelus-1.0.188-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.188/Noteelus-1.0.188-windows.exe",
-      "size": 99367972,
-      "sha256": "aaa7c8b40c279b4146a4f8ff74763e2801ba73951b07d2f417471c2fd72151ff"
+      "name": "Noteelus-1.0.189-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.189/Noteelus-1.0.189-windows.exe",
+      "size": 99396022,
+      "sha256": "f7746831cbbfd54ba241b77162d0b17437d668527637dc7ca02a677c42511812"
     },
     "android": {
-      "name": "Noteelus-1.0.188-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.188/Noteelus-1.0.188-android.apk",
-      "size": 16016006,
-      "sha256": "a71ad788e945f6dea1fdd89adce58eb0b9f7cf452465be9519a3b8de3c73c71c"
+      "name": "Noteelus-1.0.189-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.189/Noteelus-1.0.189-android.apk",
+      "size": 16032390,
+      "sha256": "bd35934c700ab520457a6cb792d69eb5081a47cbdd12e9e37d399769e65fcd04"
     }
   }
 }
