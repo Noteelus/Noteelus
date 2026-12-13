@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.176",
+  "version": "1.0.177",
   "publishedAt": "2026-12-13",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.176",
-  "summary": "- Added an optional, resizable right-hand **Note** workspace beside the Desktop **Agenda** via a header **Note** toggle and draggable split divider, with **Editor | Preview** mode switching, note tabs, and direct note opening from **Agenda** and the explorer. - Kept **Agenda** usable in split view with automatic compact full-width list layout when the left column narrows.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.177",
+  "summary": "- Replaced the Desktop **Agenda** header **Note** button with Noteelus's native right-edge unfold handle (`\u25c0`) and native 3-dot splitter pill when expanded. - Removed the duplicate note title header band and trailing expand button inside the **Agenda** side note in both **Editor** and **Preview** modes.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.176-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.176/Noteelus-1.0.176-mac-apple-silicon.pkg",
-      "size": 131061644,
-      "sha256": "b242ebcfac75496e952e40502387c666062aad65eab6560f8f3ff9485d1f1b6e"
+      "name": "Noteelus-1.0.177-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.177/Noteelus-1.0.177-mac-apple-silicon.pkg",
+      "size": 131063777,
+      "sha256": "1d24efa17aa74bc69501e60232cbcf802efea18e9e378ad610e60a5c4780819d"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.176-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.176/Noteelus-1.0.176-mac-intel.pkg",
-      "size": 142858385,
-      "sha256": "5d49a588914f349a29f625976d621aad8561fb6094aa0f4c7d3120b1667fd07c"
+      "name": "Noteelus-1.0.177-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.177/Noteelus-1.0.177-mac-intel.pkg",
+      "size": 142864778,
+      "sha256": "f846a2d61dd20067c6d9df8dfdb519eb18de1aed6d2bf31070e147cc50b8a4d6"
     },
     "windows": {
-      "name": "Noteelus-1.0.176-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.176/Noteelus-1.0.176-windows.exe",
-      "size": 98405359,
-      "sha256": "1f16597d79366932c94c16953d877d23185fb4c67564204a0b37b5e4a7f420c0"
+      "name": "Noteelus-1.0.177-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.177/Noteelus-1.0.177-windows.exe",
+      "size": 98405403,
+      "sha256": "2234288870b0d7ff8c62595ef6b61ca82b026414a9d64d36f4da3ecabe4be5f3"
     },
     "android": {
-      "name": "Noteelus-1.0.176-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.176/Noteelus-1.0.176-android.apk",
+      "name": "Noteelus-1.0.177-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.177/Noteelus-1.0.177-android.apk",
       "size": 15936166,
-      "sha256": "cfcbb49243e409f32ab4fb08a262d616c853ea3231a699ec20badc058bd8ddbb"
+      "sha256": "79c8f610acdccd24dedc5f779ec33ee9478aa09ad6e29411003778ad42571ead"
     }
   }
 }
