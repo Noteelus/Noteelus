@@ -143,7 +143,6 @@ import noteelus.composeapp.generated.resources.agenda_rollover_dismiss
 import noteelus.composeapp.generated.resources.agenda_scope_all
 import noteelus.composeapp.generated.resources.agenda_tasks_count_short
 import noteelus.composeapp.generated.resources.agenda_this_week_title
-import noteelus.composeapp.generated.resources.agenda_today_pill
 import noteelus.composeapp.generated.resources.agenda_view_columns
 import noteelus.composeapp.generated.resources.agenda_view_list
 import noteelus.composeapp.generated.resources.agenda_week_short
@@ -517,8 +516,12 @@ private fun AgendaDesktopHeader(
     selectedDateIso: String,
     callbacks: AgendaUiCallbacks,
 ) {
-    val isCurrentWeek = remember(snapshot.weekStart, today) { today in snapshot.weekStart.weekDays() }
-    val anchorDate = remember(snapshot.weekStart) { snapshot.weekStart.plusDays(3) }
+    val displayDate = remember(snapshot.weekStart, selectedDateIso, today) {
+        val weekDays = snapshot.weekStart.weekDays()
+        AgendaDate.parse(selectedDateIso)?.takeIf { it in weekDays }
+            ?: today.takeIf { it in weekDays }
+            ?: snapshot.weekStart
+    }
     var datePickerOpen by remember { mutableStateOf(false) }
 
     Row(
@@ -528,7 +531,7 @@ private fun AgendaDesktopHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // Left: fixed-position week stepper + split Today / calendar navigator + Month Year title
+        // Left: fixed-position week stepper + clickable full date title with calendar popover
         Row(
             modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
@@ -559,113 +562,58 @@ private fun AgendaDesktopHeader(
                 )
             }
 
-            Box {
-                val todayActiveAccent = !isCurrentWeek || datePickerOpen
-                val todayBorderColor = if (todayActiveAccent) {
-                    Notee.colors.accent.copy(alpha = 0.35f)
-                } else {
-                    Notee.colors.cardBorder
-                }
-                val todayDividerColor = if (todayActiveAccent) {
-                    Notee.colors.accent.copy(alpha = 0.30f)
-                } else {
-                    Notee.colors.cardBorder
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .height(28.dp)
-                        .clip(RoundedCornerShape(7.dp))
-                        .background(if (todayActiveAccent) Notee.colors.accent.copy(alpha = 0.14f) else Notee.colors.insetBg)
-                        .border(0.5.dp, todayBorderColor, RoundedCornerShape(7.dp)),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .clickable {
-                                if (!isCurrentWeek) {
-                                    callbacks.onResetToday()
-                                    datePickerOpen = false
-                                } else {
-                                    datePickerOpen = !datePickerOpen
-                                }
-                            }
-                            .padding(start = 9.dp, end = 7.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.agenda_today_pill),
-                            maxLines = 1,
-                            softWrap = false,
-                            style = NoteeStyle().copy(
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = if (todayActiveAccent) Notee.colors.accent else Notee.colors.textMuted,
-                            ),
-                        )
-                    }
-                    Box(Modifier.width(0.5.dp).height(14.dp).background(todayDividerColor))
-                    Box(
-                        modifier = Modifier
-                            .width(24.dp)
-                            .fillMaxHeight()
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .clickable { datePickerOpen = !datePickerOpen },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.KeyboardArrowDown,
-                            contentDescription = null,
-                            tint = if (todayActiveAccent) Notee.colors.accent else Notee.colors.textMuted,
-                            modifier = Modifier.size(15.dp),
-                        )
-                    }
-                }
-                if (datePickerOpen) {
-                    AgendaDateNavigatorPopover(
-                        currentWeekStart = snapshot.weekStart,
-                        today = today,
-                        onJumpToDate = callbacks.onJumpToDate,
-                        onResetToday = callbacks.onResetToday,
-                        onDismiss = { datePickerOpen = false },
-                    )
-                }
-            }
-
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = 4.dp),
+                    .padding(start = 2.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(7.dp))
-                        .pointerHoverIcon(PointerIcon.Hand)
-                        .clickable(onClick = { datePickerOpen = !datePickerOpen })
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = monthFullLabel(anchorDate.month),
-                        style = NoteeStyle().copy(
-                            fontSize = 15.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Notee.colors.text,
-                        ),
-                        maxLines = 1,
-                    )
-                    Text(
-                        text = anchorDate.year.toString(),
-                        style = NoteeStyle().copy(
-                            fontSize = 15.5.sp,
-                            fontWeight = FontWeight.Normal,
-                            color = Notee.colors.textMuted,
-                        ),
-                        maxLines = 1,
-                    )
+                Box {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(if (datePickerOpen) Notee.colors.insetBg else Color.Transparent)
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .clickable { datePickerOpen = !datePickerOpen }
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Text(
+                            text = "${weekdayFullLabel(displayDate.dayOfWeek)} ${displayDate.day} ${monthFullLabel(displayDate.month)}",
+                            style = NoteeStyle().copy(
+                                fontSize = 15.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Notee.colors.text,
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = displayDate.year.toString(),
+                            style = NoteeStyle().copy(
+                                fontSize = 15.5.sp,
+                                fontWeight = FontWeight.Normal,
+                                color = Notee.colors.textMuted,
+                            ),
+                            maxLines = 1,
+                        )
+                        Icon(
+                            imageVector = Icons.Filled.KeyboardArrowDown,
+                            contentDescription = null,
+                            tint = if (datePickerOpen) Notee.colors.accent else Notee.colors.textMuted,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                    if (datePickerOpen) {
+                        AgendaDateNavigatorPopover(
+                            currentWeekStart = snapshot.weekStart,
+                            today = today,
+                            onJumpToDate = callbacks.onJumpToDate,
+                            onResetToday = callbacks.onResetToday,
+                            onDismiss = { datePickerOpen = false },
+                        )
+                    }
                 }
             }
         }

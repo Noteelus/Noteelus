@@ -142,7 +142,7 @@ fun AgendaScreen(
             onShiftWeek = { delta ->
                 val next = weekStart.plusDays(delta * 7)
                 weekStart = next
-                selectedDateIso = next.toIso()
+                selectedDateIso = if (today in next.weekDays()) today.toIso() else next.toIso()
             },
             onResetToday = {
                 weekStart = today.weekStartMonday()
