@@ -82,7 +82,15 @@ class SettingsAppearanceTest {
 
             // Expand Apparence and store choices
             screen.tap(text("Apparence"))
-            app.waitUntil("Apparence expands") { screen.boundsOf(text("Sombre")) != null }
+            app.waitUntil("Apparence expands") {
+                screen.clockMillis += 100L
+                screen.renderFrame()
+                screen.boundsOf(text("Sombre"))?.height?.let { it > 10f } == true
+            }
+            repeat(5) {
+                screen.clockMillis += 100L
+                screen.renderFrame()
+            }
             screen.tap(text("Sombre"))
             app.waitUntil("Sombre is stored") { preferences.userPreferencesFlow.first().themeMode == ThemeMode.Dark }
 
@@ -157,8 +165,9 @@ class SettingsAppearanceTest {
         if (System.getenv("NOTEELUS_CAPTURE_SETTINGS_PREVIEW") != "1") return
         val out = File("build/settings-preview").apply { mkdirs() }
         for ((suffix, mode) in listOf("light" to ThemeMode.Light, "dark" to ThemeMode.Dark)) {
-            TestScene(width = 1480, height = 1400, density = 2f) {
-                NoteeTheme(themeMode = mode, darkBackground = DarkBackground.Ink, accent = AccentColor.Coral) {
+            TestScene(width = 1480, height = 1480, density = 2f) {
+                NoteeTheme(themeMode = mode, darkBackground = DarkBackground.Graphite, accent = AccentColor.Coral) {
+                    val sidePanelBg = if (Notee.colors.isDark) Notee.colors.headerBg else androidx.compose.ui.graphics.Color(0xFFF4F5F8)
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
@@ -166,13 +175,15 @@ class SettingsAppearanceTest {
                             .padding(20.dp),
                         horizontalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
-                        // Left: all sections collapsed (default on open)
+                        // Left: all sections collapsed inside the Mac side panel surface
                         Box(
                             Modifier
-                                .width(340.dp)
+                                .width(320.dp)
                                 .fillMaxHeight()
                                 .clip(RoundedCornerShape(14.dp))
-                                .border(1.dp, Notee.colors.border, RoundedCornerShape(14.dp)),
+                                .background(sidePanelBg)
+                                .border(1.dp, Notee.colors.cardBorder, RoundedCornerShape(14.dp))
+                                .padding(horizontal = 8.dp),
                         ) {
                             SettingsScreen(
                                 onClose = {},
@@ -180,15 +191,19 @@ class SettingsAppearanceTest {
                                 noteRepository = app.noteRepository,
                                 sharedComponentViewModel = app.sharedComponentViewModel,
                                 fileStorageManager = app.fileStorageManager,
+                                background = androidx.compose.ui.graphics.Color.Transparent,
+                                inSidePanel = true,
                             )
                         }
-                        // Right: Apparence expanded
+                        // Right: Apparence expanded inside the Mac side panel surface
                         Box(
                             Modifier
-                                .width(340.dp)
+                                .width(320.dp)
                                 .fillMaxHeight()
                                 .clip(RoundedCornerShape(14.dp))
-                                .border(1.dp, Notee.colors.border, RoundedCornerShape(14.dp)),
+                                .background(sidePanelBg)
+                                .border(1.dp, Notee.colors.cardBorder, RoundedCornerShape(14.dp))
+                                .padding(horizontal = 8.dp),
                         ) {
                             SettingsScreen(
                                 onClose = {},
@@ -196,6 +211,8 @@ class SettingsAppearanceTest {
                                 noteRepository = app.noteRepository,
                                 sharedComponentViewModel = app.sharedComponentViewModel,
                                 fileStorageManager = app.fileStorageManager,
+                                background = androidx.compose.ui.graphics.Color.Transparent,
+                                inSidePanel = true,
                                 initialExpandedSections = setOf(SettingsSection.APPEARANCE),
                             )
                         }

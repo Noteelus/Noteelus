@@ -2085,6 +2085,16 @@
     <string name="mcp_toast_badge">MCP</string>
     <string name="mcp_toast_open">Aç</string>
     <string name="settings_section_mcp">Yapay Zeka Bağlayıcısı (MCP)</string>
+    <string name="settings_subtitle_general">Dil ve başlangıç</string>
+    <string name="settings_subtitle_google">Senkronizasyon ve Takvim</string>
+    <string name="settings_subtitle_lock">Uygulama ve şifreli kasalar</string>
+    <string name="settings_subtitle_keychain">Parolalar ve güvenli pano</string>
+    <string name="settings_subtitle_capture">Menü çubuğu ve ekran kaydı</string>
+    <string name="settings_subtitle_mcp">Yerel yapay zeka köprüsü</string>
+    <string name="settings_subtitle_window">Pencere davranışı</string>
+    <string name="settings_subtitle_notes_data">Çöp kutusu, yedek ve dışa aktarım</string>
+    <string name="settings_subtitle_shortcuts">Klavye kısayolları</string>
+    <string name="settings_subtitle_about">Güncellemeler, kılavuz ve destek</string>
     <string name="mcp_settings_enable">Yerel MCP sunucusunu etkinleştir</string>
     <string name="mcp_settings_enable_desc">Yerel yapay zeka asistanlarını (Claude, Cursor, Antigravity) notlarınıza, formüllerinize ve ajandanıza gerçek zamanlı bağlayın.</string>
     <string name="mcp_settings_status_listening">Dinliyor · %1$s</string>

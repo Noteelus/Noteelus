@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,10 +35,12 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,8 +69,10 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 // and compact controls in the accent. Narrow enough for the Mac's left panel
 
 private val CardShape = RoundedCornerShape(12.dp)
-private val SectionHeaderShape = RoundedCornerShape(8.dp)
+private val NestedCardShape = RoundedCornerShape(9.dp)
 private val RowPadding = 12.dp
+
+internal val LocalInsideSettingsGroup = staticCompositionLocalOf { false }
 
 @Composable
 fun SettingsSectionHeader(title: String) {
@@ -79,9 +84,32 @@ fun SettingsSectionHeader(title: String) {
 }
 
 /**
- * Collapsible section for Réglages: renders a quiet, borderless disclosure row directly on the
- * settings backdrop (with an optional outline icon and trailing chevron) so expanded cards never
- * stack double borders.
+ * Grouped rounded card container for collapsible Réglages sections, giving the settings list
+ * clear rhythm and surface presence in both the Mac side panel and full-screen layouts.
+ */
+@Composable
+fun SettingsGroupCard(
+    inSidePanel: Boolean = false,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val isDark = Notee.colors.isDark
+    val surfaceColor = if (inSidePanel && isDark) Notee.colors.menuBg else Notee.colors.cardBg
+    val borderColor = if (inSidePanel && isDark) Notee.colors.border.copy(alpha = 0.65f) else Notee.colors.cardBorder
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(CardShape)
+            .background(surfaceColor)
+            .border(1.dp, borderColor, CardShape),
+        content = content,
+    )
+}
+
+/**
+ * Collapsible section row inside a [SettingsGroupCard]: displays a 28dp tinted icon badge,
+ * title, optional 1-line subtitle, status dot / pill summary, and trailing chevron. When expanded,
+ * child [SettingsCard] blocks render as recessed inset trays so borders never double up.
  */
 @Composable
 fun CollapsibleSettingsSection(
@@ -90,6 +118,8 @@ fun CollapsibleSettingsSection(
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
+    iconTint: Color? = null,
+    subtitle: String? = null,
     summary: String? = null,
     badgeDotColor: Color? = null,
     showDivider: Boolean = true,
@@ -98,57 +128,112 @@ fun CollapsibleSettingsSection(
     val chevronRotation by animateFloatAsState(if (expanded) 90f else 0f)
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
+    val isDark = Notee.colors.isDark
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(SectionHeaderShape)
                 .background(if (hovered) Notee.colors.menuLit else Color.Transparent)
                 .hoverable(interactionSource)
                 .pointerHoverIcon(PointerIcon.Hand)
                 .clickable(role = Role.Button, onClick = onToggle)
-                .padding(horizontal = 8.dp, vertical = 10.dp),
+                .padding(horizontal = 10.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(9.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = when {
-                        expanded -> Notee.colors.accent
-                        hovered -> Notee.colors.text
-                        else -> Notee.colors.textMuted
-                    },
-                    modifier = Modifier.size(15.dp),
-                )
+                val badgeColor = iconTint ?: Notee.colors.accent
+                val badgeShape = RoundedCornerShape(7.dp)
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(badgeShape)
+                        .background(
+                            badgeColor.copy(
+                                alpha = when {
+                                    expanded -> if (isDark) 0.25f else 0.18f
+                                    hovered -> if (isDark) 0.21f else 0.15f
+                                    else -> if (isDark) 0.16f else 0.12f
+                                }
+                            )
+                        )
+                        .border(
+                            width = 0.75.dp,
+                            color = badgeColor.copy(alpha = if (expanded) 0.45f else if (isDark) 0.30f else 0.24f),
+                            shape = badgeShape,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = badgeColor,
+                        modifier = Modifier.size(15.dp),
+                    )
+                }
             }
-            Text(
-                text = title,
-                style = NoteeStyle().copy(
-                    fontSize = 13.sp,
-                    fontWeight = if (expanded) FontWeight.SemiBold else FontWeight.Medium,
-                    color = Notee.colors.text,
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            Column(
                 modifier = Modifier.weight(1f),
-            )
+                verticalArrangement = Arrangement.spacedBy(1.dp),
+            ) {
+                Text(
+                    text = title,
+                    style = NoteeStyle().copy(
+                        fontSize = 13.sp,
+                        lineHeight = 16.sp,
+                        fontWeight = if (expanded) FontWeight.SemiBold else FontWeight.Medium,
+                        color = Notee.colors.text,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = NoteeStyle().copy(
+                            fontSize = 11.sp,
+                            lineHeight = 14.sp,
+                            color = Notee.colors.textMuted,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
             if (badgeDotColor != null) {
                 Box(
                     modifier = Modifier
-                        .size(6.dp)
+                        .size(10.dp)
                         .clip(CircleShape)
-                        .background(badgeDotColor),
-                )
+                        .background(badgeDotColor.copy(alpha = 0.20f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(badgeDotColor),
+                    )
+                }
             }
             if (!summary.isNullOrBlank()) {
-                Text(
-                    text = summary,
-                    style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textMuted),
-                    maxLines = 1,
-                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(Notee.colors.insetBg)
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = summary,
+                        style = NoteeStyle().copy(
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Notee.colors.textMuted,
+                        ),
+                        maxLines = 1,
+                    )
+                }
             }
             Icon(
                 imageVector = SettingsSectionIcons.ChevronRight,
@@ -156,7 +241,7 @@ fun CollapsibleSettingsSection(
                 tint = when {
                     expanded -> Notee.colors.accent
                     hovered -> Notee.colors.textMuted
-                    else -> Notee.colors.textMuted.copy(alpha = 0.55f)
+                    else -> Notee.colors.textMuted.copy(alpha = 0.6f)
                 },
                 modifier = Modifier.size(13.dp).rotate(chevronRotation),
             )
@@ -166,15 +251,21 @@ fun CollapsibleSettingsSection(
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut(),
         ) {
-            Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp)) {
-                content()
+            CompositionLocalProvider(LocalInsideSettingsGroup provides true) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 8.dp, end = 8.dp, top = 2.dp, bottom = 10.dp)
+                ) {
+                    content()
+                }
             }
         }
         if (showDivider) {
             HorizontalDivider(
                 thickness = 0.5.dp,
-                color = Notee.colors.divider.copy(alpha = if (Notee.colors.isDark) 0.55f else 0.7f),
-                modifier = Modifier.padding(horizontal = 8.dp),
+                color = Notee.colors.divider.copy(alpha = if (isDark) 0.65f else 0.8f),
+                modifier = Modifier.padding(start = if (icon != null && !expanded) 48.dp else 10.dp, end = 10.dp),
             )
         }
     }
@@ -183,11 +274,25 @@ fun CollapsibleSettingsSection(
 // A card of rows; a null row is skipped, so a row can depend on the platform
 @Composable
 fun SettingsCard(vararg rows: (@Composable () -> Unit)?) {
+    val insideGroup = LocalInsideSettingsGroup.current
+    val shape = if (insideGroup) NestedCardShape else CardShape
+    val bgColor = if (insideGroup) {
+        if (Notee.colors.isDark) Notee.colors.cardBg else Notee.colors.windowBg
+    } else {
+        Notee.colors.cardBg
+    }
+    val borderWidth = if (insideGroup) 0.5.dp else 1.dp
+    val borderColor = if (insideGroup) {
+        if (Notee.colors.isDark) Notee.colors.border.copy(alpha = 0.45f)
+        else Notee.colors.cardBorder.copy(alpha = 0.85f)
+    } else {
+        Notee.colors.cardBorder
+    }
     Column(
         Modifier.fillMaxWidth()
-            .clip(CardShape)
-            .background(Notee.colors.cardBg)
-            .border(1.dp, Notee.colors.cardBorder, CardShape)
+            .clip(shape)
+            .background(bgColor)
+            .border(borderWidth, borderColor, shape)
     ) {
         rows.filterNotNull().forEachIndexed { index, row ->
             if (index > 0) HorizontalDivider(thickness = 0.5.dp, color = Notee.colors.border, modifier = Modifier.padding(start = RowPadding))
@@ -309,6 +414,7 @@ fun SettingsSegmented(
         (if (fillsWidth) Modifier.fillMaxWidth() else Modifier)
             .clip(RoundedCornerShape(8.dp))
             .background(Notee.colors.insetBg)
+            .border(0.5.dp, Notee.colors.cardBorder.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
             .padding(2.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {

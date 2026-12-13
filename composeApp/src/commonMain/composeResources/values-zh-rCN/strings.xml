@@ -2057,6 +2057,16 @@
     <string name="mcp_toast_badge">MCP</string>
     <string name="mcp_toast_open">打开</string>
     <string name="settings_section_mcp">AI 连接器 (MCP)</string>
+    <string name="settings_subtitle_general">语言与启动</string>
+    <string name="settings_subtitle_google">同步与 Google 日历</string>
+    <string name="settings_subtitle_lock">应用锁与加密保险箱</string>
+    <string name="settings_subtitle_keychain">密码与安全剪贴板</string>
+    <string name="settings_subtitle_capture">菜单栏、截屏与剪贴板</string>
+    <string name="settings_subtitle_mcp">本地 AI 助手桥接</string>
+    <string name="settings_subtitle_window">窗口行为与置顶</string>
+    <string name="settings_subtitle_notes_data">废纸篓、备份与导出</string>
+    <string name="settings_subtitle_shortcuts">键盘快捷键</string>
+    <string name="settings_subtitle_about">更新、指南与支持</string>
     <string name="mcp_settings_enable">启用本地 MCP 服务器</string>
     <string name="mcp_settings_enable_desc">让本地 AI 助手（Claude、Cursor、Antigravity）实时访问和更新你的笔记、公式与日程。</string>
     <string name="mcp_settings_status_listening">运行中 · %1$s</string>
