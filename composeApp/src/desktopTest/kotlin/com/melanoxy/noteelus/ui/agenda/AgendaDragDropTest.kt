@@ -3,8 +3,11 @@ package com.melanoxy.noteelus.ui.agenda
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsNode
@@ -14,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.agenda.AgendaCalendarSyncStatus
 import com.melanoxy.noteelus.data.agenda.AgendaDate
 import com.melanoxy.noteelus.data.agenda.AgendaDesktopViewMode
+import com.melanoxy.noteelus.data.agenda.AgendaPreferences
 import com.melanoxy.noteelus.data.agenda.AgendaTaskView
 import com.melanoxy.noteelus.data.agenda.AgendaWeekSnapshot
 import com.melanoxy.noteelus.data.agenda.DEFAULT_AGENDA_BOARD_HEIGHT_DP
@@ -24,6 +28,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaBoardPanel
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaDesktopContent
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaUiCallbacks
@@ -329,6 +334,61 @@ class AgendaDragDropTest {
                 scene.drag(taskBounds.center, thuCardBounds.center, steps = 16)
                 scene.renderFrame()
                 assertEquals(listOf<Pair<String, String?>>("bt-1" to "2026-12-10"), scheduled)
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun draggingBoardResizeHandleUpdatesAndPersistsHeightAcrossRestart() {
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.FRENCH)
+        try {
+            val deviceSettings = InMemoryDeviceSettings()
+            val prefs = AgendaPreferences(deviceSettings)
+            val (today, snapshot) = sampleSnapshot()
+
+            TestScene(width = 1000, height = 700, density = 1f) {
+                NoteeTheme(themeMode = ThemeMode.Light) {
+                    val savedHeight by prefs.boardHeightDpFlow.collectAsState()
+                    Column(Modifier.fillMaxSize().padding(16.dp)) {
+                        Spacer(Modifier.weight(1f))
+                        AgendaBoardPanel(
+                            snapshot = snapshot,
+                            today = today,
+                            stripOpen = true,
+                            boardHeightDp = savedHeight,
+                            onBoardHeightChange = prefs::setBoardHeightDp,
+                            hoveredDropStatus = null,
+                            onColumnCoordinatesKnown = { _, _ -> },
+                            onTaskDragStart = { _, _, _ -> },
+                            onTaskDragMove = { _, _ -> },
+                            onTaskDragEnd = {},
+                            onTaskDragCancel = {},
+                            callbacks = callbacks { _, _ -> },
+                        )
+                    }
+                }
+            }.use { scene ->
+                scene.renderFrame()
+                val handleBounds = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_resize_handle" },
+                    "Resize handle bounds",
+                )
+                val start = handleBounds.center
+                // Drag upward by 80px to grow the board from 148dp to ~228dp
+                scene.drag(start, Offset(start.x, start.y - 80f), steps = 16)
+                scene.renderFrame()
+
+                val persisted = prefs.boardHeightDpFlow.value
+                assertTrue(
+                    persisted in 210f..245f,
+                    "Expected board height to grow to ~228dp after dragging up 80px, got $persisted",
+                )
+                // Recreate AgendaPreferences on the same DeviceSettings (simulating app restart)
+                val reloaded = AgendaPreferences(deviceSettings)
+                assertEquals(persisted, reloaded.boardHeightDpFlow.value)
             }
         } finally {
             Locale.setDefault(prevLocale)

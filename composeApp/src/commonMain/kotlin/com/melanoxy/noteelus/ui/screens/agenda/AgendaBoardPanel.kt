@@ -36,6 +36,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -64,6 +65,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -89,6 +91,7 @@ import com.melanoxy.noteelus.ui.theme.AmberGoldColor
 import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.utils.verticalResizePointerIcon
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.agenda_a11y_task_options
 import noteelus.composeapp.generated.resources.agenda_board_a11y_add_in_col
@@ -197,8 +200,14 @@ fun AgendaBoardPanel(
             liveHeightDp = boardHeightDp.coerceIn(MIN_AGENDA_BOARD_HEIGHT_DP, MAX_AGENDA_BOARD_HEIGHT_DP)
         }
     }
-    val currentHeightDp by rememberUpdatedState(liveHeightDp)
     val currentOnHeightChange by rememberUpdatedState(onBoardHeightChange)
+    DisposableEffect(Unit) {
+        onDispose {
+            if (resizing) {
+                currentOnHeightChange(liveHeightDp)
+            }
+        }
+    }
 
     var drawerOpen by remember { mutableStateOf(false) }
     var drawerTab by remember { mutableStateOf(BoardDrawerTab.Expired) }
@@ -221,12 +230,12 @@ fun AgendaBoardPanel(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    start = 10.dp,
-                    end = 10.dp,
-                    top = if (stripOpen) 7.dp else 8.dp,
-                    bottom = if (stripOpen) 10.dp else 8.dp,
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = if (stripOpen) 12.dp else 10.dp,
+                    bottom = if (stripOpen) 16.dp else 10.dp,
                 ),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             // Single calm C1 header row
         Row(
@@ -342,7 +351,7 @@ fun AgendaBoardPanel(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(liveHeightDp.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             AgendaBoardTaskColumn(
                 status = AgendaBoardStatus.TODO,
@@ -458,35 +467,57 @@ fun AgendaBoardPanel(
         }
         }
 
-        // Subtle top-edge resize grip when expanded (overlaid in top padding so top & bottom white margins stay equal)
+        // Top-edge resize grip when expanded (overlaid in top padding so top & bottom white margins stay equal)
         if (stripOpen) {
             val resizeInteraction = remember { MutableInteractionSource() }
             val resizeHovered by resizeInteraction.collectIsHoveredAsState()
+            var handleCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .height(7.dp)
+                    .height(12.dp)
+                    .testTag("agenda_board_resize_handle")
+                    .onGloballyPositioned { handleCoords = it }
                     .hoverable(resizeInteraction)
-                    .pointerHoverIcon(PointerIcon.Hand)
+                    .pointerHoverIcon(verticalResizePointerIcon())
                     .pointerInput(Unit) {
+                        var dragStartRootY = Float.NaN
+                        var dragStartHeightDp = 0f
                         detectVerticalDragGestures(
-                            onDragStart = { resizing = true },
+                            onDragStart = { startOffset ->
+                                resizing = true
+                                dragStartHeightDp = liveHeightDp
+                                dragStartRootY = handleCoords?.localToRoot(startOffset)?.y ?: Float.NaN
+                            },
                             onDragEnd = {
+                                val finalHeight = liveHeightDp
+                                currentOnHeightChange(finalHeight)
                                 resizing = false
-                                currentOnHeightChange(currentHeightDp)
                             },
                             onDragCancel = {
+                                val finalHeight = liveHeightDp
+                                currentOnHeightChange(finalHeight)
                                 resizing = false
-                                currentOnHeightChange(currentHeightDp)
                             },
                             onVerticalDrag = { change, dragAmount ->
                                 change.consume()
-                                val deltaDp = with(density) { (-dragAmount).toDp().value }
-                                liveHeightDp = (liveHeightDp + deltaDp).coerceIn(
-                                    MIN_AGENDA_BOARD_HEIGHT_DP,
-                                    MAX_AGENDA_BOARD_HEIGHT_DP,
-                                )
+                                val coords = handleCoords
+                                val nextHeight = if (coords != null && !dragStartRootY.isNaN()) {
+                                    val curRootY = coords.localToRoot(change.position).y
+                                    val deltaDp = with(density) { (dragStartRootY - curRootY).toDp().value }
+                                    (dragStartHeightDp + deltaDp).coerceIn(
+                                        MIN_AGENDA_BOARD_HEIGHT_DP,
+                                        MAX_AGENDA_BOARD_HEIGHT_DP,
+                                    )
+                                } else {
+                                    val deltaDp = with(density) { (-dragAmount).toDp().value }
+                                    (liveHeightDp + deltaDp).coerceIn(
+                                        MIN_AGENDA_BOARD_HEIGHT_DP,
+                                        MAX_AGENDA_BOARD_HEIGHT_DP,
+                                    )
+                                }
+                                liveHeightDp = nextHeight
                             },
                         )
                     },
@@ -494,14 +525,14 @@ fun AgendaBoardPanel(
             ) {
                 Box(
                     modifier = Modifier
-                        .width(28.dp)
-                        .height(2.dp)
+                        .width(44.dp)
+                        .height(4.dp)
                         .clip(RoundedCornerShape(999.dp))
                         .background(
                             when {
-                                resizeHovered || resizing -> Notee.colors.accent.copy(alpha = 0.75f)
-                                boardHovered -> Notee.colors.divider
-                                else -> Notee.colors.divider.copy(alpha = 0.65f)
+                                resizeHovered || resizing -> Notee.colors.accent.copy(alpha = 0.85f)
+                                boardHovered -> Notee.colors.textMuted.copy(alpha = 0.55f)
+                                else -> Notee.colors.textMuted.copy(alpha = 0.32f)
                             }
                         ),
                 )
