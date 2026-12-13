@@ -3,7 +3,7 @@
 All notable releases of Noteelus are documented here.
 
 ## [1.0.188] - 2026-12-13
-- Refined the **Settings** panel to use monochrome `26 dp` icon tiles (accented only on the expanded section), subtle uppercase group headers, sharper card corners, and a monospace version tag.
+- Refined the **Settings** panel to use monochrome `26 dp` icon tiles, subtle uppercase group headers, sharper card corners, and a monospace version tag.
 - Restored **click-to-deploy** on all **Agenda** board task cards (with zero hover expansion), revealing the deadline, linked note, substep checkboxes, and inline `+ Add a substep…` trigger directly inside any clicked card.
 
 ## [1.0.187] - 2026-12-13
