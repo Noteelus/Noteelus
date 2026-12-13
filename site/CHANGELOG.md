@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.190] - 2026-12-13
+- Added **Tiny Noteelus** mode for opening external files (`.md`, `.markdown`, `.txt`, `.json`, `.docx`, `.odt`, `.rtf`, `.html`, `.pdf`) without importing them immediately: files accumulate in ephemeral tabs in an independent lightweight desktop window (or dedicated full-screen view on mobile), work even while the library is locked, support live **Preview / Split / Source** switching with direct disk save (`Cmd/Ctrl+S`) for text formats, and let you selectively **Add to Noteelus** or **Add all** into any chosen space, container, or folder.
+- Redesigned **NoteeGraph** charts (`graph-line`, `graph-bar`, `graph-pie`) with framed top-lit cards, dashed horizontal guides, tabular Inter labels, sculpted gradient bars with rounded outer tips, smooth monotone curves with translucent area washes and ringed nodes, dimensional donut charts with center totals and share badges, and interactive hover tooltips and slice lift.
+
 ## [1.0.189] - 2026-12-13
 - Added a touch-friendly **week, month, and year calendar navigator** to the mobile **Agenda**: tapping the week/month trigger (`Sem. 50 · Déc. ▾`) opens a calendar dialog to jump directly to any day, ISO week number, month, year, or back to Today, with horizontal swipe navigation on both the calendar and the 7-day strip.
 - Aligned the mobile **Agenda** header with a fixed-position week stepper (`< | >`) and added the week date range to the mobile Week overview card.
