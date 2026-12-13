@@ -198,6 +198,8 @@ data class AgendaUiCallbacks(
     val onMoveBoardTaskStatus: (taskUuid: String, status: AgendaBoardStatus) -> Unit = { _, _ -> },
     val onSetTaskDueDate: (taskUuid: String, dueDateIso: String?) -> Unit = { _, _ -> },
     val onArchiveAllDoneTasks: () -> Unit = {},
+    val onToggleBoardSubtask: (taskUuid: String, subtaskId: String) -> Unit = { _, _ -> },
+    val onAddBoardSubtask: (taskUuid: String, title: String) -> Unit = { _, _ -> },
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -1064,6 +1066,7 @@ private fun AgendaDayColumnCard(
                             onUnlinkNote = { callbacks.onUnlinkNoteFromTask(taskView.task.uuid) },
                             onDelete = { callbacks.onDeleteTask(taskView.task.uuid) },
                             onOpenNote = { taskView.linkedNoteId?.let(callbacks.onOpenNote) },
+                            onToggleSubtask = { subId -> callbacks.onToggleBoardSubtask(taskView.task.uuid, subId) },
                         )
                     }
                 }
@@ -1449,6 +1452,7 @@ private fun AgendaFocusDayPanel(
                     onUnlinkNote = { callbacks.onUnlinkNoteFromTask(tv.task.uuid) },
                     onDelete = { callbacks.onDeleteTask(tv.task.uuid) },
                     onOpenNote = { tv.linkedNoteId?.let(callbacks.onOpenNote) },
+                    onToggleSubtask = { subId -> callbacks.onToggleBoardSubtask(tv.task.uuid, subId) },
                 )
             }
         }
@@ -1658,11 +1662,15 @@ fun AgendaTaskRow(
     onUnlinkNote: () -> Unit,
     onDelete: () -> Unit,
     onOpenNote: () -> Unit,
+    onToggleSubtask: (String) -> Unit = {},
 ) {
     val task = taskView.task
+    val subtasks = taskView.subtasks
+    val subtaskPercent = taskView.subtaskCompletionPercent
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     var menuOpen by remember { mutableStateOf(false) }
+    var substepsOpen by remember(task.uuid) { mutableStateOf(false) }
 
     Row(
         modifier = Modifier
@@ -1694,6 +1702,13 @@ fun AgendaTaskRow(
                     ),
                     modifier = Modifier.weight(1f, fill = false),
                 )
+                if (subtaskPercent != null) {
+                    AgendaSubtaskPercentPill(
+                        percent = subtaskPercent,
+                        expanded = substepsOpen,
+                        onClick = { substepsOpen = !substepsOpen },
+                    )
+                }
                 if (spaceDotColor != null) {
                     Box(Modifier.size(6.dp).clip(CircleShape).background(spaceDotColor))
                 }
@@ -1704,6 +1719,39 @@ fun AgendaTaskRow(
                             .clip(RoundedCornerShape(1.5.dp))
                             .background(Notee.colors.accent.copy(alpha = if (task.done) 0.35f else 0.7f)),
                     )
+                }
+            }
+            if (substepsOpen && subtasks.isNotEmpty()) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                ) {
+                    subtasks.forEach { st ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(4.dp))
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .clickable { onToggleSubtask(st.id) }
+                                .padding(vertical = 1.5.dp, horizontal = 2.dp),
+                        ) {
+                            AgendaSubtaskCheckbox(checked = st.done, size = 12.dp, cornerRadius = 3.dp)
+                            Text(
+                                text = st.title,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                style = NoteeStyle().copy(
+                                    fontSize = 11.sp,
+                                    lineHeight = 14.sp,
+                                    textDecoration = if (st.done) TextDecoration.LineThrough else TextDecoration.None,
+                                    color = if (st.done) Notee.colors.textMuted else Notee.colors.text,
+                                ),
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
                 }
             }
             if (taskView.linkedNoteTitle != null) {

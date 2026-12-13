@@ -338,6 +338,7 @@ fun AgendaMobileContent(
                                 onUnlinkNote = { callbacks.onUnlinkNoteFromTask(tv.task.uuid) },
                                 onDelete = { callbacks.onDeleteTask(tv.task.uuid) },
                                 onOpenNote = { tv.linkedNoteId?.let(callbacks.onOpenNote) },
+                                onToggleSubtask = { subId -> callbacks.onToggleBoardSubtask(tv.task.uuid, subId) },
                             )
                         }
                     }

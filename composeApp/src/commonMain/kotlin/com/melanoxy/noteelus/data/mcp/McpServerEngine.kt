@@ -1222,6 +1222,18 @@ class McpServerEngine(
         tv.task.dueDateIso?.let { put("due_date", it) }
         tv.task.linkedNoteUuid?.let { put("linked_note_uuid", it) }
         tv.linkedNoteTitle?.let { put("linked_note_title", it) }
+        if (tv.subtasks.isNotEmpty()) {
+            tv.subtaskCompletionPercent?.let { put("completion_percent", it) }
+            put("subtasks", buildJsonArray {
+                tv.subtasks.forEach { st ->
+                    add(buildJsonObject {
+                        put("id", st.id)
+                        put("title", st.title)
+                        put("done", st.done)
+                    })
+                }
+            })
+        }
     }
 
     private suspend fun toolAddAgendaTask(args: JsonObject): McpToolCallResult = withAgenda { repo, tree ->

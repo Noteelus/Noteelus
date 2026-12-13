@@ -23,6 +23,8 @@ import com.melanoxy.noteelus.data.agenda.AgendaWeekSnapshot
 import com.melanoxy.noteelus.data.agenda.DEFAULT_AGENDA_BOARD_HEIGHT_DP
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetTemplateEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaTaskEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
@@ -78,6 +80,8 @@ class AgendaDragDropTest {
         onAttachDayNote: (String) -> Unit = {},
         onMoveBoardTaskStatus: (String, AgendaBoardStatus) -> Unit = { _, _ -> },
         onSetTaskDueDate: (String, String?) -> Unit = { _, _ -> },
+        onToggleBoardSubtask: (String, String) -> Unit = { _, _ -> },
+        onAddBoardSubtask: (String, String) -> Unit = { _, _ -> },
         onPlace: (String, String) -> Unit,
     ) = AgendaUiCallbacks(
         onClose = {}, onShiftWeek = {}, onResetToday = {}, onSelectDay = {},
@@ -94,6 +98,8 @@ class AgendaDragDropTest {
         onOpenNote = {},
         onMoveBoardTaskStatus = onMoveBoardTaskStatus,
         onSetTaskDueDate = onSetTaskDueDate,
+        onToggleBoardSubtask = onToggleBoardSubtask,
+        onAddBoardSubtask = onAddBoardSubtask,
     )
 
     @Test
@@ -396,6 +402,82 @@ class AgendaDragDropTest {
     }
 
     @Test
+    fun clickingSubtaskPercentPillExpandsChecklistAndTogglesSubtask() {
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.FRENCH)
+        try {
+            val toggled = mutableListOf<Pair<String, String>>()
+            val (today, baseSnapshot) = sampleSnapshot()
+            val subtasksJson = AgendaSubtaskCodec.encode(
+                listOf(
+                    AgendaSubtask("s1", "Photos d'identité", done = true),
+                    AgendaSubtask("s2", "Timbre fiscal", done = false),
+                )
+            )
+            val snapshot = baseSnapshot.copy(
+                boardTodoTasks = listOf(
+                    AgendaTaskView(
+                        task = AgendaTaskEntity(
+                            uuid = "st-1",
+                            spaceId = 1L,
+                            title = "Carte d'identité",
+                            boardStatus = AgendaBoardStatus.TODO.wire,
+                            subtasksJson = subtasksJson,
+                        ),
+                        linkedNoteId = null,
+                        linkedNoteTitle = null,
+                    )
+                )
+            )
+            TestScene(width = 1000, height = 500, density = 1f) {
+                NoteeTheme(themeMode = ThemeMode.Light) {
+                    Box(Modifier.fillMaxSize().padding(16.dp)) {
+                        AgendaBoardPanel(
+                            snapshot = snapshot,
+                            today = today,
+                            stripOpen = true,
+                            boardHeightDp = 220f,
+                            onBoardHeightChange = {},
+                            hoveredDropStatus = null,
+                            onColumnCoordinatesKnown = { _, _ -> },
+                            onTaskDragStart = { _, _, _ -> },
+                            onTaskDragMove = { _, _ -> },
+                            onTaskDragEnd = {},
+                            onTaskDragCancel = {},
+                            callbacks = callbacks(
+                                onToggleBoardSubtask = { taskUuid, subId -> toggled += taskUuid to subId },
+                                onPlace = { _, _ -> },
+                            ),
+                        )
+                    }
+                }
+            }.use { scene ->
+                scene.renderFrame()
+                // Substeps stay collapsed at rest (no hover-expand)
+                assertEquals(null, scene.boundsOf(textEquals("Timbre fiscal")))
+
+                // Clicking the percentage pill expands the checklist
+                val pillBounds = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtasks_pill_st-1" },
+                    "Subtask percentage pill bounds",
+                )
+                scene.clickAt(pillBounds.center.x, pillBounds.center.y)
+                scene.renderFrame()
+
+                val rowBounds = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_row_s2" },
+                    "Subtask row s2 bounds after click",
+                )
+                scene.clickAt(rowBounds.center.x, rowBounds.center.y)
+                scene.renderFrame()
+                assertEquals(listOf("st-1" to "s2"), toggled)
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
     fun renderAgendaBoardPanelLightAndDark() {
         val prevLocale = Locale.getDefault()
         Locale.setDefault(Locale.FRENCH)
@@ -411,6 +493,13 @@ class AgendaDragDropTest {
                             priority = true,
                             boardStatus = AgendaBoardStatus.TODO.wire,
                             dueDateIso = today.toIso(),
+                            subtasksJson = AgendaSubtaskCodec.encode(
+                                listOf(
+                                    AgendaSubtask("s1", "Photos d'identité", done = true),
+                                    AgendaSubtask("s2", "Timbre fiscal", done = true),
+                                    AgendaSubtask("s3", "Rendez-vous mairie", done = false),
+                                )
+                            ),
                         ),
                         linkedNoteId = null,
                         linkedNoteTitle = null,
@@ -421,6 +510,12 @@ class AgendaDragDropTest {
                             spaceId = 1L,
                             title = "Relire le contrat",
                             boardStatus = AgendaBoardStatus.TODO.wire,
+                            subtasksJson = AgendaSubtaskCodec.encode(
+                                listOf(
+                                    AgendaSubtask("c1", "Vérifier les annexes", done = true),
+                                    AgendaSubtask("c2", "Signer et renvoyer", done = false),
+                                )
+                            ),
                         ),
                         linkedNoteId = 1L,
                         linkedNoteTitle = "Contrat",
@@ -447,6 +542,12 @@ class AgendaDragDropTest {
                             title = "Envoyer la facture",
                             done = true,
                             boardStatus = AgendaBoardStatus.DONE.wire,
+                            subtasksJson = AgendaSubtaskCodec.encode(
+                                listOf(
+                                    AgendaSubtask("f1", "Exporter PDF", done = true),
+                                    AgendaSubtask("f2", "Envoyer par mail", done = true),
+                                )
+                            ),
                         ),
                         linkedNoteId = null,
                         linkedNoteTitle = null,
@@ -454,7 +555,7 @@ class AgendaDragDropTest {
                 ),
             )
             val outPath = System.getenv("NOTEELUS_CAPTURE_AGENDA_BOARD")
-            TestScene(width = 2000, height = 960, density = 2f) {
+            TestScene(width = 2000, height = 1180, density = 2f) {
                 Column(modifier = Modifier.fillMaxSize()) {
                     listOf(ThemeMode.Light, ThemeMode.Dark).forEach { mode ->
                         NoteeTheme(themeMode = mode, darkBackground = DarkBackground.Graphite, accent = AccentColor.Coral) {
@@ -469,7 +570,7 @@ class AgendaDragDropTest {
                                     snapshot = snapshot,
                                     today = today,
                                     stripOpen = true,
-                                    boardHeightDp = DEFAULT_AGENDA_BOARD_HEIGHT_DP,
+                                    boardHeightDp = 210f,
                                     onBoardHeightChange = {},
                                     hoveredDropStatus = null,
                                     onColumnCoordinatesKnown = { _, _ -> },
@@ -478,6 +579,7 @@ class AgendaDragDropTest {
                                     onTaskDragEnd = {},
                                     onTaskDragCancel = {},
                                     callbacks = callbacks { _, _ -> },
+                                    expandedSubtaskUuids = setOf("p-1"),
                                 )
                             }
                         }

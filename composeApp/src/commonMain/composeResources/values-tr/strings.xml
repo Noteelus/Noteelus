@@ -1927,6 +1927,11 @@
     <string name="agenda_board_dialog_edit_title">Görevi düzenle</string>
     <string name="agenda_board_dialog_status_label">Sütun</string>
     <string name="agenda_board_dialog_due_label">Son tarih (isteğe bağlı)</string>
+    <string name="agenda_board_dialog_subtasks_label">Alt adımlar</string>
+    <string name="agenda_board_subtask_placeholder">Alt adım ekle…</string>
+    <string name="agenda_board_subtask_add_a11y">Alt adım ekle</string>
+    <string name="agenda_board_subtask_delete_a11y">Alt adımı kaldır</string>
+    <string name="agenda_board_subtask_toggle_expand">Alt adımları göster veya gizle</string>
     <string name="agenda_board_collapsed_summary">%1$d yapılacak · %2$d bekleyen</string>
     <string name="agenda_board_a11y_toggle_urgent">Aciliyeti değiştir</string>
     <string name="agenda_board_a11y_add_in_col">Görev ekle</string>

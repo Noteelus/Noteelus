@@ -4,6 +4,10 @@ import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import kotlin.math.roundToInt
 
 const val AGENDA_MAGNET_TEMPLATE_TABLE = "agenda_magnet_template"
 const val AGENDA_MAGNET_INSTANCE_TABLE = "agenda_magnet_instance"
@@ -66,6 +70,42 @@ enum class AgendaBoardStatus(val wire: String) {
     }
 }
 
+@Serializable
+data class AgendaSubtask(
+    val id: String,
+    val title: String,
+    val done: Boolean = false,
+)
+
+object AgendaSubtaskCodec {
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
+    fun decode(raw: String?): List<AgendaSubtask> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return runCatching { json.decodeFromString(ListSerializer(AgendaSubtask.serializer()), raw) }
+            .getOrDefault(emptyList())
+            .filter { it.title.isNotBlank() }
+    }
+
+    fun encode(items: List<AgendaSubtask>): String? {
+        val cleaned = items.mapNotNull { item ->
+            val trimmed = item.title.trim()
+            if (trimmed.isEmpty()) null else item.copy(title = trimmed)
+        }
+        if (cleaned.isEmpty()) return null
+        return json.encodeToString(ListSerializer(AgendaSubtask.serializer()), cleaned)
+    }
+
+    fun completionPercent(items: List<AgendaSubtask>): Int? {
+        if (items.isEmpty()) return null
+        val doneCount = items.count { it.done }
+        return ((doneCount * 100f) / items.size).roundToInt().coerceIn(0, 100)
+    }
+}
+
 @Entity(
     tableName = AGENDA_TASK_TABLE,
     indices = [
@@ -92,6 +132,7 @@ data class AgendaTaskEntity(
     val boardStatus: String? = null,
     val dueDateIso: String? = null,
     val completedAt: Long? = null,
+    val subtasksJson: String? = null,
 )
 
 @Entity(
