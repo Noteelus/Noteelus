@@ -280,31 +280,21 @@ internal fun DesktopClipboardExpandedPreviewWindow(
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    val kindLabel = when (entry.kind) {
-                        ClipboardItemKind.TEXT -> "Texte"
-                        ClipboardItemKind.URL -> "Lien"
-                        ClipboardItemKind.IMAGE -> "Image"
-                        ClipboardItemKind.FILES -> "Fichiers (${entry.filePaths.size})"
-                    }
-                    val detailMetric = when (entry.kind) {
-                        ClipboardItemKind.IMAGE -> listOfNotNull(
-                            if (entry.imageWidth > 0 && entry.imageHeight > 0) "${entry.imageWidth}×${entry.imageHeight} px" else null,
-                            formatBytesCompact(imageSizeBytes),
-                        ).joinToString(" · ")
+                    val detailMetrics = when (entry.kind) {
+                        ClipboardItemKind.IMAGE -> emptyList()
                         ClipboardItemKind.TEXT -> {
                             val txt = entry.text.orEmpty()
                             val lines = txt.count { it == '\n' } + 1
-                            "${txt.length} car. · $lines ligne${if (lines > 1) "s" else ""}"
+                            listOf("${txt.length} car.", "$lines ligne${if (lines > 1) "s" else ""}")
                         }
-                        ClipboardItemKind.URL -> extractUrlHost(entry.text.orEmpty())
-                        ClipboardItemKind.FILES -> "${entry.filePaths.size} élément${if (entry.filePaths.size > 1) "s" else ""}"
+                        ClipboardItemKind.URL -> listOfNotNull(extractUrlHost(entry.text.orEmpty()))
+                        ClipboardItemKind.FILES -> emptyList()
                     }
-                    val headerMeta = listOfNotNull(
-                        kindLabel,
-                        entry.sourceApp?.takeIf { it.isNotBlank() },
-                        formatRelativeAge(entry.createdAtMs),
-                        detailMetric?.takeIf { it.isNotBlank() },
-                    ).joinToString(" · ")
+                    val headerMetaItems = buildList {
+                        entry.sourceApp?.takeIf { it.isNotBlank() }?.let { add(it) }
+                        add(formatRelativeAge(entry.createdAtMs))
+                        addAll(detailMetrics)
+                    }
 
                     // Draggable header bar
                     Row(
@@ -315,17 +305,16 @@ internal fun DesktopClipboardExpandedPreviewWindow(
                         WindowDraggableArea(modifier = Modifier.weight(1f)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(end = 8.dp, top = 2.dp, bottom = 2.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(
-                                    text = headerMeta,
-                                    style = NoteeStyle().copy(
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = Notee.colors.textMuted,
-                                    ),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                ClipboardKindBadge(label = clipboardKindLabel(entry), fontSize = 11.sp)
+                                PreviewMetaInlineRow(
+                                    items = headerMetaItems,
+                                    color = Notee.colors.textMuted,
+                                    fontSize = 11.5.sp,
+                                    flexIndex = 0,
+                                    modifier = Modifier.weight(1f, fill = false),
                                 )
                             }
                         }
@@ -442,16 +431,16 @@ internal fun DesktopClipboardExpandedPreviewWindow(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(
-                                    text = listOfNotNull(
-                                        if (entry.imageWidth > 0 && entry.imageHeight > 0) "${entry.imageWidth} × ${entry.imageHeight} px" else null,
-                                        formatBytesCompact(imageSizeBytes),
-                                        "Double-clic : ajuster / 100%",
-                                    ).joinToString(" · "),
-                                    style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textHint),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
+                                val footerItems = listOfNotNull(
+                                    if (entry.imageWidth > 0 && entry.imageHeight > 0) "${entry.imageWidth} × ${entry.imageHeight} px" else null,
+                                    formatBytesCompact(imageSizeBytes),
+                                    "Double-clic : ajuster / 100%",
+                                )
+                                PreviewMetaInlineRow(
+                                    items = footerItems,
+                                    color = Notee.colors.textHint,
+                                    fontSize = 11.sp,
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp),
                                 )
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
