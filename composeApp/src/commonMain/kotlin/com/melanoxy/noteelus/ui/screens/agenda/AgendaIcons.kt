@@ -62,3 +62,23 @@ val AgendaIconStar: ImageVector by lazy {
         close()
     }
 }
+
+val AgendaIconCalendar: ImageVector by lazy {
+    lineIcon("AgendaCalendar") {
+        moveTo(5f, 4f)
+        lineTo(19f, 4f)
+        quadTo(21f, 4f, 21f, 6f)
+        lineTo(21f, 19f)
+        quadTo(21f, 21f, 19f, 21f)
+        lineTo(5f, 21f)
+        quadTo(3f, 21f, 3f, 19f)
+        lineTo(3f, 6f)
+        quadTo(3f, 4f, 5f, 4f)
+        moveTo(16f, 2f)
+        lineTo(16f, 6f)
+        moveTo(8f, 2f)
+        lineTo(8f, 6f)
+        moveTo(3f, 10f)
+        lineTo(21f, 10f)
+    }
+}

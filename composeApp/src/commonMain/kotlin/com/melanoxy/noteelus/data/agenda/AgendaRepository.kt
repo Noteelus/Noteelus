@@ -4,6 +4,7 @@ import com.melanoxy.noteelus.data.local.dao.AgendaDao
 import com.melanoxy.noteelus.data.local.dao.ContainerDao
 import com.melanoxy.noteelus.data.local.dao.FolderDao
 import com.melanoxy.noteelus.data.local.dao.NoteDao
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaEventNoteLinkEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetInstanceEntity
@@ -67,6 +68,8 @@ data class AgendaLinkableNote(
     val title: String,
 )
 
+internal const val BOARD_DONE_ARCHIVE_AFTER_MS = 7L * 24 * 60 * 60 * 1000L
+
 data class AgendaWeekSnapshot(
     val weekStart: AgendaDate,
     val weekIso: String,
@@ -80,6 +83,11 @@ data class AgendaWeekSnapshot(
     val pinnedNotes: List<AgendaPinnedNoteView>,
     val dayNotesByDay: Map<String, List<AgendaPinnedNoteView>> = emptyMap(),
     val eventsByDay: Map<String, List<AgendaCalendarEventView>>,
+    val boardTodoTasks: List<AgendaTaskView> = emptyList(),
+    val boardWaitingTasks: List<AgendaTaskView> = emptyList(),
+    val boardDoneTasks: List<AgendaTaskView> = emptyList(),
+    val boardExpiredTasks: List<AgendaTaskView> = emptyList(),
+    val boardArchivedTasks: List<AgendaTaskView> = emptyList(),
 )
 
 private data class DefaultMagnetSeed(
@@ -174,6 +182,7 @@ class AgendaRepository(
         spaceIds: List<Long>,
         primarySpaceId: Long,
         weekStart: AgendaDate,
+        today: AgendaDate? = null,
     ): Flow<AgendaWeekSnapshot> {
         val safeIds = if (spaceIds.isEmpty()) listOf(-1L) else spaceIds
         val weekDays = weekStart.weekDays()
@@ -200,6 +209,7 @@ class AgendaRepository(
             agendaDao.observeDayNotesInRange(safeIds, startIso, endIso),
             agendaDao.observeCalendarEventsInRange(safeIds, startMs, endMs),
             agendaDao.observeEventNoteLinks(safeIds),
+            agendaDao.observeBoardTasks(safeIds),
         ) { values ->
             AgendaRawTables(
                 templates = values[0] as List<AgendaMagnetTemplateEntity>,
@@ -212,6 +222,7 @@ class AgendaRepository(
                 dayNotes = values[7] as List<AgendaPinnedNoteEntity>,
                 calendarEvents = values[8] as List<AgendaCalendarEventCacheEntity>,
                 eventNoteLinks = values[9] as List<AgendaEventNoteLinkEntity>,
+                boardTasks = values[10] as List<AgendaTaskEntity>,
             )
         }
 
@@ -232,9 +243,71 @@ class AgendaRepository(
                 .map { AgendaMagnetInstanceView(it, templateMap[it.templateUuid]) }
                 .groupBy { it.instance.dateIso }
 
-            val dayTasksByDay = raw.dayTasks
-                .map { toTaskView(it, notesLookup) }
-                .groupBy { it.task.dateIso.orEmpty() }
+            val now = nowMs()
+            val todayIso = (today ?: AgendaDate.fromEpochMillisToLocalDateTime(now).date).toIso()
+
+            val boardTodo = mutableListOf<AgendaTaskView>()
+            val boardWaiting = mutableListOf<AgendaTaskView>()
+            val boardDone = mutableListOf<AgendaTaskView>()
+            val boardExpired = mutableListOf<AgendaTaskView>()
+            val boardArchived = mutableListOf<AgendaTaskView>()
+
+            val mergedDayTasks = linkedMapOf<String, MutableList<AgendaTaskView>>()
+            val seenDayTaskUuids = hashSetOf<String>()
+            for (dayTask in raw.dayTasks) {
+                val iso = dayTask.dateIso.orEmpty()
+                seenDayTaskUuids += dayTask.uuid
+                mergedDayTasks.getOrPut(iso) { mutableListOf() }.add(toTaskView(dayTask, notesLookup))
+            }
+
+            for (task in raw.boardTasks) {
+                val status = AgendaBoardStatus.fromWire(task.boardStatus)
+                    ?: if (task.done) AgendaBoardStatus.DONE else AgendaBoardStatus.TODO
+                val isDone = task.done || status == AgendaBoardStatus.DONE
+                val view = toTaskView(task, notesLookup)
+                val archived = if (isDone) {
+                    val doneAt = task.completedAt ?: task.updatedAt
+                    doneAt > 0L && (now - doneAt) > BOARD_DONE_ARCHIVE_AFTER_MS
+                } else {
+                    false
+                }
+
+                if (isDone) {
+                    if (archived) boardArchived += view else boardDone += view
+                } else if (task.dueDateIso != null && task.dueDateIso < todayIso) {
+                    boardExpired += view
+                } else if (status == AgendaBoardStatus.WAITING) {
+                    boardWaiting += view
+                } else {
+                    boardTodo += view
+                }
+
+                val dueIso = task.dueDateIso
+                if (!archived && dueIso != null && dueIso >= startIso && dueIso <= endIso && task.uuid !in seenDayTaskUuids) {
+                    seenDayTaskUuids += task.uuid
+                    mergedDayTasks.getOrPut(dueIso) { mutableListOf() }.add(view)
+                }
+            }
+
+            val dayTaskComparator = compareBy<AgendaTaskView>(
+                { it.task.done },
+                { !it.task.priority },
+                { it.task.position },
+                { it.task.updatedAt },
+            )
+            val dayTasksByDay = mergedDayTasks.mapValues { (_, list) -> list.sortedWith(dayTaskComparator) }
+
+            val openBoardComparator = compareBy<AgendaTaskView>(
+                { !it.task.priority },
+                { it.task.dueDateIso == null },
+                { it.task.dueDateIso.orEmpty() },
+                { it.task.position },
+                { -it.task.updatedAt },
+            )
+            val doneBoardComparator = compareByDescending<AgendaTaskView> { it.task.completedAt ?: it.task.updatedAt }
+            val expiredBoardComparator = compareByDescending<AgendaTaskView> { it.task.dueDateIso.orEmpty() }
+                .thenBy { !it.task.priority }
+                .thenByDescending { it.task.updatedAt }
 
             val weeklyTasks = raw.weeklyTasks.map { toTaskView(it, notesLookup) }
             val rolloverTasks = raw.rolloverOpenTasks.map { toTaskView(it, notesLookup) }
@@ -278,6 +351,11 @@ class AgendaRepository(
                 pinnedNotes = pinnedViews,
                 dayNotesByDay = dayNotesByDay,
                 eventsByDay = eventsByDay,
+                boardTodoTasks = boardTodo.sortedWith(openBoardComparator),
+                boardWaitingTasks = boardWaiting.sortedWith(openBoardComparator),
+                boardDoneTasks = boardDone.sortedWith(doneBoardComparator),
+                boardExpiredTasks = boardExpired.sortedWith(expiredBoardComparator),
+                boardArchivedTasks = boardArchived.sortedWith(doneBoardComparator),
             )
         }
     }
@@ -630,15 +708,153 @@ class AgendaRepository(
                 linkedNoteUuid = linkedNoteUuid,
                 position = pos,
                 updatedAt = nowMs(),
+                boardStatus = AgendaBoardStatus.TODO.wire,
             )
         )
         onMutated()
         return uuid
     }
 
+    suspend fun addBoardTask(
+        spaceId: Long,
+        title: String,
+        status: AgendaBoardStatus = AgendaBoardStatus.TODO,
+        priority: Boolean = false,
+        dueDateIso: String? = null,
+        linkedNoteUuid: String? = null,
+    ): String {
+        val cleanTitle = title.trim()
+        if (cleanTitle.isEmpty()) return ""
+        val uuid = Uuid.random().toString()
+        val pos = agendaDao.nextTaskPosition(spaceId)
+        val now = nowMs()
+        val isDone = status == AgendaBoardStatus.DONE
+        agendaDao.upsertTask(
+            AgendaTaskEntity(
+                uuid = uuid,
+                spaceId = spaceId,
+                dateIso = null,
+                weekIso = null,
+                title = cleanTitle,
+                done = isDone,
+                priority = priority,
+                linkedNoteUuid = linkedNoteUuid,
+                position = pos,
+                updatedAt = now,
+                boardStatus = status.wire,
+                dueDateIso = dueDateIso,
+                completedAt = if (isDone) now else null,
+            )
+        )
+        onMutated()
+        return uuid
+    }
+
+    suspend fun setBoardTaskStatus(taskUuid: String, status: AgendaBoardStatus) {
+        val current = agendaDao.taskByUuid(taskUuid) ?: return
+        val now = nowMs()
+        val isDone = status == AgendaBoardStatus.DONE
+        agendaDao.upsertTask(
+            current.copy(
+                done = isDone,
+                boardStatus = status.wire,
+                completedAt = if (isDone) (current.completedAt ?: now) else null,
+                updatedAt = now,
+            )
+        )
+        onMutated()
+    }
+
+    suspend fun setTaskDueDate(taskUuid: String, dueDateIso: String?) {
+        val current = agendaDao.taskByUuid(taskUuid) ?: return
+        val now = nowMs()
+        val nextBoardStatus = current.boardStatus
+            ?: if (current.dateIso == null) {
+                if (current.done) AgendaBoardStatus.DONE.wire else AgendaBoardStatus.TODO.wire
+            } else {
+                null
+            }
+        agendaDao.upsertTask(
+            current.copy(
+                dueDateIso = dueDateIso,
+                boardStatus = nextBoardStatus,
+                updatedAt = now,
+            )
+        )
+        onMutated()
+    }
+
+    suspend fun updateBoardTask(
+        taskUuid: String,
+        title: String,
+        priority: Boolean,
+        status: AgendaBoardStatus,
+        dueDateIso: String?,
+    ) {
+        val current = agendaDao.taskByUuid(taskUuid) ?: return
+        val cleanTitle = title.trim()
+        if (cleanTitle.isEmpty()) return
+        val now = nowMs()
+        val isDone = status == AgendaBoardStatus.DONE
+        agendaDao.upsertTask(
+            current.copy(
+                title = cleanTitle,
+                priority = priority,
+                done = isDone,
+                boardStatus = status.wire,
+                dueDateIso = dueDateIso,
+                completedAt = if (isDone) (current.completedAt ?: now) else null,
+                updatedAt = now,
+            )
+        )
+        onMutated()
+    }
+
+    suspend fun archiveAllDoneBoardTasks(spaceIds: List<Long>): Int {
+        if (spaceIds.isEmpty()) return 0
+        val doneTasks = agendaDao.activeDoneBoardTasks(spaceIds)
+        if (doneTasks.isEmpty()) return 0
+        val now = nowMs()
+        val archivedAt = now - (BOARD_DONE_ARCHIVE_AFTER_MS + 60_000L)
+        val updated = doneTasks.mapNotNull { task ->
+            val existingDoneAt = task.completedAt ?: task.updatedAt
+            if (existingDoneAt > 0L && (now - existingDoneAt) > BOARD_DONE_ARCHIVE_AFTER_MS) {
+                null
+            } else {
+                task.copy(
+                    done = true,
+                    boardStatus = AgendaBoardStatus.DONE.wire,
+                    completedAt = archivedAt,
+                    updatedAt = now,
+                )
+            }
+        }
+        if (updated.isEmpty()) return 0
+        agendaDao.upsertTasks(updated)
+        onMutated()
+        return updated.size
+    }
+
     suspend fun toggleTaskDone(taskUuid: String) {
         val current = agendaDao.taskByUuid(taskUuid) ?: return
-        agendaDao.upsertTask(current.copy(done = !current.done, updatedAt = nowMs()))
+        val now = nowMs()
+        val nextDone = !current.done
+        val isBoardTask = current.boardStatus != null || current.dateIso == null
+        val nextBoardStatus = when {
+            !isBoardTask -> current.boardStatus
+            nextDone -> AgendaBoardStatus.DONE.wire
+            AgendaBoardStatus.fromWire(current.boardStatus) == AgendaBoardStatus.DONE || current.boardStatus == null ->
+                AgendaBoardStatus.TODO.wire
+            else -> current.boardStatus
+        }
+        agendaDao.upsertTask(
+            current.copy(
+                done = nextDone,
+                boardStatus = nextBoardStatus,
+                completedAt = if (nextDone) now else null,
+                updatedAt = now,
+            )
+        )
         onMutated()
     }
 
@@ -865,6 +1081,7 @@ class AgendaRepository(
         val dayNotes: List<AgendaPinnedNoteEntity>,
         val calendarEvents: List<AgendaCalendarEventCacheEntity>,
         val eventNoteLinks: List<AgendaEventNoteLinkEntity>,
+        val boardTasks: List<AgendaTaskEntity>,
     )
 
     private class ResolvedNote(

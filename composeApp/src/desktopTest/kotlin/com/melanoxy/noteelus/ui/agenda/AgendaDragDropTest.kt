@@ -12,8 +12,11 @@ import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.agenda.AgendaCalendarSyncStatus
 import com.melanoxy.noteelus.data.agenda.AgendaDate
 import com.melanoxy.noteelus.data.agenda.AgendaDesktopViewMode
+import com.melanoxy.noteelus.data.agenda.AgendaTaskView
 import com.melanoxy.noteelus.data.agenda.AgendaWeekSnapshot
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetTemplateEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaTaskEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
@@ -60,6 +63,8 @@ class AgendaDragDropTest {
 
     private fun callbacks(
         onAttachDayNote: (String) -> Unit = {},
+        onMoveBoardTaskStatus: (String, AgendaBoardStatus) -> Unit = { _, _ -> },
+        onSetTaskDueDate: (String, String?) -> Unit = { _, _ -> },
         onPlace: (String, String) -> Unit,
     ) = AgendaUiCallbacks(
         onClose = {}, onShiftWeek = {}, onResetToday = {}, onSelectDay = {},
@@ -74,6 +79,8 @@ class AgendaDragDropTest {
         onOpenPinNotePicker = {}, onUnpinNote = {},
         onOpenAttachDayNote = onAttachDayNote,
         onOpenNote = {},
+        onMoveBoardTaskStatus = onMoveBoardTaskStatus,
+        onSetTaskDueDate = onSetTaskDueDate,
     )
 
     @Test
@@ -253,6 +260,67 @@ class AgendaDragDropTest {
                 scene.renderFrame()
                 assertEquals(listOf("2026-12-10"), attachedDays)
                 assertEquals(emptyList(), placed)
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun dragBoardTaskBetweenColumnsAndToDayCard() {
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.ENGLISH)
+        try {
+            val moved = mutableListOf<Pair<String, AgendaBoardStatus>>()
+            val scheduled = mutableListOf<Pair<String, String?>>()
+            val spaces = sampleSpaces()
+            val (today, baseSnapshot) = sampleSnapshot()
+            val boardTask = AgendaTaskView(
+                task = AgendaTaskEntity(
+                    uuid = "bt-1",
+                    spaceId = 1L,
+                    title = "Draft invoice",
+                    boardStatus = AgendaBoardStatus.TODO.wire,
+                ),
+                linkedNoteId = null,
+                linkedNoteTitle = null,
+            )
+            val snapshot = baseSnapshot.copy(boardTodoTasks = listOf(boardTask))
+
+            TestScene(width = 1600, height = 900, density = 1f) {
+                NoteeTheme(themeMode = ThemeMode.Light) {
+                    Box(Modifier.fillMaxSize().padding(start = 240.dp, top = 48.dp)) {
+                        AgendaDesktopContent(
+                            snapshot = snapshot,
+                            today = today,
+                            selectedDateIso = today.toIso(),
+                            viewMode = AgendaDesktopViewMode.Columns,
+                            stripOpen = true,
+                            spaces = spaces,
+                            activeSpace = spaces.first(),
+                            defaultAccent = AccentColor.Coral,
+                            syncStatus = AgendaCalendarSyncStatus.Synced(0L),
+                            isCalendarConnected = false,
+                            callbacks = callbacks(
+                                onMoveBoardTaskStatus = { uuid, status -> moved += uuid to status },
+                                onSetTaskDueDate = { uuid, dueIso -> scheduled += uuid to dueIso },
+                                onPlace = { _, _ -> },
+                            ),
+                        )
+                    }
+                }
+            }.use { scene ->
+                scene.renderFrame()
+                val taskBounds = assertNotNull(scene.boundsOf(textEquals("Draft invoice")), "Board task bounds")
+                val waitingBounds = assertNotNull(scene.boundsOf(textEquals("Waiting")), "Waiting column bounds")
+                scene.drag(taskBounds.center, Offset(waitingBounds.center.x, waitingBounds.center.y + 40f), steps = 16)
+                scene.renderFrame()
+                assertEquals(listOf("bt-1" to AgendaBoardStatus.WAITING), moved)
+
+                val thuCardBounds = assertNotNull(scene.boundsOf(textEquals("10")), "Thursday 10 card bounds")
+                scene.drag(taskBounds.center, thuCardBounds.center, steps = 16)
+                scene.renderFrame()
+                assertEquals(listOf<Pair<String, String?>>("bt-1" to "2026-12-10"), scheduled)
             }
         } finally {
             Locale.setDefault(prevLocale)

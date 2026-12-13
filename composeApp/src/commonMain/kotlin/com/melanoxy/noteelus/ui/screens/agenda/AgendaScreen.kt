@@ -20,8 +20,10 @@ import com.melanoxy.noteelus.data.agenda.AgendaMagnetInstanceView
 import com.melanoxy.noteelus.data.agenda.AgendaMobileMode
 import com.melanoxy.noteelus.data.agenda.AgendaPreferences
 import com.melanoxy.noteelus.data.agenda.AgendaRepository
+import com.melanoxy.noteelus.data.agenda.AgendaTaskView
 import com.melanoxy.noteelus.data.agenda.CalendarAccountState
 import com.melanoxy.noteelus.data.agenda.CalendarAuth
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
@@ -59,6 +61,7 @@ fun AgendaScreen(
     val activeSpaceId by remember(noteRepository) { noteRepository.activeSpaceIdFlow }.collectAsState()
     val desktopViewMode by preferences.desktopViewModeFlow.collectAsState()
     val stripOpen by preferences.stripOpenFlow.collectAsState()
+    val boardHeightDp by preferences.boardHeightDpFlow.collectAsState()
     val syncStatus by calendarSync.syncState.collectAsState()
     val calAccounts by (calendarAuth?.accounts ?: MutableStateFlow(emptyMap())).collectAsState()
     val calendarsByAccount by calendarSync.calendarsByAccount.collectAsState()
@@ -118,8 +121,8 @@ fun AgendaScreen(
         }
     }
 
-    val snapshot by remember(repository, allSpaceIds, primarySpaceId, weekStart) {
-        repository.observeWeekSnapshot(allSpaceIds, primarySpaceId, weekStart)
+    val snapshot by remember(repository, allSpaceIds, primarySpaceId, weekStart, today) {
+        repository.observeWeekSnapshot(allSpaceIds, primarySpaceId, weekStart, today)
     }.collectAsState(
         initial = com.melanoxy.noteelus.data.agenda.AgendaWeekSnapshot(
             weekStart = weekStart,
@@ -221,6 +224,8 @@ fun AgendaScreen(
 
     var showDayTaskDialogForDate by remember { mutableStateOf<String?>(null) }
     var showWeeklyTaskDialog by remember { mutableStateOf(false) }
+    var addBoardTaskStatus by remember { mutableStateOf<AgendaBoardStatus?>(null) }
+    var editingBoardTask by remember { mutableStateOf<AgendaTaskView?>(null) }
     var editingMagnetDetail by remember { mutableStateOf<AgendaMagnetInstanceView?>(null) }
     var showWeeklyGoalDialog by remember { mutableStateOf(false) }
     var showMagnetManager by remember { mutableStateOf(false) }
@@ -314,6 +319,22 @@ fun AgendaScreen(
             onOpenAttachDayNote = { dateIso -> attachingNoteForDateIso = dateIso },
             onDetachDayNote = { uuid -> scope.launch { repository.unpinNote(uuid) } },
             onOpenNote = onOpenNote,
+            onQuickAddBoardTask = { title, status ->
+                if (primarySpaceId > 0L) {
+                    scope.launch { repository.addBoardTask(primarySpaceId, title, status = status) }
+                }
+            },
+            onOpenAddBoardTask = { status -> addBoardTaskStatus = status },
+            onEditBoardTask = { taskView -> editingBoardTask = taskView },
+            onMoveBoardTaskStatus = { uuid, status ->
+                scope.launch { repository.setBoardTaskStatus(uuid, status) }
+            },
+            onSetTaskDueDate = { uuid, dueDateIso ->
+                scope.launch { repository.setTaskDueDate(uuid, dueDateIso) }
+            },
+            onArchiveAllDoneTasks = {
+                scope.launch { repository.archiveAllDoneBoardTasks(allSpaceIds) }
+            },
         )
     }
 
@@ -331,6 +352,8 @@ fun AgendaScreen(
                 syncStatus = syncStatus,
                 isCalendarConnected = isCalendarConnected,
                 callbacks = callbacks,
+                boardHeightDp = boardHeightDp,
+                onBoardHeightChange = preferences::setBoardHeightDp,
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
@@ -428,6 +451,58 @@ fun AgendaScreen(
                 showWeeklyTaskDialog = false
                 if (primarySpaceId > 0L) {
                     scope.launch { repository.addWeeklyTask(primarySpaceId, weekStart.isoWeekKey(), title) }
+                }
+            },
+        )
+    }
+
+    addBoardTaskStatus?.let { initialStatus ->
+        AgendaBoardTaskDialog(
+            isEdit = false,
+            today = today,
+            weekDays = weekStart.weekDays(),
+            initialStatus = initialStatus,
+            onDismiss = { addBoardTaskStatus = null },
+            onSave = { title, priority, status, dueDateIso ->
+                addBoardTaskStatus = null
+                if (primarySpaceId > 0L) {
+                    scope.launch {
+                        repository.addBoardTask(
+                            spaceId = primarySpaceId,
+                            title = title,
+                            status = status,
+                            priority = priority,
+                            dueDateIso = dueDateIso,
+                        )
+                    }
+                }
+            },
+        )
+    }
+
+    editingBoardTask?.let { tv ->
+        val task = tv.task
+        val initialStatus = AgendaBoardStatus.fromWire(task.boardStatus)
+            ?: if (task.done) AgendaBoardStatus.DONE else AgendaBoardStatus.TODO
+        AgendaBoardTaskDialog(
+            isEdit = true,
+            today = today,
+            weekDays = weekStart.weekDays(),
+            initialTitle = task.title,
+            initialPriority = task.priority,
+            initialStatus = initialStatus,
+            initialDueDateIso = task.dueDateIso,
+            onDismiss = { editingBoardTask = null },
+            onSave = { title, priority, status, dueDateIso ->
+                editingBoardTask = null
+                scope.launch {
+                    repository.updateBoardTask(
+                        taskUuid = task.uuid,
+                        title = title,
+                        priority = priority,
+                        status = status,
+                        dueDateIso = dueDateIso,
+                    )
                 }
             },
         )

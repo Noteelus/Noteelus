@@ -76,6 +76,8 @@ import com.melanoxy.noteelus.data.agenda.AgendaMagnetInstanceView
 import com.melanoxy.noteelus.data.agenda.AgendaPinnedNoteView
 import com.melanoxy.noteelus.data.agenda.AgendaTaskView
 import com.melanoxy.noteelus.data.agenda.AgendaWeekSnapshot
+import com.melanoxy.noteelus.data.agenda.DEFAULT_AGENDA_BOARD_HEIGHT_DP
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetTemplateEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
@@ -101,6 +103,7 @@ import noteelus.composeapp.generated.resources.agenda_a11y_prev_week
 import noteelus.composeapp.generated.resources.agenda_a11y_task_options
 import noteelus.composeapp.generated.resources.agenda_add_weekly_task
 import noteelus.composeapp.generated.resources.agenda_all_day
+import noteelus.composeapp.generated.resources.agenda_board_tab_label
 import noteelus.composeapp.generated.resources.agenda_collapse
 import noteelus.composeapp.generated.resources.agenda_day_free
 import noteelus.composeapp.generated.resources.agenda_day_notes_empty
@@ -189,6 +192,12 @@ data class AgendaUiCallbacks(
     val onOpenAttachDayNote: (dateIso: String) -> Unit = {},
     val onDetachDayNote: (pinnedUuid: String) -> Unit = {},
     val onOpenNote: (Long) -> Unit,
+    val onQuickAddBoardTask: (title: String, status: AgendaBoardStatus) -> Unit = { _, _ -> },
+    val onOpenAddBoardTask: (AgendaBoardStatus) -> Unit = {},
+    val onEditBoardTask: (AgendaTaskView) -> Unit = {},
+    val onMoveBoardTaskStatus: (taskUuid: String, status: AgendaBoardStatus) -> Unit = { _, _ -> },
+    val onSetTaskDueDate: (taskUuid: String, dueDateIso: String?) -> Unit = { _, _ -> },
+    val onArchiveAllDoneTasks: () -> Unit = {},
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -206,6 +215,8 @@ fun AgendaDesktopContent(
     isCalendarConnected: Boolean,
     callbacks: AgendaUiCallbacks,
     nowMillis: Long? = null,
+    boardHeightDp: Float = DEFAULT_AGENDA_BOARD_HEIGHT_DP,
+    onBoardHeightChange: (Float) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val effectiveNowMillis = rememberAgendaNowMillis(nowMillis)
@@ -219,6 +230,7 @@ fun AgendaDesktopContent(
     // Pointer drag-and-drop state relative to the outer Agenda BoxWithConstraints coordinates
     var rootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var draggingTemplate by remember { mutableStateOf<AgendaMagnetTemplateEntity?>(null) }
+    var draggingBoardTask by remember { mutableStateOf<AgendaTaskView?>(null) }
     var dragPointerLocal by remember { mutableStateOf(Offset.Zero) }
 
     BoxWithConstraints(
@@ -234,6 +246,7 @@ fun AgendaDesktopContent(
         }
         val weekDayIsos = remember(weekDays) { weekDays.map { it.toIso() }.toSet() }
         val dayCoordsMap = remember(snapshot.weekIso, effectiveViewMode) { mutableStateMapOf<String, LayoutCoordinates>() }
+        val boardColCoordsMap = remember(effectiveViewMode, stripOpen) { mutableStateMapOf<AgendaBoardStatus, LayoutCoordinates>() }
         fun toAgendaLocal(source: LayoutCoordinates, localOffset: Offset): Offset? {
             val root = rootCoords?.takeIf { it.isAttached } ?: return null
             if (!source.isAttached) return null
@@ -246,7 +259,23 @@ fun AgendaDesktopContent(
                     root.localBoundingBoxOf(coords, clipBounds = false).contains(posLocal)
             }?.key
         }
-        val hoveredDropDateIso = if (draggingTemplate == null) null else findDropTarget(dragPointerLocal)
+        fun findBoardDropTarget(posLocal: Offset): AgendaBoardStatus? {
+            val root = rootCoords?.takeIf { it.isAttached } ?: return null
+            return boardColCoordsMap.entries.firstOrNull { (_, coords) ->
+                coords.isAttached &&
+                    root.localBoundingBoxOf(coords, clipBounds = false).contains(posLocal)
+            }?.key
+        }
+        val hoveredDropDateIso = if (draggingTemplate != null || draggingBoardTask != null) {
+            findDropTarget(dragPointerLocal)
+        } else {
+            null
+        }
+        val hoveredDropBoardStatus = if (draggingBoardTask != null) {
+            findBoardDropTarget(dragPointerLocal)
+        } else {
+            null
+        }
         fun applyTemplateOnDay(tmpl: AgendaMagnetTemplateEntity, dateIso: String) {
             if (tmpl.uuid == AGENDA_NOTE_MAGNET_UUID) {
                 callbacks.onOpenAttachDayNote(dateIso)
@@ -332,11 +361,35 @@ fun AgendaDesktopContent(
                         }
                     }
 
-                    AgendaBottomWeekStrip(
+                    AgendaBoardPanel(
                         snapshot = snapshot,
+                        today = today,
                         stripOpen = stripOpen,
-                        spaceById = spaceById,
-                        defaultAccent = defaultAccent,
+                        boardHeightDp = boardHeightDp,
+                        onBoardHeightChange = onBoardHeightChange,
+                        hoveredDropStatus = hoveredDropBoardStatus,
+                        onColumnCoordinatesKnown = { status, coords -> boardColCoordsMap[status] = coords },
+                        onTaskDragStart = { tv, source, localOffset ->
+                            armedTemplate = null
+                            draggingBoardTask = tv
+                            toAgendaLocal(source, localOffset)?.let { dragPointerLocal = it }
+                        },
+                        onTaskDragMove = { source, localOffset ->
+                            toAgendaLocal(source, localOffset)?.let { dragPointerLocal = it }
+                        },
+                        onTaskDragEnd = {
+                            val draggedTask = draggingBoardTask
+                            if (draggedTask != null) {
+                                val targetCol = findBoardDropTarget(dragPointerLocal)
+                                val targetDay = findDropTarget(dragPointerLocal)
+                                when {
+                                    targetCol != null -> callbacks.onMoveBoardTaskStatus(draggedTask.task.uuid, targetCol)
+                                    targetDay != null -> callbacks.onSetTaskDueDate(draggedTask.task.uuid, targetDay)
+                                }
+                            }
+                            draggingBoardTask = null
+                        },
+                        onTaskDragCancel = { draggingBoardTask = null },
                         callbacks = callbacks,
                     )
                 }
@@ -422,7 +475,7 @@ fun AgendaDesktopContent(
                                         modifier = Modifier.weight(1f),
                                     )
                                     SegmentedTabPill(
-                                        label = stringResource(Res.string.agenda_week_short, snapshot.weekStart.weekNumber()),
+                                        label = stringResource(Res.string.agenda_board_tab_label),
                                         selected = listRightTabIsWeek,
                                         onClick = { listRightTabIsWeek = true },
                                         modifier = Modifier.weight(1f),
@@ -447,10 +500,9 @@ fun AgendaDesktopContent(
                                             callbacks = callbacks,
                                         )
                                     } else {
-                                        AgendaThisWeekVerticalPanel(
+                                        AgendaBoardCompactPanel(
                                             snapshot = snapshot,
-                                            spaceById = spaceById,
-                                            defaultAccent = defaultAccent,
+                                            today = today,
                                             callbacks = callbacks,
                                         )
                                     }
@@ -460,11 +512,35 @@ fun AgendaDesktopContent(
                     }
 
                     if (!showSideFocusPanel) {
-                        AgendaBottomWeekStrip(
+                        AgendaBoardPanel(
                             snapshot = snapshot,
+                            today = today,
                             stripOpen = stripOpen,
-                            spaceById = spaceById,
-                            defaultAccent = defaultAccent,
+                            boardHeightDp = boardHeightDp,
+                            onBoardHeightChange = onBoardHeightChange,
+                            hoveredDropStatus = hoveredDropBoardStatus,
+                            onColumnCoordinatesKnown = { status, coords -> boardColCoordsMap[status] = coords },
+                            onTaskDragStart = { tv, source, localOffset ->
+                                armedTemplate = null
+                                draggingBoardTask = tv
+                                toAgendaLocal(source, localOffset)?.let { dragPointerLocal = it }
+                            },
+                            onTaskDragMove = { source, localOffset ->
+                                toAgendaLocal(source, localOffset)?.let { dragPointerLocal = it }
+                            },
+                            onTaskDragEnd = {
+                                val draggedTask = draggingBoardTask
+                                if (draggedTask != null) {
+                                    val targetCol = findBoardDropTarget(dragPointerLocal)
+                                    val targetDay = findDropTarget(dragPointerLocal)
+                                    when {
+                                        targetCol != null -> callbacks.onMoveBoardTaskStatus(draggedTask.task.uuid, targetCol)
+                                        targetDay != null -> callbacks.onSetTaskDueDate(draggedTask.task.uuid, targetDay)
+                                    }
+                                }
+                                draggingBoardTask = null
+                            },
+                            onTaskDragCancel = { draggingBoardTask = null },
                             callbacks = callbacks,
                         )
                     }
@@ -503,6 +579,14 @@ fun AgendaDesktopContent(
                     style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
                 )
             }
+        }
+
+        // Floating drag ghost for Board Task
+        draggingBoardTask?.let { tv ->
+            AgendaBoardTaskDragGhost(
+                taskView = tv,
+                pointerLocal = dragPointerLocal,
+            )
         }
     }
 }
@@ -1459,274 +1543,24 @@ fun AgendaBottomWeekStrip(
     spaceById: Map<Long, SpaceEntity>,
     defaultAccent: AccentColor,
     callbacks: AgendaUiCallbacks,
+    today: AgendaDate = AgendaDate.today(),
+    boardHeightDp: Float = DEFAULT_AGENDA_BOARD_HEIGHT_DP,
+    onBoardHeightChange: (Float) -> Unit = {},
 ) {
-    val openRollover = snapshot.rolloverOpenTasks
-    val showRollover = openRollover.isNotEmpty() && !snapshot.rolloverDismissed
-    val openWeeklyCount = snapshot.weeklyTasks.count { !it.task.done }
-    val weekNumBadge = stringResource(Res.string.agenda_week_short, snapshot.weekStart.weekNumber())
-    val thisWeekTitle = stringResource(Res.string.agenda_this_week_title)
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(Notee.colors.cardBg)
-            .border(1.dp, Notee.colors.cardBorder, RoundedCornerShape(12.dp))
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        if (!stripOpen) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .pointerHoverIcon(PointerIcon.Hand)
-                    .clickable { callbacks.onToggleStripOpen() },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(
-                        text = thisWeekTitle,
-                        style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Notee.colors.insetBg)
-                            .border(0.5.dp, Notee.colors.cardBorder, RoundedCornerShape(6.dp))
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                    ) {
-                        Text(
-                            text = weekNumBadge,
-                            style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
-                        )
-                    }
-                    if (snapshot.weeklyGoal.isNotBlank()) {
-                        Text(
-                            text = snapshot.weeklyGoal,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textMuted),
-                        )
-                    }
-                    if (showRollover) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(Notee.colors.accent.copy(alpha = 0.14f))
-                                .padding(horizontal = 8.dp, vertical = 2.dp),
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    Res.string.agenda_rollover_banner,
-                                    openRollover.size,
-                                    snapshot.weekStart.minusDays(7).weekNumber(),
-                                ),
-                                style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Notee.colors.accent),
-                            )
-                        }
-                    }
-                }
-                Text(
-                    text = "${stringResource(Res.string.agenda_tasks_count_short, openWeeklyCount)} · ${stringResource(Res.string.agenda_notes_count_short, snapshot.pinnedNotes.size)} · ${stringResource(Res.string.agenda_expand)}",
-                    style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textMuted),
-                )
-            }
-            return
-        }
-
-        // Expanded strip header
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = thisWeekTitle,
-                    style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
-                )
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Notee.colors.insetBg)
-                        .border(0.5.dp, Notee.colors.cardBorder, RoundedCornerShape(6.dp))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                ) {
-                    Text(
-                        text = weekNumBadge,
-                        style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
-                    )
-                }
-                if (showRollover) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(Notee.colors.accent.copy(alpha = 0.12f))
-                            .border(0.75.dp, Notee.colors.accent.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
-                            .padding(start = 10.dp, end = 6.dp, top = 3.dp, bottom = 3.dp),
-                    ) {
-                        Text(
-                            text = stringResource(
-                                Res.string.agenda_rollover_banner,
-                                openRollover.size,
-                                snapshot.weekStart.minusDays(7).weekNumber(),
-                            ),
-                            style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.text),
-                        )
-                        Text(
-                            text = stringResource(Res.string.agenda_rollover_button),
-                            style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.onAccent),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(Notee.colors.accent)
-                                .pointerHoverIcon(PointerIcon.Hand)
-                                .clickable { callbacks.onRolloverPreviousWeek() }
-                                .padding(horizontal = 8.dp, vertical = 2.dp),
-                        )
-                        Text(
-                            text = stringResource(Res.string.agenda_rollover_dismiss),
-                            style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
-                            modifier = Modifier.pointerHoverIcon(PointerIcon.Hand).clickable { callbacks.onDismissRollover() }.padding(horizontal = 4.dp),
-                        )
-                    }
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = stringResource(Res.string.agenda_add_weekly_task),
-                    style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.accent),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(7.dp))
-                        .background(Notee.colors.insetBg)
-                        .pointerHoverIcon(PointerIcon.Hand)
-                        .clickable { callbacks.onOpenAddWeeklyTask() }
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                )
-                Text(
-                    text = stringResource(Res.string.agenda_collapse),
-                    style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textMuted),
-                    modifier = Modifier.pointerHoverIcon(PointerIcon.Hand).clickable { callbacks.onToggleStripOpen() },
-                )
-            }
-        }
-
-        // 3 calm horizontal zones
-        Row(
-            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            // Zone 1: Weekly Focus
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(Notee.colors.insetBg)
-                    .pointerHoverIcon(PointerIcon.Hand)
-                    .clickable { callbacks.onEditWeeklyGoal() }
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = stringResource(Res.string.agenda_goal_label),
-                    style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.accent),
-                )
-                Text(
-                    text = snapshot.weeklyGoal.ifBlank { stringResource(Res.string.agenda_goal_placeholder) },
-                    style = NoteeStyle().copy(
-                        fontSize = 12.sp,
-                        color = if (snapshot.weeklyGoal.isBlank()) Notee.colors.textHint else Notee.colors.text,
-                    ),
-                )
-            }
-
-            // Zone 2: Undated weekly tasks
-            Column(
-                modifier = Modifier
-                    .weight(1.2f)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(Notee.colors.insetBg)
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = stringResource(Res.string.agenda_weekly_tasks_label),
-                    style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
-                )
-                if (snapshot.weeklyTasks.isEmpty()) {
-                    Text(
-                        text = stringResource(Res.string.agenda_weekly_tasks_empty),
-                        style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
-                    )
-                } else {
-                    snapshot.weeklyTasks.forEach { tv ->
-                        AgendaTaskRow(
-                            taskView = tv,
-                            spaceDotColor = null,
-                            onToggleDone = { callbacks.onToggleTaskDone(tv.task.uuid) },
-                            onTogglePriority = { callbacks.onToggleTaskPriority(tv.task.uuid) },
-                            onLinkNote = { callbacks.onLinkNoteToTask(tv.task.uuid) },
-                            onUnlinkNote = { callbacks.onUnlinkNoteFromTask(tv.task.uuid) },
-                            onDelete = { callbacks.onDeleteTask(tv.task.uuid) },
-                            onOpenNote = { tv.linkedNoteId?.let(callbacks.onOpenNote) },
-                        )
-                    }
-                }
-            }
-
-            // Zone 3: Pinned notes
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(Notee.colors.insetBg)
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = stringResource(Res.string.agenda_pinned_notes_label),
-                        style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
-                    )
-                    Text(
-                        text = stringResource(Res.string.agenda_pin_note_button),
-                        style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.accent),
-                        modifier = Modifier.pointerHoverIcon(PointerIcon.Hand).clickable { callbacks.onOpenPinNotePicker() },
-                    )
-                }
-                if (snapshot.pinnedNotes.isEmpty()) {
-                    Text(
-                        text = stringResource(Res.string.agenda_pinned_notes_empty),
-                        style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
-                    )
-                } else {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        snapshot.pinnedNotes.forEach { pv ->
-                            AgendaPinnedNoteChip(
-                                view = pv,
-                                spaceDotColor = null,
-                                onOpen = { pv.noteId?.let(callbacks.onOpenNote) },
-                                onUnpin = { callbacks.onUnpinNote(pv.pinned.uuid) },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
+    AgendaBoardPanel(
+        snapshot = snapshot,
+        today = today,
+        stripOpen = stripOpen,
+        boardHeightDp = boardHeightDp,
+        onBoardHeightChange = onBoardHeightChange,
+        hoveredDropStatus = null,
+        onColumnCoordinatesKnown = { _, _ -> },
+        onTaskDragStart = { _, _, _ -> },
+        onTaskDragMove = { _, _ -> },
+        onTaskDragEnd = {},
+        onTaskDragCancel = {},
+        callbacks = callbacks,
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -1736,160 +1570,13 @@ fun AgendaThisWeekVerticalPanel(
     spaceById: Map<Long, SpaceEntity>,
     defaultAccent: AccentColor,
     callbacks: AgendaUiCallbacks,
+    today: AgendaDate = AgendaDate.today(),
 ) {
-    val openRollover = snapshot.rolloverOpenTasks
-    val showRollover = openRollover.isNotEmpty() && !snapshot.rolloverDismissed
-
-    // Goal
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(Notee.colors.insetBg)
-            .clickable { callbacks.onEditWeeklyGoal() }
-            .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Text(
-            text = stringResource(Res.string.agenda_goal_label),
-            style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.accent),
-        )
-        Text(
-            text = snapshot.weeklyGoal.ifBlank { stringResource(Res.string.agenda_goal_placeholder) },
-            style = NoteeStyle().copy(
-                fontSize = 12.5.sp,
-                color = if (snapshot.weeklyGoal.isBlank()) Notee.colors.textHint else Notee.colors.text,
-            ),
-        )
-    }
-
-    // Rollover
-    if (showRollover) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(Notee.colors.accent.copy(alpha = 0.10f))
-                .border(0.75.dp, Notee.colors.accent.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = stringResource(
-                    Res.string.agenda_rollover_banner,
-                    openRollover.size,
-                    snapshot.weekStart.minusDays(7).weekNumber(),
-                ),
-                style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
-                modifier = Modifier.weight(1f),
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(Res.string.agenda_rollover_button),
-                    style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.onAccent),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(7.dp))
-                        .background(Notee.colors.accent)
-                        .clickable { callbacks.onRolloverPreviousWeek() }
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                )
-                Text(
-                    text = stringResource(Res.string.agenda_rollover_dismiss),
-                    style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
-                    modifier = Modifier.clickable { callbacks.onDismissRollover() }.padding(horizontal = 4.dp),
-                )
-            }
-        }
-    }
-
-    // Weekly tasks
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(Notee.colors.insetBg)
-            .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = stringResource(Res.string.agenda_weekly_tasks_label),
-                style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
-            )
-            Text(
-                text = "+",
-                style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.accent),
-                modifier = Modifier.clickable { callbacks.onOpenAddWeeklyTask() }.padding(horizontal = 4.dp),
-            )
-        }
-        if (snapshot.weeklyTasks.isEmpty()) {
-            Text(
-                text = stringResource(Res.string.agenda_weekly_tasks_empty),
-                style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
-            )
-        } else {
-            snapshot.weeklyTasks.forEach { tv ->
-                AgendaTaskRow(
-                    taskView = tv,
-                    spaceDotColor = null,
-                    onToggleDone = { callbacks.onToggleTaskDone(tv.task.uuid) },
-                    onTogglePriority = { callbacks.onToggleTaskPriority(tv.task.uuid) },
-                    onLinkNote = { callbacks.onLinkNoteToTask(tv.task.uuid) },
-                    onUnlinkNote = { callbacks.onUnlinkNoteFromTask(tv.task.uuid) },
-                    onDelete = { callbacks.onDeleteTask(tv.task.uuid) },
-                    onOpenNote = { tv.linkedNoteId?.let(callbacks.onOpenNote) },
-                )
-            }
-        }
-    }
-
-    // Pinned notes
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(Notee.colors.insetBg)
-            .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = stringResource(Res.string.agenda_pinned_notes_label),
-                style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
-            )
-            Text(
-                text = stringResource(Res.string.agenda_pin_note_button),
-                style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.accent),
-                modifier = Modifier.clickable { callbacks.onOpenPinNotePicker() },
-            )
-        }
-        if (snapshot.pinnedNotes.isEmpty()) {
-            Text(
-                text = stringResource(Res.string.agenda_pinned_notes_empty),
-                style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
-            )
-        } else {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                snapshot.pinnedNotes.forEach { pv ->
-                    AgendaPinnedNoteChip(
-                        view = pv,
-                        spaceDotColor = null,
-                        onOpen = { pv.noteId?.let(callbacks.onOpenNote) },
-                        onUnpin = { callbacks.onUnpinNote(pv.pinned.uuid) },
-                    )
-                }
-            }
-        }
-    }
+    AgendaBoardCompactPanel(
+        snapshot = snapshot,
+        today = today,
+        callbacks = callbacks,
+    )
 }
 
 @Composable
@@ -2009,6 +1696,14 @@ fun AgendaTaskRow(
                 )
                 if (spaceDotColor != null) {
                     Box(Modifier.size(6.dp).clip(CircleShape).background(spaceDotColor))
+                }
+                if (task.boardStatus != null) {
+                    Box(
+                        Modifier
+                            .size(5.dp)
+                            .clip(RoundedCornerShape(1.5.dp))
+                            .background(Notee.colors.accent.copy(alpha = if (task.done) 0.35f else 0.7f)),
+                    )
                 }
             }
             if (taskView.linkedNoteTitle != null) {
