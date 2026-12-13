@@ -3,3 +3,4 @@ package com.melanoxy.noteelus.utils
 import androidx.compose.ui.input.pointer.PointerIcon
 
 actual fun horizontalResizePointerIcon(): PointerIcon = PointerIcon.Default
+actual fun verticalResizePointerIcon(): PointerIcon = PointerIcon.Default
