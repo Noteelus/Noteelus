@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.179",
+  "version": "1.0.180",
   "publishedAt": "2026-12-13",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.179",
-  "summary": "- Fixed global shortcut recording in **Settings -> Quick Capture** (corrected Compose modifier order so recorded keys are captured reliably, paused active OS hotkeys and in-app shortcut handlers during recording, added `F1\u2013F12`/Numpad/`Space`/AZERTY support with dynamic macOS Carbon keyboard layout resolution, and auto-resolved duplicate shortcut assignments). - Added a customizable **Extract text (OCR)** global shortcut (`Ctrl+Shift+O` on macOS, `Ctrl+Alt+Shift+O` on Windows/Linux by default), shown in the menu bar tray popover and configurable in Settings. - Aligned **Agenda** task checkboxes, titles, and trailing priority stars along a crisp `18.dp` row centerline and replaced the floating priority dot with a subtle tinted checkbox and trailing star indicator. - Renamed the `+ Magnet` pill to **Create magnet** across all 7 languages and redesigned the **Agenda** note picker into two tabs (**Existing note | New note**) with explicit **Space** and folder/container selection (plus one-click `\"Agenda\"` folder creation) and remembered save location.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.180",
+  "summary": "- Clarified the post-capture preview preference into a **Show preview after capture** toggle in **Settings -> Quick Capture** (across all 7 languages) and added a quick **Aper\u00e7u apr\u00e8s capture** switch directly in the menu bar popover. - Updated **Extract text (OCR)** captures to respect the preview preference too, copying or saving directly with a toast notification when post-capture preview is turned off.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.179-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.179/Noteelus-1.0.179-mac-apple-silicon.pkg",
-      "size": 131127405,
-      "sha256": "3953d87d8f0de336e0ff5c1342340c7ff0e52b4d895330f0c72a52d90784c7a4"
+      "name": "Noteelus-1.0.180-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.180/Noteelus-1.0.180-mac-apple-silicon.pkg",
+      "size": 131131730,
+      "sha256": "7a5c1883d94617b2f98daff4e684c85ef831875133d543d73c83d84b049e21cd"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.179-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.179/Noteelus-1.0.179-mac-intel.pkg",
-      "size": 142925010,
-      "sha256": "12e43671204a91f05c0be1d24ca95a08553a96eccc364350486c220b78212b8e"
+      "name": "Noteelus-1.0.180-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.180/Noteelus-1.0.180-mac-intel.pkg",
+      "size": 142931007,
+      "sha256": "b1542d77d3660d8e29895199ecef5b5811601ef6ccbeff67f98a1a5adaba8fb3"
     },
     "windows": {
-      "name": "Noteelus-1.0.179-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.179/Noteelus-1.0.179-windows.exe",
-      "size": 98468145,
-      "sha256": "8a749d86eb59a314691013c23b12eec92bdfe257b35a0142a993285febef8c4f"
+      "name": "Noteelus-1.0.180-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.180/Noteelus-1.0.180-windows.exe",
+      "size": 98472576,
+      "sha256": "7cadcf12166bf24c040248932eac4ced8a7ef176ec02a7d605c49f1ca59d01dc"
     },
     "android": {
-      "name": "Noteelus-1.0.179-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.179/Noteelus-1.0.179-android.apk",
-      "size": 15953862,
-      "sha256": "3a32fde6b877887722c162ccfb6c9f63080fc5877d11303a2bbd0e61f51d2cb2"
+      "name": "Noteelus-1.0.180-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.180/Noteelus-1.0.180-android.apk",
+      "size": 15954070,
+      "sha256": "1ce5a01ebfefdc89e1eacdfccaafb2a993421fc9459a307380404b5dd7c8475d"
     }
   }
 }
