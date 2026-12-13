@@ -714,7 +714,6 @@ class DesktopCaptureCoordinator(
                 clipboardMonitor.recordFromCaptureFiles(listOf(file.absolutePath))
             }
         }
-        noteeManager.triggerNoteeSuccessSnackBar(NativeText.StringText("Copié dans le presse-papiers"))
     }
 
     private fun copyTextToClipboard(text: String) {
@@ -725,7 +724,6 @@ class DesktopCaptureCoordinator(
         if (text.isNotEmpty()) {
             clipboardMonitor.recordFromCaptureText(text)
         }
-        noteeManager.triggerNoteeSuccessSnackBar(NativeText.StringText("Copié dans le presse-papiers"))
     }
 
     private fun sendClipboardEntryToNoteelus(entry: ClipboardEntry) {
