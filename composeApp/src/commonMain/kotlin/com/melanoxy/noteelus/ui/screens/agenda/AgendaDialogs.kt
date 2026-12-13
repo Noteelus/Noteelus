@@ -59,6 +59,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.PlatformCategory
 import com.melanoxy.noteelus.getPlatform
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
@@ -66,7 +67,9 @@ import com.melanoxy.noteelus.ui.components.items.noteIconPicker.NoteIconPickerCo
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Box
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Folder
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.icons.noteIconVector
@@ -107,10 +110,17 @@ import noteelus.composeapp.generated.resources.agenda_magnet_icon_label
 import noteelus.composeapp.generated.resources.agenda_magnet_name_label
 import noteelus.composeapp.generated.resources.agenda_magnet_new_pill
 import noteelus.composeapp.generated.resources.agenda_magnet_repeat_days_label
-import noteelus.composeapp.generated.resources.agenda_note_picker_create_named
-import noteelus.composeapp.generated.resources.agenda_note_picker_create_new
+import noteelus.composeapp.generated.resources.agenda_note_picker_create_agenda_folder
+import noteelus.composeapp.generated.resources.agenda_note_picker_create_confirm
 import noteelus.composeapp.generated.resources.agenda_note_picker_empty
-import noteelus.composeapp.generated.resources.agenda_note_picker_search_hint
+import noteelus.composeapp.generated.resources.agenda_note_picker_location_label
+import noteelus.composeapp.generated.resources.agenda_note_picker_new_title_hint
+import noteelus.composeapp.generated.resources.agenda_note_picker_new_title_label
+import noteelus.composeapp.generated.resources.agenda_note_picker_search_existing
+import noteelus.composeapp.generated.resources.agenda_note_picker_space_label
+import noteelus.composeapp.generated.resources.agenda_note_picker_switch_to_create
+import noteelus.composeapp.generated.resources.agenda_note_picker_tab_existing
+import noteelus.composeapp.generated.resources.agenda_note_picker_tab_new
 import noteelus.composeapp.generated.resources.agenda_note_picker_title
 import noteelus.composeapp.generated.resources.agenda_save
 import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
@@ -813,18 +823,78 @@ fun AgendaWeeklyGoalDialog(
     )
 }
 
+sealed interface AgendaNoteDestination {
+    val spaceId: Long
+
+    data class ExistingPlace(
+        override val spaceId: Long,
+        val place: NotePlace,
+        val label: String,
+        val parentContainerName: String? = null,
+    ) : AgendaNoteDestination
+
+    data class CreateAgendaFolder(
+        override val spaceId: Long,
+    ) : AgendaNoteDestination
+}
+
+internal fun defaultAgendaNoteDestination(
+    spaceId: Long,
+    destinations: List<AgendaNoteDestination>,
+    lastSpaceId: Long?,
+    lastPlace: NotePlace?,
+): AgendaNoteDestination? {
+    val forSpace = destinations.filter { it.spaceId == spaceId }
+    if (forSpace.isEmpty()) return null
+    if (lastSpaceId == spaceId && lastPlace != null) {
+        forSpace.firstOrNull { it is AgendaNoteDestination.ExistingPlace && it.place == lastPlace }?.let { return it }
+    }
+    forSpace.firstOrNull {
+        it is AgendaNoteDestination.ExistingPlace &&
+            it.parentContainerName == null &&
+            it.label.equals("Agenda", ignoreCase = true)
+    }?.let { return it }
+    forSpace.firstOrNull {
+        it is AgendaNoteDestination.ExistingPlace && it.label.equals("Agenda", ignoreCase = true)
+    }?.let { return it }
+    return forSpace.firstOrNull { it is AgendaNoteDestination.ExistingPlace } ?: forSpace.firstOrNull()
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AgendaNotePickerDialog(
     notes: List<AgendaLinkableNote>,
     spaces: List<SpaceEntity> = emptyList(),
+    destinations: List<AgendaNoteDestination> = emptyList(),
+    initialSpaceId: Long? = null,
+    lastSpaceId: Long? = null,
+    lastPlace: NotePlace? = null,
     defaultAccent: AccentColor = AccentColor.Coral,
     onDismiss: () -> Unit,
     onPick: (AgendaLinkableNote) -> Unit,
-    onCreateNewNote: ((initialTitle: String) -> Unit)? = null,
+    onCreateNewNote: ((title: String, destination: AgendaNoteDestination) -> Unit)? = null,
 ) {
+    val allowCreate = onCreateNewNote != null && destinations.isNotEmpty()
+    var activeTab by remember { mutableStateOf(0) }
     var query by remember { mutableStateOf("") }
+    var newTitle by remember { mutableStateOf("") }
     val trimmedQuery = query.trim()
     val spaceById = remember(spaces) { spaces.associateBy { it.id } }
+    val initialSelectedSpaceId = remember(spaces, destinations, initialSpaceId, lastSpaceId) {
+        lastSpaceId?.takeIf { sid -> destinations.any { it.spaceId == sid } }
+            ?: initialSpaceId?.takeIf { sid -> destinations.any { it.spaceId == sid } }
+            ?: spaces.firstOrNull { sp -> destinations.any { it.spaceId == sp.id } }?.id
+            ?: destinations.firstOrNull()?.spaceId
+            ?: -1L
+    }
+    var selectedSpaceId by remember(spaces, destinations) { mutableStateOf(initialSelectedSpaceId) }
+    val spaceDestinations = remember(destinations, selectedSpaceId) {
+        destinations.filter { it.spaceId == selectedSpaceId }
+    }
+    var selectedDestination by remember(selectedSpaceId, spaceDestinations) {
+        mutableStateOf(defaultAgendaNoteDestination(selectedSpaceId, destinations, lastSpaceId, lastPlace))
+    }
+
     val filteredNotes = remember(notes, spaceById, trimmedQuery) {
         if (trimmedQuery.isEmpty()) notes
         else notes.filter { note ->
@@ -849,104 +919,275 @@ fun AgendaNotePickerDialog(
         dialogTextArgument = null,
         dismissTextResourceId = Res.string.dialog_box_dismiss_button,
         onDismissRequest = onDismiss,
-        confirmTextResourceId = null,
-        onConfirmation = onDismiss,
+        confirmTextResourceId = if (allowCreate && activeTab == 1) Res.string.agenda_note_picker_create_confirm else null,
+        isConfirmEnabled = if (allowCreate && activeTab == 1) selectedDestination != null else true,
         additionalButtonTextResourceId = null,
         onAdditionalButtonClicked = {},
+        maxWidth = 440.dp,
+        onConfirmation = {
+            if (allowCreate && activeTab == 1) {
+                selectedDestination?.let { dest -> onCreateNewNote.invoke(newTitle.trim(), dest) }
+            } else {
+                onDismiss()
+            }
+        },
         additionalContent = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = { Text(stringResource(Res.string.agenda_note_picker_search_hint), fontSize = 12.5.sp) },
-                    singleLine = true,
-                    colors = fieldColors,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (onCreateNewNote != null) {
-                    val createText = if (trimmedQuery.isNotEmpty()) {
-                        stringResource(Res.string.agenda_note_picker_create_named, trimmedQuery)
-                    } else {
-                        stringResource(Res.string.agenda_note_picker_create_new)
-                    }
+                if (allowCreate) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(8.dp))
-                            .background(Notee.colors.accent.copy(alpha = 0.13f))
-                            .border(0.75.dp, Notee.colors.accent.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .clickable { onCreateNewNote(trimmedQuery) }
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                            .background(Notee.colors.insetBg)
+                            .border(0.5.dp, Notee.colors.cardBorder, RoundedCornerShape(8.dp))
+                            .padding(2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        Text(
-                            text = createText,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = NoteeStyle().copy(
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Notee.colors.accent,
-                            ),
+                        SegmentedTabPill(
+                            label = stringResource(Res.string.agenda_note_picker_tab_existing),
+                            selected = activeTab == 0,
+                            onClick = { activeTab = 0 },
+                            modifier = Modifier.weight(1f),
+                        )
+                        SegmentedTabPill(
+                            label = stringResource(Res.string.agenda_note_picker_tab_new),
+                            selected = activeTab == 1,
+                            onClick = {
+                                if (newTitle.isBlank() && trimmedQuery.isNotEmpty()) {
+                                    newTitle = trimmedQuery
+                                }
+                                activeTab = 1
+                            },
+                            modifier = Modifier.weight(1f),
                         )
                     }
                 }
-                if (filteredNotes.isEmpty()) {
-                    Text(
-                        text = stringResource(Res.string.agenda_note_picker_empty),
-                        style = NoteeStyle().copy(fontSize = 13.sp, color = Notee.colors.textMuted),
+
+                if (!allowCreate || activeTab == 0) {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        placeholder = { Text(stringResource(Res.string.agenda_note_picker_search_existing), fontSize = 12.5.sp) },
+                        singleLine = true,
+                        colors = fieldColors,
+                        modifier = Modifier.fillMaxWidth(),
                     )
+                    if (filteredNotes.isEmpty()) {
+                        Text(
+                            text = stringResource(Res.string.agenda_note_picker_empty),
+                            style = NoteeStyle().copy(fontSize = 13.sp, color = Notee.colors.textMuted),
+                        )
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 250.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            items(filteredNotes, key = { it.noteUuid }) { note ->
+                                val noteSpace = spaceById[note.spaceId]
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Notee.colors.insetBg)
+                                        .pointerHoverIcon(PointerIcon.Hand)
+                                        .clickable { onPick(note) }
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        text = note.title,
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = NoteeStyle().copy(fontSize = 13.sp, color = Notee.colors.text),
+                                    )
+                                    if (spaces.size >= 2 && noteSpace != null) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(Notee.colors.cardBg)
+                                                .border(0.5.dp, Notee.colors.cardBorder, RoundedCornerShape(6.dp))
+                                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                                        ) {
+                                            Box(
+                                                Modifier
+                                                    .size(6.dp)
+                                                    .clip(CircleShape)
+                                                    .background(accentColorOf(noteSpace.accentColor ?: defaultAccent)),
+                                            )
+                                            Text(
+                                                text = noteSpace.name,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (allowCreate && trimmedQuery.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Notee.colors.accent.copy(alpha = 0.11f))
+                                .border(0.75.dp, Notee.colors.accent.copy(alpha = 0.40f), RoundedCornerShape(8.dp))
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .clickable {
+                                    newTitle = trimmedQuery
+                                    activeTab = 1
+                                }
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.agenda_note_picker_switch_to_create, trimmedQuery),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = NoteeStyle().copy(
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Notee.colors.accent,
+                                ),
+                            )
+                        }
+                    }
                 } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        items(filteredNotes, key = { it.noteUuid }) { note ->
-                            val noteSpace = spaceById[note.spaceId]
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(Notee.colors.insetBg)
-                                    .pointerHoverIcon(PointerIcon.Hand)
-                                    .clickable { onPick(note) }
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    OutlinedTextField(
+                        value = newTitle,
+                        onValueChange = { newTitle = it },
+                        label = { Text(stringResource(Res.string.agenda_note_picker_new_title_label), fontSize = 12.sp) },
+                        placeholder = { Text(stringResource(Res.string.agenda_note_picker_new_title_hint), fontSize = 12.5.sp) },
+                        singleLine = true,
+                        colors = fieldColors,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (spaces.size >= 2) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = stringResource(Res.string.agenda_note_picker_space_label),
+                                style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                Text(
-                                    text = note.title,
-                                    modifier = Modifier.weight(1f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = NoteeStyle().copy(fontSize = 13.sp, color = Notee.colors.text),
-                                )
-                                if (spaces.size >= 2 && noteSpace != null) {
+                                spaces.forEach { space ->
+                                    val selected = space.id == selectedSpaceId
+                                    val dotColor = accentColorOf(space.accentColor ?: defaultAccent)
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(Notee.colors.cardBg)
-                                            .border(0.5.dp, Notee.colors.cardBorder, RoundedCornerShape(6.dp))
-                                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                                            .clip(RoundedCornerShape(7.dp))
+                                            .background(if (selected) Notee.colors.accent.copy(alpha = 0.14f) else Notee.colors.insetBg)
+                                            .border(
+                                                width = if (selected) 1.dp else 0.5.dp,
+                                                color = if (selected) Notee.colors.accent else Notee.colors.cardBorder,
+                                                shape = RoundedCornerShape(7.dp),
+                                            )
+                                            .pointerHoverIcon(PointerIcon.Hand)
+                                            .clickable { selectedSpaceId = space.id }
+                                            .padding(horizontal = 9.dp, vertical = 5.dp),
                                     ) {
-                                        Box(
-                                            Modifier
-                                                .size(6.dp)
-                                                .clip(CircleShape)
-                                                .background(accentColorOf(noteSpace.accentColor ?: defaultAccent)),
-                                        )
+                                        Box(Modifier.size(6.dp).clip(CircleShape).background(dotColor))
                                         Text(
-                                            text = noteSpace.name,
+                                            text = space.name,
                                             maxLines = 1,
-                                            softWrap = false,
-                                            style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
+                                            style = NoteeStyle().copy(
+                                                fontSize = 12.sp,
+                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                                color = if (selected) Notee.colors.accent else Notee.colors.text,
+                                            ),
                                         )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = stringResource(Res.string.agenda_note_picker_location_label),
+                            style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
+                        )
+                        LazyColumn(
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 175.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            items(spaceDestinations) { dest ->
+                                val isSelected = selectedDestination == dest
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(
+                                            when {
+                                                isSelected -> Notee.colors.accent.copy(alpha = 0.12f)
+                                                else -> Notee.colors.insetBg
+                                            },
+                                        )
+                                        .border(
+                                            width = if (isSelected) 1.dp else 0.5.dp,
+                                            color = if (isSelected) Notee.colors.accent else Notee.colors.cardBorder,
+                                            shape = RoundedCornerShape(8.dp),
+                                        )
+                                        .pointerHoverIcon(PointerIcon.Hand)
+                                        .clickable { selectedDestination = dest }
+                                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    when (dest) {
+                                        is AgendaNoteDestination.ExistingPlace -> {
+                                            val icon = when (dest.place) {
+                                                is NotePlace.Folder -> ActionbarIconPack.Folder
+                                                is NotePlace.Container -> ActionbarIconPack.Box
+                                            }
+                                            Icon(
+                                                imageVector = icon,
+                                                contentDescription = null,
+                                                tint = if (isSelected) Notee.colors.accent else Notee.colors.textMuted,
+                                                modifier = Modifier.size(14.dp),
+                                            )
+                                            Text(
+                                                text = dest.parentContainerName?.let { "$it / ${dest.label}" } ?: dest.label,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                style = NoteeStyle().copy(
+                                                    fontSize = 12.5.sp,
+                                                    fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
+                                                    color = Notee.colors.text,
+                                                ),
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                        }
+                                        is AgendaNoteDestination.CreateAgendaFolder -> {
+                                            Icon(
+                                                imageVector = ActionbarIconPack.Folder,
+                                                contentDescription = null,
+                                                tint = Notee.colors.accent,
+                                                modifier = Modifier.size(14.dp),
+                                            )
+                                            Text(
+                                                text = stringResource(Res.string.agenda_note_picker_create_agenda_folder),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                style = NoteeStyle().copy(
+                                                    fontSize = 12.5.sp,
+                                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                                    color = Notee.colors.accent,
+                                                ),
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                        }
                                     }
                                 }
                             }

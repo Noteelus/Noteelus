@@ -267,7 +267,7 @@ val compileMacCaptureDylib = tasks.register<Exec>("compileMacCaptureDylib") {
         "-c",
         """
         clang -Wall -arch arm64 -arch x86_64 -mmacosx-version-min=11.0 -shared -fobjc-arc -O2 \
-            -framework Foundation -framework AppKit -framework CoreGraphics -framework AVFoundation \
+            -framework Foundation -framework AppKit -framework CoreGraphics -framework Carbon -framework AVFoundation \
             -framework CoreMedia -framework CoreVideo -framework AudioToolbox -framework Vision \
             -framework WebKit -weak_framework ScreenCaptureKit \
             -install_name @rpath/libnoteelus_capture.dylib \

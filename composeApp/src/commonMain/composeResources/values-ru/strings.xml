@@ -1886,11 +1886,13 @@
     <string name="capture_settings_linked_note_images">Включать скопированные изображения в заметку</string>
     <string name="capture_settings_shortcuts_title">Глобальные горячие клавиши</string>
     <string name="capture_settings_shortcuts_reset">Сбросить</string>
+    <string name="capture_settings_shortcut_recording">Нажмите…</string>
     <string name="capture_shortcut_clipboard">История буфера обмена</string>
     <string name="capture_shortcut_text">Быстрая текстовая заметка</string>
     <string name="capture_shortcut_screenshot">Снимок экрана (область / окно)</string>
     <string name="capture_shortcut_scroll">Снимок с прокруткой (вручную)</string>
     <string name="capture_shortcut_video">Запись видео</string>
+    <string name="capture_shortcut_ocr">Извлечь текст (OCR)</string>
     <string name="capture_shortcut_webclip">Webclip</string>
 
     <!-- Еженедельный календарь -->
@@ -1977,7 +1979,7 @@
     <string name="agenda_magnet_create_title">Новый магнит</string>
     <string name="agenda_magnet_edit_title">Изменить магнит</string>
     <string name="agenda_magnet_note_label">Заметка</string>
-    <string name="agenda_magnet_new_pill">+ Магнит</string>
+    <string name="agenda_magnet_new_pill">Создать магнит</string>
     <string name="agenda_magnet_name_label">Короткая метка</string>
     <string name="agenda_magnet_icon_label">Иконка</string>
     <string name="agenda_magnet_color_label">Цвет</string>
@@ -2047,6 +2049,16 @@
     <string name="agenda_note_picker_search_hint">Фильтровать или ввести заголовок новой заметки…</string>
     <string name="agenda_note_picker_create_new">+ Создать новую заметку</string>
     <string name="agenda_note_picker_create_named">+ Создать заметку «%1$s»</string>
+    <string name="agenda_note_picker_tab_existing">Существующая</string>
+    <string name="agenda_note_picker_tab_new">Новая заметка</string>
+    <string name="agenda_note_picker_search_existing">Фильтр заметок…</string>
+    <string name="agenda_note_picker_new_title_label">Заголовок</string>
+    <string name="agenda_note_picker_new_title_hint">напр. План встречи</string>
+    <string name="agenda_note_picker_space_label">Space</string>
+    <string name="agenda_note_picker_location_label">Сохранить в</string>
+    <string name="agenda_note_picker_create_agenda_folder">+ Создать папку «Agenda»</string>
+    <string name="agenda_note_picker_create_confirm">Создать и прикрепить</string>
+    <string name="agenda_note_picker_switch_to_create">Создать «%1$s»…</string>
     <string name="agenda_menu_detach_day_note">Открепить от дня</string>
     <string name="agenda_a11y_magnet_options">Параметры магнита</string>
     <string name="agenda_a11y_task_options">Параметры задачи</string>

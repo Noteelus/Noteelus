@@ -1825,11 +1825,13 @@
     <string name="capture_settings_linked_note_images">Inclure les images copiées dans la note liée</string>
     <string name="capture_settings_shortcuts_title">Raccourcis clavier globaux</string>
     <string name="capture_settings_shortcuts_reset">Réinitialiser</string>
+    <string name="capture_settings_shortcut_recording">Tapez…</string>
     <string name="capture_shortcut_clipboard">Historique presse-papiers</string>
     <string name="capture_shortcut_text">Capture texte rapide</string>
     <string name="capture_shortcut_screenshot">Capture d’écran (zone / fenêtre)</string>
     <string name="capture_shortcut_scroll">Capture avec scroll (manuel)</string>
     <string name="capture_shortcut_video">Capture vidéo</string>
+    <string name="capture_shortcut_ocr">Extraire le texte (OCR)</string>
     <string name="capture_shortcut_webclip">Webclip</string>
 
     <!-- Agenda hebdomadaire -->
@@ -1916,7 +1918,7 @@
     <string name="agenda_magnet_create_title">Nouveau magnet</string>
     <string name="agenda_magnet_edit_title">Modifier le magnet</string>
     <string name="agenda_magnet_note_label">Note</string>
-    <string name="agenda_magnet_new_pill">+ Magnet</string>
+    <string name="agenda_magnet_new_pill">Créer magnet</string>
     <string name="agenda_magnet_name_label">Libellé court</string>
     <string name="agenda_magnet_icon_label">Icône</string>
     <string name="agenda_magnet_color_label">Couleur</string>
@@ -1986,6 +1988,16 @@
     <string name="agenda_note_picker_search_hint">Filtrer ou saisir le titre d'une nouvelle note…</string>
     <string name="agenda_note_picker_create_new">+ Créer une nouvelle note</string>
     <string name="agenda_note_picker_create_named">+ Créer la note « %1$s »</string>
+    <string name="agenda_note_picker_tab_existing">Note existante</string>
+    <string name="agenda_note_picker_tab_new">Nouvelle note</string>
+    <string name="agenda_note_picker_search_existing">Filtrer les notes…</string>
+    <string name="agenda_note_picker_new_title_label">Titre</string>
+    <string name="agenda_note_picker_new_title_hint">ex. Préparation réunion</string>
+    <string name="agenda_note_picker_space_label">Espace</string>
+    <string name="agenda_note_picker_location_label">Enregistrer dans</string>
+    <string name="agenda_note_picker_create_agenda_folder">+ Créer le dossier « Agenda »</string>
+    <string name="agenda_note_picker_create_confirm">Créer et associer</string>
+    <string name="agenda_note_picker_switch_to_create">Créer « %1$s »…</string>
     <string name="agenda_menu_detach_day_note">Retirer du jour</string>
     <string name="agenda_a11y_magnet_options">Options du magnet</string>
     <string name="agenda_a11y_task_options">Options de la tâche</string>

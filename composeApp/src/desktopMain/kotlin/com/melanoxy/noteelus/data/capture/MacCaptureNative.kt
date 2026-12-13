@@ -138,6 +138,9 @@ internal interface NoteelusCaptureLib : Library {
         errBuf: ByteArray,
         errLen: Int,
     ): Int
+
+    fun ncap_init_keyboard_layout(onChanged: VoidCallback?)
+    fun ncap_mac_vk_for_ascii(asciiUpper: Int): Int
 }
 
 private object MacCaptureNativeLoader {
@@ -177,6 +180,9 @@ class MacCapturePlatform : DesktopCapturePlatform {
     @Volatile
     private var keepOutsideClickCallback: NoteelusCaptureLib.VoidCallback? = null
     private val outsideClickToken = AtomicLong(0L)
+
+    @Volatile
+    private var keepKeyboardLayoutCallback: NoteelusCaptureLib.VoidCallback? = null
 
     @Volatile
     private var reusableBgraBuf = ByteArray(1920 * 1080 * 4)
@@ -277,6 +283,19 @@ class MacCapturePlatform : DesktopCapturePlatform {
                 keepOutsideClickCallback = null
             }
         }
+    }
+
+    override fun initKeyboardLayoutListener(onChanged: () -> Unit) {
+        val native = lib ?: return
+        val cb = NoteelusCaptureLib.VoidCallback { onChanged() }
+        keepKeyboardLayoutCallback = cb
+        native.ncap_init_keyboard_layout(cb)
+    }
+
+    override fun macVirtualKeyCodeForAscii(asciiUpper: Int): Int? {
+        val native = lib ?: return null
+        val vk = native.ncap_mac_vk_for_ascii(asciiUpper)
+        return vk.takeIf { it >= 0 }
     }
 
     override fun getFrontmostAppInfo(): FrontmostAppInfo? {

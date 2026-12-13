@@ -22,6 +22,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -33,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -43,6 +45,7 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.Role
@@ -55,6 +58,7 @@ import com.melanoxy.noteelus.data.capture.CaptureDestinationKind
 import com.melanoxy.noteelus.data.capture.CaptureShortcutAction
 import com.melanoxy.noteelus.data.capture.CaptureVideoFormat
 import com.melanoxy.noteelus.data.capture.DesktopCaptureBridge
+import com.melanoxy.noteelus.data.capture.mapShortcutCharToJvm
 import com.melanoxy.noteelus.data.keychain.KeychainPlatformActions
 import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.Notee
@@ -89,6 +93,7 @@ import noteelus.composeapp.generated.resources.capture_settings_linked_note_orde
 import noteelus.composeapp.generated.resources.capture_settings_linked_note_source
 import noteelus.composeapp.generated.resources.capture_settings_linked_note_target
 import noteelus.composeapp.generated.resources.capture_settings_linked_note_top
+import noteelus.composeapp.generated.resources.capture_settings_shortcut_recording
 import noteelus.composeapp.generated.resources.capture_settings_shortcuts_reset
 import noteelus.composeapp.generated.resources.capture_settings_shortcuts_title
 import noteelus.composeapp.generated.resources.capture_settings_silent_save
@@ -98,6 +103,7 @@ import noteelus.composeapp.generated.resources.capture_settings_tray_enabled_des
 import noteelus.composeapp.generated.resources.capture_settings_video_audio
 import noteelus.composeapp.generated.resources.capture_settings_video_format
 import noteelus.composeapp.generated.resources.capture_shortcut_clipboard
+import noteelus.composeapp.generated.resources.capture_shortcut_ocr
 import noteelus.composeapp.generated.resources.capture_shortcut_screenshot
 import noteelus.composeapp.generated.resources.capture_shortcut_scroll
 import noteelus.composeapp.generated.resources.capture_shortcut_text
@@ -120,6 +126,13 @@ internal fun CaptureSettingsSection() {
     var showLinkedNoteMenu by remember { mutableStateOf(false) }
     var recordingAction by remember { mutableStateOf<CaptureShortcutAction?>(null) }
     var shortcutsExpanded by remember { mutableStateOf(false) }
+
+    LaunchedEffect(recordingAction) {
+        controller.setShortcutRecording(recordingAction != null)
+    }
+    DisposableEffect(Unit) {
+        onDispose { controller.setShortcutRecording(false) }
+    }
 
     Spacer(Modifier.height(8.dp))
     SettingsSectionHeader(stringResource(Res.string.settings_section_capture))
@@ -432,6 +445,7 @@ internal fun CaptureSettingsSection() {
                             val label = shortcutDisplayName(sc.action)
                             val isRecording = recordingAction == sc.action
                             val focusReq = remember(sc.action) { FocusRequester() }
+                            var hadFocus by remember(sc.action, isRecording) { mutableStateOf(false) }
                             LaunchedEffect(isRecording) {
                                 if (isRecording) runCatching { focusReq.requestFocus() }
                             }
@@ -459,31 +473,24 @@ internal fun CaptureSettingsSection() {
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .focusRequester(focusReq)
-                                            .focusable()
-                                            .clip(RoundedCornerShape(5.dp))
-                                            .background(if (isRecording) Notee.colors.accent.copy(alpha = 0.14f) else Notee.colors.insetBg)
-                                            .border(
-                                                0.5.dp,
-                                                if (isRecording) Notee.colors.accent else Notee.colors.border,
-                                                RoundedCornerShape(5.dp),
-                                            )
-                                            .pointerHoverIcon(PointerIcon.Hand)
-                                            .clickable { recordingAction = if (isRecording) null else sc.action }
+                                            // onPreviewKeyEvent must stay BEFORE focusable() so key events reach it
                                             .onPreviewKeyEvent { ev ->
                                                 if (!isRecording || ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                                                 if (ev.key == Key.Escape) {
                                                     recordingAction = null
                                                     return@onPreviewKeyEvent true
                                                 }
+                                                if (isStandaloneModifierKey(ev.key)) return@onPreviewKeyEvent false
                                                 val isMac = KeychainPlatformActions.isMacOs
                                                 val hasMainModifier = if (isMac) {
                                                     ev.isMetaPressed || ev.isCtrlPressed || ev.isAltPressed
                                                 } else {
                                                     ev.isCtrlPressed || ev.isAltPressed
                                                 }
-                                                val jvmCode = mapComposeKeyToJvm(ev.key)
-                                                if (jvmCode != null && hasMainModifier) {
+                                                val jvmCode = mapComposeKeyToJvm(ev.key, ev.utf16CodePoint)
+                                                    ?: controller.resolveShortcutKeyCode(ev.nativeKeyEvent)
+                                                val isFunctionKey = jvmCode != null && jvmCode in 0x70..0x7B
+                                                if (jvmCode != null && (hasMainModifier || isFunctionKey)) {
                                                     var mods = 0
                                                     if (isMac) {
                                                         if (ev.isMetaPressed) mods = mods or CaptureShortcutAction.MOD_PRIMARY
@@ -493,16 +500,41 @@ internal fun CaptureSettingsSection() {
                                                     }
                                                     if (ev.isShiftPressed) mods = mods or CaptureShortcutAction.MOD_SHIFT
                                                     if (ev.isAltPressed) mods = mods or CaptureShortcutAction.MOD_ALT
-                                                    controller.setShortcut(sc.action, sc.enabled, jvmCode, mods)
+                                                    controller.setShortcut(sc.action, true, jvmCode, mods)
                                                     recordingAction = null
                                                     return@onPreviewKeyEvent true
                                                 }
-                                                false
+                                                true
+                                            }
+                                            .focusRequester(focusReq)
+                                            .onFocusChanged { focusState ->
+                                                if (focusState.hasFocus) {
+                                                    hadFocus = true
+                                                } else if (isRecording && hadFocus) {
+                                                    recordingAction = null
+                                                }
+                                            }
+                                            .focusable()
+                                            .clip(RoundedCornerShape(5.dp))
+                                            .background(if (isRecording) Notee.colors.accent.copy(alpha = 0.14f) else Notee.colors.insetBg)
+                                            .border(
+                                                0.5.dp,
+                                                if (isRecording) Notee.colors.accent else Notee.colors.border,
+                                                RoundedCornerShape(5.dp),
+                                            )
+                                            .pointerHoverIcon(PointerIcon.Hand)
+                                            .clickable {
+                                                if (isRecording) {
+                                                    recordingAction = null
+                                                } else {
+                                                    recordingAction = sc.action
+                                                    runCatching { focusReq.requestFocus() }
+                                                }
                                             }
                                             .padding(horizontal = 7.dp, vertical = 3.dp),
                                     ) {
                                         Text(
-                                            text = if (isRecording) "…" else sc.displayLabel,
+                                            text = if (isRecording) stringResource(Res.string.capture_settings_shortcut_recording) else sc.displayLabel,
                                             style = EditorStyle().copy(
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Medium,
@@ -549,45 +581,78 @@ private fun shortcutDisplayName(action: CaptureShortcutAction): String = when (a
     CaptureShortcutAction.SCREENSHOT_AREA -> stringResource(Res.string.capture_shortcut_screenshot)
     CaptureShortcutAction.SCROLL_SCREENSHOT -> stringResource(Res.string.capture_shortcut_scroll)
     CaptureShortcutAction.VIDEO_CAPTURE -> stringResource(Res.string.capture_shortcut_video)
+    CaptureShortcutAction.OCR_CAPTURE -> stringResource(Res.string.capture_shortcut_ocr)
     CaptureShortcutAction.WEBCLIP -> stringResource(Res.string.capture_shortcut_webclip)
 }
 
-private fun mapComposeKeyToJvm(key: Key): Int? = when (key) {
-    Key.A -> 0x41
-    Key.B -> 0x42
-    Key.C -> 0x43
-    Key.D -> 0x44
-    Key.E -> 0x45
-    Key.F -> 0x46
-    Key.G -> 0x47
-    Key.H -> 0x48
-    Key.I -> 0x49
-    Key.J -> 0x4A
-    Key.K -> 0x4B
-    Key.L -> 0x4C
-    Key.M -> 0x4D
-    Key.N -> 0x4E
-    Key.O -> 0x4F
-    Key.P -> 0x50
-    Key.Q -> 0x51
-    Key.R -> 0x52
-    Key.S -> 0x53
-    Key.T -> 0x54
-    Key.U -> 0x55
-    Key.V -> 0x56
-    Key.W -> 0x57
-    Key.X -> 0x58
-    Key.Y -> 0x59
-    Key.Z -> 0x5A
-    Key.Zero -> 0x30
-    Key.One -> 0x31
-    Key.Two -> 0x32
-    Key.Three -> 0x33
-    Key.Four -> 0x34
-    Key.Five -> 0x35
-    Key.Six -> 0x36
-    Key.Seven -> 0x37
-    Key.Eight -> 0x38
-    Key.Nine -> 0x39
-    else -> null
+private fun isStandaloneModifierKey(key: Key): Boolean = when (key) {
+    Key.ShiftLeft,
+    Key.ShiftRight,
+    Key.CtrlLeft,
+    Key.CtrlRight,
+    Key.AltLeft,
+    Key.AltRight,
+    Key.MetaLeft,
+    Key.MetaRight,
+    Key.CapsLock,
+    Key.Function,
+    Key.NumLock -> true
+    else -> false
+}
+
+internal fun mapComposeKeyToJvm(key: Key, utf16CodePoint: Int = 0): Int? {
+    val direct = when (key) {
+        Key.A -> 0x41
+        Key.B -> 0x42
+        Key.C -> 0x43
+        Key.D -> 0x44
+        Key.E -> 0x45
+        Key.F -> 0x46
+        Key.G -> 0x47
+        Key.H -> 0x48
+        Key.I -> 0x49
+        Key.J -> 0x4A
+        Key.K -> 0x4B
+        Key.L -> 0x4C
+        Key.M -> 0x4D
+        Key.N -> 0x4E
+        Key.O -> 0x4F
+        Key.P -> 0x50
+        Key.Q -> 0x51
+        Key.R -> 0x52
+        Key.S -> 0x53
+        Key.T -> 0x54
+        Key.U -> 0x55
+        Key.V -> 0x56
+        Key.W -> 0x57
+        Key.X -> 0x58
+        Key.Y -> 0x59
+        Key.Z -> 0x5A
+        Key.Zero, Key.NumPad0 -> 0x30
+        Key.One, Key.NumPad1 -> 0x31
+        Key.Two, Key.NumPad2 -> 0x32
+        Key.Three, Key.NumPad3 -> 0x33
+        Key.Four, Key.NumPad4 -> 0x34
+        Key.Five, Key.NumPad5 -> 0x35
+        Key.Six, Key.NumPad6 -> 0x36
+        Key.Seven, Key.NumPad7 -> 0x37
+        Key.Eight, Key.NumPad8 -> 0x38
+        Key.Nine, Key.NumPad9 -> 0x39
+        Key.F1 -> 0x70
+        Key.F2 -> 0x71
+        Key.F3 -> 0x72
+        Key.F4 -> 0x73
+        Key.F5 -> 0x74
+        Key.F6 -> 0x75
+        Key.F7 -> 0x76
+        Key.F8 -> 0x77
+        Key.F9 -> 0x78
+        Key.F10 -> 0x79
+        Key.F11 -> 0x7A
+        Key.F12 -> 0x7B
+        Key.Spacebar -> 0x20
+        else -> null
+    }
+    if (direct != null) return direct
+    return if (utf16CodePoint > 0) mapShortcutCharToJvm(utf16CodePoint.toChar()) else null
 }

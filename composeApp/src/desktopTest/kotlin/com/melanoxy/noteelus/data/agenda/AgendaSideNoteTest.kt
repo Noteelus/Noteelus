@@ -10,9 +10,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
+import com.melanoxy.noteelus.ui.screens.agenda.AgendaNoteDestination
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaNoteSplitPane
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaSideNotePanel
+import com.melanoxy.noteelus.ui.screens.agenda.defaultAgendaNoteDestination
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
@@ -175,5 +178,50 @@ class AgendaSideNoteTest {
             assertNotNull(scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_note_splitter" })
             assertNull(scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_side_note_unfold" })
         }
+    }
+
+    @Test
+    fun noteDestinationPreferencesAndDefaultResolutionWorkAcrossFoldersAndContainers() {
+        val settings = InMemoryDeviceSettings()
+        val prefs = AgendaPreferences(settings)
+
+        assertNull(prefs.lastNoteSpaceId())
+        assertNull(prefs.lastNotePlace())
+
+        prefs.setLastNoteDestination(2L, NotePlace.Folder(42L))
+        assertEquals(2L, prefs.lastNoteSpaceId())
+        assertEquals(NotePlace.Folder(42L), prefs.lastNotePlace())
+
+        prefs.setLastNoteDestination(3L, NotePlace.Container(77L))
+        val reloaded = AgendaPreferences(settings)
+        assertEquals(3L, reloaded.lastNoteSpaceId())
+        assertEquals(NotePlace.Container(77L), reloaded.lastNotePlace())
+
+        val inboxFolder = AgendaNoteDestination.ExistingPlace(1L, NotePlace.Folder(10L), "Inbox")
+        val agendaFolder = AgendaNoteDestination.ExistingPlace(1L, NotePlace.Folder(11L), "Agenda")
+        val workContainer = AgendaNoteDestination.ExistingPlace(1L, NotePlace.Container(20L), "Projects")
+        val createAgendaInSpace2 = AgendaNoteDestination.CreateAgendaFolder(2L)
+        val destinations = listOf(inboxFolder, agendaFolder, workContainer, createAgendaInSpace2)
+
+        // 1. Remembers last selected place when matching Space & present
+        assertEquals(
+            workContainer,
+            defaultAgendaNoteDestination(1L, destinations, lastSpaceId = 1L, lastPlace = NotePlace.Container(20L)),
+        )
+        // 2. Falls back to root "Agenda" folder when no valid remembered destination for this Space
+        assertEquals(
+            agendaFolder,
+            defaultAgendaNoteDestination(1L, destinations, lastSpaceId = 2L, lastPlace = NotePlace.Folder(99L)),
+        )
+        // 3. Falls back to first existing place when no "Agenda" folder exists
+        assertEquals(
+            inboxFolder,
+            defaultAgendaNoteDestination(1L, listOf(inboxFolder, workContainer), lastSpaceId = null, lastPlace = null),
+        )
+        // 4. Falls back to CreateAgendaFolder when the Space has no folders/containers yet
+        assertEquals(
+            createAgendaInSpace2,
+            defaultAgendaNoteDestination(2L, destinations, lastSpaceId = null, lastPlace = null),
+        )
     }
 }

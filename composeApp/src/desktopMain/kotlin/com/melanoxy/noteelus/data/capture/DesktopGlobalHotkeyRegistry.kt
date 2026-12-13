@@ -25,7 +25,9 @@ data class HotkeyBinding(
     val onTrigger: () -> Unit,
 )
 
-class DesktopGlobalHotkeyRegistry {
+class DesktopGlobalHotkeyRegistry(
+    private val macVkResolver: ((Int) -> Int?)? = null,
+) {
     private val lock = Any()
     private val bindings = ConcurrentHashMap<Int, HotkeyBinding>()
     private var stopPlatform: (() -> Unit)? = null
@@ -92,7 +94,7 @@ class DesktopGlobalHotkeyRegistry {
 
         val registeredRefs = mutableListOf<Pointer>()
         for (binding in list) {
-            val macVk = jvmKeyCodeToMacVk(binding.keyCode) ?: continue
+            val macVk = resolveMacVirtualKey(binding.keyCode, macVkResolver) ?: continue
             val mods = toMacModifiers(binding.modifiersMask)
             val idStruct = EventHotKeyID().apply {
                 signature = SIGNATURE_NTLC
@@ -375,7 +377,43 @@ class DesktopGlobalHotkeyRegistry {
             return parts.joinToString("+")
         }
 
-        private fun jvmKeyCodeToMacVk(code: Int): Int? = when (code) {
+        internal fun resolveMacVirtualKey(
+            code: Int,
+            macVkResolver: ((Int) -> Int?)? = null,
+        ): Int? = if (code in KeyEvent.VK_A..KeyEvent.VK_Z) {
+            macVkResolver?.invoke(code) ?: jvmKeyCodeToMacVk(code)
+        } else {
+            jvmKeyCodeToMacVk(code)
+        }
+
+        internal fun resolveAwtShortcutKeyCode(awtEvent: KeyEvent): Int? {
+            normalizeAwtKeyCodeToJvm(awtEvent.keyCode)?.let { return it }
+            val ext = awtEvent.extendedKeyCode
+            if ((ext and 0x01000000) != 0) {
+                mapShortcutCharToJvm((ext and 0x00FFFFFF).toChar())?.let { return it }
+            }
+            val ch = awtEvent.keyChar
+            if (ch != KeyEvent.CHAR_UNDEFINED) {
+                mapShortcutCharToJvm(ch)?.let { return it }
+            }
+            return null
+        }
+
+        private fun normalizeAwtKeyCodeToJvm(code: Int): Int? = when (code) {
+            in KeyEvent.VK_A..KeyEvent.VK_Z -> code
+            in KeyEvent.VK_0..KeyEvent.VK_9 -> code
+            in KeyEvent.VK_NUMPAD0..KeyEvent.VK_NUMPAD9 -> KeyEvent.VK_0 + (code - KeyEvent.VK_NUMPAD0)
+            in KeyEvent.VK_F1..KeyEvent.VK_F12 -> code
+            KeyEvent.VK_SPACE -> KeyEvent.VK_SPACE
+            KeyEvent.VK_AMPERSAND -> KeyEvent.VK_1
+            KeyEvent.VK_QUOTEDBL -> KeyEvent.VK_3
+            KeyEvent.VK_QUOTE -> KeyEvent.VK_4
+            KeyEvent.VK_LEFT_PARENTHESIS -> KeyEvent.VK_5
+            KeyEvent.VK_EXCLAMATION_MARK -> KeyEvent.VK_8
+            else -> null
+        }
+
+        internal fun jvmKeyCodeToMacVk(code: Int): Int? = when (code) {
             KeyEvent.VK_A -> 0x00
             KeyEvent.VK_B -> 0x0B
             KeyEvent.VK_C -> 0x08
@@ -412,6 +450,19 @@ class DesktopGlobalHotkeyRegistry {
             KeyEvent.VK_7 -> 0x1A
             KeyEvent.VK_8 -> 0x1C
             KeyEvent.VK_9 -> 0x19
+            KeyEvent.VK_SPACE -> 0x31
+            KeyEvent.VK_F1 -> 0x7A
+            KeyEvent.VK_F2 -> 0x78
+            KeyEvent.VK_F3 -> 0x63
+            KeyEvent.VK_F4 -> 0x76
+            KeyEvent.VK_F5 -> 0x60
+            KeyEvent.VK_F6 -> 0x61
+            KeyEvent.VK_F7 -> 0x62
+            KeyEvent.VK_F8 -> 0x64
+            KeyEvent.VK_F9 -> 0x65
+            KeyEvent.VK_F10 -> 0x6D
+            KeyEvent.VK_F11 -> 0x67
+            KeyEvent.VK_F12 -> 0x6F
             KeyEvent.VK_ESCAPE -> 0x35
             else -> null
         }

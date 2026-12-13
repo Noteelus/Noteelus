@@ -107,6 +107,17 @@ class DesktopCaptureSettings(
         settings.int("capture.shortcut.${action.prefKey}.mods") ?: action.defaultModifiersMask(isMacOs)
 
     fun setShortcut(action: CaptureShortcutAction, enabled: Boolean, keyCode: Int, modifiersMask: Int) {
+        if (enabled) {
+            CaptureShortcutAction.entries.forEach { other ->
+                if (other != action &&
+                    isShortcutEnabled(other) &&
+                    shortcutKeyCode(other) == keyCode &&
+                    shortcutModifiers(other) == modifiersMask
+                ) {
+                    settings.setBoolean("capture.shortcut.${other.prefKey}.enabled", false)
+                }
+            }
+        }
         settings.setBoolean("capture.shortcut.${action.prefKey}.enabled", enabled)
         settings.setInt("capture.shortcut.${action.prefKey}.keyCode", keyCode)
         settings.setInt("capture.shortcut.${action.prefKey}.mods", modifiersMask)

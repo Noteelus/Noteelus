@@ -897,6 +897,7 @@ class GuideCaptureTest {
                     ShortcutSettingUi(CaptureShortcutAction.SCREENSHOT_AREA, true, 0, 0, "⌃⇧2"),
                     ShortcutSettingUi(CaptureShortcutAction.SCROLL_SCREENSHOT, true, 0, 0, "⌃⇧3"),
                     ShortcutSettingUi(CaptureShortcutAction.VIDEO_CAPTURE, true, 0, 0, "⌃⇧4"),
+                    ShortcutSettingUi(CaptureShortcutAction.OCR_CAPTURE, true, 0, 0, "⌃⇧O"),
                     ShortcutSettingUi(CaptureShortcutAction.TEXT_CAPTURE, true, 0, 0, "⌃⇧N"),
                     ShortcutSettingUi(CaptureShortcutAction.WEBCLIP, true, 0, 0, "⌃⇧W"),
                     ShortcutSettingUi(CaptureShortcutAction.CLIPBOARD_HISTORY, true, 0, 0, "⌃⇧V"),
