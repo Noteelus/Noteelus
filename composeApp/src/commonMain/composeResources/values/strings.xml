@@ -2095,6 +2095,10 @@
     <string name="settings_subtitle_notes_data">Trash, backups &amp; export</string>
     <string name="settings_subtitle_shortcuts">Keyboard shortcuts</string>
     <string name="settings_subtitle_about">Updates, guide &amp; support</string>
+    <string name="settings_group_general">General &amp; Sync</string>
+    <string name="settings_group_security_tools">Security &amp; Tools</string>
+    <string name="settings_group_workspace">Interface &amp; Editor</string>
+    <string name="settings_group_data_app">Data &amp; App</string>
     <string name="mcp_settings_enable">Enable local MCP server</string>
     <string name="mcp_settings_enable_desc">Connect local AI assistants (Claude, Cursor, Antigravity) to your notes, formulas, and agenda in real time.</string>
     <string name="mcp_settings_status_listening">Listening · %1$s</string>

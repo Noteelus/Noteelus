@@ -231,6 +231,10 @@ import noteelus.composeapp.generated.resources.mcp_settings_status_error
 import noteelus.composeapp.generated.resources.mcp_settings_status_listening
 import noteelus.composeapp.generated.resources.mcp_settings_status_locked
 import noteelus.composeapp.generated.resources.mcp_settings_status_stopped
+import noteelus.composeapp.generated.resources.settings_group_data_app
+import noteelus.composeapp.generated.resources.settings_group_general
+import noteelus.composeapp.generated.resources.settings_group_security_tools
+import noteelus.composeapp.generated.resources.settings_group_workspace
 import noteelus.composeapp.generated.resources.settings_section_about
 import noteelus.composeapp.generated.resources.settings_section_appearance
 import noteelus.composeapp.generated.resources.settings_section_capture
@@ -295,9 +299,6 @@ private const val USER_GUIDE_URL = "https://noteelus.github.io/guide/"
 private val SettingsStatusGreen = Color(0xFF2E9E5B)
 private val SettingsStatusAmber = Color(0xFFD98A2B)
 private val SettingsStatusRed = Color(0xFFD94A4A)
-
-@Composable
-private fun sectionTint(light: Color, dark: Color): Color = if (Notee.colors.isDark) dark else light
 
 enum class SettingsSection {
     GENERAL,
@@ -463,7 +464,7 @@ fun SettingsScreen(
                         top = 6.dp,
                         bottom = 24.dp,
                     ),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 if (appUpdater != null) {
                     SettingsUpdateCalloutCard(
@@ -482,13 +483,15 @@ fun SettingsScreen(
                     is DriveAccount.SignedIn -> acc.email
                     else -> stringResource(Res.string.settings_subtitle_google)
                 }
-                SettingsGroupCard(inSidePanel = inSidePanel) {
+                SettingsGroupCard(
+                    label = stringResource(Res.string.settings_group_general),
+                    inSidePanel = inSidePanel,
+                ) {
                     // GÉNÉRAL
                     CollapsibleSettingsSection(
                         title = stringResource(Res.string.settings_section_general),
                         subtitle = stringResource(Res.string.settings_subtitle_general),
                         icon = SettingsSectionIcons.General,
-                        iconTint = sectionTint(Color(0xFF5A708F), Color(0xFF8CA4C4)),
                         expanded = SettingsSection.GENERAL in expandedSections,
                         onToggle = { toggleSection(SettingsSection.GENERAL) },
                     ) {
@@ -537,7 +540,6 @@ fun SettingsScreen(
                         title = stringResource(Res.string.settings_section_google),
                         subtitle = googleSubtitle,
                         icon = SettingsSectionIcons.GoogleSync,
-                        iconTint = sectionTint(Color(0xFF2B7DE9), Color(0xFF60A2F8)),
                         expanded = SettingsSection.GOOGLE in expandedSections,
                         onToggle = { toggleSection(SettingsSection.GOOGLE) },
                         badgeDotColor = googleBadgeColor,
@@ -617,14 +619,16 @@ fun SettingsScreen(
                 val showMcpSection = platformIsDesktop() && mcpState.isAvailable && DesktopMcpBridge.controller != null
 
                 if (showLockSection || showKeychainSection || showCaptureSection || showMcpSection) {
-                    SettingsGroupCard(inSidePanel = inSidePanel) {
+                    SettingsGroupCard(
+                        label = stringResource(Res.string.settings_group_security_tools),
+                        inSidePanel = inSidePanel,
+                    ) {
                         if (showLockSection) {
                             val lockState by remember(appLock) { appLock?.state ?: MutableStateFlow(null) }.collectAsState()
                             CollapsibleSettingsSection(
                                 title = stringResource(Res.string.settings_section_lock),
                                 subtitle = stringResource(Res.string.settings_subtitle_lock),
                                 icon = SettingsSectionIcons.Lock,
-                                iconTint = sectionTint(Color(0xFF289455), Color(0xFF4CC07B)),
                                 expanded = SettingsSection.LOCK in expandedSections,
                                 onToggle = { toggleSection(SettingsSection.LOCK) },
                                 badgeDotColor = if (lockState?.isEnabled == true) SettingsStatusGreen else null,
@@ -643,7 +647,6 @@ fun SettingsScreen(
                                 title = stringResource(Res.string.keychain_settings_section_title),
                                 subtitle = stringResource(Res.string.settings_subtitle_keychain),
                                 icon = SettingsSectionIcons.Keychain,
-                                iconTint = sectionTint(Color(0xFFC68115), Color(0xFFE7A946)),
                                 expanded = SettingsSection.KEYCHAIN in expandedSections,
                                 onToggle = { toggleSection(SettingsSection.KEYCHAIN) },
                                 showDivider = showCaptureSection || showMcpSection,
@@ -657,7 +660,6 @@ fun SettingsScreen(
                                 title = stringResource(Res.string.settings_section_capture),
                                 subtitle = stringResource(Res.string.settings_subtitle_capture),
                                 icon = SettingsSectionIcons.Capture,
-                                iconTint = sectionTint(Color(0xFFDF6242), Color(0xFFF28061)),
                                 expanded = SettingsSection.CAPTURE in expandedSections,
                                 onToggle = { toggleSection(SettingsSection.CAPTURE) },
                                 showDivider = showMcpSection,
@@ -685,7 +687,6 @@ fun SettingsScreen(
                                 title = stringResource(Res.string.settings_section_mcp),
                                 subtitle = mcpSubtitle,
                                 icon = SettingsSectionIcons.Mcp,
-                                iconTint = sectionTint(Color(0xFF7B5CE0), Color(0xFFA78CF7)),
                                 expanded = SettingsSection.MCP in expandedSections,
                                 onToggle = { toggleSection(SettingsSection.MCP) },
                                 badgeDotColor = mcpBadgeColor,
@@ -716,13 +717,15 @@ fun SettingsScreen(
                 }
                 val editorSubtitle = "$editorFontLabel · ${(preferences.textScale * 100f).roundToInt()} %"
 
-                SettingsGroupCard(inSidePanel = inSidePanel) {
+                SettingsGroupCard(
+                    label = stringResource(Res.string.settings_group_workspace),
+                    inSidePanel = inSidePanel,
+                ) {
                     // APPARENCE
                     CollapsibleSettingsSection(
                         title = stringResource(Res.string.settings_section_appearance),
                         subtitle = "$themeSubtitlePart · $accentSubtitlePart",
                         icon = SettingsSectionIcons.Appearance,
-                        iconTint = sectionTint(Color(0xFFD04C8B), Color(0xFFEC72AB)),
                         expanded = SettingsSection.APPEARANCE in expandedSections,
                         onToggle = { toggleSection(SettingsSection.APPEARANCE) },
                     ) {
@@ -787,7 +790,6 @@ fun SettingsScreen(
                         title = stringResource(Res.string.settings_section_editor),
                         subtitle = editorSubtitle,
                         icon = SettingsSectionIcons.Editor,
-                        iconTint = sectionTint(Color(0xFF396ED6), Color(0xFF6B99F2)),
                         expanded = SettingsSection.EDITOR in expandedSections,
                         onToggle = { toggleSection(SettingsSection.EDITOR) },
                         showDivider = platformIsDesktop(),
@@ -910,7 +912,6 @@ fun SettingsScreen(
                             title = stringResource(Res.string.settings_section_window),
                             subtitle = stringResource(Res.string.settings_subtitle_window),
                             icon = SettingsSectionIcons.Window,
-                            iconTint = sectionTint(Color(0xFF1D94A6), Color(0xFF49B9C9)),
                             expanded = SettingsSection.WINDOW in expandedSections,
                             onToggle = { toggleSection(SettingsSection.WINDOW) },
                             showDivider = false,
@@ -927,13 +928,15 @@ fun SettingsScreen(
                 }
 
                 // Group 4: Données & Application (Notes et données, Raccourcis, À propos)
-                SettingsGroupCard(inSidePanel = inSidePanel) {
+                SettingsGroupCard(
+                    label = stringResource(Res.string.settings_group_data_app),
+                    inSidePanel = inSidePanel,
+                ) {
                     // NOTES ET DONNÉES
                     CollapsibleSettingsSection(
                         title = stringResource(Res.string.settings_section_notes_and_data),
                         subtitle = stringResource(Res.string.settings_subtitle_notes_data),
                         icon = SettingsSectionIcons.NotesData,
-                        iconTint = sectionTint(Color(0xFF3A945E), Color(0xFF5CB881)),
                         expanded = SettingsSection.NOTES_AND_DATA in expandedSections,
                         onToggle = { toggleSection(SettingsSection.NOTES_AND_DATA) },
                     ) {
@@ -1111,7 +1114,6 @@ fun SettingsScreen(
                             title = stringResource(Res.string.settings_section_shortcuts),
                             subtitle = stringResource(Res.string.settings_subtitle_shortcuts),
                             icon = SettingsSectionIcons.Shortcuts,
-                            iconTint = sectionTint(Color(0xFF6B60A8), Color(0xFF9B91D6)),
                             expanded = SettingsSection.SHORTCUTS in expandedSections,
                             onToggle = { toggleSection(SettingsSection.SHORTCUTS) },
                         ) {
@@ -1152,7 +1154,6 @@ fun SettingsScreen(
                         title = stringResource(Res.string.settings_section_about),
                         subtitle = stringResource(Res.string.settings_subtitle_about),
                         icon = SettingsSectionIcons.About,
-                        iconTint = sectionTint(Color(0xFF6B7280), Color(0xFF9CA3AF)),
                         expanded = SettingsSection.ABOUT in expandedSections,
                         onToggle = { toggleSection(SettingsSection.ABOUT) },
                         summary = getAppVersion(),

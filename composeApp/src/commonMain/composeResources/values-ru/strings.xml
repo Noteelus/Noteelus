@@ -2151,6 +2151,10 @@
     <string name="settings_subtitle_notes_data">Корзина, бэкапы и экспорт</string>
     <string name="settings_subtitle_shortcuts">Горячие клавиши</string>
     <string name="settings_subtitle_about">Обновления, справка и поддержка</string>
+    <string name="settings_group_general">Общее и синхронизация</string>
+    <string name="settings_group_security_tools">Безопасность и инструменты</string>
+    <string name="settings_group_workspace">Интерфейс и редактор</string>
+    <string name="settings_group_data_app">Данные и приложение</string>
     <string name="mcp_settings_enable">Включить локальный MCP-сервер</string>
     <string name="mcp_settings_enable_desc">Подключите локальных ИИ-ассистентов (Claude, Cursor, Antigravity) к заметкам, формулам и расписанию в реальном времени.</string>
     <string name="mcp_settings_status_listening">Активен · %1$s</string>

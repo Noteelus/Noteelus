@@ -62,14 +62,15 @@ import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeDropdownMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuItem
 import com.melanoxy.noteelus.ui.components.utils.clickable
+import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 
 // Réglages drawn as grouped cards: small grey headings, cards with a hairline between their rows,
 // and compact controls in the accent. Narrow enough for the Mac's left panel
 
-private val CardShape = RoundedCornerShape(12.dp)
-private val NestedCardShape = RoundedCornerShape(9.dp)
+private val CardShape = RoundedCornerShape(10.dp)
+private val NestedCardShape = RoundedCornerShape(8.dp)
 private val RowPadding = 12.dp
 
 internal val LocalInsideSettingsGroup = staticCompositionLocalOf { false }
@@ -84,32 +85,50 @@ fun SettingsSectionHeader(title: String) {
 }
 
 /**
- * Grouped rounded card container for collapsible Réglages sections, giving the settings list
- * clear rhythm and surface presence in both the Mac side panel and full-screen layouts.
+ * Grouped card container for collapsible Réglages sections with an optional uppercase eyebrow
+ * label, giving the settings sidebar crisp architectural hierarchy and surface weight.
  */
 @Composable
 fun SettingsGroupCard(
+    label: String? = null,
     inSidePanel: Boolean = false,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val isDark = Notee.colors.isDark
     val surfaceColor = if (inSidePanel && isDark) Notee.colors.menuBg else Notee.colors.cardBg
-    val borderColor = if (inSidePanel && isDark) Notee.colors.border.copy(alpha = 0.65f) else Notee.colors.cardBorder
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(CardShape)
-            .background(surfaceColor)
-            .border(1.dp, borderColor, CardShape),
-        content = content,
-    )
+    val borderColor = if (inSidePanel && isDark) Notee.colors.border.copy(alpha = 0.72f) else Notee.colors.cardBorder
+    Column(modifier = modifier.fillMaxWidth()) {
+        if (!label.isNullOrBlank()) {
+            Text(
+                text = label.uppercase(),
+                style = NoteeStyle().copy(
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.75.sp,
+                    color = Notee.colors.textMuted.copy(alpha = if (isDark) 0.85f else 0.9f),
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 6.dp, bottom = 5.dp),
+            )
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(CardShape)
+                .background(surfaceColor)
+                .border(1.dp, borderColor, CardShape),
+            content = content,
+        )
+    }
 }
 
 /**
- * Collapsible section row inside a [SettingsGroupCard]: displays a 28dp tinted icon badge,
- * title, optional 1-line subtitle, status dot / pill summary, and trailing chevron. When expanded,
- * child [SettingsCard] blocks render as recessed inset trays so borders never double up.
+ * Collapsible section row inside a [SettingsGroupCard]: displays a sharp monochrome 26dp icon
+ * tile (accented only when expanded), title, optional 1-line subtitle, status dot / mono tag,
+ * and trailing chevron. When expanded, child [SettingsCard] blocks render as recessed inset trays
+ * so borders never double up.
  */
 @Composable
 fun CollapsibleSettingsSection(
@@ -118,7 +137,6 @@ fun CollapsibleSettingsSection(
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
-    iconTint: Color? = null,
     subtitle: String? = null,
     summary: String? = null,
     badgeDotColor: Color? = null,
@@ -138,38 +156,41 @@ fun CollapsibleSettingsSection(
                 .hoverable(interactionSource)
                 .pointerHoverIcon(PointerIcon.Hand)
                 .clickable(role = Role.Button, onClick = onToggle)
-                .padding(horizontal = 10.dp, vertical = 9.dp),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (icon != null) {
-                val badgeColor = iconTint ?: Notee.colors.accent
-                val badgeShape = RoundedCornerShape(7.dp)
+                val tileShape = RoundedCornerShape(6.dp)
+                val tileBg = when {
+                    expanded -> Notee.colors.accent.copy(alpha = if (isDark) 0.16f else 0.12f)
+                    isDark -> Notee.colors.cardBg
+                    else -> Notee.colors.windowBg
+                }
+                val tileBorder = when {
+                    expanded -> Notee.colors.accent.copy(alpha = 0.42f)
+                    hovered -> Notee.colors.border
+                    isDark -> Notee.colors.border.copy(alpha = 0.7f)
+                    else -> Notee.colors.cardBorder
+                }
+                val glyphTint = when {
+                    expanded -> Notee.colors.accent
+                    hovered -> Notee.colors.text
+                    else -> Notee.colors.icon.copy(alpha = if (isDark) 0.88f else 0.82f)
+                }
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
-                        .clip(badgeShape)
-                        .background(
-                            badgeColor.copy(
-                                alpha = when {
-                                    expanded -> if (isDark) 0.25f else 0.18f
-                                    hovered -> if (isDark) 0.21f else 0.15f
-                                    else -> if (isDark) 0.16f else 0.12f
-                                }
-                            )
-                        )
-                        .border(
-                            width = 0.75.dp,
-                            color = badgeColor.copy(alpha = if (expanded) 0.45f else if (isDark) 0.30f else 0.24f),
-                            shape = badgeShape,
-                        ),
+                        .size(26.dp)
+                        .clip(tileShape)
+                        .background(tileBg)
+                        .border(0.75.dp, tileBorder, tileShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = badgeColor,
-                        modifier = Modifier.size(15.dp),
+                        tint = glyphTint,
+                        modifier = Modifier.size(14.5.dp),
                     )
                 }
             }
@@ -204,30 +225,24 @@ fun CollapsibleSettingsSection(
             if (badgeDotColor != null) {
                 Box(
                     modifier = Modifier
-                        .size(10.dp)
+                        .size(7.dp)
                         .clip(CircleShape)
-                        .background(badgeDotColor.copy(alpha = 0.20f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(badgeDotColor),
-                    )
-                }
+                        .background(badgeDotColor),
+                )
             }
             if (!summary.isNullOrBlank()) {
+                val pillShape = RoundedCornerShape(5.dp)
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(Notee.colors.insetBg)
+                        .clip(pillShape)
+                        .background(if (isDark) Notee.colors.cardBg else Notee.colors.windowBg)
+                        .border(0.5.dp, if (isDark) Notee.colors.border.copy(alpha = 0.7f) else Notee.colors.cardBorder, pillShape)
                         .padding(horizontal = 6.dp, vertical = 2.dp),
                 ) {
                     Text(
                         text = summary,
-                        style = NoteeStyle().copy(
-                            fontSize = 11.sp,
+                        style = EditorStyle().copy(
+                            fontSize = 10.5.sp,
                             fontWeight = FontWeight.Medium,
                             color = Notee.colors.textMuted,
                         ),
@@ -241,7 +256,7 @@ fun CollapsibleSettingsSection(
                 tint = when {
                     expanded -> Notee.colors.accent
                     hovered -> Notee.colors.textMuted
-                    else -> Notee.colors.textMuted.copy(alpha = 0.6f)
+                    else -> Notee.colors.textMuted.copy(alpha = 0.55f)
                 },
                 modifier = Modifier.size(13.dp).rotate(chevronRotation),
             )
@@ -265,7 +280,7 @@ fun CollapsibleSettingsSection(
             HorizontalDivider(
                 thickness = 0.5.dp,
                 color = Notee.colors.divider.copy(alpha = if (isDark) 0.65f else 0.8f),
-                modifier = Modifier.padding(start = if (icon != null && !expanded) 48.dp else 10.dp, end = 10.dp),
+                modifier = Modifier.padding(start = if (icon != null && !expanded) 46.dp else 10.dp, end = 10.dp),
             )
         }
     }

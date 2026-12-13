@@ -2095,6 +2095,10 @@
     <string name="settings_subtitle_notes_data">Çöp kutusu, yedek ve dışa aktarım</string>
     <string name="settings_subtitle_shortcuts">Klavye kısayolları</string>
     <string name="settings_subtitle_about">Güncellemeler, kılavuz ve destek</string>
+    <string name="settings_group_general">Genel ve senkronizasyon</string>
+    <string name="settings_group_security_tools">Güvenlik ve araçlar</string>
+    <string name="settings_group_workspace">Arayüz ve düzenleyici</string>
+    <string name="settings_group_data_app">Veri ve uygulama</string>
     <string name="mcp_settings_enable">Yerel MCP sunucusunu etkinleştir</string>
     <string name="mcp_settings_enable_desc">Yerel yapay zeka asistanlarını (Claude, Cursor, Antigravity) notlarınıza, formüllerinize ve ajandanıza gerçek zamanlı bağlayın.</string>
     <string name="mcp_settings_status_listening">Dinliyor · %1$s</string>
