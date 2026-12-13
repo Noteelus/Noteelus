@@ -178,6 +178,50 @@ internal fun McpSettingsContent(
 ) {
     SettingsSectionHeader(stringResource(Res.string.settings_section_mcp))
 
+    McpControlsCard(
+        state = state,
+        onSetEnabled = onSetEnabled,
+        onSetWriteEnabled = onSetWriteEnabled,
+        onSetClipboardEnabled = onSetClipboardEnabled,
+        onSetShowWriteToast = onSetShowWriteToast,
+        onSetAllSpacesAllowed = onSetAllSpacesAllowed,
+        onToggleSpaceAllowed = onToggleSpaceAllowed,
+    )
+
+    AnimatedVisibility(visible = state.enabled) {
+        Column(Modifier.fillMaxWidth()) {
+            Spacer(Modifier.height(10.dp))
+            McpClientsCard(
+                state = state,
+                feedbackMessage = feedbackMessage,
+                onInstallClient = onInstallClient,
+                onUninstallClient = onUninstallClient,
+                onCopyHttp = onCopyHttp,
+                onCopyStdio = onCopyStdio,
+                onRegenerateToken = onRegenerateToken,
+            )
+
+            Spacer(Modifier.height(10.dp))
+            McpActivityCard(
+                state = state,
+                onClearActivity = onClearActivity,
+                onOpenNote = onOpenNote,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun McpControlsCard(
+    state: DesktopMcpSettingsSnapshot,
+    onSetEnabled: (Boolean) -> Unit = {},
+    onSetWriteEnabled: (Boolean) -> Unit = {},
+    onSetClipboardEnabled: (Boolean) -> Unit = {},
+    onSetShowWriteToast: (Boolean) -> Unit = {},
+    onSetAllSpacesAllowed: () -> Unit = {},
+    onToggleSpaceAllowed: (String) -> Unit = {},
+) {
     SettingsCard(
         {
             Column(Modifier.fillMaxWidth()) {
@@ -258,109 +302,122 @@ internal fun McpSettingsContent(
             }
         } else null,
     )
+}
 
-    AnimatedVisibility(visible = state.enabled) {
-        Column(Modifier.fillMaxWidth()) {
-            Spacer(Modifier.height(10.dp))
-            SettingsCard(
-                {
-                    SettingsRow(
-                        label = stringResource(Res.string.mcp_settings_clients_title),
-                        description = stringResource(Res.string.mcp_settings_clients_desc),
-                        below = {
-                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                state.clients.forEach { item ->
-                                    McpClientRow(
-                                        status = item,
-                                        onInstall = { onInstallClient(item.client) },
-                                        onUninstall = { onUninstallClient(item.client) },
-                                    )
-                                }
-                                if (feedbackMessage != null) {
-                                    Text(
-                                        text = feedbackMessage,
-                                        style = NoteeStyle().copy(
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = Notee.colors.accent,
-                                        ),
-                                        modifier = Modifier.padding(top = 2.dp),
-                                    )
-                                }
-                            }
-                        },
-                    )
-                },
-                {
-                    SettingsRow(
-                        label = stringResource(Res.string.mcp_settings_manual_title),
-                        below = {
-                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Notee.colors.insetBg)
-                                        .border(0.5.dp, Notee.colors.border, RoundedCornerShape(8.dp))
-                                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                                ) {
-                                    Text(
-                                        text = state.endpointUrl,
-                                        style = EditorStyle().copy(fontSize = 11.5.sp, color = Notee.colors.text),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    if (state.maskedToken.isNotEmpty()) {
-                                        Text(
-                                            text = "Bearer ${state.maskedToken}",
-                                            style = EditorStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                }
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    McpChipButton(stringResource(Res.string.mcp_settings_copy_http), emphasized = true, onClick = onCopyHttp)
-                                    McpChipButton(stringResource(Res.string.mcp_settings_copy_stdio), emphasized = false, onClick = onCopyStdio)
-                                    McpChipButton(stringResource(Res.string.mcp_settings_regenerate_token), emphasized = false, onClick = onRegenerateToken)
-                                }
-                            }
-                        },
-                    )
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun McpClientsCard(
+    state: DesktopMcpSettingsSnapshot,
+    feedbackMessage: String? = null,
+    onInstallClient: (McpClientApp) -> Unit = {},
+    onUninstallClient: (McpClientApp) -> Unit = {},
+    onCopyHttp: () -> Unit = {},
+    onCopyStdio: () -> Unit = {},
+    onRegenerateToken: () -> Unit = {},
+) {
+    SettingsCard(
+        {
+            SettingsRow(
+                label = stringResource(Res.string.mcp_settings_clients_title),
+                description = stringResource(Res.string.mcp_settings_clients_desc),
+                below = {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        state.clients.forEach { item ->
+                            McpClientRow(
+                                status = item,
+                                onInstall = { onInstallClient(item.client) },
+                                onUninstall = { onUninstallClient(item.client) },
+                            )
+                        }
+                        if (feedbackMessage != null) {
+                            Text(
+                                text = feedbackMessage,
+                                style = NoteeStyle().copy(
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Notee.colors.accent,
+                                ),
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
+                    }
                 },
             )
-
-            Spacer(Modifier.height(10.dp))
-            SettingsCard(
-                {
-                    SettingsRow(
-                        label = stringResource(Res.string.mcp_settings_activity_title),
-                        trailing = if (state.recentActivity.isNotEmpty()) {
-                            { SettingsAction(stringResource(Res.string.mcp_settings_activity_clear), onClick = onClearActivity) }
-                        } else null,
-                        below = {
-                            if (state.recentActivity.isEmpty()) {
+        },
+        {
+            SettingsRow(
+                label = stringResource(Res.string.mcp_settings_manual_title),
+                below = {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Notee.colors.insetBg)
+                                .border(0.5.dp, Notee.colors.border, RoundedCornerShape(8.dp))
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Text(
+                                text = state.endpointUrl,
+                                style = EditorStyle().copy(fontSize = 11.5.sp, color = Notee.colors.text),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (state.maskedToken.isNotEmpty()) {
                                 Text(
-                                    text = stringResource(Res.string.mcp_settings_activity_empty),
-                                    style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textMuted),
+                                    text = "Bearer ${state.maskedToken}",
+                                    style = EditorStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
-                            } else {
-                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    state.recentActivity.take(8).forEach { entry ->
-                                        McpActivityRow(entry = entry, onOpenNote = onOpenNote)
-                                    }
-                                }
                             }
-                        },
-                    )
+                        }
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            McpChipButton(stringResource(Res.string.mcp_settings_copy_http), emphasized = true, onClick = onCopyHttp)
+                            McpChipButton(stringResource(Res.string.mcp_settings_copy_stdio), emphasized = false, onClick = onCopyStdio)
+                            McpChipButton(stringResource(Res.string.mcp_settings_regenerate_token), emphasized = false, onClick = onRegenerateToken)
+                        }
+                    }
                 },
             )
-        }
-    }
+        },
+    )
+}
+
+@Composable
+internal fun McpActivityCard(
+    state: DesktopMcpSettingsSnapshot,
+    onClearActivity: () -> Unit = {},
+    onOpenNote: (Long) -> Unit = {},
+) {
+    SettingsCard(
+        {
+            SettingsRow(
+                label = stringResource(Res.string.mcp_settings_activity_title),
+                trailing = if (state.recentActivity.isNotEmpty()) {
+                    { SettingsAction(stringResource(Res.string.mcp_settings_activity_clear), onClick = onClearActivity) }
+                } else null,
+                below = {
+                    if (state.recentActivity.isEmpty()) {
+                        Text(
+                            text = stringResource(Res.string.mcp_settings_activity_empty),
+                            style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textMuted),
+                        )
+                    } else {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            state.recentActivity.take(8).forEach { entry ->
+                                McpActivityRow(entry = entry, onOpenNote = onOpenNote)
+                            }
+                        }
+                    }
+                },
+            )
+        },
+    )
 }
 
 @Composable

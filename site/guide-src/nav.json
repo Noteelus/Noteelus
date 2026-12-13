@@ -67,6 +67,12 @@
           "title": "Teamwork, Sharing & Local Wi-Fi",
           "description": "Share a live note or folder via Google Drive, or edit together in real time on the same Wi-Fi with LAN Spaces.",
           "file": "teamwork-and-sharing.md"
+        },
+        {
+          "slug": "ai-assistants-mcp",
+          "title": "AI Assistants (MCP)",
+          "description": "Connect local AI assistants such as Claude, Cursor, or Antigravity to your notes, live formulas, agenda, and attachments.",
+          "file": "ai-assistants-mcp.md"
         }
       ]
     },

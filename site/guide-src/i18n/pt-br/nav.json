@@ -67,6 +67,12 @@
           "title": "Trabalho em equipe, compartilhamento e Wi-Fi local",
           "description": "Compartilhe uma nota ou pasta ao vivo pelo Google Drive ou edite em conjunto em tempo real na mesma rede Wi-Fi com os Espaços LAN.",
           "file": "teamwork-and-sharing.md"
+        },
+        {
+          "slug": "ai-assistants-mcp",
+          "title": "Assistentes de IA (MCP)",
+          "description": "Conecte assistentes de IA locais como Claude, Cursor ou Antigravity às suas notas, fórmulas ao vivo, agenda e anexos.",
+          "file": "ai-assistants-mcp.md"
         }
       ]
     },

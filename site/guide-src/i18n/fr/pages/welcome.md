@@ -17,6 +17,7 @@ Tout reste enregistré localement sur votre ordinateur ou votre téléphone. Vou
 - [Captures et presse-papiers](/guide/quick-capture-and-clipboard/) | Prenez des captures d'écran, défilantes ou vidéo avec son, des Webclips, du texte OCR et consultez l'historique du presse-papiers depuis la barre de menu.
 - [Synchronisation ordinateur et mobile](/guide/phone-and-sync/) | Envoyez l'application Android sur votre téléphone par QR code et synchronisez vos appareils via votre propre Google Drive.
 - [Travail d'équipe et Wi-Fi local](/guide/teamwork-and-sharing/) | Partagez un programme de voyage par lien ou modifiez des notes en direct sur le même Wi-Fi avec les Espaces LAN.
+- [Assistants IA (MCP)](/guide/ai-assistants-mcp/) | Connectez Claude, Cursor ou Antigravity en local pour chercher et modifier vos notes, formules, agenda et pièces jointes.
 - [Dossiers privés verrouillés](/guide/privacy-and-vaults/) | Protégez passeports, avis d'imposition et journaux personnels par mot de passe ou biométrie.
 - [Mots de passe, codes 2FA et cartes](/guide/keychain/) | Conservez identifiants, codes 2FA à 6 chiffres et cartes bancaires avec remplissage automatique Android et saisie auto sur ordinateur.
 :::
