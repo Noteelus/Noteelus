@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.188] - 2026-12-13
+- Refined the **Settings** panel to use monochrome `26 dp` icon tiles (accented only on the expanded section), subtle uppercase group headers, sharper card corners, and a monospace version tag.
+- Restored **click-to-deploy** on all **Agenda** board task cards (with zero hover expansion), revealing the deadline, linked note, substep checkboxes, and inline `+ Add a substep…` trigger directly inside any clicked card.
+
 ## [1.0.187] - 2026-12-13
 - Added **substeps** with rounded-square checkboxes, completion progress bars, and clickable percentage pills to **Agenda** board and day tasks (Room `v22 → v23` migration + Google Drive `agenda.json` sync), while removing the redundant parent checkbox and hover expansion animation on board cards.
 - Refined the **Settings** panel into 4 grouped cards with tinted `28 dp` category icon badges, live subtitles per section, and recessed expanded trays without double borders.
