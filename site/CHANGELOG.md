@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.177] - 2026-12-13
+- Replaced the Desktop **Agenda** header **Note** button with Noteelus's native right-edge unfold handle (`◀`) and native 3-dot splitter pill when expanded.
+- Removed the duplicate note title header band and trailing expand button inside the **Agenda** side note in both **Editor** and **Preview** modes.
+
 ## [1.0.176] - 2026-12-13
 - Added an optional, resizable right-hand **Note** workspace beside the Desktop **Agenda** via a header **Note** toggle and draggable split divider, with **Editor | Preview** mode switching, note tabs, and direct note opening from **Agenda** and the explorer.
 - Kept **Agenda** usable in split view with automatic compact full-width list layout when the left column narrows.
