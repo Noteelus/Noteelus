@@ -8,6 +8,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.pointer.PointerButton
@@ -79,36 +80,37 @@ internal class OffScreenScene(width: Int, height: Int, content: @Composable () -
         return nodes
     }
 
-    // A click in the middle of the first element described so, where a user aims, once it stands
-    // still: a panel that slides in moves what it holds
+    // A click in the middle of the first element described so, where a user aims, once it is
+    // unclipped and stands still: a panel that reveals via clipToBounds keeps its children's clipped
+    // bounds empty until the reveal reaches them, then grows them until the spring settles
     fun clickOn(description: String) {
-        var position = centerOf(description)
-        repeat(30) {
+        var bounds = boundsOf(description)
+        repeat(40) {
             Thread.sleep(100)
-            val now = centerOf(description)
-            if (now == position) {
-                click(checkNotNull(now) { "nothing on the screen is « $description »" })
+            val now = boundsOf(description)
+            if (now != null && !now.isEmpty && now == bounds) {
+                click(now.center)
                 return
             }
-            position = now
+            bounds = now
         }
-        error("« $description » never stood still")
+        error("« $description » never stood still (last bounds: $bounds)")
     }
 
-    private fun centerOf(description: String): Offset? {
-        var center: Offset? = null
+    private fun boundsOf(description: String): Rect? {
+        var bounds: Rect? = null
         SwingUtilities.invokeAndWait {
             val matches: (SemanticsNode) -> Boolean = { node ->
                 node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(description) == true ||
                     node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == description } == true
             }
-            center = scene.semanticsOwners.firstNotNullOfOrNull { owner ->
+            bounds = scene.semanticsOwners.firstNotNullOfOrNull { owner ->
                 firstMatch(owner.rootSemanticsNode) { node ->
                     matches(node) && node.config.getOrNull(SemanticsActions.OnClick) != null
                 } ?: firstMatch(owner.rootSemanticsNode, matches)
-            }?.boundsInRoot?.center
+            }?.boundsInRoot
         }
-        return center
+        return bounds
     }
 
     private fun click(position: Offset) {
