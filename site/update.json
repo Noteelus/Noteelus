@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.174",
+  "version": "1.0.175",
   "publishedAt": "2026-12-13",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.174",
-  "summary": "- Unified **Agenda** into a single global view (removing the *Active | All* space switcher and deduplicating default magnets across spaces), while keeping access to notes from all spaces with Space badges in the note picker. - Added standalone Google Calendar account sign-in directly from Settings (independent of Google Drive), multi-account calendar sync, and a target calendar selector when creating events. - Added event recurrence frequencies (*None*, *Daily*, *Mon\u2013Fri*, *Weekly*, *Monthly*, *Yearly*) with Google Calendar `RRULE` support and local recurring expansion (Room v21 migration), alongside a redesigned **Agenda** event dialog. - Replaced the Desktop **Agenda** *Today* pill with a clickable full date title (`Weekday Day Month Year \u25be`) anchored to the calendar navigator popover. - Made the *Visible calendars* list (with compact checkboxes) and non-empty *Trash* section collapsed by default in Settings.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.175",
+  "summary": "- Merged **Google Drive** and **Google Calendar** into a single **Google Drive & Calendar** Settings section, placing each account's collapsible *Visible calendars* list and controls inside one account card while keeping support for Calendar-only accounts. - Enabled single Google OAuth sign-in on Desktop and Android so signing into a Google account grants and connects both Drive and Google Calendar in one consent flow, with automatic initial calendar sync and unified sign-out handling.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.174-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.174/Noteelus-1.0.174-mac-apple-silicon.pkg",
-      "size": 130993185,
-      "sha256": "17f706a07b2042e92acb27531f7321dba9c300d9c86b6eb8a411d96ea60dc063"
+      "name": "Noteelus-1.0.175-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.175/Noteelus-1.0.175-mac-apple-silicon.pkg",
+      "size": 131013613,
+      "sha256": "c1fcf60d6f0793cc0c68c34eeec066a5a41f7ed870719bb7670279aacab2dfee"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.174-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.174/Noteelus-1.0.174-mac-intel.pkg",
-      "size": 142792033,
-      "sha256": "f0c94b4f2cc27138d37f2072c94ab0aed54fe25dc68f60fc7f0bb352d6134a58"
+      "name": "Noteelus-1.0.175-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.175/Noteelus-1.0.175-mac-intel.pkg",
+      "size": 142812862,
+      "sha256": "5e0448432aa7be79d8e9f3ace7a05b19a739c4d38aec0b3a6e256fd73b888290"
     },
     "windows": {
-      "name": "Noteelus-1.0.174-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.174/Noteelus-1.0.174-windows.exe",
-      "size": 98335371,
-      "sha256": "30e5404d9e336df43535ebb4997dfff73aee637ce9236f155476495cdf3682c9"
+      "name": "Noteelus-1.0.175-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.175/Noteelus-1.0.175-windows.exe",
+      "size": 98354749,
+      "sha256": "cf1ea68553e6e56d92fd257e777a237921f426dec33ec2e2b3a76b4401ca1128"
     },
     "android": {
-      "name": "Noteelus-1.0.174-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.174/Noteelus-1.0.174-android.apk",
-      "size": 15935302,
-      "sha256": "8c07096339dc9b44dd2920c7023e8e6919f8a26cce0c788110b204e5c6a33976"
+      "name": "Noteelus-1.0.175-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.175/Noteelus-1.0.175-android.apk",
+      "size": 15935538,
+      "sha256": "875a95dc3ce82aefe740f4faf6653239262f13cc2b288420d45cf0ee3f0d057a"
     }
   }
 }
