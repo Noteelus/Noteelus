@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.175] - 2026-12-13
+- Merged **Google Drive** and **Google Calendar** into a single **Google Drive & Calendar** Settings section, placing each account's collapsible *Visible calendars* list and controls inside one account card while keeping support for Calendar-only accounts.
+- Enabled single Google OAuth sign-in on Desktop and Android so signing into a Google account grants and connects both Drive and Google Calendar in one consent flow, with automatic initial calendar sync and unified sign-out handling.
+
 ## [1.0.174] - 2026-12-13
 - Unified **Agenda** into a single global view (removing the *Active | All* space switcher and deduplicating default magnets across spaces), while keeping access to notes from all spaces with Space badges in the note picker.
 - Added standalone Google Calendar account sign-in directly from Settings (independent of Google Drive), multi-account calendar sync, and a target calendar selector when creating events.
