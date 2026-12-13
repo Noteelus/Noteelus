@@ -70,16 +70,20 @@ import com.melanoxy.noteelus.ui.components.fileDrop.ClipboardAttachments
 import com.melanoxy.noteelus.ui.components.fileDrop.ClipboardPaste
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformInputStream
 import com.melanoxy.noteelus.ui.components.fileKit.core.extension
+import com.melanoxy.noteelus.data.services.FileOpener
 import com.melanoxy.noteelus.data.services.GalleryFile
 import com.melanoxy.noteelus.data.services.GallerySide
 import com.melanoxy.noteelus.data.services.MediaEditorEngine
+import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.ui.components.items.mediaEditor.MediaEditorDialog
+import com.melanoxy.noteelus.ui.screens.composition.AttachmentActions
 import com.melanoxy.noteelus.ui.screens.composition.FileType
 import com.melanoxy.noteelus.notee.format.embed
 import com.melanoxy.noteelus.notee.format.isAPicture
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.GalleryFilter
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.GalleryLibrary
+import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.GalleryMediaActions
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.NoteFilesGalleryDialog
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.NoteFilesLibraryDialog
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.NoteFilesGalleryState
@@ -1957,6 +1961,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             initialFilter = if (picturesBeside != null) GalleryFilter.Pictures else GalleryFilter.All,
             poster = { path, width -> getKoin().getOrNull<VideoPlayer>()?.posterOf(path, width) },
         )
+        val media = galleryMediaActions()
         return NoteeDialogBoxStateItem(wholeContent = { steps ->
             NoteFilesGalleryDialog(
                 state = state,
@@ -1977,6 +1982,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     steps.show(null)
                     addNewFilesToJoinInCurrentNote(files)
                 } else null,
+                media = media,
             )
         })
     }
@@ -2110,6 +2116,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             legend = MutableStateFlow(""),
             poster = { path, width -> getKoin().getOrNull<VideoPlayer>()?.posterOf(path, width) },
         )
+        val media = galleryMediaActions()
         noteeManager.triggerNoteeDialogBox(NoteeDialogBoxStateItem(wholeContent = { steps ->
             close = { steps.show(null) }
             NoteFilesLibraryDialog(
@@ -2132,8 +2139,42 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     steps.show(null)
                     triggerJoinFileDialogBox()
                 },
+                media = media,
             )
         }))
+    }
+
+    private fun galleryMediaActions(): GalleryMediaActions? {
+        val koin = getKoin()
+        val opener = koin.getOrNull<FileOpener>() ?: return null
+        val soundPlayer = koin.getOrNull<SoundPlayer>() ?: return null
+        val videoPlayer = koin.getOrNull<VideoPlayer>() ?: return null
+        val actions = AttachmentActions(
+            scope = viewModelScope,
+            storage = { fileStorageManager },
+            opener = { opener },
+            player = { soundPlayer },
+            videos = { videoPlayer },
+            say = { noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(it)) },
+            vault = { koin.getOrNull<ContainerVault>() },
+        )
+        return GalleryMediaActions(
+            playback = actions.playback,
+            audio = actions.audio,
+            playsVideoItself = { name -> videoPlayer.playsItself(name) },
+            playsSoundItself = { name -> soundPlayer.playsItself(name) },
+            posterOf = { file, width -> actions.posterOf(file, width) },
+            waveformOf = { file -> actions.waveformOf(file) },
+            onPlayOrPause = actions::playOrPause,
+            onSeek = actions::seek,
+            onVolumeChange = actions::setVolume,
+            onToggleMute = actions::toggleMute,
+            onToggleLoop = actions::toggleLoop,
+            onPauseIfPlaying = actions::pauseIfPlaying,
+            onFullWindow = actions::openFullWindow,
+            onOpenFile = actions::open,
+            onStop = actions::stop,
+        )
     }
 
     // The files chosen in the gallery, written as the picker writes its own, in one step, at the

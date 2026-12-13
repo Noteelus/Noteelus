@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.ui.components.items.noteFilesGallery
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,8 +28,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -60,27 +65,38 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.data.services.AudioWaveform
 import com.melanoxy.noteelus.data.services.GalleryFile
 import com.melanoxy.noteelus.data.services.GalleryKind
 import com.melanoxy.noteelus.data.services.GalleryNote
+import com.melanoxy.noteelus.data.services.VideoPoster
 import com.melanoxy.noteelus.data.vault.VaultState
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAudioState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeEntry
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeKind
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteePlayback
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowsDiagonal
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
+import com.melanoxy.noteelus.ui.icons.noteeiconpack.FullWindow
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Polaroid
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.Notee
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.a11y_gallery_note
 import noteelus.composeapp.generated.resources.a11y_gallery_tag
+import noteelus.composeapp.generated.resources.composition_attachment_open
+import noteelus.composeapp.generated.resources.composition_audio_play
+import noteelus.composeapp.generated.resources.composition_picture_open_large
 import noteelus.composeapp.generated.resources.file_name_untitled
 import noteelus.composeapp.generated.resources.gallery_badge_gif
 import noteelus.composeapp.generated.resources.gallery_filter_others
@@ -124,6 +140,27 @@ class GalleryLibrary(
     fun takes(file: GalleryFile): Boolean = openNote.let { note -> note != null && file.containerUuid == note.containerUuid }
 }
 
+// Playback and file-opening actions for the files gallery & library: lets videos and sounds play
+// inside NoteeLargeView (including in-memory streaming for open encrypted containers) and opens
+// PDFs and other documents via FileOpener, always stopping playback when the dialog closes or locks.
+class GalleryMediaActions(
+    val playback: StateFlow<NoteePlayback?>,
+    val audio: StateFlow<NoteeAudioState>,
+    val playsVideoItself: (String) -> Boolean,
+    val playsSoundItself: (String) -> Boolean,
+    val posterOf: suspend (NoteeAttachedFile, Int) -> VideoPoster?,
+    val waveformOf: suspend (NoteeAttachedFile) -> AudioWaveform?,
+    val onPlayOrPause: (NoteeAttachedFile) -> Unit,
+    val onSeek: (NoteeAttachedFile, Long) -> Unit,
+    val onVolumeChange: (Float) -> Unit,
+    val onToggleMute: () -> Unit,
+    val onToggleLoop: () -> Unit,
+    val onPauseIfPlaying: (NoteeAttachedFile) -> Unit,
+    val onFullWindow: (NoteeAttachedFile) -> Unit,
+    val onOpenFile: (NoteeAttachedFile) -> Unit,
+    val onStop: () -> Unit,
+)
+
 // The library on screen: the gallery's dialog with what the library adds. It goes when an encrypted
 // container that was open as it showed locks: nothing of a locked container stays listed (the app's
 // own lock takes the dialog host's dialogs out, this one with them)
@@ -136,6 +173,7 @@ fun NoteFilesLibraryDialog(
     onClose: () -> Unit,
     onAdd: (List<GalleryFile>) -> Unit,
     onNewFiles: () -> Unit,
+    media: GalleryMediaActions? = null,
 ) {
     DisposableEffect(state) {
         onShown(true)
@@ -145,9 +183,14 @@ fun NoteFilesLibraryDialog(
         val open = vaultState.collectAsState().value.open
         val atFirst = remember(state) { open }
         val close by rememberUpdatedState(onClose)
-        LaunchedEffect(open) { if (!open.containsAll(atFirst)) close() }
+        LaunchedEffect(open) {
+            if (!open.containsAll(atFirst)) {
+                media?.onStop()
+                close()
+            }
+        }
     }
-    NoteFilesGalleryDialog(state = state, onBack = onClose, onClose = onClose, onAdd = onAdd, onNewFiles = onNewFiles, library = library)
+    NoteFilesGalleryDialog(state = state, onBack = onClose, onClose = onClose, onAdd = onAdd, onNewFiles = onNewFiles, library = library, media = media)
 }
 
 // ---- THE TAGS THE APP GIVES ----
@@ -299,6 +342,8 @@ internal fun LibraryBottom(
     hasAPointer: Boolean,
     side: Dp,
     onAdd: (List<GalleryFile>) -> Unit,
+    media: GalleryMediaActions? = null,
+    onOpenFile: ((GalleryFile) -> Unit)? = null,
 ) {
     val chosen = state.chosenFiles()
     val around = Modifier.fillMaxWidth().animateContentSize(tween(durationMillis = 140))
@@ -316,6 +361,7 @@ internal fun LibraryBottom(
     }
     val notes = remember(chosen) { chosen.flatMap { it.notes }.distinctBy { it.id } }
     val goes = remember(chosen, library) { chosen.filter(library::takes) }
+    val singleOpenable = chosen.singleOrNull()?.takeIf { onOpenFile != null && canOpenFromGallery(it, media) }
     val what: @Composable (Modifier) -> Unit = { modifier ->
         Column(modifier) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -361,6 +407,29 @@ internal fun LibraryBottom(
             }
         }
     }
+    val openSingle: (@Composable (Modifier) -> Unit)? = singleOpenable?.let { file ->
+        { modifier ->
+            OutlinedButton(
+                onClick = { onOpenFile?.invoke(file) },
+                modifier = modifier.pointerHoverIcon(PointerIcon.Hand),
+                shape = RoundedCornerShape(CornerShapeInSize),
+                border = BorderStroke(1.dp, Notee.colors.border),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = Notee.colors.insetBg.compositeOver(Notee.colors.dialogBg),
+                    contentColor = Notee.colors.textDefault,
+                ),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+            ) {
+                Icon(
+                    imageVector = openActionIconOf(file.kind),
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(7.dp))
+                Text(text = stringResource(openActionLabelOf(file.kind)), maxLines = 1)
+            }
+        }
+    }
     val add: @Composable (Modifier) -> Unit = { modifier ->
         Button(
             onClick = { onAdd(goes) },
@@ -373,11 +442,21 @@ internal fun LibraryBottom(
     }
     if (isNarrow) Column(around) {
         what(Modifier.fillMaxWidth())
-        if (goes.isNotEmpty()) add(Modifier.padding(top = 12.dp).fillMaxWidth().height(44.dp))
+        if (openSingle != null || goes.isNotEmpty()) Row(
+            modifier = Modifier.padding(top = 12.dp).fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (openSingle != null) openSingle(Modifier.weight(1f).height(44.dp))
+            if (goes.isNotEmpty()) add(Modifier.weight(1f).height(44.dp))
+        }
     } else Row(around.heightIn(min = CHOSEN_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
         what(Modifier.weight(1f))
+        if (openSingle != null) {
+            Spacer(Modifier.width(12.dp))
+            openSingle(Modifier.height(CONTROL))
+        }
         if (goes.isNotEmpty()) {
-            Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(if (openSingle != null) 8.dp else 16.dp))
             add(Modifier.height(CONTROL))
         }
     }
@@ -417,18 +496,87 @@ private fun NoteChip(note: GalleryNote, onGoTo: (GalleryNote) -> Unit) {
 
 internal const val LIBRARY_LARGE_KEY = "library"
 
-// Whether the library opens that file large: a picture or a gif. A video's player belongs to the
-// pane of its note, and a sealed one would need a copy in clear, which the gallery never writes
-internal fun opensLarge(file: GalleryFile): Boolean = file.kind == GalleryKind.Picture || file.kind == GalleryKind.Gif
+internal fun openActionLabelOf(kind: GalleryKind): StringResource = when (kind) {
+    GalleryKind.Picture, GalleryKind.Gif, GalleryKind.Video -> Res.string.composition_picture_open_large
+    GalleryKind.Sound -> Res.string.composition_audio_play
+    GalleryKind.Other -> Res.string.composition_attachment_open
+}
 
-// The pictures and gifs shown, as the Stage walks them: in the mosaic's order, each called by the
-// words written for it
-internal fun libraryLargeEntries(files: List<GalleryFile>): List<NoteeLargeEntry> {
-    val attached = files.map { NoteeAttachedFile(alt = it.caption ?: it.name?.substringBeforeLast('.') ?: "", name = it.storedName, path = it.path, hasIgnoredAttributes = false) }
-    val uiState = NoteeAttachmentUiState(kind = NoteeAttachmentKind.Gallery, files = attached)
-    return attached.mapIndexed { index, file ->
-        NoteeLargeEntry(LIBRARY_LARGE_KEY, index, file, if (files[index].kind == GalleryKind.Gif) NoteeLargeKind.Gif else NoteeLargeKind.Picture, uiState)
+internal fun openActionIconOf(kind: GalleryKind): ImageVector = when (kind) {
+    GalleryKind.Picture, GalleryKind.Gif, GalleryKind.Video -> ActionbarIconPack.ArrowsDiagonal
+    GalleryKind.Sound -> Icons.Filled.PlayArrow
+    GalleryKind.Other -> NoteeIconPack.FullWindow
+}
+
+internal fun galleryAttachedFileOf(file: GalleryFile): NoteeAttachedFile = NoteeAttachedFile(
+    alt = file.caption ?: file.name?.substringBeforeLast('.') ?: "",
+    name = file.storedName,
+    path = file.path,
+    hasIgnoredAttributes = false,
+    sizeBytes = file.size,
+)
+
+// Whether a file opens inside NoteeLargeView: pictures and gifs always do; videos and sounds do
+// whenever playback actions are wired (both plain and open encrypted containers).
+internal fun opensLarge(file: GalleryFile, media: GalleryMediaActions? = null): Boolean = when (file.kind) {
+    GalleryKind.Picture, GalleryKind.Gif -> true
+    GalleryKind.Video, GalleryKind.Sound -> media != null
+    GalleryKind.Other -> false
+}
+
+// Whether a file can be opened directly from the gallery/library (large viewer or system FileOpener)
+internal fun canOpenFromGallery(file: GalleryFile, media: GalleryMediaActions? = null): Boolean =
+    opensLarge(file, media) || (file.kind == GalleryKind.Other && media != null)
+
+// The pictures, gifs, videos and sounds shown, as the Stage walks them in the mosaic's order
+internal fun libraryLargeEntries(
+    files: List<GalleryFile>,
+    media: GalleryMediaActions? = null,
+): List<NoteeLargeEntry> = files.mapIndexed { index, galleryFile ->
+    val attached = galleryAttachedFileOf(galleryFile)
+    val kind = when (galleryFile.kind) {
+        GalleryKind.Gif -> NoteeLargeKind.Gif
+        GalleryKind.Video -> NoteeLargeKind.Video
+        GalleryKind.Sound -> NoteeLargeKind.Audio
+        else -> NoteeLargeKind.Picture
     }
+    val uiState = when (galleryFile.kind) {
+        GalleryKind.Video -> NoteeAttachmentUiState(
+            kind = NoteeAttachmentKind.Video,
+            files = listOf(attached),
+            playback = media?.playback ?: MutableStateFlow(null),
+            audio = media?.audio ?: MutableStateFlow(NoteeAudioState()),
+            playsItself = media?.playsVideoItself?.invoke(galleryFile.storedName) ?: false,
+            onOpen = { f -> media?.onOpenFile?.invoke(f) },
+            onPlayOrPause = { f -> media?.onPlayOrPause?.invoke(f) },
+            onSeek = { f, pos -> media?.onSeek?.invoke(f, pos) },
+            onVolumeChange = { v -> media?.onVolumeChange?.invoke(v) },
+            onToggleMute = { media?.onToggleMute?.invoke() },
+            posterOf = { f, w -> media?.posterOf?.invoke(f, w) },
+            onPauseIfPlaying = { f -> media?.onPauseIfPlaying?.invoke(f) },
+            onFullWindow = { f -> media?.onFullWindow?.invoke(f) },
+        )
+        GalleryKind.Sound -> NoteeAttachmentUiState(
+            kind = NoteeAttachmentKind.Audio,
+            files = listOf(attached),
+            playback = media?.playback ?: MutableStateFlow(null),
+            audio = media?.audio ?: MutableStateFlow(NoteeAudioState()),
+            playsItself = media?.playsSoundItself?.invoke(galleryFile.storedName) ?: false,
+            onOpen = { f -> media?.onOpenFile?.invoke(f) },
+            onPlayOrPause = { f -> media?.onPlayOrPause?.invoke(f) },
+            onSeek = { f, pos -> media?.onSeek?.invoke(f, pos) },
+            onVolumeChange = { v -> media?.onVolumeChange?.invoke(v) },
+            onToggleMute = { media?.onToggleMute?.invoke() },
+            onToggleLoop = { media?.onToggleLoop?.invoke() },
+            waveformOf = { f -> media?.waveformOf?.invoke(f) },
+            onPauseIfPlaying = { f -> media?.onPauseIfPlaying?.invoke(f) },
+        )
+        else -> NoteeAttachmentUiState(
+            kind = NoteeAttachmentKind.Gallery,
+            files = listOf(attached),
+        )
+    }
+    NoteeLargeEntry(LIBRARY_LARGE_KEY, index, attached, kind, uiState)
 }
 
 // ---- THE SIGNS OF THE TAGS, drawn in lines as the app's icons are (Tabler's) ----

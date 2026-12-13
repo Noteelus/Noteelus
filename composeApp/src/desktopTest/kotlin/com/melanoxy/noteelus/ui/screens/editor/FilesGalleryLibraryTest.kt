@@ -301,6 +301,85 @@ class FilesGalleryLibraryTest {
         }
     }
 
+    // Videos and sounds open in the large view (via long press, the hover button, or the bottom
+    // bar's button) and can be navigated alongside pictures; PDFs open via FileOpener without
+    // leaving the library, and closing the library stops playback
+    @Test
+    fun videosSoundsAndPdfsCanAllBeOpenedFromTheLibrary() = runBlocking {
+        val photo = stored("plage.png", "plage")
+        delay(5)
+        val clip = stored("mer.mp4", "mer")
+        delay(5)
+        val audio = stored("minuteur.wav", "minuteur")
+        delay(5)
+        val pdf = stored("hotel.pdf", "hotel")
+        app.folder(
+            "Projets",
+            "Voyage" to "![Plage du sud]($photo)\n\n![Vagues bleues]($clip)\n\n![Minuteur four]($audio)\n\n![Réservation hôtel]($pdf)",
+        )
+        scene().use { screen ->
+            screen.openTheLibrary()
+            app.waitUntil("all 4 files are listed") { screen.tiles().size == 4 }
+
+            // 1. Selecting a video (with no note open) offers « Agrandir » in the bottom bar
+            screen.clickTile("Vagues bleues")
+            app.waitUntil("the open-large button appears in the bottom bar") { screen.boundsOf(hasText("Agrandir")) != null }
+            assertTrue(screen.texts.none { it.first.startsWith("Ajouter") })
+            screen.clickOn(hasText("Agrandir"))
+            app.waitUntil("video opens in large view") { screen.isLargeShown() }
+            screen.showTheAnimationsToTheEnd()
+            // Large view order (newest first, excluding PDF): Minuteur four (1/3), Vagues bleues (2/3), Plage du sud (3/3)
+            assertTrue(screen.texts.any { "2 / 3" in it.first }, screen.texts.map { it.first }.toString())
+            // PageUp moves from video to the audio entry (1/3)
+            screen.pressKey(Key.PageUp)
+            app.waitUntil("navigated to audio entry") { screen.texts.any { "1 / 3" in it.first } }
+            assertTrue(screen.texts.any { "Minuteur four" in it.first }, screen.texts.map { it.first }.toString())
+            screen.pressKey(Key.Escape)
+            app.waitUntil("large view closed") { !screen.isLargeShown() }
+            screen.showTheAnimationsToTheEnd()
+            // Deselect Vagues bleues
+            screen.clickTile("Vagues bleues")
+
+            // 2. Long-press on an audio opens it in large view and starts playback; Esc pauses it
+            val audioCenter = checkNotNull(screen.boundsOf(tileNamed("Minuteur four"))).center
+            screen.longPressAt(audioCenter.x, audioCenter.y)
+            app.waitUntil("audio opens in large view") { screen.isLargeShown() }
+            screen.showTheAnimationsToTheEnd()
+            assertTrue(screen.texts.any { "1 / 3" in it.first })
+            screen.pressKey(Key.Escape)
+            app.waitUntil("large view closed after audio") { !screen.isLargeShown() }
+            screen.showTheAnimationsToTheEnd()
+
+            // 3. Selecting a PDF offers « Ouvrir » in the bottom bar and opens it via FileOpener
+            screen.clickTile("Réservation hôtel")
+            app.waitUntil("the open button appears for PDF") { screen.boundsOf(hasText("Ouvrir")) != null }
+            screen.clickOn(hasText("Ouvrir"))
+            app.waitUntil("FileOpener opened the PDF") { app.fileOpener.opened.any { it.endsWith(pdf) } }
+            assertFalse(screen.isLargeShown())
+            assertTrue(screen.isLibraryShown(), "library stays open when launching an external viewer")
+            screen.clickTile("Réservation hôtel")
+
+            // 4. Long-press on a PDF also opens it via FileOpener without choosing it
+            val beforePdfCount = app.fileOpener.opened.size
+            val pdfCenter = checkNotNull(screen.boundsOf(tileNamed("Réservation hôtel"))).center
+            screen.longPressAt(pdfCenter.x, pdfCenter.y)
+            app.waitUntil("long-press opened the PDF") { app.fileOpener.opened.size > beforePdfCount }
+            assertTrue(screen.texts.none { it.first == "Voyage" }, "long-press on PDF did not select it")
+
+            // 5. Hovering a picture reveals its 1-click open button, which opens large without selecting
+            val photoBounds = checkNotNull(screen.boundsOf(tileNamed("Plage du sud")))
+            screen.hoverAt(photoBounds.center.x, photoBounds.center.y)
+            app.waitUntil("hover open button appears") { screen.boundsOf(described("Agrandir")) != null }
+            screen.clickOn(described("Agrandir"))
+            app.waitUntil("hover button opened large view") { screen.isLargeShown() }
+            screen.showTheAnimationsToTheEnd()
+            assertTrue(screen.texts.any { "3 / 3" in it.first })
+            screen.pressKey(Key.Escape)
+            app.waitUntil("large view closed") { !screen.isLargeShown() }
+            assertTrue(screen.texts.none { it.first == "Voyage" }, "hover open button did not select the tile")
+        }
+    }
+
     // ---- THE TAGS THE APP GIVES ----
 
     // Two tags chosen: both must hold. The kinds, of which a file has one, replace one another; GIF

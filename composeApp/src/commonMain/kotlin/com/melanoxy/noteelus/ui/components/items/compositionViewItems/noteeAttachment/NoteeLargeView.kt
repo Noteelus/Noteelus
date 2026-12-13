@@ -187,7 +187,7 @@ private const val LEFT_PLAYING_MILLIS = 600L
 private const val VIDEO_KEY_SEEK_STEP_MILLIS = 5_000L
 private const val VIDEO_KEY_VOLUME_STEP = 0.05f
 
-private fun NoteeLargeEntry.playOrPauseVideo() {
+private fun NoteeLargeEntry.playOrPauseMedia() {
     if (uiState.kind == NoteeAttachmentKind.OnlineOnly) {
         val stream = uiState.onPlayStream
         if (stream != null && uiState.playsItself) stream(file) else uiState.onFetchTemp?.invoke(file)
@@ -339,19 +339,19 @@ private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, 
     // The keys stay with the view as it goes from one to the next: an arrow that goes takes no focus with it
     LaunchedEffect(at) { runCatching { focus.requestFocus() } }
     NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = true, onBackCompleted = { leave() })
-    // A video it leaves, for another one or closed, pauses where it is — never on a mere itemKey
-    // shift or stream <-> local transition for the very same video
+    // A video or audio it leaves, for another one or closed, pauses where it is — never on a mere
+    // itemKey shift or stream <-> local transition for the very same media
     DisposableEffect(shownStable) {
         // The one it showed when it came, not the next one the view already composes
         val left = entry
         onDispose {
-            if (left.kind == NoteeLargeKind.Video && viewer.shownStableKey != shownStable) {
+            if ((left.kind == NoteeLargeKind.Video || left.kind == NoteeLargeKind.Audio) && viewer.shownStableKey != shownStable) {
                 fun pauseLeft() {
                     val explicitPause = left.uiState.onPauseIfPlaying
                     if (explicitPause != null) {
                         explicitPause(left.file)
                     } else if (left.uiState.playback.value?.let { it.matches(left.file) && it.isPlaying } == true) {
-                        left.playOrPauseVideo()
+                        left.playOrPauseMedia()
                     }
                 }
                 val isPlaying = left.uiState.playback.value?.let { it.matches(left.file) && it.isPlaying } == true
@@ -400,22 +400,25 @@ private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, 
             .focusable()
             .onPreviewKeyEvent { event ->
                 val isVideo = entry.kind == NoteeLargeKind.Video
+                val isAudio = entry.kind == NoteeLargeKind.Audio
+                val isPlayable = isVideo || isAudio
                 val canControlVideo = isVideo && entry.uiState.playsItself
+                val canControlPlayable = isPlayable && entry.uiState.playsItself
                 val hasCommandMod = event.isCtrlPressed || event.isMetaPressed || event.isAltPressed
                 val isOurs = event.key == Key.Escape ||
                     (!hasCommandMod && (event.key == Key.DirectionLeft || event.key == Key.DirectionRight || event.key == Key.PageUp || event.key == Key.PageDown)) ||
-                    (isVideo && !hasCommandMod && event.key == Key.Spacebar) ||
-                    (canControlVideo && !hasCommandMod && (event.key == Key.DirectionUp || event.key == Key.DirectionDown || event.key == Key.M))
+                    (isPlayable && !hasCommandMod && event.key == Key.Spacebar) ||
+                    (canControlPlayable && !hasCommandMod && (event.key == Key.DirectionUp || event.key == Key.DirectionDown || event.key == Key.M))
                 if (event.type != KeyEventType.KeyDown) {
                     if (isOurs) keyed = 0
                     return@onPreviewKeyEvent isOurs
                 }
                 when (event.key) {
                     Key.Escape -> leave()
-                    Key.Spacebar -> if (isVideo && !hasCommandMod) {
+                    Key.Spacebar -> if (isPlayable && !hasCommandMod) {
                         awake++
                         if (entry.uiState.playback.value?.takeIf { it.matches(entry.file) }?.isLoading != true) {
-                            entry.playOrPauseVideo()
+                            entry.playOrPauseMedia()
                         }
                     } else return@onPreviewKeyEvent false
                     Key.DirectionLeft -> if (!hasCommandMod) {
@@ -448,15 +451,15 @@ private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, 
                         awake++
                         go(1)
                     } else return@onPreviewKeyEvent false
-                    Key.DirectionUp -> if (canControlVideo && !hasCommandMod) {
+                    Key.DirectionUp -> if (canControlPlayable && !hasCommandMod) {
                         awake++
                         entry.uiState.onVolumeChange((entry.uiState.audio.value.effectiveVolume + VIDEO_KEY_VOLUME_STEP).coerceIn(0f, 1f))
                     } else return@onPreviewKeyEvent false
-                    Key.DirectionDown -> if (canControlVideo && !hasCommandMod) {
+                    Key.DirectionDown -> if (canControlPlayable && !hasCommandMod) {
                         awake++
                         entry.uiState.onVolumeChange((entry.uiState.audio.value.effectiveVolume - VIDEO_KEY_VOLUME_STEP).coerceIn(0f, 1f))
                     } else return@onPreviewKeyEvent false
-                    Key.M -> if (canControlVideo && !hasCommandMod) {
+                    Key.M -> if (canControlPlayable && !hasCommandMod) {
                         awake++
                         entry.uiState.onToggleMute()
                     } else return@onPreviewKeyEvent false
@@ -544,6 +547,8 @@ private fun NoteeLargeStage(
     val colors = Notee.colors
     val file = entry.file
     val isVideo = entry.kind == NoteeLargeKind.Video
+    val isAudio = entry.kind == NoteeLargeKind.Audio
+    val isPlayable = isVideo || isAudio
     // The whole file, turned as the note says, never cropped
     val whole = remember(file.look.rotation) { NoteePictureLook(rotation = file.look.rotation) }
     var pictureRatio by remember(file.path) { mutableStateOf(NoteePictureRatios[file.path]) }
@@ -595,7 +600,7 @@ private fun NoteeLargeStage(
     if (own == null) playedHere = false
     LaunchedEffect(isVideo, file.name, own?.hasEnded, playedHere) {
         if (isVideo && playedHere && own?.hasEnded == true) {
-            latest.playOrPauseVideo()
+            latest.playOrPauseMedia()
         }
     }
     // One that follows another comes from its side in a short fade; the one it opened on comes with the view
@@ -619,7 +624,7 @@ private fun NoteeLargeStage(
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
-                        if (event.type != PointerEventType.Scroll || isVideo) continue
+                        if (event.type != PointerEventType.Scroll || isPlayable) continue
                         val change = event.changes.firstOrNull() ?: continue
                         zoom.zoomTo(zoom.scale * exp(-change.scrollDelta.y * 0.15f), change.position)
                         event.changes.forEach { it.consume() }
@@ -647,7 +652,7 @@ private fun NoteeLargeStage(
                         }
                         if (!isGesture) continue
                         when {
-                            !isVideo && (pressed > 1 || zoom.isZoomed) -> {
+                            !isPlayable && (pressed > 1 || zoom.isZoomed) -> {
                                 if (change != 1f) zoom.zoomTo(zoom.scale * change, event.calculateCentroid())
                                 zoom.panBy(pan)
                             }
@@ -674,7 +679,7 @@ private fun NoteeLargeStage(
                     val isOnIt = zoom.shown.contains(position)
                     when {
                         !isOnIt -> currentClose()
-                        isVideo && !latestIsLoading -> latest.playOrPauseVideo()
+                        isVideo && !latestIsLoading -> latest.playOrPauseMedia()
                     }
                 },
                 onDoubleClick = { position ->
@@ -684,7 +689,7 @@ private fun NoteeLargeStage(
                         zoom.isOneToOne = true
                     }
                 },
-                isDoubleClickOn = { position -> !isVideo && zoom.shown.contains(position) },
+                isDoubleClickOn = { position -> !isPlayable && zoom.shown.contains(position) },
             ),
         content = {
             // The picture, at its fit, moved and zoomed by its layer: the pane's round corners, as
@@ -692,53 +697,77 @@ private fun NoteeLargeStage(
             // inside its edge, as thin zoomed as at the fit, so that a white picture still reads as
             // one on the light backdrop. Shadow and hairline only once its proportions are known:
             // before, the box is a guess
-            val edge = colors.menuBorder
-            val isKnown = if (isVideo) {
-                poster != null || onlinePosterRatio != null || own?.video?.let { it.width > 0 && it.height > 0 } == true
-            } else pictureRatio != null
-            Box(
-                Modifier.graphicsLayer {
-                    val grows = 0.96f + 0.04f * coming()
-                    scaleX = zoom.scale * grows
-                    scaleY = zoom.scale * grows
-                    translationX = zoom.offset.x + zoom.swipe.x + (1f - arriving.value) * from * slide
-                    translationY = zoom.offset.y + zoom.swipe.y.coerceAtLeast(0f)
-                    alpha = (if (zoom.swipe.y > 0f) (1f - zoom.swipe.y / (swipeReach * 4)).coerceIn(0.3f, 1f) else 1f) * arriving.value
-                    shape = RoundedCornerShape(FrameRadius.toPx() / zoom.scale)
-                    clip = true
-                    if (isKnown) {
-                        shadowElevation = FrameElevation.toPx()
-                        ambientShadowColor = Color.Black.copy(alpha = 0.5f)
-                        spotShadowColor = Color.Black.copy(alpha = 0.5f)
-                    }
-                }.drawWithContent {
-                    drawContent()
-                    if (!isKnown) return@drawWithContent
-                    val width = 1.dp.toPx() / zoom.scale
-                    val radius = (FrameRadius.toPx() / zoom.scale - width / 2).coerceAtLeast(0f)
-                    drawRoundRect(edge, topLeft = Offset(width / 2, width / 2), size = Size(size.width - width, size.height - width), cornerRadius = CornerRadius(radius), style = Stroke(width))
+            if (isAudio) {
+                Box(
+                    Modifier
+                        .graphicsLayer {
+                            val grows = 0.96f + 0.04f * coming()
+                            scaleX = grows
+                            scaleY = grows
+                            translationX = zoom.swipe.x + (1f - arriving.value) * from * slide
+                            translationY = zoom.swipe.y.coerceAtLeast(0f)
+                            alpha = (if (zoom.swipe.y > 0f) (1f - zoom.swipe.y / (swipeReach * 4)).coerceIn(0.3f, 1f) else 1f) * arriving.value
+                            shape = RoundedCornerShape(FrameRadius)
+                            clip = true
+                            shadowElevation = FrameElevation.toPx()
+                            ambientShadowColor = Color.Black.copy(alpha = 0.5f)
+                            spotShadowColor = Color.Black.copy(alpha = 0.5f)
+                        }
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
+                        },
+                ) {
+                    NoteeAudioPlayer(file = file, uiState = entry.uiState)
                 }
-            ) {
-                if (isVideo) LargeVideoPicture(
-                    entry = entry,
-                    poster = poster,
-                    own = own,
-                    onlinePosterPath = onlinePosterPath,
-                    posterVersion = posterVersion,
-                    onOnlinePosterRatio = { onlinePosterRatio = it },
-                ) else NoteePicture(
-                    path = file.path,
-                    look = whole,
-                    fill = true,
-                    modifier = Modifier.fillMaxSize(),
-                    onSize = { size ->
-                        if (size.width > 0f && size.height > 0f) pictureRatio = size.width / size.height
-                        val across = if (file.look.rotation % 180 == 0) size.width else size.height
-                        if (across > zoom.sourceWidth) zoom.sourceWidth = across
-                    },
-                    original = zoom.scale > 1.01f || zoom.isOneToOne,
-                    placeholderColor = Color.Transparent,
-                )
+            } else {
+                val edge = colors.menuBorder
+                val isKnown = if (isVideo) {
+                    poster != null || onlinePosterRatio != null || own?.video?.let { it.width > 0 && it.height > 0 } == true
+                } else pictureRatio != null
+                Box(
+                    Modifier.graphicsLayer {
+                        val grows = 0.96f + 0.04f * coming()
+                        scaleX = zoom.scale * grows
+                        scaleY = zoom.scale * grows
+                        translationX = zoom.offset.x + zoom.swipe.x + (1f - arriving.value) * from * slide
+                        translationY = zoom.offset.y + zoom.swipe.y.coerceAtLeast(0f)
+                        alpha = (if (zoom.swipe.y > 0f) (1f - zoom.swipe.y / (swipeReach * 4)).coerceIn(0.3f, 1f) else 1f) * arriving.value
+                        shape = RoundedCornerShape(FrameRadius.toPx() / zoom.scale)
+                        clip = true
+                        if (isKnown) {
+                            shadowElevation = FrameElevation.toPx()
+                            ambientShadowColor = Color.Black.copy(alpha = 0.5f)
+                            spotShadowColor = Color.Black.copy(alpha = 0.5f)
+                        }
+                    }.drawWithContent {
+                        drawContent()
+                        if (!isKnown) return@drawWithContent
+                        val width = 1.dp.toPx() / zoom.scale
+                        val radius = (FrameRadius.toPx() / zoom.scale - width / 2).coerceAtLeast(0f)
+                        drawRoundRect(edge, topLeft = Offset(width / 2, width / 2), size = Size(size.width - width, size.height - width), cornerRadius = CornerRadius(radius), style = Stroke(width))
+                    }
+                ) {
+                    if (isVideo) LargeVideoPicture(
+                        entry = entry,
+                        poster = poster,
+                        own = own,
+                        onlinePosterPath = onlinePosterPath,
+                        posterVersion = posterVersion,
+                        onOnlinePosterRatio = { onlinePosterRatio = it },
+                    ) else NoteePicture(
+                        path = file.path,
+                        look = whole,
+                        fill = true,
+                        modifier = Modifier.fillMaxSize(),
+                        onSize = { size ->
+                            if (size.width > 0f && size.height > 0f) pictureRatio = size.width / size.height
+                            val across = if (file.look.rotation % 180 == 0) size.width else size.height
+                            if (across > zoom.sourceWidth) zoom.sourceWidth = across
+                        },
+                        original = zoom.scale > 1.01f || zoom.isOneToOne,
+                        placeholderColor = Color.Transparent,
+                    )
+                }
             }
             // A video's bar, as wide as its picture
             Box(Modifier.graphicsLayer { alpha = underAlpha * arriving.value }) {
@@ -746,7 +775,7 @@ private fun NoteeLargeStage(
             }
             // Under it: the legend, and where it is among the note's. The stage lays them out
             Box(Modifier.graphicsLayer { alpha = underAlpha * arriving.value }) {
-                if (file.alt.isNotBlank()) Text(
+                if (!isAudio && file.alt.isNotBlank()) Text(
                     text = file.alt,
                     color = colors.text,
                     textAlign = TextAlign.Center,
@@ -781,12 +810,19 @@ private fun NoteeLargeStage(
         val underHeight = if (lineHeight > 0) LineTop.roundToPx() + lineHeight else 0
         val barRoom = if (isVideo) VideoBarGap.roundToPx() + VideoBarHeight.roundToPx() else 0
         val room = Size(across.toFloat(), (stageHeight - top - bottom - barRoom - underHeight).coerceAtLeast(1).toFloat())
-        // As large as fits, at its own proportions; a small picture no larger than reads well
-        var fitWidth = min(room.width, room.height * ratio)
-        if (!isVideo && zoom.sourceWidth > 0f) fitWidth = min(fitWidth, zoom.sourceWidth * MAX_FIT_DP_PER_PIXEL * density.density)
-        val width = fitWidth.roundToInt().coerceAtLeast(1)
-        val height = (fitWidth / ratio).roundToInt().coerceAtLeast(1)
-        val picture = measurables[0].measure(Constraints.fixed(width, height))
+        val (picture, width, height) = if (isAudio) {
+            val cardWidth = min(across, 560.dp.roundToPx()).coerceAtLeast(1)
+            val maxCardHeight = (stageHeight - top - bottom - underHeight).coerceAtLeast(1)
+            val measured = measurables[0].measure(Constraints(minWidth = cardWidth, maxWidth = cardWidth, minHeight = 0, maxHeight = maxCardHeight))
+            Triple(measured, measured.width, measured.height)
+        } else {
+            // As large as fits, at its own proportions; a small picture no larger than reads well
+            var fitWidth = min(room.width, room.height * ratio)
+            if (!isVideo && zoom.sourceWidth > 0f) fitWidth = min(fitWidth, zoom.sourceWidth * MAX_FIT_DP_PER_PIXEL * density.density)
+            val w = fitWidth.roundToInt().coerceAtLeast(1)
+            val h = (fitWidth / ratio).roundToInt().coerceAtLeast(1)
+            Triple(measurables[0].measure(Constraints.fixed(w, h)), w, h)
+        }
         val barWidth = width.coerceIn(min(across, 260.dp.roundToPx()), min(across, 640.dp.roundToPx()).coerceAtLeast(1))
         val bar = measurables[1].measure(if (isVideo) Constraints.fixed(barWidth, VideoBarHeight.roundToPx()) else Constraints())
         // The picture and what is under it, as one, in the middle of the window; between the top
@@ -867,7 +903,7 @@ private fun LargeVideoPicture(
                 .then(
                     if (isLoading) Modifier else Modifier
                         .pointerHoverIcon(PointerIcon.Hand)
-                        .clickable(role = Role.Button) { entry.playOrPauseVideo() }
+                        .clickable(role = Role.Button) { entry.playOrPauseMedia() }
                 ),
             contentAlignment = Alignment.Center,
         ) {
@@ -915,7 +951,7 @@ private fun LargeVideoBar(entry: NoteeLargeEntry, own: NoteePlayback?, poster: V
             BarIcon(
                 if (isPlaying) NoteeIconPack.Pause else Icons.Filled.PlayArrow,
                 stringResource(if (isPlaying) Res.string.composition_audio_pause else Res.string.composition_audio_play),
-            ) { if (own?.isLoading != true) entry.playOrPauseVideo() }
+            ) { if (own?.isLoading != true) entry.playOrPauseMedia() }
             if (length != null) Text(noteeTimeOf(displayedPosition), Modifier.padding(start = 4.dp), color = colors.text, maxLines = 1, softWrap = false, style = times)
             NoteeVideoSlider(
                 value = seekFraction,

@@ -28,7 +28,7 @@ import kotlinx.coroutines.launch
 // the pane, under the lock: the app lock takes it out with the screens, and the pane closes it at
 // the lock of a container and when another note opens. It writes nothing into the note
 
-enum class NoteeLargeKind { Picture, Gif, Video }
+enum class NoteeLargeKind { Picture, Gif, Video, Audio }
 
 // One picture, gif or video of the note, where the pane shows it: its block's key and its rank in it
 class NoteeLargeEntry(
