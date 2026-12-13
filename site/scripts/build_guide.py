@@ -13,7 +13,7 @@ OUT_DIR = SITE_DIR / "guide"
 SITEMAP_XML = SITE_DIR / "sitemap.xml"
 
 BASE_URL = "https://noteelus.github.io"
-ASSET_VERSION = "22"
+ASSET_VERSION = "23"
 
 LANGUAGES = [
     {"code": "en", "prefix": "", "full": "English", "short": "EN", "src": GUIDE_SRC},
