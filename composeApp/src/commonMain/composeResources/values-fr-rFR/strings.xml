@@ -111,8 +111,8 @@
     <string name="gallery_library_title">Fichiers</string>
     <plurals name="gallery_library_subtitle"><item quantity="one">%1$d fichier dans vos notes</item><item quantity="other">%1$d fichiers dans vos notes</item></plurals>
     <string name="gallery_library_empty_text">Chaque image, vidéo, son ou document joint à une note se retrouve ici : pour le revoir, retrouver les notes qui l'utilisent, ou le remettre dans une autre sans le copier.</string>
-    <string name="gallery_library_hint_pointer">Cliquez sur un fichier pour voir les notes qui l'utilisent. Maintenez le clic sur une image pour l'agrandir.</string>
-    <string name="gallery_library_hint_touch">Touchez un fichier pour voir ses notes. Appui long sur une image pour l'agrandir.</string>
+    <string name="gallery_library_hint_pointer">Cliquez sur un fichier pour voir les notes qui l'utilisent. Maintenez le clic ou utilisez le bouton d'ouverture pour le voir en grand.</string>
+    <string name="gallery_library_hint_touch">Touchez un fichier pour voir ses notes. Appui long sur un fichier pour l'ouvrir en grand.</string>
     <plurals name="gallery_library_chosen"><item quantity="one">%1$d fichier choisi</item><item quantity="other">%1$d fichiers choisis</item></plurals>
     <plurals name="gallery_library_used_in"><item quantity="one">Utilisé dans</item><item quantity="other">Utilisés dans</item></plurals>
     <string name="gallery_library_clear">Tout désélectionner</string>

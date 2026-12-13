@@ -110,8 +110,8 @@
         <item quantity="other">%1$d arquivos nas suas notas</item>
     </plurals>
     <string name="gallery_library_empty_text">Toda imagem, vídeo, som ou documento anexado a uma nota aparece aqui: para vê-lo novamente, encontrar as notas que o usam ou inseri-lo em outra nota sem duplicá-lo.</string>
-    <string name="gallery_library_hint_pointer">Clique em um arquivo para ver as notas que o usam. Mantenha o clique em uma imagem para ampliá-la.</string>
-    <string name="gallery_library_hint_touch">Toque em um arquivo para ver suas notas. Pressione e segure uma imagem para ampliá-la.</string>
+    <string name="gallery_library_hint_pointer">Clique em um arquivo para ver as notas que o usam. Mantenha o clique ou use o botão de abrir para vê-lo em tela cheia.</string>
+    <string name="gallery_library_hint_touch">Toque em um arquivo para ver suas notas. Pressione e segure um arquivo para abri-lo em tela cheia.</string>
     <plurals name="gallery_library_chosen">
         <item quantity="one">%1$d arquivo escolhido</item>
         <item quantity="other">%1$d arquivos escolhidos</item>

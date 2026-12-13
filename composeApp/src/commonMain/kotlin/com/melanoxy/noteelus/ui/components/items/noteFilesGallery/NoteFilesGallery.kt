@@ -377,10 +377,17 @@ fun NoteFilesGalleryDialog(
     // « Fichiers »: opened as a library and not as the picker's second step (NoteFilesLibrary.kt).
     // onBack then closes it, as onClose does
     library: GalleryLibrary? = null,
+    // Video/audio playback and system file opening hooks for large view & direct open
+    media: GalleryMediaActions? = null,
 ) {
     val close by rememberUpdatedState(onClose)
     LaunchedEffect(state) { if (!state.open()) close() }
-    DisposableEffect(state) { onDispose { state.forget() } }
+    DisposableEffect(state) {
+        onDispose {
+            media?.onStop()
+            state.forget()
+        }
+    }
 
     // On Android the keyboard covers the dialog's bottom: the gallery keeps to the room left between
     // the bars and the keyboard, as the app's dialog box does
@@ -444,10 +451,10 @@ fun NoteFilesGalleryDialog(
                 colors = CardDefaults.cardColors(containerColor = Notee.colors.dialogBg),
                 border = if (onFilesDropped == null) null else BorderStroke(2.dp, outline),
             ) {
-                GalleryContent(state, isNarrow, hasAPointer, takesKeysAtOnce, onBack, onClose, onAdd, onNewFiles, areFilesOver, library, large)
+                GalleryContent(state, isNarrow, hasAPointer, takesKeysAtOnce, onBack, onClose, onAdd, onNewFiles, areFilesOver, library, media, large)
             }
         }
-        if (library != null && large.isOpen) NoteeLargeView(large, isTouch = !hasAPointer)
+        if (large.isOpen) NoteeLargeView(large, isTouch = !hasAPointer)
     }
 }
 
@@ -473,12 +480,34 @@ private fun GalleryContent(
     onNewFiles: () -> Unit,
     areFilesOver: Boolean,
     library: GalleryLibrary?,
+    media: GalleryMediaActions?,
     large: NoteeLargeViewer,
 ) {
     val gridFocus = remember { FocusRequester() }
     val searchFocus = remember { FocusRequester() }
     var isSearching by remember { mutableStateOf(false) }
     if (takesKeysAtOnce) LaunchedEffect(state.isLoaded) { if (state.isLoaded) runCatching { gridFocus.requestFocus() } }
+
+    val shown by remember(state) { derivedStateOf { state.shown() } }
+    // The large view walks pictures, gifs, videos and sounds shown, in the mosaic's order
+    val largeFiles = remember(shown, media) { shown.filter { opensLarge(it, media) } }
+    LaunchedEffect(largeFiles, media) { large.update(libraryLargeEntries(largeFiles, media)) }
+    val openFile: (GalleryFile, Boolean) -> Unit = { file, autoPlayAudio ->
+        if (opensLarge(file, media)) {
+            val at = largeFiles.indexOf(file)
+            if (at >= 0) {
+                large.open(LIBRARY_LARGE_KEY, at)
+                if (autoPlayAudio && file.kind == GalleryKind.Sound && media != null) {
+                    val attached = galleryAttachedFileOf(file)
+                    if (media.playback.value?.let { it.matches(attached) && it.isPlaying } != true) {
+                        media.onPlayOrPause(attached)
+                    }
+                }
+            }
+        } else if (file.kind == GalleryKind.Other && media != null) {
+            media.onOpenFile(galleryAttachedFileOf(file))
+        }
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // Short of room while searching on a phone, the keyboard up: the grid keeps the room
@@ -511,13 +540,12 @@ private fun GalleryContent(
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth().padding(top = if (isNarrow) 10.dp else 14.dp)) {
-                val shown by remember(state) { derivedStateOf { state.shown() } }
                 when {
                     !state.isLoaded -> Unit
                     // The empty library offers the picker only when a note is open to take the files
                     state.files.isEmpty() -> GalleryEmpty(state.side, onNewFiles.takeIf { library == null || library.openNote != null }, isLibrary = library != null)
                     shown.isEmpty() -> GalleryNoMatch(state)
-                    else -> MosaicFiles(state, shown, isNarrow, hasAPointer, side, gridFocus, searchFocus, onAdd, library, large)
+                    else -> MosaicFiles(state, shown, isNarrow, hasAPointer, side, gridFocus, searchFocus, onAdd, library, media, openFile)
                 }
                 if (areFilesOver) GalleryDropOver(side)
             }
@@ -527,7 +555,16 @@ private fun GalleryContent(
             } else if (state.files.isNotEmpty() && !isTight) {
                 // The empty library has no bottom: the cross of its header closes it
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Notee.colors.dividerSoft))
-                LibraryBottom(state, library, isNarrow, hasAPointer, side, onAdd)
+                LibraryBottom(
+                    state = state,
+                    library = library,
+                    isNarrow = isNarrow,
+                    hasAPointer = hasAPointer,
+                    side = side,
+                    onAdd = onAdd,
+                    media = media,
+                    onOpenFile = { file -> openFile(file, file.kind == GalleryKind.Sound) },
+                )
             }
         }
     }
@@ -928,16 +965,10 @@ private fun MosaicFiles(
     searchFocus: FocusRequester,
     onAdd: (List<GalleryFile>) -> Unit,
     library: GalleryLibrary?,
-    large: NoteeLargeViewer,
+    media: GalleryMediaActions?,
+    openFile: (GalleryFile, Boolean) -> Unit,
 ) {
     MosaicRatios(state)
-    // The library's large view walks the pictures and gifs shown, in the mosaic's order
-    val largeFiles = remember(shown, library) { if (library == null) emptyList() else shown.filter(::opensLarge) }
-    if (library != null) LaunchedEffect(largeFiles) { large.update(libraryLargeEntries(largeFiles)) }
-    fun openLarge(file: GalleryFile) {
-        val at = largeFiles.indexOf(file)
-        if (at >= 0) large.open(LIBRARY_LARGE_KEY, at)
-    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val density = LocalDensity.current
         // Laid out in whole pixels, so that every gap is the same and every edge is sharp
@@ -977,10 +1008,14 @@ private fun MosaicFiles(
                 Key.DirectionLeft -> moveTo(at - 1)
                 Key.DirectionDown -> if (row < rows.lastIndex) moveTo(rows[row + 1].nearestTo(rows[row].centreOf(at, gapPx.toFloat()), gapPx.toFloat()))
                 Key.DirectionUp -> if (row == 0) runCatching { searchFocus.requestFocus() } else moveTo(rows[row - 1].nearestTo(rows[row].centreOf(at, gapPx.toFloat()), gapPx.toFloat()))
-                // In the library Enter and Space open the picture the keys are on large; a file with
-                // no large view is chosen instead, so that the keys always do something
-                Key.Spacebar, Key.Enter, Key.NumPadEnter -> if (library == null) return state.keyOn(key, shown[at], onAdd)
-                    else if (opensLarge(shown[at])) openLarge(shown[at]) else state.toggle(shown[at])
+                // In the library Enter opens any media large (or a document via FileOpener);
+                // Space opens media that have a large view and chooses documents instead
+                Key.Enter, Key.NumPadEnter -> if (library == null) return state.keyOn(key, shown[at], onAdd)
+                    else if (canOpenFromGallery(shown[at], media)) openFile(shown[at], shown[at].kind == GalleryKind.Sound)
+                    else state.toggle(shown[at])
+                Key.Spacebar -> if (library == null) return state.keyOn(key, shown[at], onAdd)
+                    else if (opensLarge(shown[at], media)) openFile(shown[at], false)
+                    else state.toggle(shown[at])
                 else -> return state.keyOn(key, shown[at], onAdd)
             }
             return true
@@ -1007,6 +1042,8 @@ private fun MosaicFiles(
                         // A full row's last file takes what is left, to the pixel
                         val tilePx = if (row.isFull && place == row.ratios.lastIndex) left else (ratio * row.height).roundToInt().coerceAtMost(left)
                         left -= tilePx
+                        val canOpen = canOpenFromGallery(file, media)
+                        val openThis: (() -> Unit)? = if (canOpen) { { openFile(file, file.kind == GalleryKind.Sound) } } else null
                         MosaicTile(
                             file = file,
                             state = state,
@@ -1015,9 +1052,11 @@ private fun MosaicFiles(
                             isChosen = file.storedName in state.chosen,
                             isCurrent = hasFocus && state.areKeysUsed && index == state.current,
                             isNarrow = isNarrow,
+                            hasAPointer = hasAPointer,
                             saysWordsAtRest = !hasAPointer,
                             onTap = { tap(index, file) },
-                            onOpenLarge = if (library != null && opensLarge(file)) { { openLarge(file) } } else null,
+                            onLongPressOpen = if (library != null) openThis else null,
+                            onOpenButton = openThis,
                             showsItsLock = library != null,
                         )
                     }
@@ -1057,14 +1096,18 @@ private fun MosaicTile(
     isChosen: Boolean,
     isCurrent: Boolean,
     isNarrow: Boolean,
+    hasAPointer: Boolean,
     saysWordsAtRest: Boolean,
     onTap: () -> Unit,
-    // The library's: a press held on a picture opens it large, with the pane's cue and its times
-    onOpenLarge: (() -> Unit)? = null,
+    // The library's: a press held on any media or document opens it large (or in its viewer)
+    onLongPressOpen: (() -> Unit)? = null,
+    // Direct 1-click open/enlarge action on hover without selecting the tile
+    onOpenButton: (() -> Unit)? = null,
     showsItsLock: Boolean = false,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val isHovered by interaction.collectIsHoveredAsState()
+    val hoverInteraction = remember { MutableInteractionSource() }
+    val tileInteraction = remember { MutableInteractionSource() }
+    val isHovered by hoverInteraction.collectIsHoveredAsState()
     val spoken = spokenOf(file)
     val shape = RoundedCornerShape(CornerShapeMinSize)
     val inset by animateDpAsState(if (isChosen) 6.dp else 0.dp, tween(durationMillis = 140))
@@ -1073,47 +1116,110 @@ private fun MosaicTile(
     val isPointedAt = isHovered || isCurrent || isChosen
     // At rest a picture says the words written for it, or its name: never its bare kind
     val saysItsWords = isPointedAt || (saysWordsAtRest && (file.caption != null || file.name != null))
+    // Outer non-merged Box holds hover state across both the tile and its hover open button,
+    // keeping TileOpenButton semantically separate from the tile's checkbox/long-press target.
     Box(
-        modifier = Modifier.size(width, height)
-            .focusProperties { canFocus = false }
-            .semantics(mergeDescendants = true) { contentDescription = spoken }
-            .clip(shape)
-            .background(if (isChosen) accent.copy(alpha = 0.2f).compositeOver(Notee.colors.dialogBg) else Color.Transparent)
-            .then(
-                if (onOpenLarge == null) Modifier.toggleable(value = isChosen, interactionSource = interaction, indication = null, role = Role.Checkbox, onValueChange = { onTap() })
-                // The pane's own long press reads the click too: one reader, so that the release of a
-                // held press never also chooses the file
-                else Modifier.hoverable(interaction)
-                    .semantics {
-                        role = Role.Checkbox
-                        toggleableState = ToggleableState(isChosen)
-                        onClick { onTap(); true }
-                    }
-                    .noteeLongPress(file.storedName, onLongPress = { onOpenLarge() }, onTap = { onTap() })
-            )
-            .pointerHoverIcon(PointerIcon.Hand),
+        modifier = Modifier
+            .size(width, height)
+            .hoverable(hoverInteraction),
     ) {
-        Box(Modifier.fillMaxSize().padding(inset).clip(RoundedCornerShape(if (inset > 0.dp) 2.dp else 0.dp))) {
-            when (file.kind) {
-                GalleryKind.Picture, GalleryKind.Gif -> PictureThumbnail(file)
-                GalleryKind.Video -> VideoThumbnail(file, state, showsPlay = !saysItsWords || height >= 120.dp)
-                else -> FileCard(file, isNarrow = isNarrow, isLit = isHovered && !isChosen)
+        Box(
+            modifier = Modifier.fillMaxSize()
+                .focusProperties { canFocus = false }
+                .semantics(mergeDescendants = true) { contentDescription = spoken }
+                .clip(shape)
+                .background(if (isChosen) accent.copy(alpha = 0.2f).compositeOver(Notee.colors.dialogBg) else Color.Transparent)
+                .then(
+                    if (onLongPressOpen == null) Modifier.toggleable(value = isChosen, interactionSource = tileInteraction, indication = null, role = Role.Checkbox, onValueChange = { onTap() })
+                    // The pane's own long press reads the click too: one reader, so that the release of a
+                    // held press never also chooses the file
+                    else Modifier
+                        .semantics {
+                            role = Role.Checkbox
+                            toggleableState = ToggleableState(isChosen)
+                            onClick { onTap(); true }
+                        }
+                        .noteeLongPress(file.storedName, onLongPress = { onLongPressOpen() }, onTap = { onTap() })
+                )
+                .pointerHoverIcon(PointerIcon.Hand),
+        ) {
+            Box(Modifier.fillMaxSize().padding(inset).clip(RoundedCornerShape(if (inset > 0.dp) 2.dp else 0.dp))) {
+                when (file.kind) {
+                    GalleryKind.Picture, GalleryKind.Gif -> PictureThumbnail(file)
+                    GalleryKind.Video -> VideoThumbnail(file, state, showsPlay = !saysItsWords || height >= 120.dp)
+                    else -> FileCard(file, isNarrow = isNarrow, isLit = isHovered && !isChosen)
+                }
+                if (saysItsWords && !isACard) MosaicWords(file, withFacts = isPointedAt && width - inset * 2 >= 150.dp, isOnANarrowFile = width - inset * 2 < 116.dp)
             }
-            if (saysItsWords && !isACard) MosaicWords(file, withFacts = isPointedAt && width - inset * 2 >= 150.dp, isOnANarrowFile = width - inset * 2 < 116.dp)
+            // Its edge: the keys' ring, else the accent's frame, else the hairline of a picture
+            when {
+                isCurrent -> Box(Modifier.fillMaxSize().border(2.dp, Notee.colors.focus, shape).padding(2.dp).border(1.dp, Notee.colors.dialogBg, RoundedCornerShape(2.dp)))
+                isChosen -> Box(Modifier.fillMaxSize().border(2.dp, accent, shape))
+                else -> Box(Modifier.fillMaxSize().border(1.dp, edge(), shape))
+            }
+            CheckBadge(isChosen = isChosen, isShown = isChosen || isHovered, Modifier.align(Alignment.TopEnd).padding(6.dp))
+            // In the library, where the plain files and those of the open encrypted containers stand
+            // together: a padlock on the sealed ones, under a gif's badge or a video's length
+            if (showsItsLock && file.isSealed) Badge(
+                text = null,
+                modifier = Modifier.align(Alignment.TopStart).padding(top = if (file.kind == GalleryKind.Gif || file.kind == GalleryKind.Video) 22.dp else 0.dp),
+                icon = ActionbarIconPack.Lock,
+            )
         }
-        // Its edge: the keys' ring, else the accent's frame, else the hairline of a picture
-        when {
-            isCurrent -> Box(Modifier.fillMaxSize().border(2.dp, Notee.colors.focus, shape).padding(2.dp).border(1.dp, Notee.colors.dialogBg, RoundedCornerShape(2.dp)))
-            isChosen -> Box(Modifier.fillMaxSize().border(2.dp, accent, shape))
-            else -> Box(Modifier.fillMaxSize().border(1.dp, edge(), shape))
+        if (hasAPointer && isHovered && onOpenButton != null) {
+            TileOpenButton(
+                kind = file.kind,
+                isOnCard = isACard,
+                onClick = onOpenButton,
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 5.dp, end = 30.dp),
+            )
         }
-        CheckBadge(isChosen = isChosen, isShown = isChosen || isHovered, Modifier.align(Alignment.TopEnd).padding(6.dp))
-        // In the library, where the plain files and those of the open encrypted containers stand
-        // together: a padlock on the sealed ones, under a gif's badge or a video's length
-        if (showsItsLock && file.isSealed) Badge(
-            text = null,
-            modifier = Modifier.align(Alignment.TopStart).padding(top = if (file.kind == GalleryKind.Gif || file.kind == GalleryKind.Video) 22.dp else 0.dp),
-            icon = ActionbarIconPack.Lock,
+    }
+}
+
+@Composable
+private fun TileOpenButton(
+    kind: GalleryKind,
+    isOnCard: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val isHovered by interaction.collectIsHoveredAsState()
+    val colors = Notee.colors
+    val label = stringResource(openActionLabelOf(kind))
+    val bg = when {
+        isHovered -> colors.accent
+        isOnCard -> colors.dialogBg.copy(alpha = 0.92f)
+        else -> Color.Black.copy(alpha = 0.56f)
+    }
+    val borderColor = when {
+        isHovered -> colors.accent
+        isOnCard -> colors.border
+        else -> Color.White.copy(alpha = 0.45f)
+    }
+    val tint = when {
+        isHovered -> colors.onAccent
+        isOnCard -> colors.icon
+        else -> Color.White
+    }
+    Box(
+        modifier = modifier
+            .size(22.dp)
+            .clip(CircleShape)
+            .background(bg)
+            .border(1.dp, borderColor, CircleShape)
+            .hoverable(interaction)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .semantics { contentDescription = label }
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = openActionIconOf(kind),
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(if (kind == GalleryKind.Sound) 14.dp else 13.dp),
         )
     }
 }
