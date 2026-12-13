@@ -216,8 +216,8 @@ fun AgendaBoardPanel(
             .clip(RoundedCornerShape(12.dp))
             .background(Notee.colors.cardBg)
             .border(1.dp, Notee.colors.cardBorder, RoundedCornerShape(12.dp))
-            .padding(start = 12.dp, end = 12.dp, bottom = 10.dp, top = if (stripOpen) 2.dp else 9.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(start = 10.dp, end = 10.dp, bottom = 8.dp, top = if (stripOpen) 2.dp else 8.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         // Subtle top-edge resize grip when expanded (visible on hover)
         if (stripOpen) {
@@ -252,15 +252,19 @@ fun AgendaBoardPanel(
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                if (boardHovered || resizeHovered || resizing) {
-                    Box(
-                        modifier = Modifier
-                            .width(34.dp)
-                            .height(2.5.dp)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(if (resizeHovered || resizing) Notee.colors.accent.copy(alpha = 0.7f) else Notee.colors.divider),
-                    )
-                }
+                Box(
+                    modifier = Modifier
+                        .width(28.dp)
+                        .height(2.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(
+                            when {
+                                resizeHovered || resizing -> Notee.colors.accent.copy(alpha = 0.75f)
+                                boardHovered -> Notee.colors.divider
+                                else -> Notee.colors.divider.copy(alpha = 0.65f)
+                            }
+                        ),
+                )
             }
         }
 
@@ -378,7 +382,7 @@ fun AgendaBoardPanel(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(liveHeightDp.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             AgendaBoardTaskColumn(
                 status = AgendaBoardStatus.TODO,
@@ -451,8 +455,8 @@ fun AgendaBoardPanel(
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(10.dp))
                     .background(Notee.colors.insetBg)
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(8.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -530,8 +534,8 @@ private fun AgendaBoardTaskColumn(
                 if (isDropTarget) Modifier.border(1.25.dp, Notee.colors.accent, RoundedCornerShape(10.dp))
                 else Modifier
             )
-            .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -584,7 +588,7 @@ private fun AgendaBoardTaskColumn(
         } else {
             Column(
                 modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(5.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 tasks.forEach { tv ->
                     AgendaBoardTaskChip(
@@ -770,8 +774,8 @@ fun AgendaBoardTaskChip(
                     }
                 } else Modifier
             )
-            .padding(horizontal = 9.dp, vertical = 7.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp),
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         // Row 1: Always crisp single line (rest = Style 2)
         Row(

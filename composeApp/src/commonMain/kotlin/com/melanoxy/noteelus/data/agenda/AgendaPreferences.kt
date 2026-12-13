@@ -29,9 +29,9 @@ enum class AgendaMobileMode {
 private const val KEY_DESKTOP_VIEW_MODE = "agenda.desktop.view_mode"
 private const val KEY_DESKTOP_STRIP_OPEN = "agenda.desktop.strip_open"
 private const val KEY_DESKTOP_BOARD_HEIGHT_DP = "agenda.desktop.board_height_dp"
-internal const val DEFAULT_AGENDA_BOARD_HEIGHT_DP = 240f
-internal const val MIN_AGENDA_BOARD_HEIGHT_DP = 160f
-internal const val MAX_AGENDA_BOARD_HEIGHT_DP = 440f
+internal const val DEFAULT_AGENDA_BOARD_HEIGHT_DP = 148f
+internal const val MIN_AGENDA_BOARD_HEIGHT_DP = 96f
+internal const val MAX_AGENDA_BOARD_HEIGHT_DP = 360f
 private const val KEY_DESKTOP_SIDE_NOTE_OPEN = "agenda.desktop.side_note_open"
 private const val KEY_DESKTOP_SIDE_NOTE_PREVIEW = "agenda.desktop.side_note_preview"
 private const val KEY_DESKTOP_SIDE_NOTE_SPLIT_RATIO = "agenda.desktop.side_note_split_ratio"
