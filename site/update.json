@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.178",
+  "version": "1.0.179",
   "publishedAt": "2026-12-13",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.178",
-  "summary": "- Wired the Agenda side-note expand (`\u2922`) button to Noteelus's minimalist view toggle (hiding/showing the side action rail and top bar cleanly). - Centered the live current-time clock label (`HH:mm`) vertically alongside its coral dot and hairline on Today's timeline. - Added the **Weekly Agenda & Magnets** User Guide page across all 7 languages with Light and Dark Retina screenshots, and updated the website homepage, shortcuts, sync guide, and READMEs.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.179",
+  "summary": "- Fixed global shortcut recording in **Settings -> Quick Capture** (corrected Compose modifier order so recorded keys are captured reliably, paused active OS hotkeys and in-app shortcut handlers during recording, added `F1\u2013F12`/Numpad/`Space`/AZERTY support with dynamic macOS Carbon keyboard layout resolution, and auto-resolved duplicate shortcut assignments). - Added a customizable **Extract text (OCR)** global shortcut (`Ctrl+Shift+O` on macOS, `Ctrl+Alt+Shift+O` on Windows/Linux by default), shown in the menu bar tray popover and configurable in Settings. - Aligned **Agenda** task checkboxes, titles, and trailing priority stars along a crisp `18.dp` row centerline and replaced the floating priority dot with a subtle tinted checkbox and trailing star indicator. - Renamed the `+ Magnet` pill to **Create magnet** across all 7 languages and redesigned the **Agenda** note picker into two tabs (**Existing note | New note**) with explicit **Space** and folder/container selection (plus one-click `\"Agenda\"` folder creation) and remembered save location.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.178-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.178/Noteelus-1.0.178-mac-apple-silicon.pkg",
-      "size": 131061774,
-      "sha256": "34e314f9d44fb6f785877e395d09c6f02b3ab83f4d6a9d6d92a1909c42c956ad"
+      "name": "Noteelus-1.0.179-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.179/Noteelus-1.0.179-mac-apple-silicon.pkg",
+      "size": 131127405,
+      "sha256": "3953d87d8f0de336e0ff5c1342340c7ff0e52b4d895330f0c72a52d90784c7a4"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.178-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.178/Noteelus-1.0.178-mac-intel.pkg",
-      "size": 142862344,
-      "sha256": "7b36158536fe90d21ad2702e00b78f442f984cade57c2ade360f1856438a1533"
+      "name": "Noteelus-1.0.179-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.179/Noteelus-1.0.179-mac-intel.pkg",
+      "size": 142925010,
+      "sha256": "12e43671204a91f05c0be1d24ca95a08553a96eccc364350486c220b78212b8e"
     },
     "windows": {
-      "name": "Noteelus-1.0.178-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.178/Noteelus-1.0.178-windows.exe",
-      "size": 98405114,
-      "sha256": "087b3b9896d30a2a21cdc693355e077a8c15def37673a14e9994b891020bd7ff"
+      "name": "Noteelus-1.0.179-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.179/Noteelus-1.0.179-windows.exe",
+      "size": 98468145,
+      "sha256": "8a749d86eb59a314691013c23b12eec92bdfe257b35a0142a993285febef8c4f"
     },
     "android": {
-      "name": "Noteelus-1.0.178-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.178/Noteelus-1.0.178-android.apk",
-      "size": 15936166,
-      "sha256": "99e5b5f0fa862998f5a02d915e2421b97a282f5ae1392c89c30fd4f86058e5f5"
+      "name": "Noteelus-1.0.179-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.179/Noteelus-1.0.179-android.apk",
+      "size": 15953862,
+      "sha256": "3a32fde6b877887722c162ccfb6c9f63080fc5877d11303a2bbd0e61f51d2cb2"
     }
   }
 }
