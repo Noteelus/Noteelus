@@ -13,7 +13,7 @@ OUT_DIR = SITE_DIR / "guide"
 SITEMAP_XML = SITE_DIR / "sitemap.xml"
 
 BASE_URL = "https://noteelus.github.io"
-ASSET_VERSION = "20"
+ASSET_VERSION = "21"
 
 LANGUAGES = [
     {"code": "en", "prefix": "", "full": "English", "short": "EN", "src": GUIDE_SRC},
@@ -903,7 +903,7 @@ def render_page(
 (function(){{try{{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}}catch(_){{if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}}}})();
 </script>
 {auto_lang_redirect}<link rel="stylesheet" href="/assets/site.css?v={ASSET_VERSION}">
-<link rel="stylesheet" href="/assets/guide.css?v=3">
+<link rel="stylesheet" href="/assets/guide.css?v=4">
 </head>
 <body>
 

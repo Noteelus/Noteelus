@@ -12,13 +12,9 @@
   --coral-soft: rgba(224, 83, 60, .10);
   --blue: #1985F6;
   --header-bg: rgba(250, 249, 245, .86);
-  --paper-line: rgba(27, 27, 30, .052);
-  --paper-col: rgba(27, 27, 30, .028);
-  --paper-margin: rgba(224, 83, 60, .15);
-  --hero-glow: rgba(224, 83, 60, .048);
-  --frame-spine: #E0533C;
-  --frame-shadow: rgba(15, 20, 32, .24);
-  --frame-shadow-hover: rgba(15, 20, 32, .30);
+  --frame-border: rgba(27, 27, 30, .11);
+  --frame-spine: rgba(224, 83, 60, .82);
+  --frame-shadow: rgba(15, 20, 32, .18);
   --serif: "New York", "Iowan Old Style", "Palatino Linotype", Georgia, "Songti SC", serif;
   --display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
   --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
@@ -40,13 +36,9 @@
   --coral-soft: rgba(255, 129, 105, .14);
   --blue: #5EA2FF;
   --header-bg: rgba(18, 22, 29, .86);
-  --paper-line: rgba(236, 239, 244, .046);
-  --paper-col: rgba(236, 239, 244, .024);
-  --paper-margin: rgba(255, 129, 105, .14);
-  --hero-glow: rgba(94, 162, 255, .055);
-  --frame-spine: #FF8169;
-  --frame-shadow: rgba(0, 0, 0, .48);
-  --frame-shadow-hover: rgba(0, 0, 0, .62);
+  --frame-border: rgba(236, 239, 244, .14);
+  --frame-spine: rgba(255, 129, 105, .74);
+  --frame-shadow: rgba(0, 0, 0, .44);
   color-scheme: dark;
 }
 
@@ -62,13 +54,8 @@ body {
   font: 16px/1.6 var(--sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  background-image:
-    radial-gradient(960px 440px at 50% -60px, var(--hero-glow), transparent 72%),
-    linear-gradient(to right, transparent calc(50% - 492px), var(--paper-margin) calc(50% - 492px), var(--paper-margin) calc(50% - 491px), transparent calc(50% - 491px)),
-    repeating-linear-gradient(to bottom, transparent 0 31px, var(--paper-line) 31px 32px),
-    repeating-linear-gradient(to right, transparent 0 127px, var(--paper-col) 127px 128px);
-  background-size: 100% 100%, 100% 100%, 100% 32px, 128px 100%;
-  background-repeat: no-repeat, no-repeat, repeat, repeat;
+  background-image: radial-gradient(var(--rule) 1px, transparent 1px);
+  background-size: 28px 28px;
 }
 main { flex: 1; }
 a { color: inherit; }
@@ -377,28 +364,24 @@ img, video { display: block; max-width: 100%; }
 /* ---- CLEAN MEDIA FRAMES ---- */
 .frame {
   position: relative;
-  border: 1px solid var(--rule-strong);
+  border: 1px solid var(--frame-border);
   border-radius: 14px;
   background: var(--surface);
   overflow: hidden;
   box-shadow:
-    -5px 0 0 -1px var(--frame-spine),
-    0 2px 6px -2px rgba(15, 20, 32, .08),
-    0 24px 56px -30px var(--frame-shadow);
-  transition: transform .24s cubic-bezier(.22, 1, .36, 1), box-shadow .24s cubic-bezier(.22, 1, .36, 1);
+    -6px 0 0 -3px var(--frame-spine),
+    0 1px 2px rgba(15, 20, 32, .05),
+    0 10px 26px -12px rgba(15, 20, 32, .12),
+    0 26px 56px -28px var(--frame-shadow);
+  transition: box-shadow .22s ease;
 }
-#maps .frame { --frame-spine: var(--blue); }
-#spaces .frame { --frame-spine: #8B7AE8; }
-[data-theme="dark"] #spaces .frame { --frame-spine: #A594F0; }
-#gallery .frame { --frame-spine: #2E9B5E; }
-[data-theme="dark"] #gallery .frame { --frame-spine: #5AC98A; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .frame:hover {
-    transform: translateY(-2px);
     box-shadow:
-      -6px 0 0 -1px var(--frame-spine),
-      0 4px 12px -2px rgba(15, 20, 32, .10),
-      0 30px 64px -28px var(--frame-shadow-hover);
+      -6px 0 0 -3px var(--frame-spine),
+      0 2px 4px rgba(15, 20, 32, .06),
+      0 14px 32px -12px rgba(15, 20, 32, .15),
+      0 30px 64px -26px var(--frame-shadow);
   }
 }
 .frame img,
@@ -583,15 +566,12 @@ img, video { display: block; max-width: 100%; }
   border-radius: 16px;
   background: var(--surface);
   border: 1px solid var(--rule-strong);
-  box-shadow:
-    -4px 0 0 -1px var(--frame-spine),
-    0 18px 42px -28px var(--frame-shadow);
+  box-shadow: 0 14px 34px -26px var(--frame-shadow);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 12px;
 }
-.duo-card.phone { --frame-spine: var(--blue); }
 .duo-card img { border-radius: 10px; border: 1px solid var(--rule); width: 100%; height: auto; }
 .duo-card.phone img { max-height: 390px; object-fit: contain; }
 .duo-card figcaption {
@@ -1162,17 +1142,6 @@ img, video { display: block; max-width: 100%; }
 }
 
 /* ---- RESPONSIVE ---- */
-@media (max-width: 1060px) {
-  body {
-    background-image:
-      radial-gradient(960px 440px at 50% -60px, var(--hero-glow), transparent 72%),
-      repeating-linear-gradient(to bottom, transparent 0 31px, var(--paper-line) 31px 32px),
-      repeating-linear-gradient(to right, transparent 0 127px, var(--paper-col) 127px 128px);
-    background-size: 100% 100%, 100% 32px, 128px 100%;
-    background-repeat: no-repeat, repeat, repeat;
-  }
-}
-
 @media (max-width: 860px) {
   .row,
   .row.is-reverse,
