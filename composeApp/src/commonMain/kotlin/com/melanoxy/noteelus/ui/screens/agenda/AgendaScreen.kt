@@ -335,6 +335,12 @@ fun AgendaScreen(
             onArchiveAllDoneTasks = {
                 scope.launch { repository.archiveAllDoneBoardTasks(allSpaceIds) }
             },
+            onToggleBoardSubtask = { taskUuid, subtaskId ->
+                scope.launch { repository.toggleTaskSubtask(taskUuid, subtaskId) }
+            },
+            onAddBoardSubtask = { taskUuid, title ->
+                scope.launch { repository.addTaskSubtask(taskUuid, title) }
+            },
         )
     }
 
@@ -435,10 +441,18 @@ fun AgendaScreen(
     showDayTaskDialogForDate?.let { targetDateIso ->
         AgendaTaskDialog(
             onDismiss = { showDayTaskDialogForDate = null },
-            onSave = { title, priority ->
+            onSave = { title, priority, subtasks ->
                 showDayTaskDialogForDate = null
                 if (primarySpaceId > 0L) {
-                    scope.launch { repository.addDayTask(primarySpaceId, targetDateIso, title, priority) }
+                    scope.launch {
+                        repository.addDayTask(
+                            spaceId = primarySpaceId,
+                            dateIso = targetDateIso,
+                            title = title,
+                            priority = priority,
+                            subtasks = subtasks,
+                        )
+                    }
                 }
             },
         )
@@ -447,10 +461,17 @@ fun AgendaScreen(
     if (showWeeklyTaskDialog) {
         AgendaTaskDialog(
             onDismiss = { showWeeklyTaskDialog = false },
-            onSave = { title, _ ->
+            onSave = { title, _, subtasks ->
                 showWeeklyTaskDialog = false
                 if (primarySpaceId > 0L) {
-                    scope.launch { repository.addWeeklyTask(primarySpaceId, weekStart.isoWeekKey(), title) }
+                    scope.launch {
+                        repository.addWeeklyTask(
+                            spaceId = primarySpaceId,
+                            weekIso = weekStart.isoWeekKey(),
+                            title = title,
+                            subtasks = subtasks,
+                        )
+                    }
                 }
             },
         )
@@ -463,7 +484,7 @@ fun AgendaScreen(
             weekDays = weekStart.weekDays(),
             initialStatus = initialStatus,
             onDismiss = { addBoardTaskStatus = null },
-            onSave = { title, priority, status, dueDateIso ->
+            onSave = { title, priority, status, dueDateIso, subtasks ->
                 addBoardTaskStatus = null
                 if (primarySpaceId > 0L) {
                     scope.launch {
@@ -473,6 +494,7 @@ fun AgendaScreen(
                             status = status,
                             priority = priority,
                             dueDateIso = dueDateIso,
+                            subtasks = subtasks,
                         )
                     }
                 }
@@ -492,8 +514,9 @@ fun AgendaScreen(
             initialPriority = task.priority,
             initialStatus = initialStatus,
             initialDueDateIso = task.dueDateIso,
+            initialSubtasks = tv.subtasks,
             onDismiss = { editingBoardTask = null },
-            onSave = { title, priority, status, dueDateIso ->
+            onSave = { title, priority, status, dueDateIso, subtasks ->
                 editingBoardTask = null
                 scope.launch {
                     repository.updateBoardTask(
@@ -502,6 +525,7 @@ fun AgendaScreen(
                         priority = priority,
                         status = status,
                         dueDateIso = dueDateIso,
+                        subtasks = subtasks,
                     )
                 }
             },

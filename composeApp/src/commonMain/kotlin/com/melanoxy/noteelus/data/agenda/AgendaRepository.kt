@@ -10,6 +10,8 @@ import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaEventNoteLi
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetInstanceEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetTemplateEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaPinnedNoteEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaTaskEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaWeekMetaEntity
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
@@ -44,7 +46,10 @@ data class AgendaTaskView(
     val task: AgendaTaskEntity,
     val linkedNoteId: Long?,
     val linkedNoteTitle: String?,
-)
+) {
+    val subtasks: List<AgendaSubtask> = AgendaSubtaskCodec.decode(task.subtasksJson)
+    val subtaskCompletionPercent: Int? = AgendaSubtaskCodec.completionPercent(subtasks)
+}
 
 data class AgendaPinnedNoteView(
     val pinned: AgendaPinnedNoteEntity,
@@ -676,6 +681,7 @@ class AgendaRepository(
         title: String,
         priority: Boolean = false,
         linkedNoteUuid: String? = null,
+        subtasks: List<AgendaSubtask> = emptyList(),
     ): String {
         val uuid = Uuid.random().toString()
         val weekIso = AgendaDate.parse(dateIso)?.isoWeekKey()
@@ -692,6 +698,7 @@ class AgendaRepository(
                 linkedNoteUuid = linkedNoteUuid,
                 position = pos,
                 updatedAt = nowMs(),
+                subtasksJson = AgendaSubtaskCodec.encode(subtasks),
             )
         )
         onMutated()
@@ -703,6 +710,7 @@ class AgendaRepository(
         weekIso: String,
         title: String,
         linkedNoteUuid: String? = null,
+        subtasks: List<AgendaSubtask> = emptyList(),
     ): String {
         val uuid = Uuid.random().toString()
         val pos = agendaDao.nextTaskPosition(spaceId)
@@ -719,6 +727,7 @@ class AgendaRepository(
                 position = pos,
                 updatedAt = nowMs(),
                 boardStatus = AgendaBoardStatus.TODO.wire,
+                subtasksJson = AgendaSubtaskCodec.encode(subtasks),
             )
         )
         onMutated()
@@ -732,6 +741,7 @@ class AgendaRepository(
         priority: Boolean = false,
         dueDateIso: String? = null,
         linkedNoteUuid: String? = null,
+        subtasks: List<AgendaSubtask> = emptyList(),
     ): String {
         val cleanTitle = title.trim()
         if (cleanTitle.isEmpty()) return ""
@@ -754,6 +764,7 @@ class AgendaRepository(
                 boardStatus = status.wire,
                 dueDateIso = dueDateIso,
                 completedAt = if (isDone) now else null,
+                subtasksJson = AgendaSubtaskCodec.encode(subtasks),
             )
         )
         onMutated()
@@ -800,6 +811,7 @@ class AgendaRepository(
         priority: Boolean,
         status: AgendaBoardStatus,
         dueDateIso: String?,
+        subtasks: List<AgendaSubtask>? = null,
     ) {
         val current = agendaDao.taskByUuid(taskUuid) ?: return
         val cleanTitle = title.trim()
@@ -814,7 +826,55 @@ class AgendaRepository(
                 boardStatus = status.wire,
                 dueDateIso = dueDateIso,
                 completedAt = if (isDone) (current.completedAt ?: now) else null,
+                subtasksJson = if (subtasks != null) AgendaSubtaskCodec.encode(subtasks) else current.subtasksJson,
                 updatedAt = now,
+            )
+        )
+        onMutated()
+    }
+
+    suspend fun toggleTaskSubtask(taskUuid: String, subtaskId: String) {
+        val current = agendaDao.taskByUuid(taskUuid) ?: return
+        val existing = AgendaSubtaskCodec.decode(current.subtasksJson)
+        if (existing.none { it.id == subtaskId }) return
+        val updated = existing.map { item ->
+            if (item.id == subtaskId) item.copy(done = !item.done) else item
+        }
+        agendaDao.upsertTask(
+            current.copy(
+                subtasksJson = AgendaSubtaskCodec.encode(updated),
+                updatedAt = nowMs(),
+            )
+        )
+        onMutated()
+    }
+
+    suspend fun addTaskSubtask(taskUuid: String, title: String): String {
+        val cleanTitle = title.trim()
+        if (cleanTitle.isEmpty()) return ""
+        val current = agendaDao.taskByUuid(taskUuid) ?: return ""
+        val existing = AgendaSubtaskCodec.decode(current.subtasksJson)
+        val id = Uuid.random().toString()
+        val updated = existing + AgendaSubtask(id = id, title = cleanTitle, done = false)
+        agendaDao.upsertTask(
+            current.copy(
+                subtasksJson = AgendaSubtaskCodec.encode(updated),
+                updatedAt = nowMs(),
+            )
+        )
+        onMutated()
+        return id
+    }
+
+    suspend fun deleteTaskSubtask(taskUuid: String, subtaskId: String) {
+        val current = agendaDao.taskByUuid(taskUuid) ?: return
+        val existing = AgendaSubtaskCodec.decode(current.subtasksJson)
+        val updated = existing.filterNot { it.id == subtaskId }
+        if (updated.size == existing.size) return
+        agendaDao.upsertTask(
+            current.copy(
+                subtasksJson = AgendaSubtaskCodec.encode(updated),
+                updatedAt = nowMs(),
             )
         )
         onMutated()

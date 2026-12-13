@@ -369,3 +369,9 @@ val MIGRATION_21_22 = object : Migration(21, 22) {
         )
     }
 }
+
+val MIGRATION_22_23 = object : Migration(22, 23) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `agenda_task` ADD COLUMN `subtasksJson` TEXT")
+    }
+}

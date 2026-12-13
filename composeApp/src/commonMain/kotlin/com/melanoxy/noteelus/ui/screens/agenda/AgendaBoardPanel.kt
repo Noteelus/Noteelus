@@ -63,9 +63,12 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -118,6 +121,8 @@ import noteelus.composeapp.generated.resources.agenda_board_menu_move_waiting
 import noteelus.composeapp.generated.resources.agenda_board_reopen
 import noteelus.composeapp.generated.resources.agenda_board_rescue_clear
 import noteelus.composeapp.generated.resources.agenda_board_rescue_today
+import noteelus.composeapp.generated.resources.agenda_board_subtask_placeholder
+import noteelus.composeapp.generated.resources.agenda_board_subtask_toggle_expand
 import noteelus.composeapp.generated.resources.agenda_board_title
 import noteelus.composeapp.generated.resources.agenda_collapse
 import noteelus.composeapp.generated.resources.agenda_event_delete
@@ -181,6 +186,7 @@ fun AgendaBoardPanel(
     onTaskDragEnd: () -> Unit,
     onTaskDragCancel: () -> Unit,
     callbacks: AgendaUiCallbacks,
+    expandedSubtaskUuids: Set<String> = emptySet(),
 ) {
     val boardInteraction = remember { MutableInteractionSource() }
     val boardHovered by boardInteraction.collectIsHoveredAsState()
@@ -367,6 +373,7 @@ fun AgendaBoardPanel(
                 onTaskDragEnd = onTaskDragEnd,
                 onTaskDragCancel = onTaskDragCancel,
                 callbacks = callbacks,
+                expandedSubtaskUuids = expandedSubtaskUuids,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
 
@@ -389,6 +396,7 @@ fun AgendaBoardPanel(
                 onTaskDragEnd = onTaskDragEnd,
                 onTaskDragCancel = onTaskDragCancel,
                 callbacks = callbacks,
+                expandedSubtaskUuids = expandedSubtaskUuids,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
 
@@ -409,6 +417,7 @@ fun AgendaBoardPanel(
                 onTaskDragCancel = onTaskDragCancel,
                 callbacks = callbacks,
                 titleColorOverride = greenText,
+                expandedSubtaskUuids = expandedSubtaskUuids,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
 
@@ -554,6 +563,7 @@ private fun AgendaBoardTaskColumn(
     onTaskDragCancel: () -> Unit,
     callbacks: AgendaUiCallbacks,
     titleColorOverride: Color? = null,
+    expandedSubtaskUuids: Set<String> = emptySet(),
     modifier: Modifier = Modifier,
 ) {
     val (roleBg, roleTitleColor) = boardRoleColors(status)
@@ -640,6 +650,9 @@ private fun AgendaBoardTaskColumn(
                         onUnlinkNote = { callbacks.onUnlinkNoteFromTask(tv.task.uuid) },
                         onDelete = { callbacks.onDeleteTask(tv.task.uuid) },
                         onOpenNote = { tv.linkedNoteId?.let(callbacks.onOpenNote) },
+                        onToggleSubtask = { subId -> callbacks.onToggleBoardSubtask(tv.task.uuid, subId) },
+                        onAddSubtask = { title -> callbacks.onAddBoardSubtask(tv.task.uuid, title) },
+                        initialSubstepsExpanded = tv.task.uuid in expandedSubtaskUuids,
                         onDragStart = onTaskDragStart,
                         onDragMove = onTaskDragMove,
                         onDragEnd = onTaskDragEnd,
@@ -702,9 +715,110 @@ private fun BoardInlineAddInput(
     }
 }
 
+@Composable
+internal fun AgendaSubtaskCheckbox(
+    checked: Boolean,
+    size: Dp = 13.dp,
+    cornerRadius: Dp = 3.5.dp,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(cornerRadius)
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(shape)
+            .background(if (checked) Notee.colors.accent else Color.Transparent)
+            .border(
+                width = 1.25.dp,
+                color = if (checked) Notee.colors.accent else Notee.colors.border,
+                shape = shape,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (checked) {
+            Icon(
+                imageVector = AgendaIconCheck,
+                contentDescription = null,
+                tint = Notee.colors.onAccent,
+                modifier = Modifier.size((size.value * 0.68f).dp),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun AgendaSubtaskPercentPill(
+    percent: Int,
+    expanded: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val greenColor = if (Notee.colors.isDark) Color(0xFF4F9D54) else ForestGreenColor
+    val toggleDesc = stringResource(Res.string.agenda_board_subtask_toggle_expand)
+    val textColor = when {
+        percent >= 100 -> greenColor
+        percent > 0 -> Notee.colors.accent
+        else -> Notee.colors.textMuted
+    }
+    val bgColor = when {
+        percent >= 100 -> greenColor.copy(alpha = 0.14f)
+        percent > 0 -> Notee.colors.accent.copy(alpha = 0.12f)
+        else -> Notee.colors.insetBg
+    }
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(5.dp))
+            .background(bgColor)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .semantics { contentDescription = toggleDesc }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 5.dp, vertical = 1.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = "$percent% ${if (expanded) "▾" else "▸"}",
+            maxLines = 1,
+            softWrap = false,
+            style = NoteeStyle().copy(
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = textColor,
+            ),
+        )
+    }
+}
+
+@Composable
+internal fun AgendaSubtaskProgressBar(
+    percent: Int,
+    height: Dp = 2.5.dp,
+    modifier: Modifier = Modifier,
+) {
+    val greenColor = if (Notee.colors.isDark) Color(0xFF4F9D54) else ForestGreenColor
+    val fraction = (percent / 100f).coerceIn(0f, 1f)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(RoundedCornerShape(999.dp))
+            .background(Notee.colors.insetBg),
+    ) {
+        if (fraction > 0f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(fraction)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(if (percent >= 100) greenColor else Notee.colors.accent),
+            )
+        }
+    }
+}
+
 /**
- * Style 2 (uniform crisp 1-line chip at rest) that smoothly deploys into Style 1 (2-tier details)
- * on hover (desktop) or tap (touch), with drag-and-drop support across board columns & calendar days.
+ * Crisp board task card with optional click-to-expand substep checklist & completion progress,
+ * zero hover layout shift, and drag-and-drop support across board columns & calendar days.
  */
 @Composable
 fun AgendaBoardTaskChip(
@@ -719,6 +833,9 @@ fun AgendaBoardTaskChip(
     onUnlinkNote: () -> Unit,
     onDelete: () -> Unit,
     onOpenNote: () -> Unit,
+    onToggleSubtask: (String) -> Unit = {},
+    onAddSubtask: (String) -> Unit = {},
+    initialSubstepsExpanded: Boolean = false,
     onDragStart: (AgendaTaskView, LayoutCoordinates, Offset) -> Unit = { _, _, _ -> },
     onDragMove: (LayoutCoordinates, Offset) -> Unit = { _, _ -> },
     onDragEnd: () -> Unit = {},
@@ -728,10 +845,15 @@ fun AgendaBoardTaskChip(
     val done = task.done
     val status = AgendaBoardStatus.fromWire(task.boardStatus)
         ?: if (done) AgendaBoardStatus.DONE else AgendaBoardStatus.TODO
+    val subtasks = taskView.subtasks
+    val subtaskPercent = taskView.subtaskCompletionPercent
 
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     var menuOpen by remember { mutableStateOf(false) }
+    var substepsOpen by remember(task.uuid, initialSubstepsExpanded) { mutableStateOf(initialSubstepsExpanded) }
+    var inlineSubtaskAdding by remember(task.uuid) { mutableStateOf(false) }
+    var inlineSubtaskDraft by remember(task.uuid) { mutableStateOf("") }
     val showHoverActions = hovered || menuOpen || !dragEnabled
 
     var chipCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -743,7 +865,7 @@ fun AgendaBoardTaskChip(
 
     val dueInfo = task.dueDateIso?.let { formatBoardDueDate(it, today) }
 
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .onGloballyPositioned { chipCoords = it }
@@ -762,7 +884,7 @@ fun AgendaBoardTaskChip(
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(interactionSource = interaction, indication = null, onClick = onEdit)
             .then(
-                if (dragEnabled) {
+                if (dragEnabled && !inlineSubtaskAdding) {
                     Modifier.pointerInput(task.uuid) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
@@ -801,136 +923,276 @@ fun AgendaBoardTaskChip(
                     }
                 } else Modifier
             )
-            .padding(horizontal = 9.dp, vertical = 6.dp)
-            .heightIn(min = 18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(horizontal = 9.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Text(
-            text = task.title,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = NoteeStyle().copy(
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                fontWeight = if (task.priority && !done) FontWeight.Medium else FontWeight.Normal,
-                textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None,
-                color = if (done) Notee.colors.textMuted else Notee.colors.text,
-            ),
-            modifier = Modifier.weight(1f),
-        )
-
         Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            if (taskView.linkedNoteTitle != null) {
-                Icon(
-                    imageVector = ActionbarIconPack.FileDescription,
-                    contentDescription = null,
-                    tint = Notee.colors.accent.copy(alpha = 0.85f),
-                    modifier = Modifier
-                        .size(12.dp)
-                        .pointerHoverIcon(PointerIcon.Hand)
-                        .clickable(onClick = onOpenNote),
-                )
-            }
-            if (dueInfo != null && !showHoverActions) {
-                val (label, isToday) = dueInfo
-                Text(
-                    text = label,
-                    style = NoteeStyle().copy(
-                        fontSize = 11.sp,
-                        fontWeight = if (isToday && !done) FontWeight.Medium else FontWeight.Normal,
-                        color = if (isToday && !done) Notee.colors.accent else Notee.colors.textMuted,
-                    ),
-                )
-            }
-            if (showHoverActions) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    NoteeIconButton(
-                        icon = AgendaIconStar,
-                        onClick = onTogglePriority,
-                        tooltip = Res.string.agenda_board_a11y_toggle_urgent,
-                        size = 18.dp,
-                        iconSize = 11.dp,
-                        tint = if (task.priority && !done) Notee.colors.accent else Notee.colors.textHint,
+            Text(
+                text = task.title,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = NoteeStyle().copy(
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = if (task.priority && !done) FontWeight.Medium else FontWeight.Normal,
+                    textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None,
+                    color = if (done) Notee.colors.textMuted else Notee.colors.text,
+                ),
+                modifier = Modifier.weight(1f),
+            )
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                if (taskView.linkedNoteTitle != null) {
+                    Icon(
+                        imageVector = ActionbarIconPack.FileDescription,
+                        contentDescription = null,
+                        tint = Notee.colors.accent.copy(alpha = 0.85f),
+                        modifier = Modifier
+                            .size(12.dp)
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .clickable(onClick = onOpenNote),
                     )
-                    Box {
+                }
+                if (dueInfo != null && !showHoverActions) {
+                    val (label, isToday) = dueInfo
+                    Text(
+                        text = label,
+                        style = NoteeStyle().copy(
+                            fontSize = 11.sp,
+                            fontWeight = if (isToday && !done) FontWeight.Medium else FontWeight.Normal,
+                            color = if (isToday && !done) Notee.colors.accent else Notee.colors.textMuted,
+                        ),
+                    )
+                }
+                if (showHoverActions) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
                         NoteeIconButton(
-                            icon = ActionbarIconPack.Dots,
-                            onClick = { menuOpen = true },
-                            tooltip = Res.string.agenda_a11y_task_options,
+                            icon = AgendaIconStar,
+                            onClick = onTogglePriority,
+                            tooltip = Res.string.agenda_board_a11y_toggle_urgent,
                             size = 18.dp,
-                            iconSize = 12.dp,
-                            tint = Notee.colors.textMuted,
+                            iconSize = 11.dp,
+                            tint = if (task.priority && !done) Notee.colors.accent else Notee.colors.textHint,
                         )
-                        if (menuOpen) {
-                            NoteeMenu(
-                                expanded = true,
-                                onDismissRequest = { menuOpen = false },
-                                entries = listOfNotNull(
-                                    if (status != AgendaBoardStatus.TODO) {
-                                        NoteeMenuEntry.Action(
-                                            label = stringResource(Res.string.agenda_board_menu_move_todo),
-                                            onClick = { menuOpen = false; onMoveStatus(AgendaBoardStatus.TODO) },
-                                        )
-                                    } else null,
-                                    if (status != AgendaBoardStatus.WAITING) {
-                                        NoteeMenuEntry.Action(
-                                            label = stringResource(Res.string.agenda_board_menu_move_waiting),
-                                            onClick = { menuOpen = false; onMoveStatus(AgendaBoardStatus.WAITING) },
-                                        )
-                                    } else null,
-                                    if (status != AgendaBoardStatus.DONE) {
-                                        NoteeMenuEntry.Action(
-                                            label = stringResource(Res.string.agenda_board_menu_move_done),
-                                            onClick = { menuOpen = false; onMoveStatus(AgendaBoardStatus.DONE) },
-                                        )
-                                    } else null,
-                                    NoteeMenuEntry.Divider,
-                                    NoteeMenuEntry.Action(
-                                        label = stringResource(Res.string.agenda_board_menu_edit),
-                                        onClick = { menuOpen = false; onEdit() },
-                                    ),
-                                    NoteeMenuEntry.Action(
-                                        label = stringResource(Res.string.agenda_menu_toggle_priority),
-                                        icon = AgendaIconStar,
-                                        onClick = { menuOpen = false; onTogglePriority() },
-                                    ),
-                                    NoteeMenuEntry.Action(
-                                        label = stringResource(Res.string.agenda_menu_link_note),
-                                        icon = ActionbarIconPack.FileDescription,
-                                        onClick = { menuOpen = false; onLinkNote() },
-                                    ),
-                                    if (task.linkedNoteUuid != null) {
-                                        NoteeMenuEntry.Action(
-                                            label = stringResource(Res.string.agenda_menu_unlink_note),
-                                            onClick = { menuOpen = false; onUnlinkNote() },
-                                        )
-                                    } else null,
-                                    NoteeMenuEntry.Divider,
-                                    NoteeMenuEntry.Action(
-                                        label = stringResource(Res.string.agenda_menu_delete_task),
-                                        icon = ActionbarIconPack.Trash,
-                                        isDestructive = true,
-                                        onClick = { menuOpen = false; onDelete() },
-                                    ),
-                                ),
+                        Box {
+                            NoteeIconButton(
+                                icon = ActionbarIconPack.Dots,
+                                onClick = { menuOpen = true },
+                                tooltip = Res.string.agenda_a11y_task_options,
+                                size = 18.dp,
+                                iconSize = 12.dp,
+                                tint = Notee.colors.textMuted,
                             )
+                            if (menuOpen) {
+                                NoteeMenu(
+                                    expanded = true,
+                                    onDismissRequest = { menuOpen = false },
+                                    entries = listOfNotNull(
+                                        if (status != AgendaBoardStatus.TODO) {
+                                            NoteeMenuEntry.Action(
+                                                label = stringResource(Res.string.agenda_board_menu_move_todo),
+                                                onClick = { menuOpen = false; onMoveStatus(AgendaBoardStatus.TODO) },
+                                            )
+                                        } else null,
+                                        if (status != AgendaBoardStatus.WAITING) {
+                                            NoteeMenuEntry.Action(
+                                                label = stringResource(Res.string.agenda_board_menu_move_waiting),
+                                                onClick = { menuOpen = false; onMoveStatus(AgendaBoardStatus.WAITING) },
+                                            )
+                                        } else null,
+                                        if (status != AgendaBoardStatus.DONE) {
+                                            NoteeMenuEntry.Action(
+                                                label = stringResource(Res.string.agenda_board_menu_move_done),
+                                                onClick = { menuOpen = false; onMoveStatus(AgendaBoardStatus.DONE) },
+                                            )
+                                        } else null,
+                                        NoteeMenuEntry.Divider,
+                                        NoteeMenuEntry.Action(
+                                            label = stringResource(Res.string.agenda_board_menu_edit),
+                                            onClick = { menuOpen = false; onEdit() },
+                                        ),
+                                        NoteeMenuEntry.Action(
+                                            label = stringResource(Res.string.agenda_menu_toggle_priority),
+                                            icon = AgendaIconStar,
+                                            onClick = { menuOpen = false; onTogglePriority() },
+                                        ),
+                                        NoteeMenuEntry.Action(
+                                            label = stringResource(Res.string.agenda_menu_link_note),
+                                            icon = ActionbarIconPack.FileDescription,
+                                            onClick = { menuOpen = false; onLinkNote() },
+                                        ),
+                                        if (task.linkedNoteUuid != null) {
+                                            NoteeMenuEntry.Action(
+                                                label = stringResource(Res.string.agenda_menu_unlink_note),
+                                                onClick = { menuOpen = false; onUnlinkNote() },
+                                            )
+                                        } else null,
+                                        NoteeMenuEntry.Divider,
+                                        NoteeMenuEntry.Action(
+                                            label = stringResource(Res.string.agenda_menu_delete_task),
+                                            icon = ActionbarIconPack.Trash,
+                                            isDestructive = true,
+                                            onClick = { menuOpen = false; onDelete() },
+                                        ),
+                                    ),
+                                )
+                            }
                         }
                     }
+                } else if (task.priority && !done) {
+                    Icon(
+                        imageVector = AgendaIconStar,
+                        contentDescription = null,
+                        tint = Notee.colors.accent,
+                        modifier = Modifier.size(11.dp),
+                    )
                 }
-            } else if (task.priority && !done) {
-                Icon(
-                    imageVector = AgendaIconStar,
-                    contentDescription = null,
-                    tint = Notee.colors.accent,
-                    modifier = Modifier.size(11.dp),
+            }
+        }
+
+        if (subtaskPercent != null) {
+            val toggleSubsteps = {
+                substepsOpen = !substepsOpen
+                if (!substepsOpen) {
+                    inlineSubtaskAdding = false
+                    inlineSubtaskDraft = ""
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(5.dp))
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .testTag("agenda_board_subtasks_pill_${task.uuid}")
+                    .clickable(onClick = toggleSubsteps),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                AgendaSubtaskProgressBar(
+                    percent = subtaskPercent,
+                    height = 3.dp,
+                    modifier = Modifier.weight(1f),
                 )
+                AgendaSubtaskPercentPill(
+                    percent = subtaskPercent,
+                    expanded = substepsOpen,
+                    onClick = toggleSubsteps,
+                )
+            }
+        }
+
+        if (substepsOpen && subtasks.isNotEmpty()) {
+            HorizontalDivider(color = Notee.colors.divider.copy(alpha = 0.65f))
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                subtasks.forEach { st ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(5.dp))
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .testTag("agenda_board_subtask_row_${st.id}")
+                            .clickable { onToggleSubtask(st.id) }
+                            .padding(vertical = 2.dp, horizontal = 2.dp),
+                    ) {
+                        AgendaSubtaskCheckbox(
+                            checked = st.done,
+                            size = 13.dp,
+                            cornerRadius = 3.5.dp,
+                        )
+                        Text(
+                            text = st.title,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            style = NoteeStyle().copy(
+                                fontSize = 11.5.sp,
+                                lineHeight = 15.sp,
+                                textDecoration = if (st.done) TextDecoration.LineThrough else TextDecoration.None,
+                                color = if (st.done) Notee.colors.textMuted else Notee.colors.text,
+                            ),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+
+                if (inlineSubtaskAdding) {
+                    val focusRequester = remember { FocusRequester() }
+                    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Notee.colors.insetBg)
+                            .border(0.75.dp, Notee.colors.accent, RoundedCornerShape(6.dp))
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                    ) {
+                        if (inlineSubtaskDraft.isEmpty()) {
+                            Text(
+                                text = stringResource(Res.string.agenda_board_subtask_placeholder),
+                                style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textHint),
+                            )
+                        }
+                        BasicTextField(
+                            value = inlineSubtaskDraft,
+                            onValueChange = { inlineSubtaskDraft = it },
+                            singleLine = true,
+                            textStyle = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.text),
+                            cursorBrush = SolidColor(Notee.colors.accent),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusRequester(focusRequester)
+                                .onPreviewKeyEvent { event ->
+                                    if (event.type == KeyEventType.KeyDown) {
+                                        when (event.key) {
+                                            Key.Enter -> {
+                                                val clean = inlineSubtaskDraft.trim()
+                                                if (clean.isNotEmpty()) {
+                                                    onAddSubtask(clean)
+                                                    inlineSubtaskDraft = ""
+                                                } else {
+                                                    inlineSubtaskAdding = false
+                                                }
+                                                true
+                                            }
+                                            Key.Escape -> {
+                                                inlineSubtaskDraft = ""
+                                                inlineSubtaskAdding = false
+                                                true
+                                            }
+                                            else -> false
+                                        }
+                                    } else false
+                                },
+                        )
+                    }
+                } else {
+                    Text(
+                        text = "+ ${stringResource(Res.string.agenda_board_subtask_placeholder)}",
+                        style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textHint),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(5.dp))
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .clickable { inlineSubtaskAdding = true }
+                            .padding(horizontal = 2.dp, vertical = 2.dp),
+                    )
+                }
             }
         }
     }
@@ -1273,6 +1535,8 @@ fun AgendaBoardCompactPanel(
                         onUnlinkNote = { callbacks.onUnlinkNoteFromTask(tv.task.uuid) },
                         onDelete = { callbacks.onDeleteTask(tv.task.uuid) },
                         onOpenNote = { tv.linkedNoteId?.let(callbacks.onOpenNote) },
+                        onToggleSubtask = { subId -> callbacks.onToggleBoardSubtask(tv.task.uuid, subId) },
+                        onAddSubtask = { title -> callbacks.onAddBoardSubtask(tv.task.uuid, title) },
                     )
                 }
             }

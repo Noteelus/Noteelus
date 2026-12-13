@@ -75,6 +75,7 @@ data class AgendaTaskDto(
     val boardStatus: String? = null,
     val dueDateIso: String? = null,
     val completedAt: Long? = null,
+    val subtasksJson: String? = null,
 )
 
 @Serializable
@@ -357,6 +358,7 @@ class AgendaDriveSyncService(
                 boardStatus = it.boardStatus,
                 dueDateIso = it.dueDateIso,
                 completedAt = it.completedAt,
+                subtasksJson = it.subtasksJson,
             )
         },
         weekMetas = agendaDao.allWeekMetasForSpace(spaceId).map {
@@ -454,6 +456,7 @@ class AgendaDriveSyncService(
                         boardStatus = normalizedBoardStatus,
                         dueDateIso = it.dueDateIso,
                         completedAt = normalizedCompletedAt,
+                        subtasksJson = it.subtasksJson,
                     )
                 }
             )

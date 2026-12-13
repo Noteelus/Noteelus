@@ -1983,6 +1983,11 @@
     <string name="agenda_board_dialog_edit_title">Редактировать задачу</string>
     <string name="agenda_board_dialog_status_label">Колонка</string>
     <string name="agenda_board_dialog_due_label">Срок (необязательно)</string>
+    <string name="agenda_board_dialog_subtasks_label">Подзадачи</string>
+    <string name="agenda_board_subtask_placeholder">Добавить подзадачу…</string>
+    <string name="agenda_board_subtask_add_a11y">Добавить подзадачу</string>
+    <string name="agenda_board_subtask_delete_a11y">Удалить подзадачу</string>
+    <string name="agenda_board_subtask_toggle_expand">Показать или скрыть подзадачи</string>
     <string name="agenda_board_collapsed_summary">Сделать: %1$d · Ожидание: %2$d</string>
     <string name="agenda_board_a11y_toggle_urgent">Переключить срочность</string>
     <string name="agenda_board_a11y_add_in_col">Добавить задачу</string>

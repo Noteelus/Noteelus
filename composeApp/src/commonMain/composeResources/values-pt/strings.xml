@@ -1927,6 +1927,11 @@
     <string name="agenda_board_dialog_edit_title">Editar tarefa</string>
     <string name="agenda_board_dialog_status_label">Coluna</string>
     <string name="agenda_board_dialog_due_label">Prazo (opcional)</string>
+    <string name="agenda_board_dialog_subtasks_label">Subetapas</string>
+    <string name="agenda_board_subtask_placeholder">Adicionar uma subetapa…</string>
+    <string name="agenda_board_subtask_add_a11y">Adicionar subetapa</string>
+    <string name="agenda_board_subtask_delete_a11y">Remover subetapa</string>
+    <string name="agenda_board_subtask_toggle_expand">Mostrar ou ocultar subetapas</string>
     <string name="agenda_board_collapsed_summary">%1$d a fazer · %2$d em espera</string>
     <string name="agenda_board_a11y_toggle_urgent">Alternar urgente</string>
     <string name="agenda_board_a11y_add_in_col">Adicionar tarefa</string>

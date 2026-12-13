@@ -374,4 +374,74 @@ class AgendaRepositoryTest {
         assertTrue(snap4.boardArchivedTasks.any { it.task.uuid == tRecentDone })
         assertTrue(snap4.boardArchivedTasks.any { it.task.uuid == tDone })
     }
+
+    @Test
+    fun managesTaskSubtasksAndComputesCompletionPercent() = runTest {
+        val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        val today = AgendaDate(2026, 12, 15)
+        val viewedWeek = AgendaDate(2026, 12, 14)
+
+        val taskUuid = repo.addBoardTask(
+            spaceId = spaceId,
+            title = "Carte d'identité",
+            status = AgendaBoardStatus.TODO,
+            subtasks = listOf(
+                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask("s1", "Photos d'identité", done = false),
+                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask("s2", "Timbre fiscal", done = false),
+            ),
+        )
+
+        val initialView = repo.observeWeekSnapshot(listOf(spaceId), spaceId, viewedWeek, today)
+            .first().boardTodoTasks.single { it.task.uuid == taskUuid }
+        assertEquals(2, initialView.subtasks.size)
+        assertEquals(0, initialView.subtaskCompletionPercent)
+
+        val s3Id = repo.addTaskSubtask(taskUuid, "Prendre RDV mairie")
+        assertTrue(s3Id.isNotEmpty())
+
+        repo.toggleTaskSubtask(taskUuid, "s1")
+        val afterOne = repo.observeWeekSnapshot(listOf(spaceId), spaceId, viewedWeek, today)
+            .first().boardTodoTasks.single { it.task.uuid == taskUuid }
+        assertEquals(33, afterOne.subtaskCompletionPercent)
+
+        repo.toggleTaskSubtask(taskUuid, "s2")
+        val afterTwo = repo.observeWeekSnapshot(listOf(spaceId), spaceId, viewedWeek, today)
+            .first().boardTodoTasks.single { it.task.uuid == taskUuid }
+        assertEquals(67, afterTwo.subtaskCompletionPercent)
+
+        repo.toggleTaskSubtask(taskUuid, s3Id)
+        val afterAll = repo.observeWeekSnapshot(listOf(spaceId), spaceId, viewedWeek, today)
+            .first().boardTodoTasks.single { it.task.uuid == taskUuid }
+        assertEquals(100, afterAll.subtaskCompletionPercent)
+        // Completing substeps does not unexpectedly move the card out of its column
+        assertEquals(AgendaBoardStatus.TODO.wire, afterAll.task.boardStatus)
+
+        repo.deleteTaskSubtask(taskUuid, "s1")
+        repo.toggleTaskSubtask(taskUuid, "s2")
+        val afterDeleteAndUncheck = repo.observeWeekSnapshot(listOf(spaceId), spaceId, viewedWeek, today)
+            .first().boardTodoTasks.single { it.task.uuid == taskUuid }
+        assertEquals(2, afterDeleteAndUncheck.subtasks.size)
+        assertEquals(50, afterDeleteAndUncheck.subtaskCompletionPercent)
+
+        // Updating title with subtasks = null preserves existing subtasks
+        repo.updateBoardTask(taskUuid, "Passeport", priority = true, status = AgendaBoardStatus.TODO, dueDateIso = null)
+        val afterTitleUpdate = repo.observeWeekSnapshot(listOf(spaceId), spaceId, viewedWeek, today)
+            .first().boardTodoTasks.single { it.task.uuid == taskUuid }
+        assertEquals("Passeport", afterTitleUpdate.task.title)
+        assertEquals(2, afterTitleUpdate.subtasks.size)
+
+        // Clearing subtasks via updateBoardTask sets completionPercent back to null
+        repo.updateBoardTask(
+            taskUuid = taskUuid,
+            title = "Passeport",
+            priority = true,
+            status = AgendaBoardStatus.TODO,
+            dueDateIso = null,
+            subtasks = emptyList(),
+        )
+        val afterClear = repo.observeWeekSnapshot(listOf(spaceId), spaceId, viewedWeek, today)
+            .first().boardTodoTasks.single { it.task.uuid == taskUuid }
+        assertEquals(emptyList(), afterClear.subtasks)
+        assertEquals(null, afterClear.subtaskCompletionPercent)
+    }
 }

@@ -41,10 +41,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,6 +62,8 @@ import com.melanoxy.noteelus.data.agenda.toggleDayBit
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetTemplateEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
@@ -71,9 +79,11 @@ import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Box
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Folder
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.icons.noteIconVector
+import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.accentColorOf
@@ -90,11 +100,15 @@ import noteelus.composeapp.generated.resources.agenda_board_dialog_due_label
 import noteelus.composeapp.generated.resources.agenda_board_dialog_edit_title
 import noteelus.composeapp.generated.resources.agenda_board_dialog_new_title
 import noteelus.composeapp.generated.resources.agenda_board_dialog_status_label
+import noteelus.composeapp.generated.resources.agenda_board_dialog_subtasks_label
 import noteelus.composeapp.generated.resources.agenda_board_due_next_week
 import noteelus.composeapp.generated.resources.agenda_board_due_none
 import noteelus.composeapp.generated.resources.agenda_board_due_today
 import noteelus.composeapp.generated.resources.agenda_board_due_tomorrow
 import noteelus.composeapp.generated.resources.agenda_board_due_week_end
+import noteelus.composeapp.generated.resources.agenda_board_subtask_add_a11y
+import noteelus.composeapp.generated.resources.agenda_board_subtask_delete_a11y
+import noteelus.composeapp.generated.resources.agenda_board_subtask_placeholder
 import noteelus.composeapp.generated.resources.agenda_detail_dialog_hint
 import noteelus.composeapp.generated.resources.agenda_detail_dialog_title
 import noteelus.composeapp.generated.resources.agenda_event_all_day_label
@@ -703,11 +717,14 @@ private fun recurrenceLabel(recurrence: AgendaEventRecurrence): String = stringR
 fun AgendaTaskDialog(
     initialTitle: String = "",
     initialPriority: Boolean = false,
+    initialSubtasks: List<AgendaSubtask> = emptyList(),
     onDismiss: () -> Unit,
-    onSave: (title: String, priority: Boolean) -> Unit,
+    onSave: (title: String, priority: Boolean, subtasks: List<AgendaSubtask>) -> Unit,
 ) {
     var title by remember { mutableStateOf(initialTitle) }
     var priority by remember { mutableStateOf(initialPriority) }
+    var subtasks by remember { mutableStateOf(initialSubtasks) }
+    var subtaskDraft by remember { mutableStateOf("") }
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = Notee.colors.accent,
         unfocusedBorderColor = Notee.colors.border,
@@ -725,11 +742,20 @@ fun AgendaTaskDialog(
         onDismissRequest = onDismiss,
         confirmTextResourceId = Res.string.agenda_save,
         isConfirmEnabled = title.isNotBlank(),
-        onConfirmation = { onSave(title.trim(), priority) },
+        onConfirmation = {
+            val finalSubtasks = appendPendingSubtask(subtasks, subtaskDraft)
+            onSave(title.trim(), priority, finalSubtasks)
+        },
         additionalButtonTextResourceId = null,
         onAdditionalButtonClicked = {},
         additionalContent = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
@@ -737,6 +763,24 @@ fun AgendaTaskDialog(
                     singleLine = true,
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth(),
+                )
+                AgendaSubtasksEditor(
+                    subtasks = subtasks,
+                    draft = subtaskDraft,
+                    onDraftChange = { subtaskDraft = it },
+                    onAddDraft = {
+                        val updated = appendPendingSubtask(subtasks, subtaskDraft)
+                        if (updated.size != subtasks.size) {
+                            subtasks = updated
+                            subtaskDraft = ""
+                        }
+                    },
+                    onToggle = { id ->
+                        subtasks = subtasks.map { if (it.id == id) it.copy(done = !it.done) else it }
+                    },
+                    onDelete = { id ->
+                        subtasks = subtasks.filterNot { it.id == id }
+                    },
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -767,13 +811,16 @@ fun AgendaBoardTaskDialog(
     initialPriority: Boolean = false,
     initialStatus: AgendaBoardStatus = AgendaBoardStatus.TODO,
     initialDueDateIso: String? = null,
+    initialSubtasks: List<AgendaSubtask> = emptyList(),
     onDismiss: () -> Unit,
-    onSave: (title: String, priority: Boolean, status: AgendaBoardStatus, dueDateIso: String?) -> Unit,
+    onSave: (title: String, priority: Boolean, status: AgendaBoardStatus, dueDateIso: String?, subtasks: List<AgendaSubtask>) -> Unit,
 ) {
     var title by remember { mutableStateOf(initialTitle) }
     var priority by remember { mutableStateOf(initialPriority) }
     var status by remember { mutableStateOf(initialStatus) }
     var dueDateIso by remember { mutableStateOf(initialDueDateIso) }
+    var subtasks by remember { mutableStateOf(initialSubtasks) }
+    var subtaskDraft by remember { mutableStateOf("") }
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = Notee.colors.accent,
@@ -797,11 +844,20 @@ fun AgendaBoardTaskDialog(
         onDismissRequest = onDismiss,
         confirmTextResourceId = Res.string.agenda_save,
         isConfirmEnabled = title.isNotBlank(),
-        onConfirmation = { onSave(title.trim(), priority, status, dueDateIso) },
+        onConfirmation = {
+            val finalSubtasks = appendPendingSubtask(subtasks, subtaskDraft)
+            onSave(title.trim(), priority, status, dueDateIso, finalSubtasks)
+        },
         additionalButtonTextResourceId = null,
         onAdditionalButtonClicked = {},
         additionalContent = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 460.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
@@ -919,6 +975,26 @@ fun AgendaBoardTaskDialog(
                     }
                 }
 
+                // Substeps checklist & progress
+                AgendaSubtasksEditor(
+                    subtasks = subtasks,
+                    draft = subtaskDraft,
+                    onDraftChange = { subtaskDraft = it },
+                    onAddDraft = {
+                        val updated = appendPendingSubtask(subtasks, subtaskDraft)
+                        if (updated.size != subtasks.size) {
+                            subtasks = updated
+                            subtaskDraft = ""
+                        }
+                    },
+                    onToggle = { id ->
+                        subtasks = subtasks.map { if (it.id == id) it.copy(done = !it.done) else it }
+                    },
+                    onDelete = { id ->
+                        subtasks = subtasks.filterNot { it.id == id }
+                    },
+                )
+
                 // Urgent toggle
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -937,6 +1013,169 @@ fun AgendaBoardTaskDialog(
             }
         },
     )
+}
+
+private fun appendPendingSubtask(existing: List<AgendaSubtask>, rawDraft: String): List<AgendaSubtask> {
+    val clean = rawDraft.trim()
+    if (clean.isEmpty()) return existing
+    return existing + AgendaSubtask(
+        id = kotlin.uuid.Uuid.random().toString(),
+        title = clean,
+        done = false,
+    )
+}
+
+@Composable
+private fun AgendaSubtasksEditor(
+    subtasks: List<AgendaSubtask>,
+    draft: String,
+    onDraftChange: (String) -> Unit,
+    onAddDraft: () -> Unit,
+    onToggle: (String) -> Unit,
+    onDelete: (String) -> Unit,
+) {
+    val percent = AgendaSubtaskCodec.completionPercent(subtasks)
+    val doneCount = subtasks.count { it.done }
+    val greenColor = if (Notee.colors.isDark) Color(0xFF4F9D54) else ForestGreenColor
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = stringResource(Res.string.agenda_board_dialog_subtasks_label),
+                style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
+            )
+            if (percent != null) {
+                val badgeColor = when {
+                    percent >= 100 -> greenColor
+                    percent > 0 -> Notee.colors.accent
+                    else -> Notee.colors.textMuted
+                }
+                val badgeBg = when {
+                    percent >= 100 -> greenColor.copy(alpha = 0.14f)
+                    percent > 0 -> Notee.colors.accent.copy(alpha = 0.12f)
+                    else -> Notee.colors.insetBg
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(badgeBg)
+                        .padding(horizontal = 6.dp, vertical = 1.5.dp),
+                ) {
+                    Text(
+                        text = "$doneCount/${subtasks.size} · $percent%",
+                        style = NoteeStyle().copy(
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = badgeColor,
+                        ),
+                    )
+                }
+            }
+        }
+
+        if (percent != null) {
+            AgendaSubtaskProgressBar(percent = percent, height = 3.dp)
+        }
+
+        if (subtasks.isNotEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Notee.colors.insetBg)
+                    .padding(horizontal = 6.dp, vertical = 5.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                subtasks.forEach { item ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(6.dp))
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .clickable { onToggle(item.id) }
+                            .padding(horizontal = 4.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        AgendaSubtaskCheckbox(
+                            checked = item.done,
+                            size = 14.dp,
+                            cornerRadius = 4.dp,
+                        )
+                        Text(
+                            text = item.title,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            style = NoteeStyle().copy(
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                textDecoration = if (item.done) TextDecoration.LineThrough else TextDecoration.None,
+                                color = if (item.done) Notee.colors.textMuted else Notee.colors.text,
+                            ),
+                            modifier = Modifier.weight(1f),
+                        )
+                        NoteeIconButton(
+                            icon = NoteeIconPack.X,
+                            onClick = { onDelete(item.id) },
+                            tooltip = Res.string.agenda_board_subtask_delete_a11y,
+                            size = 20.dp,
+                            iconSize = 11.dp,
+                            tint = Notee.colors.textMuted,
+                        )
+                    }
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .background(Notee.colors.cardBg)
+                .border(0.75.dp, Notee.colors.border, RoundedCornerShape(8.dp))
+                .padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                if (draft.isEmpty()) {
+                    Text(
+                        text = stringResource(Res.string.agenda_board_subtask_placeholder),
+                        style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
+                    )
+                }
+                BasicTextField(
+                    value = draft,
+                    onValueChange = onDraftChange,
+                    singleLine = true,
+                    textStyle = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
+                    cursorBrush = SolidColor(Notee.colors.accent),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown && event.key == Key.Enter) {
+                                onAddDraft()
+                                true
+                            } else {
+                                false
+                            }
+                        },
+                )
+            }
+            NoteeIconButton(
+                icon = ActionbarIconPack.Plus,
+                onClick = onAddDraft,
+                tooltip = Res.string.agenda_board_subtask_add_a11y,
+                size = 24.dp,
+                iconSize = 13.dp,
+                tint = if (draft.isNotBlank()) Notee.colors.accent else Notee.colors.textHint,
+            )
+        }
+    }
 }
 
 @Composable

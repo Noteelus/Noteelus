@@ -1922,6 +1922,11 @@
     <string name="agenda_board_dialog_edit_title">Modifier la tâche</string>
     <string name="agenda_board_dialog_status_label">Pile</string>
     <string name="agenda_board_dialog_due_label">Délai (optionnel)</string>
+    <string name="agenda_board_dialog_subtasks_label">Sous-étapes</string>
+    <string name="agenda_board_subtask_placeholder">Ajouter une sous-étape…</string>
+    <string name="agenda_board_subtask_add_a11y">Ajouter une sous-étape</string>
+    <string name="agenda_board_subtask_delete_a11y">Supprimer la sous-étape</string>
+    <string name="agenda_board_subtask_toggle_expand">Afficher ou masquer les sous-étapes</string>
     <string name="agenda_board_collapsed_summary">%1$d à faire · %2$d en attente</string>
     <string name="agenda_board_a11y_toggle_urgent">Basculer urgent</string>
     <string name="agenda_board_a11y_add_in_col">Ajouter une tâche</string>
