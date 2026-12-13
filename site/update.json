@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.184",
+  "version": "1.0.185",
   "publishedAt": "2026-12-13",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.184",
-  "summary": "- Added local **MCP Server** mode on Desktop (loopback Streamable HTTP + `Noteelus --mcp` stdio bridge with background wake-up) so AI tools such as Claude Desktop, Claude Code, Cursor, and Antigravity can search, read, and edit notes, Notee 1 fields and tables, Weekly Agenda items, attachments, and optional Maccy clipboard history. - Added **Settings -> MCP Server** with one-click client configuration, Bearer token rotation, per-Space access filtering, read-only toggle, recent activity log, automatic `MCP_EDIT` version snapshots before every write, floating write notifications, and strict Keychain / AppLock / encrypted-border safeguards. - Compacted the default height and vertical padding of the bottom **Agenda** board so more of the calendar grid remains visible by default.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.185",
+  "summary": "- Made all **Settings** sections collapsible and collapsed by default for faster scanning. - Simplified the desktop clipboard hover preview to a single footer **Expand** (`Agrandir`) action and replaced dot-separated metadata in both hover and expanded clipboard previews with a type badge pill, right-aligned relative age, and subtle hairline dividers. - Balanced top and bottom white margins on the bottom **Agenda** board by overlaying its top-edge resize handle in the top padding strip. - Added the **AI Assistants (MCP)** User Guide page across all 7 languages.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.184-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.184/Noteelus-1.0.184-mac-apple-silicon.pkg",
-      "size": 131873574,
-      "sha256": "37d7749a58ce9445c6ff951dba5c949e402d98137fc01bd26ae94c704f2fcfe9"
+      "name": "Noteelus-1.0.185-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.185/Noteelus-1.0.185-mac-apple-silicon.pkg",
+      "size": 131902227,
+      "sha256": "0e856861b6709e8b5894c5503585f50e506580f9b791075d08a4b5b1941f98e3"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.184-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.184/Noteelus-1.0.184-mac-intel.pkg",
-      "size": 143664637,
-      "sha256": "ebada584fc5a7a7d5907e2bcd90d64f713356b7cd90a1e6d5fe10652dfe59bb6"
+      "name": "Noteelus-1.0.185-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.185/Noteelus-1.0.185-mac-intel.pkg",
+      "size": 143696211,
+      "sha256": "58a52b47da2ce8e285cbab78d6ed652cfa19165f42cee04976389a7ea9ea1625"
     },
     "windows": {
-      "name": "Noteelus-1.0.184-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.184/Noteelus-1.0.184-windows.exe",
-      "size": 99197381,
-      "sha256": "49c45b5e9fd4ab7662b7752a39b9dd3a1037dc43849d1a27243b11d4cd03e90c"
+      "name": "Noteelus-1.0.185-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.185/Noteelus-1.0.185-windows.exe",
+      "size": 99225579,
+      "sha256": "aa37c2c064241bbe08bea43c38e06a7314d5933fcbe0fa5a27daef04459bf5e5"
     },
     "android": {
-      "name": "Noteelus-1.0.184-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.184/Noteelus-1.0.184-android.apk",
+      "name": "Noteelus-1.0.185-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.185/Noteelus-1.0.185-android.apk",
       "size": 15997310,
-      "sha256": "49e5d0c4507d5170006bbbf3ca31d64631e032a4433038e2a9ffdf2b045fd829"
+      "sha256": "a7516f59305b6edc680575e520184ed54214120313412f712342c3f4bf152148"
     }
   }
 }
