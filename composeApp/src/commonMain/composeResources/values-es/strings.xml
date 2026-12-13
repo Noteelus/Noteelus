@@ -2020,4 +2020,10 @@
     <string name="agenda_settings_calendars_header">Calendarios visibles</string>
     <string name="agenda_settings_no_calendars">Aún no hay calendarios cargados. Pulsa Sincronizar.</string>
     <string name="agenda_settings_scope_note">Los imanes, tareas y notas fijadas de Noteelus se sincronizan de forma privada mediante Drive.</string>
+    <string name="agenda_side_note_toggle">Nota</string>
+    <string name="agenda_side_note_toggle_tooltip">Mostrar u ocultar una nota junto a la agenda</string>
+    <string name="agenda_side_note_editor">Editor</string>
+    <string name="agenda_side_note_preview">Vista previa</string>
+    <string name="agenda_side_note_expand">Abrir nota en vista completa</string>
+    <string name="agenda_side_note_close">Cerrar nota lateral</string>
 </resources>

@@ -107,7 +107,9 @@ import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.keychain.KeychainRepository
 import com.melanoxy.noteelus.data.keychain.SecureClipboardController
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
+import com.melanoxy.noteelus.ui.screens.agenda.AgendaNoteSplitPane
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaScreen
+import com.melanoxy.noteelus.ui.screens.agenda.AgendaSideNotePanel
 import com.melanoxy.noteelus.ui.screens.keychain.KeychainScreen
 import com.melanoxy.noteelus.ui.components.fileTree.folderKey
 import com.melanoxy.noteelus.ui.components.fileTree.matchesExplorerQuery
@@ -190,6 +192,7 @@ import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteDetailsDialog
 import com.melanoxy.noteelus.ui.components.items.noteExport.NoteExportDialog
+import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabContent
 import com.melanoxy.noteelus.ui.components.items.noteeTab.forNote
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.ui.components.items.searchBar.NoteeSearchBar
@@ -263,7 +266,16 @@ fun NoteeMainScreen(
     val isSettingsOpen by sharedComponentViewModel.isSettingsOpenStateFlow.collectAsStateWithLifecycle()
     val isAgendaOpen by sharedComponentViewModel.isAgendaOpenStateFlow.collectAsStateWithLifecycle()
     val mobileAgendaMode by sharedComponentViewModel.mobileAgendaModeStateFlow.collectAsStateWithLifecycle()
+    val isAgendaSideNoteOpen by sharedComponentViewModel.isAgendaSideNoteOpenStateFlow.collectAsStateWithLifecycle()
+    val isAgendaSideNotePreview by sharedComponentViewModel.isAgendaSideNotePreviewStateFlow.collectAsStateWithLifecycle()
+    val agendaSideNoteSplitRatio by sharedComponentViewModel.agendaSideNoteSplitRatioStateFlow.collectAsStateWithLifecycle()
     val activeKeychain by sharedComponentViewModel.activeKeychainStateFlow.collectAsStateWithLifecycle()
+
+    LaunchedEffect(activeKeychain, isAgendaOpen) {
+        if (activeKeychain != null && isAgendaOpen) {
+            sharedComponentViewModel.closeAgenda()
+        }
+    }
     val keychainUiTrigger by sharedComponentViewModel.keychainUiTriggerStateFlow.collectAsStateWithLifecycle()
     val keychainRepository = currentKoinScope().getOrNull<KeychainRepository>()
     val containerVault = currentKoinScope().getOrNull<ContainerVault>()
@@ -316,28 +328,8 @@ fun NoteeMainScreen(
     }.collectAsState(null)
     val textScale = userPreferences?.textScale ?: 1.0f
 
-    val agendaSinglePane: (@Composable () -> Unit)? = if (isAgendaOpen) {
-        {
-            NavigationBackHandler(
-                rememberNavigationEventState(NavigationEventInfo.None),
-                onBackCompleted = { sharedComponentViewModel.closeAgenda() },
-            )
-            AgendaScreen(
-                mobileMode = mobileAgendaMode,
-                onMobileModeChange = sharedComponentViewModel::setMobileAgendaMode,
-                onOpenNote = sharedComponentViewModel::openNoteFromAgenda,
-                onOpenCalendarSettings = {
-                    sharedComponentViewModel.closeAgenda()
-                    sharedComponentViewModel.openSettings()
-                },
-                onClose = sharedComponentViewModel::closeAgenda,
-                defaultAccent = userPreferences?.accentColor ?: AccentColor.Coral,
-            )
-        }
-    } else null
-
     // The editor and the pane of the split scroll together, as Réglages say. Full screen shows the pane alone
-    val scrollSync = rememberScrollSync(isOn = (userPreferences?.scrollSync ?: true) && !isFullScreen)
+    val scrollSync = rememberScrollSync(isOn = (userPreferences?.scrollSync ?: true) && !isFullScreen && !isAgendaOpen)
     ScrollSyncEffect(scrollSync)
 
     // Full screen (the mode Rendu) is the rendered pane alone, until its buttons or Esc on the
@@ -365,7 +357,11 @@ fun NoteeMainScreen(
     val editorFocusRequester = remember { FocusRequester() }
     val focusTheEditor: (() -> Unit)? = if (platformIsDesktop()) {
         {
-            if (!paneUiState.isFullScreenStateFlow.value && !paneUiState.isEditorFoldedStateFlow.value) {
+            if (isAgendaOpen) {
+                if (isAgendaSideNoteOpen && !isAgendaSideNotePreview) {
+                    runCatching { editorFocusRequester.requestFocus() }
+                }
+            } else if (!paneUiState.isFullScreenStateFlow.value && !paneUiState.isEditorFoldedStateFlow.value) {
                 runCatching { editorFocusRequester.requestFocus() }
             }
         }
@@ -376,13 +372,17 @@ fun NoteeMainScreen(
     // « Modifier dans l'éditeur » from the pane: the cursor moves, the editor is shown where only one
     // view is, and it takes the focus once it is on the screen (a phone composes it a frame later)
     var editorFocusRequests by remember { mutableStateOf(0) }
-    val compositionUiState = remember(paneUiState) {
+    val compositionUiState = remember(paneUiState, isAgendaOpen, isAgendaSideNoteOpen) {
         paneUiState.copy(onEditInEditor = { itemKey ->
             paneUiState.onEditInEditor(itemKey)
             val state = editorViewModel.editorUiState.editorStateFlow.value
             scrollSync.openEditorAtOffset(state.bufferId, state.textFieldValue.selection.start)
-            sharedComponentViewModel.showEditor()
-            paneUiState.onLeaveFullScreen()
+            if (isAgendaOpen && isAgendaSideNoteOpen) {
+                sharedComponentViewModel.setAgendaSideNotePreview(false)
+            } else {
+                sharedComponentViewModel.showEditor()
+                paneUiState.onLeaveFullScreen()
+            }
             editorFocusRequests++
         }, onAddPicturesBeside = { write ->
             // The toolbar's file dialog and its picker, which stay on the view the user is in
@@ -390,12 +390,20 @@ fun NoteeMainScreen(
         }, onInsertBlock = { itemKey, kind ->
             insertFromThePane(
                 itemKey, kind,
-                isThePaneAlone = !platformIsDesktop() || paneUiState.isFullScreenStateFlow.value || paneUiState.isEditorFoldedStateFlow.value,
+                isThePaneAlone = if (isAgendaOpen && isAgendaSideNoteOpen) {
+                    true
+                } else {
+                    !platformIsDesktop() || paneUiState.isFullScreenStateFlow.value || paneUiState.isEditorFoldedStateFlow.value
+                },
                 pane = compositionViewModel,
                 editor = editorViewModel,
                 showTheEditor = {
-                    sharedComponentViewModel.showEditor()
-                    paneUiState.onLeaveFullScreen()
+                    if (isAgendaOpen && isAgendaSideNoteOpen) {
+                        sharedComponentViewModel.setAgendaSideNotePreview(false)
+                    } else {
+                        sharedComponentViewModel.showEditor()
+                        paneUiState.onLeaveFullScreen()
+                    }
                 },
                 focusTheEditor = { editorFocusRequests++ },
             )
@@ -421,6 +429,97 @@ fun NoteeMainScreen(
             }
         }
     }
+
+    val sideCompositionUiState = remember(compositionUiState) {
+        compositionUiState.copy(
+            windowControlButtonsStateFlow = MutableStateFlow(emptyList()),
+        )
+    }
+
+    val agendaSinglePane: (@Composable () -> Unit)? = if (isAgendaOpen) {
+        {
+            NavigationBackHandler(
+                rememberNavigationEventState(NavigationEventInfo.None),
+                onBackCompleted = { sharedComponentViewModel.closeAgenda() },
+            )
+            val openCalendarSettings = {
+                sharedComponentViewModel.closeAgenda()
+                sharedComponentViewModel.openSettings()
+            }
+            if (platformIsDesktop() && isAgendaSideNoteOpen) {
+                AgendaNoteSplitPane(
+                    splitRatio = agendaSideNoteSplitRatio,
+                    onSplitRatioChange = sharedComponentViewModel::setAgendaSideNoteSplitRatio,
+                    agendaContent = {
+                        AgendaScreen(
+                            mobileMode = mobileAgendaMode,
+                            onMobileModeChange = sharedComponentViewModel::setMobileAgendaMode,
+                            onOpenNote = sharedComponentViewModel::openNoteFromAgenda,
+                            onOpenCalendarSettings = openCalendarSettings,
+                            onClose = sharedComponentViewModel::closeAgenda,
+                            defaultAccent = userPreferences?.accentColor ?: AccentColor.Coral,
+                            isSideNoteOpen = true,
+                            onToggleSideNote = sharedComponentViewModel::toggleAgendaSideNote,
+                        )
+                    },
+                    noteContent = {
+                        AgendaSideNotePanel(
+                            isPreview = isAgendaSideNotePreview,
+                            onSetPreview = sharedComponentViewModel::setAgendaSideNotePreview,
+                            onExpandFullNote = { sharedComponentViewModel.closeAgenda() },
+                            onCloseSideNote = { sharedComponentViewModel.setAgendaSideNoteOpen(false) },
+                            editorContent = {
+                                WithTextScale(textScale) {
+                                    EditorScreen(
+                                        editorUiState = editorViewModel.editorUiState,
+                                        onEditorTextFieldValueChange = editorViewModel::onEditorTextFieldValueChange,
+                                        onKeyShortcutPressed = editorViewModel::onKeyShortcutPressed,
+                                        focusRequester = editorFocusRequester,
+                                        scrollSync = null,
+                                        onTabMenuAction = { noteId, action -> actionBarUiState.onActionClick(action.forNote(noteId)) },
+                                        editorResults = compositionViewModel.editorResultsStateFlow,
+                                        fileNames = editorViewModel.fileNamesStateFlow,
+                                    )
+                                }
+                            },
+                            previewContent = {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = DefaultPadding),
+                                ) {
+                                    NoteeTabContent(
+                                        modifier = Modifier,
+                                        noteeTabUiState = editorViewModel.editorUiState.noteeTabUiState,
+                                        onTabMenuAction = { noteId, action -> actionBarUiState.onActionClick(action.forNote(noteId)) },
+                                    )
+                                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                        WithTextScale(textScale) {
+                                            CompositionScreen(
+                                                compositionUiState = sideCompositionUiState,
+                                                scrollSync = null,
+                                            )
+                                        }
+                                    }
+                                }
+                            },
+                        )
+                    },
+                )
+            } else {
+                AgendaScreen(
+                    mobileMode = mobileAgendaMode,
+                    onMobileModeChange = sharedComponentViewModel::setMobileAgendaMode,
+                    onOpenNote = sharedComponentViewModel::openNoteFromAgenda,
+                    onOpenCalendarSettings = openCalendarSettings,
+                    onClose = sharedComponentViewModel::closeAgenda,
+                    defaultAccent = userPreferences?.accentColor ?: AccentColor.Coral,
+                    isSideNoteOpen = false,
+                    onToggleSideNote = if (platformIsDesktop()) sharedComponentViewModel::toggleAgendaSideNote else null,
+                )
+            }
+        }
+    } else null
 
     val dragKeys = remember { DragKeys() }
     var isQuickPaletteOpen by remember { mutableStateOf(false) }

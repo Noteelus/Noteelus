@@ -2015,4 +2015,10 @@
     <string name="agenda_settings_calendars_header">Calendriers affichés</string>
     <string name="agenda_settings_no_calendars">Aucun calendrier chargé. Cliquez sur Synchroniser.</string>
     <string name="agenda_settings_scope_note">Les magnets, tâches et notes épinglées de Noteelus se synchronisent de façon privée via Drive.</string>
+    <string name="agenda_side_note_toggle">Note</string>
+    <string name="agenda_side_note_toggle_tooltip">Afficher ou masquer une note à côté de l'agenda</string>
+    <string name="agenda_side_note_editor">Éditeur</string>
+    <string name="agenda_side_note_preview">Rendu</string>
+    <string name="agenda_side_note_expand">Ouvrir la note en plein écran</string>
+    <string name="agenda_side_note_close">Fermer la note latérale</string>
 </resources>

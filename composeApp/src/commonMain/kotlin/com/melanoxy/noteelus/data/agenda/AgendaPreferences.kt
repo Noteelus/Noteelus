@@ -25,6 +25,12 @@ enum class AgendaMobileMode {
 
 private const val KEY_DESKTOP_VIEW_MODE = "agenda.desktop.view_mode"
 private const val KEY_DESKTOP_STRIP_OPEN = "agenda.desktop.strip_open"
+private const val KEY_DESKTOP_SIDE_NOTE_OPEN = "agenda.desktop.side_note_open"
+private const val KEY_DESKTOP_SIDE_NOTE_PREVIEW = "agenda.desktop.side_note_preview"
+private const val KEY_DESKTOP_SIDE_NOTE_SPLIT_RATIO = "agenda.desktop.side_note_split_ratio"
+private const val DEFAULT_SIDE_NOTE_SPLIT_RATIO = 0.58f
+internal const val MIN_AGENDA_SIDE_NOTE_SPLIT_RATIO = 0.35f
+internal const val MAX_AGENDA_SIDE_NOTE_SPLIT_RATIO = 0.75f
 private const val KEY_SELECTED_CALENDARS_PREFIX = "agenda.selected_calendars."
 private const val KEY_CALENDAR_SYNC_TOKEN_PREFIX = "agenda.calendar_sync_token."
 
@@ -40,6 +46,22 @@ class AgendaPreferences(private val settings: DeviceSettings) {
     )
     val stripOpenFlow: StateFlow<Boolean> = stripOpenState.asStateFlow()
 
+    private val sideNoteOpenState = MutableStateFlow(
+        settings.boolean(KEY_DESKTOP_SIDE_NOTE_OPEN) ?: false
+    )
+    val sideNoteOpenFlow: StateFlow<Boolean> = sideNoteOpenState.asStateFlow()
+
+    private val sideNoteShowPreviewState = MutableStateFlow(
+        settings.boolean(KEY_DESKTOP_SIDE_NOTE_PREVIEW) ?: false
+    )
+    val sideNoteShowPreviewFlow: StateFlow<Boolean> = sideNoteShowPreviewState.asStateFlow()
+
+    private val sideNoteSplitRatioState = MutableStateFlow(
+        (settings.float(KEY_DESKTOP_SIDE_NOTE_SPLIT_RATIO) ?: DEFAULT_SIDE_NOTE_SPLIT_RATIO)
+            .coerceIn(MIN_AGENDA_SIDE_NOTE_SPLIT_RATIO, MAX_AGENDA_SIDE_NOTE_SPLIT_RATIO)
+    )
+    val sideNoteSplitRatioFlow: StateFlow<Float> = sideNoteSplitRatioState.asStateFlow()
+
     private val selectedCalendarsRevision = MutableStateFlow(0)
     val selectedCalendarsRevisionFlow: StateFlow<Int> = selectedCalendarsRevision.asStateFlow()
 
@@ -51,6 +73,22 @@ class AgendaPreferences(private val settings: DeviceSettings) {
     fun setStripOpen(open: Boolean) {
         settings.setBoolean(KEY_DESKTOP_STRIP_OPEN, open)
         stripOpenState.value = open
+    }
+
+    fun setSideNoteOpen(open: Boolean) {
+        settings.setBoolean(KEY_DESKTOP_SIDE_NOTE_OPEN, open)
+        sideNoteOpenState.value = open
+    }
+
+    fun setSideNoteShowPreview(preview: Boolean) {
+        settings.setBoolean(KEY_DESKTOP_SIDE_NOTE_PREVIEW, preview)
+        sideNoteShowPreviewState.value = preview
+    }
+
+    fun setSideNoteSplitRatio(ratio: Float) {
+        val clamped = ratio.coerceIn(MIN_AGENDA_SIDE_NOTE_SPLIT_RATIO, MAX_AGENDA_SIDE_NOTE_SPLIT_RATIO)
+        settings.setFloat(KEY_DESKTOP_SIDE_NOTE_SPLIT_RATIO, clamped)
+        sideNoteSplitRatioState.value = clamped
     }
 
     /** Null means all calendars of this account are enabled by default. */

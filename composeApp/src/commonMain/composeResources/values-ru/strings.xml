@@ -2076,4 +2076,10 @@
     <string name="agenda_settings_calendars_header">Видимые календари</string>
     <string name="agenda_settings_no_calendars">Календари ещё не загружены. Нажмите Синхронизировать.</string>
     <string name="agenda_settings_scope_note">Магниты, задачи и закреплённые заметки Noteelus всегда синхронизируются приватно через Drive.</string>
+    <string name="agenda_side_note_toggle">Заметка</string>
+    <string name="agenda_side_note_toggle_tooltip">Показать или скрыть заметку рядом с расписанием</string>
+    <string name="agenda_side_note_editor">Редактор</string>
+    <string name="agenda_side_note_preview">Просмотр</string>
+    <string name="agenda_side_note_expand">Открыть заметку на весь экран</string>
+    <string name="agenda_side_note_close">Закрыть боковую заметку</string>
 </resources>
