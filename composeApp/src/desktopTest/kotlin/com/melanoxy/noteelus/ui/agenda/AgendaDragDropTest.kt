@@ -478,6 +478,59 @@ class AgendaDragDropTest {
     }
 
     @Test
+    fun clickingTaskCardWithoutSubtasksDeploysDetailsAndInlineSubstepTrigger() {
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.ENGLISH)
+        try {
+            val (today, baseSnapshot) = sampleSnapshot()
+            val snapshot = baseSnapshot.copy(
+                boardTodoTasks = listOf(
+                    AgendaTaskView(
+                        task = AgendaTaskEntity(
+                            uuid = "plain-1",
+                            spaceId = 1L,
+                            title = "Call dentist",
+                            boardStatus = AgendaBoardStatus.TODO.wire,
+                        ),
+                        linkedNoteId = null,
+                        linkedNoteTitle = null,
+                    )
+                )
+            )
+            TestScene(width = 1000, height = 500, density = 1f) {
+                NoteeTheme(themeMode = ThemeMode.Light) {
+                    Box(Modifier.fillMaxSize().padding(16.dp)) {
+                        AgendaBoardPanel(
+                            snapshot = snapshot,
+                            today = today,
+                            stripOpen = true,
+                            boardHeightDp = 220f,
+                            onBoardHeightChange = {},
+                            hoveredDropStatus = null,
+                            onColumnCoordinatesKnown = { _, _ -> },
+                            onTaskDragStart = { _, _, _ -> },
+                            onTaskDragMove = { _, _ -> },
+                            onTaskDragEnd = {},
+                            onTaskDragCancel = {},
+                            callbacks = callbacks { _, _ -> },
+                        )
+                    }
+                }
+            }.use { scene ->
+                scene.renderFrame()
+                assertEquals(null, scene.boundsOf(textEquals("+ Deadline")))
+                val titleBounds = assertNotNull(scene.boundsOf(textEquals("Call dentist")), "Task title bounds")
+                scene.clickAt(titleBounds.center.x, titleBounds.center.y)
+                scene.renderFrame()
+                assertNotNull(scene.boundsOf(textEquals("+ Deadline")), "Deadline row should deploy on click")
+                assertNotNull(scene.boundsOf(textEquals("+ Add a substep…")), "Inline substep add trigger should deploy on click")
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
     fun renderAgendaBoardPanelLightAndDark() {
         val prevLocale = Locale.getDefault()
         Locale.setDefault(Locale.FRENCH)

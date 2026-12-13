@@ -2090,6 +2090,10 @@
     <string name="settings_subtitle_notes_data">Corbeille, sauvegarde &amp; export</string>
     <string name="settings_subtitle_shortcuts">Raccourcis clavier</string>
     <string name="settings_subtitle_about">Mises à jour, guide &amp; aide</string>
+    <string name="settings_group_general">Général &amp; Sync</string>
+    <string name="settings_group_security_tools">Sécurité &amp; Outils</string>
+    <string name="settings_group_workspace">Interface &amp; Éditeur</string>
+    <string name="settings_group_data_app">Données &amp; Application</string>
     <string name="mcp_settings_enable">Activer le serveur MCP local</string>
     <string name="mcp_settings_enable_desc">Connecte vos assistants IA locaux (Claude, Cursor, Antigravity) à vos notes, formules et agenda en temps réel.</string>
     <string name="mcp_settings_status_listening">En écoute · %1$s</string>
