@@ -9,6 +9,9 @@ expect class PlatformFile {
     fun getSize(): Long?
 
     fun supportsStreams(): Boolean
+
+    fun canWriteBack(): Boolean
+    suspend fun writeText(text: String): Boolean
 }
 
 val PlatformFile.baseName: String

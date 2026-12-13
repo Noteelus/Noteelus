@@ -2133,4 +2133,37 @@
     <string name="mcp_settings_activity_read_badge">LECTURE</string>
     <string name="mcp_settings_activity_write_badge">ÉCRITURE</string>
     <string name="mcp_settings_activity_error_badge">ERR</string>
+
+    <!-- Tiny Noteelus (ephemeral external file viewer) -->
+    <string name="tiny_window_title">Tiny Noteelus</string>
+    <string name="tiny_mode_rendered">Rendu</string>
+    <string name="tiny_mode_split">Split</string>
+    <string name="tiny_mode_source">Source</string>
+    <string name="tiny_action_save">Enregistrer</string>
+    <string name="tiny_action_integrate">Intégrer</string>
+    <string name="tiny_action_integrate_all">Tout intégrer (%1$s)</string>
+    <string name="tiny_action_open_noteelus">Ouvrir Noteelus</string>
+    <string name="tiny_action_open_file">Ouvrir un fichier</string>
+    <string name="tiny_action_close_tab">Fermer l’onglet</string>
+    <string name="tiny_action_close">Fermer</string>
+    <string name="tiny_badge_converted">Aperçu converti</string>
+    <string name="tiny_badge_read_only">Lecture seule</string>
+    <string name="tiny_external_saved">Enregistré sur le disque</string>
+    <string name="tiny_external_save_failed">Impossible d’enregistrer le fichier</string>
+    <string name="tiny_loading">Ouverture du fichier…</string>
+    <string name="tiny_empty_hint">Fichier vide</string>
+    <string name="tiny_drop_hint">Déposez des fichiers pour les ouvrir en onglets</string>
+    <string name="tiny_integrate_title_single">Intégrer dans Noteelus</string>
+    <string name="tiny_integrate_title_multiple">Intégrer %1$s fichiers dans Noteelus</string>
+    <string name="tiny_integrate_open_after">Ouvrir Noteelus après intégration</string>
+    <string name="tiny_unlock_title">Déverrouiller Noteelus</string>
+    <string name="tiny_unlock_subtitle">Déverrouillez votre bibliothèque pour choisir un dossier et intégrer ce fichier.</string>
+    <string name="tiny_unlock_password_hint">Mot de passe</string>
+    <string name="tiny_unlock_button">Déverrouiller</string>
+    <string name="tiny_unlock_system_button">Déverrouiller avec le système</string>
+    <string name="tiny_unlock_wrong_password">Mot de passe incorrect</string>
+    <string name="tiny_unsaved_title">Modifications non enregistrées</string>
+    <string name="tiny_unsaved_message">Certains fichiers ouverts ont des modifications non enregistrées sur le disque. Enregistrer avant de fermer ?</string>
+    <string name="tiny_unsaved_save">Enregistrer et fermer</string>
+    <string name="tiny_unsaved_discard">Ignorer</string>
 </resources>

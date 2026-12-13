@@ -51,6 +51,8 @@ import com.melanoxy.noteelus.ui.window.ReopenFromTheMacDock
 import com.melanoxy.noteelus.ui.window.reopenWindowFromDock
 import com.melanoxy.noteelus.ui.window.drawUnderTheMacTitleBar
 import com.melanoxy.noteelus.ui.window.isMac
+import com.melanoxy.noteelus.ui.tiny.DesktopTinyNoteelusHost
+import com.melanoxy.noteelus.ui.tiny.TinyExternalSession
 import com.melanoxy.noteelus.ui.window.KeepTheWindow
 import com.melanoxy.noteelus.ui.window.setMinimumSizeKeepingTheSize
 import com.melanoxy.noteelus.ui.window.placeOnScreens
@@ -184,6 +186,7 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
     perfRun?.afterKoin(koin)
 
     val externalFileOpenQueue = koin.get<ExternalFileOpenQueue>()
+    val tinyExternalSession = koin.get<TinyExternalSession>()
     if (initialFiles.isNotEmpty()) {
         externalFileOpenQueue.enqueue(initialFiles.map(::PlatformFile))
     }
@@ -204,7 +207,7 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
                 if (incomingFiles.isNotEmpty()) {
                     externalFileOpenQueue.enqueue(incomingFiles.map(::PlatformFile))
                 } else {
-                    externalFileOpenQueue.requestFocus()
+                    externalFileOpenQueue.requestMainWindowFocus()
                 }
             }
         }.getOrNull()
@@ -296,7 +299,8 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
             position = firstPlace?.position ?: WindowPosition.PlatformDefault,
             size = firstPlace?.size ?: DpSize(800.dp, 600.dp),
         )
-        var isMainWindowVisible by remember { mutableStateOf(!startInBackground) }
+        // Launched directly by double-clicking an external file: open Tiny Noteelus alone first
+        var isMainWindowVisible by remember { mutableStateOf(!startInBackground && initialFiles.isEmpty()) }
         var reopenRequestSeq by remember { mutableStateOf(0) }
         val captureCoordinator = remember(perfRun) {
             if (perfRun != null) null
@@ -370,10 +374,29 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
             onDispose { Toolkit.getDefaultToolkit().removeAWTEventListener(listener) }
         }
 
+        if (perfRun == null) {
+            DesktopTinyNoteelusHost(
+                externalFileOpenQueue = externalFileOpenQueue,
+                session = tinyExternalSession,
+                appearance = appearance,
+                windowIcon = windowIcon,
+                koin = koin,
+                onOpenMainNoteelus = {
+                    isMainWindowVisible = true
+                    reopenRequestSeq += 1
+                },
+                onAllTabsClosed = {
+                    if (!isMainWindowVisible && captureCoordinator?.shouldCloseToTray() != true) {
+                        closeWindow(saveOnExit)
+                    }
+                },
+            )
+        }
+
         Window(
             visible = isMainWindowVisible,
             onCloseRequest = {
-                if (captureCoordinator?.shouldCloseToTray() == true) {
+                if (captureCoordinator?.shouldCloseToTray() == true || tinyExternalSession.hasOpenTabs) {
                     noteeManager.requestStopPlayback()
                     koin.get<CoroutineScope>().launch {
                         runCatching { noteSession.flush() }
@@ -406,7 +429,7 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
                 }
             }
             LaunchedEffect(window, externalFileOpenQueue) {
-                externalFileOpenQueue.focusRequests.collect {
+                externalFileOpenQueue.mainWindowFocusRequests.collect {
                     isMainWindowVisible = true
                     javax.swing.SwingUtilities.invokeLater {
                         reopenWindowFromDock(window, windowState, latestAlwaysOnTop)

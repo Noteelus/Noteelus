@@ -24,6 +24,16 @@ public actual data class PlatformFile(
     public actual fun getSize(): Long? = Files.size(file.toPath())
 
     public actual fun supportsStreams(): Boolean = true
+
+    public actual fun canWriteBack(): Boolean =
+        runCatching { file.exists() && file.isFile && file.canWrite() }.getOrDefault(false)
+
+    public actual suspend fun writeText(text: String): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            file.writeText(text, Charsets.UTF_8)
+            true
+        }.getOrDefault(false)
+    }
 }
 
 public actual data class PlatformDirectory(

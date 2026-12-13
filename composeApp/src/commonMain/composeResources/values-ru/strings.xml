@@ -2194,4 +2194,37 @@
     <string name="mcp_settings_activity_read_badge">ЧТЕНИЕ</string>
     <string name="mcp_settings_activity_write_badge">ЗАПИСЬ</string>
     <string name="mcp_settings_activity_error_badge">ERR</string>
+
+    <!-- Tiny Noteelus (ephemeral external file viewer) -->
+    <string name="tiny_window_title">Tiny Noteelus</string>
+    <string name="tiny_mode_rendered">Просмотр</string>
+    <string name="tiny_mode_split">Раздельно</string>
+    <string name="tiny_mode_source">Исходник</string>
+    <string name="tiny_action_save">Сохранить</string>
+    <string name="tiny_action_integrate">Добавить в Noteelus</string>
+    <string name="tiny_action_integrate_all">Добавить все (%1$s)</string>
+    <string name="tiny_action_open_noteelus">Открыть Noteelus</string>
+    <string name="tiny_action_open_file">Открыть файл</string>
+    <string name="tiny_action_close_tab">Закрыть вкладку</string>
+    <string name="tiny_action_close">Закрыть</string>
+    <string name="tiny_badge_converted">Предпросмотр</string>
+    <string name="tiny_badge_read_only">Только чтение</string>
+    <string name="tiny_external_saved">Сохранено на диск</string>
+    <string name="tiny_external_save_failed">Не удалось сохранить файл</string>
+    <string name="tiny_loading">Открытие файла…</string>
+    <string name="tiny_empty_hint">Пустой файл</string>
+    <string name="tiny_drop_hint">Перетащите файлы, чтобы открыть их во вкладках</string>
+    <string name="tiny_integrate_title_single">Добавить в Noteelus</string>
+    <string name="tiny_integrate_title_multiple">Добавить %1$s файлов в Noteelus</string>
+    <string name="tiny_integrate_open_after">Открыть Noteelus после добавления</string>
+    <string name="tiny_unlock_title">Разблокировать Noteelus</string>
+    <string name="tiny_unlock_subtitle">Разблокируйте библиотеку, чтобы выбрать папку и добавить этот файл.</string>
+    <string name="tiny_unlock_password_hint">Пароль</string>
+    <string name="tiny_unlock_button">Разблокировать</string>
+    <string name="tiny_unlock_system_button">Разблокировать через систему</string>
+    <string name="tiny_unlock_wrong_password">Неверный пароль</string>
+    <string name="tiny_unsaved_title">Несохранённые изменения</string>
+    <string name="tiny_unsaved_message">В открытых файлах есть несохранённые правки на диске. Сохранить перед закрытием?</string>
+    <string name="tiny_unsaved_save">Сохранить и закрыть</string>
+    <string name="tiny_unsaved_discard">Не сохранять</string>
 </resources>

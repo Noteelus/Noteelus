@@ -14,7 +14,10 @@ import com.melanoxy.noteelus.data.services.clearPendingCrashReport
 import com.melanoxy.noteelus.data.services.formatCrashReportMarkdown
 import com.melanoxy.noteelus.data.services.readPendingCrashReport
 import com.melanoxy.noteelus.data.vault.ContainerVault
-import com.melanoxy.noteelus.ui.components.ExternalFileImportHost
+import com.melanoxy.noteelus.data.services.FilePicker
+import com.melanoxy.noteelus.ui.tiny.TinyExternalSession
+import com.melanoxy.noteelus.ui.tiny.TinyNoteelusScreen
+import com.melanoxy.noteelus.ui.tiny.TinyUnsavedCloseDialog
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogHost
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
 import kotlinx.coroutines.Dispatchers
@@ -144,6 +147,8 @@ fun App(
         val appUpdater = lockScope.getOrNull<AppUpdater>()
         val fileStorageManager = lockScope.getOrNull<FileStorageManager>()
         val externalFileOpenQueue = lockScope.getOrNull<ExternalFileOpenQueue>()
+        val tinyExternalSession = lockScope.getOrNull<TinyExternalSession>()
+        val filePicker = lockScope.getOrNull<FilePicker>()
         val noteFiles = lockScope.getOrNull<NoteFiles>()
         val focusManager = LocalFocusManager.current
         val uriHandler = LocalUriHandler.current
@@ -307,11 +312,72 @@ fun App(
             LaunchedEffect(themeColors) { appearanceState.publish(themeColors) }
             SystemAppearance(themeMode = appearance.themeMode, isDark = themeColors.isDark)
 
+            // On mobile (Android / iOS), absorb incoming external files directly into Tiny Noteelus
+            // so users can read, edit, and accumulate tabs without unlocking the library first
+            if (!platformIsDesktop() && externalFileOpenQueue != null && tinyExternalSession != null) {
+                val pendingExternalFiles by externalFileOpenQueue.pendingFiles.collectAsState()
+                LaunchedEffect(pendingExternalFiles) {
+                    if (pendingExternalFiles.isNotEmpty()) {
+                        val batch = pendingExternalFiles
+                        tinyExternalSession.openFiles(batch)
+                        externalFileOpenQueue.removeBatch(batch)
+                    }
+                }
+            }
+            val tinyState = if (!platformIsDesktop() && tinyExternalSession != null) {
+                tinyExternalSession.state.collectAsState().value
+            } else {
+                null
+            }
+            var confirmCloseMobileTiny by remember { mutableStateOf(false) }
+
             // The window's Drive warning, outside this screen on the Mac, asks the same queue
             val driveConflictQueue = currentKoinScope().getOrNull<DriveConflictQueue>() ?: remember { DriveConflictQueue() }
-            // Locked, the window shows the lock screen alone: the screens, the dialogs and the
-            // conflicts, which hold the notes' text, are not composed at all
-            if (appLock != null && lockState.isLocked) {
+            if (!platformIsDesktop() && tinyExternalSession != null && tinyState?.hasOpenTabs == true) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .safeDrawingPadding(),
+                ) {
+                    TinyNoteelusScreen(
+                        session = tinyExternalSession,
+                        noteRepository = noteRepository,
+                        noteFiles = noteFiles,
+                        noteeManager = noteeManager,
+                        fileStorageManager = fileStorageManager,
+                        filePicker = filePicker,
+                        appLock = appLock,
+                        isDesktop = false,
+                        onRequestCloseAll = {
+                            if (tinyState.hasUnsavedDiskEdits) {
+                                confirmCloseMobileTiny = true
+                            } else {
+                                tinyExternalSession.closeAll()
+                            }
+                        },
+                    )
+                    if (confirmCloseMobileTiny) {
+                        TinyUnsavedCloseDialog(
+                            onSaveAndClose = {
+                                confirmCloseMobileTiny = false
+                                coroutineScope.launch {
+                                    if (tinyExternalSession.saveAllDirtyToDisk()) {
+                                        tinyExternalSession.closeAll()
+                                    }
+                                }
+                            },
+                            onDiscardAndClose = {
+                                confirmCloseMobileTiny = false
+                                tinyExternalSession.closeAll()
+                            },
+                            onCancel = { confirmCloseMobileTiny = false },
+                        )
+                    }
+                }
+            } else if (appLock != null && lockState.isLocked) {
+                // Locked, the window shows the lock screen alone: the screens, the dialogs and the
+                // conflicts, which hold the notes' text, are not composed at all
                 // The colour is drawn before the padding: after it, the status bar kept the window's
                 // light background and its icons vanished over the dark lock screen
                 LockScreen(appLock, Modifier.background(MaterialTheme.colorScheme.surfaceVariant).safeDrawingPadding())
@@ -401,18 +467,6 @@ fun App(
 
                 // A note changed on two devices: the owner decides, one note after the other
                 DriveConflictHostWhenIdle(driveSync, driveConflictQueue, containerDialogs)
-
-                if (externalFileOpenQueue != null) {
-                    val askExternalImportDestination by userPreferencesRepository.askExternalImportDestinationFlow.collectAsState()
-                    ExternalFileImportHost(
-                        queue = externalFileOpenQueue,
-                        noteRepository = noteRepository,
-                        noteeManager = noteeManager,
-                        noteFiles = noteFiles,
-                        askDestination = askExternalImportDestination,
-                        isAppReady = activeSpace != null && isLaunchNoteReady,
-                    )
-                }
 
                 if (appUpdater != null) {
                     val updateState by appUpdater.state.collectAsState()
