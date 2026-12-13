@@ -126,9 +126,8 @@ fun SettingsGroupCard(
 
 /**
  * Collapsible section row inside a [SettingsGroupCard]: displays a sharp monochrome 26dp icon
- * tile (accented only when expanded), title, optional 1-line subtitle, status dot / mono tag,
- * and trailing chevron. When expanded, child [SettingsCard] blocks render as recessed inset trays
- * so borders never double up.
+ * tile, title, optional 1-line subtitle, status dot / mono tag, and trailing chevron. When
+ * expanded, child [SettingsCard] blocks render as recessed inset trays so borders never double up.
  */
 @Composable
 fun CollapsibleSettingsSection(
@@ -162,20 +161,14 @@ fun CollapsibleSettingsSection(
         ) {
             if (icon != null) {
                 val tileShape = RoundedCornerShape(6.dp)
-                val tileBg = when {
-                    expanded -> Notee.colors.accent.copy(alpha = if (isDark) 0.16f else 0.12f)
-                    isDark -> Notee.colors.cardBg
-                    else -> Notee.colors.windowBg
-                }
+                val tileBg = if (isDark) Notee.colors.cardBg else Notee.colors.windowBg
                 val tileBorder = when {
-                    expanded -> Notee.colors.accent.copy(alpha = 0.42f)
-                    hovered -> Notee.colors.border
+                    expanded || hovered -> Notee.colors.border
                     isDark -> Notee.colors.border.copy(alpha = 0.7f)
                     else -> Notee.colors.cardBorder
                 }
                 val glyphTint = when {
-                    expanded -> Notee.colors.accent
-                    hovered -> Notee.colors.text
+                    expanded || hovered -> Notee.colors.text
                     else -> Notee.colors.icon.copy(alpha = if (isDark) 0.88f else 0.82f)
                 }
                 Box(
@@ -254,8 +247,7 @@ fun CollapsibleSettingsSection(
                 imageVector = SettingsSectionIcons.ChevronRight,
                 contentDescription = null,
                 tint = when {
-                    expanded -> Notee.colors.accent
-                    hovered -> Notee.colors.textMuted
+                    expanded || hovered -> Notee.colors.textMuted
                     else -> Notee.colors.textMuted.copy(alpha = 0.55f)
                 },
                 modifier = Modifier.size(13.dp).rotate(chevronRotation),
