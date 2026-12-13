@@ -209,66 +209,26 @@ fun AgendaBoardPanel(
     val amberText = if (Notee.colors.isDark) AmberGoldColor else Color(0xFFC98516)
     val greenText = if (Notee.colors.isDark) ForestGreenColor else Color(0xFF4B9E51)
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .hoverable(boardInteraction)
             .clip(RoundedCornerShape(12.dp))
             .background(Notee.colors.cardBg)
-            .border(1.dp, Notee.colors.cardBorder, RoundedCornerShape(12.dp))
-            .padding(start = 10.dp, end = 10.dp, bottom = 8.dp, top = if (stripOpen) 2.dp else 8.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp),
+            .border(1.dp, Notee.colors.cardBorder, RoundedCornerShape(12.dp)),
     ) {
-        // Subtle top-edge resize grip when expanded (visible on hover)
-        if (stripOpen) {
-            val resizeInteraction = remember { MutableInteractionSource() }
-            val resizeHovered by resizeInteraction.collectIsHoveredAsState()
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .hoverable(resizeInteraction)
-                    .pointerHoverIcon(PointerIcon.Hand)
-                    .pointerInput(Unit) {
-                        detectVerticalDragGestures(
-                            onDragStart = { resizing = true },
-                            onDragEnd = {
-                                resizing = false
-                                currentOnHeightChange(currentHeightDp)
-                            },
-                            onDragCancel = {
-                                resizing = false
-                                currentOnHeightChange(currentHeightDp)
-                            },
-                            onVerticalDrag = { change, dragAmount ->
-                                change.consume()
-                                val deltaDp = with(density) { (-dragAmount).toDp().value }
-                                liveHeightDp = (liveHeightDp + deltaDp).coerceIn(
-                                    MIN_AGENDA_BOARD_HEIGHT_DP,
-                                    MAX_AGENDA_BOARD_HEIGHT_DP,
-                                )
-                            },
-                        )
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .width(28.dp)
-                        .height(2.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(
-                            when {
-                                resizeHovered || resizing -> Notee.colors.accent.copy(alpha = 0.75f)
-                                boardHovered -> Notee.colors.divider
-                                else -> Notee.colors.divider.copy(alpha = 0.65f)
-                            }
-                        ),
-                )
-            }
-        }
-
-        // Single calm C1 header row
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = 10.dp,
+                    end = 10.dp,
+                    top = if (stripOpen) 7.dp else 8.dp,
+                    bottom = if (stripOpen) 10.dp else 8.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            // Single calm C1 header row
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -351,7 +311,7 @@ fun AgendaBoardPanel(
                             .background(Notee.colors.accent.copy(alpha = 0.12f))
                             .pointerHoverIcon(PointerIcon.Hand)
                             .clickable { callbacks.onOpenAddBoardTask(AgendaBoardStatus.TODO) }
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
                     )
                 }
                 Text(
@@ -494,6 +454,57 @@ fun AgendaBoardPanel(
                         }
                     }
                 }
+            }
+        }
+        }
+
+        // Subtle top-edge resize grip when expanded (overlaid in top padding so top & bottom white margins stay equal)
+        if (stripOpen) {
+            val resizeInteraction = remember { MutableInteractionSource() }
+            val resizeHovered by resizeInteraction.collectIsHoveredAsState()
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(7.dp)
+                    .hoverable(resizeInteraction)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .pointerInput(Unit) {
+                        detectVerticalDragGestures(
+                            onDragStart = { resizing = true },
+                            onDragEnd = {
+                                resizing = false
+                                currentOnHeightChange(currentHeightDp)
+                            },
+                            onDragCancel = {
+                                resizing = false
+                                currentOnHeightChange(currentHeightDp)
+                            },
+                            onVerticalDrag = { change, dragAmount ->
+                                change.consume()
+                                val deltaDp = with(density) { (-dragAmount).toDp().value }
+                                liveHeightDp = (liveHeightDp + deltaDp).coerceIn(
+                                    MIN_AGENDA_BOARD_HEIGHT_DP,
+                                    MAX_AGENDA_BOARD_HEIGHT_DP,
+                                )
+                            },
+                        )
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(28.dp)
+                        .height(2.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(
+                            when {
+                                resizeHovered || resizing -> Notee.colors.accent.copy(alpha = 0.75f)
+                                boardHovered -> Notee.colors.divider
+                                else -> Notee.colors.divider.copy(alpha = 0.65f)
+                            }
+                        ),
+                )
             }
         }
     }
