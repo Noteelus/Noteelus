@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.187] - 2026-12-13
+- Added **substeps** with rounded-square checkboxes, completion progress bars, and clickable percentage pills to **Agenda** board and day tasks (Room `v22 → v23` migration + Google Drive `agenda.json` sync), while removing the redundant parent checkbox and hover expansion animation on board cards.
+- Refined the **Settings** panel into 4 grouped cards with tinted `28 dp` category icon badges, live subtitles per section, and recessed expanded trays without double borders.
+
 ## [1.0.186] - 2026-12-13
 - Redesigned collapsible **Settings** sections as clean borderless disclosure rows with dedicated thin-stroke monochrome outline icons and trailing chevrons (eliminating stacked header boxes and double borders when expanded).
 - Added a clickable **Edit** (`Éditer`) action button, thumbnail preview, and hover auto-dismiss pause to the bottom-right silent capture notification so screenshots and recordings can jump straight into the annotation/media editor.
