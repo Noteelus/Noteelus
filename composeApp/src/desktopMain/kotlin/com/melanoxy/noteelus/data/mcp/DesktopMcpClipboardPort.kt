@@ -4,15 +4,10 @@ import com.melanoxy.noteelus.data.capture.clipboard.ClipboardHistoryStore
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardItemKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.jetbrains.skia.EncodedImageFormat
-import org.jetbrains.skia.Image
-import org.jetbrains.skia.Paint
-import org.jetbrains.skia.Rect
-import org.jetbrains.skia.SamplingMode
-import org.jetbrains.skia.Surface
 import java.util.Base64
 
 private const val MAX_CLIPBOARD_IMAGE_EDGE = 1400
+private const val MAX_CLIPBOARD_IMAGE_BYTES = 1_500_000
 
 class DesktopMcpClipboardPort(
     private val storeProvider: () -> ClipboardHistoryStore?,
@@ -64,47 +59,18 @@ class DesktopMcpClipboardPort(
         val raw = runCatching { file.readBytes() }.getOrNull()
             ?: return@withContext McpClipboardImageResult.Error("Could not read clipboard image file.")
 
-        try {
-            val image = Image.makeFromEncoded(raw)
-            val w = image.width
-            val h = image.height
-            val outBytes: ByteArray
-            val outMime: String
-            val outW: Int
-            val outH: Int
-            if (w <= MAX_CLIPBOARD_IMAGE_EDGE && h <= MAX_CLIPBOARD_IMAGE_EDGE && raw.size <= 1_500_000) {
-                outBytes = raw
-                outMime = "image/png"
-                outW = w
-                outH = h
-            } else {
-                val scale = minOf(1.0f, MAX_CLIPBOARD_IMAGE_EDGE.toFloat() / maxOf(w, h).coerceAtLeast(1))
-                outW = (w * scale).toInt().coerceAtLeast(1)
-                outH = (h * scale).toInt().coerceAtLeast(1)
-                val surface = Surface.makeRasterN32Premul(outW, outH)
-                surface.canvas.drawImageRect(
-                    image = image,
-                    src = Rect.makeWH(w.toFloat(), h.toFloat()),
-                    dst = Rect.makeWH(outW.toFloat(), outH.toFloat()),
-                    samplingMode = SamplingMode.LINEAR,
-                    paint = Paint(),
-                    strict = true,
-                )
-                val resized = surface.makeImageSnapshot()
-                outBytes = resized.encodeToData(EncodedImageFormat.PNG)?.bytes ?: raw
-                outMime = "image/png"
-                surface.close()
-                resized.close()
-            }
-            image.close()
-            McpClipboardImageResult.Image(
-                base64Data = Base64.getEncoder().encodeToString(outBytes),
-                mimeType = outMime,
-                width = outW,
-                height = outH,
-            )
-        } catch (t: Throwable) {
-            McpClipboardImageResult.Error("Failed to decode clipboard image: ${t.message}")
-        }
+        val encoded = encodeSkiaImageForMcp(
+            bytes = raw,
+            originalMime = "image/png",
+            maxEdgePx = MAX_CLIPBOARD_IMAGE_EDGE,
+            maxEncodedBytes = MAX_CLIPBOARD_IMAGE_BYTES,
+            preferPng = true,
+        ) ?: return@withContext McpClipboardImageResult.Error("Failed to decode clipboard image.")
+        McpClipboardImageResult.Image(
+            base64Data = Base64.getEncoder().encodeToString(encoded.bytes),
+            mimeType = encoded.mimeType,
+            width = encoded.width,
+            height = encoded.height,
+        )
     }
 }

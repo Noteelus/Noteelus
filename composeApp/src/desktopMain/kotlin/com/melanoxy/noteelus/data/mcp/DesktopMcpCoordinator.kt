@@ -144,8 +144,6 @@ class DesktopMcpCoordinator(
             if (started) return
             started = true
         }
-        currentToken = tokenStore.getOrCreateToken()
-        cachedClients = runCatching { clientInstaller.inspectAll() }.getOrDefault(emptyList())
         DesktopMcpBridge.attach(this, buildSnapshot())
 
         spacesJob = scope.launch {
@@ -159,10 +157,17 @@ class DesktopMcpCoordinator(
                 publishSnapshot()
             }
         }
-        if (settingsStore.current.enabled) {
-            startHttpServerLocked()
+        scope.launch(Dispatchers.IO) {
+            ensureTokenLoaded()
+            cachedClients = runCatching { clientInstaller.inspectAll() }.getOrDefault(emptyList())
+            synchronized(lock) {
+                if (!started) return@launch
+                if (settingsStore.current.enabled) {
+                    startHttpServerLocked()
+                }
+            }
+            publishSnapshot()
         }
-        publishSnapshot()
     }
 
     fun stop() {
@@ -237,7 +242,7 @@ class DesktopMcpCoordinator(
 
     override fun copyHttpConfig(): Boolean {
         val url = httpServer?.url ?: "http://127.0.0.1:${settingsStore.current.preferredPort}/mcp"
-        val snippet = clientInstaller.buildHttpConfigSnippet(url, currentToken)
+        val snippet = clientInstaller.buildHttpConfigSnippet(url, ensureTokenLoaded())
         return copyToClipboard(snippet, sensitive = true)
     }
 
@@ -275,14 +280,26 @@ class DesktopMcpCoordinator(
         }
     }
 
+    private fun ensureTokenLoaded(): String {
+        val existing = currentToken
+        if (existing.isNotEmpty()) return existing
+        return synchronized(lock) {
+            if (currentToken.isEmpty()) {
+                currentToken = tokenStore.getOrCreateToken()
+            }
+            currentToken
+        }
+    }
+
     private fun startHttpServerLocked() {
         if (httpServer != null) return
         lastServerError = null
         try {
+            val token = ensureTokenLoaded()
             val server = DesktopMcpHttpServer(
                 engine = engine,
                 preferredPort = settingsStore.current.preferredPort,
-                bearerToken = currentToken,
+                bearerToken = token,
                 runtimeFile = runtimeFile,
             )
             httpServer = server
