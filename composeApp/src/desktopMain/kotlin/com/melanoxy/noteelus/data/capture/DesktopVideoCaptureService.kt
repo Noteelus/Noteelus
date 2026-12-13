@@ -162,7 +162,11 @@ class DesktopVideoCaptureService(
         }
 
         val stopped = platform.stopVideoRecording(handle)
-        if (stopped.isFailure) return@withContext Result.failure(stopped.exceptionOrNull()!!)
+        targetFile = null
+        if (stopped.isFailure) {
+            runCatching { srcFile.delete() }
+            return@withContext Result.failure(stopped.exceptionOrNull()!!)
+        }
 
         if (snapshot.isGif) {
             val gifFile = File(srcFile.parentFile, srcFile.nameWithoutExtension + ".gif")
@@ -170,10 +174,16 @@ class DesktopVideoCaptureService(
             val converted = if (ffmpeg != null) convertMp4ToGifWithFfmpeg(ffmpeg, srcFile, gifFile) else false
             runCatching { srcFile.delete() }
             if (converted && gifFile.isFile) Result.success(gifFile to snapshot)
-            else Result.failure(IllegalStateException("Échec de conversion GIF"))
+            else {
+                runCatching { gifFile.delete() }
+                Result.failure(IllegalStateException("Échec de conversion GIF"))
+            }
         } else {
             if (srcFile.isFile && srcFile.length() > 0L) Result.success(srcFile to snapshot)
-            else Result.failure(IllegalStateException("Fichier vidéo vide"))
+            else {
+                runCatching { srcFile.delete() }
+                Result.failure(IllegalStateException("Fichier vidéo vide"))
+            }
         }
     }
 

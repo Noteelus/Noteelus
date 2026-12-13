@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -63,6 +64,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
@@ -733,6 +735,7 @@ private fun PostCapturePreviewToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 26.dp)
             .clip(RoundedCornerShape(6.dp))
             .toggleable(
                 value = showPreview,
@@ -746,7 +749,17 @@ private fun PostCapturePreviewToggleRow(
     ) {
         Text(
             text = "Aperçu après capture",
-            style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textMuted),
+            style = NoteeStyle().copy(
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                lineHeightStyle = LineHeightStyle(
+                    alignment = LineHeightStyle.Alignment.Center,
+                    trim = LineHeightStyle.Trim.Both,
+                ),
+                color = Notee.colors.textMuted,
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         SettingsSwitch(checked = showPreview)
     }
@@ -777,7 +790,15 @@ private fun DestinationSelectorRow(
     ) {
         Text(
             text = "Enregistrer dans",
-            style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textMuted),
+            style = NoteeStyle().copy(
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                lineHeightStyle = LineHeightStyle(
+                    alignment = LineHeightStyle.Alignment.Center,
+                    trim = LineHeightStyle.Trim.Both,
+                ),
+                color = Notee.colors.textMuted,
+            ),
         )
         Box {
             Row(

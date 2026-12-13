@@ -66,12 +66,17 @@ encode_sequence() {
     local palette
 
     "$FFMPEG" -y -loglevel error -framerate "$fps" -i "$frame_dir/frame_%03d.png" \
-        -vf "scale=1600:-2:flags=lanczos,pad=ceil(iw/2)*2:ceil(ih/2)*2" \
-        -c:v libx264 -pix_fmt yuv420p -movflags +faststart -crf 24 -an \
+        -vf "scale='min(1440,iw)':-2:flags=lanczos,pad=ceil(iw/2)*2:ceil(ih/2)*2" \
+        -c:v libvpx-vp9 -b:v 0 -crf 33 -row-mt 1 -deadline good -cpu-used 2 -pix_fmt yuv420p -an \
+        "$CLIPS/$slug.webm"
+
+    "$FFMPEG" -y -loglevel error -framerate "$fps" -i "$frame_dir/frame_%03d.png" \
+        -vf "scale='min(1440,iw)':-2:flags=lanczos,pad=ceil(iw/2)*2:ceil(ih/2)*2" \
+        -c:v libx264 -preset slow -crf 26 -pix_fmt yuv420p -movflags +faststart -an \
         "$CLIPS/$slug.mp4"
 
     "$FFMPEG" -y -loglevel error -i "$frame_dir/frame_${poster_frame}.png" \
-        -vf "scale=1600:-2:flags=lanczos" -q:v 3 \
+        -vf "scale='min(1440,iw)':-2:flags=lanczos" -q:v 5 \
         "$CLIPS/$slug.jpg"
 
     if [ "$make_gif" = "true" ]; then
@@ -93,9 +98,11 @@ encode_sequence "maps" "024" 12 true
 encode_sequence "maps-dark" "024" 12 false
 
 # Friendly aliases split-live.* as referenced in site & README
+mv "$CLIPS/split.webm" "$CLIPS/split-live.webm"
 mv "$CLIPS/split.mp4" "$CLIPS/split-live.mp4"
 mv "$CLIPS/split.jpg" "$CLIPS/split-live.jpg"
 mv "$GIFS/split.gif" "$GIFS/split-live.gif"
+mv "$CLIPS/split-dark.webm" "$CLIPS/split-live-dark.webm"
 mv "$CLIPS/split-dark.mp4" "$CLIPS/split-live-dark.mp4"
 mv "$CLIPS/split-dark.jpg" "$CLIPS/split-live-dark.jpg"
 

@@ -13,7 +13,7 @@ OUT_DIR = SITE_DIR / "guide"
 SITEMAP_XML = SITE_DIR / "sitemap.xml"
 
 BASE_URL = "https://noteelus.github.io"
-ASSET_VERSION = "19"
+ASSET_VERSION = "20"
 
 LANGUAGES = [
     {"code": "en", "prefix": "", "full": "English", "short": "EN", "src": GUIDE_SRC},
@@ -585,8 +585,8 @@ def render_blocks(
             out.append(
                 '<figure class="guide-figure">'
                 '<div class="frame">'
-                f'<img class="theme-light" src="{html.escape(light, quote=True)}" loading="lazy" alt="{alt}">'
-                f'<img class="theme-dark" src="{html.escape(dark, quote=True)}" loading="lazy" alt="{alt}">'
+                f'<img class="theme-light" src="{html.escape(light, quote=True)}" loading="lazy" decoding="async" alt="{alt}">'
+                f'<img class="theme-dark" src="{html.escape(dark, quote=True)}" loading="lazy" decoding="async" alt="{alt}">'
                 "</div>"
                 f"{cap_html}"
                 "</figure>"
@@ -903,7 +903,7 @@ def render_page(
 (function(){{try{{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}}catch(_){{if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}}}})();
 </script>
 {auto_lang_redirect}<link rel="stylesheet" href="/assets/site.css?v={ASSET_VERSION}">
-<link rel="stylesheet" href="/assets/guide.css?v=2">
+<link rel="stylesheet" href="/assets/guide.css?v=3">
 </head>
 <body>
 
@@ -991,7 +991,7 @@ def render_page(
 </footer>
 
 <script src="/assets/i18n.js?v=16"></script>
-<script src="/assets/site.js?v=12"></script>
+<script src="/assets/site.js?v=14"></script>
 <script src="/assets/guide.js?v=2"></script>
 </body>
 </html>

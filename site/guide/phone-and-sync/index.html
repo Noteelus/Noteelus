@@ -29,8 +29,8 @@
 <script>
 (function(){try{var p=new URLSearchParams(location.search).get('lang');var s=p||localStorage.getItem('noteelus_lang');var m=function(t){if(!t)return'';var n=String(t).trim().replace(/_/g,'-').toLowerCase();if(n==='zh'||n==='zh-cn'||n.indexOf('zh-hans')===0)return'zh-cn';if(n==='pt'||n==='pt-br'||n.indexOf('pt-br-')===0)return'pt-br';if(n==='ru'||n.indexOf('ru-')===0)return'ru';if(n==='es'||n.indexOf('es-')===0)return'es';if(n==='fr'||n.indexOf('fr-')===0)return'fr';if(n==='tr'||n.indexOf('tr-')===0)return'tr';if(n==='en'||n.indexOf('en-')===0)return'en';return'';};var c=m(s);if(!c){var ls=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||navigator.userLanguage||'en'];for(var i=0;i<ls.length;i++){c=m(ls[i]);if(c)break;}}if(c&&c!=='en'){var sl=document.documentElement.getAttribute('data-guide-slug')||'';location.replace('/guide/'+c+'/'+(sl?sl+'/':'')+location.hash);}}catch(_){}})();
 </script>
-<link rel="stylesheet" href="/assets/site.css?v=19">
-<link rel="stylesheet" href="/assets/guide.css?v=2">
+<link rel="stylesheet" href="/assets/site.css?v=20">
+<link rel="stylesheet" href="/assets/guide.css?v=3">
 </head>
 <body>
 
@@ -85,7 +85,7 @@
 <h2 id="1-install-noteelus-on-your-android-phone-via-qr-code">1. Install Noteelus on Your Android Phone via QR Code<a class="guide-anchor" href="#1-install-noteelus-on-your-android-phone-via-qr-code" aria-label="Link to 1. Install Noteelus on Your Android Phone via QR Code">#</a></h2>
 <p>If Noteelus is already installed on your Mac or Windows PC, you can transfer the Android app directly over your home Wi-Fi:</p>
 <ol><li>Open <strong>Settings → Install on my phone</strong> on your computer.</li><li>Scan the QR code with your Android camera (both devices need to be on the same Wi-Fi network).</li><li>Open the link, allow the install when asked, and launch Noteelus.</li><li>If your computer is connected to Google Drive, sign in to the same Google account on your phone to pull down your notes.</li></ol>
-<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-phone-install.jpg" loading="lazy" alt="Noteelus Install on my phone dialog showing a QR code and step-by-step Android installation instructions."><img class="theme-dark" src="/assets/guide/guide-phone-install-dark.jpg" loading="lazy" alt="Noteelus Install on my phone dialog showing a QR code and step-by-step Android installation instructions."></div><figcaption>Send the Android installer directly from your computer over local Wi-Fi with a QR code.</figcaption></figure>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-phone-install.jpg" loading="lazy" decoding="async" alt="Noteelus Install on my phone dialog showing a QR code and step-by-step Android installation instructions."><img class="theme-dark" src="/assets/guide/guide-phone-install-dark.jpg" loading="lazy" decoding="async" alt="Noteelus Install on my phone dialog showing a QR code and step-by-step Android installation instructions."></div><figcaption>Send the Android installer directly from your computer over local Wi-Fi with a QR code.</figcaption></figure>
 <h2 id="2-sync-across-devices-with-google-drive-calendar">2. Sync Across Devices With Google Drive &amp; Calendar<a class="guide-anchor" href="#2-sync-across-devices-with-google-drive-calendar" aria-label="Link to 2. Sync Across Devices With Google Drive &amp; Calendar">#</a></h2>
 <p>Google Drive and Google Calendar sync are optional. When you enable them in <strong>Settings → Google Drive &amp; Calendar</strong>:</p>
 <ul><li><strong>Private to your own Drive</strong>: Noteelus creates a single <code>Noteelus</code> folder in your Google Drive and can only access the files it creates inside that folder. It cannot see your other Drive files or photos.</li><li><strong>Direct sync</strong>: Data goes straight between your devices and Google Drive with no third-party Noteelus server in between.</li><li><strong>One Google account per Space</strong>: Sync <strong>Personal</strong> with your personal Gmail, <strong>Work</strong> with your work account, and keep a private Space strictly <strong>Local only</strong>.</li><li><strong>Single sign-in for Calendar &amp; Drive</strong>: Signing in once connects both Google Drive and Google Calendar (or you can add Calendar-only accounts). Agenda magnets, tasks, weekly goals, and pinned notes sync privately inside your Drive <code>Noteelus</code> folder.</li><li><strong>Conflict safety</strong>: If you edit the same note offline on two devices, Noteelus preserves both versions instead of silently overwriting your edits.</li></ul>
@@ -93,7 +93,7 @@
 <h2 id="3-save-phone-storage-with-smart-media-storage">3. Save Phone Storage With Smart Media Storage<a class="guide-anchor" href="#3-save-phone-storage-with-smart-media-storage" aria-label="Link to 3. Save Phone Storage With Smart Media Storage">#</a></h2>
 <p>In <strong>Settings → Google Drive → Default media storage</strong>, decide how attachments are stored on each device:</p>
 <ul><li><strong>Local</strong>: Keeps every photo, video, and PDF downloaded offline on that device.</li><li><strong>Large media (≥ 3 MB on Drive)</strong>: Keeps small photos local while storing larger videos and files on Drive, streaming videos on demand when you press Play.</li><li><strong>All online</strong>: Minimizes local disk usage by fetching attachments only when you open them.</li></ul>
-<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/comp-mobile.jpg?v=5" loading="lazy" alt="Noteelus on Android showing a synced travel note."><img class="theme-dark" src="/assets/comp-mobile-dark.jpg?v=5" loading="lazy" alt="Noteelus on Android showing a synced travel note."></div><figcaption>View and edit synced notes on Android (iPhone &amp; iPad coming soon).</figcaption></figure>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/comp-mobile.jpg?v=5" loading="lazy" decoding="async" alt="Noteelus on Android showing a synced travel note."><img class="theme-dark" src="/assets/comp-mobile-dark.jpg?v=5" loading="lazy" decoding="async" alt="Noteelus on Android showing a synced travel note."></div><figcaption>View and edit synced notes on Android (iPhone &amp; iPad coming soon).</figcaption></figure>
 <h2 id="4-local-zip-backups-exports">4. Local ZIP Backups &amp; Exports<a class="guide-anchor" href="#4-local-zip-backups-exports" aria-label="Link to 4. Local ZIP Backups &amp; Exports">#</a></h2>
 <p>Even without Google Drive, you can back up or export everything anytime:</p>
 <ul><li><strong>Automatic local ZIP backups</strong>: Pick any folder on your computer or external drive in <strong>Settings → Backups</strong> to save regular <code>.zip</code> archives automatically.</li><li><strong>Export as PDF or PNG</strong>: Save any note as a printable PDF (preserving tables, charts, and framed maps) or as a high-resolution image.</li><li><strong>Download as Markdown + <code>media/</code></strong>: Export a note, folder, container, or whole Space. Any referenced photos, videos, or PDFs are bundled automatically into a <code>media/</code> folder inside a <code>.zip</code> archive so your files stay readable anywhere.</li></ul>
@@ -133,7 +133,7 @@
 </footer>
 
 <script src="/assets/i18n.js?v=16"></script>
-<script src="/assets/site.js?v=12"></script>
+<script src="/assets/site.js?v=14"></script>
 <script src="/assets/guide.js?v=2"></script>
 </body>
 </html>

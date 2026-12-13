@@ -26,8 +26,8 @@
 <script>
 (function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
 </script>
-<link rel="stylesheet" href="/assets/site.css?v=19">
-<link rel="stylesheet" href="/assets/guide.css?v=2">
+<link rel="stylesheet" href="/assets/site.css?v=20">
+<link rel="stylesheet" href="/assets/guide.css?v=3">
 </head>
 <body>
 
@@ -81,11 +81,11 @@
     <p>Noteelus sait calculer des totaux, ajuster des quantités et actualiser des graphiques directement dans vos notes, sans avoir besoin d&#x27;ouvrir un tableur séparé pour les calculs du quotidien.</p>
 <h2 id="adapter-automatiquement-les-recettes">Adapter automatiquement les recettes<a class="guide-anchor" href="#adapter-automatiquement-les-recettes" aria-label="Lien vers Adapter automatiquement les recettes">#</a></h2>
 <p>Placez un compteur <strong>Portions</strong> en haut d&#x27;une note de recette. Dès que vous modifiez ce nombre pour 2, 6 ou 10 convives, tous les poids d&#x27;ingrédients dans le tableau se mettent à jour immédiatement. Vous pouvez aussi ajouter un interrupteur Oui/Non (par exemple <em>Pâte maison ?</em>) pour afficher la préparation correspondante.</p>
-<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-recipe.jpg" loading="lazy" alt="Note de recette Tarte aux pommes de Mamie dans Noteelus avec compteur de portions, interrupteur pâte maison et tableau d&#x27;ingrédients ajusté automatiquement."><img class="theme-dark" src="/assets/guide/guide-recipe-dark.jpg" loading="lazy" alt="Note de recette Tarte aux pommes de Mamie dans Noteelus avec compteur de portions, interrupteur pâte maison et tableau d&#x27;ingrédients ajusté automatiquement."></div><figcaption>Modifiez le champ &#x27;Nombre de parts&#x27; sur la page pour recalculer automatiquement chaque quantité d&#x27;ingrédient.</figcaption></figure>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-recipe.jpg" loading="lazy" decoding="async" alt="Note de recette Tarte aux pommes de Mamie dans Noteelus avec compteur de portions, interrupteur pâte maison et tableau d&#x27;ingrédients ajusté automatiquement."><img class="theme-dark" src="/assets/guide/guide-recipe-dark.jpg" loading="lazy" decoding="async" alt="Note de recette Tarte aux pommes de Mamie dans Noteelus avec compteur de portions, interrupteur pâte maison et tableau d&#x27;ingrédients ajusté automatiquement."></div><figcaption>Modifiez le champ &#x27;Nombre de parts&#x27; sur la page pour recalculer automatiquement chaque quantité d&#x27;ingrédient.</figcaption></figure>
 <aside class="callout is-tip"><div class="callout-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8a4.2 4.2 0 0 0-2.5 7.6c.4.3.7.8.7 1.3v.6h3.6v-.6c0-.5.3-1 .7-1.3A4.2 4.2 0 0 0 8 1.8z"/><path d="M6.4 13.5h3.2"/></svg><span>Pratique en cuisine</span></div><p>Épinglez la fenêtre au-dessus des autres sur ordinateur (<strong>Toujours au premier plan</strong>) ou ouvrez la recette sur votre téléphone Android grâce à la <a href="/guide/fr/phone-and-sync/">Synchronisation ordinateur et mobile</a>. Vous pouvez même joindre un court mémo audio de minuteur juste sous les étapes.</p></aside>
 <h2 id="suivre-ses-budgets-mensuels-et-de-voyage">Suivre ses budgets mensuels et de voyage<a class="guide-anchor" href="#suivre-ses-budgets-mensuels-et-de-voyage" aria-label="Lien vers Suivre ses budgets mensuels et de voyage">#</a></h2>
 <p>Notez vos dépenses prévues et réelles dans un simple tableau. Dès que vous changez un montant, les écarts par ligne, les totaux de colonnes, le solde restant et les graphiques intégrés s&#x27;actualisent instantanément.</p>
-<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-smart-notes.jpg" loading="lazy" alt="Note Budget mensuel en vue partagée dans Noteelus avec carte de budget interactive, tableau Dépenses calculé et graphique en barres Prévu vs Dépensé."><img class="theme-dark" src="/assets/guide/guide-smart-notes-dark.jpg" loading="lazy" alt="Note Budget mensuel en vue partagée dans Noteelus avec carte de budget interactive, tableau Dépenses calculé et graphique en barres Prévu vs Dépensé."></div><figcaption>Modifiez un chiffre dans la note ou le tableau pour actualiser aussitôt totaux, solde restant et graphiques en barres.</figcaption></figure>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-smart-notes.jpg" loading="lazy" decoding="async" alt="Note Budget mensuel en vue partagée dans Noteelus avec carte de budget interactive, tableau Dépenses calculé et graphique en barres Prévu vs Dépensé."><img class="theme-dark" src="/assets/guide/guide-smart-notes-dark.jpg" loading="lazy" decoding="async" alt="Note Budget mensuel en vue partagée dans Noteelus avec carte de budget interactive, tableau Dépenses calculé et graphique en barres Prévu vs Dépensé."></div><figcaption>Modifiez un chiffre dans la note ou le tableau pour actualiser aussitôt totaux, solde restant et graphiques en barres.</figcaption></figure>
 <div class="example-split"><div class="example-split-head"><span>Exemple de budget mensuel en direct</span></div><div class="example-split-grid"><div class="example-pane-source"><div class="example-pane-label"><span>Ce que vous tapez</span><button type="button" class="code-copy" data-copy-btn>Copier</button></div><pre><code>::var[Budget mensuel (€)]{budget=2200}
 
 Table: Depenses
@@ -139,7 +139,7 @@ Restant : **${budget - sum(depenses.depense)} EUR**</code></pre></div><div class
 </footer>
 
 <script src="/assets/i18n.js?v=16"></script>
-<script src="/assets/site.js?v=12"></script>
+<script src="/assets/site.js?v=14"></script>
 <script src="/assets/guide.js?v=2"></script>
 </body>
 </html>

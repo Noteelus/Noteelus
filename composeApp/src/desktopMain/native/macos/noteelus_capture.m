@@ -758,6 +758,7 @@ int32_t ncap_ocr_png(const char *pngPath, char *outUtf8, int32_t outCap, char *e
 @interface NcapRecorder : NSObject <AVCaptureAudioDataOutputSampleBufferDelegate, AVCaptureVideoDataOutputSampleBufferDelegate>
 @property (nonatomic, strong) AVAssetWriter *writer;
 @property (nonatomic, strong) AVAssetWriterInput *videoInput;
+@property (nonatomic, strong) AVAssetWriterInputPixelBufferAdaptor *videoAdaptor;
 @property (nonatomic, strong) AVAssetWriterInput *sysAudioInput;
 @property (nonatomic, strong) AVAssetWriterInput *micAudioInput;
 @property (nonatomic, strong) dispatch_queue_t writeQueue;
@@ -773,6 +774,14 @@ int32_t ncap_ocr_png(const char *pngPath, char *outUtf8, int32_t outCap, char *e
 @property (nonatomic, assign) CMTime pauseOffset;
 @property (nonatomic, assign) CMTime pauseStartedAt;
 @property (nonatomic, assign) BOOL hasPauseStart;
+@property (nonatomic, assign) CMTime lastVideoPts;
+@property (nonatomic, assign) BOOL hasLastVideoPts;
+@property (nonatomic, assign) CMTime lastSysAudioPts;
+@property (nonatomic, assign) BOOL hasLastSysAudioPts;
+@property (nonatomic, assign) CMTime lastMicAudioPts;
+@property (nonatomic, assign) BOOL hasLastMicAudioPts;
+@property (nonatomic, assign) NSInteger videoFramesWritten;
+@property (nonatomic, strong) NSError *streamError;
 @property (nonatomic, assign) BOOL hasMic;
 @property (nonatomic, assign) BOOL hasSysAudio;
 @property (nonatomic, copy) NSString *outputPath;
@@ -789,41 +798,140 @@ API_AVAILABLE(macos(13.0))
 
 - (void)appendVideoSample:(CMSampleBufferRef)sampleBuffer {
     if (!sampleBuffer || !CMSampleBufferDataIsReady(sampleBuffer)) return;
-    CFRetain(sampleBuffer);
+    CVImageBufferRef imgBuf = CMSampleBufferGetImageBuffer(sampleBuffer);
+    if (!imgBuf) return;
+    CMTime rawPts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer);
+    if (!CMTIME_IS_VALID(rawPts) || CMTIME_IS_INDEFINITE(rawPts)) return;
+
+    CVBufferRetain(imgBuf);
     dispatch_async(self.writeQueue, ^{
-        if (self.stopping || self.paused) {
-            CFRelease(sampleBuffer);
-            return;
-        }
-        CMTime pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer);
-        if (!self.started) {
-            if ([self.writer startWriting]) {
-                [self.writer startSessionAtSourceTime:pts];
-                self.sessionStartTime = pts;
-                self.started = YES;
+        @try {
+            if (self.stopping || self.paused) return;
+            CMTime pts = CMTimeSubtract(rawPts, self.pauseOffset);
+            if (!CMTIME_IS_VALID(pts) || CMTIME_IS_INDEFINITE(pts)) return;
+
+            if (!self.started) {
+                if (self.writer.status != AVAssetWriterStatusUnknown) return;
+                if ([self.writer startWriting]) {
+                    [self.writer startSessionAtSourceTime:pts];
+                    self.sessionStartTime = pts;
+                    self.started = YES;
+                } else {
+                    return;
+                }
             }
+
+            if (!self.started || self.writer.status != AVAssetWriterStatusWriting) return;
+            if (!self.videoInput.isReadyForMoreMediaData) return;
+            if (self.hasLastVideoPts && CMTimeCompare(pts, self.lastVideoPts) <= 0) return;
+
+            BOOL ok = NO;
+            if (self.videoAdaptor) {
+                ok = [self.videoAdaptor appendPixelBuffer:(CVPixelBufferRef)imgBuf withPresentationTime:pts];
+            } else {
+                ok = [self.videoInput appendSampleBuffer:sampleBuffer];
+            }
+            if (ok) {
+                self.lastVideoPts = pts;
+                self.hasLastVideoPts = YES;
+                self.videoFramesWritten += 1;
+            }
+        } @catch (NSException *ex) {
+            if (!self.streamError) {
+                self.streamError = [NSError errorWithDomain:@"com.melanoxy.noteelus.capture"
+                                                      code:-1
+                                                  userInfo:@{NSLocalizedDescriptionKey: ex.reason ?: @"Video sample append exception"}];
+            }
+        } @finally {
+            CVBufferRelease(imgBuf);
         }
-        if (self.started && self.videoInput.isReadyForMoreMediaData) {
-            [self.videoInput appendSampleBuffer:sampleBuffer];
-        }
-        CFRelease(sampleBuffer);
     });
 }
 
 - (void)appendAudioSample:(CMSampleBufferRef)sampleBuffer isMic:(BOOL)isMic {
     if (!sampleBuffer || !CMSampleBufferDataIsReady(sampleBuffer)) return;
+    if (CMSampleBufferGetNumSamples(sampleBuffer) <= 0) return;
     if (isMic && self.micMuted) return;
+    CMTime rawPts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer);
+    if (!CMTIME_IS_VALID(rawPts) || CMTIME_IS_INDEFINITE(rawPts)) return;
+
+    CMTime hostPts = rawPts;
+    if (isMic) {
+        AVCaptureSession *session = self.micSession;
+        CMClockRef srcClock = NULL;
+        if (session) {
+            if (@available(macOS 12.3, *)) {
+                srcClock = session.synchronizationClock;
+            }
+            if (!srcClock) {
+                srcClock = session.masterClock;
+            }
+        }
+        CMClockRef hostClock = CMClockGetHostTimeClock();
+        if (srcClock && srcClock != hostClock) {
+            hostPts = CMSyncConvertTime(rawPts, srcClock, hostClock);
+        }
+        if (!CMTIME_IS_VALID(hostPts) || CMTIME_IS_INDEFINITE(hostPts)) {
+            hostPts = CMClockGetTime(hostClock);
+        }
+    }
+
     CFRetain(sampleBuffer);
     dispatch_async(self.writeQueue, ^{
-        if (self.stopping || self.paused || !self.started) {
+        CMSampleBufferRef retimed = NULL;
+        @try {
+            if (self.stopping || self.paused || !self.started) return;
+            if (self.writer.status != AVAssetWriterStatusWriting) return;
+
+            CMTime pts = CMTimeSubtract(hostPts, self.pauseOffset);
+            if (!CMTIME_IS_VALID(pts) || CMTIME_IS_INDEFINITE(pts)) return;
+            if (CMTimeCompare(pts, self.sessionStartTime) < 0) return;
+
+            AVAssetWriterInput *target = isMic ? self.micAudioInput : self.sysAudioInput;
+            if (!target || !target.isReadyForMoreMediaData) return;
+
+            if (isMic) {
+                if (self.hasLastMicAudioPts && CMTimeCompare(pts, self.lastMicAudioPts) <= 0) return;
+            } else {
+                if (self.hasLastSysAudioPts && CMTimeCompare(pts, self.lastSysAudioPts) <= 0) return;
+            }
+
+            CMSampleBufferRef toAppend = sampleBuffer;
+            if (CMTimeCompare(pts, rawPts) != 0) {
+                CMSampleTimingInfo timing;
+                timing.duration = CMSampleBufferGetDuration(sampleBuffer);
+                timing.presentationTimeStamp = pts;
+                timing.decodeTimeStamp = kCMTimeInvalid;
+                OSStatus copyStatus = CMSampleBufferCreateCopyWithNewTiming(
+                    kCFAllocatorDefault,
+                    sampleBuffer,
+                    1,
+                    &timing,
+                    &retimed
+                );
+                if (copyStatus != noErr || !retimed) return;
+                toAppend = retimed;
+            }
+
+            if ([target appendSampleBuffer:toAppend]) {
+                if (isMic) {
+                    self.lastMicAudioPts = pts;
+                    self.hasLastMicAudioPts = YES;
+                } else {
+                    self.lastSysAudioPts = pts;
+                    self.hasLastSysAudioPts = YES;
+                }
+            }
+        } @catch (NSException *ex) {
+            if (!self.streamError) {
+                self.streamError = [NSError errorWithDomain:@"com.melanoxy.noteelus.capture"
+                                                      code:-2
+                                                  userInfo:@{NSLocalizedDescriptionKey: ex.reason ?: @"Audio sample append exception"}];
+            }
+        } @finally {
+            if (retimed) CFRelease(retimed);
             CFRelease(sampleBuffer);
-            return;
         }
-        AVAssetWriterInput *target = isMic ? self.micAudioInput : self.sysAudioInput;
-        if (target && target.isReadyForMoreMediaData) {
-            [target appendSampleBuffer:sampleBuffer];
-        }
-        CFRelease(sampleBuffer);
     });
 }
 
@@ -843,12 +951,29 @@ didOutputSampleBuffer:(CMSampleBufferRef)sampleBuffer
 @implementation NcapSCOutput
 - (void)stream:(SCStream *)stream didOutputSampleBuffer:(CMSampleBufferRef)sampleBuffer ofType:(SCStreamOutputType)type {
     NcapRecorder *rec = self.recorder;
-    if (!rec) return;
+    if (!rec || !sampleBuffer || !CMSampleBufferDataIsReady(sampleBuffer)) return;
     if (type == SCStreamOutputTypeScreen) {
+        CFArrayRef attachments = CMSampleBufferGetSampleAttachmentsArray(sampleBuffer, false);
+        if (attachments && CFArrayGetCount(attachments) > 0) {
+            NSDictionary *info = (__bridge NSDictionary *)CFArrayGetValueAtIndex(attachments, 0);
+            NSNumber *statusVal = info[SCStreamFrameInfoStatus];
+            if (statusVal && statusVal.integerValue != SCFrameStatusComplete) {
+                return;
+            }
+        }
+        if (!CMSampleBufferGetImageBuffer(sampleBuffer)) return;
         [rec appendVideoSample:sampleBuffer];
     } else if (type == SCStreamOutputTypeAudio) {
         [rec appendAudioSample:sampleBuffer isMic:NO];
     }
+}
+
+- (void)stream:(SCStream *)stream didStopWithError:(NSError *)error {
+    NcapRecorder *rec = self.recorder;
+    if (!rec || !error) return;
+    dispatch_async(rec.writeQueue, ^{
+        if (!rec.streamError) rec.streamError = error;
+    });
 }
 @end
 #endif
@@ -891,31 +1016,48 @@ int64_t ncap_rec_start(
     int32_t targetW = ncap_even_int(w, 64);
     int32_t targetH = ncap_even_int(h, 64);
     int32_t clampedFps = fps > 0 ? fps : 30;
+    int64_t bitrate = (int64_t)targetW * (int64_t)targetH * 6LL;
+    if (bitrate < 1000000LL) bitrate = 1000000LL;
+    if (bitrate > 25000000LL) bitrate = 25000000LL;
 
     NSDictionary *videoSettings = @{
         AVVideoCodecKey: AVVideoCodecTypeH264,
         AVVideoWidthKey: @(targetW),
         AVVideoHeightKey: @(targetH),
         AVVideoCompressionPropertiesKey: @{
-            AVVideoAverageBitRateKey: @(targetW * targetH * 6),
+            AVVideoAverageBitRateKey: @(bitrate),
             AVVideoMaxKeyFrameIntervalKey: @(clampedFps * 2),
             AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
         },
     };
     AVAssetWriterInput *vIn = [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeVideo outputSettings:videoSettings];
     vIn.expectsMediaDataInRealTime = YES;
+    NSDictionary *srcAttr = @{
+        (id)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_32BGRA),
+        (id)kCVPixelBufferWidthKey: @(targetW),
+        (id)kCVPixelBufferHeightKey: @(targetH),
+    };
+    AVAssetWriterInputPixelBufferAdaptor *vAdaptor = [AVAssetWriterInputPixelBufferAdaptor
+        assetWriterInputPixelBufferAdaptorWithAssetWriterInput:vIn
+                                   sourcePixelBufferAttributes:srcAttr];
     if ([writer canAddInput:vIn]) [writer addInput:vIn];
+
+    AudioChannelLayout stereoLayout = {0};
+    stereoLayout.mChannelLayoutTag = kAudioChannelLayoutTag_Stereo;
+    NSData *stereoLayoutData = [NSData dataWithBytes:&stereoLayout length:sizeof(stereoLayout)];
 
     NSDictionary *audioSettings = @{
         AVFormatIDKey: @(kAudioFormatMPEG4AAC),
         AVSampleRateKey: @(48000),
         AVNumberOfChannelsKey: @(2),
         AVEncoderBitRateKey: @(128000),
+        AVChannelLayoutKey: stereoLayoutData,
     };
 
     NcapRecorder *rec = [NcapRecorder new];
     rec.writer = writer;
     rec.videoInput = vIn;
+    rec.videoAdaptor = vAdaptor;
     rec.outputPath = outPath;
     rec.writeQueue = dispatch_queue_create("com.melanoxy.noteelus.capture.write", DISPATCH_QUEUE_SERIAL);
     rec.pauseOffset = kCMTimeZero;
@@ -937,24 +1079,40 @@ int64_t ncap_rec_start(
     }
 
     if (captureMic) {
-        AVCaptureDevice *micDev = [AVCaptureDevice defaultDeviceWithMediaType:AVMediaTypeAudio];
-        if (micDev) {
-            NSError *micErr = nil;
-            AVCaptureDeviceInput *micDevIn = [AVCaptureDeviceInput deviceInputWithDevice:micDev error:&micErr];
-            if (micDevIn && !micErr) {
-                AVAssetWriterInput *micIn = [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeAudio outputSettings:audioSettings];
-                micIn.expectsMediaDataInRealTime = YES;
-                if ([writer canAddInput:micIn]) {
-                    [writer addInput:micIn];
-                    rec.micAudioInput = micIn;
-                    rec.hasMic = YES;
-                    AVCaptureSession *micSession = [AVCaptureSession new];
-                    if ([micSession canAddInput:micDevIn]) [micSession addInput:micDevIn];
-                    AVCaptureAudioDataOutput *micOut = [AVCaptureAudioDataOutput new];
-                    dispatch_queue_t micQ = dispatch_queue_create("com.melanoxy.noteelus.capture.mic", DISPATCH_QUEUE_SERIAL);
-                    [micOut setSampleBufferDelegate:rec queue:micQ];
-                    if ([micSession canAddOutput:micOut]) [micSession addOutput:micOut];
-                    rec.micSession = micSession;
+        AVAuthorizationStatus micAuth = [AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeAudio];
+        if (micAuth == AVAuthorizationStatusNotDetermined) {
+            [AVCaptureDevice requestAccessForMediaType:AVMediaTypeAudio completionHandler:^(BOOL granted) {}];
+        }
+        if (micAuth == AVAuthorizationStatusAuthorized) {
+            AVCaptureDevice *micDev = [AVCaptureDevice defaultDeviceWithMediaType:AVMediaTypeAudio];
+            if (micDev) {
+                NSError *micErr = nil;
+                AVCaptureDeviceInput *micDevIn = [AVCaptureDeviceInput deviceInputWithDevice:micDev error:&micErr];
+                if (micDevIn && !micErr) {
+                    AVAssetWriterInput *micIn = [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeAudio outputSettings:audioSettings];
+                    micIn.expectsMediaDataInRealTime = YES;
+                    if ([writer canAddInput:micIn]) {
+                        [writer addInput:micIn];
+                        rec.micAudioInput = micIn;
+                        rec.hasMic = YES;
+                        AVCaptureSession *micSession = [AVCaptureSession new];
+                        if ([micSession canAddInput:micDevIn]) [micSession addInput:micDevIn];
+                        AVCaptureAudioDataOutput *micOut = [AVCaptureAudioDataOutput new];
+                        micOut.audioSettings = @{
+                            AVFormatIDKey: @(kAudioFormatLinearPCM),
+                            AVSampleRateKey: @(48000),
+                            AVNumberOfChannelsKey: @(2),
+                            AVChannelLayoutKey: stereoLayoutData,
+                            AVLinearPCMBitDepthKey: @(32),
+                            AVLinearPCMIsFloatKey: @YES,
+                            AVLinearPCMIsBigEndianKey: @NO,
+                            AVLinearPCMIsNonInterleaved: @NO,
+                        };
+                        dispatch_queue_t micQ = dispatch_queue_create("com.melanoxy.noteelus.capture.mic", DISPATCH_QUEUE_SERIAL);
+                        [micOut setSampleBufferDelegate:rec queue:micQ];
+                        if ([micSession canAddOutput:micOut]) [micSession addOutput:micOut];
+                        rec.micSession = micSession;
+                    }
                 }
             }
         }
@@ -974,6 +1132,7 @@ int64_t ncap_rec_start(
         dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC));
         if (content && !scErr) {
             SCContentFilter *filter = nil;
+            SCDisplay *pickedDisplay = nil;
             if (windowId > 0) {
                 for (SCWindow *win in content.windows) {
                     if (win.windowID == (CGWindowID)windowId) {
@@ -984,15 +1143,15 @@ int64_t ncap_rec_start(
             }
             if (!filter) {
                 CGRect targetRect = CGRectMake(x, y, w, h);
-                SCDisplay *picked = content.displays.firstObject;
+                pickedDisplay = content.displays.firstObject;
                 for (SCDisplay *disp in content.displays) {
                     if (CGRectIntersectsRect(disp.frame, targetRect)) {
-                        picked = disp;
+                        pickedDisplay = disp;
                         break;
                     }
                 }
-                if (picked) {
-                    filter = [[SCContentFilter alloc] initWithDisplay:picked excludingWindows:@[]];
+                if (pickedDisplay) {
+                    filter = [[SCContentFilter alloc] initWithDisplay:pickedDisplay excludingWindows:@[]];
                 }
             }
             if (filter) {
@@ -1002,22 +1161,18 @@ int64_t ncap_rec_start(
                 cfg.minimumFrameInterval = CMTimeMake(1, clampedFps);
                 cfg.pixelFormat = kCVPixelFormatType_32BGRA;
                 cfg.showsCursor = YES;
-                if (windowId == 0) {
+                if (windowId == 0 && pickedDisplay) {
                     CGRect targetRect = CGRectMake(x, y, w, h);
-                    SCDisplay *picked = content.displays.firstObject;
-                    for (SCDisplay *disp in content.displays) {
-                        if (CGRectIntersectsRect(disp.frame, targetRect)) {
-                            picked = disp;
-                            break;
-                        }
-                    }
-                    if (picked) {
-                        cfg.sourceRect = CGRectMake(
-                            targetRect.origin.x - picked.frame.origin.x,
-                            targetRect.origin.y - picked.frame.origin.y,
-                            targetRect.size.width,
-                            targetRect.size.height
-                        );
+                    CGRect rel = CGRectMake(
+                        targetRect.origin.x - pickedDisplay.frame.origin.x,
+                        targetRect.origin.y - pickedDisplay.frame.origin.y,
+                        targetRect.size.width,
+                        targetRect.size.height
+                    );
+                    CGRect bounds = CGRectMake(0, 0, pickedDisplay.frame.size.width, pickedDisplay.frame.size.height);
+                    CGRect clamped = CGRectIntersection(rel, bounds);
+                    if (!CGRectIsEmpty(clamped)) {
+                        cfg.sourceRect = clamped;
                     }
                 }
                 if (rec.hasSysAudio) {
@@ -1092,12 +1247,31 @@ int64_t ncap_rec_start(
 
 void ncap_rec_pause(int64_t handle) {
     NcapRecorder *rec = gRecorders[@(handle)];
-    if (rec) rec.paused = YES;
+    if (!rec) return;
+    dispatch_async(rec.writeQueue, ^{
+        if (!rec.paused && !rec.stopping) {
+            rec.paused = YES;
+            rec.pauseStartedAt = CMClockGetTime(CMClockGetHostTimeClock());
+            rec.hasPauseStart = YES;
+        }
+    });
 }
 
 void ncap_rec_resume(int64_t handle) {
     NcapRecorder *rec = gRecorders[@(handle)];
-    if (rec) rec.paused = NO;
+    if (!rec) return;
+    dispatch_async(rec.writeQueue, ^{
+        if (rec.paused && !rec.stopping) {
+            if (rec.hasPauseStart) {
+                CMTime delta = CMTimeSubtract(CMClockGetTime(CMClockGetHostTimeClock()), rec.pauseStartedAt);
+                if (CMTIME_IS_VALID(delta) && CMTimeCompare(delta, kCMTimeZero) > 0) {
+                    rec.pauseOffset = CMTimeAdd(rec.pauseOffset, delta);
+                }
+                rec.hasPauseStart = NO;
+            }
+            rec.paused = NO;
+        }
+    });
 }
 
 void ncap_rec_set_mic_muted(int64_t handle, int32_t muted) {
@@ -1133,22 +1307,49 @@ int32_t ncap_rec_stop(int64_t handle, char *errBuf, int32_t errLen) {
     }
 
     __block BOOL ok = NO;
+    __block NSError *stopErr = nil;
+    __block const char *fallbackErr = "Failed to finalize MP4";
     dispatch_semaphore_t writeSem = dispatch_semaphore_create(0);
     dispatch_async(rec.writeQueue, ^{
-        if (!rec.started) {
+        @try {
+            if (!rec.started || rec.videoFramesWritten == 0) {
+                if (rec.writer.status == AVAssetWriterStatusWriting) {
+                    [rec.writer cancelWriting];
+                }
+                stopErr = rec.writer.error ?: rec.streamError;
+                fallbackErr = "No video frames captured (check Screen Recording permission)";
+                dispatch_semaphore_signal(writeSem);
+                return;
+            }
+            if (rec.writer.status != AVAssetWriterStatusWriting) {
+                stopErr = rec.writer.error ?: rec.streamError;
+                fallbackErr = "AVAssetWriter failed during recording";
+                dispatch_semaphore_signal(writeSem);
+                return;
+            }
+            [rec.videoInput markAsFinished];
+            if (rec.sysAudioInput) [rec.sysAudioInput markAsFinished];
+            if (rec.micAudioInput) [rec.micAudioInput markAsFinished];
+            [rec.writer finishWritingWithCompletionHandler:^{
+                ok = (rec.writer.status == AVAssetWriterStatusCompleted);
+                if (!ok) {
+                    stopErr = rec.writer.error ?: rec.streamError;
+                    fallbackErr = "Failed to finalize MP4";
+                }
+                dispatch_semaphore_signal(writeSem);
+            }];
+        } @catch (NSException *ex) {
+            stopErr = [NSError errorWithDomain:@"com.melanoxy.noteelus.capture"
+                                          code:-3
+                                      userInfo:@{NSLocalizedDescriptionKey: ex.reason ?: @"Exception while finalizing MP4"}];
+            fallbackErr = "Exception while finalizing MP4";
             dispatch_semaphore_signal(writeSem);
-            return;
         }
-        [rec.videoInput markAsFinished];
-        [rec.sysAudioInput markAsFinished];
-        [rec.micAudioInput markAsFinished];
-        [rec.writer finishWritingWithCompletionHandler:^{
-            ok = (rec.writer.status == AVAssetWriterStatusCompleted);
-            if (!ok) ncap_write_err(rec.writer.error, "Failed to finalize MP4", errBuf, errLen);
-            dispatch_semaphore_signal(writeSem);
-        }];
     });
     dispatch_semaphore_wait(writeSem, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC));
+    if (!ok) {
+        ncap_write_err(stopErr, fallbackErr, errBuf, errLen);
+    }
     return ok ? 1 : 0;
 }
 

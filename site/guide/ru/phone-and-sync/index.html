@@ -26,8 +26,8 @@
 <script>
 (function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
 </script>
-<link rel="stylesheet" href="/assets/site.css?v=19">
-<link rel="stylesheet" href="/assets/guide.css?v=2">
+<link rel="stylesheet" href="/assets/site.css?v=20">
+<link rel="stylesheet" href="/assets/guide.css?v=3">
 </head>
 <body>
 
@@ -82,7 +82,7 @@
 <h2 id="1-установка-noteelus-на-телефон-android-по-qr-коду">1. Установка Noteelus на телефон Android по QR-коду<a class="guide-anchor" href="#1-установка-noteelus-на-телефон-android-по-qr-коду" aria-label="Ссылка на 1. Установка Noteelus на телефон Android по QR-коду">#</a></h2>
 <p>Если Noteelus уже установлен на компьютере Mac или Windows, вы можете передать приложение для Android прямо по домашнему Wi-Fi:</p>
 <ol><li>Откройте <strong>Настройки → Установить на телефон</strong> на компьютере.</li><li>Отсканируйте QR-код камерой телефона Android (оба устройства должны быть в одной сети Wi-Fi).</li><li>Откройте ссылку, разрешите установку по запросу системы и запустите Noteelus.</li><li>Если на компьютере подключён Google Drive, войдите в тот же аккаунт Google на телефоне, чтобы загрузить свои заметки.</li></ol>
-<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-phone-install.jpg" loading="lazy" alt="Окно «Установка на телефон» в Noteelus с QR-кодом и пошаговой инструкцией для Android."><img class="theme-dark" src="/assets/guide/guide-phone-install-dark.jpg" loading="lazy" alt="Окно «Установка на телефон» в Noteelus с QR-кодом и пошаговой инструкцией для Android."></div><figcaption>Передайте установщик Android прямо с компьютера по локальной сети Wi-Fi с помощью QR-кода.</figcaption></figure>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-phone-install.jpg" loading="lazy" decoding="async" alt="Окно «Установка на телефон» в Noteelus с QR-кодом и пошаговой инструкцией для Android."><img class="theme-dark" src="/assets/guide/guide-phone-install-dark.jpg" loading="lazy" decoding="async" alt="Окно «Установка на телефон» в Noteelus с QR-кодом и пошаговой инструкцией для Android."></div><figcaption>Передайте установщик Android прямо с компьютера по локальной сети Wi-Fi с помощью QR-кода.</figcaption></figure>
 <h2 id="2-синхронизация-устройств-через-google-drive-и-календарь">2. Синхронизация устройств через Google Drive и Календарь<a class="guide-anchor" href="#2-синхронизация-устройств-через-google-drive-и-календарь" aria-label="Ссылка на 2. Синхронизация устройств через Google Drive и Календарь">#</a></h2>
 <p>Синхронизация с Google Drive и Google Календарём подключается по желанию. Когда вы включаете её в разделе <strong>Настройки → Google Drive и Календарь</strong>:</p>
 <ul><li><strong>Доступ только к своей папке</strong>: Noteelus создаёт на вашем Google Drive одну папку <code>Noteelus</code> и работает только с файлами внутри неё. Приложение не видит остальные ваши файлы и фотографии на Drive.</li><li><strong>Прямой обмен</strong>: данные передаются напрямую между вашими устройствами и вашим Google Drive без промежуточных серверов Noteelus.</li><li><strong>Свой аккаунт Google для каждого пространства</strong>: синхронизируйте <strong>Личное</strong> с личным Gmail, <strong>Работа</strong> с рабочим аккаунтом, а приватное пространство оставьте в режиме <strong>Только локально</strong>.</li><li><strong>Единый вход для Drive и Календаря</strong>: один вход подключает сразу и Drive, и Google Календарь (при желании можно добавить аккаунты только для календаря). Магниты, задачи, цели недели и закреплённые заметки синхронизируются приватно в папке <code>Noteelus</code> на Drive.</li><li><strong>Защита от перезаписи при конфликтах</strong>: если вы отредактировали одну и ту же заметку без сети на двух устройствах, Noteelus сохранит обе версии, вместо того чтобы незаметно затереть правки.</li></ul>
@@ -90,7 +90,7 @@
 <h2 id="3-экономия-памяти-телефона-с-умным-хранением-медиа">3. Экономия памяти телефона с умным хранением медиа<a class="guide-anchor" href="#3-экономия-памяти-телефона-с-умным-хранением-медиа" aria-label="Ссылка на 3. Экономия памяти телефона с умным хранением медиа">#</a></h2>
 <p>В разделе <strong>Настройки → Google Drive → Хранение медиа по умолчанию</strong> выберите, как хранить вложения на каждом устройстве:</p>
 <ul><li><strong>Локально</strong>: хранит все фото, видео и PDF скачанными на устройстве для работы офлайн.</li><li><strong>Крупные медиа на Drive (≥ 3 МБ)</strong>: держит небольшие фото на устройстве, а крупные видео и файлы хранит на Drive и подгружает видео по нажатию воспроизведения.</li><li><strong>Только онлайн (Drive)</strong>: экономит место на диске, загружая вложения только при открытии.</li></ul>
-<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/comp-mobile.jpg?v=5" loading="lazy" alt="Noteelus на Android показывает синхронизированную заметку о поездке."><img class="theme-dark" src="/assets/comp-mobile-dark.jpg?v=5" loading="lazy" alt="Noteelus на Android показывает синхронизированную заметку о поездке."></div><figcaption>Просматривайте и редактируйте синхронизированные заметки на Android (версия для iPhone и iPad скоро выйдет).</figcaption></figure>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/comp-mobile.jpg?v=5" loading="lazy" decoding="async" alt="Noteelus на Android показывает синхронизированную заметку о поездке."><img class="theme-dark" src="/assets/comp-mobile-dark.jpg?v=5" loading="lazy" decoding="async" alt="Noteelus на Android показывает синхронизированную заметку о поездке."></div><figcaption>Просматривайте и редактируйте синхронизированные заметки на Android (версия для iPhone и iPad скоро выйдет).</figcaption></figure>
 <h2 id="4-локальные-резервные-копии-zip-и-экспорт">4. Локальные резервные копии ZIP и экспорт<a class="guide-anchor" href="#4-локальные-резервные-копии-zip-и-экспорт" aria-label="Ссылка на 4. Локальные резервные копии ZIP и экспорт">#</a></h2>
 <p>Даже без Google Drive вы в любой момент можете сделать резервную копию или экспортировать данные:</p>
 <ul><li><strong>Автоматическое резервное копирование в ZIP</strong>: выберите любую папку на компьютере или внешнем диске в разделе <strong>Настройки → Автоматическое резервное копирование</strong>, чтобы регулярно сохранять <code>.zip</code>-архивы.</li><li><strong>Экспорт в PDF или изображение</strong>: сохраняйте любую заметку в PDF для печати (с таблицами, графиками и выбранным ракурсом карт) или в виде чёткого изображения.</li><li><strong>Скачать как Markdown + <code>media/</code></strong>: экспортируйте заметку, папку, контейнер или целое пространство. Все прикреплённые фото, видео и PDF автоматически собираются в папку <code>media/</code> внутри архива <code>.zip</code>, чтобы ваши файлы оставались читаемыми в любой программе.</li></ul>
@@ -130,7 +130,7 @@
 </footer>
 
 <script src="/assets/i18n.js?v=16"></script>
-<script src="/assets/site.js?v=12"></script>
+<script src="/assets/site.js?v=14"></script>
 <script src="/assets/guide.js?v=2"></script>
 </body>
 </html>

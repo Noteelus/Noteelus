@@ -3,31 +3,64 @@
   var REPO = "Noteelus/noteelus.github.io";
   var FALLBACK_RELEASES = "https://github.com/" + REPO + "/releases/latest";
   var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var supportsWebm = (function () {
+    try {
+      var testVid = document.createElement("video");
+      return !!(testVid.canPlayType && testVid.canPlayType('video/webm; codecs="vp9"'));
+    } catch (_) {
+      return false;
+    }
+  })();
 
   function detectSystemTheme() {
     return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   }
 
+  function resolveVideoSrc(v, isDark) {
+    if (supportsWebm) {
+      var webm = isDark ? v.getAttribute("data-webm-dark") : v.getAttribute("data-webm-light");
+      if (webm) return webm;
+    }
+    return isDark ? v.getAttribute("data-src-dark") : v.getAttribute("data-src-light");
+  }
+
+  function hydrateVideo(v) {
+    var pending = v.dataset ? v.dataset.pendingSrc : null;
+    if (pending) {
+      if (v.getAttribute("src") !== pending) {
+        v.setAttribute("src", pending);
+        v.load();
+      }
+      delete v.dataset.pendingSrc;
+    }
+  }
+
   function syncThemeVideos(theme) {
     var isDark = theme === "dark";
     document.querySelectorAll("video[data-src-light][data-src-dark]").forEach(function (v) {
-      var targetSrc = isDark ? v.getAttribute("data-src-dark") : v.getAttribute("data-src-light");
+      var targetSrc = resolveVideoSrc(v, isDark);
       var targetPoster = isDark ? v.getAttribute("data-poster-dark") : v.getAttribute("data-poster-light");
       if (targetPoster && v.getAttribute("poster") !== targetPoster) {
         v.setAttribute("poster", targetPoster);
         v.style.backgroundImage = "url(" + targetPoster + ")";
       }
-      if (targetSrc && v.getAttribute("src") !== targetSrc) {
+      if (!targetSrc) return;
+      var currentSrc = v.getAttribute("src");
+      var rect = v.getBoundingClientRect();
+      var nearViewport = rect.height > 0 && rect.top < window.innerHeight * 1.35 && rect.bottom > -window.innerHeight * 0.35;
+      var shouldLoadNow = v.hasAttribute("data-eager-video") || Boolean(currentSrc) || (nearViewport && !v.closest("[hidden]"));
+      if (!shouldLoadNow) {
+        if (v.dataset) v.dataset.pendingSrc = targetSrc;
+        return;
+      }
+      if (v.dataset) delete v.dataset.pendingSrc;
+      if (currentSrc !== targetSrc) {
         var wasPlaying = !v.paused;
         v.setAttribute("src", targetSrc);
         v.load();
-        if (!reduceMotion && !v.closest("[hidden]")) {
-          var rect = v.getBoundingClientRect();
-          var nearViewport = rect.height > 0 && rect.top < window.innerHeight * 1.35 && rect.bottom > -window.innerHeight * 0.35;
-          if (wasPlaying || nearViewport) {
-            var p = v.play();
-            if (p && p.catch) p.catch(function () {});
-          }
+        if (!reduceMotion && !v.closest("[hidden]") && (wasPlaying || nearViewport)) {
+          var p = v.play();
+          if (p && p.catch) p.catch(function () {});
         }
       }
     });
@@ -95,6 +128,7 @@
           var vid = v.querySelector("video");
           if (vid) {
             if (active && !reduceMotion) {
+              hydrateVideo(vid);
               var p = vid.play();
               if (p && p.catch) p.catch(function () {});
             } else {
@@ -116,6 +150,7 @@
           var v = e.target;
           var insideHidden = v.closest("[hidden]");
           if (e.isIntersecting && !insideHidden) {
+            hydrateVideo(v);
             var p = v.play();
             if (p && p.catch) p.catch(function () {});
           } else {
