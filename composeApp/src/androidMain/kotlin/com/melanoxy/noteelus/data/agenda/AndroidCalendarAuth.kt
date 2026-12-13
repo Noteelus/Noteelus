@@ -14,6 +14,7 @@ import com.google.android.gms.common.api.Scope
 import com.google.android.gms.tasks.Task
 import com.melanoxy.noteelus.data.drive.DriveException
 import com.melanoxy.noteelus.data.drive.DriveSignInActivity
+import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,7 +31,10 @@ private const val CAL_EMAILS = "emails"
 private const val CAL_RECONNECT_PREFIX = "mustReconnect:"
 private const val TOKEN_REUSE_MILLIS = 10 * 60_000L
 
-class AndroidCalendarAuth(context: Context) : CalendarAuth {
+class AndroidCalendarAuth(
+    context: Context,
+    private val http: HttpClient,
+) : CalendarAuth {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences(CAL_PREFS, Context.MODE_PRIVATE)
     private val client = Identity.getAuthorizationClient(appContext)
@@ -108,23 +112,48 @@ class AndroidCalendarAuth(context: Context) : CalendarAuth {
             }
             val accessToken = result.accessToken ?: return false
             if (CALENDAR_EVENTS_SCOPE !in result.grantedScopes) return false
-            val key = email.lowercase()
-            mutex.withLock {
-                tokenByEmail[key] = accessToken to SystemClock.elapsedRealtime()
-                statesByEmail[key] = CalendarAccountState.Connected(email)
-                val existing = prefs.getStringSet(CAL_EMAILS, emptySet()).orEmpty().toMutableSet()
-                existing += email
-                prefs.edit()
-                    .putStringSet(CAL_EMAILS, existing)
-                    .putBoolean("$CAL_RECONNECT_PREFIX$key", false)
-                    .apply()
-                accountsState.value = statesByEmail.toMap()
-            }
+            recordConnected(email, accessToken)
             true
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             false
+        }
+    }
+
+    override suspend fun connectNewAccount(): String? = try {
+        var result = client.authorize(
+            AuthorizationRequest.builder()
+                .setRequestedScopes(scopes)
+                .build()
+        ).await()
+        if (result.hasResolution()) {
+            val answer = consent(result.pendingIntent ?: return null) ?: return null
+            result = client.getAuthorizationResultFromIntent(answer)
+        }
+        val accessToken = result.accessToken ?: return null
+        if (CALENDAR_EVENTS_SCOPE !in result.grantedScopes) return null
+        val email = calendarAccountEmail(http, accessToken) ?: return null
+        recordConnected(email, accessToken)
+        email
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
+
+    private suspend fun recordConnected(email: String, accessToken: String) {
+        val key = email.lowercase()
+        mutex.withLock {
+            tokenByEmail[key] = accessToken to SystemClock.elapsedRealtime()
+            statesByEmail[key] = CalendarAccountState.Connected(email)
+            val existing = prefs.getStringSet(CAL_EMAILS, emptySet()).orEmpty().toMutableSet()
+            existing += email
+            prefs.edit()
+                .putStringSet(CAL_EMAILS, existing)
+                .putBoolean("$CAL_RECONNECT_PREFIX$key", false)
+                .apply()
+            accountsState.value = statesByEmail.toMap()
         }
     }
 

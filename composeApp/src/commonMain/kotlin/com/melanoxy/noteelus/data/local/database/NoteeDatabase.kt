@@ -85,7 +85,8 @@ import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPref
     // 18: Space.remoteUuid for multi-account DEFAULT_SPACE_UUID disambiguation & folder.spaceId invariant cleanup, migrated via MIGRATION_17_18.
     // 19: Weekly Agenda tables (magnets, tasks, week meta, pinned notes, calendar cache & links), migrated via MIGRATION_18_19.
     // 20: Standalone day-attached notes (`agenda_pinned_note.dateIso`), migrated via MIGRATION_19_20.
-    version = 20,
+    // 21: Event recurrence rule (`agenda_calendar_event_cache.recurrenceRule`), migrated via MIGRATION_20_21.
+    version = 21,
 )
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class NoteeDatabase : RoomDatabase() {

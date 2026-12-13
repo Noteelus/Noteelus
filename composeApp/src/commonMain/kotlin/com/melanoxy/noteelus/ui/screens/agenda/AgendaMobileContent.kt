@@ -70,7 +70,6 @@ import noteelus.composeapp.generated.resources.agenda_menu_detach_day_note
 import noteelus.composeapp.generated.resources.agenda_mobile_day
 import noteelus.composeapp.generated.resources.agenda_mobile_week
 import noteelus.composeapp.generated.resources.agenda_new_event_short
-import noteelus.composeapp.generated.resources.agenda_scope_all
 import noteelus.composeapp.generated.resources.agenda_week_days_overview
 import noteelus.composeapp.generated.resources.agenda_week_short
 import org.jetbrains.compose.resources.stringResource
@@ -83,7 +82,6 @@ fun AgendaMobileContent(
     selectedDateIso: String,
     mobileMode: AgendaMobileMode,
     onMobileModeChange: (AgendaMobileMode) -> Unit,
-    scopeAllSpaces: Boolean,
     spaces: List<SpaceEntity>,
     activeSpace: SpaceEntity?,
     defaultAccent: AccentColor,
@@ -119,29 +117,6 @@ fun AgendaMobileContent(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.weight(1f),
             ) {
-                if (spaces.size >= 2 && activeSpace != null) {
-                    val dotColor = accentColorOf(activeSpace.accentColor ?: defaultAccent)
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Notee.colors.cardBg)
-                            .border(0.5.dp, Notee.colors.cardBorder, RoundedCornerShape(8.dp))
-                            .clickable { callbacks.onSetScopeAllSpaces(!scopeAllSpaces) }
-                            .padding(horizontal = 8.dp, vertical = 5.dp),
-                    ) {
-                        Box(Modifier.size(7.dp).clip(CircleShape).background(dotColor))
-                        Text(
-                            text = if (scopeAllSpaces) stringResource(Res.string.agenda_scope_all) else activeSpace.name,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
-                        )
-                    }
-                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     NoteeIconButton(
                         icon = NoteeIconPack.CaretLeft,
@@ -308,7 +283,6 @@ fun AgendaMobileContent(
                         isToday = selectedDate == today,
                         compact = false,
                         hourHeight = 46.dp,
-                        scopeAllSpaces = scopeAllSpaces,
                         spaceById = spaceById,
                         defaultAccent = defaultAccent,
                         onEditEvent = callbacks.onEditEvent,
@@ -357,7 +331,7 @@ fun AgendaMobileContent(
                         dayTasks.forEach { tv ->
                             AgendaTaskRow(
                                 taskView = tv,
-                                spaceDotColor = spaceDotColorIfNeeded(tv.task.spaceId, scopeAllSpaces, spaceById, defaultAccent),
+                                spaceDotColor = null,
                                 onToggleDone = { callbacks.onToggleTaskDone(tv.task.uuid) },
                                 onTogglePriority = { callbacks.onToggleTaskPriority(tv.task.uuid) },
                                 onLinkNote = { callbacks.onLinkNoteToTask(tv.task.uuid) },
@@ -409,7 +383,7 @@ fun AgendaMobileContent(
                             dayNotes.forEach { noteView ->
                                 AgendaPinnedNoteChip(
                                     view = noteView,
-                                    spaceDotColor = spaceDotColorIfNeeded(noteView.pinned.spaceId, scopeAllSpaces, spaceById, defaultAccent),
+                                    spaceDotColor = null,
                                     onOpen = { noteView.noteId?.let(callbacks.onOpenNote) },
                                     onUnpin = { callbacks.onDetachDayNote(noteView.pinned.uuid) },
                                     removeLabelRes = Res.string.agenda_menu_detach_day_note,
@@ -444,7 +418,7 @@ fun AgendaMobileContent(
                                 AgendaPlacedMagnetChip(
                                     view = inst,
                                     showDetail = true,
-                                    spaceDotColor = spaceDotColorIfNeeded(inst.instance.spaceId, scopeAllSpaces, spaceById, defaultAccent),
+                                    spaceDotColor = null,
                                     onToggleDone = { callbacks.onToggleMagnetDone(inst.instance.uuid) },
                                     onEditDetail = { callbacks.onEditMagnetDetail(inst) },
                                     onToggleRepeat = { callbacks.onToggleMagnetRepeat(inst) },
@@ -561,7 +535,6 @@ fun AgendaMobileContent(
             ) {
                 AgendaThisWeekVerticalPanel(
                     snapshot = snapshot,
-                    scopeAllSpaces = scopeAllSpaces,
                     spaceById = spaceById,
                     defaultAccent = defaultAccent,
                     callbacks = callbacks,

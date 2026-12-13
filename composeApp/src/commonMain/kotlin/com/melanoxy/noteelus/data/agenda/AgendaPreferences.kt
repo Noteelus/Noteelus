@@ -25,7 +25,6 @@ enum class AgendaMobileMode {
 
 private const val KEY_DESKTOP_VIEW_MODE = "agenda.desktop.view_mode"
 private const val KEY_DESKTOP_STRIP_OPEN = "agenda.desktop.strip_open"
-private const val KEY_SCOPE_ALL_SPACES = "agenda.scope_all_spaces"
 private const val KEY_SELECTED_CALENDARS_PREFIX = "agenda.selected_calendars."
 private const val KEY_CALENDAR_SYNC_TOKEN_PREFIX = "agenda.calendar_sync_token."
 
@@ -41,11 +40,6 @@ class AgendaPreferences(private val settings: DeviceSettings) {
     )
     val stripOpenFlow: StateFlow<Boolean> = stripOpenState.asStateFlow()
 
-    private val scopeAllSpacesState = MutableStateFlow(
-        settings.boolean(KEY_SCOPE_ALL_SPACES) ?: false
-    )
-    val scopeAllSpacesFlow: StateFlow<Boolean> = scopeAllSpacesState.asStateFlow()
-
     private val selectedCalendarsRevision = MutableStateFlow(0)
     val selectedCalendarsRevisionFlow: StateFlow<Int> = selectedCalendarsRevision.asStateFlow()
 
@@ -57,11 +51,6 @@ class AgendaPreferences(private val settings: DeviceSettings) {
     fun setStripOpen(open: Boolean) {
         settings.setBoolean(KEY_DESKTOP_STRIP_OPEN, open)
         stripOpenState.value = open
-    }
-
-    fun setScopeAllSpaces(all: Boolean) {
-        settings.setBoolean(KEY_SCOPE_ALL_SPACES, all)
-        scopeAllSpacesState.value = all
     }
 
     /** Null means all calendars of this account are enabled by default. */

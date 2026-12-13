@@ -38,6 +38,9 @@ class AgendaCalendarSyncTest {
             mapOf("perso@example.com" to CalendarAccountState.Connected("perso@example.com"))
         )
         override val accounts: StateFlow<Map<String, CalendarAccountState>> = map.asStateFlow()
+        fun addConnectedAccount(email: String) {
+            map.value = map.value + (email.lowercase() to CalendarAccountState.Connected(email))
+        }
         override suspend fun connect(email: String): Boolean = true
         override suspend fun disconnect(email: String) {
             map.value = map.value - email.lowercase()
@@ -54,6 +57,8 @@ class AgendaCalendarSyncTest {
 
     private inner class FakeCalendarApi : CalendarApiClient {
         val remoteEvents = linkedMapOf<String, GoogleCalendarEvent>()
+        val syncedAccounts = mutableListOf<String>()
+        val lastDraftById = linkedMapOf<String, GoogleCalendarEventDraft>()
         var nextId = 1
 
         override suspend fun listCalendars(accountEmail: String): List<GoogleCalendarInfo> {
@@ -69,7 +74,22 @@ class AgendaCalendarSyncTest {
             syncToken: String?,
         ): CalendarEventsPage {
             if (offline) throw DriveException.Offline()
-            return CalendarEventsPage(remoteEvents.values.toList(), nextSyncToken = "sync-2")
+            syncedAccounts += accountEmail
+            val accountEvents = if (accountEmail == "work@example.com") {
+                listOf(
+                    GoogleCalendarEvent(
+                        id = "work-1",
+                        calendarId = calendarId,
+                        title = "Team Sync",
+                        startEpochMs = AgendaDate(2026, 12, 10).toLocalEpochMillis(10, 0),
+                        endEpochMs = AgendaDate(2026, 12, 10).toLocalEpochMillis(11, 0),
+                        allDay = false,
+                    )
+                )
+            } else {
+                remoteEvents.values.toList()
+            }
+            return CalendarEventsPage(accountEvents, nextSyncToken = "sync-2")
         }
 
         override suspend fun upsertEvent(
@@ -80,6 +100,7 @@ class AgendaCalendarSyncTest {
         ): GoogleCalendarEvent {
             if (offline) throw DriveException.Offline()
             val id = existingEventId ?: "gcal-${nextId++}"
+            lastDraftById[id] = draft
             val d = AgendaDate.parse(draft.dateIso)!!
             val ev = GoogleCalendarEvent(
                 id = id,
@@ -88,6 +109,7 @@ class AgendaCalendarSyncTest {
                 startEpochMs = d.toLocalEpochMillis(draft.startHour, draft.startMinute),
                 endEpochMs = d.toLocalEpochMillis(draft.endHour, draft.endMinute),
                 allDay = draft.allDay,
+                recurrenceRule = draft.recurrence.rrule,
             )
             remoteEvents[id] = ev
             return ev
@@ -148,5 +170,36 @@ class AgendaCalendarSyncTest {
         assertEquals(0, db.agendaDao().dirtyCalendarEventsForAccount("perso@example.com").size)
         assertEquals("Dentiste", fakeApi.remoteEvents["gcal-1"]?.title)
         assertNull(db.agendaDao().calendarEventByKey("perso@example.com", "primary", localId))
+    }
+
+    @Test
+    fun syncsStandaloneCalendarAccountsAndSendsRecurrenceRule() = runTest {
+        val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        val space = db.spaceDao().spaceById(spaceId)!!
+        val targetDate = AgendaDate(2026, 12, 10)
+        calAuth.addConnectedAccount("work@example.com")
+
+        syncService.syncForSpaces(listOf(space), targetDate)
+        assertTrue("perso@example.com" in fakeApi.syncedAccounts)
+        assertTrue("work@example.com" in fakeApi.syncedAccounts)
+        val cachedWork = db.agendaDao().calendarEventByKey("work@example.com", "primary", "work-1")
+        assertEquals("Team Sync", cachedWork?.title)
+
+        val createdId = syncService.createOrUpdateEvent(
+            space = space,
+            existingEvent = null,
+            draft = GoogleCalendarEventDraft(
+                title = "Sport",
+                dateIso = targetDate.toIso(),
+                startHour = 18,
+                startMinute = 0,
+                endHour = 19,
+                endMinute = 0,
+                recurrence = AgendaEventRecurrence.Weekly,
+            ),
+            accountEmailOverride = "work@example.com",
+        )
+        assertEquals(AgendaEventRecurrence.Weekly, fakeApi.lastDraftById[createdId]?.recurrence)
+        assertEquals("RRULE:FREQ=WEEKLY", db.agendaDao().calendarEventByKey("work@example.com", "primary", createdId)?.recurrenceRule)
     }
 }

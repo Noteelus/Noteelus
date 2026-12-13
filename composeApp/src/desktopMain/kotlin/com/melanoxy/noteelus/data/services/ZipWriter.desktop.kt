@@ -10,3 +10,5 @@ internal actual fun memoryForAnImport(): Long = Runtime.getRuntime().let { it.ma
 internal actual fun localOffsetAt(instant: Instant): Duration {
     return TimeZone.getDefault().getOffset(instant.toEpochMilliseconds()).milliseconds
 }
+
+internal actual fun localTimeZoneId(): String = TimeZone.getDefault().id

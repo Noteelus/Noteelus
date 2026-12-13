@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.data.agenda
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
@@ -247,5 +248,76 @@ class AgendaRepositoryTest {
         assertTrue(dayNoteUuid in linkableUuids)
         assertTrue(weekNoteUuid in linkableUuids)
         assertFalse("note-keychain" in linkableUuids)
+    }
+
+    @Test
+    fun deduplicatesDefaultTemplatesAndCleansUpUnusedSecondarySeeds() = runTest {
+        val space1 = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        val space2 = db.spaceDao().insertLast(SpaceEntity(name = "Pro"))
+        repo.ensureDefaultTemplates(space1)
+        repo.ensureDefaultTemplates(space2)
+        val customUuid = repo.createMagnetTemplate(space2, "Client", "star", ContainerColor.Blue, 0)
+
+        // Mark one seeded magnet on space2 as used by an active instance
+        val sportSpace2Uuid = "default:$space2:sport"
+        repo.placeMagnet(space2, sportSpace2Uuid, "2026-12-08")
+
+        val weekStart = AgendaDate(2026, 12, 7)
+        val beforeCleanup = repo.observeWeekSnapshot(listOf(space1, space2), space1, weekStart).first()
+        // Deduplicated dock shows 8 defaults (preferring space1) + 1 custom magnet
+        assertEquals(9, beforeCleanup.templates.size)
+        assertEquals(space1, beforeCleanup.templates.first { it.uuid.endsWith(":sport") }.spaceId)
+        assertTrue(beforeCleanup.templates.any { it.uuid == customUuid })
+
+        // Cleanup soft-deletes unused secondary default seeds while keeping used sport and custom magnet
+        repo.cleanupDuplicateDefaultTemplates(listOf(space1, space2), space1)
+        val space2Templates = db.agendaDao().allTemplatesForSpace(space2).filter { it.deletedAt == null }
+        assertEquals(setOf(sportSpace2Uuid, customUuid), space2Templates.map { it.uuid }.toSet())
+    }
+
+    @Test
+    fun expandsLocalRecurringEventsAcrossFrequencies() = runTest {
+        val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        val origin = AgendaDate(2026, 12, 7) // Monday
+        db.agendaDao().upsertCalendarEvent(
+            AgendaCalendarEventCacheEntity(
+                accountEmail = "",
+                calendarId = "local",
+                eventId = "local:weekdays",
+                spaceId = spaceId,
+                title = "Standup",
+                startEpochMs = origin.toLocalEpochMillis(9, 0),
+                endEpochMs = origin.toLocalEpochMillis(9, 30),
+                recurrenceRule = AgendaEventRecurrence.Weekdays.rrule,
+                updatedAt = 100L,
+            )
+        )
+        db.agendaDao().upsertCalendarEvent(
+            AgendaCalendarEventCacheEntity(
+                accountEmail = "",
+                calendarId = "local",
+                eventId = "local:monthly",
+                spaceId = spaceId,
+                title = "Facture",
+                startEpochMs = AgendaDate(2026, 11, 31.coerceAtMost(30)).toEpochDay() * 86_400_000L,
+                endEpochMs = AgendaDate(2026, 11, 31.coerceAtMost(30)).plusDays(1).toEpochDay() * 86_400_000L,
+                allDay = true,
+                recurrenceRule = AgendaEventRecurrence.Monthly.rrule,
+                updatedAt = 100L,
+            )
+        )
+
+        val nextWeek = AgendaDate(2026, 12, 14) // Dec 14..20
+        val snap = repo.observeWeekSnapshot(listOf(spaceId), spaceId, nextWeek).first()
+        // Weekdays: Mon..Fri active, Sat & Sun skipped
+        assertEquals(listOf("Standup"), snap.eventsByDay["2026-12-14"].orEmpty().map { it.event.title })
+        assertEquals(listOf("Standup"), snap.eventsByDay["2026-12-18"].orEmpty().map { it.event.title })
+        assertEquals(emptyList(), snap.eventsByDay["2026-12-19"].orEmpty().map { it.event.title })
+        assertEquals(emptyList(), snap.eventsByDay["2026-12-20"].orEmpty().map { it.event.title })
+
+        // Monthly on the 30th shows on Dec 30
+        val endDecWeek = AgendaDate(2026, 12, 28)
+        val snapDecEnd = repo.observeWeekSnapshot(listOf(spaceId), spaceId, endDecWeek).first()
+        assertTrue(snapDecEnd.eventsByDay["2026-12-30"].orEmpty().any { it.event.title == "Facture" })
     }
 }

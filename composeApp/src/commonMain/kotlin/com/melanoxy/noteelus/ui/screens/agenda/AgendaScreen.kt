@@ -57,31 +57,51 @@ fun AgendaScreen(
     val activeSpaceId by remember(noteRepository) { noteRepository.activeSpaceIdFlow }.collectAsState()
     val desktopViewMode by preferences.desktopViewModeFlow.collectAsState()
     val stripOpen by preferences.stripOpenFlow.collectAsState()
-    val scopeAllSpaces by preferences.scopeAllSpacesFlow.collectAsState()
     val syncStatus by calendarSync.syncState.collectAsState()
     val calAccounts by (calendarAuth?.accounts ?: MutableStateFlow(emptyMap())).collectAsState()
+    val calendarsByAccount by calendarSync.calendarsByAccount.collectAsState()
+    val selectionRevision by preferences.selectedCalendarsRevisionFlow.collectAsState()
 
     val liveSpaces = remember(spaces) { spaces.filterNot { it.isLanSpace } }
     val activeSpace = remember(liveSpaces, activeSpaceId) {
         liveSpaces.firstOrNull { it.id == activeSpaceId } ?: liveSpaces.firstOrNull()
     }
-    val visibleSpaceIds = remember(liveSpaces, activeSpace, scopeAllSpaces) {
-        if (scopeAllSpaces) liveSpaces.map { it.id }
-        else listOfNotNull(activeSpace?.id)
+    val homeSpace = remember(liveSpaces) {
+        liveSpaces.firstOrNull { it.driveAccountEmail.isNullOrBlank() } ?: liveSpaces.minByOrNull { it.id }
     }
-    val primarySpaceId = activeSpace?.id ?: liveSpaces.firstOrNull()?.id ?: -1L
+    val allSpaceIds = remember(liveSpaces) { liveSpaces.map { it.id } }
+    val primarySpaceId = homeSpace?.id ?: -1L
+    val createNoteSpaceId = activeSpace?.id ?: primarySpaceId
 
-    val isCalendarConnected = remember(liveSpaces, calAccounts, calendarAuth) {
-        if (calendarAuth == null) false
-        else liveSpaces.any { space ->
-            val email = calendarSync.accountEmailForSpace(space) ?: return@any false
-            calAccounts[email.lowercase()] is CalendarAccountState.Connected
+    val isCalendarConnected = remember(calAccounts) {
+        calAccounts.values.any { it is CalendarAccountState.Connected }
+    }
+    val writableCalendars = remember(calendarsByAccount, calAccounts, selectionRevision) {
+        buildList {
+            calAccounts.values.filterIsInstance<CalendarAccountState.Connected>().forEach { acc ->
+                val selectedIds = preferences.selectedCalendarIds(acc.email)
+                calendarsByAccount[acc.email.lowercase()].orEmpty()
+                    .filter { it.writable && (selectedIds == null || it.id in selectedIds) }
+                    .forEach { cal ->
+                        add(
+                            AgendaWritableCalendarOption(
+                                accountEmail = acc.email,
+                                calendarId = cal.id,
+                                label = cal.summary,
+                                colorHex = cal.colorHex,
+                            )
+                        )
+                    }
+            }
         }
     }
 
-    LaunchedEffect(visibleSpaceIds, weekStart) {
-        for (sid in visibleSpaceIds) {
-            repository.ensureDefaultTemplates(sid)
+    LaunchedEffect(allSpaceIds, primarySpaceId, weekStart) {
+        if (primarySpaceId > 0L) {
+            repository.ensureDefaultTemplates(primarySpaceId)
+            repository.cleanupDuplicateDefaultTemplates(allSpaceIds, primarySpaceId)
+        }
+        for (sid in allSpaceIds) {
             repository.ensureRecurringMagnetsForWeek(sid, weekStart)
         }
     }
@@ -92,8 +112,8 @@ fun AgendaScreen(
         }
     }
 
-    val snapshot by remember(repository, visibleSpaceIds, primarySpaceId, weekStart) {
-        repository.observeWeekSnapshot(visibleSpaceIds, primarySpaceId, weekStart)
+    val snapshot by remember(repository, allSpaceIds, primarySpaceId, weekStart) {
+        repository.observeWeekSnapshot(allSpaceIds, primarySpaceId, weekStart)
     }.collectAsState(
         initial = com.melanoxy.noteelus.data.agenda.AgendaWeekSnapshot(
             weekStart = weekStart,
@@ -110,8 +130,8 @@ fun AgendaScreen(
         )
     )
 
-    val linkableNotes by remember(repository, visibleSpaceIds) {
-        repository.observeLinkableNotes(visibleSpaceIds)
+    val linkableNotes by remember(repository, allSpaceIds) {
+        repository.observeLinkableNotes(allSpaceIds)
     }.collectAsState(emptyList())
 
     // Modal state
@@ -134,7 +154,7 @@ fun AgendaScreen(
         weekStart,
         primarySpaceId,
         activeSpace,
-        visibleSpaceIds,
+        allSpaceIds,
         liveSpaces,
     ) {
         AgendaUiCallbacks(
@@ -155,7 +175,6 @@ fun AgendaScreen(
             onSelectDay = { iso -> selectedDateIso = iso },
             onSetDesktopViewMode = preferences::setDesktopViewMode,
             onToggleStripOpen = { preferences.setStripOpen(!stripOpen) },
-            onSetScopeAllSpaces = preferences::setScopeAllSpaces,
             onSyncCalendar = { scope.launch { calendarSync.syncForSpaces(liveSpaces, weekStart.plusDays(3)) } },
             onOpenCalendarSettings = onOpenCalendarSettings,
             onOpenNewEvent = { dateIso ->
@@ -207,10 +226,10 @@ fun AgendaScreen(
             onOpenMagnetManager = { showMagnetManager = true },
             onEditWeeklyGoal = { showWeeklyGoalDialog = true },
             onRolloverPreviousWeek = {
-                scope.launch { repository.rolloverPreviousWeek(visibleSpaceIds, weekStart) }
+                scope.launch { repository.rolloverPreviousWeek(allSpaceIds, weekStart) }
             },
             onDismissRollover = {
-                scope.launch { repository.dismissRollover(visibleSpaceIds, weekStart.isoWeekKey()) }
+                scope.launch { repository.dismissRollover(allSpaceIds, weekStart.isoWeekKey()) }
             },
             onOpenPinNotePicker = { showPinNotePicker = true },
             onUnpinNote = { uuid -> scope.launch { repository.unpinNote(uuid) } },
@@ -228,7 +247,6 @@ fun AgendaScreen(
                 selectedDateIso = selectedDateIso,
                 viewMode = desktopViewMode,
                 stripOpen = stripOpen,
-                scopeAllSpaces = scopeAllSpaces,
                 spaces = liveSpaces,
                 activeSpace = activeSpace,
                 defaultAccent = defaultAccent,
@@ -244,7 +262,6 @@ fun AgendaScreen(
                 selectedDateIso = selectedDateIso,
                 mobileMode = mobileMode,
                 onMobileModeChange = onMobileModeChange,
-                scopeAllSpaces = scopeAllSpaces,
                 spaces = liveSpaces,
                 activeSpace = activeSpace,
                 defaultAccent = defaultAccent,
@@ -254,7 +271,8 @@ fun AgendaScreen(
         }
     }
 
-    if (showEventDialog && activeSpace != null) {
+    val dialogTargetSpace = activeSpace ?: homeSpace
+    if (showEventDialog && dialogTargetSpace != null) {
         val promotedTitle = promotingMagnet?.let { m ->
             val base = m.template?.label ?: "Magnet"
             if (m.instance.detail.isNotBlank()) "$base (${m.instance.detail})" else base
@@ -264,26 +282,35 @@ fun AgendaScreen(
             initialDateIso = eventInitialDateIso,
             existingEvent = editingEventView?.event,
             initialTitle = promotedTitle,
-            initialNoteUuid = null,
+            initialNoteUuid = editingEventView?.linkedNoteUuid,
             initialStartHour = eventInitialStartHour,
             linkableNotes = linkableNotes,
+            writableCalendars = writableCalendars,
+            spaces = liveSpaces,
+            defaultAccent = defaultAccent,
             onDismiss = {
                 showEventDialog = false
                 editingEventView = null
                 promotingMagnet = null
             },
-            onSave = { draft, linkedNoteUuid ->
+            onSave = { draft, linkedNoteUuid, selectedCalendar ->
                 val targetSpace = editingEventView?.event?.spaceId?.let { sid ->
                     liveSpaces.firstOrNull { it.id == sid }
-                } ?: activeSpace
+                } ?: dialogTargetSpace
                 val existing = editingEventView?.event
                 val promoted = promotingMagnet
                 showEventDialog = false
                 editingEventView = null
                 promotingMagnet = null
                 scope.launch {
-                    val eventId = calendarSync.createOrUpdateEvent(targetSpace, existing, draft)
-                    val calId = existing?.calendarId ?: "primary"
+                    val eventId = calendarSync.createOrUpdateEvent(
+                        space = targetSpace,
+                        existingEvent = existing,
+                        draft = draft,
+                        calendarIdOverride = selectedCalendar?.calendarId,
+                        accountEmailOverride = selectedCalendar?.accountEmail,
+                    )
+                    val calId = selectedCalendar?.calendarId ?: existing?.calendarId ?: "primary"
                     if (linkedNoteUuid != null) {
                         repository.linkNoteToCalendarEvent(targetSpace.id, calId, eventId, linkedNoteUuid)
                     } else if (existing != null) {
@@ -375,6 +402,8 @@ fun AgendaScreen(
     if (showPinNotePicker) {
         AgendaNotePickerDialog(
             notes = linkableNotes,
+            spaces = liveSpaces,
+            defaultAccent = defaultAccent,
             onDismiss = { showPinNotePicker = false },
             onPick = { note ->
                 showPinNotePicker = false
@@ -382,15 +411,15 @@ fun AgendaScreen(
             },
             onCreateNewNote = { initialTitle ->
                 showPinNotePicker = false
-                if (primarySpaceId > 0L) {
+                if (createNoteSpaceId > 0L) {
                     scope.launch {
-                        val place = noteRepository.defaultNotePlaceInSpace(primarySpaceId, createFolderIfEmpty = true) ?: return@launch
+                        val place = noteRepository.defaultNotePlaceInSpace(createNoteSpaceId, createFolderIfEmpty = true) ?: return@launch
                         val noteId = noteRepository.createNewNote(place)
                         if (noteId > 0L) {
                             if (initialTitle.isNotBlank()) noteRepository.renameNote(noteId, initialTitle)
                             val createdUuid = noteRepository.getNoteById(noteId).first()?.uuid
                             if (createdUuid != null) {
-                                repository.pinNote(primarySpaceId, createdUuid)
+                                repository.pinNote(createNoteSpaceId, createdUuid)
                             }
                             onOpenNote(noteId)
                         }
@@ -403,6 +432,8 @@ fun AgendaScreen(
     attachingNoteForDateIso?.let { targetDateIso ->
         AgendaNotePickerDialog(
             notes = linkableNotes,
+            spaces = liveSpaces,
+            defaultAccent = defaultAccent,
             onDismiss = { attachingNoteForDateIso = null },
             onPick = { note ->
                 attachingNoteForDateIso = null
@@ -410,15 +441,15 @@ fun AgendaScreen(
             },
             onCreateNewNote = { initialTitle ->
                 attachingNoteForDateIso = null
-                if (primarySpaceId > 0L) {
+                if (createNoteSpaceId > 0L) {
                     scope.launch {
-                        val place = noteRepository.defaultNotePlaceInSpace(primarySpaceId, createFolderIfEmpty = true) ?: return@launch
+                        val place = noteRepository.defaultNotePlaceInSpace(createNoteSpaceId, createFolderIfEmpty = true) ?: return@launch
                         val noteId = noteRepository.createNewNote(place)
                         if (noteId > 0L) {
                             if (initialTitle.isNotBlank()) noteRepository.renameNote(noteId, initialTitle)
                             val createdUuid = noteRepository.getNoteById(noteId).first()?.uuid
                             if (createdUuid != null) {
-                                repository.attachNoteToDay(primarySpaceId, targetDateIso, createdUuid)
+                                repository.attachNoteToDay(createNoteSpaceId, targetDateIso, createdUuid)
                             }
                             onOpenNote(noteId)
                         }
@@ -431,6 +462,8 @@ fun AgendaScreen(
     linkingTaskUuid?.let { taskUuid ->
         AgendaNotePickerDialog(
             notes = linkableNotes,
+            spaces = liveSpaces,
+            defaultAccent = defaultAccent,
             onDismiss = { linkingTaskUuid = null },
             onPick = { note ->
                 linkingTaskUuid = null

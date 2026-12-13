@@ -190,7 +190,6 @@ fun AgendaDayHourlyTimeline(
     isToday: Boolean,
     compact: Boolean,
     hourHeight: Dp,
-    scopeAllSpaces: Boolean,
     spaceById: Map<Long, SpaceEntity>,
     defaultAccent: AccentColor,
     onEditEvent: (AgendaCalendarEventView) -> Unit,
@@ -225,9 +224,7 @@ fun AgendaDayHourlyTimeline(
                     key(ev.accountEmail, ev.calendarId, ev.eventId) {
                         val interaction = remember { MutableInteractionSource() }
                         val isHovered by interaction.collectIsHoveredAsState()
-                        val stripe = parseHexColorOrNull(evView.event.colorHex)
-                            ?: spaceDotColorIfNeeded(evView.event.spaceId, scopeAllSpaces, spaceById, defaultAccent)
-                            ?: Notee.colors.accent
+                        val stripe = parseHexColorOrNull(evView.event.colorHex) ?: Notee.colors.accent
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -361,10 +358,8 @@ fun AgendaDayHourlyTimeline(
                 key(ev.accountEmail, ev.calendarId, ev.eventId) {
                     val cardInteraction = remember { MutableInteractionSource() }
                     val isCardHovered by cardInteraction.collectIsHoveredAsState()
-                    val stripeColor = parseHexColorOrNull(ev.colorHex)
-                        ?: spaceDotColorIfNeeded(ev.spaceId, scopeAllSpaces, spaceById, defaultAccent)
-                        ?: Notee.colors.accent
-                    val spaceDot = spaceDotColorIfNeeded(ev.spaceId, scopeAllSpaces, spaceById, defaultAccent)
+                    val stripeColor = parseHexColorOrNull(ev.colorHex) ?: Notee.colors.accent
+                    val spaceDot: Color? = null
 
                     val topDp = ((placed.startMin - startBaseMin) / 60f) * hourHeight
                     val rawHeightDp = ((placed.endMin - placed.startMin) / 60f) * hourHeight

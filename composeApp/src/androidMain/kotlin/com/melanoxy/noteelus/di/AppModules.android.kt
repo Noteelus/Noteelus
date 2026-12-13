@@ -87,7 +87,7 @@ actual fun platformModule(
     single<DriveBackgroundSync> { AndroidDriveBackgroundSync(androidContext()) }
     single { DriveClient(driveHttpClient(OkHttp), get()) }
     single<com.melanoxy.noteelus.data.agenda.CalendarAuth> {
-        com.melanoxy.noteelus.data.agenda.AndroidCalendarAuth(androidContext())
+        com.melanoxy.noteelus.data.agenda.AndroidCalendarAuth(androidContext(), driveHttpClient(OkHttp))
     }
     single<com.melanoxy.noteelus.data.agenda.CalendarApiClient> {
         com.melanoxy.noteelus.data.agenda.GoogleCalendarClient(driveHttpClient(OkHttp), get())

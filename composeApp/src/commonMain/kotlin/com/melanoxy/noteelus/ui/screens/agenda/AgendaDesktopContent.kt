@@ -140,7 +140,6 @@ import noteelus.composeapp.generated.resources.agenda_pinned_notes_label
 import noteelus.composeapp.generated.resources.agenda_rollover_banner
 import noteelus.composeapp.generated.resources.agenda_rollover_button
 import noteelus.composeapp.generated.resources.agenda_rollover_dismiss
-import noteelus.composeapp.generated.resources.agenda_scope_all
 import noteelus.composeapp.generated.resources.agenda_tasks_count_short
 import noteelus.composeapp.generated.resources.agenda_this_week_title
 import noteelus.composeapp.generated.resources.agenda_view_columns
@@ -162,7 +161,6 @@ data class AgendaUiCallbacks(
     val onSelectDay: (String) -> Unit,
     val onSetDesktopViewMode: (AgendaDesktopViewMode) -> Unit,
     val onToggleStripOpen: () -> Unit,
-    val onSetScopeAllSpaces: (Boolean) -> Unit,
     val onSyncCalendar: () -> Unit,
     val onOpenCalendarSettings: () -> Unit,
     val onOpenNewEvent: (String) -> Unit,
@@ -200,7 +198,6 @@ fun AgendaDesktopContent(
     selectedDateIso: String,
     viewMode: AgendaDesktopViewMode,
     stripOpen: Boolean,
-    scopeAllSpaces: Boolean,
     spaces: List<SpaceEntity>,
     activeSpace: SpaceEntity?,
     defaultAccent: AccentColor,
@@ -268,10 +265,6 @@ fun AgendaDesktopContent(
                 snapshot = snapshot,
                 today = today,
                 viewMode = viewMode,
-                scopeAllSpaces = scopeAllSpaces,
-                spaces = spaces,
-                activeSpace = activeSpace,
-                defaultAccent = defaultAccent,
                 selectedDateIso = selectedDateIso,
                 callbacks = callbacks,
             )
@@ -319,7 +312,6 @@ fun AgendaDesktopContent(
                                 isArmed = armedTemplate != null,
                                 isDropTarget = hoveredDropDateIso == day.toIso(),
                                 snapshot = snapshot,
-                                scopeAllSpaces = scopeAllSpaces,
                                 spaceById = spaceById,
                                 defaultAccent = defaultAccent,
                                 onCoordinatesKnown = { dayCoordsMap[day.toIso()] = it },
@@ -341,7 +333,6 @@ fun AgendaDesktopContent(
                     AgendaBottomWeekStrip(
                         snapshot = snapshot,
                         stripOpen = stripOpen,
-                        scopeAllSpaces = scopeAllSpaces,
                         spaceById = spaceById,
                         defaultAccent = defaultAccent,
                         callbacks = callbacks,
@@ -381,7 +372,6 @@ fun AgendaDesktopContent(
                                     tasks = snapshot.dayTasksByDay[iso].orEmpty(),
                                     dayNotes = snapshot.dayNotesByDay[iso].orEmpty(),
                                     magnets = snapshot.magnetInstancesByDay[iso].orEmpty(),
-                                    scopeAllSpaces = scopeAllSpaces,
                                     spaceById = spaceById,
                                     defaultAccent = defaultAccent,
                                     onCoordinatesKnown = { dayCoordsMap[iso] = it },
@@ -448,7 +438,6 @@ fun AgendaDesktopContent(
                                         isToday = selectedDate == today,
                                         nowMillis = effectiveNowMillis,
                                         snapshot = snapshot,
-                                        scopeAllSpaces = scopeAllSpaces,
                                         spaceById = spaceById,
                                         defaultAccent = defaultAccent,
                                         callbacks = callbacks,
@@ -456,7 +445,6 @@ fun AgendaDesktopContent(
                                 } else {
                                     AgendaThisWeekVerticalPanel(
                                         snapshot = snapshot,
-                                        scopeAllSpaces = scopeAllSpaces,
                                         spaceById = spaceById,
                                         defaultAccent = defaultAccent,
                                         callbacks = callbacks,
@@ -509,10 +497,6 @@ private fun AgendaDesktopHeader(
     snapshot: AgendaWeekSnapshot,
     today: AgendaDate,
     viewMode: AgendaDesktopViewMode,
-    scopeAllSpaces: Boolean,
-    spaces: List<SpaceEntity>,
-    activeSpace: SpaceEntity?,
-    defaultAccent: AccentColor,
     selectedDateIso: String,
     callbacks: AgendaUiCallbacks,
 ) {
@@ -643,49 +627,6 @@ private fun AgendaDesktopHeader(
                     selected = viewMode == AgendaDesktopViewMode.List,
                     onClick = { callbacks.onSetDesktopViewMode(AgendaDesktopViewMode.List) },
                 )
-            }
-
-            // Space Scope switcher (Active vs All) when 2+ spaces exist
-            if (spaces.size >= 2 && activeSpace != null) {
-                val activeDotColor = accentColorOf(activeSpace.accentColor ?: defaultAccent)
-                Row(
-                    modifier = Modifier
-                        .height(28.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Notee.colors.insetBg)
-                        .border(0.5.dp, Notee.colors.cardBorder, RoundedCornerShape(8.dp))
-                        .padding(2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(if (!scopeAllSpaces) Notee.colors.cardBg else Color.Transparent)
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .clickable { callbacks.onSetScopeAllSpaces(false) }
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                    ) {
-                        Box(Modifier.size(6.dp).clip(CircleShape).background(activeDotColor))
-                        Text(
-                            text = activeSpace.name,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.widthIn(max = 110.dp),
-                            style = NoteeStyle().copy(
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = if (!scopeAllSpaces) Notee.colors.text else Notee.colors.textMuted,
-                            ),
-                        )
-                    }
-                    SegmentedTabPill(
-                        label = stringResource(Res.string.agenda_scope_all),
-                        selected = scopeAllSpaces,
-                        onClick = { callbacks.onSetScopeAllSpaces(true) },
-                    )
-                }
             }
 
             // Primary + Event button
@@ -884,7 +825,6 @@ private fun AgendaDayColumnCard(
     isArmed: Boolean,
     isDropTarget: Boolean,
     snapshot: AgendaWeekSnapshot,
-    scopeAllSpaces: Boolean,
     spaceById: Map<Long, SpaceEntity>,
     defaultAccent: AccentColor,
     onCoordinatesKnown: (LayoutCoordinates) -> Unit,
@@ -1016,7 +956,7 @@ private fun AgendaDayColumnCard(
                     tasks.forEach { taskView ->
                         AgendaTaskRow(
                             taskView = taskView,
-                            spaceDotColor = spaceDotColorIfNeeded(taskView.task.spaceId, scopeAllSpaces, spaceById, defaultAccent),
+                            spaceDotColor = null,
                             onToggleDone = { callbacks.onToggleTaskDone(taskView.task.uuid) },
                             onTogglePriority = { callbacks.onToggleTaskPriority(taskView.task.uuid) },
                             onLinkNote = { callbacks.onLinkNoteToTask(taskView.task.uuid) },
@@ -1033,7 +973,7 @@ private fun AgendaDayColumnCard(
                     dayNotes.forEach { noteView ->
                         AgendaDayNoteRow(
                             view = noteView,
-                            spaceDotColor = spaceDotColorIfNeeded(noteView.pinned.spaceId, scopeAllSpaces, spaceById, defaultAccent),
+                            spaceDotColor = null,
                             onOpen = { noteView.noteId?.let(callbacks.onOpenNote) },
                             onDetach = { callbacks.onDetachDayNote(noteView.pinned.uuid) },
                         )
@@ -1048,7 +988,6 @@ private fun AgendaDayColumnCard(
                 isToday = isToday,
                 compact = true,
                 hourHeight = 30.dp,
-                scopeAllSpaces = scopeAllSpaces,
                 spaceById = spaceById,
                 defaultAccent = defaultAccent,
                 onEditEvent = callbacks.onEditEvent,
@@ -1069,7 +1008,7 @@ private fun AgendaDayColumnCard(
                     AgendaPlacedMagnetChip(
                         view = inst,
                         showDetail = false,
-                        spaceDotColor = spaceDotColorIfNeeded(inst.instance.spaceId, scopeAllSpaces, spaceById, defaultAccent),
+                        spaceDotColor = null,
                         onToggleDone = { callbacks.onToggleMagnetDone(inst.instance.uuid) },
                         onEditDetail = { callbacks.onEditMagnetDetail(inst) },
                         onToggleRepeat = { callbacks.onToggleMagnetRepeat(inst) },
@@ -1094,7 +1033,6 @@ private fun AgendaListDayRow(
     tasks: List<AgendaTaskView>,
     dayNotes: List<AgendaPinnedNoteView>,
     magnets: List<AgendaMagnetInstanceView>,
-    scopeAllSpaces: Boolean,
     spaceById: Map<Long, SpaceEntity>,
     defaultAccent: AccentColor,
     onCoordinatesKnown: (LayoutCoordinates) -> Unit,
@@ -1197,9 +1135,7 @@ private fun AgendaListDayRow(
             verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             events.forEach { ev ->
-                val stripe = parseHexColorOrNull(ev.event.colorHex)
-                    ?: spaceDotColorIfNeeded(ev.event.spaceId, true, spaceById, defaultAccent)
-                    ?: Notee.colors.accent
+                val stripe = parseHexColorOrNull(ev.event.colorHex) ?: Notee.colors.accent
                 val startShort = AgendaDate.startTimeShort(ev.event.startEpochMs, ev.event.allDay)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1289,7 +1225,7 @@ private fun AgendaListDayRow(
                 AgendaPlacedMagnetChip(
                     view = inst,
                     showDetail = false,
-                    spaceDotColor = spaceDotColorIfNeeded(inst.instance.spaceId, scopeAllSpaces, spaceById, defaultAccent),
+                    spaceDotColor = null,
                     onToggleDone = { callbacks.onToggleMagnetDone(inst.instance.uuid) },
                     onEditDetail = { callbacks.onEditMagnetDetail(inst) },
                     onToggleRepeat = { callbacks.onToggleMagnetRepeat(inst) },
@@ -1308,7 +1244,6 @@ private fun AgendaFocusDayPanel(
     isToday: Boolean,
     nowMillis: Long,
     snapshot: AgendaWeekSnapshot,
-    scopeAllSpaces: Boolean,
     spaceById: Map<Long, SpaceEntity>,
     defaultAccent: AccentColor,
     callbacks: AgendaUiCallbacks,
@@ -1365,7 +1300,6 @@ private fun AgendaFocusDayPanel(
             isToday = isToday,
             compact = false,
             hourHeight = 46.dp,
-            scopeAllSpaces = scopeAllSpaces,
             spaceById = spaceById,
             defaultAccent = defaultAccent,
             onEditEvent = callbacks.onEditEvent,
@@ -1408,7 +1342,7 @@ private fun AgendaFocusDayPanel(
             tasks.forEach { tv ->
                 AgendaTaskRow(
                     taskView = tv,
-                    spaceDotColor = spaceDotColorIfNeeded(tv.task.spaceId, scopeAllSpaces, spaceById, defaultAccent),
+                    spaceDotColor = null,
                     onToggleDone = { callbacks.onToggleTaskDone(tv.task.uuid) },
                     onTogglePriority = { callbacks.onToggleTaskPriority(tv.task.uuid) },
                     onLinkNote = { callbacks.onLinkNoteToTask(tv.task.uuid) },
@@ -1454,7 +1388,7 @@ private fun AgendaFocusDayPanel(
                 dayNotes.forEach { noteView ->
                     AgendaPinnedNoteChip(
                         view = noteView,
-                        spaceDotColor = spaceDotColorIfNeeded(noteView.pinned.spaceId, scopeAllSpaces, spaceById, defaultAccent),
+                        spaceDotColor = null,
                         onOpen = { noteView.noteId?.let(callbacks.onOpenNote) },
                         onUnpin = { callbacks.onDetachDayNote(noteView.pinned.uuid) },
                         removeLabelRes = Res.string.agenda_menu_detach_day_note,
@@ -1488,7 +1422,7 @@ private fun AgendaFocusDayPanel(
                     AgendaPlacedMagnetChip(
                         view = inst,
                         showDetail = true,
-                        spaceDotColor = spaceDotColorIfNeeded(inst.instance.spaceId, scopeAllSpaces, spaceById, defaultAccent),
+                        spaceDotColor = null,
                         onToggleDone = { callbacks.onToggleMagnetDone(inst.instance.uuid) },
                         onEditDetail = { callbacks.onEditMagnetDetail(inst) },
                         onToggleRepeat = { callbacks.onToggleMagnetRepeat(inst) },
@@ -1506,7 +1440,6 @@ private fun AgendaFocusDayPanel(
 fun AgendaBottomWeekStrip(
     snapshot: AgendaWeekSnapshot,
     stripOpen: Boolean,
-    scopeAllSpaces: Boolean,
     spaceById: Map<Long, SpaceEntity>,
     defaultAccent: AccentColor,
     callbacks: AgendaUiCallbacks,
@@ -1721,7 +1654,7 @@ fun AgendaBottomWeekStrip(
                     snapshot.weeklyTasks.forEach { tv ->
                         AgendaTaskRow(
                             taskView = tv,
-                            spaceDotColor = spaceDotColorIfNeeded(tv.task.spaceId, scopeAllSpaces, spaceById, defaultAccent),
+                            spaceDotColor = null,
                             onToggleDone = { callbacks.onToggleTaskDone(tv.task.uuid) },
                             onTogglePriority = { callbacks.onToggleTaskPriority(tv.task.uuid) },
                             onLinkNote = { callbacks.onLinkNoteToTask(tv.task.uuid) },
@@ -1768,7 +1701,7 @@ fun AgendaBottomWeekStrip(
                         snapshot.pinnedNotes.forEach { pv ->
                             AgendaPinnedNoteChip(
                                 view = pv,
-                                spaceDotColor = spaceDotColorIfNeeded(pv.pinned.spaceId, scopeAllSpaces, spaceById, defaultAccent),
+                                spaceDotColor = null,
                                 onOpen = { pv.noteId?.let(callbacks.onOpenNote) },
                                 onUnpin = { callbacks.onUnpinNote(pv.pinned.uuid) },
                             )
@@ -1784,7 +1717,6 @@ fun AgendaBottomWeekStrip(
 @Composable
 fun AgendaThisWeekVerticalPanel(
     snapshot: AgendaWeekSnapshot,
-    scopeAllSpaces: Boolean,
     spaceById: Map<Long, SpaceEntity>,
     defaultAccent: AccentColor,
     callbacks: AgendaUiCallbacks,
@@ -1888,7 +1820,7 @@ fun AgendaThisWeekVerticalPanel(
             snapshot.weeklyTasks.forEach { tv ->
                 AgendaTaskRow(
                     taskView = tv,
-                    spaceDotColor = spaceDotColorIfNeeded(tv.task.spaceId, scopeAllSpaces, spaceById, defaultAccent),
+                    spaceDotColor = null,
                     onToggleDone = { callbacks.onToggleTaskDone(tv.task.uuid) },
                     onTogglePriority = { callbacks.onToggleTaskPriority(tv.task.uuid) },
                     onLinkNote = { callbacks.onLinkNoteToTask(tv.task.uuid) },
@@ -1934,7 +1866,7 @@ fun AgendaThisWeekVerticalPanel(
                 snapshot.pinnedNotes.forEach { pv ->
                     AgendaPinnedNoteChip(
                         view = pv,
-                        spaceDotColor = spaceDotColorIfNeeded(pv.pinned.spaceId, scopeAllSpaces, spaceById, defaultAccent),
+                        spaceDotColor = null,
                         onOpen = { pv.noteId?.let(callbacks.onOpenNote) },
                         onUnpin = { callbacks.onUnpinNote(pv.pinned.uuid) },
                     )
@@ -2444,15 +2376,4 @@ fun SegmentedTabPill(
             ),
         )
     }
-}
-
-fun spaceDotColorIfNeeded(
-    spaceId: Long,
-    scopeAllSpaces: Boolean,
-    spaceById: Map<Long, SpaceEntity>,
-    defaultAccent: AccentColor,
-): Color? {
-    if (!scopeAllSpaces) return null
-    val space = spaceById[spaceId] ?: return accentColorOf(defaultAccent)
-    return accentColorOf(space.accentColor ?: defaultAccent)
 }

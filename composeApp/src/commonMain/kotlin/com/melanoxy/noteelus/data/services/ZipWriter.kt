@@ -97,6 +97,8 @@ private fun dosDateTime(instant: Instant): Int {
 // has no time zones
 internal expect fun localOffsetAt(instant: Instant): Duration
 
+internal expect fun localTimeZoneId(): String
+
 // CRC-32 as zip computes it, one byte at a time through a table
 internal val CRC_TABLE = IntArray(256) { index ->
     var crc = index

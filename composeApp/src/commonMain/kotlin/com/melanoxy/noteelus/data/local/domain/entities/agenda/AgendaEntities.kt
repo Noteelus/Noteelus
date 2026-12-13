@@ -134,6 +134,7 @@ data class AgendaCalendarEventCacheEntity(
     val etag: String? = null,
     val dirtyOp: String? = null,
     val updatedAt: Long = 0L,
+    val recurrenceRule: String? = null,
 )
 
 @Entity(
