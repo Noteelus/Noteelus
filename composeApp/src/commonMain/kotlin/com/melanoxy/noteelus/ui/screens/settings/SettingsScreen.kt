@@ -456,6 +456,7 @@ fun SettingsScreen(
                 // GÉNÉRAL
                 CollapsibleSettingsSection(
                     title = stringResource(Res.string.settings_section_general),
+                    icon = SettingsSectionIcons.General,
                     expanded = SettingsSection.GENERAL in expandedSections,
                     onToggle = { toggleSection(SettingsSection.GENERAL) },
                 ) {
@@ -507,6 +508,7 @@ fun SettingsScreen(
                 }
                 CollapsibleSettingsSection(
                     title = stringResource(Res.string.settings_section_google),
+                    icon = SettingsSectionIcons.GoogleSync,
                     expanded = SettingsSection.GOOGLE in expandedSections,
                     onToggle = { toggleSection(SettingsSection.GOOGLE) },
                     badgeDotColor = googleBadgeColor,
@@ -580,6 +582,7 @@ fun SettingsScreen(
                     val lockState by remember(appLock) { appLock?.state ?: MutableStateFlow(null) }.collectAsState()
                     CollapsibleSettingsSection(
                         title = stringResource(Res.string.settings_section_lock),
+                        icon = SettingsSectionIcons.Lock,
                         expanded = SettingsSection.LOCK in expandedSections,
                         onToggle = { toggleSection(SettingsSection.LOCK) },
                         badgeDotColor = if (lockState?.isEnabled == true) SettingsStatusGreen else null,
@@ -596,6 +599,7 @@ fun SettingsScreen(
                 if (clipboardController != null) {
                     CollapsibleSettingsSection(
                         title = stringResource(Res.string.keychain_settings_section_title),
+                        icon = SettingsSectionIcons.Keychain,
                         expanded = SettingsSection.KEYCHAIN in expandedSections,
                         onToggle = { toggleSection(SettingsSection.KEYCHAIN) },
                     ) {
@@ -609,6 +613,7 @@ fun SettingsScreen(
                     if (captureState.isAvailable && DesktopCaptureBridge.controller != null) {
                         CollapsibleSettingsSection(
                             title = stringResource(Res.string.settings_section_capture),
+                            icon = SettingsSectionIcons.Capture,
                             expanded = SettingsSection.CAPTURE in expandedSections,
                             onToggle = { toggleSection(SettingsSection.CAPTURE) },
                         ) {
@@ -627,6 +632,7 @@ fun SettingsScreen(
                         }
                         CollapsibleSettingsSection(
                             title = stringResource(Res.string.settings_section_mcp),
+                            icon = SettingsSectionIcons.Mcp,
                             expanded = SettingsSection.MCP in expandedSections,
                             onToggle = { toggleSection(SettingsSection.MCP) },
                             badgeDotColor = mcpBadgeColor,
@@ -639,6 +645,7 @@ fun SettingsScreen(
                 // APPARENCE
                 CollapsibleSettingsSection(
                     title = stringResource(Res.string.settings_section_appearance),
+                    icon = SettingsSectionIcons.Appearance,
                     expanded = SettingsSection.APPEARANCE in expandedSections,
                     onToggle = { toggleSection(SettingsSection.APPEARANCE) },
                 ) {
@@ -701,6 +708,7 @@ fun SettingsScreen(
                 // ÉDITEUR
                 CollapsibleSettingsSection(
                     title = stringResource(Res.string.settings_section_editor),
+                    icon = SettingsSectionIcons.Editor,
                     expanded = SettingsSection.EDITOR in expandedSections,
                     onToggle = { toggleSection(SettingsSection.EDITOR) },
                 ) {
@@ -820,6 +828,7 @@ fun SettingsScreen(
                 if (platformIsDesktop()) {
                     CollapsibleSettingsSection(
                         title = stringResource(Res.string.settings_section_window),
+                        icon = SettingsSectionIcons.Window,
                         expanded = SettingsSection.WINDOW in expandedSections,
                         onToggle = { toggleSection(SettingsSection.WINDOW) },
                     ) {
@@ -836,6 +845,7 @@ fun SettingsScreen(
                 // NOTES ET DONNÉES
                 CollapsibleSettingsSection(
                     title = stringResource(Res.string.settings_section_notes_and_data),
+                    icon = SettingsSectionIcons.NotesData,
                     expanded = SettingsSection.NOTES_AND_DATA in expandedSections,
                     onToggle = { toggleSection(SettingsSection.NOTES_AND_DATA) },
                 ) {
@@ -1011,6 +1021,7 @@ fun SettingsScreen(
                 if (platformIsDesktop()) {
                     CollapsibleSettingsSection(
                         title = stringResource(Res.string.settings_section_shortcuts),
+                        icon = SettingsSectionIcons.Shortcuts,
                         expanded = SettingsSection.SHORTCUTS in expandedSections,
                         onToggle = { toggleSection(SettingsSection.SHORTCUTS) },
                     ) {
@@ -1049,10 +1060,12 @@ fun SettingsScreen(
                     aboutUpdateState is AppUpdateState.ReadyToInstall
                 CollapsibleSettingsSection(
                     title = stringResource(Res.string.settings_section_about),
+                    icon = SettingsSectionIcons.About,
                     expanded = SettingsSection.ABOUT in expandedSections,
                     onToggle = { toggleSection(SettingsSection.ABOUT) },
                     summary = getAppVersion(),
                     badgeDotColor = if (hasPendingUpdate) Notee.colors.accent else null,
+                    showDivider = false,
                 ) {
                     SettingsCard(
                         {
