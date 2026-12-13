@@ -1,31 +1,39 @@
 package com.melanoxy.noteelus.ui.screens.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -193,52 +201,100 @@ fun AgendaSettingsSection(
                         val selectedIds = remember(selectionRevision, email, accountCalendars) {
                             preferences.selectedCalendarIds(email) ?: accountCalendars.map { it.id }.toSet()
                         }
+                        var calendarsExpanded by remember(email) { mutableStateOf(false) }
+                        val selectedCount = accountCalendars.count { it.id in selectedIds }
+
                         HorizontalDivider(thickness = 0.5.dp, color = Notee.colors.divider)
                         Column(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
-                            Text(
-                                text = stringResource(Res.string.agenda_settings_calendars_header),
-                                style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
-                            )
-                            if (accountCalendars.isEmpty()) {
-                                Text(
-                                    text = stringResource(Res.string.agenda_settings_no_calendars),
-                                    style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
-                                )
-                            } else {
-                                accountCalendars.forEach { cal ->
-                                    val checked = cal.id in selectedIds
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable {
-                                                val next = if (checked) selectedIds - cal.id else selectedIds + cal.id
-                                                preferences.setSelectedCalendarIds(email, next)
-                                                scope.launch { calendarSync?.syncForSpaces(spaces) }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .clickable { calendarsExpanded = !calendarsExpanded }
+                                    .padding(horizontal = 6.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = if (calendarsExpanded) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                        contentDescription = null,
+                                        tint = Notee.colors.textMuted,
+                                        modifier = Modifier.size(15.dp),
+                                    )
+                                    Text(
+                                        text = stringResource(Res.string.agenda_settings_calendars_header),
+                                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
+                                    )
+                                }
+                                if (accountCalendars.isNotEmpty()) {
+                                    Text(
+                                        text = "$selectedCount/${accountCalendars.size}",
+                                        style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textHint),
+                                    )
+                                }
+                            }
+                            if (calendarsExpanded) {
+                                if (accountCalendars.isEmpty()) {
+                                    Text(
+                                        text = stringResource(Res.string.agenda_settings_no_calendars),
+                                        modifier = Modifier.padding(start = 24.dp, top = 2.dp, bottom = 4.dp),
+                                        style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
+                                    )
+                                } else {
+                                    accountCalendars.forEach { cal ->
+                                        val checked = cal.id in selectedIds
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .pointerHoverIcon(PointerIcon.Hand)
+                                                .clickable {
+                                                    val next = if (checked) selectedIds - cal.id else selectedIds + cal.id
+                                                    preferences.setSelectedCalendarIds(email, next)
+                                                    scope.launch { calendarSync?.syncForSpaces(spaces) }
+                                                }
+                                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(15.dp)
+                                                    .clip(RoundedCornerShape(4.dp))
+                                                    .background(if (checked) Notee.colors.accent else Color.Transparent)
+                                                    .border(
+                                                        1.5.dp,
+                                                        if (checked) Notee.colors.accent else Notee.colors.textHint,
+                                                        RoundedCornerShape(4.dp),
+                                                    ),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                if (checked) {
+                                                    Icon(
+                                                        imageVector = Icons.Filled.Check,
+                                                        contentDescription = null,
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(11.dp),
+                                                    )
+                                                }
                                             }
-                                            .padding(vertical = 2.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        Checkbox(
-                                            checked = checked,
-                                            onCheckedChange = { isChecked ->
-                                                val next = if (isChecked) selectedIds + cal.id else selectedIds - cal.id
-                                                preferences.setSelectedCalendarIds(email, next)
-                                                scope.launch { calendarSync?.syncForSpaces(spaces) }
-                                            },
-                                            colors = CheckboxDefaults.colors(checkedColor = Notee.colors.accent),
-                                        )
-                                        val dotColor = parseCalendarHex(cal.colorHex) ?: Notee.colors.accent
-                                        Box(Modifier.size(8.dp).clip(CircleShape).background(dotColor))
-                                        Text(
-                                            text = cal.summary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            style = NoteeStyle().copy(fontSize = 12.5.sp, color = Notee.colors.text),
-                                        )
+                                            val dotColor = parseCalendarHex(cal.colorHex) ?: Notee.colors.accent
+                                            Box(Modifier.size(7.dp).clip(CircleShape).background(dotColor))
+                                            Text(
+                                                text = cal.summary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                style = NoteeStyle().copy(fontSize = 12.5.sp, color = Notee.colors.text),
+                                            )
+                                        }
                                     }
                                 }
                             }

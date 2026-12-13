@@ -39,6 +39,7 @@ import noteelus.composeapp.generated.resources.settings_trash_delete_forever
 import noteelus.composeapp.generated.resources.settings_trash_empty
 import noteelus.composeapp.generated.resources.settings_trash_empty_message
 import noteelus.composeapp.generated.resources.settings_trash_restore
+import noteelus.composeapp.generated.resources.settings_trash_title
 import org.jetbrains.compose.resources.getString
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
@@ -300,6 +301,18 @@ class SettingsScreenTest {
                 )
             }
         }.use { scene ->
+            app.settle()
+
+            // Trash starts collapsed by default; expand it before checking entries
+            assertFalse(scene.texts.any { it.first == "NoteA" }, "Trash should be collapsed by default")
+            val trashTitle = getString(Res.string.settings_trash_title)
+            scene.scrollIntoView { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == trashTitle } == true
+            }
+            showTheAnimationsToTheEnd(scene)
+            scene.clickOn { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == trashTitle } == true
+            }
             app.settle()
 
             // Listed in trash with title and folder

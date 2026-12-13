@@ -27,6 +27,9 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -59,6 +62,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
@@ -345,6 +350,7 @@ fun SettingsScreen(
 
     var noteToDeleteForever by remember { mutableStateOf<TrashedNote?>(null) }
     var showEmptyTrashConfirmDialog by remember { mutableStateOf(false) }
+    var trashExpanded by remember { mutableStateOf(false) }
     var secondaryToDisconnect by remember { mutableStateOf<com.melanoxy.noteelus.data.drive.SecondaryDriveStatus?>(null) }
 
     val isMac = getPlatform().platformOs == PlatformOs.MAC
@@ -725,13 +731,52 @@ fun SettingsScreen(
                         )
                     },
                     {
-                        // The Corbeille: each note with its folder and date, then emptying it all
-                        SettingsRow(
-                            label = stringResource(Res.string.settings_trash_title),
-                            description = if (trashedNotes.isEmpty() && lockedContainers.isEmpty() && !hasDeletedEmptyParents) stringResource(Res.string.settings_trash_empty_message) else null,
-                            below = if (trashedNotes.isEmpty() && lockedContainers.isEmpty() && !hasDeletedEmptyParents) null else {
-                                {
-                                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        // The Corbeille: collapsed by default with item count, expands to show each note and empty-all action
+                        val hasTrashItems = trashedNotes.isNotEmpty() || lockedContainers.isNotEmpty() || hasDeletedEmptyParents
+                        if (!hasTrashItems) {
+                            SettingsRow(
+                                label = stringResource(Res.string.settings_trash_title),
+                                description = stringResource(Res.string.settings_trash_empty_message),
+                            )
+                        } else {
+                            val trashItemCount = trashedNotes.size + lockedContainers.size
+                            Column(Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .pointerHoverIcon(PointerIcon.Hand)
+                                        .clickable { trashExpanded = !trashExpanded }
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = if (trashExpanded) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                            contentDescription = null,
+                                            tint = Notee.colors.textMuted,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                        Text(
+                                            text = stringResource(Res.string.settings_trash_title),
+                                            style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.Normal, color = Notee.colors.text),
+                                        )
+                                    }
+                                    if (trashItemCount > 0) {
+                                        Text(
+                                            text = trashItemCount.toString(),
+                                            style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textMuted),
+                                        )
+                                    }
+                                }
+                                if (trashExpanded) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
                                         // A locked container's line tells nothing of what it holds:
                                         // its password shows it here. « Vider la corbeille » leaves it
                                         lockedContainers.forEach { container ->
@@ -745,15 +790,17 @@ fun SettingsScreen(
                                                 onDeleteForever = { noteToDeleteForever = note },
                                             )
                                         }
-                                        if (trashedNotes.isNotEmpty() || hasDeletedEmptyParents) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                            SettingsAction(stringResource(Res.string.settings_trash_empty), color = MaterialTheme.colorScheme.error) {
-                                                showEmptyTrashConfirmDialog = true
+                                        if (trashedNotes.isNotEmpty() || hasDeletedEmptyParents) {
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                                SettingsAction(stringResource(Res.string.settings_trash_empty), color = MaterialTheme.colorScheme.error) {
+                                                    showEmptyTrashConfirmDialog = true
+                                                }
                                             }
                                         }
                                     }
                                 }
-                            },
-                        )
+                            }
+                        }
                     },
                     {
                         // Sauvegarde automatique: on the Mac in a folder the user chooses, the switch
@@ -1092,7 +1139,7 @@ private fun PercentText(value: Float) {
 @Composable
 private fun LockedContainerTrashRow(container: ContainerEntity, onUnlock: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().background(Notee.colors.insetBg, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp)
+        Modifier.fillMaxWidth().background(Notee.colors.insetBg, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 6.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(ActionbarIconPack.Lock, contentDescription = null, tint = containerSwatchOf(container.color), modifier = Modifier.size(15.dp))
@@ -1106,7 +1153,7 @@ private fun LockedContainerTrashRow(container: ContainerEntity, onUnlock: () -> 
             stringResource(Res.string.trash_locked_detail),
             style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
         )
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.End) {
+        Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.End) {
             SettingsAction(stringResource(Res.string.unlock_button), onClick = onUnlock)
         }
     }
@@ -1126,7 +1173,7 @@ private fun TrashedNoteRow(
         note.cameFrom
     }
     Column(
-        Modifier.fillMaxWidth().background(Notee.colors.insetBg, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp)
+        Modifier.fillMaxWidth().background(Notee.colors.insetBg, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 6.dp)
     ) {
         Text(note.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
             style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text))
@@ -1136,7 +1183,7 @@ private fun TrashedNoteRow(
             Text(origin, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = detailStyle)
             Text(" · $dateStr", maxLines = 1, softWrap = false, style = detailStyle)
         }
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.End) {
+        Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.End) {
             SettingsAction(stringResource(Res.string.settings_trash_restore), onClick = onRestore)
             SettingsAction(stringResource(Res.string.settings_trash_delete_forever), color = MaterialTheme.colorScheme.error, onClick = onDeleteForever)
         }
