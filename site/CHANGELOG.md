@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.181] - 2026-12-13
+- Fixed macOS screen video recording crashes in AVFoundation/ScreenCaptureKit by filtering incomplete `SCStream` frames, using `AVAssetWriterInputPixelBufferAdaptor`, synchronizing microphone audio timestamps to the host clock, guarding `stop()` on failed writers, and cleaning up empty temporary capture files.
+- Aligned the **Show preview after capture** (`Aperçu après capture`) label vertically with its toggle switch in the desktop menu bar popover.
+
 ## [1.0.180] - 2026-12-13
 - Clarified the post-capture preview preference into a **Show preview after capture** toggle in **Settings -> Quick Capture** (across all 7 languages) and added a quick **Aperçu après capture** switch directly in the menu bar popover.
 - Updated **Extract text (OCR)** captures to respect the preview preference too, copying or saving directly with a toast notification when post-capture preview is turned off.

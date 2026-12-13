@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.180",
+  "version": "1.0.181",
   "publishedAt": "2026-12-13",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.180",
-  "summary": "- Clarified the post-capture preview preference into a **Show preview after capture** toggle in **Settings -> Quick Capture** (across all 7 languages) and added a quick **Aper\u00e7u apr\u00e8s capture** switch directly in the menu bar popover. - Updated **Extract text (OCR)** captures to respect the preview preference too, copying or saving directly with a toast notification when post-capture preview is turned off.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.181",
+  "summary": "- Fixed macOS screen video recording crashes in AVFoundation/ScreenCaptureKit by filtering incomplete `SCStream` frames, using `AVAssetWriterInputPixelBufferAdaptor`, synchronizing microphone audio timestamps to the host clock, guarding `stop()` on failed writers, and cleaning up empty temporary capture files. - Aligned the **Show preview after capture** (`Aper\u00e7u apr\u00e8s capture`) label vertically with its toggle switch in the desktop menu bar popover.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.180-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.180/Noteelus-1.0.180-mac-apple-silicon.pkg",
-      "size": 131131730,
-      "sha256": "7a5c1883d94617b2f98daff4e684c85ef831875133d543d73c83d84b049e21cd"
+      "name": "Noteelus-1.0.181-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.181/Noteelus-1.0.181-mac-apple-silicon.pkg",
+      "size": 131143647,
+      "sha256": "29c2dd6dafeaf826359e48120fbb049116913b1dc141e63427a6048c24585f14"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.180-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.180/Noteelus-1.0.180-mac-intel.pkg",
-      "size": 142931007,
-      "sha256": "b1542d77d3660d8e29895199ecef5b5811601ef6ccbeff67f98a1a5adaba8fb3"
+      "name": "Noteelus-1.0.181-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.181/Noteelus-1.0.181-mac-intel.pkg",
+      "size": 142937182,
+      "sha256": "b8946d0bce9c81796c8290e12bb1779c5d2ec384daba6251185cdc041a350742"
     },
     "windows": {
-      "name": "Noteelus-1.0.180-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.180/Noteelus-1.0.180-windows.exe",
-      "size": 98472576,
-      "sha256": "7cadcf12166bf24c040248932eac4ced8a7ef176ec02a7d605c49f1ca59d01dc"
+      "name": "Noteelus-1.0.181-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.181/Noteelus-1.0.181-windows.exe",
+      "size": 98484904,
+      "sha256": "1d4eb111012c045dac17a9bd6b3d6f57d2e0078b6cef91e251c8b39dc617c687"
     },
     "android": {
-      "name": "Noteelus-1.0.180-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.180/Noteelus-1.0.180-android.apk",
+      "name": "Noteelus-1.0.181-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.181/Noteelus-1.0.181-android.apk",
       "size": 15954070,
-      "sha256": "1ce5a01ebfefdc89e1eacdfccaafb2a993421fc9459a307380404b5dd7c8475d"
+      "sha256": "a528a6ca273385e5df33f48b86a9fd88c2c43d5f165637e24dd6b3a4d6fd01d2"
     }
   }
 }
