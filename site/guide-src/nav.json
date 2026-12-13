@@ -39,6 +39,12 @@
           "file": "spaces-and-organization.md"
         },
         {
+          "slug": "weekly-agenda",
+          "title": "Weekly Agenda & Magnets",
+          "description": "Organize your week with reusable magnets, tasks, pinned day notes, a side note pane, and optional Google Calendar sync.",
+          "file": "weekly-agenda.md"
+        },
+        {
           "slug": "photos-and-video-editor",
           "title": "Photos, Videos & Assisted Editor",
           "description": "Crop photos, trim or cut passages from videos with live preview, pick audio tracks and thumbnails, and browse all files in one gallery.",

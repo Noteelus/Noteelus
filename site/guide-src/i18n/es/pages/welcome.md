@@ -12,6 +12,7 @@ Todo se guarda en local en tu ordenador o teléfono. No necesitas crear ninguna 
 - [Planificar y recordar viajes](/guide/travel-journal/) | Reúne tu itinerario, lista de equipaje, PDF de hoteles, fotos y mapas 3D o 2D sin conexión en una sola nota.
 - [Presupuestos, recetas y listas](/guide/everyday-calculators/) | Cambia el número de raciones o una cifra del presupuesto y deja que las tablas y gráficos se recalculen al instante.
 - [Espacios, navegadores y búsqueda](/guide/spaces-and-organization/) | Separa Personal, Trabajo y Viajes y elige qué navegador abre los enlaces en cada Espacio.
+- [Agenda semanal e imanes](/guide/weekly-agenda/) | Organiza tu semana con imanes reutilizables, tareas, notas vinculadas al día, un panel lateral para notas y Google Calendar opcional.
 - [Fotos, vídeos y editor asistido](/guide/photos-and-video-editor/) | Recorta fotos, elimina fragmentos de vídeos, elige pistas de audio y explora todos tus archivos en una galería.
 - [Capturas en barra y portapapeles](/guide/quick-capture-and-clipboard/) | Haz capturas de pantalla, páginas con desplazamiento manual, vídeos con audio, clips web, texto OCR e historial local del portapapeles desde la barra del sistema.
 - [Sincronización entre ordenador y móvil](/guide/phone-and-sync/) | Envía la app de Android a tu teléfono con un código QR y sincroniza entre dispositivos mediante tu propio Google Drive.

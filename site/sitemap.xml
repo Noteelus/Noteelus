@@ -45,6 +45,10 @@
     <priority>0.75</priority>
   </url>
   <url>
+    <loc>https://noteelus.github.io/guide/weekly-agenda/</loc>
+    <priority>0.75</priority>
+  </url>
+  <url>
     <loc>https://noteelus.github.io/guide/photos-and-video-editor/</loc>
     <priority>0.75</priority>
   </url>
@@ -102,6 +106,10 @@
   </url>
   <url>
     <loc>https://noteelus.github.io/guide/zh-cn/spaces-and-organization/</loc>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/guide/zh-cn/weekly-agenda/</loc>
     <priority>0.7</priority>
   </url>
   <url>
@@ -165,6 +173,10 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://noteelus.github.io/guide/ru/weekly-agenda/</loc>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://noteelus.github.io/guide/ru/photos-and-video-editor/</loc>
     <priority>0.7</priority>
   </url>
@@ -222,6 +234,10 @@
   </url>
   <url>
     <loc>https://noteelus.github.io/guide/es/spaces-and-organization/</loc>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/guide/es/weekly-agenda/</loc>
     <priority>0.7</priority>
   </url>
   <url>
@@ -285,6 +301,10 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://noteelus.github.io/guide/pt-br/weekly-agenda/</loc>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://noteelus.github.io/guide/pt-br/photos-and-video-editor/</loc>
     <priority>0.7</priority>
   </url>
@@ -345,6 +365,10 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://noteelus.github.io/guide/fr/weekly-agenda/</loc>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://noteelus.github.io/guide/fr/photos-and-video-editor/</loc>
     <priority>0.7</priority>
   </url>
@@ -402,6 +426,10 @@
   </url>
   <url>
     <loc>https://noteelus.github.io/guide/tr/spaces-and-organization/</loc>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/guide/tr/weekly-agenda/</loc>
     <priority>0.7</priority>
   </url>
   <url>

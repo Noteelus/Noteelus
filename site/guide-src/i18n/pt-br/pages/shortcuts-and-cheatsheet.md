@@ -8,6 +8,7 @@ Atalhos de teclado no computador para macOS e Windows/Linux, seguidos de uma fol
 |:-----|:------|:----------------|
 | Paleta de comando rápida (buscar notas e ações) | [[⌘P]] | [[Ctrl+P]] |
 | Abrir Galeria unificada de Arquivos | [[⇧⌘F]] | [[Ctrl+Shift+F]] |
+| Abrir ou fechar a Agenda semanal | [[⇧⌘A]] | [[Ctrl+Shift+A]] |
 | Nota anterior no histórico | [[⌘[]] | [[Alt+←]] |
 | Próxima nota no histórico | [[⌘]]] | [[Alt+→]] |
 | Ir para o Espaço 1 a 9 | [[Ctrl+1]] … [[Ctrl+9]] | [[Alt+1]] … [[Alt+9]] |

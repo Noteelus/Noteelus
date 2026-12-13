@@ -39,6 +39,12 @@
           "file": "spaces-and-organization.md"
         },
         {
+          "slug": "weekly-agenda",
+          "title": "每周日程与磁贴",
+          "description": "使用可重复放置的磁贴、任务、日期关联笔记、侧边笔记面板以及可选的 Google 日历同步来安排每周计划。",
+          "file": "weekly-agenda.md"
+        },
+        {
           "slug": "photos-and-video-editor",
           "title": "照片、视频与辅助编辑器",
           "description": "裁剪照片、实时预览并剪除视频片段、选择音轨与封面帧，并在统一文件图库中浏览所有文件。",

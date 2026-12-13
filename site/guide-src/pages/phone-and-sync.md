@@ -13,13 +13,14 @@ If Noteelus is already installed on your Mac or Windows PC, you can transfer the
 
 ::media{light="/assets/guide/guide-phone-install.jpg" dark="/assets/guide/guide-phone-install-dark.jpg" alt="Noteelus Install on my phone dialog showing a QR code and step-by-step Android installation instructions." caption="Send the Android installer directly from your computer over local Wi-Fi with a QR code."}
 
-## 2. Sync Across Devices With Google Drive
+## 2. Sync Across Devices With Google Drive & Calendar
 
-Google Drive sync is optional. When you enable it in **Settings → Google Drive**:
+Google Drive and Google Calendar sync are optional. When you enable them in **Settings → Google Drive & Calendar**:
 
 - **Private to your own Drive**: Noteelus creates a single `Noteelus` folder in your Google Drive and can only access the files it creates inside that folder. It cannot see your other Drive files or photos.
 - **Direct sync**: Data goes straight between your devices and Google Drive with no third-party Noteelus server in between.
 - **One Google account per Space**: Sync **Personal** with your personal Gmail, **Work** with your work account, and keep a private Space strictly **Local only**.
+- **Single sign-in for Calendar & Drive**: Signing in once connects both Google Drive and Google Calendar (or you can add Calendar-only accounts). Agenda magnets, tasks, weekly goals, and pinned notes sync privately inside your Drive `Noteelus` folder.
 - **Conflict safety**: If you edit the same note offline on two devices, Noteelus preserves both versions instead of silently overwriting your edits.
 
 > [!tip] Device-local sign-out

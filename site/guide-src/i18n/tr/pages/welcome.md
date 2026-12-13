@@ -12,6 +12,7 @@ Her şey bilgisayarınızda veya telefonunuzda yerel olarak saklanır. Noteelus 
 - [Seyahat Planlayın ve Anıları Saklayın](/guide/travel-journal/) | Gezi planınızı, bavul listenizi, otel PDF'lerini, fotoğraflarınızı ve çevrimdışı 3D veya 2D haritalarınızı tek notta toplayın.
 - [Bütçeler, Tarifler ve Canlı Listeler](/guide/everyday-calculators/) | Porsiyon sayısını veya bütçe tutarını değiştirin, tablolar ve grafikler anında yeniden hesaplansın.
 - [Alanlar, Tarayıcılar ve Hızlı Arama](/guide/spaces-and-organization/) | Kişisel, İş ve Seyahat notlarını ayrı tutun ve her Alan için bağlantıları hangi tarayıcının açacağını belirleyin.
+- [Haftalık Ajanda ve Mıknatıslar](/guide/weekly-agenda/) | Haftanızı mıknatıslar, görevler, gün notları, yan not paneli ve isteğe bağlı Google Takvim ile planlayın.
 - [Fotoğraflar, Videolar ve Yardımlı Düzenleyici](/guide/photos-and-video-editor/) | Fotoğrafları kırpın, videolardaki istenmeyen bölümleri kesin, ses parçası seçin ve tüm dosyaları tek galeride gezin.
 - [Menü Çubuğu Yakalama ve Pano](/guide/quick-capture-and-clipboard/) | Menü çubuğundan ekran görüntüsü, manuel kaydırmalı sayfa, sesli ekran videosu, web klibi, OCR metni ve yerel pano geçmişi yakalayın.
 - [Bilgisayar ve Telefon Eşitleme](/guide/phone-and-sync/) | Android uygulamasını QR kodla telefonunuza gönderin ve cihazlar arasında kendi Google Drive hesabınız üzerinden eşitleyin.

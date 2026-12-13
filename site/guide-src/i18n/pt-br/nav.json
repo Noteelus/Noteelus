@@ -39,6 +39,12 @@
           "file": "spaces-and-organization.md"
         },
         {
+          "slug": "weekly-agenda",
+          "title": "Agenda semanal e ímãs",
+          "description": "Organize sua semana com ímãs reutilizáveis, tarefas, notas do dia, um painel lateral para notas e Google Agenda opcional.",
+          "file": "weekly-agenda.md"
+        },
+        {
           "slug": "photos-and-video-editor",
           "title": "Fotos, vídeos e editor assistido",
           "description": "Recorte fotos, apare ou remova trechos de vídeos com prévia ao vivo, escolha faixas de áudio e miniaturas, e navegue por todos os arquivos em uma única galeria.",

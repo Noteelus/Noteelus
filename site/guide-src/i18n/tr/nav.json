@@ -39,6 +39,12 @@
           "file": "spaces-and-organization.md"
         },
         {
+          "slug": "weekly-agenda",
+          "title": "Haftalık Ajanda ve Mıknatıslar",
+          "description": "Haftanızı yeniden kullanılabilir mıknatıslar, görevler, günlük notlar, yan not paneli ve isteğe bağlı Google Takvim ile düzenleyin.",
+          "file": "weekly-agenda.md"
+        },
+        {
           "slug": "photos-and-video-editor",
           "title": "Fotoğraflar, Videolar ve Yardımlı Düzenleyici",
           "description": "Fotoğrafları kırpın, videoları canlı önizlemeyle kırpın veya aradan bölüm kesin, ses parçası ve kapak karesi seçin, tüm dosyaları tek galeride gezin.",
