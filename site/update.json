@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.173",
-  "publishedAt": "2026-12-12",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.173",
-  "summary": "- Added a clickable localized **Month Year** title (e.g., *December 2026*) beside **Today** in the Desktop **Agenda** top bar (and used full month names in the calendar navigator popover). - Restored the **This week** title paired with a subtle week-number pill (e.g., *Wk 50*, without the date range) in the bottom week strip.",
+  "version": "1.0.174",
+  "publishedAt": "2026-12-13",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.174",
+  "summary": "- Unified **Agenda** into a single global view (removing the *Active | All* space switcher and deduplicating default magnets across spaces), while keeping access to notes from all spaces with Space badges in the note picker. - Added standalone Google Calendar account sign-in directly from Settings (independent of Google Drive), multi-account calendar sync, and a target calendar selector when creating events. - Added event recurrence frequencies (*None*, *Daily*, *Mon\u2013Fri*, *Weekly*, *Monthly*, *Yearly*) with Google Calendar `RRULE` support and local recurring expansion (Room v21 migration), alongside a redesigned **Agenda** event dialog. - Replaced the Desktop **Agenda** *Today* pill with a clickable full date title (`Weekday Day Month Year \u25be`) anchored to the calendar navigator popover. - Made the *Visible calendars* list (with compact checkboxes) and non-empty *Trash* section collapsed by default in Settings.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.173-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.173/Noteelus-1.0.173-mac-apple-silicon.pkg",
-      "size": 130952405,
-      "sha256": "4e16c8c8cf619a18913ae3bab640c3f666cf12dc8e1633e0998b8973fd6aeebd"
+      "name": "Noteelus-1.0.174-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.174/Noteelus-1.0.174-mac-apple-silicon.pkg",
+      "size": 130993185,
+      "sha256": "17f706a07b2042e92acb27531f7321dba9c300d9c86b6eb8a411d96ea60dc063"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.173-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.173/Noteelus-1.0.173-mac-intel.pkg",
-      "size": 142750943,
-      "sha256": "0df561dc3d65483171ccdb6918c3a20f6d4ac7d49a517c2f939698bd6efef364"
+      "name": "Noteelus-1.0.174-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.174/Noteelus-1.0.174-mac-intel.pkg",
+      "size": 142792033,
+      "sha256": "f0c94b4f2cc27138d37f2072c94ab0aed54fe25dc68f60fc7f0bb352d6134a58"
     },
     "windows": {
-      "name": "Noteelus-1.0.173-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.173/Noteelus-1.0.173-windows.exe",
-      "size": 98286859,
-      "sha256": "9de6d1fb445d774006f2346e1f1269ff6ba75d47090d144ac59e022fff39e6e6"
+      "name": "Noteelus-1.0.174-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.174/Noteelus-1.0.174-windows.exe",
+      "size": 98335371,
+      "sha256": "30e5404d9e336df43535ebb4997dfff73aee637ce9236f155476495cdf3682c9"
     },
     "android": {
-      "name": "Noteelus-1.0.173-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.173/Noteelus-1.0.173-android.apk",
-      "size": 15917974,
-      "sha256": "801e4075064b7d52a98fabc221bcc0a28cf8284da5b2b0920c761a5fb0325ab4"
+      "name": "Noteelus-1.0.174-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.174/Noteelus-1.0.174-android.apk",
+      "size": 15935302,
+      "sha256": "8c07096339dc9b44dd2920c7023e8e6919f8a26cce0c788110b204e5c6a33976"
     }
   }
 }
