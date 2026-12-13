@@ -6,6 +6,7 @@ import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,7 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -73,7 +74,7 @@ internal fun PaneGraph(item: CompositionItem.Graph, onEditInEditor: ((String) ->
     val interaction = remember { MutableInteractionSource() }
     val isHovered by interaction.collectIsHoveredAsState()
     val hoverRing = Notee.colors.accent.copy(alpha = if (Notee.colors.isDark) 0.34f else 0.28f)
-    val ring by animateColorAsState(
+    val ringState = animateColorAsState(
         when {
             isOpen -> Notee.colors.focus
             isHovered -> hoverRing
@@ -83,21 +84,6 @@ internal fun PaneGraph(item: CompositionItem.Graph, onEditInEditor: ((String) ->
 
     Box(
         Modifier
-            // Draws a crisp hover highlight or focus ring flush around the graph's rounded card
-            .drawWithContent {
-                drawContent()
-                if (ring.alpha > 0f) {
-                    val radius = CornerRadius(GraphCardRadius.toPx())
-                    val stroke = (if (isOpen) DefaultBorderSize else 1.5.dp).toPx()
-                    drawRoundRect(
-                        color = ring,
-                        topLeft = Offset(stroke / 2f, stroke / 2f),
-                        size = Size((size.width - stroke).coerceAtLeast(0f), (size.height - stroke).coerceAtLeast(0f)),
-                        cornerRadius = CornerRadius((radius.x - stroke / 2f).coerceAtLeast(0f)),
-                        style = Stroke(stroke),
-                    )
-                }
-            }
             .hoverable(interaction)
             .pointerHoverIcon(PointerIcon.Hand)
             .suppressPaneBlockClick(paneSelection)
@@ -114,6 +100,26 @@ internal fun PaneGraph(item: CompositionItem.Graph, onEditInEditor: ((String) ->
             )
     ) {
         NoteeGraph(noteeGraphUiState = item.uiState)
+        // Draws the hover/focus ring in a sibling draw-only overlay so animating ringState
+        // never recomposes PaneGraph or invalidates NoteeGraph's canvas
+        Spacer(
+            Modifier
+                .matchParentSize()
+                .drawBehind {
+                    val ring = ringState.value
+                    if (ring.alpha > 0f) {
+                        val radius = CornerRadius(GraphCardRadius.toPx())
+                        val stroke = (if (isOpen) DefaultBorderSize else 1.5.dp).toPx()
+                        drawRoundRect(
+                            color = ring,
+                            topLeft = Offset(stroke / 2f, stroke / 2f),
+                            size = Size((size.width - stroke).coerceAtLeast(0f), (size.height - stroke).coerceAtLeast(0f)),
+                            cornerRadius = CornerRadius((radius.x - stroke / 2f).coerceAtLeast(0f)),
+                            style = Stroke(stroke),
+                        )
+                    }
+                }
+        )
         NoteeGraphPanel(
             isOpen = isOpen,
             settings = settings,
