@@ -29,8 +29,8 @@
 <script>
 (function(){try{var p=new URLSearchParams(location.search).get('lang');var s=p||localStorage.getItem('noteelus_lang');var m=function(t){if(!t)return'';var n=String(t).trim().replace(/_/g,'-').toLowerCase();if(n==='zh'||n==='zh-cn'||n.indexOf('zh-hans')===0)return'zh-cn';if(n==='pt'||n==='pt-br'||n.indexOf('pt-br-')===0)return'pt-br';if(n==='ru'||n.indexOf('ru-')===0)return'ru';if(n==='es'||n.indexOf('es-')===0)return'es';if(n==='fr'||n.indexOf('fr-')===0)return'fr';if(n==='tr'||n.indexOf('tr-')===0)return'tr';if(n==='en'||n.indexOf('en-')===0)return'en';return'';};var c=m(s);if(!c){var ls=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||navigator.userLanguage||'en'];for(var i=0;i<ls.length;i++){c=m(ls[i]);if(c)break;}}if(c&&c!=='en'){var sl=document.documentElement.getAttribute('data-guide-slug')||'';location.replace('/guide/'+c+'/'+(sl?sl+'/':'')+location.hash);}}catch(_){}})();
 </script>
-<link rel="stylesheet" href="/assets/site.css?v=19">
-<link rel="stylesheet" href="/assets/guide.css?v=2">
+<link rel="stylesheet" href="/assets/site.css?v=20">
+<link rel="stylesheet" href="/assets/guide.css?v=3">
 </head>
 <body>
 
@@ -96,7 +96,7 @@
 <aside class="callout is-note"><div class="callout-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.2v3.6M8 4.9h.01"/></svg><span>Saved per computer</span></div><p>Browser choices are stored locally on each device, so picking Safari on a Mac never interferes with Edge or Firefox on a Windows PC.</p></aside>
 <h2 id="custom-icons-favorites-quick-search">Custom Icons, Favorites &amp; Quick Search<a class="guide-anchor" href="#custom-icons-favorites-quick-search" aria-label="Link to Custom Icons, Favorites &amp; Quick Search">#</a></h2>
 <ul><li><strong>127 Custom Note Icons</strong>: Right-click any note (or its tab) and choose <strong>Icon…</strong> to assign an icon (wallet, globe, recipe, checklist, and more) with search across 8 categories.</li><li><strong>Favorites</strong>: Bookmark notes you open often and filter the Explorer to Favorites with one click.</li><li><strong>Quick Command Palette (<code>⌘P</code> / <code>Ctrl+P</code>)</strong>: Press <kbd>⌘P</kbd> on Mac (or <kbd>Ctrl+P</kbd> on Windows/Linux), or click the search bar at the top right, to search notes across all Spaces, open <strong>Files</strong>, create a new note, or open <strong>Settings</strong>.</li></ul>
-<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-quick-palette.jpg" loading="lazy" alt="Noteelus Quick Command Palette searching across Personal and Travel Spaces."><img class="theme-dark" src="/assets/guide/guide-quick-palette-dark.jpg" loading="lazy" alt="Noteelus Quick Command Palette searching across Personal and Travel Spaces."></div><figcaption>Press ⌘P (or Ctrl+P) to find notes across all Spaces or run quick actions.</figcaption></figure>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-quick-palette.jpg" loading="lazy" decoding="async" alt="Noteelus Quick Command Palette searching across Personal and Travel Spaces."><img class="theme-dark" src="/assets/guide/guide-quick-palette-dark.jpg" loading="lazy" decoding="async" alt="Noteelus Quick Command Palette searching across Personal and Travel Spaces."></div><figcaption>Press ⌘P (or Ctrl+P) to find notes across all Spaces or run quick actions.</figcaption></figure>
 <h2 id="trash-version-history">Trash &amp; Version History<a class="guide-anchor" href="#trash-version-history" aria-label="Link to Trash &amp; Version History">#</a></h2>
 <ul><li><strong>Trash</strong>: Deleted notes, folders, and containers stay in <strong>Settings → Trash</strong> until you restore them or empty the Trash.</li><li><strong>Version History</strong>: Noteelus keeps local snapshots of your notes over time so you can inspect and restore earlier edits if you overwrite something by mistake.</li></ul>
     <nav class="guide-pager" aria-label="Guide pages">
@@ -135,7 +135,7 @@
 </footer>
 
 <script src="/assets/i18n.js?v=16"></script>
-<script src="/assets/site.js?v=12"></script>
+<script src="/assets/site.js?v=14"></script>
 <script src="/assets/guide.js?v=2"></script>
 </body>
 </html>

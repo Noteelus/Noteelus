@@ -26,8 +26,8 @@
 <script>
 (function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
 </script>
-<link rel="stylesheet" href="/assets/site.css?v=19">
-<link rel="stylesheet" href="/assets/guide.css?v=2">
+<link rel="stylesheet" href="/assets/site.css?v=20">
+<link rel="stylesheet" href="/assets/guide.css?v=3">
 </head>
 <body>
 
@@ -79,7 +79,7 @@
     <h1>规划与重温旅程</h1>
     <p class="guide-lead">将行程安排、行李清单、酒店 PDF、旅途照片与离线 3D/2D 路线图集中保存在同一篇旅行笔记中。</p>
     <p>把行程安排、行李清单、酒店 PDF、旅途照片和路线地图全部集中在同一篇笔记中。所有内容均可离线使用，在飞机飞行模式下也能随时查看。</p>
-<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-travel-trip.jpg" loading="lazy" alt="Noteelus 中的里斯本周末旅行笔记，包含照片、街区选择器、分色日程表与复选框清单。"><img class="theme-dark" src="/assets/guide/guide-travel-trip-dark.jpg" loading="lazy" alt="Noteelus 中的里斯本周末旅行笔记，包含照片、街区选择器、分色日程表与复选框清单。"></div><figcaption>在同一页面中汇集旅途照片、可编辑的出行人数与信息、分色日程表和行李清单。</figcaption></figure>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-travel-trip.jpg" loading="lazy" decoding="async" alt="Noteelus 中的里斯本周末旅行笔记，包含照片、街区选择器、分色日程表与复选框清单。"><img class="theme-dark" src="/assets/guide/guide-travel-trip-dark.jpg" loading="lazy" decoding="async" alt="Noteelus 中的里斯本周末旅行笔记，包含照片、街区选择器、分色日程表与复选框清单。"></div><figcaption>在同一页面中汇集旅途照片、可编辑的出行人数与信息、分色日程表和行李清单。</figcaption></figure>
 <h2 id="在独立空间中整理整段旅程">在独立空间中整理整段旅程<a class="guide-anchor" href="#在独立空间中整理整段旅程" aria-label="链接到 在独立空间中整理整段旅程">#</a></h2>
 <p>在专属的<strong>旅行</strong>空间中，每趟行程都能保持条理清晰，出门在外也能随时查看：</p>
 <ul><li><strong>顶部行程信息</strong>：用可编辑字段记录航班时间、同行人数和住宿街区。修改同行人数时，关联的预算金额也会自动更新。</li><li><strong>分色每日计划</strong>：为日程表格中的单元格填色，例如用蓝色标注忙碌日期，绿色表示已预订门票，红色标注航班时间。</li><li><strong>随手保存票据与确认单</strong>：将登机牌、火车票和酒店预订 PDF 直接拖入笔记，离线时也能随时打开。</li><li><strong>互动行李清单</strong>：在家中电脑或出门用 Android 手机打包时逐项勾选。</li><li><strong>关联子笔记</strong>：在行程末尾链接单独的<strong>行李清单</strong>和<strong>旅行预算</strong>笔记，点击即可快速跳转。</li></ul>
@@ -90,8 +90,8 @@
 <ol><li>点击工具栏中的地球图标（或在空行上右键点击）插入地图。</li><li>将鼠标悬停在地图上并点击 <strong>添加行程点</strong>，可通过以下三种方式添加站点：</li></ol>
 <ul><li><strong>搜索城市或国家/地区</strong>：输入城市或国家/地区名称，从内置超过 <strong>7,400 个地点</strong>中离线选取。如果需要查找较小的城镇、村庄或街区，可在同一搜索菜单中点击<strong>在线搜索 (OSM)</strong> 按需查询。</li><li><strong>从照片自动识别城市</strong>：点击<strong>来自照片 EXIF</strong> 并选择一张旅途照片。Noteelus 会在本机读取其中的 GPS 坐标和拍摄日期，自动匹配最近的城市、放置图钉，并将该照片关联到新站点。</li><li><strong>直接在地图上标点</strong>：点击<strong>在地图上放置</strong>，然后在 3D 地球仪或 2D 地图的任意位置点击即可。</li></ul>
 <ol><li>点击任意行程点即可设置日期、选择交通方式（<strong>飞机</strong>、<strong>陆路</strong>、<strong>轮船</strong>或<strong>步行</strong>）、填写简短备注，或添加更多照片。当你为尚未填写日期的行程点添加照片时，Noteelus 会自动从照片元数据中填入拍摄日期。</li><li><strong>照片时间线模式</strong>：只要有任意行程点包含照片或备注，Noteelus 就会在地图下方自动切换为<strong>完整</strong>时间线布局，将每个站点与其照片并排显示。你随时可以在地图设置中将时间线切换为<strong>完整</strong>、<strong>极简</strong>或<strong>关闭</strong>。</li></ol>
-<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/comp-map-3d.jpg?v=5" loading="lazy" alt="显示巴黎、东京、箱根、京都与首尔站点的 3D 地球仪。"><img class="theme-dark" src="/assets/comp-map-3d-dark.jpg?v=5" loading="lazy" alt="显示巴黎、东京、箱根、京都与首尔站点的 3D 地球仪。"></div><figcaption>3D 地球仪视图会自动计算总里程、行程天数并高亮已到访的国家/地区。</figcaption></figure>
-<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-map-2d-photos.jpg" loading="lazy" alt="跨越巴黎、苏黎世与里斯本的 2D 旅行路线图，下方配有完整交替式照片时间线。"><img class="theme-dark" src="/assets/guide/guide-map-2d-photos-dark.jpg" loading="lazy" alt="跨越巴黎、苏黎世与里斯本的 2D 旅行路线图，下方配有完整交替式照片时间线。"></div><figcaption>2D 蓝图视图搭配完整照片时间线，展示每个站点的备注、日期与旅途照片。</figcaption></figure>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/comp-map-3d.jpg?v=5" loading="lazy" decoding="async" alt="显示巴黎、东京、箱根、京都与首尔站点的 3D 地球仪。"><img class="theme-dark" src="/assets/comp-map-3d-dark.jpg?v=5" loading="lazy" decoding="async" alt="显示巴黎、东京、箱根、京都与首尔站点的 3D 地球仪。"></div><figcaption>3D 地球仪视图会自动计算总里程、行程天数并高亮已到访的国家/地区。</figcaption></figure>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-map-2d-photos.jpg" loading="lazy" decoding="async" alt="跨越巴黎、苏黎世与里斯本的 2D 旅行路线图，下方配有完整交替式照片时间线。"><img class="theme-dark" src="/assets/guide/guide-map-2d-photos-dark.jpg" loading="lazy" decoding="async" alt="跨越巴黎、苏黎世与里斯本的 2D 旅行路线图，下方配有完整交替式照片时间线。"></div><figcaption>2D 蓝图视图搭配完整照片时间线，展示每个站点的备注、日期与旅途照片。</figcaption></figure>
 <aside class="callout is-tip"><div class="callout-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8a4.2 4.2 0 0 0-2.5 7.6c.4.3.7.8.7 1.3v.6h3.6v-.6c0-.5.3-1 .7-1.3A4.2 4.2 0 0 0 8 1.8z"/><path d="M6.4 13.5h3.2"/></svg><span>为导出 PDF 保存固定视角</span></div><p>拖动、旋转或缩放地图到满意的角度。Noteelus 会将该视角保存在笔记中，下次打开或点击<strong>导出为 PDF</strong> 时都会保持完全相同的构图，且地图上不会出现任何界面按钮。</p></aside>
 <p><em>(如需了解高度、线框样式或公里/英里切换等完整文本参数，请参阅<a href="/guide/zh-cn/formulas-and-charts/#map-settings-reference">公式、字段与实时图表</a>。)</em></p>
     <nav class="guide-pager" aria-label="指南页面">
@@ -130,7 +130,7 @@
 </footer>
 
 <script src="/assets/i18n.js?v=16"></script>
-<script src="/assets/site.js?v=12"></script>
+<script src="/assets/site.js?v=14"></script>
 <script src="/assets/guide.js?v=2"></script>
 </body>
 </html>
