@@ -191,19 +191,19 @@ class GraphBarPieDrawTest {
         assertTrue(getString(Res.string.composition_graph_chip_no_slice) in drawn.texts, "Texts ${drawn.texts}")
     }
 
-    // A series of no name has no legend: its colour alone, a square under the graph, named nothing
+    // A series of no name has no legend: its colour alone, a pill swatch under the graph, named nothing
     @Test
     fun aGraphWhoseSeriesHaveNoNameHasNoLegend() {
         fun line(name: String) = draw(NoteeGraphUiState("Line", "line", listOf(NoteeGraphItem(name, green, "", "", listOf(0.0, 1.0), listOf(1.0, 1.0))), null))
-        // A legend's square is a block of the colour; the line, a few pixels thick, and its round
-        // points are none
-        fun Drawn.hasASquareOf(color: Color): Boolean {
-            val side = 13
+        // A legend's circular swatch is a solid dot of the colour below the plot; the line, a few
+        // pixels thick, and its ringed points are none
+        fun Drawn.hasLegendDotOf(color: Color): Boolean {
+            val side = 6
             val near = Array(pixels.height) { y -> BooleanArray(pixels.width) { x -> pixels[x, y].let { it.alpha > 0.5f && abs(it.red - color.red) < 0.1f && abs(it.green - color.green) < 0.1f && abs(it.blue - color.blue) < 0.1f } } }
             return (0..pixels.height - side).any { y -> (0..pixels.width - side).any { x -> (y until y + side).all { yy -> (x until x + side).all { xx -> near[yy][xx] } } } }
         }
 
-        assertTrue(line("Ventes").hasASquareOf(green), "a named series lost its legend")
-        assertTrue(!line("").hasASquareOf(green), "a series of no name shows a lone square")
+        assertTrue(line("Ventes").hasLegendDotOf(green), "a named series lost its legend")
+        assertTrue(!line("").hasLegendDotOf(green), "a series of no name shows a lone swatch")
     }
 }

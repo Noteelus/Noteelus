@@ -13,7 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -23,12 +23,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.Role
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.GraphCardRadius
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraph
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphPanel
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.ChartDots
-import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.DefaultBorderSize
 import com.melanoxy.noteelus.ui.theme.Notee
 import noteelus.composeapp.generated.resources.Res
@@ -39,9 +39,6 @@ import org.jetbrains.compose.resources.stringResource
 internal class PaneGraphPanels {
     var openKey by mutableStateOf<String?>(null)
 }
-
-// How far above and below the graph its hover ground and the ring of its open panel are drawn
-private val GraphRingOutset = 6.dp
 
 internal val LocalPaneGraphPanels = staticCompositionLocalOf<PaneGraphPanels?> { null }
 
@@ -75,24 +72,31 @@ internal fun PaneGraph(item: CompositionItem.Graph, onEditInEditor: ((String) ->
     val isOpen = panels.openKey == item.key
     val interaction = remember { MutableInteractionSource() }
     val isHovered by interaction.collectIsHoveredAsState()
-    val ground by animateColorAsState(if (isHovered || isOpen) Notee.colors.insetBgSoft else Color.Transparent)
-    val ring by animateColorAsState(if (isOpen) Notee.colors.focus else Color.Transparent)
+    val hoverRing = Notee.colors.accent.copy(alpha = if (Notee.colors.isDark) 0.34f else 0.28f)
+    val ring by animateColorAsState(
+        when {
+            isOpen -> Notee.colors.focus
+            isHovered -> hoverRing
+            else -> Color.Transparent
+        }
+    )
 
     Box(
         Modifier
-            // The graph's title and legend reach its top and bottom edges: the ground and the ring are
-            // drawn a little above and below them, so that they frame the graph without moving it
-            .drawBehind {
-                val outset = GraphRingOutset.toPx()
-                val radius = CornerRadius(CornerShapeInSize.toPx())
-                val stroke = DefaultBorderSize.toPx()
-                val topLeft = Offset(0f, -outset)
-                val framed = Size(size.width, size.height + 2 * outset)
-                drawRoundRect(ground, topLeft, framed, radius)
-                drawRoundRect(
-                    ring, topLeft + Offset(stroke / 2, stroke / 2), Size(framed.width - stroke, framed.height - stroke),
-                    CornerRadius(radius.x - stroke / 2), style = Stroke(stroke),
-                )
+            // Draws a crisp hover highlight or focus ring flush around the graph's rounded card
+            .drawWithContent {
+                drawContent()
+                if (ring.alpha > 0f) {
+                    val radius = CornerRadius(GraphCardRadius.toPx())
+                    val stroke = (if (isOpen) DefaultBorderSize else 1.5.dp).toPx()
+                    drawRoundRect(
+                        color = ring,
+                        topLeft = Offset(stroke / 2f, stroke / 2f),
+                        size = Size((size.width - stroke).coerceAtLeast(0f), (size.height - stroke).coerceAtLeast(0f)),
+                        cornerRadius = CornerRadius((radius.x - stroke / 2f).coerceAtLeast(0f)),
+                        style = Stroke(stroke),
+                    )
+                }
             }
             .hoverable(interaction)
             .pointerHoverIcon(PointerIcon.Hand)
