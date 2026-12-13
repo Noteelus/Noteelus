@@ -5,7 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -871,12 +870,11 @@ private fun AgendaDayColumnCard(
     Column(
         modifier = modifier
             .onGloballyPositioned { onCoordinatesKnown(it) }
-            .hoverable(cardInteraction)
             .clip(RoundedCornerShape(12.dp))
             .background(if (isDropTarget || showAddHover) Notee.colors.accent.copy(alpha = 0.05f) else Notee.colors.cardBg)
             .border(if (isToday || isDropTarget || showAddHover) 1.25.dp else 1.dp, borderColor, RoundedCornerShape(12.dp))
             .then(if (isArmed) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
-            .clickable(onClick = onDayClick)
+            .clickable(interactionSource = cardInteraction, indication = null, onClick = onDayClick)
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -1072,7 +1070,6 @@ private fun AgendaListDayRow(
         modifier = Modifier
             .fillMaxWidth()
             .onGloballyPositioned { onCoordinatesKnown(it) }
-            .hoverable(rowInteraction)
             .background(rowBg)
             .then(
                 when {
@@ -1082,7 +1079,7 @@ private fun AgendaListDayRow(
                 }
             )
             .then(if (isArmed) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
-            .clickable(onClick = onRowClick)
+            .clickable(interactionSource = rowInteraction, indication = null, onClick = onRowClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
