@@ -19,7 +19,7 @@ class AgendaDriveSyncTest {
                 AgendaMagnetInstanceDto("i2", "t2", "2026-12-08", done = false, updatedAt = 300L),
             ),
             tasks = listOf(
-                AgendaTaskDto("k1", dateIso = "2026-12-10", title = "Local newer", updatedAt = 500L),
+                AgendaTaskDto("k1", dateIso = "2026-12-10", title = "Local newer", boardStatus = "WAITING", dueDateIso = "2026-12-16", completedAt = null, updatedAt = 500L),
                 AgendaTaskDto("k2", dateIso = "2026-12-10", title = "Tied", updatedAt = 400L, deletedAt = null),
             ),
             weekMetas = listOf(
@@ -54,6 +54,8 @@ class AgendaDriveSyncTest {
         assertTrue(merged.magnetInstances.first { it.uuid == "i1" }.done)
 
         assertEquals("Local newer", merged.tasks.first { it.uuid == "k1" }.title)
+        assertEquals("WAITING", merged.tasks.first { it.uuid == "k1" }.boardStatus)
+        assertEquals("2026-12-16", merged.tasks.first { it.uuid == "k1" }.dueDateIso)
         // Tombstone wins timestamp ties
         assertNotNull(merged.tasks.first { it.uuid == "k2" }.deletedAt)
 

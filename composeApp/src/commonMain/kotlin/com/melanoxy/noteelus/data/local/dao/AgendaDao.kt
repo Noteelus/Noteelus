@@ -87,6 +87,20 @@ interface AgendaDao {
 
     @Query(
         "SELECT * FROM $AGENDA_TASK_TABLE " +
+            "WHERE spaceId IN (:spaceIds) AND deletedAt IS NULL AND (boardStatus IS NOT NULL OR dateIso IS NULL) " +
+            "ORDER BY priority DESC, position, updatedAt"
+    )
+    fun observeBoardTasks(spaceIds: List<Long>): Flow<List<AgendaTaskEntity>>
+
+    @Query(
+        "SELECT * FROM $AGENDA_TASK_TABLE " +
+            "WHERE spaceId IN (:spaceIds) AND deletedAt IS NULL " +
+            "AND (boardStatus = 'DONE' OR (dateIso IS NULL AND done = 1))"
+    )
+    suspend fun activeDoneBoardTasks(spaceIds: List<Long>): List<AgendaTaskEntity>
+
+    @Query(
+        "SELECT * FROM $AGENDA_TASK_TABLE " +
             "WHERE spaceId IN (:spaceIds) AND deletedAt IS NULL AND done = 0 " +
             "AND ((dateIso IS NOT NULL AND dateIso >= :prevStartIso AND dateIso <= :prevEndIso) " +
             "OR (dateIso IS NULL AND weekIso = :prevWeekIso)) " +

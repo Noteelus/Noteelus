@@ -56,6 +56,16 @@ data class AgendaMagnetInstanceEntity(
     val deletedAt: Long? = null,
 )
 
+enum class AgendaBoardStatus(val wire: String) {
+    TODO("TODO"),
+    WAITING("WAITING"),
+    DONE("DONE");
+
+    companion object {
+        fun fromWire(value: String?): AgendaBoardStatus? = entries.firstOrNull { it.wire == value }
+    }
+}
+
 @Entity(
     tableName = AGENDA_TASK_TABLE,
     indices = [
@@ -79,6 +89,9 @@ data class AgendaTaskEntity(
     val position: Int = 0,
     val updatedAt: Long = 0L,
     val deletedAt: Long? = null,
+    val boardStatus: String? = null,
+    val dueDateIso: String? = null,
+    val completedAt: Long? = null,
 )
 
 @Entity(

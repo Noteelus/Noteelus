@@ -355,3 +355,17 @@ val MIGRATION_20_21 = object : Migration(20, 21) {
         connection.execSQL("ALTER TABLE `agenda_calendar_event_cache` ADD COLUMN `recurrenceRule` TEXT")
     }
 }
+
+val MIGRATION_21_22 = object : Migration(21, 22) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `agenda_task` ADD COLUMN `boardStatus` TEXT")
+        connection.execSQL("ALTER TABLE `agenda_task` ADD COLUMN `dueDateIso` TEXT")
+        connection.execSQL("ALTER TABLE `agenda_task` ADD COLUMN `completedAt` INTEGER")
+        connection.execSQL(
+            "UPDATE `agenda_task` " +
+                "SET `boardStatus` = CASE WHEN `done` = 1 THEN 'DONE' ELSE 'TODO' END, " +
+                "`completedAt` = CASE WHEN `done` = 1 THEN `updatedAt` ELSE NULL END " +
+                "WHERE `dateIso` IS NULL AND `boardStatus` IS NULL"
+        )
+    }
+}

@@ -53,6 +53,7 @@ import com.melanoxy.noteelus.data.agenda.AgendaEventRecurrence
 import com.melanoxy.noteelus.data.agenda.AgendaLinkableNote
 import com.melanoxy.noteelus.data.agenda.GoogleCalendarEventDraft
 import com.melanoxy.noteelus.data.agenda.toggleDayBit
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetTemplateEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
@@ -82,6 +83,18 @@ import noteelus.composeapp.generated.resources.agenda_a11y_delete_magnet_templat
 import noteelus.composeapp.generated.resources.agenda_add_task_hint
 import noteelus.composeapp.generated.resources.agenda_add_task_priority
 import noteelus.composeapp.generated.resources.agenda_add_task_title
+import noteelus.composeapp.generated.resources.agenda_board_col_done
+import noteelus.composeapp.generated.resources.agenda_board_col_todo
+import noteelus.composeapp.generated.resources.agenda_board_col_waiting
+import noteelus.composeapp.generated.resources.agenda_board_dialog_due_label
+import noteelus.composeapp.generated.resources.agenda_board_dialog_edit_title
+import noteelus.composeapp.generated.resources.agenda_board_dialog_new_title
+import noteelus.composeapp.generated.resources.agenda_board_dialog_status_label
+import noteelus.composeapp.generated.resources.agenda_board_due_next_week
+import noteelus.composeapp.generated.resources.agenda_board_due_none
+import noteelus.composeapp.generated.resources.agenda_board_due_today
+import noteelus.composeapp.generated.resources.agenda_board_due_tomorrow
+import noteelus.composeapp.generated.resources.agenda_board_due_week_end
 import noteelus.composeapp.generated.resources.agenda_detail_dialog_hint
 import noteelus.composeapp.generated.resources.agenda_detail_dialog_title
 import noteelus.composeapp.generated.resources.agenda_event_all_day_label
@@ -725,6 +738,188 @@ fun AgendaTaskDialog(
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().clickable { priority = !priority },
+                ) {
+                    Checkbox(
+                        checked = priority,
+                        onCheckedChange = { priority = it },
+                        colors = CheckboxDefaults.colors(checkedColor = Notee.colors.accent),
+                    )
+                    Text(
+                        text = stringResource(Res.string.agenda_add_task_priority),
+                        style = NoteeStyle().copy(fontSize = 13.sp, color = Notee.colors.text),
+                    )
+                }
+            }
+        },
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AgendaBoardTaskDialog(
+    isEdit: Boolean,
+    today: AgendaDate,
+    weekDays: List<AgendaDate>,
+    initialTitle: String = "",
+    initialPriority: Boolean = false,
+    initialStatus: AgendaBoardStatus = AgendaBoardStatus.TODO,
+    initialDueDateIso: String? = null,
+    onDismiss: () -> Unit,
+    onSave: (title: String, priority: Boolean, status: AgendaBoardStatus, dueDateIso: String?) -> Unit,
+) {
+    var title by remember { mutableStateOf(initialTitle) }
+    var priority by remember { mutableStateOf(initialPriority) }
+    var status by remember { mutableStateOf(initialStatus) }
+    var dueDateIso by remember { mutableStateOf(initialDueDateIso) }
+
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = Notee.colors.accent,
+        unfocusedBorderColor = Notee.colors.border,
+        focusedTextColor = Notee.colors.text,
+        unfocusedTextColor = Notee.colors.text,
+        cursorColor = Notee.colors.accent,
+    )
+
+    val todayIso = today.toIso()
+    val tomorrowIso = today.plusDays(1).toIso()
+    val weekEndIso = today.weekStartMonday().plusDays(4).toIso()
+    val nextWeekIso = today.plusDays(7).toIso()
+
+    NoteeDialogBox(
+        topCenterImageVector = null,
+        dialogTitleResourceId = if (isEdit) Res.string.agenda_board_dialog_edit_title else Res.string.agenda_board_dialog_new_title,
+        dialogTextResourceId = null,
+        dialogTextArgument = null,
+        dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+        onDismissRequest = onDismiss,
+        confirmTextResourceId = Res.string.agenda_save,
+        isConfirmEnabled = title.isNotBlank(),
+        onConfirmation = { onSave(title.trim(), priority, status, dueDateIso) },
+        additionalButtonTextResourceId = null,
+        onAdditionalButtonClicked = {},
+        additionalContent = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text(stringResource(Res.string.agenda_add_task_hint), fontSize = 12.sp) },
+                    singleLine = true,
+                    colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                // Status selector
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = stringResource(Res.string.agenda_board_dialog_status_label),
+                        style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
+                    )
+                    val choices = if (isEdit) {
+                        listOf(
+                            AgendaBoardStatus.TODO to stringResource(Res.string.agenda_board_col_todo),
+                            AgendaBoardStatus.WAITING to stringResource(Res.string.agenda_board_col_waiting),
+                            AgendaBoardStatus.DONE to stringResource(Res.string.agenda_board_col_done),
+                        )
+                    } else {
+                        listOf(
+                            AgendaBoardStatus.TODO to stringResource(Res.string.agenda_board_col_todo),
+                            AgendaBoardStatus.WAITING to stringResource(Res.string.agenda_board_col_waiting),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Notee.colors.insetBg)
+                            .padding(3.dp),
+                    ) {
+                        choices.forEach { (itemStatus, label) ->
+                            SegmentedTabPill(
+                                label = label,
+                                selected = status == itemStatus,
+                                onClick = { status = itemStatus },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+
+                // Deadline quick options + viewed week days
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = stringResource(Res.string.agenda_board_dialog_due_label),
+                        style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
+                    )
+                    val quickOptions = listOf(
+                        null to stringResource(Res.string.agenda_board_due_none),
+                        todayIso to stringResource(Res.string.agenda_board_due_today),
+                        tomorrowIso to stringResource(Res.string.agenda_board_due_tomorrow),
+                        weekEndIso to stringResource(Res.string.agenda_board_due_week_end),
+                        nextWeekIso to stringResource(Res.string.agenda_board_due_next_week),
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        quickOptions.forEach { (optIso, optLabel) ->
+                            val selected = dueDateIso == optIso
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(7.dp))
+                                    .background(if (selected) Notee.colors.accent.copy(alpha = 0.14f) else Notee.colors.insetBg)
+                                    .border(
+                                        0.75.dp,
+                                        if (selected) Notee.colors.accent else Notee.colors.cardBorder,
+                                        RoundedCornerShape(7.dp),
+                                    )
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .clickable { dueDateIso = optIso }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                            ) {
+                                Text(
+                                    text = optLabel,
+                                    style = NoteeStyle().copy(
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = if (selected) Notee.colors.accent else Notee.colors.text,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                    if (weekDays.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            weekDays.forEach { day ->
+                                val iso = day.toIso()
+                                val selected = dueDateIso == iso
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(if (selected) Notee.colors.accent else Notee.colors.insetBg)
+                                        .pointerHoverIcon(PointerIcon.Hand)
+                                        .clickable { dueDateIso = if (selected) null else iso }
+                                        .padding(vertical = 4.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = "${weekdayShortLabel(day.dayOfWeek).take(1)} ${day.day}",
+                                        style = NoteeStyle().copy(
+                                            fontSize = 10.5.sp,
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                            color = if (selected) Notee.colors.onAccent else Notee.colors.textMuted,
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Urgent toggle
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().clickable { priority = !priority },

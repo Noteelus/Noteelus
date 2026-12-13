@@ -28,6 +28,10 @@ enum class AgendaMobileMode {
 
 private const val KEY_DESKTOP_VIEW_MODE = "agenda.desktop.view_mode"
 private const val KEY_DESKTOP_STRIP_OPEN = "agenda.desktop.strip_open"
+private const val KEY_DESKTOP_BOARD_HEIGHT_DP = "agenda.desktop.board_height_dp"
+internal const val DEFAULT_AGENDA_BOARD_HEIGHT_DP = 240f
+internal const val MIN_AGENDA_BOARD_HEIGHT_DP = 160f
+internal const val MAX_AGENDA_BOARD_HEIGHT_DP = 440f
 private const val KEY_DESKTOP_SIDE_NOTE_OPEN = "agenda.desktop.side_note_open"
 private const val KEY_DESKTOP_SIDE_NOTE_PREVIEW = "agenda.desktop.side_note_preview"
 private const val KEY_DESKTOP_SIDE_NOTE_SPLIT_RATIO = "agenda.desktop.side_note_split_ratio"
@@ -51,6 +55,12 @@ class AgendaPreferences(private val settings: DeviceSettings) {
         settings.boolean(KEY_DESKTOP_STRIP_OPEN) ?: true
     )
     val stripOpenFlow: StateFlow<Boolean> = stripOpenState.asStateFlow()
+
+    private val boardHeightDpState = MutableStateFlow(
+        (settings.float(KEY_DESKTOP_BOARD_HEIGHT_DP) ?: DEFAULT_AGENDA_BOARD_HEIGHT_DP)
+            .coerceIn(MIN_AGENDA_BOARD_HEIGHT_DP, MAX_AGENDA_BOARD_HEIGHT_DP)
+    )
+    val boardHeightDpFlow: StateFlow<Float> = boardHeightDpState.asStateFlow()
 
     private val sideNoteOpenState = MutableStateFlow(
         settings.boolean(KEY_DESKTOP_SIDE_NOTE_OPEN) ?: false
@@ -79,6 +89,12 @@ class AgendaPreferences(private val settings: DeviceSettings) {
     fun setStripOpen(open: Boolean) {
         settings.setBoolean(KEY_DESKTOP_STRIP_OPEN, open)
         stripOpenState.value = open
+    }
+
+    fun setBoardHeightDp(heightDp: Float) {
+        val clamped = heightDp.coerceIn(MIN_AGENDA_BOARD_HEIGHT_DP, MAX_AGENDA_BOARD_HEIGHT_DP)
+        settings.setFloat(KEY_DESKTOP_BOARD_HEIGHT_DP, clamped)
+        boardHeightDpState.value = clamped
     }
 
     fun setSideNoteOpen(open: Boolean) {

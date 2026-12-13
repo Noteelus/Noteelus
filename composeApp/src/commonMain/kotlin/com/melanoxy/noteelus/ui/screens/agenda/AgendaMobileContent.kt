@@ -524,7 +524,7 @@ fun AgendaMobileContent(
                 }
             }
         } else {
-            // Mobile Week Mode
+            // Mobile Week / Board Mode
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -533,10 +533,9 @@ fun AgendaMobileContent(
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                AgendaThisWeekVerticalPanel(
+                AgendaBoardCompactPanel(
                     snapshot = snapshot,
-                    spaceById = spaceById,
-                    defaultAccent = defaultAccent,
+                    today = today,
                     callbacks = callbacks,
                 )
 

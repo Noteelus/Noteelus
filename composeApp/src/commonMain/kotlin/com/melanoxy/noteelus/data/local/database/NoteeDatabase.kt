@@ -86,7 +86,8 @@ import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPref
     // 19: Weekly Agenda tables (magnets, tasks, week meta, pinned notes, calendar cache & links), migrated via MIGRATION_18_19.
     // 20: Standalone day-attached notes (`agenda_pinned_note.dateIso`), migrated via MIGRATION_19_20.
     // 21: Event recurrence rule (`agenda_calendar_event_cache.recurrenceRule`), migrated via MIGRATION_20_21.
-    version = 21,
+    // 22: Continuous GTD agenda board fields (`agenda_task.boardStatus`, `dueDateIso`, `completedAt`), migrated via MIGRATION_21_22.
+    version = 22,
 )
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class NoteeDatabase : RoomDatabase() {

@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.data.agenda
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
@@ -319,5 +320,58 @@ class AgendaRepositoryTest {
         val endDecWeek = AgendaDate(2026, 12, 28)
         val snapDecEnd = repo.observeWeekSnapshot(listOf(spaceId), spaceId, endDecWeek).first()
         assertTrue(snapDecEnd.eventsByDay["2026-12-30"].orEmpty().any { it.event.title == "Facture" })
+    }
+
+    @Test
+    fun continuousBoardHandlesStatusesExpirationArchivingAndDaySync() = runTest {
+        val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        val today = AgendaDate(2026, 12, 15)
+        val viewedWeek = AgendaDate(2026, 12, 14)
+
+        val tTodo = repo.addBoardTask(spaceId, "Devis client", AgendaBoardStatus.TODO, priority = true, dueDateIso = "2026-12-17")
+        val tWait = repo.addBoardTask(spaceId, "Colis 27", AgendaBoardStatus.WAITING, dueDateIso = "2026-12-18")
+        val tExpired = repo.addBoardTask(spaceId, "Appeler garage", AgendaBoardStatus.TODO, dueDateIso = "2026-12-12")
+        val tDone = repo.addBoardTask(spaceId, "Domaine", AgendaBoardStatus.DONE)
+
+        // Move tDone >7 days into the past for archiving check
+        val eightDaysMs = 8L * 24 * 60 * 60 * 1000L
+        fakeNow += eightDaysMs
+        val tRecentDone = repo.addBoardTask(spaceId, "Maquette", AgendaBoardStatus.DONE)
+
+        val snap1 = repo.observeWeekSnapshot(listOf(spaceId), spaceId, viewedWeek, today).first()
+        assertEquals(listOf("Devis client"), snap1.boardTodoTasks.map { it.task.title })
+        assertEquals(listOf("Colis 27"), snap1.boardWaitingTasks.map { it.task.title })
+        assertEquals(listOf("Maquette"), snap1.boardDoneTasks.map { it.task.title })
+        assertEquals(listOf("Appeler garage"), snap1.boardExpiredTasks.map { it.task.title })
+        assertEquals(listOf("Domaine"), snap1.boardArchivedTasks.map { it.task.title })
+
+        // Continuous across weeks: navigating to next week still preserves the exact board lists
+        val snapOtherWeek = repo.observeWeekSnapshot(listOf(spaceId), spaceId, viewedWeek.plusDays(14), today).first()
+        assertEquals(listOf(tTodo), snapOtherWeek.boardTodoTasks.map { it.task.uuid })
+        assertEquals(listOf(tWait), snapOtherWeek.boardWaitingTasks.map { it.task.uuid })
+
+        // Synced into day column above when dueDateIso falls inside viewed week
+        assertEquals(listOf("Devis client"), snap1.dayTasksByDay["2026-12-17"].orEmpty().map { it.task.title })
+        assertEquals(listOf("Colis 27"), snap1.dayTasksByDay["2026-12-18"].orEmpty().map { it.task.title })
+
+        // Toggling done updates both board and day column
+        repo.toggleTaskDone(tTodo)
+        val snap2 = repo.observeWeekSnapshot(listOf(spaceId), spaceId, viewedWeek, today).first()
+        assertTrue(snap2.boardDoneTasks.any { it.task.uuid == tTodo })
+        assertTrue(snap2.dayTasksByDay["2026-12-17"].orEmpty().single().task.done)
+
+        // Rescuing expired task to today moves it back to TODO
+        repo.setTaskDueDate(tExpired, today.toIso())
+        val snap3 = repo.observeWeekSnapshot(listOf(spaceId), spaceId, viewedWeek, today).first()
+        assertEquals(emptyList(), snap3.boardExpiredTasks)
+        assertTrue(snap3.boardTodoTasks.any { it.task.uuid == tExpired })
+
+        // Clear/archive all visible done tasks
+        val archivedCount = repo.archiveAllDoneBoardTasks(listOf(spaceId))
+        assertEquals(2, archivedCount)
+        val snap4 = repo.observeWeekSnapshot(listOf(spaceId), spaceId, viewedWeek, today).first()
+        assertEquals(emptyList(), snap4.boardDoneTasks)
+        assertTrue(snap4.boardArchivedTasks.any { it.task.uuid == tRecentDone })
+        assertTrue(snap4.boardArchivedTasks.any { it.task.uuid == tDone })
     }
 }
