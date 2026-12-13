@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.180] - 2026-12-13
+- Clarified the post-capture preview preference into a **Show preview after capture** toggle in **Settings -> Quick Capture** (across all 7 languages) and added a quick **Aperçu après capture** switch directly in the menu bar popover.
+- Updated **Extract text (OCR)** captures to respect the preview preference too, copying or saving directly with a toast notification when post-capture preview is turned off.
+
 ## [1.0.179] - 2026-12-13
 - Fixed global shortcut recording in **Settings -> Quick Capture** (corrected Compose modifier order so recorded keys are captured reliably, paused active OS hotkeys and in-app shortcut handlers during recording, added `F1–F12`/Numpad/`Space`/AZERTY support with dynamic macOS Carbon keyboard layout resolution, and auto-resolved duplicate shortcut assignments).
 - Added a customizable **Extract text (OCR)** global shortcut (`Ctrl+Shift+O` on macOS, `Ctrl+Alt+Shift+O` on Windows/Linux by default), shown in the menu bar tray popover and configurable in Settings.
