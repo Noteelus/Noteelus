@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.190",
+  "version": "1.0.191",
   "publishedAt": "2026-12-13",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.190",
-  "summary": "- Added **Tiny Noteelus** mode for opening external files (`.md`, `.markdown`, `.txt`, `.json`, `.docx`, `.odt`, `.rtf`, `.html`, `.pdf`) without importing them immediately: files accumulate in ephemeral tabs in an independent lightweight desktop window (or dedicated full-screen view on mobile), work even while the library is locked, support live **Preview / Split / Source** switching with direct disk save (`Cmd/Ctrl+S`) for text formats, and let you selectively **Add to Noteelus** or **Add all** into any chosen space, container, or folder. - Redesigned **NoteeGraph** charts (`graph-line`, `graph-bar`, `graph-pie`) with framed top-lit cards, dashed horizontal guides, tabular Inter labels, sculpted gradient bars with rounded outer tips, smooth monotone curves with translucent area washes and ringed nodes, dimensional donut charts with center totals and share badges, and interactive hover tooltips and slice lift.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.191",
+  "summary": "- Dramatically improved **NoteeGraph** rendering, scrolling, and hover performance: pre-computed axes, `TextLayoutResult`s (with an expanded text measurer cache), `Path`s, and `Brush`es inside `drawWithCache`; added an offscreen resting `ImageBitmap` cache (throttled during live resize, height-slider drag, and rapid typing, while keeping crisp vector output for PDF/image exports); removed expensive Skia `clipPath` / `ClipOp.Difference` passes; and moved hover tracking and pane hover-ring animations completely to the draw phase with O(log N) binary search and zero recompositions. - Extended the **Files** library (and gallery picker) so every media type and document can be opened directly in large view or played without needing to insert it into a note: videos and sounds now open inside the full-window **Large View** (with a new centered audio player stage, Spacebar play/pause, volume/mute controls, and automatic pause on close or container lock), PDFs and other documents open via the system viewer, and every tile gains a one-click hover open button, a bottom-bar **Open large / Play / Open** action button when selected (even with no note open), and extended long-press and `Enter` shortcuts across all file types.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.190-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.190/Noteelus-1.0.190-mac-apple-silicon.pkg",
-      "size": 132448891,
-      "sha256": "98ab90d5369bc52796204dcec3dc05d98ee10e815db4d45a66d1a2f029e016c8"
+      "name": "Noteelus-1.0.191-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.191/Noteelus-1.0.191-mac-apple-silicon.pkg",
+      "size": 132545059,
+      "sha256": "3f3898d06763d522fa1666bdc7a334173365c9da7c3794d2776f8d652e7b55f8"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.190-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.190/Noteelus-1.0.190-mac-intel.pkg",
-      "size": 144243746,
-      "sha256": "9ed2742bc51a8e69f7f2a47d0e330acae0e12e615827d64e4662275975df7de4"
+      "name": "Noteelus-1.0.191-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.191/Noteelus-1.0.191-mac-intel.pkg",
+      "size": 144339771,
+      "sha256": "6f9d18f373c56f9563888bd60974de721b5bb3ac4b796213e143dafcb5fa2801"
     },
     "windows": {
-      "name": "Noteelus-1.0.190-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.190/Noteelus-1.0.190-windows.exe",
-      "size": 99773381,
-      "sha256": "829762b4e1cdccbf0a896ae0f5508cbb84378348d0c43551c5aefd63d38b004d"
+      "name": "Noteelus-1.0.191-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.191/Noteelus-1.0.191-windows.exe",
+      "size": 99868710,
+      "sha256": "7c2ba3ac45eb1ff6edfa8493f72be85cdab6f292101593cdf501fedd2fdbf5e4"
     },
     "android": {
-      "name": "Noteelus-1.0.190-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.190/Noteelus-1.0.190-android.apk",
-      "size": 16084890,
-      "sha256": "b36ace48512f4daa0beefde0fd5e05846fc76160c23f0cdb3f57151abb21b417"
+      "name": "Noteelus-1.0.191-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.191/Noteelus-1.0.191-android.apk",
+      "size": 16101402,
+      "sha256": "1f661c2864f4a9dbb1c87317233bcda54cb14eb3a8c500ace41fbee1756e0a7d"
     }
   }
 }
