@@ -13,7 +13,7 @@
   --blue: #1985F6;
   --header-bg: rgba(250, 249, 245, .86);
   --frame-border: rgba(27, 27, 30, .11);
-  --frame-spine: rgba(224, 83, 60, .82);
+  --frame-spine: #1B1B1E;
   --frame-shadow: rgba(15, 20, 32, .18);
   --serif: "New York", "Iowan Old Style", "Palatino Linotype", Georgia, "Songti SC", serif;
   --display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
@@ -36,8 +36,8 @@
   --coral-soft: rgba(255, 129, 105, .14);
   --blue: #5EA2FF;
   --header-bg: rgba(18, 22, 29, .86);
-  --frame-border: rgba(236, 239, 244, .14);
-  --frame-spine: rgba(255, 129, 105, .74);
+  --frame-border: rgba(236, 239, 244, .18);
+  --frame-spine: #06080C;
   --frame-shadow: rgba(0, 0, 0, .44);
   color-scheme: dark;
 }
