@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="google-site-verification" content="gaNjoG3JSvoCFA81aDTU7nF5WNjf_nSTpF2fOa_lQkw">
 <title>Noteelus · Plain text, quietly coming alive.</title>
-<meta name="description" content="A quiet, private space for your notes, budgets, travel maps, and photos. Stored on your own devices. No account. No server.">
+<meta name="description" content="A quiet, private space for your notes, weekly agenda, budgets, travel maps, and photos. Stored on your own devices. No account. No server.">
 <link rel="canonical" href="https://noteelus.github.io/">
 <link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
 <link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
@@ -13,12 +13,12 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Noteelus">
 <meta property="og:title" content="Noteelus · Plain text, quietly coming alive.">
-<meta property="og:description" content="A quiet, private space for your notes, budgets, travel maps, and photos. Stored on your own devices. No account. No server.">
+<meta property="og:description" content="A quiet, private space for your notes, weekly agenda, budgets, travel maps, and photos. Stored on your own devices. No account. No server.">
 <meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=6">
 <meta property="og:url" content="https://noteelus.github.io/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Noteelus · Plain text, quietly coming alive.">
-<meta name="twitter:description" content="A quiet, private space for your notes, budgets, travel maps, and photos. Stored on your own devices. No account. No server.">
+<meta name="twitter:description" content="A quiet, private space for your notes, weekly agenda, budgets, travel maps, and photos. Stored on your own devices. No account. No server.">
 <meta name="twitter:image" content="https://noteelus.github.io/assets/og.png?v=6">
 <script type="application/ld+json">
 {
@@ -27,7 +27,7 @@
   "name": "Noteelus",
   "applicationCategory": "ProductivityApplication",
   "operatingSystem": "macOS, Windows, Android",
-  "description": "A quiet, private space for your notes, budgets, travel maps, and photos. Stored on your own devices. No account. No server.",
+  "description": "A quiet, private space for your notes, weekly agenda, budgets, travel maps, and photos. Stored on your own devices. No account. No server.",
   "url": "https://noteelus.github.io/",
   "downloadUrl": "https://noteelus.github.io/download/",
   "image": "https://noteelus.github.io/assets/icon-512.png?v=3",
@@ -96,7 +96,7 @@
     <div class="wrap">
       <img class="emblem" src="/assets/icon-256.png?v=3" width="56" height="56" alt="Noteelus app icon">
       <h1 data-i18n-html="hero.title">Plain text, quietly <em>coming alive</em>.</h1>
-      <p class="lede" data-i18n="hero.sub">A quiet, private space for your notes, budgets, travel maps, and photos. Stored on your own devices. No account. No server.</p>
+      <p class="lede" data-i18n="hero.sub">A quiet, private space for your notes, weekly agenda, budgets, travel maps, and photos. Stored on your own devices. No account. No server.</p>
       <p class="platforms-line" data-i18n="hero.platforms">macOS · Windows · Android · iPhone coming soon</p>
 
       <div class="frame hero-shot">
@@ -156,7 +156,19 @@
         </div>
       </div>
 
-      <div class="row">
+      <div class="row" id="agenda">
+        <div class="row-copy">
+          <h2 data-i18n="agenda.title">A calm weekly agenda, right inside your notes.</h2>
+          <p data-i18n="agenda.lede">Arrange your week with reusable magnets, tasks, day notes, a resizable side note workspace, and optional Google Calendar sync.</p>
+          <a class="quiet-link" href="/guide/weekly-agenda/" data-i18n="agenda.link">Explore the Agenda guide</a>
+        </div>
+        <div class="row-media frame">
+          <img class="theme-light" src="/assets/guide/guide-agenda.jpg?v=1" width="1600" height="1057" loading="lazy" alt="Noteelus Weekly Agenda in Light mode showing reusable magnets, 7-day timeline columns, tasks, day notes, and the collapsible This week bar.">
+          <img class="theme-dark" src="/assets/guide/guide-agenda-dark.jpg?v=1" width="1600" height="1057" loading="lazy" alt="Noteelus Weekly Agenda in Dark Ink mode showing reusable magnets, 7-day timeline columns, tasks, day notes, and the collapsible This week bar.">
+        </div>
+      </div>
+
+      <div class="row is-reverse">
         <div class="row-copy">
           <h2 data-i18n="gal.title">Every photo, video, and PDF in one gallery.</h2>
           <p data-i18n="gal.lede">Browse every picture, GIF, video clip, voice memo, and document across your notes in one place, and reuse them anytime.</p>
@@ -167,7 +179,7 @@
         </div>
       </div>
 
-      <div class="row is-reverse" id="privacy">
+      <div class="row" id="privacy">
         <div class="row-copy">
           <h2 data-i18n="priv.title">Private by default. Lock what matters.</h2>
           <p data-i18n="priv.lede">No account to sign up for, no servers reading your notes. Everything stays on your device, and you can lock any sensitive folder with your own password.</p>
@@ -247,7 +259,7 @@
   <div>© 2026 Noteelus</div>
 </footer>
 
-<script src="/assets/i18n.js?v=16"></script>
+<script src="/assets/i18n.js?v=17"></script>
 <script src="/assets/site.js?v=12"></script>
 </body>
 </html>

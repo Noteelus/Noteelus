@@ -12,6 +12,7 @@ Tudo fica armazenado localmente no seu computador ou celular. Você não precisa
 - [Planejar e reviver viagens](/guide/travel-journal/) | Reúna seu roteiro, lista de bagagem, PDFs de hotel, fotos e mapas 3D ou 2D offline em uma única nota.
 - [Orçamentos, receitas e listas ao vivo](/guide/everyday-calculators/) | Altere o número de porções ou um valor do orçamento e deixe tabelas e gráficos recalcularem na hora.
 - [Espaços, navegadores e busca rápida](/guide/spaces-and-organization/) | Separe Pessoal, Trabalho e Viagens, e escolha qual navegador abre os links em cada Espaço.
+- [Agenda semanal e ímãs](/guide/weekly-agenda/) | Organize sua semana com ímãs reutilizáveis, tarefas, notas ligadas a dias, um painel lateral para notas e Google Agenda.
 - [Fotos, vídeos e editor assistido](/guide/photos-and-video-editor/) | Recorte fotos, remova trechos indesejados de vídeos, escolha faixas de áudio e navegue por todos os arquivos em uma só galeria.
 - [Capturas da barra e área de transferência](/guide/quick-capture-and-clipboard/) | Capture telas, páginas com rolagem manual, vídeo com áudio, web clips, texto por OCR e histórico local da área de transferência pela barra do sistema.
 - [Sincronização entre computador e celular](/guide/phone-and-sync/) | Envie o app Android para o seu celular com um código QR e sincronize entre dispositivos usando o seu próprio Google Drive.

@@ -12,6 +12,7 @@ Tout reste enregistré localement sur votre ordinateur ou votre téléphone. Vou
 - [Préparer et revivre ses voyages](/guide/travel-journal/) | Rassemblez itinéraire, liste de bagages, PDF d'hôtel, photos et cartes 3D ou 2D hors ligne dans une seule note.
 - [Budgets, recettes et listes](/guide/everyday-calculators/) | Modifiez un nombre de portions ou un montant pour que vos tableaux et graphiques se recalculent aussitôt.
 - [Espaces, navigateurs et recherche](/guide/spaces-and-organization/) | Gardez Personnel, Travail et Voyages séparés, et choisissez quel navigateur ouvre les liens dans chaque Espace.
+- [Agenda hebdomadaire et magnets](/guide/weekly-agenda/) | Organisez votre semaine avec des magnets réutilisables, des tâches, des notes liées aux jours, un volet note et Google Agenda.
 - [Photos, vidéos et éditeur](/guide/photos-and-video-editor/) | Recadrez vos photos, coupez des passages vidéo, choisissez la piste audio et parcourez tous vos fichiers dans une galerie.
 - [Captures et presse-papiers](/guide/quick-capture-and-clipboard/) | Prenez des captures d'écran, défilantes ou vidéo avec son, des Webclips, du texte OCR et consultez l'historique du presse-papiers depuis la barre de menu.
 - [Synchronisation ordinateur et mobile](/guide/phone-and-sync/) | Envoyez l'application Android sur votre téléphone par QR code et synchronisez vos appareils via votre propre Google Drive.

@@ -13,13 +13,14 @@ Se o Noteelus já estiver instalado no seu Mac ou PC com Windows, você pode tra
 
 ::media{light="/assets/guide/guide-phone-install.jpg" dark="/assets/guide/guide-phone-install-dark.jpg" alt="Janela Instalar no meu celular do Noteelus exibindo um código QR e instruções passo a passo para instalação no Android." caption="Envie o instalador Android direto do computador pelo Wi-Fi local usando um código QR."}
 
-## 2. Sincronize entre dispositivos com o Google Drive
+## 2. Sincronize entre dispositivos com Google Drive e Agenda
 
-A sincronização com o Google Drive é opcional. Ao ativá-la em **Configurações → Google Drive**:
+A sincronização com Google Drive e Google Agenda é opcional. Ao ativá-la em **Configurações → Google Drive e Agenda**:
 
 - **Privada no seu próprio Drive**: O Noteelus cria uma única pasta `Noteelus` no seu Google Drive e só acessa os arquivos que ele próprio cria ali dentro. Ele não vê seus outros arquivos nem suas fotos do Drive.
 - **Sincronização direta**: Os dados trafegam diretamente entre seus dispositivos e o Google Drive, sem nenhum servidor intermediário do Noteelus.
 - **Uma conta Google por Espaço**: Sincronize **Pessoal** com seu Gmail pessoal, **Trabalho** com sua conta profissional e mantenha um Espaço privado estritamente **Apenas local**.
+- **Login único para Drive e Agenda**: Um único login no Google conecta Drive e Google Agenda juntos (ou você pode adicionar contas exclusivas para calendário). Ímãs, tarefas, metas semanais e notas fixadas sincronizam em privado dentro da pasta `Noteelus` no Drive.
 - **Proteção contra conflitos**: Se você editar a mesma nota offline em dois dispositivos, o Noteelus preserva as duas versões em vez de sobrescrever suas edições sem avisar.
 
 > [!tip] Desconexão por dispositivo

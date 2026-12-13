@@ -13,13 +13,14 @@
 
 ::media{light="/assets/guide/guide-phone-install.jpg" dark="/assets/guide/guide-phone-install-dark.jpg" alt="Noteelus 安装到手机对话框，显示二维码和分步 Android 安装说明。" caption="通过本地 Wi-Fi 用二维码直接从电脑将 Android 安装包发送至手机。"}
 
-## 2. 使用 Google Drive 在多设备间同步
+## 2. 使用 Google Drive 与日历在多设备间同步
 
-Google Drive 同步完全可选。当你在**设置 → Google Drive** 中开启后：
+Google Drive 和 Google 日历同步完全可选。当你在**设置 → Google Drive 与日历**中开启后：
 
 - **仅限你自己的 Drive**：Noteelus 会在你的 Google Drive 中创建一个 `Noteelus` 文件夹，且仅能访问它自己在该文件夹内创建的文件，无法查看你的其他 Drive 文件或照片。
 - **设备直连同步**：数据直接在你的设备与 Google Drive 之间传输，中间没有第三方 Noteelus 服务器。
 - **每个空间可绑定不同 Google 账号**：用个人 Gmail 同步**个人**空间，用工作账号同步**工作**空间，而把私密空间保持为**仅存本地**。
+- **一次登录同时连接 Drive 与日历**：一次 Google 授权即可同时连接 Drive 和 Google 日历（也可以额外添加仅用于日历的账号）。日程磁贴、待办任务、本周目标与置顶笔记都会通过 Drive `Noteelus` 文件夹私密同步。
 - **冲突保护**：如果你在两台设备上离线修改了同一篇笔记，Noteelus 会同时保留两个版本，不会默默覆盖你的修改。
 
 > [!tip] 仅退出当前设备

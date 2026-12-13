@@ -12,6 +12,7 @@ Noteelus 是一款支持 macOS、Windows 与 Android 的离线笔记本。你可
 - [规划与重温旅程](/guide/travel-journal/) | 将行程表、行李清单、酒店 PDF、照片与离线 3D 或 2D 地图放在同一篇笔记中。
 - [预算、食谱与动态清单](/guide/everyday-calculators/) | 修改人数或预算金额，表格与图表会立即重新计算。
 - [空间、浏览器与快速搜索](/guide/spaces-and-organization/) | 将个人、工作与旅行笔记分开存放，并为每个空间指定打开链接的浏览器。
+- [每周日程与磁贴](/guide/weekly-agenda/) | 用磁贴、待办任务、日期笔记、侧边笔记面板以及可选的 Google 日历来安排每周计划。
 - [照片、视频与辅助编辑器](/guide/photos-and-video-editor/) | 裁剪照片、剪除视频中不需要的片段、选择音轨，并在一个图库中浏览所有文件。
 - [菜单栏捕获与剪贴板](/guide/quick-capture-and-clipboard/) | 从菜单栏快速截图、手动滚动截长图、录制带声音的屏幕视频、剪藏网页、OCR 取字并查看本地剪贴板历史。
 - [电脑与手机同步](/guide/phone-and-sync/) | 通过二维码将 Android 应用发送到手机，并利用你自己的 Google Drive 在多设备间同步。

@@ -60,6 +60,14 @@ Hop across **Personal**, **Work**, and **Travel** Spaces without mixing client n
 
 ![Switching between Personal, Work and Travel Spaces in Noteelus](assets/gifs/spaces.gif)
 
+---
+
+## Weekly Agenda, Magnets & Side Note Workspace
+
+Plan your week in one global view combining recurring reusable **Magnets**, day and weekly tasks, standalone day-linked notes, a resizable side **Note** editor/preview panel beside the Desktop Agenda, and optional Google Calendar sync with a unified single Google sign-in.
+
+![Noteelus Weekly Agenda showing magnets, 7-day timeline columns, day tasks, day notes, and This week strip](assets/guide/guide-agenda.jpg)
+
 ![Unified Files Gallery showing images, animated GIFs, video, audio and PDF backlinks](assets/comp-files-gallery.jpg)
 
 ---
@@ -90,7 +98,7 @@ Seal any container with its own password and one-time recovery key: titles, bodi
 Noteelus ships **zero analytics, zero telemetry, and zero Noteelus backend servers**:
 
 - **Offline by default**: Notes, formulas, charts, maps, exports, and encrypted containers run 100% locally.
-- **Optional Google Drive sync**: Uses strictly the non-sensitive `drive.file` OAuth scope, interacting only with the `Noteelus` folder created by the app. Sealed containers upload already encrypted.
+- **Optional Google Drive & Calendar sync**: A single Google sign-in connects `drive.file` (interacting only with the `Noteelus` folder created by the app, where sealed containers upload already encrypted and agenda magnets/tasks sync privately) plus optional Google Calendar access (`calendar.events`, `calendar.calendarlist.readonly`).
 - **Optional map lookup / `::api` blocks**: Online city geocoding (Photon OSM) or user-written `::api` fetches only run when explicitly triggered inside a note.
 
 Read the full [Privacy Policy](https://noteelus.github.io/privacy.html), [Terms of Use](https://noteelus.github.io/terms.html), and [Third-Party Open-Source Notices](THIRD_PARTY_NOTICES.md).

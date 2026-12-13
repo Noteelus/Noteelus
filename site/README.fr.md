@@ -60,6 +60,14 @@ Passez instantanément entre **Personnel**, **Travail** et **Voyages**, et retro
 
 ![Changement entre les Espaces Personnel, Travail et Voyages dans Noteelus](assets/gifs/spaces.gif)
 
+---
+
+## Agenda hebdomadaire, magnets & volet note
+
+Organisez votre semaine dans une vue globale réunissant **magnets** réutilisables, tâches du jour et de la semaine, notes liées aux jours, volet **Note** redimensionnable à droite sur ordinateur (Éditeur / Rendu) et synchronisation optionnelle avec Google Agenda en une seule connexion Google.
+
+![Agenda hebdomadaire Noteelus avec magnets, colonnes horaires sur 7 jours, tâches, notes du jour et barre Cette semaine](assets/guide/guide-agenda.jpg)
+
 ![Galerie unifiée des fichiers avec filtres par type et liens vers les notes](assets/comp-files-gallery.jpg)
 
 ---
@@ -90,7 +98,7 @@ Scellez un conteneur avec son propre mot de passe et sa clé de secours unique :
 Noteelus ne contient **ni traceur, ni télémétrie, ni serveur Noteelus** :
 
 - **100 % hors-ligne par défaut** : notes, formules, cartes, exports et conteneurs chiffrés tournent localement.
-- **Synchro Google Drive optionnelle** : utilise uniquement le scope limité `drive.file` sur le seul dossier `Noteelus` créé par l'app. Les conteneurs scellés partent déjà chiffrés.
+- **Synchro Google Drive & Agenda optionnelle** : une seule connexion Google autorise `drive.file` (uniquement le dossier `Noteelus` créé par l'app, où partent les conteneurs déjà chiffrés et vos magnets/tâches) ainsi que Google Agenda en option (`calendar.events`, `calendar.calendarlist.readonly`).
 - **Recherche en ligne / blocs `::api`** : uniquement sur action explicite dans une note.
 
 Voir la [Politique de confidentialité](https://noteelus.github.io/privacy.html), les [Conditions d'utilisation](https://noteelus.github.io/terms.html) et les [Licences open-source](THIRD_PARTY_NOTICES.md).

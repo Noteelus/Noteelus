@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.178] - 2026-12-13
+- Wired the Agenda side-note expand (`⤢`) button to Noteelus's minimalist view toggle (hiding/showing the side action rail and top bar cleanly).
+- Centered the live current-time clock label (`HH:mm`) vertically alongside its coral dot and hairline on Today's timeline.
+- Added the **Weekly Agenda & Magnets** User Guide page across all 7 languages with Light and Dark Retina screenshots, and updated the website homepage, shortcuts, sync guide, and READMEs.
+
 ## [1.0.177] - 2026-12-13
 - Replaced the Desktop **Agenda** header **Note** button with Noteelus's native right-edge unfold handle (`◀`) and native 3-dot splitter pill when expanded.
 - Removed the duplicate note title header band and trailing expand button inside the **Agenda** side note in both **Editor** and **Preview** modes.

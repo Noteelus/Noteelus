@@ -13,13 +13,14 @@ Bilgisayarınızda Noteelus zaten kuruluysa Android uygulamasını doğrudan ev 
 
 ::media{light="/assets/guide/guide-phone-install.jpg" dark="/assets/guide/guide-phone-install-dark.jpg" alt="Bir QR kodu ve adım adım Android kurulum yönergelerini gösteren Noteelus Telefonuma yükle penceresi." caption="Android yükleyicisini bir QR koduyla yerel Wi-Fi üzerinden doğrudan bilgisayarınızdan gönderin."}
 
-## 2. Google Drive ile Cihazlar Arasında Eşitleyin
+## 2. Google Drive ve Ajanda ile Cihazlar Arasında Eşitleyin
 
-Google Drive eşitlemesi isteğe bağlıdır. **Ayarlar → Google Drive** bölümünden etkinleştirdiğinizde:
+Google Drive ve Google Takvim eşitlemesi isteğe bağlıdır. **Ayarlar → Google Drive ve Ajanda** bölümünden etkinleştirdiğinizde:
 
 - **Kendi Drive'ınıza özel**: Noteelus Google Drive'ınızda tek bir `Noteelus` klasörü oluşturur ve yalnızca o klasör içinde oluşturduğu dosyalara erişebilir. Diğer Drive dosyalarınızı veya fotoğraflarınızı göremez.
 - **Doğrudan eşitleme**: Veriler arada üçüncü taraf bir Noteelus sunucusu olmadan doğrudan cihazlarınız ile Google Drive arasında gider.
 - **Alan başına bir Google hesabı**: **Kişisel** Alanını kişisel Gmail hesabınızla, **İş** Alanını iş hesabınızla eşitleyin ve özel bir Alanı kesinlikle **Yalnızca yerel** tutun.
+- **Tek oturumla Drive ve Takvim**: Tek Google girişi hem Drive'ı hem Google Takvim'i bağlar (isterseniz yalnızca takvim hesapları da ekleyebilirsiniz). Mıknatıslar, görevler, haftalık hedefler ve sabitlenen notlar Drive `Noteelus` klasörünüzde gizli biçimde eşitlenir.
 - **Çakışma güvenliği**: Aynı notu iki cihazda çevrimdışı düzenlerseniz Noteelus değişikliklerinizi sessizce ezmek yerine her iki sürümü de korur.
 
 > [!tip] Cihaza özel çıkış yapma

@@ -32,6 +32,14 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.data.agenda.AgendaCalendarEventView
+import com.melanoxy.noteelus.data.agenda.AgendaCalendarSyncStatus
+import com.melanoxy.noteelus.data.agenda.AgendaDate
+import com.melanoxy.noteelus.data.agenda.AgendaDesktopViewMode
+import com.melanoxy.noteelus.data.agenda.AgendaMagnetInstanceView
+import com.melanoxy.noteelus.data.agenda.AgendaPinnedNoteView
+import com.melanoxy.noteelus.data.agenda.AgendaTaskView
+import com.melanoxy.noteelus.data.agenda.AgendaWeekSnapshot
 import com.melanoxy.noteelus.data.capture.CaptureDestinationKind
 import com.melanoxy.noteelus.data.capture.CaptureNoteSummary
 import com.melanoxy.noteelus.data.capture.CaptureShortcutAction
@@ -48,6 +56,11 @@ import com.melanoxy.noteelus.data.keychain.KeychainCustomField
 import com.melanoxy.noteelus.data.keychain.KeychainEntry
 import com.melanoxy.noteelus.data.keychain.KeychainEntryKind
 import com.melanoxy.noteelus.data.keychain.KeychainRepository
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetInstanceEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetTemplateEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaPinnedNoteEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaTaskEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
@@ -87,6 +100,8 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.N
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapStepUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapUiState
 import com.melanoxy.noteelus.ui.components.items.mediaEditor.MediaEditorDialog
+import com.melanoxy.noteelus.ui.screens.agenda.AgendaDesktopContent
+import com.melanoxy.noteelus.ui.screens.agenda.AgendaUiCallbacks
 import com.melanoxy.noteelus.ui.screens.composition.LocalPictureLoads
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
@@ -1260,5 +1275,210 @@ class GuideCaptureTest {
 
         captureVariant("guide-map-2d-photos.png", ThemeMode.Light, DarkBackground.Graphite)
         captureVariant("guide-map-2d-photos-dark.png", ThemeMode.Dark, DarkBackground.Ink)
+    }
+
+    @Test
+    fun captureAgendaBoard() {
+        if (!shouldRun()) return
+
+        val mon = AgendaDate(2026, 12, 7)
+        val tue = AgendaDate(2026, 12, 8)
+        val wed = AgendaDate(2026, 12, 9)
+        val thu = AgendaDate(2026, 12, 10)
+        val fri = AgendaDate(2026, 12, 11)
+        val sat = AgendaDate(2026, 12, 12)
+        val sun = AgendaDate(2026, 12, 13)
+        val nowMs = thu.toLocalEpochMillis(10, 45)
+
+        val templates = listOf(
+            AgendaMagnetTemplateEntity("tpl-sport", 1L, "Workout", "run", ContainerColor.Green.name, 0),
+            AgendaMagnetTemplateEntity("tpl-shop", 1L, "Groceries", "shopping_cart", ContainerColor.Gold.name, 1),
+            AgendaMagnetTemplateEntity("tpl-remote", 1L, "Remote", "home", ContainerColor.Blue.name, 2),
+            AgendaMagnetTemplateEntity("tpl-doctor", 1L, "Doctor", "stethoscope", ContainerColor.Coral.name, 3),
+            AgendaMagnetTemplateEntity("tpl-laundry", 1L, "Laundry", "laundry", ContainerColor.Violet.name, 4),
+            AgendaMagnetTemplateEntity("tpl-dinner", 1L, "Dinner", "utensils", ContainerColor.Coral.name, 5),
+            AgendaMagnetTemplateEntity("tpl-focus", 1L, "Focus", "target", ContainerColor.Blue.name, 6),
+        )
+        val byUuid = templates.associateBy { it.uuid }
+        fun mag(id: String, tplId: String, d: AgendaDate, done: Boolean = false, detail: String = "", repeat: Int = 1) =
+            AgendaMagnetInstanceView(
+                instance = AgendaMagnetInstanceEntity(id, 1L, tplId, d.toIso(), detail = detail, done = done, recurrenceMask = repeat),
+                template = byUuid[tplId],
+            )
+        fun ev(
+            id: String,
+            title: String,
+            d: AgendaDate,
+            startH: Int,
+            startM: Int,
+            endH: Int,
+            endM: Int,
+            colorHex: String,
+            allDay: Boolean = false,
+            linkedTitle: String? = null,
+        ) = AgendaCalendarEventView(
+            event = AgendaCalendarEventCacheEntity(
+                accountEmail = "alex@gmail.com",
+                calendarId = "primary",
+                eventId = id,
+                spaceId = 1L,
+                title = title,
+                startEpochMs = d.toLocalEpochMillis(startH, startM),
+                endEpochMs = d.toLocalEpochMillis(endH, endM),
+                allDay = allDay,
+                colorHex = colorHex,
+            ),
+            linkedNoteId = if (linkedTitle != null) 42L else null,
+            linkedNoteTitle = linkedTitle,
+        )
+
+        val snapshot = AgendaWeekSnapshot(
+            weekStart = mon,
+            weekIso = mon.isoWeekKey(),
+            templates = templates,
+            magnetInstancesByDay = mapOf(
+                mon.toIso() to listOf(
+                    mag("m1", "tpl-remote", mon, done = true),
+                    mag("m2", "tpl-sport", mon, done = true, detail = "5 km loop"),
+                ),
+                tue.toIso() to listOf(
+                    mag("m3", "tpl-focus", tue, done = true),
+                ),
+                wed.toIso() to listOf(
+                    mag("m4", "tpl-shop", wed, detail = "Market list"),
+                ),
+                thu.toIso() to listOf(
+                    mag("m5", "tpl-remote", thu),
+                    mag("m6", "tpl-dinner", thu, repeat = 0, detail = "Brasserie 20:00"),
+                ),
+                fri.toIso() to listOf(
+                    mag("m7", "tpl-sport", fri),
+                ),
+                sat.toIso() to listOf(
+                    mag("m8", "tpl-laundry", sat),
+                ),
+            ),
+            dayTasksByDay = mapOf(
+                mon.toIso() to listOf(
+                    AgendaTaskView(AgendaTaskEntity("t1", 1L, dateIso = mon.toIso(), title = "Send slides", done = true), null, null),
+                ),
+                thu.toIso() to listOf(
+                    AgendaTaskView(AgendaTaskEntity("t2", 1L, dateIso = thu.toIso(), title = "Pick up dry cleaning", priority = true), null, null),
+                ),
+                fri.toIso() to listOf(
+                    AgendaTaskView(AgendaTaskEntity("t3", 1L, dateIso = fri.toIso(), title = "Check-in flight"), 42L, "Lisbon Weekend"),
+                ),
+            ),
+            weeklyTasks = listOf(
+                AgendaTaskView(AgendaTaskEntity("wt1", 1L, weekIso = mon.isoWeekKey(), title = "Renew transit pass", done = true), null, null),
+                AgendaTaskView(AgendaTaskEntity("wt2", 1L, weekIso = mon.isoWeekKey(), title = "Book train tickets for holidays", priority = true), null, null),
+                AgendaTaskView(AgendaTaskEntity("wt3", 1L, weekIso = mon.isoWeekKey(), title = "Clean up Downloads folder"), null, null),
+            ),
+            rolloverOpenTasks = emptyList(),
+            rolloverDismissed = true,
+            weeklyGoal = "Finish Q4 roadmap & prepare Lisbon trip",
+            pinnedNotes = listOf(
+                AgendaPinnedNoteView(AgendaPinnedNoteEntity("pn1", 1L, "note-groceries"), 10L, "Weekly Groceries", false, noteIcon = "shopping_cart"),
+                AgendaPinnedNoteView(AgendaPinnedNoteEntity("pn2", 1L, "note-lisbon"), 42L, "Lisbon Weekend", false, noteIcon = "compass"),
+            ),
+            dayNotesByDay = mapOf(
+                tue.toIso() to listOf(
+                    AgendaPinnedNoteView(AgendaPinnedNoteEntity("dn1", 1L, "note-review", dateIso = tue.toIso()), 11L, "Project Notes", false, noteIcon = "sparkles"),
+                ),
+                thu.toIso() to listOf(
+                    AgendaPinnedNoteView(AgendaPinnedNoteEntity("dn2", 1L, "note-pack", dateIso = thu.toIso()), 12L, "Packing List", false, noteIcon = "briefcase"),
+                ),
+            ),
+            eventsByDay = mapOf(
+                mon.toIso() to listOf(
+                    ev("e1", "Design sync", mon, 10, 0, 11, 0, "#5A90CC"),
+                    ev("e2", "Guitar lesson", mon, 18, 0, 19, 0, "#A594F0"),
+                ),
+                tue.toIso() to listOf(
+                    ev("e3", "Dentist checkup", tue, 9, 0, 10, 0, "#FF8169"),
+                    ev("e4", "Roadmap workshop", tue, 14, 0, 16, 0, "#5A90CC"),
+                ),
+                wed.toIso() to listOf(
+                    ev("e5", "Product sprint review", wed, 11, 0, 12, 30, "#46A758"),
+                ),
+                thu.toIso() to listOf(
+                    ev("e6", "Coffee with Sam", thu, 9, 30, 10, 15, "#E09132"),
+                    ev("e7", "Architecture review", thu, 14, 30, 16, 0, "#5A90CC", linkedTitle = "Lisbon Weekend"),
+                    ev("e8", "Dinner downtown", thu, 20, 0, 22, 0, "#FF8169"),
+                ),
+                fri.toIso() to listOf(
+                    ev("e9", "Winter market", fri, 0, 0, 23, 59, "#A594F0", allDay = true),
+                    ev("e10", "Team lunch", fri, 12, 30, 14, 0, "#46A758"),
+                ),
+                sat.toIso() to listOf(
+                    ev("e11", "Weekend trip", sat, 9, 0, 12, 0, "#E09132", linkedTitle = "Lisbon Weekend"),
+                ),
+                sun.toIso() to emptyList(),
+            ),
+        )
+
+        val callbacks = AgendaUiCallbacks(
+            onClose = {},
+            onShiftWeek = {},
+            onResetToday = {},
+            onSelectDay = {},
+            onSetDesktopViewMode = {},
+            onToggleStripOpen = {},
+            onSyncCalendar = {},
+            onOpenCalendarSettings = {},
+            onOpenNewEvent = {},
+            onEditEvent = {},
+            onOpenAddDayTask = {},
+            onOpenAddWeeklyTask = {},
+            onToggleTaskDone = {},
+            onToggleTaskPriority = {},
+            onLinkNoteToTask = {},
+            onUnlinkNoteFromTask = {},
+            onDeleteTask = {},
+            onPlaceMagnet = { _, _ -> },
+            onToggleMagnetDone = {},
+            onEditMagnetDetail = {},
+            onToggleMagnetRepeat = {},
+            onPromoteMagnetToEvent = {},
+            onDeleteMagnetInstance = {},
+            onOpenMagnetManager = {},
+            onEditWeeklyGoal = {},
+            onRolloverPreviousWeek = {},
+            onDismissRollover = {},
+            onOpenPinNotePicker = {},
+            onUnpinNote = {},
+            onOpenNote = {},
+        )
+
+        fun captureVariant(outName: String, themeMode: ThemeMode, darkBg: DarkBackground) {
+            TestScene(width = 2240, height = 1480, density = 2f) {
+                NoteeTheme(
+                    themeMode = themeMode,
+                    darkBackground = darkBg,
+                    accent = AccentColor.Coral,
+                ) {
+                    AgendaDesktopContent(
+                        snapshot = snapshot,
+                        today = thu,
+                        selectedDateIso = thu.toIso(),
+                        viewMode = AgendaDesktopViewMode.Columns,
+                        stripOpen = true,
+                        spaces = emptyList(),
+                        activeSpace = null,
+                        defaultAccent = AccentColor.Coral,
+                        syncStatus = AgendaCalendarSyncStatus.Idle,
+                        isCalendarConnected = true,
+                        callbacks = callbacks,
+                        nowMillis = nowMs,
+                    )
+                }
+            }.use { scene ->
+                scene.stepFrames(15, 24L)
+                savePng(decodePng(scene.pngAtTheClock()), File(outRoot, outName))
+            }
+        }
+
+        captureVariant("guide-agenda.png", ThemeMode.Light, DarkBackground.Graphite)
+        captureVariant("guide-agenda-dark.png", ThemeMode.Dark, DarkBackground.Ink)
     }
 }

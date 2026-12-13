@@ -39,6 +39,12 @@
           "file": "spaces-and-organization.md"
         },
         {
+          "slug": "weekly-agenda",
+          "title": "Agenda semanal e imanes",
+          "description": "Organiza tu semana con imanes reutilizables, tareas, notas vinculadas al día, un panel lateral para notas y Google Calendar opcional.",
+          "file": "weekly-agenda.md"
+        },
+        {
           "slug": "photos-and-video-editor",
           "title": "Fotos, vídeos y editor asistido",
           "description": "Recorta fotos, corta fragmentos de vídeos con vista previa en vivo, elige pistas de audio y portadas y explora tus archivos en una galería.",

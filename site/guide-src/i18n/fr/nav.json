@@ -39,6 +39,12 @@
           "file": "spaces-and-organization.md"
         },
         {
+          "slug": "weekly-agenda",
+          "title": "Agenda hebdomadaire et magnets",
+          "description": "Organisez votre semaine avec des magnets réutilisables, des tâches, des notes liées, un volet note latéral et Google Agenda en option.",
+          "file": "weekly-agenda.md"
+        },
+        {
           "slug": "photos-and-video-editor",
           "title": "Photos, vidéos et éditeur",
           "description": "Recadrez vos photos, découpez des passages vidéo avec aperçu en direct, choisissez la piste audio et parcourez tous vos fichiers.",
