@@ -446,8 +446,10 @@ fun NoteeMainScreen(
                 sharedComponentViewModel.closeAgenda()
                 sharedComponentViewModel.openSettings()
             }
-            if (platformIsDesktop() && isAgendaSideNoteOpen) {
+            if (platformIsDesktop()) {
                 AgendaNoteSplitPane(
+                    isSideNoteOpen = isAgendaSideNoteOpen,
+                    onOpenSideNote = { sharedComponentViewModel.setAgendaSideNoteOpen(true) },
                     splitRatio = agendaSideNoteSplitRatio,
                     onSplitRatioChange = sharedComponentViewModel::setAgendaSideNoteSplitRatio,
                     agendaContent = {
@@ -458,8 +460,6 @@ fun NoteeMainScreen(
                             onOpenCalendarSettings = openCalendarSettings,
                             onClose = sharedComponentViewModel::closeAgenda,
                             defaultAccent = userPreferences?.accentColor ?: AccentColor.Coral,
-                            isSideNoteOpen = true,
-                            onToggleSideNote = sharedComponentViewModel::toggleAgendaSideNote,
                         )
                     },
                     noteContent = {
@@ -479,10 +479,13 @@ fun NoteeMainScreen(
                                         onTabMenuAction = { noteId, action -> actionBarUiState.onActionClick(action.forNote(noteId)) },
                                         editorResults = compositionViewModel.editorResultsStateFlow,
                                         fileNames = editorViewModel.fileNamesStateFlow,
+                                        showTabAdditionalOptions = false,
                                     )
                                 }
                             },
                             previewContent = {
+                                val sideTabs by editorViewModel.editorUiState.noteeTabUiState.tabListStateFlow.collectAsStateWithLifecycle()
+                                val selectedSideTabIndex = sideTabs.indexOfFirst { it.selected }
                                 Column(
                                     modifier = Modifier
                                         .fillMaxSize()
@@ -492,12 +495,15 @@ fun NoteeMainScreen(
                                         modifier = Modifier,
                                         noteeTabUiState = editorViewModel.editorUiState.noteeTabUiState,
                                         onTabMenuAction = { noteId, action -> actionBarUiState.onActionClick(action.forNote(noteId)) },
+                                        showAdditionalOptions = false,
                                     )
                                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                                         WithTextScale(textScale) {
                                             CompositionScreen(
                                                 compositionUiState = sideCompositionUiState,
                                                 scrollSync = null,
+                                                embeddedUnderTabs = true,
+                                                embeddedTopStartRounded = selectedSideTabIndex != 0,
                                             )
                                         }
                                     }
@@ -514,8 +520,6 @@ fun NoteeMainScreen(
                     onOpenCalendarSettings = openCalendarSettings,
                     onClose = sharedComponentViewModel::closeAgenda,
                     defaultAccent = userPreferences?.accentColor ?: AccentColor.Coral,
-                    isSideNoteOpen = false,
-                    onToggleSideNote = if (platformIsDesktop()) sharedComponentViewModel::toggleAgendaSideNote else null,
                 )
             }
         }

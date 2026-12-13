@@ -106,6 +106,7 @@ fun EditorScreen(
     resultsWay: EditorResultsWay = EditorResultsWay.After,
     // The names the files were added with, by their stored names: the identifiers folded show them
     fileNames: StateFlow<Map<String, String>>? = null,
+    showTabAdditionalOptions: Boolean = true,
 ) {
 
     // A plain value, not a delegate: a key event must carry the bufferId this field was composed
@@ -153,6 +154,7 @@ fun EditorScreen(
             modifier = Modifier,
             noteeTabUiState = editorUiState.noteeTabUiState,
             onTabMenuAction = onTabMenuAction,
+            showAdditionalOptions = showTabAdditionalOptions,
         )
 
         val editorCardShape = RoundedCornerShape(
