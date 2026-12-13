@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.notee.NOTEE_GRAPH_COLORS
@@ -15,6 +16,7 @@ import com.melanoxy.noteelus.ui.theme.accentColorOf
 import com.melanoxy.noteelus.utils.generateDistinctMaterialColors
 import org.jetbrains.compose.resources.StringResource
 
+@Immutable
 data class NoteeGraphUiState(
     val title: String,
     val graphType: String, // line, bar or pie; todo later to enum GraphType
@@ -35,6 +37,7 @@ data class NoteeGraphUiState(
 
 // The settings panel of a graph: what its fence says now, and the writes of each control. Each one
 // rewrites only its own part of the fence line
+@Immutable
 data class NoteeGraphSettingsUiState(
     val kind: String, // line, bar or pie
     val title: String,
@@ -49,8 +52,10 @@ data class NoteeGraphSettingsUiState(
     val onColor: (rank: Int, color: String) -> Unit,
 )
 
+@Immutable
 data class NoteeGraphSeriesColor(val label: String, val color: String?)
 
+@Immutable
 data class NoteeGraphItem(
     val label: String,
     val color: Color,
@@ -61,6 +66,7 @@ data class NoteeGraphItem(
 )
 
 // A chip of a graph, in a few words, with the text of the note it names
+@Immutable
 data class NoteeGraphChipUiState(
     val text: StringResource,
     val args: List<String> = emptyList(),

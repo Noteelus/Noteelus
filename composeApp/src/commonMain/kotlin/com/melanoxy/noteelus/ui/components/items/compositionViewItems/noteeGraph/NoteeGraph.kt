@@ -1,7 +1,6 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.hoverable
@@ -23,6 +22,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,29 +34,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.ui.screens.composition.LocalDrawsPdf
@@ -65,9 +60,46 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.abs
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 internal val GraphCardRadius = 14.dp
+
+@Immutable
+private data class GraphPlotKey(
+    val graphType: String,
+    val graphItems: List<NoteeGraphItem>,
+    val xLabels: List<String>?,
+    val sliceColors: List<Color>,
+    val height: Int,
+)
+
+// Holds discrete hover targets read ONLY during the draw phase (never in composition) alongside
+// plain non-State references to the latest prepared plot geometry for zero-allocation hit-testing.
+@Stable
+private class GraphInteractionState {
+    var hoveredXValue by mutableStateOf<Double?>(null)
+    var hoveredPointerSlice by mutableStateOf<Int?>(null)
+    var hoveredLegendIndex by mutableStateOf<Int?>(null)
+
+    var cartesianPlot: PreparedCartesianPlot? = null
+    var donutPlot: PreparedDonutPlot? = null
+}
+
+// Tracks rapid consecutive rebuilds (window resize, height-slider drag, rapid typing in split view)
+// so steady graphs cache immediately for 120fps scroll/hover while interactive drags never churn bitmaps.
+@Stable
+private class GraphCacheThrottle {
+    var lastBuildMark: TimeMark? = null
+
+    fun shouldCacheImmediately(): Boolean {
+        val prev = lastBuildMark
+        val now = TimeSource.Monotonic.markNow()
+        lastBuildMark = now
+        return prev == null || prev.elapsedNow() > 250.milliseconds
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -75,108 +107,131 @@ fun NoteeGraph(
     modifier: Modifier = Modifier,
     noteeGraphUiState: NoteeGraphUiState,
 ) {
-    val textMeasurer = rememberTextMeasurer()
+    // Generous cache so axis ticks, wrapped labels, and tooltip entries never thrash on hover
+    val textMeasurer = rememberTextMeasurer(cacheSize = 64)
     val palette = rememberGraphPalette()
     val fontFamily = NoteeFontFamily()
     val forPdf = LocalDrawsPdf.current
     val forExport = forPdf || LocalPictureLoads.current != null
     val fontFeatures = if (forPdf) "liga 0, clig 0, calt 0" else "tnum"
-    val density = LocalDensity.current
 
-    val isPie = noteeGraphUiState.graphType == "pie"
-    val isBar = noteeGraphUiState.graphType == "bar"
-    val slices = if (isPie) noteeGraphUiState.graphItems.firstOrNull()?.yValues.orEmpty() else emptyList()
-    val donutArcs = remember(isPie, slices, noteeGraphUiState.sliceColors, noteeGraphUiState.xLabels) {
-        if (isPie) buildDonutSlices(slices, noteeGraphUiState.sliceColors, noteeGraphUiState.xLabels) else emptyList()
+    val plotKey = remember(
+        noteeGraphUiState.graphType,
+        noteeGraphUiState.graphItems,
+        noteeGraphUiState.xLabels,
+        noteeGraphUiState.sliceColors,
+        noteeGraphUiState.height,
+    ) {
+        GraphPlotKey(
+            graphType = noteeGraphUiState.graphType,
+            graphItems = noteeGraphUiState.graphItems,
+            xLabels = noteeGraphUiState.xLabels,
+            sliceColors = noteeGraphUiState.sliceColors,
+            height = noteeGraphUiState.height,
+        )
+    }
+
+    val isPie = plotKey.graphType == "pie"
+    val donutArcs = remember(plotKey) {
+        if (isPie) {
+            val slices = plotKey.graphItems.firstOrNull()?.yValues.orEmpty()
+            buildDonutSlices(slices, plotKey.sliceColors, plotKey.xLabels)
+        } else {
+            emptyList()
+        }
     }
     val primaryColor = if (isPie) {
         donutArcs.firstOrNull()?.color ?: Notee.colors.accent
     } else {
-        noteeGraphUiState.graphItems.firstOrNull()?.color ?: Notee.colors.accent
+        plotKey.graphItems.firstOrNull()?.color ?: Notee.colors.accent
     }
 
-    var pointerOffset by remember(noteeGraphUiState) { mutableStateOf<Offset?>(null) }
-    var hoveredLegendIndex by remember(noteeGraphUiState) { mutableStateOf<Int?>(null) }
-    var canvasSizePx by remember { mutableStateOf(IntSize.Zero) }
+    val interactionState = remember(plotKey) { GraphInteractionState() }
+    val cacheThrottle = remember { GraphCacheThrottle() }
 
-    // Keep last computed Cartesian geometry so pointer moves snap to exact plotted X values
-    var plotGeometry by remember(noteeGraphUiState) { mutableStateOf<CartesianPlotGeometry?>(null) }
+    val cardModifier = remember(palette, primaryColor) {
+        Modifier.drawWithCache {
+            val radiusPx = GraphCardRadius.toPx()
+            val cr = CornerRadius(radiusPx, radiusPx)
+            val borderStrokePx = 1.dp.toPx()
+
+            // Exterior bottom-edge shadow arcs (strictly outside the card so translucent light-mode
+            // surfaces stay pure without any expensive ClipOp.Difference path clip)
+            val shadowPath1 = buildCardBottomShadowPath(size.width, size.height, radiusPx, 1.dp.toPx())
+            val shadowPath2 = buildCardBottomShadowPath(size.width, size.height, radiusPx, 2.dp.toPx())
+            val shadowStroke1 = Stroke(width = 1.25.dp.toPx(), cap = StrokeCap.Round)
+            val shadowStroke2 = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round)
+            val shadowColor1 = palette.cardAmbientShadow
+            val shadowColor2 = palette.cardAmbientShadow.copy(alpha = palette.cardAmbientShadow.alpha * 0.45f)
+
+            val bgBrush = Brush.verticalGradient(
+                colors = listOf(palette.cardTopBg, palette.cardBottomBg),
+                startY = 0f,
+                endY = size.height.coerceAtLeast(1f),
+            )
+
+            val bloomRadius = minOf(maxOf(size.width * 0.36f, 140.dp.toPx()), 240.dp.toPx())
+            val bloomCenter = Offset(size.width * 0.14f, 0f)
+            val bloomBrush = Brush.radialGradient(
+                colors = listOf(
+                    primaryColor.copy(alpha = if (palette.isDark) 0.085f else 0.035f),
+                    Color.Transparent,
+                ),
+                center = bloomCenter,
+                radius = bloomRadius,
+            )
+            // Bound bloom fill tightly to the quadrant where alpha > 0 while preserving top corners
+            val bloomSize = Size(
+                minOf(size.width, bloomCenter.x + bloomRadius),
+                minOf(size.height, bloomRadius),
+            )
+
+            val highlightY = 0.75.dp.toPx()
+            val highlightStart = Offset(radiusPx * 0.75f, highlightY)
+            val highlightEnd = Offset((size.width - radiusPx * 0.75f).coerceAtLeast(radiusPx * 0.75f), highlightY)
+            val highlightStrokeWidth = 1.dp.toPx()
+
+            val borderBrush = Brush.verticalGradient(
+                colors = listOf(palette.cardBorderTop, palette.cardBorderBottom),
+                startY = 0f,
+                endY = size.height.coerceAtLeast(1f),
+            )
+            val borderTopLeft = Offset(borderStrokePx / 2f, borderStrokePx / 2f)
+            val borderSize = Size(
+                (size.width - borderStrokePx).coerceAtLeast(0f),
+                (size.height - borderStrokePx).coerceAtLeast(0f),
+            )
+            val borderCr = CornerRadius((radiusPx - borderStrokePx / 2f).coerceAtLeast(0f))
+            val borderStroke = Stroke(width = borderStrokePx)
+
+            onDrawBehind {
+                drawPath(path = shadowPath2, color = shadowColor2, style = shadowStroke2)
+                drawPath(path = shadowPath1, color = shadowColor1, style = shadowStroke1)
+                drawRoundRect(brush = bgBrush, size = size, cornerRadius = cr)
+                drawRoundRect(brush = bloomBrush, size = bloomSize, cornerRadius = cr)
+                if (highlightEnd.x > highlightStart.x) {
+                    drawLine(
+                        color = palette.cardInnerHighlight,
+                        start = highlightStart,
+                        end = highlightEnd,
+                        strokeWidth = highlightStrokeWidth,
+                    )
+                }
+                drawRoundRect(
+                    brush = borderBrush,
+                    topLeft = borderTopLeft,
+                    size = borderSize,
+                    cornerRadius = borderCr,
+                    style = borderStroke,
+                )
+            }
+        }
+    }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .drawBehind {
-                val radiusPx = GraphCardRadius.toPx()
-                val cr = CornerRadius(radiusPx, radiusPx)
-                val cardRect = RoundRect(Rect(Offset.Zero, size), cr)
-                val cardPath = Path().apply { addRoundRect(cardRect) }
-
-                // Subtle 2-layer exterior ambient shadow (clipped OUTSIDE cardPath so it never tints
-                // the translucent card interior)
-                clipPath(cardPath, clipOp = ClipOp.Difference) {
-                    drawRoundRect(
-                        color = palette.cardAmbientShadow.copy(alpha = palette.cardAmbientShadow.alpha * 0.45f),
-                        topLeft = Offset(0f, 2.dp.toPx()),
-                        size = size,
-                        cornerRadius = cr,
-                    )
-                    drawRoundRect(
-                        color = palette.cardAmbientShadow,
-                        topLeft = Offset(0f, 1.dp.toPx()),
-                        size = size,
-                        cornerRadius = cr,
-                    )
-                }
-
-                // Top-lit card surface gradient + soft primary accent corner bloom
-                drawPath(
-                    path = cardPath,
-                    brush = Brush.verticalGradient(
-                        colors = listOf(palette.cardTopBg, palette.cardBottomBg),
-                        startY = 0f,
-                        endY = size.height.coerceAtLeast(1f),
-                    ),
-                )
-                clipPath(cardPath) {
-                    val bloomRadius = maxOf(size.width * 0.55f, 160.dp.toPx())
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                primaryColor.copy(alpha = if (palette.isDark) 0.08f else 0.032f),
-                                Color.Transparent,
-                            ),
-                            center = Offset(size.width * 0.14f, 0f),
-                            radius = bloomRadius,
-                        ),
-                        radius = bloomRadius,
-                        center = Offset(size.width * 0.14f, 0f),
-                    )
-                    // Delicate top inner highlight bevel
-                    drawLine(
-                        color = palette.cardInnerHighlight,
-                        start = Offset(radiusPx * 0.6f, 0.75.dp.toPx()),
-                        end = Offset(size.width - radiusPx * 0.6f, 0.75.dp.toPx()),
-                        strokeWidth = 1.dp.toPx(),
-                    )
-                }
-
-                // Crisp top-lit hairline border
-                val borderStroke = 1.dp.toPx()
-                drawRoundRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(palette.cardBorderTop, palette.cardBorderBottom),
-                        startY = 0f,
-                        endY = size.height.coerceAtLeast(1f),
-                    ),
-                    topLeft = Offset(borderStroke / 2f, borderStroke / 2f),
-                    size = Size(
-                        (size.width - borderStroke).coerceAtLeast(0f),
-                        (size.height - borderStroke).coerceAtLeast(0f),
-                    ),
-                    cornerRadius = CornerRadius((radiusPx - borderStroke / 2f).coerceAtLeast(0f)),
-                    style = Stroke(width = borderStroke),
-                )
-            }
+            .then(cardModifier)
             .padding(top = 12.dp, bottom = 10.dp),
     ) {
         if (noteeGraphUiState.title.isNotEmpty()) {
@@ -219,310 +274,54 @@ fun NoteeGraph(
             )
         }
 
-        // Passive pointer hover tracking (never consumes clicks, long-presses, or scroll)
-        val hoverModifier = if (forExport) {
-            Modifier
-        } else {
-            Modifier.pointerInput(noteeGraphUiState) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Main)
-                        when (event.type) {
-                            PointerEventType.Enter, PointerEventType.Move -> {
-                                pointerOffset = event.changes.firstOrNull()?.position
-                            }
-                            PointerEventType.Exit -> {
-                                pointerOffset = null
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
         if (isPie) {
             if (donutArcs.isNotEmpty()) {
-                val hoverPopPx = with(density) { 6.dp.toPx() }
-                val pointerSlice = pointerOffset?.let { pos ->
-                    if (canvasSizePx.width > 0 && canvasSizePx.height > 0) {
-                        hitTestDonutSlice(
-                            pointer = pos,
-                            canvasSize = Size(canvasSizePx.width.toFloat(), canvasSizePx.height.toFloat()),
-                            arcs = donutArcs,
-                            hoverPopPx = hoverPopPx,
-                        )
-                    } else null
-                }
-                val activeSlice = hoveredLegendIndex ?: pointerSlice
-
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(noteeGraphUiState.height.dp)
-                        .padding(vertical = 4.dp, horizontal = 8.dp)
-                        .onSizeChanged { canvasSizePx = it }
-                        .then(hoverModifier),
-                ) {
-                    drawSculptedDonut(
-                        arcs = donutArcs,
-                        palette = palette,
-                        textMeasurer = textMeasurer,
-                        fontFamily = fontFamily,
-                        fontFeatures = fontFeatures,
-                        hoveredSliceIndex = activeSlice,
-                    )
-                }
-            }
-        } else if (noteeGraphUiState.graphItems.isNotEmpty()) {
-            // Resolve hovered X value from pointer position
-            val hoveredXValue = remember(pointerOffset, plotGeometry, noteeGraphUiState.graphItems) {
-                val ptr = pointerOffset ?: return@remember null
-                val geom = plotGeometry ?: return@remember null
-                val plotRight = canvasSizePx.width - geom.rightPadding
-                val plotBottom = canvasSizePx.height - geom.bottomPadding
-                if (ptr.x < geom.leftPadding - 16f || ptr.x > plotRight + 16f ||
-                    ptr.y < geom.topPadding - 16f || ptr.y > plotBottom + 16f
-                ) {
-                    return@remember null
-                }
-                val allXs = noteeGraphUiState.graphItems
-                    .flatMap { item -> graphPoints(item.xValues, item.yValues).map { it.first } }
-                    .distinct()
-                allXs.minByOrNull { x -> abs(geom.xToPx(x) - ptr.x) }
-            }
-
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(noteeGraphUiState.height.dp)
-                    .align(Alignment.CenterHorizontally)
-                    .clipToBounds()
-                    .onSizeChanged { canvasSizePx = it }
-                    .then(hoverModifier),
-            ) {
-                val canvasWidth = size.width
-                val canvasHeight = size.height
-
-                val yAxis = graphAxis(
-                    noteeGraphUiState.graphItems.flatMap { it.yValues } + if (isBar) listOf(0.0) else emptyList(),
-                    maxTicks = graphTicksFor(noteeGraphUiState.height.toFloat()),
-                )
-                val xAxis = (noteeGraphUiState.xLabels?.let { graphLabelAxis(it.size) }
-                    ?: graphAxis(noteeGraphUiState.graphItems.flatMap { it.xValues }))
-                    .let { axis -> if (isBar) axis.withRoomForBars() else axis }
-
-                val xUnitLabel = noteeGraphUiState.graphItems.firstOrNull()?.xUnitLabel ?: ""
-                val yUnitLabel = noteeGraphUiState.graphItems.firstOrNull()?.yUnitLabel ?: ""
-                val xLabels = noteeGraphUiState.xLabels
-                    ?: xAxis.ticks.map { x -> "${graphTickLabel(x, xAxis.step)}$xUnitLabel" }
-
-                val yMeasureStyle = TextStyle(
-                    fontFamily = fontFamily,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 11.sp,
-                    textAlign = TextAlign.Right,
-                    fontFeatureSettings = fontFeatures,
-                )
-                var maxYLabelWidth = 0f
-                yAxis.ticks.forEach { y ->
-                    val yLabel = textMeasurer.measure(
-                        text = "${graphTickLabel(y, yAxis.step)}$yUnitLabel",
-                        style = yMeasureStyle,
-                    )
-                    maxYLabelWidth = maxOf(maxYLabelWidth, yLabel.size.width.toFloat())
-                }
-
-                val xMeasureStyle = TextStyle(
-                    fontFamily = fontFamily,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 11.sp,
-                    textAlign = TextAlign.Center,
-                    fontFeatureSettings = fontFeatures,
-                )
-                var maxXLabelHeight = 0f
-                var maxXLabelWidth = 0f
-                xLabels.forEach { label ->
-                    val xLabel = textMeasurer.measure(text = label, style = xMeasureStyle)
-                    maxXLabelHeight = maxOf(maxXLabelHeight, xLabel.size.height.toFloat())
-                    maxXLabelWidth = maxOf(maxXLabelWidth, xLabel.size.width.toFloat())
-                }
-
-                val (initialLeftPadding, initialRightPadding) = graphLabelRoom(
-                    width = canvasWidth,
-                    left = maxYLabelWidth + 24.dp.toPx(),
-                    right = maxOf(18.dp.toPx(), maxXLabelWidth / 2f + 12.dp.toPx()),
-                )
-                var leftPadding = initialLeftPadding
-                val rightPadding = initialRightPadding
-                val topPadding = 16.dp.toPx()
-
-                var xScale = (canvasWidth - (leftPadding + rightPadding)) / (xAxis.end - xAxis.start)
-                val tickGap = (xAxis.step * xScale).toFloat()
-
-                var xLabelEvery = graphLabelEvery(
-                    tickGap = tickGap,
-                    labelWidth = maxXLabelWidth + maxXLabelHeight / 2f,
-                )
-                var xLabelWidth: Float? = null
-                var xLabelSize: TextUnit = 11.sp
-                var isXLabelSlanted = false
-                if (xLabelEvery > 1 && noteeGraphUiState.xLabels != null && xLabels.size <= MAX_WRAPPED_LABELS) {
-                    xLabelEvery = 1
-                    val room = tickGap * 0.92f
-                    fun longestWord(size: TextUnit) = xLabels.flatMap { it.split(' ') }.maxOfOrNull { word ->
-                        textMeasurer.measure(
-                            word,
-                            TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Medium, fontSize = size),
-                        ).size.width
-                    } ?: 0
-                    when {
-                        longestWord(11.sp) <= room -> xLabelWidth = room
-                        longestWord(9.5.sp) <= room -> {
-                            xLabelWidth = room
-                            xLabelSize = 9.5.sp
-                        }
-                        else -> {
-                            isXLabelSlanted = true
-                            xLabelWidth = SLANTED_LABEL_LENGTH.dp.toPx()
-                            xLabelSize = 9.5.sp
-                        }
-                    }
-                    if (isXLabelSlanted) {
-                        val firstMeasured = xLabels.firstOrNull()?.let { first ->
-                            textMeasurer.measureGraphXLabel(first, xLabelWidth, xLabelSize, true, fontFamily, fontFeatures).size
-                        }
-                        val slantedLeftNeed = ((firstMeasured?.width ?: 0) * SLANT_COS) + 12.dp.toPx()
-                        val (slantedLeft, _) = graphLabelRoom(
-                            width = canvasWidth,
-                            left = maxOf(leftPadding, slantedLeftNeed),
-                            right = rightPadding,
-                        )
-                        if (slantedLeft > leftPadding) {
-                            leftPadding = slantedLeft
-                            xScale = (canvasWidth - (leftPadding + rightPadding)) / (xAxis.end - xAxis.start)
-                        }
-                    }
-                    maxXLabelHeight = xLabels.maxOf { label ->
-                        val measured = textMeasurer.measureGraphXLabel(
-                            text = label,
-                            width = xLabelWidth,
-                            size = xLabelSize,
-                            isSlanted = isXLabelSlanted,
-                            fontFamily = fontFamily,
-                            fontFeatures = fontFeatures,
-                        ).size
-                        if (isXLabelSlanted) measured.width * SLANT_SIN + measured.height * SLANT_COS else measured.height.toFloat()
-                    }
-                }
-                val bottomPadding = maxXLabelHeight + 22.dp.toPx()
-                val yScale = (canvasHeight - (topPadding + bottomPadding)) / (yAxis.end - yAxis.start)
-
-                val zeroInRange = 0.0 >= yAxis.start && 0.0 <= yAxis.end
-                val baselineY = if (zeroInRange) {
-                    (canvasHeight - (bottomPadding + (0.0 - yAxis.start) * yScale)).toFloat()
-                } else {
-                    canvasHeight - bottomPadding
-                }
-
-                val geom = CartesianPlotGeometry(
-                    leftPadding = leftPadding,
-                    rightPadding = rightPadding,
-                    topPadding = topPadding,
-                    bottomPadding = bottomPadding,
-                    xAxis = xAxis,
-                    yAxis = yAxis,
-                    xScale = xScale,
-                    yScale = yScale,
-                    baselineY = baselineY,
-                    xLabels = xLabels,
-                    yUnitLabel = yUnitLabel,
-                    xUnitLabel = xUnitLabel,
-                    xLabelEvery = xLabelEvery,
-                    xLabelWidth = xLabelWidth,
-                    xLabelSize = xLabelSize,
-                    isXLabelSlanted = isXLabelSlanted,
-                )
-                plotGeometry = geom
-
-                drawGraphGrid(
-                    geometry = geom,
-                    isBar = isBar,
-                    textMeasurer = textMeasurer,
+                DonutGraphCanvas(
+                    plotKey = plotKey,
+                    arcs = donutArcs,
                     palette = palette,
+                    textMeasurer = textMeasurer,
                     fontFamily = fontFamily,
                     fontFeatures = fontFeatures,
+                    forExport = forExport,
+                    interactionState = interactionState,
+                    cacheThrottle = cacheThrottle,
                 )
-
-                if (isBar) {
-                    drawSculptedBars(
-                        items = noteeGraphUiState.graphItems,
-                        geometry = geom,
-                        palette = palette,
-                        hoveredCategoryX = hoveredXValue,
-                        hoveredSeriesIndex = hoveredLegendIndex,
-                    )
-                } else {
-                    drawLuminousLines(
-                        items = noteeGraphUiState.graphItems,
-                        geometry = geom,
-                        palette = palette,
-                        hoveredXValue = hoveredXValue,
-                        hoveredSeriesIndex = hoveredLegendIndex,
-                    )
-                }
-
-                // Floating frosted tooltip for active hovered point/group
-                if (hoveredXValue != null && !forExport) {
-                    val xTol = maxOf(xAxis.step * 1e-3, (xAxis.end - xAxis.start) * 1e-4)
-                    val matchedEntries = noteeGraphUiState.graphItems.mapNotNull { item ->
-                        val point = graphPoints(item.xValues, item.yValues)
-                            .firstOrNull { (px, _) -> abs(px - hoveredXValue) <= xTol }
-                            ?: return@mapNotNull null
-                        val valText = "${formatGraphNumber(point.second)}${item.yUnitLabel}"
-                        Triple(item.color, item.label, valText)
-                    }
-                    if (matchedEntries.isNotEmpty()) {
-                        val headerText = noteeGraphUiState.xLabels?.getOrNull(hoveredXValue.toInt())
-                            ?: "${formatGraphNumber(hoveredXValue)}$xUnitLabel"
-                        val anchorX = geom.xToPx(hoveredXValue)
-                        val avgY = noteeGraphUiState.graphItems.mapNotNull { item ->
-                            graphPoints(item.xValues, item.yValues)
-                                .firstOrNull { (px, _) -> abs(px - hoveredXValue) <= xTol }
-                                ?.let { (_, py) -> geom.yToPx(py, canvasHeight) }
-                        }.average().toFloat()
-                        drawHoverTooltip(
-                            header = headerText,
-                            entries = matchedEntries,
-                            anchorX = anchorX,
-                            anchorY = if (avgY.isFinite()) avgY else canvasHeight / 2f,
-                            palette = palette,
-                            textMeasurer = textMeasurer,
-                            fontFamily = fontFamily,
-                            fontFeatures = fontFeatures,
-                        )
-                    }
-                }
             }
+        } else if (plotKey.graphItems.isNotEmpty()) {
+            CartesianGraphCanvas(
+                plotKey = plotKey,
+                palette = palette,
+                textMeasurer = textMeasurer,
+                fontFamily = fontFamily,
+                fontFeatures = fontFeatures,
+                forExport = forExport,
+                interactionState = interactionState,
+                cacheThrottle = cacheThrottle,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
         }
 
         // Legend micro-pills: series for line/bar, positive slices (+ share %) for pie/donut
-        val legendEntries: List<GraphLegendEntry> = if (isPie) {
-            donutArcs.map { arc ->
-                GraphLegendEntry(
-                    index = arc.sourceIndex,
-                    color = arc.color,
-                    label = arc.label,
-                    badge = formatGraphPercent(arc.share),
-                )
-            }
-        } else {
-            noteeGraphUiState.graphItems.mapIndexed { index, item ->
-                GraphLegendEntry(
-                    index = index,
-                    color = item.color,
-                    label = item.label,
-                    badge = null,
-                )
+        val legendEntries = remember(plotKey, donutArcs) {
+            if (isPie) {
+                donutArcs.map { arc ->
+                    GraphLegendEntry(
+                        index = arc.sourceIndex,
+                        color = arc.color,
+                        label = arc.label,
+                        badge = formatGraphPercent(arc.share),
+                    )
+                }
+            } else {
+                plotKey.graphItems.mapIndexed { index, item ->
+                    GraphLegendEntry(
+                        index = index,
+                        color = item.color,
+                        label = item.label,
+                        badge = null,
+                    )
+                }
             }
         }
 
@@ -540,10 +339,7 @@ fun NoteeGraph(
                         entry = entry,
                         palette = palette,
                         interactive = !forExport,
-                        isHighlighted = hoveredLegendIndex == entry.index,
-                        onHoverChange = { hovered ->
-                            hoveredLegendIndex = if (hovered) entry.index else if (hoveredLegendIndex == entry.index) null else hoveredLegendIndex
-                        },
+                        interactionState = interactionState,
                     )
                 }
             }
@@ -551,6 +347,160 @@ fun NoteeGraph(
     }
 }
 
+@Composable
+private fun DonutGraphCanvas(
+    plotKey: GraphPlotKey,
+    arcs: List<DonutSliceArc>,
+    palette: NoteeGraphPalette,
+    textMeasurer: TextMeasurer,
+    fontFamily: FontFamily,
+    fontFeatures: String?,
+    forExport: Boolean,
+    interactionState: GraphInteractionState,
+    cacheThrottle: GraphCacheThrottle,
+) {
+    val hoverModifier = if (forExport) {
+        Modifier
+    } else {
+        Modifier.pointerInput(plotKey, interactionState) {
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Main)
+                    when (event.type) {
+                        PointerEventType.Enter, PointerEventType.Move -> {
+                            val pos = event.changes.firstOrNull()?.position
+                            interactionState.hoveredPointerSlice = if (pos != null) {
+                                interactionState.donutPlot?.hitTestSlice(pos)
+                            } else {
+                                null
+                            }
+                        }
+                        PointerEventType.Exit -> {
+                            interactionState.hoveredPointerSlice = null
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val drawModifier = remember(arcs, palette, textMeasurer, fontFamily, fontFeatures, forExport, interactionState, cacheThrottle) {
+        Modifier.drawWithCache {
+            val prepared = prepareDonutPlot(
+                canvasWidth = size.width,
+                canvasHeight = size.height,
+                arcs = arcs,
+                palette = palette,
+                density = this,
+                textMeasurer = textMeasurer,
+                fontFamily = fontFamily,
+                fontFeatures = fontFeatures,
+                allowImmediateCache = cacheThrottle.shouldCacheImmediately(),
+            )
+            interactionState.donutPlot = prepared
+            onDrawBehind {
+                val activeSlice = interactionState.hoveredLegendIndex ?: interactionState.hoveredPointerSlice
+                drawPreparedDonutPlot(
+                    prepared = prepared,
+                    hoveredSliceIndex = activeSlice,
+                    forExport = forExport,
+                    textMeasurer = textMeasurer,
+                    fontFamily = fontFamily,
+                    fontFeatures = fontFeatures,
+                )
+            }
+        }
+    }
+
+    Spacer(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(plotKey.height.dp)
+            .padding(vertical = 4.dp, horizontal = 8.dp)
+            .then(hoverModifier)
+            .then(drawModifier),
+    )
+}
+
+@Composable
+private fun CartesianGraphCanvas(
+    plotKey: GraphPlotKey,
+    palette: NoteeGraphPalette,
+    textMeasurer: TextMeasurer,
+    fontFamily: FontFamily,
+    fontFeatures: String?,
+    forExport: Boolean,
+    interactionState: GraphInteractionState,
+    cacheThrottle: GraphCacheThrottle,
+    modifier: Modifier = Modifier,
+) {
+    val hoverModifier = if (forExport) {
+        Modifier
+    } else {
+        Modifier.pointerInput(plotKey, interactionState) {
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Main)
+                    when (event.type) {
+                        PointerEventType.Enter, PointerEventType.Move -> {
+                            val pos = event.changes.firstOrNull()?.position
+                            interactionState.hoveredXValue = if (pos != null) {
+                                interactionState.cartesianPlot?.hitTestX(pos)
+                            } else {
+                                null
+                            }
+                        }
+                        PointerEventType.Exit -> {
+                            interactionState.hoveredXValue = null
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val drawModifier = remember(plotKey, palette, textMeasurer, fontFamily, fontFeatures, forExport, interactionState, cacheThrottle) {
+        Modifier.drawWithCache {
+            val prepared = prepareCartesianPlot(
+                canvasWidth = size.width,
+                canvasHeight = size.height,
+                heightDp = plotKey.height.toFloat(),
+                isBar = plotKey.graphType == "bar",
+                graphItems = plotKey.graphItems,
+                xLabelsOverride = plotKey.xLabels,
+                palette = palette,
+                density = this,
+                textMeasurer = textMeasurer,
+                fontFamily = fontFamily,
+                fontFeatures = fontFeatures,
+                allowImmediateCache = cacheThrottle.shouldCacheImmediately(),
+            )
+            interactionState.cartesianPlot = prepared
+            onDrawBehind {
+                drawPreparedCartesianPlot(
+                    prepared = prepared,
+                    hoveredXValue = interactionState.hoveredXValue,
+                    hoveredSeriesIndex = interactionState.hoveredLegendIndex,
+                    forExport = forExport,
+                    textMeasurer = textMeasurer,
+                    fontFamily = fontFamily,
+                    fontFeatures = fontFeatures,
+                )
+            }
+        }
+    }
+
+    Spacer(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(plotKey.height.dp)
+            .clipToBounds()
+            .then(hoverModifier)
+            .then(drawModifier),
+    )
+}
+
+@Immutable
 private data class GraphLegendEntry(
     val index: Int,
     val color: Color,
@@ -563,29 +513,46 @@ private fun GraphLegendPill(
     entry: GraphLegendEntry,
     palette: NoteeGraphPalette,
     interactive: Boolean,
-    isHighlighted: Boolean,
-    onHoverChange: (Boolean) -> Unit,
+    interactionState: GraphInteractionState,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val isHovered by interaction.collectIsHoveredAsState()
     if (interactive) {
-        androidx.compose.runtime.LaunchedEffect(isHovered) {
-            onHoverChange(isHovered)
+        LaunchedEffect(isHovered, entry.index, interactionState) {
+            if (isHovered) {
+                interactionState.hoveredLegendIndex = entry.index
+            } else if (interactionState.hoveredLegendIndex == entry.index) {
+                interactionState.hoveredLegendIndex = null
+            }
         }
     }
-    val bg by animateColorAsState(
-        if (isHighlighted || isHovered) palette.legendPillHoverBg else palette.legendPillBg,
+    val bgState = animateColorAsState(
+        if (isHovered) palette.legendPillHoverBg else palette.legendPillBg,
     )
-    val borderColor by animateColorAsState(
-        if (isHighlighted || isHovered) entry.color.copy(alpha = 0.45f) else palette.legendPillBorder,
+    val borderColorState = animateColorAsState(
+        if (isHovered) entry.color.copy(alpha = 0.45f) else palette.legendPillBorder,
     )
+    val swatchBrush = remember(entry.color) {
+        Brush.verticalGradient(
+            colors = listOf(entry.color.lighten(0.12f), entry.color, entry.color.darken(0.08f)),
+        )
+    }
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .clip(CircleShape)
-            .background(bg)
-            .border(0.75.dp, borderColor, CircleShape)
+            .drawBehind {
+                val radius = CornerRadius(size.height / 2f, size.height / 2f)
+                drawRoundRect(color = bgState.value, cornerRadius = radius)
+                val stroke = 0.75.dp.toPx()
+                drawRoundRect(
+                    color = borderColorState.value,
+                    topLeft = Offset(stroke / 2f, stroke / 2f),
+                    size = Size((size.width - stroke).coerceAtLeast(0f), (size.height - stroke).coerceAtLeast(0f)),
+                    cornerRadius = CornerRadius((size.height / 2f - stroke / 2f).coerceAtLeast(0f)),
+                    style = Stroke(width = stroke),
+                )
+            }
             .then(if (interactive) Modifier.hoverable(interaction) else Modifier)
             .padding(horizontal = 8.dp, vertical = 3.dp),
     ) {
@@ -594,11 +561,7 @@ private fun GraphLegendPill(
             modifier = Modifier
                 .size(9.dp)
                 .clip(CircleShape)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(entry.color.lighten(0.12f), entry.color, entry.color.darken(0.08f)),
-                    ),
-                ),
+                .background(swatchBrush),
         )
         if (entry.label.isNotEmpty()) {
             Spacer(modifier = Modifier.width(6.dp))
@@ -633,6 +596,3 @@ private fun GraphLegendPill(
 
 // The width of a group of bars, in steps between two labels
 internal const val BAR_GROUP_WIDTH = 0.8
-
-// How many categories a graph writes each of on two lines rather than dropping some
-private const val MAX_WRAPPED_LABELS = 8

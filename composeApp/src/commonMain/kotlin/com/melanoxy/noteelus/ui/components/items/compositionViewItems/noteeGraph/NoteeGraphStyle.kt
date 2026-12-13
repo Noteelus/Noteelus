@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGrap
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import com.melanoxy.noteelus.ui.theme.Notee
 import kotlin.math.abs
@@ -48,67 +49,68 @@ internal data class NoteeGraphPalette(
 @Composable
 internal fun rememberGraphPalette(): NoteeGraphPalette {
     val colors = Notee.colors
-    val isDark = colors.isDark
-    return if (isDark) {
-        NoteeGraphPalette(
-            isDark = true,
-            cardTopBg = Color.White.copy(alpha = 0.052f),
-            cardBottomBg = Color.White.copy(alpha = 0.016f),
-            cardBorderTop = Color.White.copy(alpha = 0.14f),
-            cardBorderBottom = Color.White.copy(alpha = 0.055f),
-            cardInnerHighlight = Color.White.copy(alpha = 0.09f),
-            cardAmbientShadow = Color.Black.copy(alpha = 0.24f),
-            gridLine = Color.White.copy(alpha = 0.085f),
-            baseline = Color.White.copy(alpha = 0.22f),
-            tickMark = Color.White.copy(alpha = 0.20f),
-            axisLabel = colors.textMuted,
-            hoverBand = Color.White.copy(alpha = 0.05f),
-            crosshair = Color.White.copy(alpha = 0.28f),
-            nodeCenterBg = colors.cardBg,
-            sliceSeparator = colors.cardBg,
-            donutShadow = Color.Black.copy(alpha = 0.20f),
-            donutInnerRing = Color.White.copy(alpha = 0.09f),
-            legendPillBg = Color.White.copy(alpha = 0.055f),
-            legendPillBorder = Color.White.copy(alpha = 0.09f),
-            legendPillHoverBg = Color.White.copy(alpha = 0.11f),
-            tooltipBg = colors.menuBg.copy(alpha = 0.96f),
-            tooltipBorder = Color.White.copy(alpha = 0.14f),
-            tooltipShadow = Color.Black.copy(alpha = 0.36f),
-            tooltipTitle = colors.textMuted,
-            tooltipValue = colors.text,
-            tooltipMuted = colors.textMuted,
-        )
-    } else {
-        NoteeGraphPalette(
-            isDark = false,
-            // Crisp airy alabaster surface wash over white paper (keeps light mode bright & pure)
-            cardTopBg = Color(0xFF64748B).copy(alpha = 0.006f),
-            cardBottomBg = Color(0xFF64748B).copy(alpha = 0.028f),
-            cardBorderTop = Color(0xFF0F172A).copy(alpha = 0.09f),
-            cardBorderBottom = Color(0xFF0F172A).copy(alpha = 0.13f),
-            cardInnerHighlight = Color.White.copy(alpha = 0.90f),
-            cardAmbientShadow = Color(0xFF0F172A).copy(alpha = 0.065f),
-            gridLine = Color(0xFF0F172A).copy(alpha = 0.075f),
-            baseline = Color(0xFF0F172A).copy(alpha = 0.18f),
-            tickMark = Color(0xFF0F172A).copy(alpha = 0.16f),
-            // Refined slate-charcoal (R=0.29, G=0.32, B=0.37) — softer than pure black, crisp contrast
-            axisLabel = Color(0xFF4B525E),
-            hoverBand = Color(0xFF0F172A).copy(alpha = 0.035f),
-            crosshair = Color(0xFF0F172A).copy(alpha = 0.24f),
-            nodeCenterBg = Color.White,
-            sliceSeparator = Color.White,
-            donutShadow = Color(0xFF0F172A).copy(alpha = 0.075f),
-            donutInnerRing = Color(0xFF0F172A).copy(alpha = 0.065f),
-            legendPillBg = Color(0xFF0F172A).copy(alpha = 0.032f),
-            legendPillBorder = Color(0xFF0F172A).copy(alpha = 0.075f),
-            legendPillHoverBg = Color(0xFF0F172A).copy(alpha = 0.07f),
-            tooltipBg = Color.White.copy(alpha = 0.97f),
-            tooltipBorder = Color(0xFF0F172A).copy(alpha = 0.11f),
-            tooltipShadow = Color(0xFF0F172A).copy(alpha = 0.12f),
-            tooltipTitle = Color(0xFF64748B),
-            tooltipValue = Color(0xFF1E293B),
-            tooltipMuted = Color(0xFF64748B),
-        )
+    return remember(colors) {
+        if (colors.isDark) {
+            NoteeGraphPalette(
+                isDark = true,
+                cardTopBg = Color.White.copy(alpha = 0.052f),
+                cardBottomBg = Color.White.copy(alpha = 0.016f),
+                cardBorderTop = Color.White.copy(alpha = 0.14f),
+                cardBorderBottom = Color.White.copy(alpha = 0.055f),
+                cardInnerHighlight = Color.White.copy(alpha = 0.09f),
+                cardAmbientShadow = Color.Black.copy(alpha = 0.24f),
+                gridLine = Color.White.copy(alpha = 0.085f),
+                baseline = Color.White.copy(alpha = 0.22f),
+                tickMark = Color.White.copy(alpha = 0.20f),
+                axisLabel = colors.textMuted,
+                hoverBand = Color.White.copy(alpha = 0.05f),
+                crosshair = Color.White.copy(alpha = 0.28f),
+                nodeCenterBg = colors.cardBg,
+                sliceSeparator = colors.cardBg,
+                donutShadow = Color.Black.copy(alpha = 0.20f),
+                donutInnerRing = Color.White.copy(alpha = 0.09f),
+                legendPillBg = Color.White.copy(alpha = 0.055f),
+                legendPillBorder = Color.White.copy(alpha = 0.09f),
+                legendPillHoverBg = Color.White.copy(alpha = 0.11f),
+                tooltipBg = colors.menuBg.copy(alpha = 0.96f),
+                tooltipBorder = Color.White.copy(alpha = 0.14f),
+                tooltipShadow = Color.Black.copy(alpha = 0.36f),
+                tooltipTitle = colors.textMuted,
+                tooltipValue = colors.text,
+                tooltipMuted = colors.textMuted,
+            )
+        } else {
+            NoteeGraphPalette(
+                isDark = false,
+                // Crisp airy alabaster surface wash over white paper (keeps light mode bright & pure)
+                cardTopBg = Color(0xFF64748B).copy(alpha = 0.006f),
+                cardBottomBg = Color(0xFF64748B).copy(alpha = 0.028f),
+                cardBorderTop = Color(0xFF0F172A).copy(alpha = 0.09f),
+                cardBorderBottom = Color(0xFF0F172A).copy(alpha = 0.13f),
+                cardInnerHighlight = Color.White.copy(alpha = 0.90f),
+                cardAmbientShadow = Color(0xFF0F172A).copy(alpha = 0.065f),
+                gridLine = Color(0xFF0F172A).copy(alpha = 0.075f),
+                baseline = Color(0xFF0F172A).copy(alpha = 0.18f),
+                tickMark = Color(0xFF0F172A).copy(alpha = 0.16f),
+                // Refined slate-charcoal (R=0.29, G=0.32, B=0.37) — softer than pure black, crisp contrast
+                axisLabel = Color(0xFF4B525E),
+                hoverBand = Color(0xFF0F172A).copy(alpha = 0.035f),
+                crosshair = Color(0xFF0F172A).copy(alpha = 0.24f),
+                nodeCenterBg = Color.White,
+                sliceSeparator = Color.White,
+                donutShadow = Color(0xFF0F172A).copy(alpha = 0.075f),
+                donutInnerRing = Color(0xFF0F172A).copy(alpha = 0.065f),
+                legendPillBg = Color(0xFF0F172A).copy(alpha = 0.032f),
+                legendPillBorder = Color(0xFF0F172A).copy(alpha = 0.075f),
+                legendPillHoverBg = Color(0xFF0F172A).copy(alpha = 0.07f),
+                tooltipBg = Color.White.copy(alpha = 0.97f),
+                tooltipBorder = Color(0xFF0F172A).copy(alpha = 0.11f),
+                tooltipShadow = Color(0xFF0F172A).copy(alpha = 0.12f),
+                tooltipTitle = Color(0xFF64748B),
+                tooltipValue = Color(0xFF1E293B),
+                tooltipMuted = Color(0xFF64748B),
+            )
+        }
     }
 }
 
