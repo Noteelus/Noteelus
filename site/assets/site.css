@@ -376,7 +376,8 @@ img, video { display: block; max-width: 100%; }
     0 26px 56px -28px var(--frame-shadow);
   transition: box-shadow .22s ease;
 }
-.row.is-reverse .frame { --frame-spine-x: 6px; }
+.row.is-reverse .frame,
+#privacy .frame { --frame-spine-x: 6px; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .frame:hover {
     box-shadow:
@@ -1154,7 +1155,6 @@ img, video { display: block; max-width: 100%; }
   }
   .row.is-reverse .row-copy { order: 0; }
   .row.is-reverse .row-media { order: 0; }
-  .row.is-reverse .frame { --frame-spine-x: -6px; }
   .row + .row { margin-top: 60px; }
 }
 
