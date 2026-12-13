@@ -694,6 +694,7 @@ private fun AgendaDesktopHeader(
                     if (datePickerOpen) {
                         AgendaDateNavigatorPopover(
                             currentWeekStart = snapshot.weekStart,
+                            selectedDate = displayDate,
                             today = today,
                             onJumpToDate = callbacks.onJumpToDate,
                             onResetToday = callbacks.onResetToday,

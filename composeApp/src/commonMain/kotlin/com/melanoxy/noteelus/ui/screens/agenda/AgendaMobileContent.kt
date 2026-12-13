@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.ui.screens.agenda
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,19 +17,30 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -40,11 +52,8 @@ import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Settings
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretLeft
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretRight
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.accentColorOf
@@ -87,6 +96,7 @@ fun AgendaMobileContent(
     defaultAccent: AccentColor,
     callbacks: AgendaUiCallbacks,
     nowMillis: Long? = null,
+    initialDatePickerOpen: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val effectiveNowMillis = rememberAgendaNowMillis(nowMillis)
@@ -98,6 +108,14 @@ fun AgendaMobileContent(
             ?: weekDays.first()
     }
     val selectedIso = selectedDate.toIso()
+    var datePickerOpen by remember { mutableStateOf(initialDatePickerOpen) }
+    val weekLabel = stringResource(Res.string.agenda_week_short, snapshot.weekStart.weekNumber())
+    val monthLabel = monthShortLabel(selectedDate.month).replaceFirstChar { it.uppercase() }
+    val monthYearLabel = if (selectedDate.year != today.year) {
+        "$monthLabel ${selectedDate.year}"
+    } else {
+        monthLabel
+    }
 
     Column(
         modifier = modifier
@@ -117,27 +135,79 @@ fun AgendaMobileContent(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.weight(1f),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // Fixed-position week stepper matching Desktop
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .height(30.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Notee.colors.insetBg)
+                        .border(0.5.dp, Notee.colors.cardBorder, RoundedCornerShape(8.dp)),
+                ) {
                     NoteeIconButton(
-                        icon = NoteeIconPack.CaretLeft,
+                        icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                         onClick = { callbacks.onShiftWeek(-1) },
                         tooltip = Res.string.agenda_a11y_prev_week,
-                        size = 24.dp,
-                        iconSize = 14.dp,
+                        size = 30.dp,
+                        iconSize = 18.dp,
                     )
-                    Text(
-                        text = stringResource(Res.string.agenda_week_short, snapshot.weekStart.weekNumber()),
-                        maxLines = 1,
-                        softWrap = false,
-                        style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
-                        modifier = Modifier.clickable { callbacks.onResetToday() },
-                    )
+                    Box(Modifier.width(0.5.dp).height(14.dp).background(Notee.colors.cardBorder))
                     NoteeIconButton(
-                        icon = NoteeIconPack.CaretRight,
+                        icon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         onClick = { callbacks.onShiftWeek(1) },
                         tooltip = Res.string.agenda_a11y_next_week,
-                        size = 24.dp,
-                        iconSize = 14.dp,
+                        size = 30.dp,
+                        iconSize = 18.dp,
+                    )
+                }
+
+                // Clickable week / month trigger opening the full calendar navigator
+                Row(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .height(30.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (datePickerOpen) Notee.colors.insetBg else Color.Transparent)
+                        .clickable { datePickerOpen = true }
+                        .padding(horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = weekLabel,
+                        maxLines = 1,
+                        softWrap = false,
+                        style = NoteeStyle().copy(
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Notee.colors.text,
+                        ),
+                    )
+                    Text(
+                        text = "·",
+                        maxLines = 1,
+                        softWrap = false,
+                        style = NoteeStyle().copy(
+                            fontSize = 12.5.sp,
+                            color = Notee.colors.textHint,
+                        ),
+                    )
+                    Text(
+                        text = monthYearLabel,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                        style = NoteeStyle().copy(
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Notee.colors.textMuted,
+                        ),
+                    )
+                    Icon(
+                        imageVector = Icons.Filled.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = if (datePickerOpen) Notee.colors.accent else Notee.colors.textMuted,
+                        modifier = Modifier.size(16.dp),
                     )
                 }
             }
@@ -145,10 +215,12 @@ fun AgendaMobileContent(
             // Day | Week segmented pill
             Row(
                 modifier = Modifier
+                    .height(30.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(Notee.colors.insetBg)
                     .border(0.5.dp, Notee.colors.cardBorder, RoundedCornerShape(8.dp))
                     .padding(2.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 SegmentedTabPill(
                     label = stringResource(Res.string.agenda_mobile_day),
@@ -164,10 +236,28 @@ fun AgendaMobileContent(
         }
 
         if (mobileMode == AgendaMobileMode.Day) {
-            // 7-day strip
+            // 7-day strip (swipe horizontally to step weeks)
+            val swipeThresholdPx = with(LocalDensity.current) { 48.dp.toPx() }
+            val currentOnShiftWeek by rememberUpdatedState(callbacks.onShiftWeek)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .pointerInput(Unit) {
+                        var totalDragX = 0f
+                        detectHorizontalDragGestures(
+                            onDragStart = { totalDragX = 0f },
+                            onHorizontalDrag = { _, dragAmount -> totalDragX += dragAmount },
+                            onDragEnd = {
+                                if (totalDragX <= -swipeThresholdPx) {
+                                    currentOnShiftWeek(1)
+                                } else if (totalDragX >= swipeThresholdPx) {
+                                    currentOnShiftWeek(-1)
+                                }
+                                totalDragX = 0f
+                            },
+                            onDragCancel = { totalDragX = 0f },
+                        )
+                    }
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -549,10 +639,20 @@ fun AgendaMobileContent(
                         .padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text(
-                        text = stringResource(Res.string.agenda_week_days_overview),
-                        style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.agenda_week_days_overview),
+                            style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
+                        )
+                        Text(
+                            text = formatWeekRangeLabel(snapshot.weekStart),
+                            style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textMuted),
+                        )
+                    }
                     HorizontalDivider(color = Notee.colors.divider)
                     weekDays.forEach { day ->
                         val iso = day.toIso()
@@ -589,5 +689,16 @@ fun AgendaMobileContent(
                 }
             }
         }
+    }
+
+    if (datePickerOpen) {
+        AgendaDateNavigatorDialog(
+            currentWeekStart = snapshot.weekStart,
+            selectedDate = selectedDate,
+            today = today,
+            onJumpToDate = callbacks.onJumpToDate,
+            onResetToday = callbacks.onResetToday,
+            onDismiss = { datePickerOpen = false },
+        )
     }
 }

@@ -253,6 +253,35 @@ class AgendaPreviewCaptureTest {
                     assertTrue(bytes.isNotEmpty())
                     dir?.let { File(it, "agenda-mobile-day-$suffix.png").writeBytes(bytes) }
                 }
+
+                // Mobile Date Navigator Dialog open (390x840dp at 2x)
+                TestScene(width = 780, height = 1680, density = 2f) {
+                    NoteeTheme(themeMode = mode, darkBackground = DarkBackground.Graphite) {
+                        Box(Modifier.fillMaxSize().background(Notee.colors.windowBg)) {
+                            AgendaMobileContent(
+                                snapshot = snapshot,
+                                today = today,
+                                selectedDateIso = AgendaDate(2026, 12, 12).toIso(),
+                                mobileMode = AgendaMobileMode.Day,
+                                onMobileModeChange = {},
+                                spaces = spaces,
+                                activeSpace = spaces.first(),
+                                defaultAccent = AccentColor.Coral,
+                                callbacks = callbacks,
+                                nowMillis = previewNowMillis,
+                                initialDatePickerOpen = true,
+                            )
+                        }
+                    }
+                }.use { scene ->
+                    repeat(4) {
+                        scene.clockMillis += 1_000
+                        scene.renderFrame()
+                    }
+                    val bytes = scene.pngAtTheClock()
+                    assertTrue(bytes.isNotEmpty())
+                    dir?.let { File(it, "agenda-mobile-picker-$suffix.png").writeBytes(bytes) }
+                }
             }
         } finally {
             Locale.setDefault(prevLocale)

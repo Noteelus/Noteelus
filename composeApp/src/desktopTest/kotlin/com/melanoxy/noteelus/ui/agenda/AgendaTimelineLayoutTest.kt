@@ -5,6 +5,7 @@ import com.melanoxy.noteelus.data.agenda.AgendaDate
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
 import com.melanoxy.noteelus.ui.screens.agenda.buildCalendarMonthGrid
 import com.melanoxy.noteelus.ui.screens.agenda.layoutDayTimelineEvents
+import com.melanoxy.noteelus.ui.screens.agenda.stepCalendarMonth
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -114,5 +115,13 @@ class AgendaTimelineLayoutTest {
         val feb2024 = buildCalendarMonthGrid(2024, 2)
         val allFeb2024Days = feb2024.flatten()
         assertTrue(AgendaDate(2024, 2, 29) in allFeb2024Days)
+    }
+
+    @Test
+    fun stepCalendarMonthWrapsYearsAndClampsAtMinimum() {
+        assertEquals(2027 to 1, stepCalendarMonth(2026, 12, 1))
+        assertEquals(2025 to 12, stepCalendarMonth(2026, 1, -1))
+        assertEquals(2026 to 6, stepCalendarMonth(2026, 12, -6))
+        assertEquals(1900 to 1, stepCalendarMonth(1900, 1, -1))
     }
 }
