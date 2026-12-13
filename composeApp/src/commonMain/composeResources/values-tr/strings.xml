@@ -2020,4 +2020,10 @@
     <string name="agenda_settings_calendars_header">Görünür takvimler</string>
     <string name="agenda_settings_no_calendars">Henüz takvim yüklenmedi. Şimdi eşitle’ye tıklayın.</string>
     <string name="agenda_settings_scope_note">Noteelus mıknatısları, görevleri ve sabitlenen notları her zaman Drive üzerinden gizli şekilde eşitlenir.</string>
+    <string name="agenda_side_note_toggle">Not</string>
+    <string name="agenda_side_note_toggle_tooltip">Ajandanın yanında notu göster veya gizle</string>
+    <string name="agenda_side_note_editor">Düzenleyici</string>
+    <string name="agenda_side_note_preview">Önizleme</string>
+    <string name="agenda_side_note_expand">Notu tam görünümde aç</string>
+    <string name="agenda_side_note_close">Yan notu kapat</string>
 </resources>

@@ -2020,4 +2020,10 @@
     <string name="agenda_settings_calendars_header">Visible calendars</string>
     <string name="agenda_settings_no_calendars">No calendars loaded yet. Click Sync now.</string>
     <string name="agenda_settings_scope_note">Noteelus magnets, tasks, and pinned notes always sync privately through Drive.</string>
+    <string name="agenda_side_note_toggle">Note</string>
+    <string name="agenda_side_note_toggle_tooltip">Show or hide note beside agenda</string>
+    <string name="agenda_side_note_editor">Editor</string>
+    <string name="agenda_side_note_preview">Preview</string>
+    <string name="agenda_side_note_expand">Open note in full view</string>
+    <string name="agenda_side_note_close">Close side note</string>
 </resources>

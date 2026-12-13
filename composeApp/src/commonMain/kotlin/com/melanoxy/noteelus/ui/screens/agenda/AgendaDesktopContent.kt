@@ -57,12 +57,14 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -79,6 +81,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetTempl
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
+import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
@@ -140,6 +143,8 @@ import noteelus.composeapp.generated.resources.agenda_pinned_notes_label
 import noteelus.composeapp.generated.resources.agenda_rollover_banner
 import noteelus.composeapp.generated.resources.agenda_rollover_button
 import noteelus.composeapp.generated.resources.agenda_rollover_dismiss
+import noteelus.composeapp.generated.resources.agenda_side_note_toggle
+import noteelus.composeapp.generated.resources.agenda_side_note_toggle_tooltip
 import noteelus.composeapp.generated.resources.agenda_tasks_count_short
 import noteelus.composeapp.generated.resources.agenda_this_week_title
 import noteelus.composeapp.generated.resources.agenda_view_columns
@@ -205,6 +210,8 @@ fun AgendaDesktopContent(
     isCalendarConnected: Boolean,
     callbacks: AgendaUiCallbacks,
     nowMillis: Long? = null,
+    isSideNoteOpen: Boolean = false,
+    onToggleSideNote: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val effectiveNowMillis = rememberAgendaNowMillis(nowMillis)
@@ -266,6 +273,9 @@ fun AgendaDesktopContent(
                 today = today,
                 viewMode = viewMode,
                 selectedDateIso = selectedDateIso,
+                availableWidth = this@BoxWithConstraints.maxWidth,
+                isSideNoteOpen = isSideNoteOpen,
+                onToggleSideNote = onToggleSideNote,
                 callbacks = callbacks,
             )
 
@@ -344,6 +354,7 @@ fun AgendaDesktopContent(
                         ?.takeIf { it in weekDays }
                         ?: weekDays.firstOrNull { it == today }
                         ?: weekDays.first()
+                    val showSideFocusPanel = this@BoxWithConstraints.maxWidth >= 580.dp
 
                     Row(
                         modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -352,7 +363,7 @@ fun AgendaDesktopContent(
                         // Left: 7 horizontal bands
                         Column(
                             modifier = Modifier
-                                .weight(1.55f)
+                                .weight(if (showSideFocusPanel) 1.55f else 1f)
                                 .fillMaxHeight()
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(Notee.colors.cardBg)
@@ -390,68 +401,80 @@ fun AgendaDesktopContent(
                             }
                         }
 
-                        // Right: Focus panel (Day details / This week)
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Notee.colors.cardBg)
-                                .border(1.dp, Notee.colors.cardBorder, RoundedCornerShape(12.dp))
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(9.dp))
-                                    .background(Notee.colors.insetBg)
-                                    .padding(3.dp),
-                            ) {
-                                SegmentedTabPill(
-                                    label = stringResource(
-                                        Res.string.agenda_focus_day_tab,
-                                        "${weekdayShortLabel(selectedDate.dayOfWeek)} ${selectedDate.day}",
-                                    ),
-                                    selected = !listRightTabIsWeek,
-                                    onClick = { listRightTabIsWeek = false },
-                                    modifier = Modifier.weight(1f),
-                                )
-                                SegmentedTabPill(
-                                    label = stringResource(Res.string.agenda_week_short, snapshot.weekStart.weekNumber()),
-                                    selected = listRightTabIsWeek,
-                                    onClick = { listRightTabIsWeek = true },
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-
+                        if (showSideFocusPanel) {
+                            // Right: Focus panel (Day details / This week)
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .fillMaxWidth()
-                                    .verticalScroll(rememberScrollState()),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Notee.colors.cardBg)
+                                    .border(1.dp, Notee.colors.cardBorder, RoundedCornerShape(12.dp))
+                                    .padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                if (!listRightTabIsWeek) {
-                                    AgendaFocusDayPanel(
-                                        date = selectedDate,
-                                        isToday = selectedDate == today,
-                                        nowMillis = effectiveNowMillis,
-                                        snapshot = snapshot,
-                                        spaceById = spaceById,
-                                        defaultAccent = defaultAccent,
-                                        callbacks = callbacks,
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(Notee.colors.insetBg)
+                                        .padding(3.dp),
+                                ) {
+                                    SegmentedTabPill(
+                                        label = stringResource(
+                                            Res.string.agenda_focus_day_tab,
+                                            "${weekdayShortLabel(selectedDate.dayOfWeek)} ${selectedDate.day}",
+                                        ),
+                                        selected = !listRightTabIsWeek,
+                                        onClick = { listRightTabIsWeek = false },
+                                        modifier = Modifier.weight(1f),
                                     )
-                                } else {
-                                    AgendaThisWeekVerticalPanel(
-                                        snapshot = snapshot,
-                                        spaceById = spaceById,
-                                        defaultAccent = defaultAccent,
-                                        callbacks = callbacks,
+                                    SegmentedTabPill(
+                                        label = stringResource(Res.string.agenda_week_short, snapshot.weekStart.weekNumber()),
+                                        selected = listRightTabIsWeek,
+                                        onClick = { listRightTabIsWeek = true },
+                                        modifier = Modifier.weight(1f),
                                     )
+                                }
+
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth()
+                                        .verticalScroll(rememberScrollState()),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    if (!listRightTabIsWeek) {
+                                        AgendaFocusDayPanel(
+                                            date = selectedDate,
+                                            isToday = selectedDate == today,
+                                            nowMillis = effectiveNowMillis,
+                                            snapshot = snapshot,
+                                            spaceById = spaceById,
+                                            defaultAccent = defaultAccent,
+                                            callbacks = callbacks,
+                                        )
+                                    } else {
+                                        AgendaThisWeekVerticalPanel(
+                                            snapshot = snapshot,
+                                            spaceById = spaceById,
+                                            defaultAccent = defaultAccent,
+                                            callbacks = callbacks,
+                                        )
+                                    }
                                 }
                             }
                         }
+                    }
+
+                    if (!showSideFocusPanel) {
+                        AgendaBottomWeekStrip(
+                            snapshot = snapshot,
+                            stripOpen = stripOpen,
+                            spaceById = spaceById,
+                            defaultAccent = defaultAccent,
+                            callbacks = callbacks,
+                        )
                     }
                 }
             }
@@ -498,6 +521,9 @@ private fun AgendaDesktopHeader(
     today: AgendaDate,
     viewMode: AgendaDesktopViewMode,
     selectedDateIso: String,
+    availableWidth: Dp,
+    isSideNoteOpen: Boolean,
+    onToggleSideNote: (() -> Unit)?,
     callbacks: AgendaUiCallbacks,
 ) {
     val displayDate = remember(snapshot.weekStart, selectedDateIso, today) {
@@ -607,26 +633,62 @@ private fun AgendaDesktopHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // Segmented Colonnes | Liste
-            Row(
-                modifier = Modifier
-                    .height(28.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Notee.colors.insetBg)
-                    .border(0.5.dp, Notee.colors.cardBorder, RoundedCornerShape(8.dp))
-                    .padding(2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SegmentedTabPill(
-                    label = stringResource(Res.string.agenda_view_columns),
-                    selected = viewMode == AgendaDesktopViewMode.Columns,
-                    onClick = { callbacks.onSetDesktopViewMode(AgendaDesktopViewMode.Columns) },
-                )
-                SegmentedTabPill(
-                    label = stringResource(Res.string.agenda_view_list),
-                    selected = viewMode == AgendaDesktopViewMode.List,
-                    onClick = { callbacks.onSetDesktopViewMode(AgendaDesktopViewMode.List) },
-                )
+            // Segmented Colonnes | Liste (hidden when side pane narrows Agenda into automatic list)
+            if (availableWidth >= 680.dp) {
+                Row(
+                    modifier = Modifier
+                        .height(28.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Notee.colors.insetBg)
+                        .border(0.5.dp, Notee.colors.cardBorder, RoundedCornerShape(8.dp))
+                        .padding(2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SegmentedTabPill(
+                        label = stringResource(Res.string.agenda_view_columns),
+                        selected = viewMode == AgendaDesktopViewMode.Columns,
+                        onClick = { callbacks.onSetDesktopViewMode(AgendaDesktopViewMode.Columns) },
+                    )
+                    SegmentedTabPill(
+                        label = stringResource(Res.string.agenda_view_list),
+                        selected = viewMode == AgendaDesktopViewMode.List,
+                        onClick = { callbacks.onSetDesktopViewMode(AgendaDesktopViewMode.List) },
+                    )
+                }
+            }
+
+            if (onToggleSideNote != null) {
+                NoteeTooltip(labelResourceId = Res.string.agenda_side_note_toggle_tooltip) {
+                    val toggleBg = if (isSideNoteOpen) Notee.colors.accent.copy(alpha = 0.14f) else Notee.colors.insetBg
+                    val toggleBorder = if (isSideNoteOpen) Notee.colors.accent.copy(alpha = 0.7f) else Notee.colors.cardBorder
+                    val toggleFg = if (isSideNoteOpen) Notee.colors.accent else Notee.colors.text
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier
+                            .testTag("agenda_side_note_toggle")
+                            .height(28.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(toggleBg)
+                            .border(0.5.dp, toggleBorder, RoundedCornerShape(8.dp))
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .clickable(role = Role.Button, onClick = onToggleSideNote)
+                            .padding(horizontal = 9.dp),
+                    ) {
+                        Icon(
+                            imageVector = ActionbarIconPack.FileDescription,
+                            contentDescription = null,
+                            tint = toggleFg,
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Text(
+                            text = stringResource(Res.string.agenda_side_note_toggle),
+                            maxLines = 1,
+                            softWrap = false,
+                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = toggleFg),
+                        )
+                    }
+                }
             }
 
             // Primary + Event button
@@ -648,7 +710,7 @@ private fun AgendaDesktopHeader(
                     modifier = Modifier.size(13.dp),
                 )
                 Text(
-                    text = stringResource(Res.string.agenda_new_event),
+                    text = stringResource(if (availableWidth < 640.dp) Res.string.agenda_new_event_short else Res.string.agenda_new_event),
                     maxLines = 1,
                     softWrap = false,
                     style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.onAccent),

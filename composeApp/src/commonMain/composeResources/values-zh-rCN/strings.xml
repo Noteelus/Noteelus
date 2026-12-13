@@ -1992,4 +1992,10 @@
     <string name="agenda_settings_calendars_header">显示的日历</string>
     <string name="agenda_settings_no_calendars">尚未加载日历，请点击立即同步。</string>
     <string name="agenda_settings_scope_note">Noteelus 的磁贴、任务与置顶笔记始终通过 Drive 私密同步。</string>
+    <string name="agenda_side_note_toggle">笔记</string>
+    <string name="agenda_side_note_toggle_tooltip">在日程旁显示或隐藏笔记</string>
+    <string name="agenda_side_note_editor">编辑器</string>
+    <string name="agenda_side_note_preview">预览</string>
+    <string name="agenda_side_note_expand">全屏打开笔记</string>
+    <string name="agenda_side_note_close">关闭侧边笔记</string>
 </resources>

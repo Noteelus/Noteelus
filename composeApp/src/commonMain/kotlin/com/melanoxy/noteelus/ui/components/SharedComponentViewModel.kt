@@ -436,11 +436,25 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     val isSettingsOpenStateFlow = isSettingsOpenMutableStateFlow.asStateFlow()
 
     // ---- AGENDA ----
+    private val agendaPreferences: com.melanoxy.noteelus.data.agenda.AgendaPreferences by lazy {
+        getKoin().getOrNull<com.melanoxy.noteelus.data.agenda.AgendaPreferences>()
+            ?: com.melanoxy.noteelus.data.agenda.AgendaPreferences(deviceSettings)
+    }
+
     private val isAgendaOpenMutableStateFlow = MutableStateFlow(false)
     val isAgendaOpenStateFlow: StateFlow<Boolean> = isAgendaOpenMutableStateFlow.asStateFlow()
 
     private val mobileAgendaModeMutableStateFlow = MutableStateFlow(AgendaMobileMode.Day)
     val mobileAgendaModeStateFlow: StateFlow<AgendaMobileMode> = mobileAgendaModeMutableStateFlow.asStateFlow()
+
+    private val isAgendaSideNoteOpenMutableStateFlow = MutableStateFlow(false)
+    val isAgendaSideNoteOpenStateFlow: StateFlow<Boolean> = isAgendaSideNoteOpenMutableStateFlow.asStateFlow()
+
+    private val isAgendaSideNotePreviewMutableStateFlow = MutableStateFlow(false)
+    val isAgendaSideNotePreviewStateFlow: StateFlow<Boolean> = isAgendaSideNotePreviewMutableStateFlow.asStateFlow()
+
+    private val agendaSideNoteSplitRatioMutableStateFlow = MutableStateFlow(0.58f)
+    val agendaSideNoteSplitRatioStateFlow: StateFlow<Float> = agendaSideNoteSplitRatioMutableStateFlow.asStateFlow()
 
     fun openAgenda() {
         closeDrawer()
@@ -459,8 +473,35 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         mobileAgendaModeMutableStateFlow.value = mode
     }
 
+    fun setAgendaSideNoteOpen(open: Boolean) {
+        if (!hasDesktopSplit) {
+            isAgendaSideNoteOpenMutableStateFlow.value = false
+            return
+        }
+        isAgendaSideNoteOpenMutableStateFlow.value = open
+        agendaPreferences.setSideNoteOpen(open)
+    }
+
+    fun toggleAgendaSideNote() {
+        setAgendaSideNoteOpen(!isAgendaSideNoteOpenMutableStateFlow.value)
+    }
+
+    fun setAgendaSideNotePreview(preview: Boolean) {
+        isAgendaSideNotePreviewMutableStateFlow.value = preview
+        agendaPreferences.setSideNoteShowPreview(preview)
+    }
+
+    fun setAgendaSideNoteSplitRatio(ratio: Float) {
+        agendaPreferences.setSideNoteSplitRatio(ratio)
+        agendaSideNoteSplitRatioMutableStateFlow.value = agendaPreferences.sideNoteSplitRatioFlow.value
+    }
+
     fun openNoteFromAgenda(noteId: Long) {
-        closeAgenda()
+        if (hasDesktopSplit) {
+            setAgendaSideNoteOpen(true)
+        } else {
+            closeAgenda()
+        }
         viewModelScope.launch {
             noteEditorSession.openNote(noteId)
         }
@@ -682,12 +723,15 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 .filter { it }
                 .collect { noteRepository.emptyTrashDeletedBefore(Clock.System.now() - TRASH_AUTO_EMPTY_DAYS.days) }
         }
+        isAgendaSideNoteOpenMutableStateFlow.value = if (hasDesktopSplit) agendaPreferences.sideNoteOpenFlow.value else false
+        isAgendaSideNotePreviewMutableStateFlow.value = agendaPreferences.sideNoteShowPreviewFlow.value
+        agendaSideNoteSplitRatioMutableStateFlow.value = agendaPreferences.sideNoteSplitRatioFlow.value
         viewModelScope.launch {
             noteEditorSession.editorStateFlow
                 .map { it.noteId }
                 .distinctUntilChanged()
                 .collect { noteId ->
-                    if (noteId != null && isAgendaOpenMutableStateFlow.value) {
+                    if (noteId != null && isAgendaOpenMutableStateFlow.value && !(hasDesktopSplit && isAgendaSideNoteOpenMutableStateFlow.value)) {
                         isAgendaOpenMutableStateFlow.value = false
                     }
                 }
