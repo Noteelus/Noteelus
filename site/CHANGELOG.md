@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.184] - 2026-12-13
+- Added local **MCP Server** mode on Desktop (loopback Streamable HTTP + `Noteelus --mcp` stdio bridge with background wake-up) so AI tools such as Claude Desktop, Claude Code, Cursor, and Antigravity can search, read, and edit notes, Notee 1 fields and tables, Weekly Agenda items, attachments, and optional Maccy clipboard history.
+- Added **Settings -> MCP Server** with one-click client configuration, Bearer token rotation, per-Space access filtering, read-only toggle, recent activity log, automatic `MCP_EDIT` version snapshots before every write, floating write notifications, and strict Keychain / AppLock / encrypted-border safeguards.
+- Compacted the default height and vertical padding of the bottom **Agenda** board so more of the calendar grid remains visible by default.
+
 ## [1.0.183] - 2026-12-13
 - Redesigned the bottom **Agenda** panel into a continuous GTD task board (**To do**, **Waiting**, **Done**, plus **Pinned notes** on the right) with Room v22 migration, Google Drive `agenda.json` sync, drag-and-drop between columns and onto calendar days to sync deadlines, hover-expanding compact task chips, a top-edge vertical resize handle, and a compact tabbed layout on Mobile and Desktop List view.
 - Added automatic expiration for overdue open board tasks (moving them into a discrete **Expired / Archives** drawer with one-click rescue) and 7-day auto-archiving (plus manual *Clear*) for completed board tasks.
