@@ -115,7 +115,7 @@ import org.jetbrains.compose.resources.stringResource
 private val CLIPBOARD_LIMIT_OPTIONS = listOf(50, 200, 500, 1000)
 
 @Composable
-internal fun CaptureSettingsSection() {
+internal fun CaptureSettingsSection(showHeader: Boolean = true) {
     if (!platformIsDesktop()) return
     val state by DesktopCaptureBridge.settingsFlow.collectAsState()
     val controller = DesktopCaptureBridge.controller ?: return
@@ -134,8 +134,10 @@ internal fun CaptureSettingsSection() {
         onDispose { controller.setShortcutRecording(false) }
     }
 
-    Spacer(Modifier.height(8.dp))
-    SettingsSectionHeader(stringResource(Res.string.settings_section_capture))
+    if (showHeader) {
+        Spacer(Modifier.height(8.dp))
+        SettingsSectionHeader(stringResource(Res.string.settings_section_capture))
+    }
 
     val destKinds = CaptureDestinationKind.entries
     val destLabels = listOf(

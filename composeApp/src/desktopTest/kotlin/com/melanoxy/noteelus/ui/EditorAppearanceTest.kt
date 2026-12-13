@@ -18,6 +18,7 @@ import com.melanoxy.noteelus.ui.screens.composition.CompositionScreen
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.screens.settings.SettingsScreen
+import com.melanoxy.noteelus.ui.screens.settings.SettingsSection
 import com.melanoxy.noteelus.ui.theme.DefaultTextSize
 import com.melanoxy.noteelus.ui.theme.EditorFontFamily
 import com.melanoxy.noteelus.ui.theme.EditorStyle
@@ -149,7 +150,8 @@ class EditorAppearanceTest {
                     userPreferencesRepository = preferences,
                     noteRepository = app.noteRepository,
                     sharedComponentViewModel = app.sharedComponentViewModel,
-                    fileStorageManager = app.fileStorageManager
+                    fileStorageManager = app.fileStorageManager,
+                    initialExpandedSections = setOf(SettingsSection.EDITOR),
                 )
             }
         }.use { scene ->

@@ -43,6 +43,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun KeychainSettingsSection(
     clipboardController: SecureClipboardController?,
+    showHeader: Boolean = true,
 ) {
     if (clipboardController == null) return
     val clearSeconds by clipboardController.clearSecondsFlow.collectAsState()
@@ -56,8 +57,10 @@ internal fun KeychainSettingsSection(
     }
     val selectedIdx = KEYCHAIN_CLIPBOARD_CLEAR_OPTIONS.indexOf(clearSeconds).coerceAtLeast(0)
 
-    Spacer(Modifier.height(8.dp))
-    SettingsSectionHeader(stringResource(Res.string.keychain_settings_section_title))
+    if (showHeader) {
+        Spacer(Modifier.height(8.dp))
+        SettingsSectionHeader(stringResource(Res.string.keychain_settings_section_title))
+    }
     SettingsCard(
         {
             SettingsRow(

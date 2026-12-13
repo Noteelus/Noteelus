@@ -100,7 +100,7 @@ private val McpStatusAmber = Color(0xFFD98A2B)
 private val McpStatusRed = Color(0xFFD94A4A)
 
 @Composable
-internal fun McpSettingsSection() {
+internal fun McpSettingsSection(showHeader: Boolean = true) {
     if (!platformIsDesktop()) return
     val state by DesktopMcpBridge.settingsFlow.collectAsState()
     if (!state.isAvailable) return
@@ -125,6 +125,7 @@ internal fun McpSettingsSection() {
 
     McpSettingsContent(
         state = state,
+        showHeader = showHeader,
         feedbackMessage = feedbackMessage,
         onSetEnabled = controller::setEnabled,
         onSetWriteEnabled = controller::setWriteEnabled,
@@ -161,6 +162,7 @@ internal fun McpSettingsSection() {
 @Composable
 internal fun McpSettingsContent(
     state: DesktopMcpSettingsSnapshot,
+    showHeader: Boolean = true,
     feedbackMessage: String? = null,
     onSetEnabled: (Boolean) -> Unit = {},
     onSetWriteEnabled: (Boolean) -> Unit = {},
@@ -176,7 +178,7 @@ internal fun McpSettingsContent(
     onClearActivity: () -> Unit = {},
     onOpenNote: (Long) -> Unit = {},
 ) {
-    SettingsSectionHeader(stringResource(Res.string.settings_section_mcp))
+    if (showHeader) SettingsSectionHeader(stringResource(Res.string.settings_section_mcp))
 
     McpControlsCard(
         state = state,

@@ -121,7 +121,8 @@ class SettingsScreenTest {
                     userPreferencesRepository = preferences,
                     noteRepository = app.noteRepository,
                     sharedComponentViewModel = app.sharedComponentViewModel,
-                    fileStorageManager = app.fileStorageManager
+                    fileStorageManager = app.fileStorageManager,
+                    initialExpandedSections = setOf(SettingsSection.GENERAL),
                 )
             }
         }.use { scene ->
@@ -144,7 +145,8 @@ class SettingsScreenTest {
                     userPreferencesRepository = preferences,
                     noteRepository = app.noteRepository,
                     sharedComponentViewModel = app.sharedComponentViewModel,
-                    fileStorageManager = app.fileStorageManager
+                    fileStorageManager = app.fileStorageManager,
+                    initialExpandedSections = setOf(SettingsSection.SHORTCUTS),
                 )
             }
         }.use { scene ->
@@ -177,7 +179,8 @@ class SettingsScreenTest {
                     userPreferencesRepository = preferences,
                     noteRepository = app.noteRepository,
                     sharedComponentViewModel = app.sharedComponentViewModel,
-                    fileStorageManager = app.fileStorageManager
+                    fileStorageManager = app.fileStorageManager,
+                    initialExpandedSections = setOf(SettingsSection.GENERAL, SettingsSection.EDITOR, SettingsSection.WINDOW),
                 )
             }
         }.use { scene ->
@@ -297,7 +300,8 @@ class SettingsScreenTest {
                     userPreferencesRepository = preferences,
                     noteRepository = app.noteRepository,
                     sharedComponentViewModel = app.sharedComponentViewModel,
-                    fileStorageManager = app.fileStorageManager
+                    fileStorageManager = app.fileStorageManager,
+                    initialExpandedSections = setOf(SettingsSection.NOTES_AND_DATA),
                 )
             }
         }.use { scene ->
@@ -394,7 +398,8 @@ class SettingsScreenTest {
                     userPreferencesRepository = preferences,
                     noteRepository = app.noteRepository,
                     sharedComponentViewModel = app.sharedComponentViewModel,
-                    fileStorageManager = app.fileStorageManager
+                    fileStorageManager = app.fileStorageManager,
+                    initialExpandedSections = setOf(SettingsSection.NOTES_AND_DATA),
                 )
             }
         }.use { scene ->
@@ -435,7 +440,8 @@ class SettingsScreenTest {
                     userPreferencesRepository = preferences,
                     noteRepository = app.noteRepository,
                     sharedComponentViewModel = app.sharedComponentViewModel,
-                    fileStorageManager = app.fileStorageManager
+                    fileStorageManager = app.fileStorageManager,
+                    initialExpandedSections = setOf(SettingsSection.SHORTCUTS),
                 )
             }
         }.use { scene ->
@@ -464,7 +470,8 @@ class SettingsScreenTest {
                         userPreferencesRepository = preferences,
                         noteRepository = app.noteRepository,
                         sharedComponentViewModel = app.sharedComponentViewModel,
-                        fileStorageManager = app.fileStorageManager
+                        fileStorageManager = app.fileStorageManager,
+                        initialExpandedSections = setOf(SettingsSection.ABOUT),
                     )
                 }
             }
@@ -509,7 +516,8 @@ class SettingsScreenTest {
                         userPreferencesRepository = preferences,
                         noteRepository = app.noteRepository,
                         sharedComponentViewModel = app.sharedComponentViewModel,
-                        fileStorageManager = app.fileStorageManager
+                        fileStorageManager = app.fileStorageManager,
+                        initialExpandedSections = setOf(SettingsSection.ABOUT),
                     )
                 }
             }

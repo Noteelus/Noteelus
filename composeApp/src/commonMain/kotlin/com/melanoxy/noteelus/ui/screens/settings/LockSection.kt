@@ -79,7 +79,7 @@ import org.jetbrains.compose.resources.stringResource
 // Réglages > Verrouillage: the password, set, changed or removed, the current one asked first;
 // lock at launch, lock after a time away; and the line that says what the lock does not do
 @Composable
-fun LockSection(appLock: AppLock) {
+fun LockSection(appLock: AppLock, showHeader: Boolean = true) {
     val state by appLock.state.collectAsState()
 
     // The system's prompt: offered at setup and, when a password exists, as an optional toggle
@@ -113,7 +113,7 @@ fun LockSection(appLock: AppLock) {
         }
     }
 
-    SettingsSectionHeader(stringResource(Res.string.settings_section_lock))
+    if (showHeader) SettingsSectionHeader(stringResource(Res.string.settings_section_lock))
     when {
         !appLock.canLock -> SettingsCard({ SettingsRow(label = stringResource(Res.string.lock_settings_unavailable)) })
         !state.isEnabled -> SettingsCard({
@@ -195,10 +195,10 @@ fun LockSection(appLock: AppLock) {
 // that says they lock with the app too (§7). Its own card under the app lock's, whatever the app
 // lock is; with its section's header where the app lock has none
 @Composable
-fun ContainersLockCard(vault: ContainerVault, withHeader: Boolean = false) {
+fun ContainersLockCard(vault: ContainerVault, withHeader: Boolean = false, topSpacing: Boolean = true) {
     var minutes by remember(vault) { mutableStateOf(vault.lockAfterMinutes) }
     if (withHeader) SettingsSectionHeader(stringResource(Res.string.settings_section_lock))
-    Spacer(Modifier.height(10.dp))
+    if (topSpacing) Spacer(Modifier.height(10.dp))
     SettingsCard({
         SettingsRow(
             label = stringResource(Res.string.settings_containers),

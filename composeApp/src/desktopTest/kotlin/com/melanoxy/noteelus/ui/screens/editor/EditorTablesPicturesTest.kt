@@ -15,6 +15,7 @@ import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.notee.NoteeTableAligner
 import com.melanoxy.noteelus.ui.screens.settings.SettingsScreen
+import com.melanoxy.noteelus.ui.screens.settings.SettingsSection
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.flow.first
@@ -154,6 +155,7 @@ class EditorTablesPicturesTest {
                     noteRepository = app.noteRepository,
                     sharedComponentViewModel = app.sharedComponentViewModel,
                     fileStorageManager = app.fileStorageManager,
+                    initialExpandedSections = setOf(SettingsSection.EDITOR),
                 )
             }
         }.use { screen ->

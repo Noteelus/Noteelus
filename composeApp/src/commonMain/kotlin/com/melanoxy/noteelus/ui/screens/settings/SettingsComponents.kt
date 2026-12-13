@@ -1,11 +1,20 @@
 package com.melanoxy.noteelus.ui.screens.settings
 
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,8 +27,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -31,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
@@ -41,6 +54,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeDropdownMenu
@@ -53,6 +67,7 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 // and compact controls in the accent. Narrow enough for the Mac's left panel
 
 private val CardShape = RoundedCornerShape(12.dp)
+private val SectionHeaderShape = RoundedCornerShape(10.dp)
 private val RowPadding = 12.dp
 
 @Composable
@@ -62,6 +77,85 @@ fun SettingsSectionHeader(title: String) {
         style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.6.sp, color = Notee.colors.textMuted),
         modifier = Modifier.padding(start = 4.dp, top = 18.dp, bottom = 6.dp),
     )
+}
+
+/**
+ * Collapsible section for Réglages: starts collapsed as a compact clickable row and expands
+ * smoothly to reveal its cards on click.
+ */
+@Composable
+fun CollapsibleSettingsSection(
+    title: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    summary: String? = null,
+    badgeDotColor: Color? = null,
+    content: @Composable () -> Unit,
+) {
+    val chevronRotation by animateFloatAsState(if (expanded) 90f else 0f)
+    val interactionSource = remember { MutableInteractionSource() }
+    val hovered by interactionSource.collectIsHoveredAsState()
+    val headerBg = if (hovered) Notee.colors.insetBg else Notee.colors.cardBg
+    val headerBorder = if (expanded) Notee.colors.border else Notee.colors.cardBorder
+
+    Column(modifier = modifier.fillMaxWidth().padding(top = 6.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(SectionHeaderShape)
+                .background(headerBg)
+                .border(1.dp, headerBorder, SectionHeaderShape)
+                .hoverable(interactionSource)
+                .pointerHoverIcon(PointerIcon.Hand)
+                .clickable(role = Role.Button, onClick = onToggle)
+                .padding(horizontal = 11.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = if (expanded) Notee.colors.accent else Notee.colors.textMuted,
+                modifier = Modifier.size(16.dp).rotate(chevronRotation),
+            )
+            Text(
+                text = title,
+                style = NoteeStyle().copy(
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Notee.colors.text,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (badgeDotColor != null) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(badgeDotColor),
+                )
+            }
+            if (!summary.isNullOrBlank()) {
+                Text(
+                    text = summary,
+                    style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
+                    maxLines = 1,
+                )
+            }
+        }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp)) {
+                content()
+            }
+        }
+    }
 }
 
 // A card of rows; a null row is skipped, so a row can depend on the platform

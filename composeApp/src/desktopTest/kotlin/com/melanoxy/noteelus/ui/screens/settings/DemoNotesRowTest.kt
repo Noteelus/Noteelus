@@ -51,6 +51,7 @@ class DemoNotesRowTest {
                     noteRepository = app.noteRepository,
                     sharedComponentViewModel = app.sharedComponentViewModel,
                     fileStorageManager = app.fileStorageManager,
+                    initialExpandedSections = setOf(SettingsSection.NOTES_AND_DATA),
                 )
             }
         }.use { scene ->
@@ -91,6 +92,7 @@ class DemoNotesRowTest {
                         noteRepository = app.noteRepository,
                         sharedComponentViewModel = app.sharedComponentViewModel,
                         fileStorageManager = app.fileStorageManager,
+                        initialExpandedSections = setOf(SettingsSection.NOTES_AND_DATA),
                     )
                 }
             }.use { scene ->

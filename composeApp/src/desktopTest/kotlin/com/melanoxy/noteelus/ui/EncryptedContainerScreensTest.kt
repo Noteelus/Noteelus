@@ -24,6 +24,7 @@ import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.screens.noteeMainScreen.ExplorerContent
 import com.melanoxy.noteelus.ui.screens.settings.SettingsScreen
+import com.melanoxy.noteelus.ui.screens.settings.SettingsSection
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -41,6 +42,7 @@ import noteelus.composeapp.generated.resources.explorer_tool_new_folder
 import noteelus.composeapp.generated.resources.explorer_tool_rename
 import noteelus.composeapp.generated.resources.settings_containers_at_close
 import noteelus.composeapp.generated.resources.settings_trash_empty_message
+import noteelus.composeapp.generated.resources.settings_trash_title
 import noteelus.composeapp.generated.resources.trash_locked_line
 import noteelus.composeapp.generated.resources.unlock_button
 import noteelus.composeapp.generated.resources.unlock_title
@@ -195,7 +197,14 @@ class EncryptedContainerScreensTest {
     @Test
     fun theCorbeillesLineAndReglagesRow() = runBlocking<Unit> {
         val (locked, _) = lockedContainer()
-        TestScene { NoteeTheme { SettingsScreen(onClose = {}) } }.use { screen ->
+        TestScene {
+            NoteeTheme {
+                SettingsScreen(
+                    onClose = {},
+                    initialExpandedSections = setOf(SettingsSection.LOCK, SettingsSection.NOTES_AND_DATA),
+                )
+            }
+        }.use { screen ->
             // Réglages' row first, higher up: scrolled from the top, it comes in at the bottom
             val atClose = getString(Res.string.settings_containers_at_close)
             app.waitUntil("the row", WAIT) { screen.allBoundsOf(text(atClose)).isNotEmpty() }
@@ -203,6 +212,11 @@ class EncryptedContainerScreensTest {
             app.settle()
             screen.clickOn(text(atClose))
             app.waitUntil("kept, the segment at ${screen.boundsOf(text(atClose))}", WAIT) { vault.lockAfterMinutes == 0 }
+
+            val trashTitle = getString(Res.string.settings_trash_title)
+            screen.scrollIntoView(text(trashTitle))
+            screen.clickOn(text(trashTitle))
+            app.settle()
 
             val line = getString(Res.string.trash_locked_line, "Coffre")
             screen.scrollIntoView(text(line))

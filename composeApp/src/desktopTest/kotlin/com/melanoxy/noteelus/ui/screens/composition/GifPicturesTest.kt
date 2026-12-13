@@ -30,6 +30,7 @@ import com.melanoxy.noteelus.ui.icons.noteeiconpack.Pause
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.screens.settings.SettingsScreen
+import com.melanoxy.noteelus.ui.screens.settings.SettingsSection
 import com.melanoxy.noteelus.ui.theme.BigIconSize
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.IconSize
@@ -256,7 +257,11 @@ class GifPicturesTest {
         for ((themeMode, theme) in listOf(ThemeMode.Light to "light", ThemeMode.Dark to "dark")) {
             // Réglages say which theme they show
             app.userPreferencesRepository.setThemeMode(themeMode)
-            TestScene(400, 600) { NoteeTheme(themeMode = themeMode) { SettingsScreen(onClose = {}) } }.use { scene ->
+            TestScene(400, 600) {
+                NoteeTheme(themeMode = themeMode) {
+                    SettingsScreen(onClose = {}, initialExpandedSections = setOf(SettingsSection.APPEARANCE))
+                }
+            }.use { scene ->
                 app.settle()
                 val isLabel = { node: androidx.compose.ui.semantics.SemanticsNode -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true }
                 // The card of Apparence whole, its last row, the switch, in the middle

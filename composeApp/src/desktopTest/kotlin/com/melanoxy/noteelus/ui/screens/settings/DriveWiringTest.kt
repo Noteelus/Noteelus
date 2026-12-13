@@ -108,6 +108,7 @@ class DriveWiringTest {
                         fileStorageManager = app.fileStorageManager,
                         driveAuth = auth,
                         driveSync = sync,
+                        initialExpandedSections = setOf(SettingsSection.GOOGLE),
                     )
                     DriveConflictHost(sync, queue)
                 }
@@ -247,6 +248,7 @@ class DriveWiringTest {
                         fileStorageManager = app.fileStorageManager,
                         driveAuth = auth,
                         driveSync = sync,
+                        initialExpandedSections = setOf(SettingsSection.GOOGLE),
                     )
                 }
             }
@@ -298,6 +300,7 @@ class DriveWiringTest {
                         fileStorageManager = app.fileStorageManager,
                         driveAuth = auth,
                         driveSync = sync,
+                        initialExpandedSections = setOf(SettingsSection.GOOGLE),
                     )
                 }
             }
