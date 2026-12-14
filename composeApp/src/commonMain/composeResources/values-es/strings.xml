@@ -2287,4 +2287,7 @@
     <string name="settings_graphics_vsync_off">Desactivada</string>
     <string name="settings_graphics_vsync_desc">Desactivar VSync puede reducir el retraso y los tirones en algunas pantallas o controladores gráficos de Windows. Reinicia Noteelus para aplicar.</string>
     <string name="about_graphics_engine">Gráficos: %1$s</string>
+    <string name="settings_search_placeholder">Buscar ajustes…</string>
+    <string name="settings_search_clear_a11y">Borrar búsqueda de ajustes</string>
+    <string name="settings_search_empty">No hay ajustes para &quot;%1$s&quot;.</string>
 </resources>

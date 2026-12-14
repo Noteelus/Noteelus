@@ -2282,4 +2282,7 @@
     <string name="settings_graphics_vsync_off">Désactivée</string>
     <string name="settings_graphics_vsync_desc">Désactiver la VSync peut réduire la latence et les saccades sur certains écrans ou pilotes graphiques Windows. Redémarrez Noteelus pour appliquer.</string>
     <string name="about_graphics_engine">Graphisme : %1$s</string>
+    <string name="settings_search_placeholder">Rechercher un réglage…</string>
+    <string name="settings_search_clear_a11y">Effacer la recherche de réglages</string>
+    <string name="settings_search_empty">Aucun réglage trouvé pour « %1$s ».</string>
 </resources>

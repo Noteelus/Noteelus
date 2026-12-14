@@ -100,6 +100,12 @@ class DesktopSemanticCoordinator(
 
     private val similarNotesEngine = SimilarNotesEngine(vectorDao, vault)
 
+    private val settingsSemanticIndex = DesktopSettingsSemanticIndex(
+        cacheFile = File(appDataDirectory(), "semantic-models/settings-index.bin"),
+        embedDocument = { text -> engine.embedDocument(null, text) },
+        embedQuery = { q -> engine.embedQuery(q) },
+    )
+
     private val _lastErrorFlow = MutableStateFlow<String?>(null)
     private val _settings = MutableStateFlow(SemanticSettingsSnapshot(isDesktopEngineSupported = true))
     override val settingsFlow: StateFlow<SemanticSettingsSnapshot> = _settings.asStateFlow()
@@ -259,6 +265,27 @@ class DesktopSemanticCoordinator(
             spacesTree = tree,
             limit = limit,
         )
+    }
+
+    override suspend fun prepareSettingsIndex(
+        documents: List<Pair<String, String>>,
+        cacheFingerprint: String,
+    ) {
+        val snap = _settings.value
+        if (!snap.isTextReady) return
+        val version = snap.installedVersion ?: return
+        settingsSemanticIndex.ensurePrepared(version, cacheFingerprint, documents)
+    }
+
+    override suspend fun searchSettings(
+        query: String,
+        documents: List<Pair<String, String>>,
+        cacheFingerprint: String,
+    ): Map<String, Float> {
+        val snap = _settings.value
+        if (!snap.isTextReady) return emptyMap()
+        val version = snap.installedVersion ?: return emptyMap()
+        return settingsSemanticIndex.search(query, version, cacheFingerprint, documents)
     }
 
     override fun setEnabled(enabled: Boolean) {

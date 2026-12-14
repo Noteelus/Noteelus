@@ -2343,4 +2343,7 @@
     <string name="settings_graphics_vsync_off">Отключена</string>
     <string name="settings_graphics_vsync_desc">Отключение VSync может снизить задержку и подтормаживания на некоторых экранах или видеодрайверах Windows. Перезапустите Noteelus для применения.</string>
     <string name="about_graphics_engine">Графика: %1$s</string>
+    <string name="settings_search_placeholder">Поиск настроек…</string>
+    <string name="settings_search_clear_a11y">Очистить поиск настроек</string>
+    <string name="settings_search_empty">По запросу «%1$s» ничего не найдено.</string>
 </resources>

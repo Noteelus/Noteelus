@@ -2259,4 +2259,7 @@
     <string name="settings_graphics_vsync_off">关闭</string>
     <string name="settings_graphics_vsync_desc">关闭 VSync 可在部分 Windows 显示器或显卡驱动下降低延迟和卡顿。重启 Noteelus 后生效。</string>
     <string name="about_graphics_engine">图形：%1$s</string>
+    <string name="settings_search_placeholder">搜索设置…</string>
+    <string name="settings_search_clear_a11y">清除设置搜索</string>
+    <string name="settings_search_empty">未找到与「%1$s」匹配的设置。</string>
 </resources>

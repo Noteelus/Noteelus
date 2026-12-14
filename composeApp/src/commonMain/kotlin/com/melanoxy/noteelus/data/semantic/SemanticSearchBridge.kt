@@ -52,6 +52,17 @@ interface SemanticSearchService {
         openNoteUuid: String,
         limit: Int = 5,
     ): List<SimilarNoteItem> = emptyList()
+
+    suspend fun prepareSettingsIndex(
+        documents: List<Pair<String, String>>,
+        cacheFingerprint: String,
+    ) {}
+
+    suspend fun searchSettings(
+        query: String,
+        documents: List<Pair<String, String>>,
+        cacheFingerprint: String,
+    ): Map<String, Float> = emptyMap()
 }
 
 interface SemanticController {
@@ -122,4 +133,15 @@ object SemanticSearchBridge {
         openNoteUuid: String,
         limit: Int = 5,
     ): List<SimilarNoteItem> = service.findSimilarNotes(openNoteUuid, limit)
+
+    suspend fun prepareSettingsIndex(
+        documents: List<Pair<String, String>>,
+        cacheFingerprint: String,
+    ) = service.prepareSettingsIndex(documents, cacheFingerprint)
+
+    suspend fun searchSettings(
+        query: String,
+        documents: List<Pair<String, String>>,
+        cacheFingerprint: String,
+    ): Map<String, Float> = service.searchSettings(query, documents, cacheFingerprint)
 }

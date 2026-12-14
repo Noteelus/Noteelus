@@ -1032,7 +1032,7 @@ private fun AtmosphericConstellationCanvas(
                         if (isRapidSecondTap) {
                             lastTapNode = null
                             lastTapMark = null
-                            latestOnDoubleTapNode(prevNode!!)
+                            latestOnDoubleTapNode(prevNode)
                         } else {
                             lastTapNode = hit
                             lastTapPos = pos
@@ -1076,22 +1076,9 @@ private fun AtmosphericConstellationCanvas(
             gx += gridSpacing
         }
 
-        // 2a. Local Radar Hairline Concentric Rings
+        // 2a. Local Radar Hairline Concentric Rings (Crisp, Zero Radial Wash)
         if (isLocalRadar) {
             val radarCenter = vp.toScreen(0f, 0f)
-            val glowR = 0.88f * vp.scale
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        accentColor.copy(alpha = if (isDark) 0.08f else 0.05f),
-                        Color.Transparent,
-                    ),
-                    center = radarCenter,
-                    radius = glowR,
-                ),
-                radius = glowR,
-                center = radarCenter,
-            )
             val rings = listOf(0.30f to "85%", 0.56f to "70%", 0.82f to "55%")
             val tickStyle = TextStyle(fontSize = 9.sp, fontWeight = FontWeight.Medium, color = textHint.copy(alpha = 0.75f))
             for ((rWorld, label) in rings) {
@@ -1109,10 +1096,9 @@ private fun AtmosphericConstellationCanvas(
             }
         }
 
-        // 2b. Organic Multi-Node Aurora Clouds (Smooth 6-stop falloff, zero banding)
+        // 2b. Clean Cluster Topic Headers (No Muddy Radial Blobs)
         val placedLabelRects = ArrayList<Rect>(64)
         if (!isLocalRadar && graph.clusters.isNotEmpty()) {
-            val auroraRadius = (68f * density * zoom).coerceIn(38f * density, 96f * density)
             val topicStyle = TextStyle(
                 fontSize = 9.5.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -1121,25 +1107,6 @@ private fun AtmosphericConstellationCanvas(
             for (cluster in graph.clusters) {
                 val cColor = cluster.containerColor?.let(::containerSwatchOf)
                     ?: accentColorOf(cluster.accentColor ?: defaultAccent)
-                val stops = if (isDark) {
-                    listOf(
-                        cColor.copy(alpha = 0.055f),
-                        cColor.copy(alpha = 0.042f),
-                        cColor.copy(alpha = 0.026f),
-                        cColor.copy(alpha = 0.013f),
-                        cColor.copy(alpha = 0.004f),
-                        Color.Transparent,
-                    )
-                } else {
-                    listOf(
-                        cColor.copy(alpha = 0.050f),
-                        cColor.copy(alpha = 0.036f),
-                        cColor.copy(alpha = 0.022f),
-                        cColor.copy(alpha = 0.010f),
-                        cColor.copy(alpha = 0.003f),
-                        Color.Transparent,
-                    )
-                }
                 var topMostY = Float.POSITIVE_INFINITY
                 var avgX = 0f
                 var memberCount = 0
@@ -1150,16 +1117,6 @@ private fun AtmosphericConstellationCanvas(
                     avgX += ms.x
                     memberCount++
                     if (ms.y < topMostY) topMostY = ms.y
-
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = stops,
-                            center = ms,
-                            radius = auroraRadius,
-                        ),
-                        radius = auroraRadius,
-                        center = ms,
-                    )
                 }
 
                 if (cluster.label.isNotBlank() && memberCount > 0) {
@@ -1309,19 +1266,6 @@ private fun AtmosphericConstellationCanvas(
 
             if (node.kind == NotesMapNodeKind.NOTE) {
                 if (node.isIndexed) {
-                    val bloomR = if (isHero || isSearchHit) r * 3.0f else r * 2.2f
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                baseColor.copy(alpha = (if (isHero || isSearchHit) 0.32f else 0.16f) * alpha),
-                                Color.Transparent,
-                            ),
-                            center = pos,
-                            radius = bloomR,
-                        ),
-                        radius = bloomR,
-                        center = pos,
-                    )
                     drawCircle(color = baseColor.copy(alpha = alpha), radius = r, center = pos)
                     // Specular top-left glint
                     drawCircle(
@@ -1362,19 +1306,25 @@ private fun AtmosphericConstellationCanvas(
                     style = Stroke(width = 1.dp.toPx()),
                 )
             }
-            if (isHero || isSearchHit) {
-                val haloTint = if (isSearchHit) accentColor else baseColor
+            if (isHero) {
                 drawCircle(
-                    color = haloTint.copy(alpha = 0.85f),
+                    color = baseColor.copy(alpha = 0.85f),
                     radius = r + 4.5.dp.toPx(),
                     center = pos,
                     style = Stroke(width = 1.1.dp.toPx()),
                 )
                 drawCircle(
-                    color = haloTint.copy(alpha = 0.24f),
+                    color = baseColor.copy(alpha = 0.24f),
                     radius = r + 9.5.dp.toPx(),
                     center = pos,
                     style = Stroke(width = 0.75.dp.toPx()),
+                )
+            } else if (isSearchHit) {
+                drawCircle(
+                    color = accentColor.copy(alpha = 0.88f),
+                    radius = r + 3.5.dp.toPx(),
+                    center = pos,
+                    style = Stroke(width = 0.9.dp.toPx()),
                 )
             }
         }
@@ -1390,10 +1340,11 @@ private fun AtmosphericConstellationCanvas(
 
         for (node in labelOrder) {
             if (placedLabelRects.size >= maxLabels) break
-            val isHero = node.id == hoveredNodeId ||
+            val isPrimaryFocus = node.id == hoveredNodeId ||
                 node.id == selectedNodeId ||
-                (isLocalRadar && node.id == localCenterId) ||
-                node.id in searchMatchingIds
+                (isLocalRadar && node.id == localCenterId)
+            val isSearchHit = node.id in searchMatchingIds
+            val isHero = isPrimaryFocus || isSearchHit
             val isOpen = node.id == openNodeId
             val isNeighborOfFocus = focusedId != null && node.id in focusedNeighborhood
             val keepMutedAmbient = focusedId != null && !isHero && !isNeighborOfFocus && node.isIndexed
@@ -1422,18 +1373,26 @@ private fun AtmosphericConstellationCanvas(
             val r = nodeRadiusPx(node, density)
             val boxW = measured.size.width + padH * 2
             val boxH = measured.size.height + padV * 2
-            val boxLeft = (pos.x - boxW * 0.5f).coerceIn(10.dp.toPx(), (maxLabelX - boxW).coerceAtLeast(10.dp.toPx()))
-            val belowRect = Rect(boxLeft, pos.y + r + 6.dp.toPx(), boxLeft + boxW, pos.y + r + 6.dp.toPx() + boxH)
-            val aboveRect = Rect(boxLeft, pos.y - r - 6.dp.toPx() - boxH, boxLeft + boxW, pos.y - r - 6.dp.toPx())
-
-            val belowCollides = placedLabelRects.any { it.overlaps(belowRect.inflate(4.dp.toPx())) }
-            val aboveCollides = placedLabelRects.any { it.overlaps(aboveRect.inflate(4.dp.toPx())) }
-            val chosen = when {
-                !belowCollides && belowRect.bottom <= h - 36.dp.toPx() -> belowRect
-                !aboveCollides && aboveRect.top >= 54.dp.toPx() -> aboveRect
-                isHero -> belowRect
-                else -> continue
-            }
+            val minLeft = 10.dp.toPx()
+            val maxLeft = (maxLabelX - boxW).coerceAtLeast(minLeft)
+            val boxLeft = (pos.x - boxW * 0.5f).coerceIn(minLeft, maxLeft)
+            val gap = 6.dp.toPx()
+            val hGap = 7.dp.toPx()
+            val rightLeft = (pos.x + r + hGap).coerceIn(minLeft, maxLeft)
+            val leftLeft = (pos.x - r - hGap - boxW).coerceIn(minLeft, maxLeft)
+            val midTop = (pos.y - boxH * 0.5f).coerceIn(54.dp.toPx(), (h - 36.dp.toPx() - boxH).coerceAtLeast(54.dp.toPx()))
+            val candidates = listOf(
+                Rect(boxLeft, pos.y + r + gap, boxLeft + boxW, pos.y + r + gap + boxH),
+                Rect(boxLeft, pos.y - r - gap - boxH, boxLeft + boxW, pos.y - r - gap),
+                Rect(rightLeft, midTop, rightLeft + boxW, midTop + boxH),
+                Rect(leftLeft, midTop, leftLeft + boxW, midTop + boxH),
+            )
+            val padCollision = 4.dp.toPx()
+            val chosen = candidates.firstOrNull { cand ->
+                cand.top >= 54.dp.toPx() &&
+                    cand.bottom <= h - 36.dp.toPx() &&
+                    placedLabelRects.none { it.overlaps(cand.inflate(padCollision)) }
+            } ?: if (isPrimaryFocus) candidates.first() else continue
 
             placedLabelRects += chosen
             if (isHero) {

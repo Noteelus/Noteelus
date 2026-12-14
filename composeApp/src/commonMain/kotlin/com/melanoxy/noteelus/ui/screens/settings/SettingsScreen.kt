@@ -1,9 +1,16 @@
 package com.melanoxy.noteelus.ui.screens.settings
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,14 +24,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import com.melanoxy.noteelus.data.install.PhoneInstaller
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.update.AppUpdateState
 import com.melanoxy.noteelus.data.update.AppUpdater
 import com.melanoxy.noteelus.data.update.UpdateErrorKind
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -48,6 +60,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -59,9 +72,12 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -98,6 +114,7 @@ import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.mcp.DesktopMcpBridge
 import com.melanoxy.noteelus.data.mcp.McpServerRunState
+import com.melanoxy.noteelus.data.semantic.SemanticSearchBridge
 import com.melanoxy.noteelus.ui.components.items.drive.LocalDriveConflictQueue
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -134,6 +151,7 @@ import com.melanoxy.noteelus.ui.components.items.LeftRightSide
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
+import com.melanoxy.noteelus.ui.icons.noteeiconpack.Search
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
@@ -152,6 +170,7 @@ import com.melanoxy.noteelus.ui.theme.darkNoteeColors
 import kotlin.math.roundToInt
 import noteelus.composeapp.generated.resources.settings_export_action
 import kotlin.time.Instant
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
@@ -159,6 +178,10 @@ import kotlinx.coroutines.withContext
 import com.melanoxy.noteelus.data.demo.DemoContent
 import com.melanoxy.noteelus.utils.NativeText
 import com.melanoxy.noteelus.utils.getString
+import noteelus.composeapp.generated.resources.semantic_badge_text
+import noteelus.composeapp.generated.resources.settings_search_clear_a11y
+import noteelus.composeapp.generated.resources.settings_search_empty
+import noteelus.composeapp.generated.resources.settings_search_placeholder
 import noteelus.composeapp.generated.resources.settings_demo_notes
 import noteelus.composeapp.generated.resources.settings_demo_notes_action
 import noteelus.composeapp.generated.resources.settings_phone_install
@@ -360,6 +383,7 @@ fun SettingsScreen(
     background: Color = Notee.colors.windowBg, // transparent in the Mac's left panel, which has its own
     inSidePanel: Boolean = false,
     initialExpandedSections: Set<SettingsSection> = emptySet(),
+    initialSearchQuery: String = "",
 ) {
     val coroutineScope = rememberCoroutineScope()
     var isPhoneGuideOpen by remember { mutableStateOf(false) }
@@ -407,14 +431,6 @@ fun SettingsScreen(
     var driveTop by remember { mutableStateOf(0f) }
     val noteeManager = currentKoinScope().getOrNull<NoteeManager>()
     val driveSectionRequested by remember(noteeManager) { noteeManager?.driveSectionRequestedStateFlow ?: MutableStateFlow(false) }.collectAsState()
-    LaunchedEffect(driveSectionRequested) {
-        if (!driveSectionRequested) return@LaunchedEffect
-        expandedSections = expandedSections + SettingsSection.GOOGLE
-        // Réglages opened by the request have not been laid out yet: wait for the section's place
-        val top = snapshotFlow { driveTop }.first { it > 0f }
-        scrollState.animateScrollTo(top.toInt())
-        noteeManager?.driveSectionShown()
-    }
 
     var crashLog by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
@@ -427,6 +443,133 @@ fun SettingsScreen(
     var secondaryToDisconnect by remember { mutableStateOf<com.melanoxy.noteelus.data.drive.SecondaryDriveStatus?>(null) }
 
     val isMac = getPlatform().platformOs == PlatformOs.MAC
+    val captureState by DesktopCaptureBridge.settingsFlow.collectAsState()
+    val graphicsState by DesktopGraphicsBridge.stateFlow.collectAsState()
+    val hasVaultLock = containerVault?.isAvailable == true
+    val showLockSection = appLock != null || hasVaultLock
+    val showKeychainSection = clipboardController != null
+    val showCaptureSection = platformIsDesktop() && captureState.isAvailable && DesktopCaptureBridge.controller != null
+    val mcpState by DesktopMcpBridge.settingsFlow.collectAsState()
+    val showMcpSection = platformIsDesktop() && mcpState.isAvailable && DesktopMcpBridge.controller != null
+    val semanticState by SemanticSearchBridge.settingsFlow.collectAsState()
+    val showSemanticSection = SemanticSearchBridge.controller != null
+
+    var searchQuery by remember { mutableStateOf(initialSearchQuery) }
+    val trimmedSearchQuery = searchQuery.trim()
+    val isSearching = trimmedSearchQuery.isNotEmpty()
+    var semanticScores by remember { mutableStateOf<Map<String, Float>>(emptyMap()) }
+    var highlightedSection by remember { mutableStateOf<SettingsSection?>(null) }
+    var scrollViewportCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val sectionTops = remember { mutableStateMapOf<SettingsSection, Float>() }
+    var preSearchExpandedSections by remember { mutableStateOf<Set<SettingsSection>?>(null) }
+    val searchFocusRequester = remember { FocusRequester() }
+
+    val catalogEntries = rememberSettingsSearchEntries(
+        isDesktop = platformIsDesktop(),
+        isWindows = graphicsState.isWindows,
+        isMac = isMac,
+        showLaunchAtStartup = platformIsDesktop() && captureState.isAvailable && DesktopCaptureBridge.controller != null,
+        showLockSection = showLockSection,
+        showKeychainSection = showKeychainSection,
+        showCaptureSection = showCaptureSection,
+        showMcpSection = showMcpSection,
+        showSemanticSection = showSemanticSection,
+        hasPhoneInstaller = phoneInstaller != null && platformIsDesktop(),
+        hasAppUpdater = appUpdater != null,
+    )
+    val searchIndex = remember(catalogEntries) { PrecomputedSettingsIndex(catalogEntries) }
+    val searchResults = remember(searchIndex, trimmedSearchQuery, semanticScores) {
+        if (trimmedSearchQuery.isEmpty()) emptyList()
+        else searchIndex.search(trimmedSearchQuery, semanticScores = semanticScores, limit = 8)
+    }
+    val orderedMatchedSections = remember(searchResults) { searchResults.map { it.entry.section }.distinct() }
+    val matchedSections = remember(orderedMatchedSections) { orderedMatchedSections.toSet() }
+
+    LaunchedEffect(semanticState.isTextReady, semanticState.installedVersion, searchIndex.cacheFingerprint) {
+        if (semanticState.isTextReady) {
+            SemanticSearchBridge.prepareSettingsIndex(
+                documents = searchIndex.semanticDocuments(),
+                cacheFingerprint = searchIndex.cacheFingerprint,
+            )
+        }
+    }
+
+    LaunchedEffect(trimmedSearchQuery, semanticState.isTextReady, searchIndex.cacheFingerprint) {
+        if (trimmedSearchQuery.length < 3 || !semanticState.isTextReady) {
+            semanticScores = emptyMap()
+            return@LaunchedEffect
+        }
+        delay(140L)
+        semanticScores = SemanticSearchBridge.searchSettings(
+            query = trimmedSearchQuery,
+            documents = searchIndex.semanticDocuments(),
+            cacheFingerprint = searchIndex.cacheFingerprint,
+        )
+    }
+
+    LaunchedEffect(trimmedSearchQuery, orderedMatchedSections) {
+        if (trimmedSearchQuery.isEmpty()) {
+            preSearchExpandedSections?.let { saved ->
+                expandedSections = saved
+                preSearchExpandedSections = null
+            }
+            highlightedSection = null
+            return@LaunchedEffect
+        }
+        if (preSearchExpandedSections == null) {
+            preSearchExpandedSections = expandedSections
+        }
+        if (orderedMatchedSections.isNotEmpty()) {
+            val autoOpen = orderedMatchedSections.take(if (orderedMatchedSections.size <= 2) 2 else 1).toSet()
+            expandedSections = expandedSections + autoOpen
+            if (searchResults.firstOrNull()?.entry?.autoExpandTrash == true) {
+                trashExpanded = true
+            }
+        }
+    }
+
+    LaunchedEffect(highlightedSection) {
+        val sec = highlightedSection ?: return@LaunchedEffect
+        delay(1400L)
+        if (highlightedSection == sec) highlightedSection = null
+    }
+
+    fun jumpToSearchResult(result: SettingsSearchResult) {
+        val section = result.entry.section
+        expandedSections = expandedSections + section
+        if (result.entry.autoExpandTrash) trashExpanded = true
+        highlightedSection = section
+        coroutineScope.launch {
+            delay(40L)
+            val targetY = sectionTops[section]
+            if (targetY != null) {
+                scrollState.animateScrollTo(targetY.toInt().coerceAtLeast(0))
+            }
+        }
+    }
+
+    fun isSectionVisible(section: SettingsSection, available: Boolean = true): Boolean =
+        available && (!isSearching || section in matchedSections)
+
+    fun hasLaterVisibleSection(vararg checks: Pair<SettingsSection, Boolean>): Boolean =
+        checks.any { (sec, avail) -> isSectionVisible(sec, avail) }
+
+    fun Modifier.sectionAnchor(section: SettingsSection): Modifier = this.onGloballyPositioned { coords ->
+        val root = scrollViewportCoords
+        if (root != null && root.isAttached && coords.isAttached) {
+            sectionTops[section] = (root.localPositionOf(coords, Offset.Zero).y + scrollState.value).coerceAtLeast(0f)
+        }
+    }
+
+    LaunchedEffect(driveSectionRequested) {
+        if (!driveSectionRequested) return@LaunchedEffect
+        if (searchQuery.isNotBlank()) searchQuery = ""
+        expandedSections = expandedSections + SettingsSection.GOOGLE
+        // Réglages opened by the request have not been laid out yet: wait for the section's place
+        val top = snapshotFlow { driveTop }.first { it > 0f }
+        scrollState.animateScrollTo(top.toInt())
+        noteeManager?.driveSectionShown()
+    }
 
     NavigationBackHandler(
         rememberNavigationEventState(NavigationEventInfo.None),
@@ -443,11 +586,17 @@ fun SettingsScreen(
             .fillMaxSize()
             .background(background)
             .onPreviewKeyEvent { event ->
-                if (!DesktopCaptureBridge.isRecordingShortcut &&
-                    event.key == Key.Escape &&
-                    event.type == KeyEventType.KeyDown
-                ) {
-                    onClose()
+                if (DesktopCaptureBridge.isRecordingShortcut || event.type != KeyEventType.KeyDown) {
+                    false
+                } else if (event.key == Key.F && ((isMac && event.isMetaPressed) || (!isMac && event.isCtrlPressed))) {
+                    searchFocusRequester.requestFocus()
+                    true
+                } else if (event.key == Key.Escape) {
+                    if (searchQuery.isNotEmpty()) {
+                        searchQuery = ""
+                    } else {
+                        onClose()
+                    }
                     true
                 } else {
                     false
@@ -478,19 +627,56 @@ fun SettingsScreen(
                 }
             }
 
+            // Pinned Settings Search Bar above all sections
+            SettingsSearchBar(
+                query = searchQuery,
+                onQueryChange = { searchQuery = it },
+                focusRequester = searchFocusRequester,
+                onSubmit = {
+                    searchResults.firstOrNull()?.let(::jumpToSearchResult)
+                },
+                inSidePanel = inSidePanel,
+                modifier = Modifier.padding(
+                    start = if (inSidePanel) 4.dp else 12.dp,
+                    end = if (inSidePanel) 4.dp else 12.dp,
+                    top = 2.dp,
+                    bottom = 6.dp,
+                ),
+            )
+
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .onGloballyPositioned { scrollViewportCoords = it }
                     .verticalScroll(scrollState)
                     .padding(
                         start = if (inSidePanel) 0.dp else 12.dp,
                         end = if (inSidePanel) 0.dp else 12.dp,
-                        top = 6.dp,
+                        top = 4.dp,
                         bottom = 24.dp,
                     ),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                if (appUpdater != null) {
+                if (isSearching) {
+                    if (searchResults.isEmpty()) {
+                        SettingsGroupCard(inSidePanel = inSidePanel) {
+                            Text(
+                                text = stringResource(Res.string.settings_search_empty, trimmedSearchQuery),
+                                style = NoteeStyle().copy(fontSize = 12.5.sp, color = Notee.colors.textMuted),
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                            )
+                        }
+                    } else {
+                        SettingsSearchQuickMatchesCard(
+                            results = searchResults.take(4),
+                            semanticBadgeLabel = stringResource(Res.string.semantic_badge_text),
+                            inSidePanel = inSidePanel,
+                            onSelect = ::jumpToSearchResult,
+                        )
+                    }
+                }
+
+                if (appUpdater != null && !isSearching) {
                     SettingsUpdateCalloutCard(
                         appUpdater = appUpdater,
                         onOpenUpdate = { isUpdateDialogOpen = true },
@@ -498,8 +684,6 @@ fun SettingsScreen(
                 }
 
                 // Group 1: Général + Google Drive & Agenda
-                val captureState by DesktopCaptureBridge.settingsFlow.collectAsState()
-                val graphicsState by DesktopGraphicsBridge.stateFlow.collectAsState()
                 val googleBadgeColor = when {
                     driveConflicts.isNotEmpty() -> SettingsStatusAmber
                     driveAccount is DriveAccount.SignedIn -> SettingsStatusGreen
@@ -509,17 +693,22 @@ fun SettingsScreen(
                     is DriveAccount.SignedIn -> acc.email
                     else -> stringResource(Res.string.settings_subtitle_google)
                 }
+                if (hasLaterVisibleSection(SettingsSection.GENERAL to true, SettingsSection.GOOGLE to true)) {
                 SettingsGroupCard(
                     label = stringResource(Res.string.settings_group_general),
                     inSidePanel = inSidePanel,
                 ) {
                     // GÉNÉRAL
+                    if (isSectionVisible(SettingsSection.GENERAL)) {
                     CollapsibleSettingsSection(
                         title = stringResource(Res.string.settings_section_general),
                         subtitle = stringResource(Res.string.settings_subtitle_general),
                         icon = SettingsSectionIcons.General,
                         expanded = SettingsSection.GENERAL in expandedSections,
                         onToggle = { toggleSection(SettingsSection.GENERAL) },
+                        highlighted = highlightedSection == SettingsSection.GENERAL,
+                        showDivider = isSectionVisible(SettingsSection.GOOGLE),
+                        modifier = Modifier.sectionAnchor(SettingsSection.GENERAL),
                     ) {
                         SettingsCard(
                             {
@@ -619,8 +808,10 @@ fun SettingsScreen(
                             } else null,
                         )
                     }
+                    }
 
                     // GOOGLE DRIVE & AGENDA
+                    if (isSectionVisible(SettingsSection.GOOGLE)) {
                     CollapsibleSettingsSection(
                         title = stringResource(Res.string.settings_section_google),
                         subtitle = googleSubtitle,
@@ -629,7 +820,10 @@ fun SettingsScreen(
                         onToggle = { toggleSection(SettingsSection.GOOGLE) },
                         badgeDotColor = googleBadgeColor,
                         showDivider = false,
-                        modifier = Modifier.onGloballyPositioned { driveTop = it.positionInParent().y },
+                        highlighted = highlightedSection == SettingsSection.GOOGLE,
+                        modifier = Modifier
+                            .sectionAnchor(SettingsSection.GOOGLE)
+                            .onGloballyPositioned { driveTop = it.positionInParent().y },
                     ) {
                         val defaultSpaceName = stringResource(Res.string.space_default_name)
                         val primarySpaceCount = if (spaces.size >= 2 || secondaryDriveStatuses.isNotEmpty()) {
@@ -692,24 +886,24 @@ fun SettingsScreen(
                             calendarSettings = calendarSettings,
                         ))
                     }
+                    }
+                }
                 }
 
                 // Group 2: Sécurité & Outils (Verrouillage, Trousseau, Captures, MCP)
-                val hasVaultLock = containerVault?.isAvailable == true
-                val showLockSection = appLock != null || hasVaultLock
-                val showKeychainSection = clipboardController != null
-                val showCaptureSection = platformIsDesktop() && captureState.isAvailable && DesktopCaptureBridge.controller != null
-                val mcpState by DesktopMcpBridge.settingsFlow.collectAsState()
-                val showMcpSection = platformIsDesktop() && mcpState.isAvailable && DesktopMcpBridge.controller != null
-                val semanticState by com.melanoxy.noteelus.data.semantic.SemanticSearchBridge.settingsFlow.collectAsState()
-                val showSemanticSection = com.melanoxy.noteelus.data.semantic.SemanticSearchBridge.controller != null
-
-                if (showLockSection || showKeychainSection || showCaptureSection || showMcpSection || showSemanticSection) {
+                if (hasLaterVisibleSection(
+                        SettingsSection.LOCK to showLockSection,
+                        SettingsSection.KEYCHAIN to showKeychainSection,
+                        SettingsSection.CAPTURE to showCaptureSection,
+                        SettingsSection.MCP to showMcpSection,
+                        SettingsSection.SEMANTIC to showSemanticSection,
+                    )
+                ) {
                     SettingsGroupCard(
                         label = stringResource(Res.string.settings_group_security_tools),
                         inSidePanel = inSidePanel,
                     ) {
-                        if (showLockSection) {
+                        if (isSectionVisible(SettingsSection.LOCK, showLockSection)) {
                             val lockState by remember(appLock) { appLock?.state ?: MutableStateFlow(null) }.collectAsState()
                             CollapsibleSettingsSection(
                                 title = stringResource(Res.string.settings_section_lock),
@@ -718,7 +912,14 @@ fun SettingsScreen(
                                 expanded = SettingsSection.LOCK in expandedSections,
                                 onToggle = { toggleSection(SettingsSection.LOCK) },
                                 badgeDotColor = if (lockState?.isEnabled == true) SettingsStatusGreen else null,
-                                showDivider = showKeychainSection || showCaptureSection || showMcpSection || showSemanticSection,
+                                showDivider = hasLaterVisibleSection(
+                                    SettingsSection.KEYCHAIN to showKeychainSection,
+                                    SettingsSection.CAPTURE to showCaptureSection,
+                                    SettingsSection.MCP to showMcpSection,
+                                    SettingsSection.SEMANTIC to showSemanticSection,
+                                ),
+                                highlighted = highlightedSection == SettingsSection.LOCK,
+                                modifier = Modifier.sectionAnchor(SettingsSection.LOCK),
                             ) {
                                 if (appLock != null) LockSection(appLock, showHeader = false)
                                 // The encrypted containers' time away, where the system can open them
@@ -728,33 +929,44 @@ fun SettingsScreen(
                             }
                         }
 
-                        if (showKeychainSection) {
+                        if (isSectionVisible(SettingsSection.KEYCHAIN, showKeychainSection)) {
                             CollapsibleSettingsSection(
                                 title = stringResource(Res.string.keychain_settings_section_title),
                                 subtitle = stringResource(Res.string.settings_subtitle_keychain),
                                 icon = SettingsSectionIcons.Keychain,
                                 expanded = SettingsSection.KEYCHAIN in expandedSections,
                                 onToggle = { toggleSection(SettingsSection.KEYCHAIN) },
-                                showDivider = showCaptureSection || showMcpSection || showSemanticSection,
+                                showDivider = hasLaterVisibleSection(
+                                    SettingsSection.CAPTURE to showCaptureSection,
+                                    SettingsSection.MCP to showMcpSection,
+                                    SettingsSection.SEMANTIC to showSemanticSection,
+                                ),
+                                highlighted = highlightedSection == SettingsSection.KEYCHAIN,
+                                modifier = Modifier.sectionAnchor(SettingsSection.KEYCHAIN),
                             ) {
                                 KeychainSettingsSection(clipboardController!!, showHeader = false)
                             }
                         }
 
-                        if (showCaptureSection) {
+                        if (isSectionVisible(SettingsSection.CAPTURE, showCaptureSection)) {
                             CollapsibleSettingsSection(
                                 title = stringResource(Res.string.settings_section_capture),
                                 subtitle = stringResource(Res.string.settings_subtitle_capture),
                                 icon = SettingsSectionIcons.Capture,
                                 expanded = SettingsSection.CAPTURE in expandedSections,
                                 onToggle = { toggleSection(SettingsSection.CAPTURE) },
-                                showDivider = showMcpSection || showSemanticSection,
+                                showDivider = hasLaterVisibleSection(
+                                    SettingsSection.MCP to showMcpSection,
+                                    SettingsSection.SEMANTIC to showSemanticSection,
+                                ),
+                                highlighted = highlightedSection == SettingsSection.CAPTURE,
+                                modifier = Modifier.sectionAnchor(SettingsSection.CAPTURE),
                             ) {
                                 CaptureSettingsSection(showHeader = false)
                             }
                         }
 
-                        if (showMcpSection) {
+                        if (isSectionVisible(SettingsSection.MCP, showMcpSection)) {
                             val mcpBadgeColor = when {
                                 !mcpState.enabled -> null
                                 mcpState.runState == McpServerRunState.LISTENING -> SettingsStatusGreen
@@ -782,13 +994,15 @@ fun SettingsScreen(
                                 expanded = SettingsSection.MCP in expandedSections,
                                 onToggle = { toggleSection(SettingsSection.MCP) },
                                 badgeDotColor = mcpBadgeColor,
-                                showDivider = showSemanticSection,
+                                showDivider = isSectionVisible(SettingsSection.SEMANTIC, showSemanticSection),
+                                highlighted = highlightedSection == SettingsSection.MCP,
+                                modifier = Modifier.sectionAnchor(SettingsSection.MCP),
                             ) {
                                 McpSettingsSection(showHeader = false)
                             }
                         }
 
-                        if (showSemanticSection) {
+                        if (isSectionVisible(SettingsSection.SEMANTIC, showSemanticSection)) {
                             val semanticBadgeColor = when {
                                 semanticState.indexProgress.isIndexing -> SettingsStatusAmber
                                 semanticState.isTextReady -> SettingsStatusGreen
@@ -810,6 +1024,8 @@ fun SettingsScreen(
                                 onToggle = { toggleSection(SettingsSection.SEMANTIC) },
                                 badgeDotColor = semanticBadgeColor,
                                 showDivider = false,
+                                highlighted = highlightedSection == SettingsSection.SEMANTIC,
+                                modifier = Modifier.sectionAnchor(SettingsSection.SEMANTIC),
                             ) {
                                 SemanticSettingsSection(showHeader = false)
                             }
@@ -836,17 +1052,30 @@ fun SettingsScreen(
                 }
                 val editorSubtitle = "$editorFontLabel · ${(preferences.textScale * 100f).roundToInt()} %"
 
+                if (hasLaterVisibleSection(
+                        SettingsSection.APPEARANCE to true,
+                        SettingsSection.EDITOR to true,
+                        SettingsSection.WINDOW to platformIsDesktop(),
+                    )
+                ) {
                 SettingsGroupCard(
                     label = stringResource(Res.string.settings_group_workspace),
                     inSidePanel = inSidePanel,
                 ) {
                     // APPARENCE
+                    if (isSectionVisible(SettingsSection.APPEARANCE)) {
                     CollapsibleSettingsSection(
                         title = stringResource(Res.string.settings_section_appearance),
                         subtitle = "$themeSubtitlePart · $accentSubtitlePart",
                         icon = SettingsSectionIcons.Appearance,
                         expanded = SettingsSection.APPEARANCE in expandedSections,
                         onToggle = { toggleSection(SettingsSection.APPEARANCE) },
+                        showDivider = hasLaterVisibleSection(
+                            SettingsSection.EDITOR to true,
+                            SettingsSection.WINDOW to platformIsDesktop(),
+                        ),
+                        highlighted = highlightedSection == SettingsSection.APPEARANCE,
+                        modifier = Modifier.sectionAnchor(SettingsSection.APPEARANCE),
                     ) {
                         SettingsCard(
                             {
@@ -903,15 +1132,19 @@ fun SettingsScreen(
                             },
                         )
                     }
+                    }
 
                     // ÉDITEUR
+                    if (isSectionVisible(SettingsSection.EDITOR)) {
                     CollapsibleSettingsSection(
                         title = stringResource(Res.string.settings_section_editor),
                         subtitle = editorSubtitle,
                         icon = SettingsSectionIcons.Editor,
                         expanded = SettingsSection.EDITOR in expandedSections,
                         onToggle = { toggleSection(SettingsSection.EDITOR) },
-                        showDivider = platformIsDesktop(),
+                        showDivider = isSectionVisible(SettingsSection.WINDOW, platformIsDesktop()),
+                        highlighted = highlightedSection == SettingsSection.EDITOR,
+                        modifier = Modifier.sectionAnchor(SettingsSection.EDITOR),
                     ) {
                         SettingsCard(
                             {
@@ -1024,9 +1257,10 @@ fun SettingsScreen(
                             },
                         )
                     }
+                    }
 
                     // FENÊTRE, desktop
-                    if (platformIsDesktop()) {
+                    if (isSectionVisible(SettingsSection.WINDOW, platformIsDesktop())) {
                         CollapsibleSettingsSection(
                             title = stringResource(Res.string.settings_section_window),
                             subtitle = stringResource(Res.string.settings_subtitle_window),
@@ -1034,6 +1268,8 @@ fun SettingsScreen(
                             expanded = SettingsSection.WINDOW in expandedSections,
                             onToggle = { toggleSection(SettingsSection.WINDOW) },
                             showDivider = false,
+                            highlighted = highlightedSection == SettingsSection.WINDOW,
+                            modifier = Modifier.sectionAnchor(SettingsSection.WINDOW),
                         ) {
                             SettingsCard({
                                 SettingsSwitchRow(
@@ -1045,19 +1281,33 @@ fun SettingsScreen(
                         }
                     }
                 }
+                }
 
                 // Group 4: Données & Application (Notes et données, Raccourcis, À propos)
+                if (hasLaterVisibleSection(
+                        SettingsSection.NOTES_AND_DATA to true,
+                        SettingsSection.SHORTCUTS to platformIsDesktop(),
+                        SettingsSection.ABOUT to true,
+                    )
+                ) {
                 SettingsGroupCard(
                     label = stringResource(Res.string.settings_group_data_app),
                     inSidePanel = inSidePanel,
                 ) {
                     // NOTES ET DONNÉES
+                    if (isSectionVisible(SettingsSection.NOTES_AND_DATA)) {
                     CollapsibleSettingsSection(
                         title = stringResource(Res.string.settings_section_notes_and_data),
                         subtitle = stringResource(Res.string.settings_subtitle_notes_data),
                         icon = SettingsSectionIcons.NotesData,
                         expanded = SettingsSection.NOTES_AND_DATA in expandedSections,
                         onToggle = { toggleSection(SettingsSection.NOTES_AND_DATA) },
+                        showDivider = hasLaterVisibleSection(
+                            SettingsSection.SHORTCUTS to platformIsDesktop(),
+                            SettingsSection.ABOUT to true,
+                        ),
+                        highlighted = highlightedSection == SettingsSection.NOTES_AND_DATA,
+                        modifier = Modifier.sectionAnchor(SettingsSection.NOTES_AND_DATA),
                     ) {
                         SettingsCard(
                             {
@@ -1226,15 +1476,19 @@ fun SettingsScreen(
                             },
                         )
                     }
+                    }
 
                     // RACCOURCIS: keys of a keyboard, none on a phone
-                    if (platformIsDesktop()) {
+                    if (isSectionVisible(SettingsSection.SHORTCUTS, platformIsDesktop())) {
                         CollapsibleSettingsSection(
                             title = stringResource(Res.string.settings_section_shortcuts),
                             subtitle = stringResource(Res.string.settings_subtitle_shortcuts),
                             icon = SettingsSectionIcons.Shortcuts,
                             expanded = SettingsSection.SHORTCUTS in expandedSections,
                             onToggle = { toggleSection(SettingsSection.SHORTCUTS) },
+                            showDivider = isSectionVisible(SettingsSection.ABOUT),
+                            highlighted = highlightedSection == SettingsSection.SHORTCUTS,
+                            modifier = Modifier.sectionAnchor(SettingsSection.SHORTCUTS),
                         ) {
                             val shortcuts = listOf(
                                 Res.string.settings_shortcut_bold to shortcutLabel(KeyShortcut.BOLD, isMac),
@@ -1264,6 +1518,7 @@ fun SettingsScreen(
                     }
 
                     // À PROPOS
+                    if (isSectionVisible(SettingsSection.ABOUT)) {
                     val aboutUpdateState by remember(appUpdater) {
                         appUpdater?.state ?: MutableStateFlow<AppUpdateState>(AppUpdateState.Idle)
                     }.collectAsState()
@@ -1279,6 +1534,8 @@ fun SettingsScreen(
                         summary = getAppVersion(),
                         badgeDotColor = if (hasPendingUpdate) Notee.colors.accent else null,
                         showDivider = false,
+                        highlighted = highlightedSection == SettingsSection.ABOUT,
+                        modifier = Modifier.sectionAnchor(SettingsSection.ABOUT),
                     ) {
                         SettingsCard(
                             {
@@ -1412,6 +1669,8 @@ fun SettingsScreen(
                             },
                         )
                     }
+                    }
+                }
                 }
             }
         }
@@ -1588,4 +1847,178 @@ private fun shortcutLabel(shortcut: KeyShortcut, isMac: Boolean): String {
         KeyShortcut.NAVIGATE_BACK -> if (isMac) "$mod+[" else "Alt+←"
         KeyShortcut.NAVIGATE_FORWARD -> if (isMac) "$mod+]" else "Alt+→"
     }
+}
+
+@Composable
+internal fun SettingsSearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    focusRequester: FocusRequester,
+    onSubmit: () -> Unit,
+    inSidePanel: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val isDark = Notee.colors.isDark
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val containerBg = if (inSidePanel && isDark) Notee.colors.menuBg else Notee.colors.insetBg
+    val borderColor = when {
+        isFocused -> Notee.colors.accent
+        isDark -> Notee.colors.border.copy(alpha = 0.72f)
+        else -> Notee.colors.cardBorder
+    }
+    val shape = RoundedCornerShape(8.dp)
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(34.dp)
+            .clip(shape)
+            .background(containerBg)
+            .border(1.dp, borderColor, shape)
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            imageVector = NoteeIconPack.Search,
+            contentDescription = null,
+            tint = if (isFocused) Notee.colors.accent else Notee.colors.textMuted,
+            modifier = Modifier.size(14.dp),
+        )
+        Box(
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (query.isEmpty()) {
+                Text(
+                    text = stringResource(Res.string.settings_search_placeholder),
+                    style = NoteeStyle().copy(fontSize = 12.5.sp, color = Notee.colors.textHint),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                textStyle = NoteeStyle().copy(fontSize = 12.5.sp, color = Notee.colors.text),
+                cursorBrush = SolidColor(Notee.colors.accent),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
+                interactionSource = interactionSource,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focusRequester),
+            )
+        }
+        if (query.isNotEmpty()) {
+            val clearDesc = stringResource(Res.string.settings_search_clear_a11y)
+            Box(
+                modifier = Modifier
+                    .size(20.dp)
+                    .clip(RoundedCornerShape(5.dp))
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .semantics { contentDescription = clearDesc }
+                    .clickable(role = Role.Button) { onQueryChange("") },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = NoteeIconPack.X,
+                    contentDescription = null,
+                    tint = Notee.colors.textMuted,
+                    modifier = Modifier.size(12.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SettingsSearchQuickMatchesCard(
+    results: List<SettingsSearchResult>,
+    semanticBadgeLabel: String,
+    inSidePanel: Boolean,
+    onSelect: (SettingsSearchResult) -> Unit,
+) {
+    SettingsGroupCard(inSidePanel = inSidePanel) {
+        results.forEachIndexed { idx, item ->
+            val interactionSource = remember { MutableInteractionSource() }
+            val hovered by interactionSource.collectIsHoveredAsState()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(if (hovered) Notee.colors.menuLit else Color.Transparent)
+                    .hoverable(interactionSource)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .clickable(role = Role.Button) { onSelect(item) }
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = iconForSettingsSection(item.entry.section),
+                    contentDescription = null,
+                    tint = Notee.colors.accent,
+                    modifier = Modifier.size(13.5.dp),
+                )
+                Text(
+                    text = item.entry.title,
+                    style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (item.isSemanticMatch) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Notee.colors.accent.copy(alpha = 0.14f))
+                            .padding(horizontal = 5.dp, vertical = 1.5.dp),
+                    ) {
+                        Text(
+                            text = semanticBadgeLabel,
+                            style = NoteeStyle().copy(fontSize = 9.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.accent),
+                            maxLines = 1,
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(Notee.colors.insetBg)
+                        .padding(horizontal = 6.dp, vertical = 1.5.dp),
+                ) {
+                    Text(
+                        text = item.entry.sectionTitle,
+                        style = NoteeStyle().copy(fontSize = 10.sp, color = Notee.colors.textMuted),
+                        maxLines = 1,
+                    )
+                }
+            }
+            if (idx < results.lastIndex) {
+                HorizontalDivider(
+                    thickness = 0.5.dp,
+                    color = Notee.colors.cardBorder,
+                    modifier = Modifier.padding(horizontal = 10.dp),
+                )
+            }
+        }
+    }
+}
+
+private fun iconForSettingsSection(section: SettingsSection) = when (section) {
+    SettingsSection.GENERAL -> SettingsSectionIcons.General
+    SettingsSection.GOOGLE -> SettingsSectionIcons.GoogleSync
+    SettingsSection.LOCK -> SettingsSectionIcons.Lock
+    SettingsSection.KEYCHAIN -> SettingsSectionIcons.Keychain
+    SettingsSection.CAPTURE -> SettingsSectionIcons.Capture
+    SettingsSection.MCP -> SettingsSectionIcons.Mcp
+    SettingsSection.SEMANTIC -> SettingsSectionIcons.Semantic
+    SettingsSection.APPEARANCE -> SettingsSectionIcons.Appearance
+    SettingsSection.EDITOR -> SettingsSectionIcons.Editor
+    SettingsSection.WINDOW -> SettingsSectionIcons.Window
+    SettingsSection.NOTES_AND_DATA -> SettingsSectionIcons.NotesData
+    SettingsSection.SHORTCUTS -> SettingsSectionIcons.Shortcuts
+    SettingsSection.ABOUT -> SettingsSectionIcons.About
 }
