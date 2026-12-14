@@ -68,6 +68,15 @@ import com.melanoxy.noteelus.ui.mcp.McpToastCard
 import com.melanoxy.noteelus.ui.screens.settings.McpActivityCard
 import com.melanoxy.noteelus.ui.screens.settings.McpClientsCard
 import com.melanoxy.noteelus.ui.screens.settings.McpControlsCard
+import com.melanoxy.noteelus.data.semantic.SemanticController
+import com.melanoxy.noteelus.data.semantic.SemanticPackKind
+import com.melanoxy.noteelus.data.semantic.SemanticPackState
+import com.melanoxy.noteelus.data.semantic.SemanticSearchBridge
+import com.melanoxy.noteelus.data.semantic.SemanticSearchService
+import com.melanoxy.noteelus.data.semantic.SemanticSettingsSnapshot
+import com.melanoxy.noteelus.data.semantic.SimilarNoteItem
+import com.melanoxy.noteelus.ui.screens.composition.SimilarNotesStrip
+import com.melanoxy.noteelus.ui.screens.settings.SemanticSettingsSection
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetInstanceEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetTemplateEntity
@@ -1636,6 +1645,245 @@ class GuideCaptureTest {
             captureVariant("guide-mcp-server.png", ThemeMode.Light, DarkBackground.Graphite)
             captureVariant("guide-mcp-server-dark.png", ThemeMode.Dark, DarkBackground.Ink)
         } finally {
+            java.util.Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun captureSemanticSearchGuide() {
+        if (!shouldRun()) return
+        val prevLocale = java.util.Locale.getDefault()
+        java.util.Locale.setDefault(java.util.Locale.ENGLISH)
+        val demoSnapshot = SemanticSettingsSnapshot(
+            isDesktopEngineSupported = true,
+            enabled = true,
+            visionEnabled = true,
+            audioEnabled = false,
+            driveSyncEnabled = true,
+            showSimilarNotes = true,
+            installedVersion = "2026-10-06-q4",
+            textPack = SemanticPackState.Installed("2026-10-06-q4", 206L * 1024L * 1024L),
+            visionPack = SemanticPackState.Installed("2026-10-06-q4", 109L * 1024L * 1024L),
+            audioPack = SemanticPackState.NotInstalled,
+            isEngineWarm = false,
+            indexedNoteVectors = 142,
+            indexedFileVectors = 38,
+            indexedSealedVectors = 12,
+        )
+        val demoSimilar = listOf(
+            SimilarNoteItem(101L, "demo-1", "Lisbon Weekend", null, 3L, "Travel", AccentColor.Coral, "Trips", 0.84f),
+            SimilarNoteItem(102L, "demo-2", "Flight & Hotel Receipts", null, 3L, "Travel", AccentColor.Coral, "Bookings", 0.76f),
+            SimilarNoteItem(103L, "demo-3", "Portugal Food Notes", null, 1L, "Personal", AccentColor.Green, "Ideas", 0.71f),
+        )
+        val mockService = object : SemanticSearchService {
+            private val flow = kotlinx.coroutines.flow.MutableStateFlow(demoSnapshot)
+            override val settingsFlow: kotlinx.coroutines.flow.StateFlow<SemanticSettingsSnapshot> = flow
+            override suspend fun findSimilarNotes(openNoteUuid: String, limit: Int): List<SimilarNoteItem> = demoSimilar
+        }
+        val noopController = object : SemanticController {
+            override fun setEnabled(enabled: Boolean) {}
+            override fun setVisionEnabled(enabled: Boolean) {}
+            override fun setAudioEnabled(enabled: Boolean) {}
+            override fun setDriveSyncEnabled(enabled: Boolean) {}
+            override fun setShowSimilarNotes(show: Boolean) {}
+            override fun downloadPack(pack: SemanticPackKind) {}
+            override fun cancelDownload(pack: SemanticPackKind) {}
+            override fun removePack(pack: SemanticPackKind) {}
+            override fun checkForModelUpdates() {}
+            override fun updateModelNow() {}
+            override fun dismissModelUpdate() {}
+            override fun reindexNow() {}
+        }
+        SemanticSearchBridge.attach(mockService, noopController)
+        try {
+            fun captureVariant(outName: String, themeMode: ThemeMode, darkBg: DarkBackground) {
+                val isDark = themeMode == ThemeMode.Dark
+                val backdropBg = if (isDark) Color(0xFF0E131B) else Color(0xFFECEAE3)
+                TestScene(width = 1960, height = 1620, density = 2f) {
+                    NoteeTheme(
+                        themeMode = themeMode,
+                        darkBackground = darkBg,
+                        accent = AccentColor.Coral,
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(backdropBg)
+                                .padding(horizontal = 28.dp, vertical = 22.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "Settings  /  Semantic search",
+                                    style = com.melanoxy.noteelus.ui.theme.NoteeStyle().copy(
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Notee.colors.text,
+                                    ),
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(Notee.colors.menuBg)
+                                        .border(0.5.dp, Notee.colors.menuBorder, RoundedCornerShape(999.dp))
+                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                ) {
+                                    Text(
+                                        text = "100% local (EmbeddingGemma 2 Q4)",
+                                        style = com.melanoxy.noteelus.ui.theme.NoteeStyle().copy(
+                                            fontSize = 11.sp,
+                                            color = Notee.colors.textMuted,
+                                        ),
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth().weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                                verticalAlignment = Alignment.Top,
+                            ) {
+                                Column(modifier = Modifier.weight(1.12f)) {
+                                    SemanticSettingsSection(showHeader = false)
+                                }
+                                Column(
+                                    modifier = Modifier.weight(0.88f),
+                                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                                ) {
+                                    val cardShape = RoundedCornerShape(12.dp)
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(cardShape)
+                                            .background(Notee.colors.cardBg)
+                                            .border(1.dp, Notee.colors.cardBorder, cardShape)
+                                            .padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                text = "Hybrid Quick Search",
+                                                style = com.melanoxy.noteelus.ui.theme.NoteeStyle().copy(
+                                                    fontSize = 12.5.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = Notee.colors.text,
+                                                ),
+                                            )
+                                            Text(
+                                                text = "Cmd+P / Ctrl+P",
+                                                style = com.melanoxy.noteelus.ui.theme.NoteeStyle().copy(
+                                                    fontSize = 10.5.sp,
+                                                    color = Notee.colors.textMuted,
+                                                ),
+                                            )
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(Notee.colors.insetBg)
+                                                .border(1.dp, Notee.colors.borderSoft, RoundedCornerShape(8.dp))
+                                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                                        ) {
+                                            Text(
+                                                text = "mountain cabin lake view",
+                                                style = com.melanoxy.noteelus.ui.theme.NoteeStyle().copy(
+                                                    fontSize = 12.5.sp,
+                                                    color = Notee.colors.text,
+                                                ),
+                                            )
+                                        }
+                                        val demoRows = listOf(
+                                            Triple("Dolomites Refuge Checklist", "Travel / Alps", "Semantic"),
+                                            Triple("sunrise-lakeside.jpg", "Attached in \"Summer Trip\"", "Visual"),
+                                            Triple("Aosta Valley Trail Notes", "Personal / Hiking", "Semantic"),
+                                        )
+                                        for ((title, subtitle, badge) in demoRows) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .background(Notee.colors.insetBg)
+                                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                                    Text(
+                                                        text = title,
+                                                        style = com.melanoxy.noteelus.ui.theme.NoteeStyle().copy(
+                                                            fontSize = 12.sp,
+                                                            fontWeight = FontWeight.Medium,
+                                                            color = Notee.colors.text,
+                                                        ),
+                                                    )
+                                                    Text(
+                                                        text = subtitle,
+                                                        style = com.melanoxy.noteelus.ui.theme.NoteeStyle().copy(
+                                                            fontSize = 10.5.sp,
+                                                            color = Notee.colors.textMuted,
+                                                        ),
+                                                    )
+                                                }
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(4.dp))
+                                                        .background(Notee.colors.accent.copy(alpha = 0.14f))
+                                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                                ) {
+                                                    Text(
+                                                        text = badge,
+                                                        style = com.melanoxy.noteelus.ui.theme.NoteeStyle().copy(
+                                                            fontSize = 10.sp,
+                                                            fontWeight = FontWeight.Medium,
+                                                            color = Notee.colors.accent,
+                                                        ),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(cardShape)
+                                            .background(Notee.colors.cardBg)
+                                            .border(1.dp, Notee.colors.cardBorder, cardShape)
+                                            .padding(14.dp),
+                                    ) {
+                                        Text(
+                                            text = "Inside Open Note (Desktop & Mobile via Drive Sync)",
+                                            style = com.melanoxy.noteelus.ui.theme.NoteeStyle().copy(
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Notee.colors.textMuted,
+                                            ),
+                                        )
+                                        SimilarNotesStrip(openNoteUuid = "demo-open", onOpenNote = {})
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }.use { scene ->
+                    scene.stepFrames(15, 24L)
+                    savePng(decodePng(scene.pngAtTheClock()), File(outRoot, outName))
+                }
+            }
+
+            captureVariant("guide-semantic-search.png", ThemeMode.Light, DarkBackground.Graphite)
+            captureVariant("guide-semantic-search-dark.png", ThemeMode.Dark, DarkBackground.Ink)
+        } finally {
+            SemanticSearchBridge.detach(mockService)
             java.util.Locale.setDefault(prevLocale)
         }
     }

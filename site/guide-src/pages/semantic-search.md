@@ -1,0 +1,46 @@
+# Semantic & Visual Search
+
+Find notes, PDF documents, photos, videos, voice recordings, and copied snippets by meaning on macOS and Windows, even when you do not remember the exact words.
+
+Semantic search is powered locally on your computer by **EmbeddingGemma 2 (Q4, Apache 2.0)** running on ONNX Runtime. Nothing is sent to a remote AI service, and semantic search stays turned off until you choose to enable it and download a pack.
+
+::media{light="/assets/guide/guide-semantic-search.jpg" dark="/assets/guide/guide-semantic-search-dark.jpg" alt="Noteelus Semantic search settings showing modular Text, Vision, and Audio model packs, Google Drive index sync, Similar notes toggle, hybrid Quick Search results with Semantic and Visual tags, and the Similar notes strip." caption="Enable local semantic search in Settings -> Semantic search, choose which packs to download, and browse related notes across desktop and phone."}
+
+## 1. Enable & Download Model Packs
+
+1. Open **Settings → Semantic search** on desktop.
+2. Turn on **Enable semantic search**.
+3. Choose the packs you want to download on demand:
+   - **Text & documents (~206 MB)**: Indexes notes, code blocks, PDF/DOCX/ODT/RTF/Markdown attachments, MCP search, and clipboard text.
+   - **Vision (+109 MB, optional)**: Indexes photos, GIFs, video frames, and copied images so you can search them by description without adding captions.
+   - **Audio (+189 MB, optional)**: Indexes voice recordings and audio attachments by meaning.
+
+Every downloaded file is verified by SHA-256 checksum. When a newer model version is published, Noteelus notifies you with an update banner so you can update or postpone whenever you want.
+
+To keep memory usage at zero when not searching or indexing, the local engine automatically unloads itself from RAM after 5 minutes of inactivity.
+
+## 2. Where Semantic Search Works
+
+Once installed, semantic search works alongside exact keyword search across five places in Noteelus:
+
+- **Quick Search (`⌘P` / `Ctrl+P`) & Explorer**: Exact keyword matches stay at the top for instant feedback, followed after a brief pause by meaning-based results tagged **Semantic**, **Visual**, or **Audio**.
+- **Similar Notes**: Displays a collapsible strip below the open note linking the closest related notes across your unlocked Spaces.
+- **Files Library**: Open the Files gallery from the toolbar or sidebar and describe what a photo, video, sound, or PDF contains to locate it without exact filenames.
+- **Clipboard History (Maccy)**: Search previously copied text, links, file lists, and screenshots by idea inside the desktop clipboard palette (vectors stay in `clipboard-history/vectors.bin` only on that computer and are pruned immediately when items expire or are cleared).
+- **AI Assistants (MCP)**: When the local MCP server is active, the `search_notes` tool supports `hybrid` (default), `lexical`, and `semantic` modes.
+
+## 3. Phone & Google Drive Sync
+
+Mobile devices do not download the ONNX models or run heavy AI embeddings locally. Instead, turn on **Sync index via Google Drive** on your computer:
+
+- Your desktop computes compact quantized vectors (256 dimensions, `int8`) and syncs them through your own Google Drive (`semantic-index.nidx`).
+- Android and iOS read those synced vectors directly to display **Similar notes** under open notes with zero extra storage or model compute.
+
+## 4. Privacy, Locked Folders & Keychain
+
+- **100% local indexing**: Your text, images, and audio stay on your computer and never leave via an external AI API.
+- **Encrypted folders**: Unlocked encrypted folders store AES-GCM sealed vectors only (`sealed-semantic-index.nidx` on Drive), and encrypted audio is decoded strictly in memory without temporary disk files.
+- **Locked containers & Keychain**: Locked containers are never opened or listed, and Keychain folders (passwords, 2FA codes, and payment cards) are never indexed. Background indexing also pauses whenever **App Lock** is active.
+
+> [!tip] Easy to turn off or clean up
+> You can disable **Semantic search**, remove individual Vision or Audio packs, or delete the entire model folder anytime from **Settings → Semantic search** without affecting any note or file.

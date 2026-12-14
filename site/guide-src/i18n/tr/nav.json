@@ -73,6 +73,12 @@
           "title": "Yapay Zeka Asistanları (MCP)",
           "description": "Claude, Cursor veya Antigravity gibi yerel yapay zeka asistanlarını notlarınıza, canlı formüllerinize, ajandanıza ve dosya eklerinize bağlayın.",
           "file": "ai-assistants-mcp.md"
+        },
+        {
+          "slug": "semantic-search",
+          "title": "Anlamsal ve Görsel Arama",
+          "description": "Bilgisayarınızda notları, fotoğrafları, videoları, sesleri ve pano öğelerini anlamına göre arayın, Benzer notları telefonunuza eşitleyin.",
+          "file": "semantic-search.md"
         }
       ]
     },

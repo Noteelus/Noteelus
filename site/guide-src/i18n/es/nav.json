@@ -73,6 +73,12 @@
           "title": "Asistentes de IA (MCP)",
           "description": "Conecta asistentes de IA locales como Claude, Cursor o Antigravity a tus notas, fórmulas en vivo, agenda y archivos adjuntos.",
           "file": "ai-assistants-mcp.md"
+        },
+        {
+          "slug": "semantic-search",
+          "title": "Búsqueda semántica y visual",
+          "description": "Busca notas, fotos, vídeos, audios y copias del portapapeles por significado en tu ordenador, con Notas similares sincronizadas en el móvil.",
+          "file": "semantic-search.md"
         }
       ]
     },
