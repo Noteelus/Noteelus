@@ -21,10 +21,14 @@ import com.melanoxy.noteelus.data.semantic.SemanticModality
 import com.melanoxy.noteelus.data.semantic.SemanticSearchHit
 import com.melanoxy.noteelus.data.semantic.SemanticSearchService
 import com.melanoxy.noteelus.data.semantic.SemanticSettingsSnapshot
+import com.melanoxy.noteelus.data.services.AppDiagnostics
+import com.melanoxy.noteelus.data.services.CRASH_LOG_FILE_NAME
+import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.FolderFileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.data.services.NoteSnapshotReason
 import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
+import com.melanoxy.noteelus.data.services.readCrashLog
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.Encryption
 import com.melanoxy.noteelus.data.vault.KeychainCreation
@@ -85,6 +89,8 @@ class McpServerEngineTest {
         val clipboardStore: ClipboardHistoryStore,
         val activities: MutableList<McpActivityEntry>,
         val openedNoteIds: MutableList<Long>,
+        val storage: FileStorageManager,
+        val attachmentPort: DesktopMcpAttachmentPort,
         val engine: McpServerEngine,
     )
 
@@ -96,7 +102,16 @@ class McpServerEngineTest {
         val settingsStore = McpSettingsStore(deviceSettings).apply { setEnabled(true) }
         val appLock = AppLock(store = InMemoryLockStore(), driveAuth = null, scope = scope, iterations = 1_000)
         val storageDir = File(tempDir, "files").apply { mkdirs() }
-        val storage = FolderFileStorageManager(storageDir)
+        val baseStorage = FolderFileStorageManager(storageDir)
+        val crashLogLock = Any()
+        val storage = object : FileStorageManager by baseStorage {
+            override fun appendToCrashLog(entry: String) {
+                synchronized(crashLogLock) {
+                    storageDir.mkdirs()
+                    File(storageDir, CRASH_LOG_FILE_NAME).appendText(entry)
+                }
+            }
+        }
         val versionHistory = NoteVersionHistoryStore(storage)
         val cipher = (ContainerCipher.onThisSystem() as? CipherAvailability.Available)?.cipher
         val vault = ContainerVault(
@@ -180,6 +195,8 @@ class McpServerEngineTest {
             clipboardStore = clipboardStore,
             activities = activities,
             openedNoteIds = openedNoteIds,
+            storage = storage,
+            attachmentPort = attachmentPort,
             engine = engine,
         )
     }
@@ -699,5 +716,50 @@ class McpServerEngineTest {
         val semOcc = semRes["groups"]!!.jsonArray.single().jsonObject["occurrences"]!!.jsonArray.single().jsonObject
         assertEquals(uuid2, semOcc["note_uuid"]!!.jsonPrimitive.content)
         assertEquals("semantic", semOcc["match_type"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun readAttachmentSkipsOnlineOnlySealedFileWithoutLoggingOpenReaderMissing() = runBlocking<Unit> {
+        val h = createHarness()
+        AppDiagnostics.install(h.storage) { false }
+        try {
+            val perso = h.repo.ensureDefaultSpace("Perso")
+            val encId = h.db.containerDao().insertLast(ContainerEntity(name = "Coffre", color = ContainerColor.Violet, spaceId = perso.id))
+            val encFolderId = h.repo.createFolder(FolderEntity(name = "Privé", containerId = encId))
+            val onlineOnlyUuid = "22222222-2222-4222-8222-222222222222"
+            val storedName = "$onlineOnlyUuid.mp4"
+            val encNoteUuid = "33333333-3333-4333-8333-333333333333"
+            h.repo.createNote(NotePlace.Folder(encFolderId), "Vidéo", "![Clip]($storedName)", encNoteUuid)
+
+            assertTrue(h.vault.encrypt(encId, "VaultPass99!".toCharArray()) is Encryption.Encrypted)
+            assertEquals(VaultAnswer.Done, h.vault.unlock(encId, "VaultPass99!".toCharArray()))
+            val containerUuid = checkNotNull(h.db.sealedDao().container(encId)).uuid
+            checkNotNull(h.vault.sealedFiles).markOnlineOnly(containerUuid, listOf(onlineOnlyUuid))
+
+            val directRes = h.attachmentPort.readAttachment(
+                storedName = storedName,
+                displayName = "Clip",
+                legend = "Clip",
+                encryptedContainerUuid = containerUuid,
+            )
+            assertTrue(directRes is McpAttachmentReadResult.Error)
+
+            val (toolErr, _) = h.callTool(
+                "read_attachment",
+                buildJsonObject {
+                    put("uuid", encNoteUuid)
+                    put("stored_name", storedName)
+                },
+            )
+            assertTrue(toolErr)
+
+            val crashLog = h.storage.readCrashLog().orEmpty()
+            assertFalse(
+                "open_reader_missing" in crashLog,
+                "Online-only sealed attachment must not trigger open_reader_missing, got:\n$crashLog",
+            )
+        } finally {
+            AppDiagnostics.reset()
+        }
     }
 }
