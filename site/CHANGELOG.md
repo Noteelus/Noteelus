@@ -2,8 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
-## [1.0.202] - 2026-12-14
-- Fixed **Notes Map** hover teleportation/oscillation by opening the floating inspector only on node selection with a smooth 240 ms viewport glide, made single-click selection immediate with reliable double-click note opening, prevented mid-gesture pointer input restarts during pan/zoom, and eliminated concentric 8-bit dark gradient banding on the map backdrop.
+## [1.0.202] - 2026-12-15
+- Added a pinned **Settings search bar** (`Cmd/Ctrl+F`) with Quick-Jump matches, automatic section filtering/expansion, smooth scroll, and subtle header highlight, backed by a pre-computed lexical/synonym/typo-tolerant index plus a persistent on-disk **EmbeddingGemma 2** vector cache (`settings-index.bin`) on Desktop.
+- Fixed **Notes Map** hover teleportation/oscillation by opening the floating inspector only on node selection with a smooth 240 ms viewport glide, made single-click selection immediate with reliable double-click note opening, prevented mid-gesture pointer input restarts during pan/zoom, removed blurry radial gradient halos/dark backdrop banding, and prevented overlapping search-hit labels.
 
 ## [1.0.201] - 2026-12-14
 - Added the interactive **Notes Map** (`⇧⌘G` / `Ctrl+Shift+G` and dedicated side-rail icon) to explore indexed notes as a semantic 2D constellation with cluster nebulas, curved semantic and explicit `::note` links, optional media nodes, a **Local** concentric radar view around a selected note, and a floating glass inspector showing key concepts, closest neighbors, a 256D vector waveform, and vectorized blocks.
