@@ -40,7 +40,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -154,20 +153,12 @@ fun NoteeGraph(
             val radiusPx = GraphCardRadius.toPx()
             val cr = CornerRadius(radiusPx, radiusPx)
             val borderStrokePx = 1.dp.toPx()
-
-            // Exterior bottom-edge shadow arcs (strictly outside the card so translucent light-mode
-            // surfaces stay pure without any expensive ClipOp.Difference path clip)
-            val shadowPath1 = buildCardBottomShadowPath(size.width, size.height, radiusPx, 1.dp.toPx())
-            val shadowPath2 = buildCardBottomShadowPath(size.width, size.height, radiusPx, 2.dp.toPx())
-            val shadowStroke1 = Stroke(width = 1.25.dp.toPx(), cap = StrokeCap.Round)
-            val shadowStroke2 = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round)
-            val shadowColor1 = palette.cardAmbientShadow
-            val shadowColor2 = palette.cardAmbientShadow.copy(alpha = palette.cardAmbientShadow.alpha * 0.45f)
+            val hPx = size.height.coerceAtLeast(1f)
 
             val bgBrush = Brush.verticalGradient(
                 colors = listOf(palette.cardTopBg, palette.cardBottomBg),
                 startY = 0f,
-                endY = size.height.coerceAtLeast(1f),
+                endY = hPx,
             )
 
             val bloomRadius = minOf(maxOf(size.width * 0.36f, 140.dp.toPx()), 240.dp.toPx())
@@ -194,7 +185,7 @@ fun NoteeGraph(
             val borderBrush = Brush.verticalGradient(
                 colors = listOf(palette.cardBorderTop, palette.cardBorderBottom),
                 startY = 0f,
-                endY = size.height.coerceAtLeast(1f),
+                endY = hPx,
             )
             val borderTopLeft = Offset(borderStrokePx / 2f, borderStrokePx / 2f)
             val borderSize = Size(
@@ -205,8 +196,6 @@ fun NoteeGraph(
             val borderStroke = Stroke(width = borderStrokePx)
 
             onDrawBehind {
-                drawPath(path = shadowPath2, color = shadowColor2, style = shadowStroke2)
-                drawPath(path = shadowPath1, color = shadowColor1, style = shadowStroke1)
                 drawRoundRect(brush = bgBrush, size = size, cornerRadius = cr)
                 drawRoundRect(brush = bloomBrush, size = bloomSize, cornerRadius = cr)
                 if (highlightEnd.x > highlightStart.x) {
@@ -534,7 +523,7 @@ private fun GraphLegendPill(
     )
     val swatchBrush = remember(entry.color) {
         Brush.verticalGradient(
-            colors = listOf(entry.color.lighten(0.12f), entry.color, entry.color.darken(0.08f)),
+            colors = listOf(entry.color.lighten(0.08f), entry.color, entry.color.darken(0.08f)),
         )
     }
 

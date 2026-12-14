@@ -2,8 +2,16 @@
 
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toComposeImageBitmap
@@ -11,10 +19,19 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
+import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraph
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphChipUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphItem
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.noteeGraphColorOf
+import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import java.io.File
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_graph_chip_no_slice
@@ -205,5 +222,107 @@ class GraphBarPieDrawTest {
 
         assertTrue(line("Ventes").hasLegendDotOf(green), "a named series lost its legend")
         assertTrue(!line("").hasLegendDotOf(green), "a series of no name shows a lone swatch")
+    }
+
+    @Test
+    fun graphCardsAndChartsRenderCleanlyWithoutExteriorShadowArtifacts() {
+        val pieState = NoteeGraphUiState(
+            title = "Où va l'argent",
+            graphType = "pie",
+            graphItems = listOf(
+                NoteeGraphItem(
+                    label = "",
+                    color = Color.Unspecified,
+                    xUnitLabel = "",
+                    yUnitLabel = "",
+                    xValues = listOf(0.0, 1.0, 2.0, 3.0, 4.0),
+                    yValues = listOf(780.0, 312.4, 75.0, 164.0, 42.0),
+                )
+            ),
+            xLabels = listOf("Loyer", "Courses", "Transports", "Loisirs", "Abonnements"),
+            sliceColors = listOf(
+                noteeGraphColorOf("violet")!!,
+                noteeGraphColorOf("green")!!,
+                noteeGraphColorOf("blue")!!,
+                noteeGraphColorOf("orange")!!,
+                noteeGraphColorOf("teal")!!,
+            ),
+            height = 240,
+        )
+        val barState = NoteeGraphUiState(
+            title = "Budget mensuel",
+            graphType = "bar",
+            graphItems = listOf(
+                NoteeGraphItem("Revenus", noteeGraphColorOf("blue")!!, "", "€", listOf(0.0, 1.0, 2.0, 3.0), listOf(2400.0, 2550.0, 2480.0, 2700.0)),
+                NoteeGraphItem("Dépenses", noteeGraphColorOf("orange")!!, "", "€", listOf(0.0, 1.0, 2.0, 3.0), listOf(1650.0, 1820.0, 1590.0, 1740.0)),
+            ),
+            xLabels = listOf("Jan", "Fév", "Mar", "Avr"),
+            height = 190,
+        )
+        val lineState = NoteeGraphUiState(
+            title = "Épargne cumulée",
+            graphType = "line",
+            graphItems = listOf(
+                NoteeGraphItem("Livret", noteeGraphColorOf("green")!!, "", "€", listOf(0.0, 1.0, 2.0, 3.0, 4.0), listOf(1200.0, 1650.0, 2100.0, 2580.0, 3200.0)),
+                NoteeGraphItem("Objectif", noteeGraphColorOf("violet")!!, "", "€", listOf(0.0, 1.0, 2.0, 3.0, 4.0), listOf(1000.0, 1500.0, 2000.0, 2500.0, 3000.0)),
+            ),
+            xLabels = listOf("Jan", "Fév", "Mar", "Avr", "Mai"),
+            height = 190,
+        )
+
+        // 1) Verify zero exterior shadow bleed outside the card border
+        val scene = ImageComposeScene(width = 640, height = 380) {
+            Box(Modifier.fillMaxSize().padding(24.dp)) {
+                NoteeGraph(noteeGraphUiState = pieState)
+            }
+        }
+        try {
+            val px = scene.render().toComposeImageBitmap().toPixelMap()
+            val midX = px.width / 2
+            val cardBottomY = (24 until px.height).last { y -> px[midX, y].alpha > 0f }
+            assertEquals(0f, px[midX, cardBottomY + 1].alpha, "No shadow pixels below card border")
+            assertEquals(0f, px[midX, 20].alpha, "No shadow pixels above card border")
+        } finally {
+            scene.close()
+        }
+
+        // 2) Render Light + Dark preview (with hovered Courses slice) when requested
+        val outPath = System.getenv("NOTEELUS_GRAPH_SHADOW_PREVIEW")
+        if (!outPath.isNullOrBlank()) {
+            TestScene(width = 2200, height = 1800, density = 2f) {
+                Row(Modifier.fillMaxSize()) {
+                    NoteeTheme(themeMode = ThemeMode.Light, accent = AccentColor.Coral) {
+                        Column(
+                            modifier = Modifier.weight(1f).fillMaxSize().background(Notee.colors.cardBg).padding(22.dp),
+                            verticalArrangement = Arrangement.spacedBy(18.dp),
+                        ) {
+                            NoteeGraph(noteeGraphUiState = pieState)
+                            NoteeGraph(noteeGraphUiState = barState)
+                            NoteeGraph(noteeGraphUiState = lineState)
+                        }
+                    }
+                    NoteeTheme(themeMode = ThemeMode.Dark, darkBackground = DarkBackground.Graphite, accent = AccentColor.Coral) {
+                        Column(
+                            modifier = Modifier.weight(1f).fillMaxSize().background(Notee.colors.cardBg).padding(22.dp),
+                            verticalArrangement = Arrangement.spacedBy(18.dp),
+                        ) {
+                            NoteeGraph(noteeGraphUiState = pieState)
+                            NoteeGraph(noteeGraphUiState = barState)
+                            NoteeGraph(noteeGraphUiState = lineState)
+                        }
+                    }
+                }
+            }.use { testScene ->
+                testScene.renderFrame()
+                val coursesPills = testScene.allBoundsOf { node ->
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Courses" } == true
+                }
+                coursesPills.firstOrNull()?.let { bounds ->
+                    testScene.hoverAt(bounds.center.x, bounds.center.y)
+                    testScene.renderFrame()
+                }
+                File(outPath).apply { parentFile?.mkdirs() }.writeBytes(testScene.png())
+            }
+        }
     }
 }

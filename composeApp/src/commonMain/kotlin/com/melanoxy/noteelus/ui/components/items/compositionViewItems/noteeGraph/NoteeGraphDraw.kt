@@ -126,8 +126,6 @@ internal class PreparedBar(
     val x: Double,
     val seriesIndex: Int,
     val barPath: Path,
-    val shadowPath: Path?,
-    val shadowColor: Color,
     val fillBrush: Brush,
     val rimPath: Path?,
     val rimBrush: Brush?,
@@ -151,8 +149,6 @@ internal class PreparedLineSeries(
     val curvePath: Path?,
     val areaPath: Path?,
     val areaBrush: Brush?,
-    val glowOffsetY: Float,
-    val glowColor: Color,
     val showRestingNodes: Boolean,
 )
 
@@ -201,8 +197,6 @@ internal class PreparedCartesianPlot(
     val seriesRaw: List<PreparedSeriesRaw>,
     val preparedBars: PreparedBarsData?,
     val preparedLines: List<PreparedLineSeries>,
-    val glowStrokeNormal: Stroke,
-    val glowStrokeEmphasized: Stroke,
     val lineStrokeNormal: Stroke,
     val lineStrokeEmphasized: Stroke,
     val nodeStroke: Stroke,
@@ -304,7 +298,6 @@ internal class PreparedDonutSlice(
     val radialBrush: Brush,
     val sheenBrush: Brush,
     val rimBrush: Brush,
-    val hoverHaloColor: Color,
 )
 
 internal class PreparedDonutReadout(
@@ -326,13 +319,9 @@ internal class PreparedDonutPlot(
     val innerRadius: Float,
     val midRadius: Float,
     val hoverPopPx: Float,
-    val shadowColors: List<Color>,
-    val shadowCenters: List<Offset>,
-    val shadowStrokes: List<Stroke>,
     val showInnerRing: Boolean,
     val innerRingRadius: Float,
     val innerRingStroke: Stroke,
-    val hoverHaloStroke: Stroke,
     val rimStroke: Stroke,
     val slices: List<PreparedDonutSlice>,
     val defaultTotalLayout: TextLayoutResult?,
@@ -814,9 +803,6 @@ internal fun prepareCartesianPlot(
         )
     } else emptyList()
 
-    val maxPointsInSeries = seriesRaw.maxOfOrNull { it.xs.size } ?: 0
-    val glowJoin = if (maxPointsInSeries > 100) StrokeJoin.Bevel else StrokeJoin.Round
-
     return PreparedCartesianPlot(
         isBar = isBar,
         geometry = geom,
@@ -840,8 +826,6 @@ internal fun prepareCartesianPlot(
         seriesRaw = seriesRaw,
         preparedBars = preparedBars,
         preparedLines = preparedLines,
-        glowStrokeNormal = Stroke(width = 6.5.dp.toPx(), cap = StrokeCap.Round, join = glowJoin),
-        glowStrokeEmphasized = Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round, join = glowJoin),
         lineStrokeNormal = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
         lineStrokeEmphasized = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
         nodeStroke = Stroke(width = 2.1.dp.toPx()),
@@ -878,15 +862,10 @@ private fun buildPreparedBars(
     val bandCorner = CornerRadius(8.dp.toPx())
 
     val maxCorner = 7.dp.toPx()
-    val minShadowHeight = 4.dp.toPx()
-    val minShadowWidth = 7.dp.toPx()
     val minRimDim = 10.dp.toPx()
     val sheenPx = 15.dp.toPx()
     val rimStrokeWidth = 1.dp.toPx()
     val rimInset = rimStrokeWidth * 0.55f
-    val spread = if (palette.isDark) 2.2.dp.toPx() else 1.5.dp.toPx()
-    val yShift = if (palette.isDark) 0f else 1.8.dp.toPx()
-    val shadowBaseAlpha = if (palette.isDark) 0.16f else 0.085f
     val rimTopColor = Color.White.copy(alpha = if (palette.isDark) 0.30f else 0.42f)
     val rimBottomColor = Color.Black.copy(alpha = if (palette.isDark) 0.10f else 0.04f)
 
@@ -896,7 +875,6 @@ private fun buildPreparedBars(
         val upperTint = series.color.lighten(0.055f)
         val midColor = series.color
         val baseShade = series.color.darken(0.065f)
-        val shadowColor = series.color.copy(alpha = shadowBaseAlpha)
 
         for (i in series.xs.indices) {
             val x = series.xs[i]
@@ -929,25 +907,6 @@ private fun buildPreparedBars(
                     )
                 )
             }
-
-            // Single refined ambient glow (dark) / soft elevation (light), strictly flush at zero
-            val shadowPath = if (barHeight > minShadowHeight && barWidth >= minShadowWidth) {
-                val shadowCorner = CornerRadius(corner + spread * 0.45f)
-                Path().apply {
-                    addRoundRect(
-                        RoundRect(
-                            left = barLeft - spread,
-                            top = if (isPositive) barTop + (if (palette.isDark) -spread * 0.45f else yShift) else barTop,
-                            right = barRight + spread,
-                            bottom = if (isPositive) barBottom else barBottom + (if (palette.isDark) spread * 0.45f else yShift),
-                            topLeftCornerRadius = if (isPositive) shadowCorner else CornerRadius.Zero,
-                            topRightCornerRadius = if (isPositive) shadowCorner else CornerRadius.Zero,
-                            bottomRightCornerRadius = if (isPositive) CornerRadius.Zero else shadowCorner,
-                            bottomLeftCornerRadius = if (isPositive) CornerRadius.Zero else shadowCorner,
-                        )
-                    )
-                }
-            } else null
 
             // Sculpted 4-stop vertical gradient with top specular sheen folded right in (no clipPath needed!)
             val sheenStop = minOf(0.26f, sheenPx / barHeight.coerceAtLeast(1f)).coerceIn(0.05f, 0.35f)
@@ -1008,8 +967,6 @@ private fun buildPreparedBars(
                 x = x,
                 seriesIndex = rank,
                 barPath = barPath,
-                shadowPath = shadowPath,
-                shadowColor = shadowColor,
                 fillBrush = fillBrush,
                 rimPath = rimPath,
                 rimBrush = rimBrush,
@@ -1039,8 +996,6 @@ private fun buildPreparedLines(
 ): List<PreparedLineSeries> = with(density) {
     val baselineY = geometry.baselineY.coerceIn(plotTop, plotBottom)
     val multiSeries = seriesRaw.size > 1
-    val glowOffsetY = if (palette.isDark) 0f else 2.2.dp.toPx()
-    val glowAlpha = if (palette.isDark) 0.24f else 0.15f
     val minRestingGap = 18.dp.toPx()
     val minCubicSpacing = 6.dp.toPx()
 
@@ -1094,8 +1049,6 @@ private fun buildPreparedLines(
             curvePath = curvePath,
             areaPath = areaPath,
             areaBrush = areaBrush,
-            glowOffsetY = glowOffsetY,
-            glowColor = series.color.copy(alpha = glowAlpha),
             showRestingNodes = showRestingNodes,
         )
     }
@@ -1153,7 +1106,7 @@ internal fun DrawScope.drawPreparedCartesianPlot(
             fontFeatures = fontFeatures,
         )
         if (tooltip != null) {
-            drawPreparedTooltip(tooltip, prepared.palette)
+            drawPreparedTooltip(tooltip, prepared)
         }
     }
 }
@@ -1253,13 +1206,7 @@ private fun DrawScope.drawPreparedBars(
             }
         }
 
-        // 1. Soft ambient glow / elevation
-        bar.shadowPath?.let { sPath ->
-            val shadowAlpha = if (isHoveredBar) (alpha * 1.45f).coerceAtMost(1f) else alpha
-            drawPath(path = sPath, color = bar.shadowColor, alpha = shadowAlpha)
-        }
-
-        // 2. Sculpted 4-stop vertical gradient (with top specular sheen baked in)
+        // 1. Sculpted 4-stop vertical gradient (with top specular sheen baked in)
         drawPath(path = bar.barPath, brush = bar.fillBrush, alpha = alpha)
 
         // Subtle luminous lift on active hovered bar without reallocating its gradient
@@ -1267,7 +1214,7 @@ private fun DrawScope.drawPreparedBars(
             drawPath(path = bar.barPath, color = Color.White, alpha = 0.08f * alpha)
         }
 
-        // 3. Inset bevel contour (no clipPath!)
+        // 2. Inset bevel contour (no clipPath!)
         val rimPath = bar.rimPath
         val rimBrush = bar.rimBrush
         if (rimPath != null && rimBrush != null) {
@@ -1294,7 +1241,7 @@ private fun DrawScope.drawPreparedLinesBase(
         drawPath(path = areaPath, brush = areaBrush, alpha = seriesAlpha)
     }
 
-    // Pass 2: Floating glow/shadow + crisp curves + resting ringed jewel markers
+    // Pass 2: Crisp curves + resting ringed jewel markers
     prepared.preparedLines.forEach { series ->
         val isEmphasized = hoveredSeriesIndex == series.seriesIndex
         val seriesAlpha = when {
@@ -1305,15 +1252,6 @@ private fun DrawScope.drawPreparedLinesBase(
 
         val curvePath = series.curvePath
         if (curvePath != null) {
-            val glowStroke = if (isEmphasized) prepared.glowStrokeEmphasized else prepared.glowStrokeNormal
-            if (series.glowOffsetY != 0f) {
-                translate(top = series.glowOffsetY) {
-                    drawPath(path = curvePath, color = series.glowColor, alpha = seriesAlpha, style = glowStroke)
-                }
-            } else {
-                drawPath(path = curvePath, color = series.glowColor, alpha = seriesAlpha, style = glowStroke)
-            }
-
             val lineStroke = if (isEmphasized) prepared.lineStrokeEmphasized else prepared.lineStrokeNormal
             drawPath(path = curvePath, color = series.color, alpha = seriesAlpha, style = lineStroke)
         }
@@ -1403,21 +1341,11 @@ internal fun prepareDonutPlot(
 ): PreparedDonutPlot = with(density) {
     val total = arcs.sumOf { it.value }
     val hoverPop = 6.dp.toPx()
-    val outerRadius = (min(canvasWidth, canvasHeight) / 2f - hoverPop).coerceAtLeast(12f)
+    val outerRadius = (min(canvasWidth, canvasHeight) / 2f - hoverPop - 2.dp.toPx()).coerceAtLeast(12f)
     val innerRadius = outerRadius * DONUT_INNER_RATIO
     val ringThickness = outerRadius - innerRadius
     val midRadius = (outerRadius + innerRadius) / 2f
     val center = Offset(canvasWidth / 2f, canvasHeight / 2f)
-
-    // 1. Precomputed downward ambient shadow rings
-    val shadowSpecs = listOf(
-        Triple(2.5.dp.toPx(), 0f, 0.50f),
-        Triple(5.dp.toPx(), 1.5.dp.toPx(), 0.30f),
-        Triple(8.dp.toPx(), 3.dp.toPx(), 0.14f),
-    )
-    val shadowColors = shadowSpecs.map { (_, _, w) -> palette.donutShadow.copy(alpha = palette.donutShadow.alpha * w) }
-    val shadowCenters = shadowSpecs.map { (yShift, _, _) -> Offset(center.x, center.y + yShift) }
-    val shadowStrokes = shadowSpecs.map { (_, spread, _) -> Stroke(width = (ringThickness - 1.dp.toPx() + spread).coerceAtLeast(2f)) }
 
     // 2. Precomputed annular sectors + brushes (zero clipPath!)
     val minSweep = arcs.minOfOrNull { it.sweepAngle } ?: 0f
@@ -1508,7 +1436,6 @@ internal fun prepareDonutPlot(
             radialBrush = radialBrush,
             sheenBrush = sharedSheenBrush,
             rimBrush = sharedRimBrush,
-            hoverHaloColor = arc.color.copy(alpha = if (palette.isDark) 0.30f else 0.22f),
         )
     }
 
@@ -1563,13 +1490,9 @@ internal fun prepareDonutPlot(
         innerRadius = innerRadius,
         midRadius = midRadius,
         hoverPopPx = hoverPop,
-        shadowColors = shadowColors,
-        shadowCenters = shadowCenters,
-        shadowStrokes = shadowStrokes,
         showInnerRing = innerRadius > 16.dp.toPx(),
         innerRingRadius = innerRadius - 4.5.dp.toPx(),
         innerRingStroke = Stroke(width = 1.dp.toPx()),
-        hoverHaloStroke = Stroke(width = 7.dp.toPx(), join = StrokeJoin.Round),
         rimStroke = Stroke(width = rimStrokeWidth),
         slices = preparedSlices,
         defaultTotalLayout = defaultTotalLayout,
@@ -1619,17 +1542,9 @@ private fun DrawScope.drawPreparedDonutVector(
 ) {
     val palette = prepared.palette
 
-    // 1. Soft downward ambient shadow beneath the donut
-    for (i in prepared.shadowColors.indices) {
-        drawCircle(
-            color = prepared.shadowColors[i],
-            radius = prepared.midRadius,
-            center = prepared.shadowCenters[i],
-            style = prepared.shadowStrokes[i],
-        )
-    }
+    val restingAlpha = if (hoveredSliceIndex != null) 0.62f else 1f
 
-    // 2. Subtle inner watch-bezel hairline inside the donut hole
+    // 1. Subtle inner watch-bezel hairline inside the donut hole
     if (prepared.showInnerRing) {
         drawCircle(
             color = palette.donutInnerRing,
@@ -1639,27 +1554,30 @@ private fun DrawScope.drawPreparedDonutVector(
         )
     }
 
-    // 3. Pre-built sculpted annular sectors (zero Path/Brush allocations, zero clipPath!)
+    // 2. Resting sculpted annular sectors (non-hovered)
+    var hoveredSlice: PreparedDonutSlice? = null
     prepared.slices.forEach { slice ->
-        val isHovered = hoveredSliceIndex == slice.arc.sourceIndex
-        val sliceAlpha = if (hoveredSliceIndex != null && !isHovered) 0.62f else 1f
-        if (isHovered) {
-            translate(left = slice.liftOffset.x, top = slice.liftOffset.y) {
-                scale(scale = slice.liftScale, pivot = prepared.center) {
-                    drawPath(path = slice.slicePath, color = slice.hoverHaloColor, style = prepared.hoverHaloStroke)
-                    drawPath(path = slice.slicePath, brush = slice.radialBrush, alpha = sliceAlpha)
-                    drawPath(path = slice.slicePath, color = Color.White, alpha = 0.05f)
-                    drawPath(path = slice.slicePath, brush = slice.sheenBrush, alpha = sliceAlpha)
-                    slice.rimPath?.let { rp ->
-                        drawPath(path = rp, brush = slice.rimBrush, alpha = sliceAlpha, style = prepared.rimStroke)
-                    }
-                }
-            }
+        if (hoveredSliceIndex == slice.arc.sourceIndex) {
+            hoveredSlice = slice
         } else {
-            drawPath(path = slice.slicePath, brush = slice.radialBrush, alpha = sliceAlpha)
-            drawPath(path = slice.slicePath, brush = slice.sheenBrush, alpha = sliceAlpha)
+            drawPath(path = slice.slicePath, brush = slice.radialBrush, alpha = restingAlpha)
+            drawPath(path = slice.slicePath, brush = slice.sheenBrush, alpha = restingAlpha)
             slice.rimPath?.let { rp ->
-                drawPath(path = rp, brush = slice.rimBrush, alpha = sliceAlpha, style = prepared.rimStroke)
+                drawPath(path = rp, brush = slice.rimBrush, alpha = restingAlpha, style = prepared.rimStroke)
+            }
+        }
+    }
+
+    // 3. Hovered lifted slice drawn cleanly on top with subtle lift & brighten
+    hoveredSlice?.let { slice ->
+        translate(left = slice.liftOffset.x, top = slice.liftOffset.y) {
+            scale(scale = slice.liftScale, pivot = prepared.center) {
+                drawPath(path = slice.slicePath, brush = slice.radialBrush)
+                drawPath(path = slice.slicePath, color = Color.White, alpha = 0.05f)
+                drawPath(path = slice.slicePath, brush = slice.sheenBrush)
+                slice.rimPath?.let { rp ->
+                    drawPath(path = rp, brush = slice.rimBrush, style = prepared.rimStroke)
+                }
             }
         }
     }
@@ -1858,28 +1776,17 @@ private fun buildPreparedTooltip(
 
 private fun DrawScope.drawPreparedTooltip(
     tooltip: PreparedTooltip,
-    palette: NoteeGraphPalette,
+    prepared: PreparedCartesianPlot,
 ) {
+    val palette = prepared.palette
     val left = tooltip.cardLeft
     val top = tooltip.cardTop
     val cardW = tooltip.cardWidth
     val cardH = tooltip.cardHeight
-    val radius = CornerRadius(10.dp.toPx())
+    val radiusPx = 10.dp.toPx()
+    val radius = CornerRadius(radiusPx)
     val dotSize = 7.dp.toPx()
 
-    // Layered drop shadow
-    drawRoundRect(
-        color = palette.tooltipShadow.copy(alpha = palette.tooltipShadow.alpha * 0.5f),
-        topLeft = Offset(left, top + 4.dp.toPx()),
-        size = Size(cardW, cardH),
-        cornerRadius = radius,
-    )
-    drawRoundRect(
-        color = palette.tooltipShadow,
-        topLeft = Offset(left, top + 2.dp.toPx()),
-        size = Size(cardW, cardH),
-        cornerRadius = radius,
-    )
     // Frosted card surface + crisp hairline border
     drawRoundRect(
         color = palette.tooltipBg,
@@ -1955,33 +1862,6 @@ internal fun TextMeasurer.measureGraphXLabel(
             } else null
         }.minByOrNull { it.second }?.first
         balanced ?: initial
-    }
-}
-
-// Builds a bottom-edge arc contour (bottom-left corner -> bottom edge -> bottom-right corner)
-// shifted downward by [yShift] so exterior card shadows never enter the translucent card interior
-// and never require an expensive ClipOp.Difference clipPath.
-internal fun buildCardBottomShadowPath(width: Float, height: Float, radius: Float, yShift: Float): Path {
-    val r = radius.coerceAtMost(minOf(width, height) / 2f).coerceAtLeast(0f)
-    return Path().apply {
-        if (r > 0.5f) {
-            arcTo(
-                rect = Rect(0f, height - 2f * r + yShift, 2f * r, height + yShift),
-                startAngleDegrees = 140f,
-                sweepAngleDegrees = -50f,
-                forceMoveTo = true,
-            )
-            lineTo(width - r, height + yShift)
-            arcTo(
-                rect = Rect(width - 2f * r, height - 2f * r + yShift, width, height + yShift),
-                startAngleDegrees = 90f,
-                sweepAngleDegrees = -50f,
-                forceMoveTo = false,
-            )
-        } else {
-            moveTo(0f, height + yShift)
-            lineTo(width, height + yShift)
-        }
     }
 }
 
