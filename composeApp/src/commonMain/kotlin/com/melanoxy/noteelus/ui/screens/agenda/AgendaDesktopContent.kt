@@ -38,6 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -1060,17 +1061,19 @@ private fun AgendaDayColumnCard(
             if (tasks.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     tasks.forEach { taskView ->
-                        AgendaTaskRow(
-                            taskView = taskView,
-                            spaceDotColor = null,
-                            onToggleDone = { callbacks.onToggleTaskDone(taskView.task.uuid) },
-                            onTogglePriority = { callbacks.onToggleTaskPriority(taskView.task.uuid) },
-                            onLinkNote = { callbacks.onLinkNoteToTask(taskView.task.uuid) },
-                            onUnlinkNote = { callbacks.onUnlinkNoteFromTask(taskView.task.uuid) },
-                            onDelete = { callbacks.onDeleteTask(taskView.task.uuid) },
-                            onOpenNote = { taskView.linkedNoteId?.let(callbacks.onOpenNote) },
-                            onToggleSubtask = { subId -> callbacks.onToggleBoardSubtask(taskView.task.uuid, subId) },
-                        )
+                        key(taskView.task.uuid) {
+                            AgendaTaskRow(
+                                taskView = taskView,
+                                spaceDotColor = null,
+                                onToggleDone = { callbacks.onToggleTaskDone(taskView.task.uuid) },
+                                onTogglePriority = { callbacks.onToggleTaskPriority(taskView.task.uuid) },
+                                onLinkNote = { callbacks.onLinkNoteToTask(taskView.task.uuid) },
+                                onUnlinkNote = { callbacks.onUnlinkNoteFromTask(taskView.task.uuid) },
+                                onDelete = { callbacks.onDeleteTask(taskView.task.uuid) },
+                                onOpenNote = { taskView.linkedNoteId?.let(callbacks.onOpenNote) },
+                                onToggleSubtask = { subId -> callbacks.onToggleBoardSubtask(taskView.task.uuid, subId) },
+                            )
+                        }
                     }
                 }
                 HorizontalDivider(color = Notee.colors.divider)
@@ -1446,17 +1449,19 @@ private fun AgendaFocusDayPanel(
             )
         } else {
             tasks.forEach { tv ->
-                AgendaTaskRow(
-                    taskView = tv,
-                    spaceDotColor = null,
-                    onToggleDone = { callbacks.onToggleTaskDone(tv.task.uuid) },
-                    onTogglePriority = { callbacks.onToggleTaskPriority(tv.task.uuid) },
-                    onLinkNote = { callbacks.onLinkNoteToTask(tv.task.uuid) },
-                    onUnlinkNote = { callbacks.onUnlinkNoteFromTask(tv.task.uuid) },
-                    onDelete = { callbacks.onDeleteTask(tv.task.uuid) },
-                    onOpenNote = { tv.linkedNoteId?.let(callbacks.onOpenNote) },
-                    onToggleSubtask = { subId -> callbacks.onToggleBoardSubtask(tv.task.uuid, subId) },
-                )
+                key(tv.task.uuid) {
+                    AgendaTaskRow(
+                        taskView = tv,
+                        spaceDotColor = null,
+                        onToggleDone = { callbacks.onToggleTaskDone(tv.task.uuid) },
+                        onTogglePriority = { callbacks.onToggleTaskPriority(tv.task.uuid) },
+                        onLinkNote = { callbacks.onLinkNoteToTask(tv.task.uuid) },
+                        onUnlinkNote = { callbacks.onUnlinkNoteFromTask(tv.task.uuid) },
+                        onDelete = { callbacks.onDeleteTask(tv.task.uuid) },
+                        onOpenNote = { tv.linkedNoteId?.let(callbacks.onOpenNote) },
+                        onToggleSubtask = { subId -> callbacks.onToggleBoardSubtask(tv.task.uuid, subId) },
+                    )
+                }
             }
         }
     }
@@ -1736,10 +1741,10 @@ fun AgendaTaskRow(
                             }
                             if (task.priority && !task.done) {
                                 Icon(
-                                    imageVector = AgendaIconStar,
+                                    imageVector = AgendaIconUrgent,
                                     contentDescription = null,
                                     tint = Notee.colors.accent.copy(alpha = 0.85f),
-                                    modifier = Modifier.size(11.dp),
+                                    modifier = Modifier.size(12.dp),
                                 )
                             }
                         }
@@ -1843,7 +1848,7 @@ fun AgendaTaskRow(
                         entries = listOfNotNull(
                             NoteeMenuEntry.Action(
                                 label = stringResource(Res.string.agenda_menu_toggle_priority),
-                                icon = AgendaIconStar,
+                                icon = AgendaIconUrgent,
                                 onClick = { menuOpen = false; onTogglePriority() },
                             ),
                             NoteeMenuEntry.Action(
