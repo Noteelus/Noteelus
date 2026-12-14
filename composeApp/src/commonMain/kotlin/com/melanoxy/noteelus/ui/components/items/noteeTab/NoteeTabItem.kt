@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.ui.components.items.noteeTab
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
@@ -9,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,14 +28,27 @@ fun NoteeTabItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     selectedTabColor: Color,
+    enableClickWhenSelected: Boolean = false,
+    clickEnabled: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val isDesktop = platformIsDesktop()
+    val clickModifier = when {
+        !clickEnabled -> Modifier
+        !selected -> Modifier.clickable(role = Role.Tab, onClick = onClick)
+        enableClickWhenSelected -> Modifier.clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            role = Role.Tab,
+            onClick = onClick,
+        )
+        else -> Modifier
+    }
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(topStart = if (isDesktop) 8.dp else 4.dp, topEnd = if (isDesktop) 8.dp else 4.dp))
             .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-            .let { if(selected) it else it.clickable(role = Role.Tab, onClick = onClick) },
+            .then(clickModifier),
         contentAlignment = Alignment.Center
     ) {
         CompositionLocalProvider(
