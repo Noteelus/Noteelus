@@ -325,6 +325,12 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
                 captureCoordinator.start()
                 onDispose { captureCoordinator.stop() }
             }
+            val tinyState by tinyExternalSession.state.collectAsState()
+            val captureSettings by DesktopCaptureBridge.settingsFlow.collectAsState()
+            val shouldShowDock = isMainWindowVisible || tinyState.hasOpenTabs || !captureSettings.trayEnabled
+            LaunchedEffect(shouldShowDock) {
+                captureCoordinator.setDockVisible(shouldShowDock)
+            }
             captureCoordinator.HostOverlays(appearance)
         }
         val mcpCoordinator = remember(perfRun) {
@@ -454,6 +460,7 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
             }
             LaunchedEffect(window, externalFileOpenQueue) {
                 externalFileOpenQueue.mainWindowFocusRequests.collect {
+                    captureCoordinator?.setDockVisible(true)
                     isMainWindowVisible = true
                     javax.swing.SwingUtilities.invokeLater {
                         reopenWindowFromDock(window, windowState, latestAlwaysOnTop)
@@ -518,6 +525,13 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
             val scope = rememberCoroutineScope()
             val isWaitingForDriveOnExit by saveOnExit.isWaitingForDrive.collectAsState()
             val exitSyncStatus by saveOnExit.exitSyncStatus.collectAsState()
+            LaunchedEffect(isWaitingForDriveOnExit) {
+                if (isWaitingForDriveOnExit && !isMainWindowVisible) {
+                    captureCoordinator?.setDockVisible(true)
+                    isMainWindowVisible = true
+                    reopenRequestSeq += 1
+                }
+            }
             // Compose's own right-click menus take the app's look and language
             val app = @Composable {
                 ProvideNoteeContextMenus {
@@ -542,7 +556,11 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
                 // The app draws under the Mac's title bar, which keeps its three buttons, and the pin
                 // sits at its right end. In full screen macOS hides the bar, and the band goes too
                 remember { window.drawUnderTheMacTitleBar() }
-                ReopenFromTheMacDock(window, windowState, alwaysOnTop) { isMainWindowVisible = true }
+                ReopenFromTheMacDock(window, windowState, alwaysOnTop) {
+                    captureCoordinator?.setDockVisible(true)
+                    isMainWindowVisible = true
+                    reopenRequestSeq += 1
+                }
                 val isFullScreen = windowState.placement == WindowPlacement.Fullscreen
                 val headerController = remember { koin.get<PaneNoteHeaderController>() }
                 val isPaneMaximized by noteeManager.isCompositionScreenMaximizedStateFlow.collectAsState()

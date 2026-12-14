@@ -71,6 +71,7 @@ internal interface NoteelusCaptureLib : Library {
     ): Int
 
     fun ncap_tray_destroy()
+    fun ncap_set_dock_visible(visible: Int)
 
     fun ncap_pasteboard_change_count(): Long
     fun ncap_pasteboard_is_concealed(): Int
@@ -286,6 +287,10 @@ class MacCapturePlatform : DesktopCapturePlatform {
     override fun destroyTray() {
         lib?.ncap_tray_destroy()
         keepCallback = null
+    }
+
+    override fun setDockVisible(visible: Boolean) {
+        lib?.ncap_set_dock_visible(if (visible) 1 else 0)
     }
 
     override fun getClipboardSequenceNumber(): Long =

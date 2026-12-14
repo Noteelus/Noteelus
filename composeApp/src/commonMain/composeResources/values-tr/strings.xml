@@ -664,6 +664,8 @@
     <string name="settings_close">Kapat</string>
     <string name="settings_section_general">Genel</string>
     <string name="settings_reopen_last_note">Başlangıçta son notu yeniden aç</string>
+    <string name="settings_launch_at_startup">Başlangıçta çalıştır</string>
+    <string name="settings_launch_at_startup_desc">Oturum açıldığında Noteelus’u otomatik olarak sistem tepsisinde başlatır.</string>
     <string name="settings_section_editor">Düzenleyici</string>
     <string name="settings_line_numbers">Satır numaraları</string>
     <string name="settings_text_size">Metin boyutu</string>

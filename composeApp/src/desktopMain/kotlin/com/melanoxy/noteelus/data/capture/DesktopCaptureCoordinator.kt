@@ -11,6 +11,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPref
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
+import com.melanoxy.noteelus.data.services.DesktopAutoStart
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.MediaEditorEngine
 import com.melanoxy.noteelus.data.services.NoteeManager
@@ -101,6 +102,7 @@ class DesktopCaptureCoordinator(
     private val onOpenMainWindow: () -> Unit,
     private val onOpenSettings: () -> Unit,
     private val onQuitApp: () -> Unit,
+    private val autoStart: DesktopAutoStart = DesktopAutoStart(),
 ) : DesktopCaptureController {
 
     private val isMacOs = KeychainPlatformActions.isMacOs
@@ -190,6 +192,7 @@ class DesktopCaptureCoordinator(
             )
         }
         backgroundSession.onOpenMainWindow()
+        setDockVisible(true)
         onOpenMainWindow()
     }
 
@@ -217,8 +220,21 @@ class DesktopCaptureCoordinator(
     fun shouldCloseToTray(): Boolean =
         isEnabledEnvironment() && settings.trayEnabled && settings.closeToTray
 
+    fun setDockVisible(visible: Boolean) {
+        if (isEnabledEnvironment()) {
+            platform.setDockVisible(visible)
+        }
+    }
+
     fun start() {
         if (!isEnabledEnvironment()) return
+        if (autoStart.isSupported()) {
+            val osEnabled = autoStart.isEnabled()
+            settings.launchAtStartup = osEnabled
+            if (osEnabled) {
+                scope.launch(Dispatchers.IO) { autoStart.syncExecutablePathIfEnabled() }
+            }
+        }
         DesktopCaptureBridge.attach(this, buildSnapshot())
         platform.initKeyboardLayoutListener {
             SwingUtilities.invokeLater {
@@ -1189,6 +1205,20 @@ class DesktopCaptureCoordinator(
 
     override fun setCloseToTray(enabled: Boolean) {
         settings.closeToTray = enabled
+        publishSettingsSnapshot()
+    }
+
+    override fun setLaunchAtStartup(enabled: Boolean) {
+        if (autoStart.isSupported()) {
+            val applied = autoStart.setEnabled(enabled)
+            settings.launchAtStartup = if (applied) enabled else autoStart.isEnabled()
+        } else {
+            settings.launchAtStartup = enabled
+        }
+        if (settings.launchAtStartup && !settings.trayEnabled) {
+            settings.trayEnabled = true
+            syncTray()
+        }
         publishSettingsSnapshot()
     }
 

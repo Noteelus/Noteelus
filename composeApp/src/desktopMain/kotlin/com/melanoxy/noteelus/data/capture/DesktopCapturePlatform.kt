@@ -65,6 +65,7 @@ interface DesktopCapturePlatform {
     fun setTrayRecording(recording: Boolean)
     fun getTrayAnchorRect(): TrayAnchorRect?
     fun destroyTray()
+    fun setDockVisible(visible: Boolean) {}
 
     fun getClipboardSequenceNumber(): Long
     fun isClipboardConcealed(): Boolean

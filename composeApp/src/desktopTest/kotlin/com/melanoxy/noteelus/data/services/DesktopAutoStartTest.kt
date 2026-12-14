@@ -1,0 +1,262 @@
+package com.melanoxy.noteelus.data.services
+
+import com.melanoxy.noteelus.data.capture.CaptureNoteWriter
+import com.melanoxy.noteelus.data.capture.DesktopCaptureBridge
+import com.melanoxy.noteelus.data.capture.DesktopCaptureCoordinator
+import com.melanoxy.noteelus.data.capture.DesktopCapturePlatform
+import com.melanoxy.noteelus.data.capture.DesktopWebClipService
+import com.melanoxy.noteelus.data.capture.NoOpDesktopCapturePlatform
+import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import org.koin.core.context.startKoin
+import org.koin.core.context.stopKoin
+import org.koin.dsl.module
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class DesktopAutoStartTest {
+
+    private lateinit var tempDir: File
+
+    @BeforeTest
+    fun setUp() {
+        tempDir = Files.createTempDirectory("noteelus-autostart-test-").toFile()
+    }
+
+    @AfterTest
+    fun tearDown() {
+        stopKoin()
+        appDataDirectoryOverride = null
+        tempDir.deleteRecursively()
+    }
+
+    @Test
+    fun macOsLaunchAgentCreatesEscapedPlistWithBackgroundAndRemovesOnDisable() {
+        var exePath = "/Applications/Note & <App>/Contents/MacOS/Noteelus"
+        val autoStart = DesktopAutoStart(
+            os = DesktopAutoStartOs.MAC,
+            userHome = tempDir,
+            executablePathProvider = { exePath },
+            environmentEnabled = { true },
+        )
+
+        assertTrue(autoStart.isSupported())
+        assertFalse(autoStart.isEnabled())
+
+        assertTrue(autoStart.setEnabled(true))
+        assertTrue(autoStart.isEnabled())
+        assertTrue(autoStart.macLaunchAgentFile.isFile)
+
+        val plist = autoStart.macLaunchAgentFile.readText(Charsets.UTF_8)
+        assertTrue(plist.contains("<string>${DesktopAutoStart.MAC_AGENT_LABEL}</string>"))
+        assertTrue(plist.contains("<string>/Applications/Note &amp; &lt;App&gt;/Contents/MacOS/Noteelus</string>"))
+        assertTrue(plist.contains("<string>--background</string>"))
+        assertTrue(plist.contains("<key>RunAtLoad</key>\n    <true/>"))
+        assertTrue(plist.contains("<key>KeepAlive</key>\n    <false/>"))
+
+        exePath = "/Applications/Noteelus.app/Contents/MacOS/Noteelus"
+        autoStart.syncExecutablePathIfEnabled()
+        val updatedPlist = autoStart.macLaunchAgentFile.readText(Charsets.UTF_8)
+        assertTrue(updatedPlist.contains("<string>/Applications/Noteelus.app/Contents/MacOS/Noteelus</string>"))
+
+        assertTrue(autoStart.setEnabled(false))
+        assertFalse(autoStart.isEnabled())
+        assertFalse(autoStart.macLaunchAgentFile.exists())
+    }
+
+    @Test
+    fun windowsRegistryCommandsAddQueryAndDeleteWithBackgroundArg() {
+        val commands = mutableListOf<List<String>>()
+        var regPresent = false
+        val autoStart = DesktopAutoStart(
+            os = DesktopAutoStartOs.WINDOWS,
+            userHome = tempDir,
+            executablePathProvider = { """C:\Program Files\Noteelus\Noteelus.exe""" },
+            environmentEnabled = { true },
+            commandRunner = { cmd ->
+                commands += cmd
+                when (cmd.getOrNull(1)) {
+                    "add" -> {
+                        regPresent = true
+                        AutoStartCommandResult(0, "The operation completed successfully.")
+                    }
+                    "query" -> if (regPresent) {
+                        AutoStartCommandResult(0, "    Noteelus    REG_SZ    \"C:\\Program Files\\Noteelus\\Noteelus.exe\" --background")
+                    } else {
+                        AutoStartCommandResult(1, "ERROR: The system was unable to find the specified registry key or value.")
+                    }
+                    "delete" -> {
+                        regPresent = false
+                        AutoStartCommandResult(0, "The operation completed successfully.")
+                    }
+                    else -> AutoStartCommandResult(1, "")
+                }
+            },
+        )
+
+        assertTrue(autoStart.isSupported())
+        assertFalse(autoStart.isEnabled())
+
+        assertTrue(autoStart.setEnabled(true))
+        assertTrue(autoStart.isEnabled())
+        assertEquals(
+            listOf(
+                "reg.exe",
+                "add",
+                DesktopAutoStart.WIN_RUN_KEY,
+                "/v",
+                DesktopAutoStart.WIN_VALUE_NAME,
+                "/t",
+                "REG_SZ",
+                "/d",
+                "\"C:\\Program Files\\Noteelus\\Noteelus.exe\" --background",
+                "/f",
+            ),
+            commands[1],
+        )
+
+        assertTrue(autoStart.setEnabled(false))
+        assertFalse(autoStart.isEnabled())
+        assertEquals(
+            listOf("reg.exe", "delete", DesktopAutoStart.WIN_RUN_KEY, "/v", DesktopAutoStart.WIN_VALUE_NAME, "/f"),
+            commands[3],
+        )
+    }
+
+    @Test
+    fun linuxXdgDesktopFileCreatesAndDeletes() {
+        val autoStart = DesktopAutoStart(
+            os = DesktopAutoStartOs.LINUX,
+            userHome = tempDir,
+            executablePathProvider = { "/opt/noteelus/bin/Noteelus" },
+            environmentEnabled = { true },
+        )
+
+        assertTrue(autoStart.isSupported())
+        assertFalse(autoStart.isEnabled())
+
+        assertTrue(autoStart.setEnabled(true))
+        assertTrue(autoStart.isEnabled())
+        val content = autoStart.linuxDesktopFile.readText(Charsets.UTF_8)
+        assertTrue(content.contains("Exec=\"/opt/noteelus/bin/Noteelus\" --background"))
+        assertTrue(content.contains("X-GNOME-Autostart-enabled=true"))
+
+        assertTrue(autoStart.setEnabled(false))
+        assertFalse(autoStart.isEnabled())
+        assertFalse(autoStart.linuxDesktopFile.exists())
+    }
+
+    @Test
+    fun disabledEnvironmentDoesNothingAndReturnsFalse() {
+        val autoStart = DesktopAutoStart(
+            os = DesktopAutoStartOs.MAC,
+            userHome = tempDir,
+            executablePathProvider = { "/Applications/Noteelus.app/Contents/MacOS/Noteelus" },
+            environmentEnabled = { false },
+        )
+
+        assertFalse(autoStart.isSupported())
+        assertFalse(autoStart.isEnabled())
+        assertFalse(autoStart.setEnabled(true))
+        assertFalse(autoStart.macLaunchAgentFile.exists())
+    }
+
+    @Test
+    fun enablingLaunchAtStartupAlsoEnablesTrayAndPersistsSnapshot() {
+        appDataDirectoryOverride = tempDir
+        val database = inMemoryNoteeDatabase()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val storage = object : FileStorageManager {
+            override fun getStoragePath(): String = tempDir.absolutePath
+            override suspend fun saveFile(fileName: String, data: ByteArray): String = File(tempDir, fileName).absolutePath
+            override suspend fun saveFileNamed(fileName: String, data: ByteArray): String = File(tempDir, fileName).absolutePath
+            override suspend fun readFile(filePath: String): ByteArray? = null
+            override suspend fun deleteFile(filePath: String): Boolean = false
+            override suspend fun fileExists(filePath: String): Boolean = false
+            override fun appendToCrashLog(entry: String) = Unit
+        }
+        val repository = NoteRepositoryImp(
+            database.folderDao(),
+            database.noteDao(),
+            database.explorerOrderDao(),
+            database.trashDao(),
+            database.containerDao(),
+            scope,
+            fileStorageManager = storage,
+        )
+        val noteFiles = NoteFiles(storage, database)
+        val noteWriter = CaptureNoteWriter(repository, noteFiles, vault = null, appLock = null)
+        val deviceSettings = InMemoryDeviceSettings()
+        val platform = NoOpDesktopCapturePlatform
+        val webClipService = DesktopWebClipService(platform, noteWriter)
+        val noteeManager: NoteeManager = NoteeManagerImpl()
+        val mediaEditorEngine: MediaEditorEngine = DesktopMediaEditorEngine()
+
+        stopKoin()
+        val koinApp = startKoin {
+            modules(
+                module {
+                    single<DesktopCapturePlatform> { platform }
+                    single<DeviceSettings> { deviceSettings }
+                    single<NoteRepository> { repository }
+                    single { noteWriter }
+                    single { webClipService }
+                    single<NoteeManager> { noteeManager }
+                    single<FileStorageManager> { storage }
+                    single<MediaEditorEngine> { mediaEditorEngine }
+                },
+            )
+        }
+
+        val autoStart = DesktopAutoStart(
+            os = DesktopAutoStartOs.MAC,
+            userHome = tempDir,
+            executablePathProvider = { "/Applications/Noteelus.app/Contents/MacOS/Noteelus" },
+            environmentEnabled = { true },
+        )
+        val coordinator = DesktopCaptureCoordinator(
+            koin = koinApp.koin,
+            scope = scope,
+            onOpenMainWindow = {},
+            onOpenSettings = {},
+            onQuitApp = {},
+            autoStart = autoStart,
+        )
+        try {
+            coordinator.setTrayEnabled(false)
+            assertFalse(coordinator.settings.trayEnabled)
+
+            coordinator.setLaunchAtStartup(true)
+
+            assertTrue(autoStart.isEnabled())
+            assertTrue(coordinator.settings.launchAtStartup)
+            assertTrue(coordinator.settings.trayEnabled)
+            assertTrue(deviceSettings.boolean("desktop.autostart.enabled") == true)
+            assertTrue(DesktopCaptureBridge.settingsFlow.value.launchAtStartup)
+            assertTrue(DesktopCaptureBridge.settingsFlow.value.trayEnabled)
+
+            coordinator.setLaunchAtStartup(false)
+
+            assertFalse(autoStart.isEnabled())
+            assertFalse(coordinator.settings.launchAtStartup)
+            assertFalse(DesktopCaptureBridge.settingsFlow.value.launchAtStartup)
+        } finally {
+            coordinator.stop()
+            scope.cancel()
+            database.close()
+        }
+    }
+}
