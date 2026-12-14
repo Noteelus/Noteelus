@@ -48,7 +48,7 @@ class DesktopVideoCaptureService(
     ): Boolean {
         if (_state.value.isRecording) return false
         val isGif = selection.videoFormat == CaptureVideoFormat.GIF
-        val outDir = File(System.getProperty("java.io.tmpdir"), "noteelus-captures").apply { mkdirs() }
+        val outDir = CaptureTempCleanup.defaultCaptureTempDir().apply { mkdirs() }
         val stamp = System.currentTimeMillis()
         val tempMp4 = File(outDir, "capture-$stamp.mp4")
         val finalTarget = if (isGif) File(outDir, "capture-$stamp.gif") else tempMp4

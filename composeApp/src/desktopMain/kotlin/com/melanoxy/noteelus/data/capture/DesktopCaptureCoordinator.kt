@@ -132,6 +132,21 @@ class DesktopCaptureCoordinator(
         baseDir = File(appDataDirectory(), "clipboard-history"),
         maxUnpinnedItems = { settings.clipboardMaxItems },
         deferInitialLoad = true,
+        onEntriesRemoved = { removed, remaining ->
+            val removedPaths = removed.flatMap { it.filePaths }
+            if (removedPaths.isNotEmpty()) {
+                val protected = remaining.flatMapTo(HashSet()) { it.filePaths }.apply {
+                    addAll(activeCapturePaths())
+                }
+                scope.launch(Dispatchers.IO) {
+                    CaptureTempCleanup.deleteIfManagedAndUnused(
+                        paths = removedPaths,
+                        captureDir = CaptureTempCleanup.defaultCaptureTempDir(),
+                        stillProtectedPaths = protected,
+                    )
+                }
+            }
+        },
     )
     private val clipboardMonitor = ClipboardHistoryMonitor(
         platform = platform,
@@ -178,6 +193,49 @@ class DesktopCaptureCoordinator(
             s.hudArtifact != null ||
             s.editingArtifact != null ||
             videoService.state.value.isRecording
+    }
+
+    private fun activeCapturePaths(): Set<String> = buildSet {
+        videoService.state.value.outputPath?.let(::add)
+        val s = _uiState.value
+        (s.hudArtifact as? CapturedArtifact.Video)?.localPath?.let(::add)
+        (s.editingArtifact as? CapturedArtifact.Video)?.localPath?.let(::add)
+        (s.silentToast?.editableArtifact as? CapturedArtifact.Video)?.localPath?.let(::add)
+        s.expandedClipboardEntry?.filePaths?.let(::addAll)
+    }
+
+    private fun pruneCaptureTempDir(orphanGraceMs: Long = CaptureTempCleanup.DEFAULT_ORPHAN_GRACE_MS) {
+        if (!clipboardStore.isLoaded) return
+        val entries = clipboardStore.entriesFlow.value
+        val pinned = entries.filter { it.isPinned }.flatMapTo(HashSet()) { it.filePaths }
+        val unpinned = entries.filterNot { it.isPinned }.flatMapTo(HashSet()) { it.filePaths }
+        CaptureTempCleanup.pruneCaptureDir(
+            captureDir = CaptureTempCleanup.defaultCaptureTempDir(),
+            activePaths = activeCapturePaths(),
+            pinnedClipboardPaths = pinned,
+            unpinnedClipboardPaths = unpinned,
+            orphanGraceMs = orphanGraceMs,
+        )
+    }
+
+    private fun pruneCaptureTempDirAsync() {
+        scope.launch(Dispatchers.IO) {
+            pruneCaptureTempDir()
+        }
+    }
+
+    private fun deleteUnusedCapturedVideoAsync(video: CapturedArtifact.Video?) {
+        if (video == null || !clipboardStore.isLoaded) return
+        val protected = clipboardStore.entriesFlow.value.flatMapTo(HashSet()) { it.filePaths }.apply {
+            addAll(activeCapturePaths())
+        }
+        scope.launch(Dispatchers.IO) {
+            CaptureTempCleanup.deleteIfManagedAndUnused(
+                paths = listOf(video.localPath),
+                captureDir = CaptureTempCleanup.defaultCaptureTempDir(),
+                stillProtectedPaths = protected,
+            )
+        }
     }
 
     private fun endBackgroundCaptureIfIdle() {
@@ -239,6 +297,7 @@ class DesktopCaptureCoordinator(
         clipboardMonitor.start()
         scope.launch(Dispatchers.IO) {
             clipboardStore.ensureLoaded()
+            pruneCaptureTempDir()
             syncTray()
             if (autoStart.isSupported()) {
                 val osEnabled = autoStart.isEnabled()
@@ -292,6 +351,7 @@ class DesktopCaptureCoordinator(
         platform.cancelNativeRegionSelector()
         backgroundSession.end(restorePreviousApp = false)
         clipboardMonitor.stop()
+        runCatching { pruneCaptureTempDir(orphanGraceMs = 0L) }
         hotkeyRegistry.stopAll()
         trayController.dispose()
         DesktopCaptureBridge.detach()
@@ -966,6 +1026,7 @@ class DesktopCaptureCoordinator(
                         fileName = file.name,
                     )
                     presentCapturedArtifact(artifact)
+                    pruneCaptureTempDirAsync()
                 } else {
                     noteeManager.triggerNoteeSnackBar(
                         NativeText.StringText(res.exceptionOrNull()?.message ?: "Enregistrement vidéo échoué")
@@ -1559,7 +1620,9 @@ class DesktopCaptureCoordinator(
                 _uiState.update { it.copy(hudArtifact = null, editingArtifact = artifact) }
             },
             onDismiss = {
+                val dismissedVideo = _uiState.value.hudArtifact as? CapturedArtifact.Video
                 _uiState.update { it.copy(hudArtifact = null) }
+                deleteUnusedCapturedVideoAsync(dismissedVideo)
                 endBackgroundCaptureIfIdle()
             },
             onConfigureWindow = { platform.configureOverlayWindow("Aperçu capture", isScreenOverlay = false) },
@@ -1587,7 +1650,8 @@ class DesktopCaptureCoordinator(
                 _uiState.update { it.copy(editingArtifact = null, hudArtifact = updated) }
             },
             onApplyVideo = { newPath ->
-                val cur = state.editingArtifact as? CapturedArtifact.Video
+                val cur = (_uiState.value.editingArtifact as? CapturedArtifact.Video)
+                    ?: (state.editingArtifact as? CapturedArtifact.Video)
                 val updated = CapturedArtifact.Video(
                     localPath = newPath,
                     durationSeconds = cur?.durationSeconds ?: 0,
@@ -1598,10 +1662,15 @@ class DesktopCaptureCoordinator(
                     copyArtifactToClipboard(updated)
                 }
                 _uiState.update { it.copy(editingArtifact = null, hudArtifact = updated) }
+                if (cur != null && cur.localPath != newPath) {
+                    deleteUnusedCapturedVideoAsync(cur)
+                }
             },
             onConfigureWindow = { title -> platform.configureOverlayWindow(title, isScreenOverlay = false) },
             onDismiss = {
+                val dismissedVideo = _uiState.value.editingArtifact as? CapturedArtifact.Video
                 _uiState.update { it.copy(editingArtifact = null) }
+                deleteUnusedCapturedVideoAsync(dismissedVideo)
                 endBackgroundCaptureIfIdle()
             },
         )

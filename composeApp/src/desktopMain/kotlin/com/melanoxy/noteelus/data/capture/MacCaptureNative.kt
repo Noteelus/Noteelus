@@ -219,6 +219,7 @@ private object MacCaptureNativeLoader {
                     staging.delete()
                 }
             }
+            runCatching { CaptureTempCleanup.pruneStaleTempArtifacts(tempDir, "noteelus-capture-", outFile.name) }
             val loaded = Native.load(outFile.absolutePath, NoteelusCaptureLib::class.java)
             if (loaded.ncap_available() == 1) loaded else null
         }.getOrNull()

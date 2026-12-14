@@ -17,6 +17,7 @@ class ClipboardHistoryStore(
     private val maxUnpinnedItems: () -> Int = { 200 },
     private val nowMs: () -> Long = { System.currentTimeMillis() },
     deferInitialLoad: Boolean = false,
+    private val onEntriesRemoved: (removed: List<ClipboardEntry>, remaining: List<ClipboardEntry>) -> Unit = { _, _ -> },
 ) {
     private val lock = Any()
     private val json = Json {
@@ -34,16 +35,27 @@ class ClipboardHistoryStore(
     @Volatile
     private var loaded = false
 
+    val isLoaded: Boolean
+        get() = loaded
+
     init {
         if (!deferInitialLoad) {
             ensureLoaded()
         }
     }
 
-    fun ensureLoaded() = synchronized(lock) {
-        if (loaded) return
-        loaded = true
-        loadFromDiskLocked()
+    fun ensureLoaded() {
+        var removed: List<ClipboardEntry> = emptyList()
+        var remaining: List<ClipboardEntry> = emptyList()
+        synchronized(lock) {
+            if (loaded) return
+            loaded = true
+            removed = loadFromDiskLocked()
+            if (removed.isNotEmpty()) {
+                remaining = entries.toList()
+            }
+        }
+        notifyEntriesRemoved(removed, remaining)
     }
 
     fun recordText(
@@ -52,12 +64,15 @@ class ClipboardHistoryStore(
         sourceBundleId: String? = null,
     ): ClipboardEntry? {
         if (rawText.isEmpty()) return null
+        ensureLoaded()
         val trimmed = rawText.trim()
         val kind = if (isSingleHttpUrl(trimmed)) ClipboardItemKind.URL else ClipboardItemKind.TEXT
         val hash = sha256("text:$rawText")
-        return synchronized(lock) {
-            ensureLoaded()
-            upsertLocked(
+        var result: ClipboardEntry? = null
+        var evicted: List<ClipboardEntry> = emptyList()
+        var remaining: List<ClipboardEntry> = emptyList()
+        synchronized(lock) {
+            val (entry, removed) = upsertLocked(
                 contentHash = hash,
                 buildNew = {
                     ClipboardEntry(
@@ -74,7 +89,14 @@ class ClipboardHistoryStore(
                 sourceApp = sourceApp,
                 sourceBundleId = sourceBundleId,
             )
+            result = entry
+            evicted = removed
+            if (evicted.isNotEmpty()) {
+                remaining = entries.toList()
+            }
         }
+        notifyEntriesRemoved(evicted, remaining)
+        return result
     }
 
     fun recordImage(
@@ -85,16 +107,19 @@ class ClipboardHistoryStore(
         sourceBundleId: String? = null,
     ): ClipboardEntry? {
         if (pngBytes.isEmpty()) return null
+        ensureLoaded()
         val hash = sha256Bytes(pngBytes)
-        return synchronized(lock) {
-            ensureLoaded()
+        var result: ClipboardEntry? = null
+        var evicted: List<ClipboardEntry> = emptyList()
+        var remaining: List<ClipboardEntry> = emptyList()
+        synchronized(lock) {
             val existing = entries.firstOrNull { it.contentHash == hash }
             val imageName = existing?.imageFileName ?: "${UUID.randomUUID()}.png"
             if (existing == null || !File(mediaDir, imageName).isFile) {
                 mediaDir.mkdirs()
                 atomicWriteBytes(File(mediaDir, imageName), pngBytes)
             }
-            upsertLocked(
+            val (entry, removed) = upsertLocked(
                 contentHash = hash,
                 buildNew = {
                     ClipboardEntry(
@@ -113,7 +138,14 @@ class ClipboardHistoryStore(
                 sourceApp = sourceApp,
                 sourceBundleId = sourceBundleId,
             )
+            result = entry
+            evicted = removed
+            if (evicted.isNotEmpty()) {
+                remaining = entries.toList()
+            }
         }
+        notifyEntriesRemoved(evicted, remaining)
+        return result
     }
 
     fun recordFiles(
@@ -123,10 +155,13 @@ class ClipboardHistoryStore(
     ): ClipboardEntry? {
         val normalized = paths.map { it.trim() }.filter { it.isNotEmpty() }
         if (normalized.isEmpty()) return null
+        ensureLoaded()
         val hash = sha256("files:" + normalized.joinToString("\n"))
-        return synchronized(lock) {
-            ensureLoaded()
-            upsertLocked(
+        var result: ClipboardEntry? = null
+        var evicted: List<ClipboardEntry> = emptyList()
+        var remaining: List<ClipboardEntry> = emptyList()
+        synchronized(lock) {
+            val (entry, removed) = upsertLocked(
                 contentHash = hash,
                 buildNew = {
                     ClipboardEntry(
@@ -143,49 +178,93 @@ class ClipboardHistoryStore(
                 sourceApp = sourceApp,
                 sourceBundleId = sourceBundleId,
             )
+            result = entry
+            evicted = removed
+            if (evicted.isNotEmpty()) {
+                remaining = entries.toList()
+            }
         }
+        notifyEntriesRemoved(evicted, remaining)
+        return result
     }
 
-    fun togglePin(entryId: String): ClipboardEntry? = synchronized(lock) {
+    fun togglePin(entryId: String): ClipboardEntry? {
         ensureLoaded()
-        val idx = entries.indexOfFirst { it.id == entryId }
-        if (idx < 0) return null
-        val updated = entries[idx].copy(isPinned = !entries[idx].isPinned)
-        entries[idx] = updated
-        sortAndTrimLocked()
-        persistLocked()
-        updated
+        var updated: ClipboardEntry? = null
+        var evicted: List<ClipboardEntry> = emptyList()
+        var remaining: List<ClipboardEntry> = emptyList()
+        synchronized(lock) {
+            val idx = entries.indexOfFirst { it.id == entryId }
+            if (idx < 0) return null
+            val toggled = entries[idx].copy(isPinned = !entries[idx].isPinned)
+            entries[idx] = toggled
+            evicted = sortAndTrimLocked()
+            persistLocked()
+            updated = toggled
+            if (evicted.isNotEmpty()) {
+                remaining = entries.toList()
+            }
+        }
+        notifyEntriesRemoved(evicted, remaining)
+        return updated
     }
 
-    fun delete(entryId: String): Boolean = synchronized(lock) {
+    fun delete(entryId: String): Boolean {
         ensureLoaded()
-        val idx = entries.indexOfFirst { it.id == entryId }
-        if (idx < 0) return false
-        val removed = entries.removeAt(idx)
-        deleteMediaIfUnusedLocked(removed.imageFileName)
-        persistLocked()
-        true
+        var removedEntry: ClipboardEntry? = null
+        var remaining: List<ClipboardEntry> = emptyList()
+        synchronized(lock) {
+            val idx = entries.indexOfFirst { it.id == entryId }
+            if (idx < 0) return false
+            val removed = entries.removeAt(idx)
+            deleteMediaIfUnusedLocked(removed.imageFileName)
+            persistLocked()
+            removedEntry = removed
+            remaining = entries.toList()
+        }
+        removedEntry?.let { notifyEntriesRemoved(listOf(it), remaining) }
+        return true
     }
 
-    fun clearUnpinned() = synchronized(lock) {
+    fun clearUnpinned() {
         ensureLoaded()
-        val removed = entries.filter { !it.isPinned }
-        entries.removeAll { !it.isPinned }
-        removed.forEach { deleteMediaIfUnusedLocked(it.imageFileName) }
-        persistLocked()
+        var removed: List<ClipboardEntry> = emptyList()
+        var remaining: List<ClipboardEntry> = emptyList()
+        synchronized(lock) {
+            removed = entries.filter { !it.isPinned }
+            entries.removeAll { !it.isPinned }
+            removed.forEach { deleteMediaIfUnusedLocked(it.imageFileName) }
+            persistLocked()
+            if (removed.isNotEmpty()) {
+                remaining = entries.toList()
+            }
+        }
+        notifyEntriesRemoved(removed, remaining)
     }
 
-    fun clearAll() = synchronized(lock) {
+    fun clearAll() {
         ensureLoaded()
-        val removed = entries.toList()
-        entries.clear()
-        removed.forEach { deleteMediaIfUnusedLocked(it.imageFileName) }
-        persistLocked()
+        var removed: List<ClipboardEntry> = emptyList()
+        synchronized(lock) {
+            removed = entries.toList()
+            entries.clear()
+            removed.forEach { deleteMediaIfUnusedLocked(it.imageFileName) }
+            persistLocked()
+        }
+        notifyEntriesRemoved(removed, emptyList())
     }
 
-    fun enforceLimit() = synchronized(lock) {
-        sortAndTrimLocked()
-        persistLocked()
+    fun enforceLimit() {
+        var evicted: List<ClipboardEntry> = emptyList()
+        var remaining: List<ClipboardEntry> = emptyList()
+        synchronized(lock) {
+            evicted = sortAndTrimLocked()
+            persistLocked()
+            if (evicted.isNotEmpty()) {
+                remaining = entries.toList()
+            }
+        }
+        notifyEntriesRemoved(evicted, remaining)
     }
 
     fun imageFileOf(entry: ClipboardEntry): File? {
@@ -206,12 +285,20 @@ class ClipboardHistoryStore(
         ).map { it.first }
     }
 
+    private fun notifyEntriesRemoved(
+        removed: List<ClipboardEntry>,
+        remaining: List<ClipboardEntry>,
+    ) {
+        if (removed.isEmpty()) return
+        runCatching { onEntriesRemoved(removed, remaining) }
+    }
+
     private fun upsertLocked(
         contentHash: String,
         buildNew: () -> ClipboardEntry,
         sourceApp: String?,
         sourceBundleId: String?,
-    ): ClipboardEntry {
+    ): Pair<ClipboardEntry, List<ClipboardEntry>> {
         val now = nowMs()
         val idx = entries.indexOfFirst { it.contentHash == contentHash }
         val result = if (idx >= 0) {
@@ -225,12 +312,12 @@ class ClipboardHistoryStore(
             buildNew()
         }
         entries.add(0, result)
-        sortAndTrimLocked()
+        val evicted = sortAndTrimLocked()
         persistLocked()
-        return result
+        return result to evicted
     }
 
-    private fun sortAndTrimLocked() {
+    private fun sortAndTrimLocked(): List<ClipboardEntry> {
         val pinned = entries.filter { it.isPinned }.sortedByDescending { it.createdAtMs }
         val unpinnedAll = entries.filter { !it.isPinned }.sortedByDescending { it.createdAtMs }
         val cap = maxUnpinnedItems().coerceIn(10, 5000)
@@ -240,6 +327,7 @@ class ClipboardHistoryStore(
         entries.addAll(pinned)
         entries.addAll(keptUnpinned)
         evicted.forEach { deleteMediaIfUnusedLocked(it.imageFileName) }
+        return evicted
     }
 
     private fun deleteMediaIfUnusedLocked(imageFileName: String?) {
@@ -249,15 +337,33 @@ class ClipboardHistoryStore(
         }
     }
 
-    private fun loadFromDiskLocked() {
-        if (!indexFile.isFile) return
+    private fun pruneOrphanMediaFilesLocked() {
+        if (!mediaDir.isDirectory) return
+        val referenced = entries.mapNotNullTo(HashSet()) { it.imageFileName }
+        for (file in mediaDir.listFiles().orEmpty()) {
+            val isOrphan = runCatching {
+                file.isFile && !Files.isSymbolicLink(file.toPath()) && file.name !in referenced
+            }.getOrDefault(false)
+            if (isOrphan) {
+                runCatching { file.delete() }
+            }
+        }
+    }
+
+    private fun loadFromDiskLocked(): List<ClipboardEntry> {
+        if (!indexFile.isFile) {
+            pruneOrphanMediaFilesLocked()
+            return emptyList()
+        }
         val loaded = runCatching {
             json.decodeFromString<List<ClipboardEntry>>(indexFile.readText(Charsets.UTF_8))
-        }.getOrNull() ?: return
+        }.getOrNull() ?: return emptyList()
         entries.clear()
         entries.addAll(loaded)
-        sortAndTrimLocked()
+        val evicted = sortAndTrimLocked()
+        pruneOrphanMediaFilesLocked()
         _entriesFlow.value = entries.toList()
+        return evicted
     }
 
     private fun persistLocked() {
