@@ -9,6 +9,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -2121,67 +2124,65 @@ private fun EditorialInspectorBody(
             }
         }
 
-        // 3. Clean Closest Neighbors (No Grey Boxes)
+        // 3. Clean Closest Neighbors (No Grey Boxes, No Progress Bars)
         if (neighbors.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionEyebrow(labels.inspectorNeighborsTitle)
-                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     for ((nbr, sim) in neighbors) {
                         val nbrColor = nbr.containerColor?.let(::containerSwatchOf)
                             ?: accentColorOf(nbr.spaceAccentColor ?: defaultAccent)
-                        Column(
+                        val interactionSource = remember(nbr.id) { MutableInteractionSource() }
+                        val isHovered by interactionSource.collectIsHoveredAsState()
+                        val badgeBgAlpha = if (Notee.colors.isDark) 0.16f else 0.11f
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(6.dp))
+                                .clip(RoundedCornerShape(8.dp))
+                                .hoverable(interactionSource = interactionSource)
+                                .background(if (isHovered) Notee.colors.menuLit else Color.Transparent)
                                 .pointerHoverIcon(PointerIcon.Hand)
                                 .clickable(role = Role.Button) { onSelectNeighbor(nbr.id) }
-                                .padding(vertical = 2.dp),
-                            verticalArrangement = Arrangement.spacedBy(5.dp),
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(nbrColor.copy(alpha = 0.12f)),
+                                contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
                                     imageVector = noteIconVector(nbr.icon),
                                     contentDescription = null,
-                                    modifier = Modifier.size(13.dp),
+                                    modifier = Modifier.size(12.dp),
                                     tint = nbrColor,
                                 )
-                                Text(
-                                    text = nbr.title,
-                                    style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
+                            }
+                            Text(
+                                text = nbr.title,
+                                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(nbrColor.copy(alpha = badgeBgAlpha))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
                                 Text(
                                     text = "${(sim * 100f).roundToInt()}%",
                                     style = NoteeStyle().copy(
-                                        fontSize = 11.sp,
+                                        fontSize = 10.5.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         fontFamily = FontFamily.Monospace,
                                         color = nbrColor,
                                     ),
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(2.dp)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(Notee.colors.border.copy(alpha = 0.45f)),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth(sim.coerceIn(0.05f, 1f))
-                                        .height(2.dp)
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .background(
-                                            Brush.horizontalGradient(
-                                                colors = listOf(nbrColor.copy(alpha = 0.55f), nbrColor),
-                                            )
-                                        ),
                                 )
                             }
                         }
