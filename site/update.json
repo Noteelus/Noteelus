@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.199",
+  "version": "1.0.200",
   "publishedAt": "2026-12-14",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.199",
-  "summary": "- Removed the exterior card shadows and inner chart shadows/halos from **NoteeGraph** (`graph-pie`, `graph-bar`, `graph-line`, and hover tooltips) for a cleaner, sharper flat aesthetic across Light and Dark themes.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.200",
+  "summary": "- Kept the **About \u2192 Crash log** action buttons (`Open log`, `Clear`, `Copy`) on a single row inside the desktop Settings side panel instead of wrapping awkwardly.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.199-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.199/Noteelus-1.0.199-mac-apple-silicon.pkg",
-      "size": 143064309,
-      "sha256": "e146a44d338cc0e28a870da8b15fe6addcdc30736108d30cd2342b9349bf30e3"
+      "name": "Noteelus-1.0.200-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.200/Noteelus-1.0.200-mac-apple-silicon.pkg",
+      "size": 143069588,
+      "sha256": "7564aa020f2447604db3d661bd0e9bcc5092e1ef28965b8b4e47bd57b2ed9be6"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.199-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.199/Noteelus-1.0.199-mac-intel.pkg",
-      "size": 156363778,
-      "sha256": "b78d902c78fb5223e842a432ed50c9e47220fa56f953226fff677a8d6837477b"
+      "name": "Noteelus-1.0.200-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.200/Noteelus-1.0.200-mac-intel.pkg",
+      "size": 156371878,
+      "sha256": "a2a056fcf4ac8f0d087d80de1d4ebaf831b272b6ca2a8f34a52b47a159dc4366"
     },
     "windows": {
-      "name": "Noteelus-1.0.199-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.199/Noteelus-1.0.199-windows.exe",
-      "size": 106216787,
-      "sha256": "5fbfd825c55ee70bac854cf96502da26dda87172e8b60c8c907c02a53f1a7d96"
+      "name": "Noteelus-1.0.200-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.200/Noteelus-1.0.200-windows.exe",
+      "size": 106219507,
+      "sha256": "0ece2bd4fc3ea70404dc9f11aab041a9448b06ed9d1dfb2578551cbc1c9787f6"
     },
     "android": {
-      "name": "Noteelus-1.0.199-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.199/Noteelus-1.0.199-android.apk",
+      "name": "Noteelus-1.0.200-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.200/Noteelus-1.0.200-android.apk",
       "size": 16152890,
-      "sha256": "f9004d58a7a68b0edcf21f62794a06df7baf95b36f2cdbf32b8f255c65cffd16"
+      "sha256": "05ec3567396262cb5b531ef482d3960da9d89b5397ab96097cdc7c14013617ca"
     }
   }
 }
