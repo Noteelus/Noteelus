@@ -80,7 +80,7 @@ class OnnxEmbeddingGemmaEngine(
             )
             val imageFeatures = runVisionSession(vSession, ortEnv, prep)
             val softCount = prep.softTokensPerImage.sum()
-            val ids = tok.encodeImagePlaceholder(softCount)
+            val ids = tok.encodeImageDocument(softCount)
             runTextSession(
                 session = requireNotNull(textSession),
                 ortEnv = ortEnv,
@@ -119,25 +119,50 @@ class OnnxEmbeddingGemmaEngine(
         }
     }
 
-    suspend fun embedAudio(audioBytes: ByteArray, extension: String, allowTempFile: Boolean = true): FloatArray? = withContext(Dispatchers.Default) {
-        val waveform = Gemma4AudioPreprocessor.decodeTo16kMono(audioBytes, extension, allowTempFile = allowTempFile) ?: return@withContext null
-        if (waveform.size < Gemma4AudioPreprocessor.HOP_LENGTH) return@withContext null
-        val prep = Gemma4AudioPreprocessor.extractFeatures(waveform)
+    suspend fun embedAudio(audioBytes: ByteArray, extension: String, allowTempFile: Boolean = true): FloatArray? =
+        embedAudioWindows(
+            audioBytes = audioBytes,
+            extension = extension,
+            allowTempFile = allowTempFile,
+            sourceFile = null,
+            maxWindows = 1,
+        ).firstOrNull()
+
+    suspend fun embedAudioWindows(
+        audioBytes: ByteArray,
+        extension: String,
+        allowTempFile: Boolean = true,
+        sourceFile: File? = null,
+        maxWindows: Int = Gemma4AudioPreprocessor.MAX_AUDIO_WINDOWS,
+    ): List<FloatArray> = withContext(Dispatchers.Default) {
+        val waveform = Gemma4AudioPreprocessor.decodeTo16kMono(
+            audioBytes = audioBytes,
+            extension = extension,
+            allowTempFile = allowTempFile,
+            sourceFile = sourceFile,
+        ) ?: return@withContext emptyList()
+        val windows = Gemma4AudioPreprocessor.extractFeatureWindows(waveform, maxWindows = maxWindows)
+        if (windows.isEmpty()) return@withContext emptyList()
         mutex.withLock {
             ensureTextLoaded()
             val aSession = ensureAudioLoaded()
             val ortEnv = requireNotNull(env)
             val tok = requireNotNull(tokenizer)
-            val audioFeatures = runAudioSession(aSession, ortEnv, prep)
-            val ids = tok.encodeAudioPlaceholder(prep.numSoftTokens)
-            runTextSession(
-                session = requireNotNull(textSession),
-                ortEnv = ortEnv,
-                inputIds = ids,
-                imageFeatures = null,
-                videoFeatures = null,
-                audioFeatures = audioFeatures,
-            ).also { touchIdleTimer() }
+            val out = ArrayList<FloatArray>(windows.size)
+            for (prep in windows) {
+                val audioFeatures = runAudioSession(aSession, ortEnv, prep)
+                val ids = tok.encodeAudioPlaceholder(prep.numSoftTokens)
+                out += runTextSession(
+                    session = requireNotNull(textSession),
+                    ortEnv = ortEnv,
+                    inputIds = ids,
+                    imageFeatures = null,
+                    videoFeatures = null,
+                    audioFeatures = audioFeatures,
+                )
+            }
+            touchIdleTimer()
+            out
         }
     }
 

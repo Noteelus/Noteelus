@@ -208,7 +208,7 @@ class DesktopSemanticCoordinator(
 
             val (vecBytes, modality, snippet, lineNumber) = extractRowPayload(row) ?: continue
             val score = SemanticVectorCodec.dotProductQuantized(queryVec, vecBytes)
-            if (score < 0.28f) continue
+            if (score < 0.62f) continue
 
             val ownerKey = row.ownerKind to row.ownerUuid
             val prev = bestByOwner[ownerKey]
@@ -248,7 +248,7 @@ class DesktopSemanticCoordinator(
             if (gf.isSealed && row.containerUuid != gf.containerUuid) continue
             val (vecBytes, modality, _, _) = extractRowPayload(row) ?: continue
             val score = SemanticVectorCodec.dotProductQuantized(queryVec, vecBytes)
-            if (score < 0.25f) continue
+            if (score < 0.62f) continue
             val prev = best[row.ownerUuid]
             if (prev == null || score > prev.first) {
                 best[row.ownerUuid] = score to modality

@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.203] - 2026-12-15
+- Improved multimodal **Semantic Search** accuracy and media indexing: calibrated EmbeddingGemma 2 cosine thresholds (`0.62`) across **DeepSearch**, **Files** gallery, and **Clipboard** history to filter out unrelated noise; fixed video re-indexing when toggling **Vision** / **Audio** packs independently (with stale-vector cleanup on disable); indexed media embedded inside ` ```map ` blocks; added document prompting for image embeddings; and split long audio files into 30-second windows (up to 4 minutes) with direct file decoding via `ffmpeg`.
+- Allowed inline note renaming by double-clicking any open note tab.
+- Added bounded automatic cleanup for desktop capture and temporary files.
+
 ## [1.0.202] - 2026-12-15
 - Added a pinned **Settings search bar** (`Cmd/Ctrl+F`) with Quick-Jump matches, automatic section filtering/expansion, smooth scroll, and subtle header highlight, backed by a pre-computed lexical/synonym/typo-tolerant index plus a persistent on-disk **EmbeddingGemma 2** vector cache (`settings-index.bin`) on Desktop.
 - Fixed **Notes Map** hover teleportation/oscillation by opening the floating inspector only on node selection with a smooth 240 ms viewport glide, made single-click selection immediate with reliable double-click note opening, prevented mid-gesture pointer input restarts during pan/zoom, removed blurry radial gradient halos/dark backdrop banding, and prevented overlapping search-hit labels.

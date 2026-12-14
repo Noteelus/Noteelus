@@ -16,7 +16,7 @@ object DeepSearchHybridMerger {
     private const val RRF_K = 60.0
     private const val LEXICAL_WEIGHT = 1.6
     private const val SEMANTIC_WEIGHT = 1.0
-    private const val MIN_SEMANTIC_SCORE = 0.28f
+    private const val MIN_SEMANTIC_SCORE = 0.62f
 
     private data class SpaceKey(val spaceId: Long?, val isSharedWithMe: Boolean)
 

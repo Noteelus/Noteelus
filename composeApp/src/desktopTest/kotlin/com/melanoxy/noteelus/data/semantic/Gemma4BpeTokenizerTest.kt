@@ -100,5 +100,11 @@ class Gemma4BpeTokenizerTest {
         val aud = tok.encodeAudioPlaceholder(2)
         assertEquals(listOf(2L, 256000L, 258881L, 258881L, 258883L, 1L), aud.toList())
         assertTrue(aud.size == 6)
+
+        val imgDoc = tok.encodeImageDocument(3).toList()
+        assertEquals(2L, imgDoc.first())
+        val boiIdx = imgDoc.indexOf(255999L)
+        assertTrue(boiIdx > 1, "Expected document prompt tokens before BOI")
+        assertEquals(listOf(258880L, 258880L, 258880L, 258882L, 1L), imgDoc.subList(boiIdx + 1, imgDoc.size))
     }
 }
