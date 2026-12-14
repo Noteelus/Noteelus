@@ -104,7 +104,7 @@ val EMBEDDED_DEFAULT_MODEL_MANIFEST = SemanticModelManifest(
                     SemanticModelFileSpec("config.json", 5031L, "8d011bfe08b5e345bbe0b81e5c6fd02c381920b345b986047bc2a33ce7b90d1d"),
                     SemanticModelFileSpec("processor_config.json", 1788L, "168f6a08522f3ce5dea596d94d003af2fd691742d4f41fe1f9d8cce76bfbf69c"),
                     SemanticModelFileSpec("tokenizer_config.json", 1599L, "17bd5d6e9364ca49a534e1502076593317c298d4a663623091ed45388f004874"),
-                    SemanticModelFileSpec("config_sentence_transformers.json", 1565L, "031e56a498d33c349ab489a21885bcfe25b4fcba841149dc99e1e90d1a7c28f5"),
+                    SemanticModelFileSpec("config_sentence_transformers.json", 1565L, "031e56a498d33c349ab489a21885bcfe25b4fcba841149dc99e1e90d4a7c28f5"),
                     SemanticModelFileSpec("tokenizer.json", 32170510L, "4d777ef5bdc1aa36227abdfb77c3e49e7b9c892d16e1b6bda41c393504828be4"),
                     SemanticModelFileSpec("onnx/model_q4.onnx", 490742L, "f9eeba97acddf139b8ee2ddf04bc30dceafa88de93fadf74d7644e0d61a477a9"),
                     SemanticModelFileSpec("onnx/model_q4.onnx_data", 174028800L, "c3975f2d1ab7a1878ae31a7d7a9b7804a827aff3800b60dfceafce21cac3df49"),

@@ -685,9 +685,15 @@ fun SettingsScreen(
                             }
                             val mcpSubtitle = when {
                                 !mcpState.enabled -> stringResource(Res.string.settings_subtitle_mcp)
-                                mcpState.runState == McpServerRunState.LISTENING -> stringResource(Res.string.mcp_settings_status_listening)
+                                mcpState.runState == McpServerRunState.LISTENING -> stringResource(
+                                    Res.string.mcp_settings_status_listening,
+                                    "127.0.0.1:${mcpState.activePort}",
+                                )
                                 mcpState.runState == McpServerRunState.LOCKED -> stringResource(Res.string.mcp_settings_status_locked)
-                                mcpState.runState == McpServerRunState.ERROR -> stringResource(Res.string.mcp_settings_status_error)
+                                mcpState.runState == McpServerRunState.ERROR -> stringResource(
+                                    Res.string.mcp_settings_status_error,
+                                    mcpState.errorMessage.orEmpty(),
+                                )
                                 else -> stringResource(Res.string.mcp_settings_status_stopped)
                             }
                             CollapsibleSettingsSection(
