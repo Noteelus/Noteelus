@@ -542,12 +542,12 @@ class DesktopSemanticIndexer(
         }
     }
 
-    private suspend fun readAttachmentBytes(storedName: String, encryptedContainerUuid: String?): ByteArray? = withContext(Dispatchers.IO) {
+    internal suspend fun readAttachmentBytes(storedName: String, encryptedContainerUuid: String?): ByteArray? = withContext(Dispatchers.IO) {
         if (encryptedContainerUuid != null) {
             val v = vault ?: return@withContext null
-            val shownPath = "${storage.getStoragePath()}/sealed/$encryptedContainerUuid/$storedName"
-            v.openPicture(shownPath) ?: run {
-                val reader = v.openSealedFileReader(shownPath) ?: return@withContext null
+            val shownPath = v.shownPathOf(encryptedContainerUuid, storedName) ?: return@withContext null
+            val reader = v.openSealedFileReader(shownPath) ?: return@withContext null
+            try {
                 reader.use { r ->
                     if (r.size <= 0L || r.size > MAX_ATTACHMENT_BYTES) return@withContext null
                     val out = ByteArray(r.size.toInt())
@@ -557,8 +557,12 @@ class DesktopSemanticIndexer(
                         if (n <= 0) break
                         pos += n
                     }
-                    out
+                    if (pos == out.size) out else null
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                null
             }
         } else {
             val path = "${storage.getStoragePath()}/$storedName"

@@ -12,6 +12,7 @@ import com.melanoxy.noteelus.data.services.appDataDirectory
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.uuidPartOf
 import com.melanoxy.noteelus.notee.noteeEscapedAlt
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.skia.EncodedImageFormat
@@ -143,21 +144,25 @@ class DesktopMcpAttachmentPort(
     private suspend fun readAttachmentBytes(storedName: String, encryptedContainerUuid: String?): ByteArray? {
         if (encryptedContainerUuid != null) {
             val v = vault ?: return null
-            val shownPath = "${storage.getStoragePath()}/sealed/$encryptedContainerUuid/$storedName"
-            // Open directly in memory without writing plaintext to disk
-            return v.openPicture(shownPath) ?: run {
-                val reader = v.openSealedFileReader(shownPath) ?: return null
+            val shownPath = v.shownPathOf(encryptedContainerUuid, storedName) ?: return null
+            // Open directly via chunk reader without writing plaintext to disk or buffering > MAX_ATTACH_FILE_BYTES
+            val reader = v.openSealedFileReader(shownPath) ?: return null
+            return try {
                 reader.use { r ->
-                    if (r.size > MAX_ATTACH_FILE_BYTES) return null
+                    if (r.size < 0L || r.size > MAX_ATTACH_FILE_BYTES) return null
                     val out = ByteArray(r.size.toInt())
                     var pos = 0
                     while (pos < out.size) {
-                        val n = r.readAt(pos.toLong(), out, pos, minOf(65536, out.size - pos))
+                        val n = r.readAt(pos.toLong(), out, pos, minOf(65_536, out.size - pos))
                         if (n <= 0) break
                         pos += n
                     }
-                    out
+                    if (pos == out.size) out else null
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                null
             }
         }
         return storage.readFile("${storage.getStoragePath()}/$storedName")
