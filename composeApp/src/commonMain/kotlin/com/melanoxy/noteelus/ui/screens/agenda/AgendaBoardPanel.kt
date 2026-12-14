@@ -49,9 +49,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -69,11 +71,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -84,13 +89,17 @@ import com.melanoxy.noteelus.data.agenda.DEFAULT_AGENDA_BOARD_HEIGHT_DP
 import com.melanoxy.noteelus.data.agenda.MAX_AGENDA_BOARD_HEIGHT_DP
 import com.melanoxy.noteelus.data.agenda.MIN_AGENDA_BOARD_HEIGHT_DP
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
+import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.theme.AmberGoldColor
 import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.Notee
@@ -127,6 +136,8 @@ import noteelus.composeapp.generated.resources.agenda_board_menu_move_waiting
 import noteelus.composeapp.generated.resources.agenda_board_reopen
 import noteelus.composeapp.generated.resources.agenda_board_rescue_clear
 import noteelus.composeapp.generated.resources.agenda_board_rescue_today
+import noteelus.composeapp.generated.resources.agenda_board_subtask_delete_a11y
+import noteelus.composeapp.generated.resources.agenda_board_subtask_edit_a11y
 import noteelus.composeapp.generated.resources.agenda_board_subtask_placeholder
 import noteelus.composeapp.generated.resources.agenda_board_subtask_toggle_expand
 import noteelus.composeapp.generated.resources.agenda_board_title
@@ -667,6 +678,8 @@ private fun AgendaBoardTaskColumn(
                             onOpenNote = { tv.linkedNoteId?.let(callbacks.onOpenNote) },
                             onToggleSubtask = { subId -> callbacks.onToggleBoardSubtask(tv.task.uuid, subId) },
                             onAddSubtask = { title -> callbacks.onAddBoardSubtask(tv.task.uuid, title) },
+                            onRenameSubtask = { subId, newTitle -> callbacks.onRenameBoardSubtask(tv.task.uuid, subId, newTitle) },
+                            onDeleteSubtask = { subId -> callbacks.onDeleteBoardSubtask(tv.task.uuid, subId) },
                             expanded = tv.task.uuid in expandedSubtaskUuids,
                             onToggleExpanded = { onToggleCardExpanded(tv.task.uuid) },
                             onDragStart = onTaskDragStart,
@@ -833,6 +846,229 @@ internal fun AgendaSubtaskProgressBar(
     }
 }
 
+@Composable
+internal fun AgendaInlineSubtaskRow(
+    subtask: AgendaSubtask,
+    isEditing: Boolean,
+    editDraft: TextFieldValue,
+    onEditDraftChange: (TextFieldValue) -> Unit,
+    onStartEdit: () -> Unit,
+    onCommitEdit: () -> Unit,
+    onCancelEdit: () -> Unit,
+    onToggle: () -> Unit,
+    onDelete: () -> Unit,
+    rowTagPrefix: String,
+    rowBaseBg: Color,
+    alwaysShowActions: Boolean = false,
+    checkboxSize: Dp = 13.dp,
+    checkboxCornerRadius: Dp = 3.5.dp,
+    fontSize: TextUnit = 11.5.sp,
+    lineHeight: TextUnit = 15.sp,
+    verticalAlignment: Alignment.Vertical = Alignment.CenterVertically,
+    checkboxContainerHeight: Dp? = null,
+    onEditInputPositioned: (LayoutCoordinates) -> Unit = {},
+) {
+    if (isEditing) {
+        val focusRequester = remember(subtask.id) { FocusRequester() }
+        val bringIntoViewRequester = remember(subtask.id) { BringIntoViewRequester() }
+        var hadFocus by remember(subtask.id) { mutableStateOf(false) }
+        var cancelled by remember(subtask.id) { mutableStateOf(false) }
+        LaunchedEffect(subtask.id) {
+            focusRequester.requestFocus()
+            bringIntoViewRequester.bringIntoView()
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .bringIntoViewRequester(bringIntoViewRequester)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) { focusRequester.requestFocus() }
+                .padding(vertical = 1.dp, horizontal = 2.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(4.dp))
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onToggle,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                AgendaSubtaskCheckbox(
+                    checked = subtask.done,
+                    size = checkboxSize,
+                    cornerRadius = checkboxCornerRadius,
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .onGloballyPositioned(onEditInputPositioned)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Notee.colors.insetBg)
+                    .border(0.75.dp, Notee.colors.accent, RoundedCornerShape(6.dp))
+                    .padding(horizontal = 6.dp, vertical = 3.dp),
+            ) {
+                BasicTextField(
+                    value = editDraft,
+                    onValueChange = onEditDraftChange,
+                    singleLine = true,
+                    textStyle = NoteeStyle().copy(
+                        fontSize = fontSize,
+                        lineHeight = lineHeight,
+                        color = Notee.colors.text,
+                    ),
+                    cursorBrush = SolidColor(Notee.colors.accent),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("${rowTagPrefix}_edit_input_${subtask.id}")
+                        .focusRequester(focusRequester)
+                        .onFocusChanged { fs ->
+                            if (fs.isFocused) {
+                                hadFocus = true
+                            } else if (hadFocus && !cancelled) {
+                                onCommitEdit()
+                            }
+                        }
+                        .onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown) {
+                                when (event.key) {
+                                    Key.Enter, Key.NumPadEnter -> {
+                                        onCommitEdit()
+                                        true
+                                    }
+                                    Key.Escape -> {
+                                        cancelled = true
+                                        onCancelEdit()
+                                        true
+                                    }
+                                    else -> false
+                                }
+                            } else false
+                        },
+                )
+                if (editDraft.text.isNotBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .size(16.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Notee.colors.accent)
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .testTag("${rowTagPrefix}_edit_save_${subtask.id}")
+                            .clickable(onClick = onCommitEdit),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = AgendaIconCheck,
+                            contentDescription = null,
+                            tint = Notee.colors.onAccent,
+                            modifier = Modifier.size(10.dp),
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
+
+    val rowInteraction = remember(subtask.id) { MutableInteractionSource() }
+    val rowHovered by rowInteraction.collectIsHoveredAsState()
+    val showActions = rowHovered || alwaysShowActions
+    val hoverBg = Notee.colors.insetBgSoft.compositeOver(rowBaseBg)
+    val actionOverlayBg = if (rowHovered) hoverBg else rowBaseBg
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(5.dp))
+            .background(if (rowHovered) Notee.colors.insetBgSoft else Color.Transparent)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .testTag("${rowTagPrefix}_row_${subtask.id}")
+            .clickable(
+                interactionSource = rowInteraction,
+                indication = null,
+                onClick = onToggle,
+            )
+            .padding(vertical = 2.dp, horizontal = 2.dp),
+    ) {
+        Row(
+            verticalAlignment = verticalAlignment,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(end = if (alwaysShowActions) 38.dp else 0.dp),
+        ) {
+            if (checkboxContainerHeight != null) {
+                Box(modifier = Modifier.height(checkboxContainerHeight), contentAlignment = Alignment.Center) {
+                    AgendaSubtaskCheckbox(
+                        checked = subtask.done,
+                        size = checkboxSize,
+                        cornerRadius = checkboxCornerRadius,
+                    )
+                }
+            } else {
+                AgendaSubtaskCheckbox(
+                    checked = subtask.done,
+                    size = checkboxSize,
+                    cornerRadius = checkboxCornerRadius,
+                )
+            }
+            Text(
+                text = subtask.title,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = NoteeStyle().copy(
+                    fontSize = fontSize,
+                    lineHeight = lineHeight,
+                    textDecoration = if (subtask.done) TextDecoration.LineThrough else TextDecoration.None,
+                    color = if (subtask.done) Notee.colors.textMuted else Notee.colors.text,
+                ),
+                modifier = Modifier.weight(1f),
+            )
+        }
+        if (showActions) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(actionOverlayBg)
+                    .padding(start = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(1.dp),
+            ) {
+                NoteeIconButton(
+                    icon = ActionbarIconPack.Pencil,
+                    onClick = onStartEdit,
+                    tooltip = Res.string.agenda_board_subtask_edit_a11y,
+                    size = 18.dp,
+                    iconSize = 11.dp,
+                    tint = Notee.colors.textMuted,
+                    canFocus = false,
+                    modifier = Modifier.testTag("${rowTagPrefix}_edit_${subtask.id}"),
+                )
+                NoteeIconButton(
+                    icon = NoteeIconPack.X,
+                    onClick = onDelete,
+                    tooltip = Res.string.agenda_board_subtask_delete_a11y,
+                    size = 18.dp,
+                    iconSize = 10.dp,
+                    tint = Notee.colors.textMuted,
+                    canFocus = false,
+                    modifier = Modifier.testTag("${rowTagPrefix}_delete_${subtask.id}"),
+                )
+            }
+        }
+    }
+}
+
 /**
  * Crisp board task card with optional click-to-expand substep checklist & completion progress,
  * zero hover layout shift, and drag-and-drop support across board columns & calendar days.
@@ -852,6 +1088,8 @@ fun AgendaBoardTaskChip(
     onOpenNote: () -> Unit,
     onToggleSubtask: (String) -> Unit = {},
     onAddSubtask: (String) -> Unit = {},
+    onRenameSubtask: (String, String) -> Unit = { _, _ -> },
+    onDeleteSubtask: (String) -> Unit = {},
     initialSubstepsExpanded: Boolean = false,
     expanded: Boolean? = null,
     onToggleExpanded: (() -> Unit)? = null,
@@ -874,19 +1112,47 @@ fun AgendaBoardTaskChip(
     val substepsOpen = expanded ?: localSubstepsOpen
     var inlineSubtaskAdding by remember(task.uuid) { mutableStateOf(false) }
     var inlineSubtaskDraft by remember(task.uuid) { mutableStateOf("") }
+    var editingSubtaskId by remember(task.uuid) { mutableStateOf<String?>(null) }
+    var editingSubtaskDraft by remember(task.uuid) { mutableStateOf(TextFieldValue("")) }
     val showHoverActions = hovered || menuOpen || !dragEnabled
+
+    val commitEditingSubtask = {
+        val activeId = editingSubtaskId
+        if (activeId != null) {
+            val clean = editingSubtaskDraft.text.trim()
+            val original = subtasks.firstOrNull { it.id == activeId }?.title
+            editingSubtaskId = null
+            if (clean.isNotEmpty() && clean != original) {
+                onRenameSubtask(activeId, clean)
+            }
+        }
+    }
+    val startEditingSubtask: (AgendaSubtask) -> Unit = { st ->
+        commitEditingSubtask()
+        if (inlineSubtaskAdding && inlineSubtaskDraft.isBlank()) {
+            inlineSubtaskAdding = false
+        }
+        editingSubtaskId = st.id
+        editingSubtaskDraft = TextFieldValue(
+            text = st.title,
+            selection = TextRange(st.title.length),
+        )
+    }
 
     LaunchedEffect(substepsOpen) {
         if (!substepsOpen) {
             inlineSubtaskAdding = false
             inlineSubtaskDraft = ""
+            editingSubtaskId = null
         }
     }
 
     var chipCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var inputBoxCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var editInputBoxCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val currentTaskView by rememberUpdatedState(taskView)
     val currentInlineAdding by rememberUpdatedState(inlineSubtaskAdding)
+    val currentEditingSubtaskId by rememberUpdatedState(editingSubtaskId)
     val currentOnDragStart by rememberUpdatedState(onDragStart)
     val currentOnDragMove by rememberUpdatedState(onDragMove)
     val currentOnDragEnd by rememberUpdatedState(onDragEnd)
@@ -901,6 +1167,7 @@ fun AgendaBoardTaskChip(
             if (!localSubstepsOpen) {
                 inlineSubtaskAdding = false
                 inlineSubtaskDraft = ""
+                editingSubtaskId = null
             }
         }
     }
@@ -937,14 +1204,16 @@ fun AgendaBoardTaskChip(
                             if (down.type != PointerType.Touch && !currentEvent.buttons.isPrimaryPressed) {
                                 return@awaitEachGesture
                             }
-                            if (currentInlineAdding) {
-                                val chip = chipCoords
-                                val input = inputBoxCoords
-                                if (chip != null && chip.isAttached && input != null && input.isAttached) {
-                                    val inputRect = chip.localBoundingBoxOf(input, clipBounds = false)
-                                    if (inputRect.contains(down.position)) {
-                                        return@awaitEachGesture
-                                    }
+                            val chip = chipCoords
+                            if (chip != null && chip.isAttached) {
+                                val insideAddInput = currentInlineAdding && inputBoxCoords?.let { input ->
+                                    input.isAttached && chip.localBoundingBoxOf(input, clipBounds = false).contains(down.position)
+                                } == true
+                                val insideEditInput = currentEditingSubtaskId != null && editInputBoxCoords?.let { input ->
+                                    input.isAttached && chip.localBoundingBoxOf(input, clipBounds = false).contains(down.position)
+                                } == true
+                                if (insideAddInput || insideEditInput) {
+                                    return@awaitEachGesture
                                 }
                             }
                             var dragged = false
@@ -1127,13 +1396,18 @@ fun AgendaBoardTaskChip(
         }
 
         if (subtaskPercent != null) {
+            val pillRowInteraction = remember { MutableInteractionSource() }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(5.dp))
                     .pointerHoverIcon(PointerIcon.Hand)
                     .testTag("agenda_board_subtasks_pill_${task.uuid}")
-                    .clickable(onClick = toggleExpanded),
+                    .clickable(
+                        interactionSource = pillRowInteraction,
+                        indication = null,
+                        onClick = toggleExpanded,
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
             ) {
@@ -1229,33 +1503,24 @@ fun AgendaBoardTaskChip(
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 subtasks.forEach { st ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(5.dp))
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .testTag("agenda_board_subtask_row_${st.id}")
-                            .clickable { onToggleSubtask(st.id) }
-                            .padding(vertical = 2.dp, horizontal = 2.dp),
-                    ) {
-                        AgendaSubtaskCheckbox(
-                            checked = st.done,
-                            size = 13.dp,
-                            cornerRadius = 3.5.dp,
-                        )
-                        Text(
-                            text = st.title,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            style = NoteeStyle().copy(
-                                fontSize = 11.5.sp,
-                                lineHeight = 15.sp,
-                                textDecoration = if (st.done) TextDecoration.LineThrough else TextDecoration.None,
-                                color = if (st.done) Notee.colors.textMuted else Notee.colors.text,
-                            ),
-                            modifier = Modifier.weight(1f),
+                    key(st.id) {
+                        AgendaInlineSubtaskRow(
+                            subtask = st,
+                            isEditing = editingSubtaskId == st.id,
+                            editDraft = editingSubtaskDraft,
+                            onEditDraftChange = { editingSubtaskDraft = it },
+                            onStartEdit = { startEditingSubtask(st) },
+                            onCommitEdit = commitEditingSubtask,
+                            onCancelEdit = { editingSubtaskId = null },
+                            onToggle = { onToggleSubtask(st.id) },
+                            onDelete = {
+                                if (editingSubtaskId == st.id) editingSubtaskId = null
+                                onDeleteSubtask(st.id)
+                            },
+                            rowTagPrefix = "agenda_board_subtask",
+                            rowBaseBg = Notee.colors.cardBg,
+                            alwaysShowActions = !dragEnabled,
+                            onEditInputPositioned = { editInputBoxCoords = it },
                         )
                     }
                 }
@@ -1264,8 +1529,10 @@ fun AgendaBoardTaskChip(
                     val focusRequester = remember { FocusRequester() }
                     val bringIntoViewRequester = remember { BringIntoViewRequester() }
                     LaunchedEffect(subtasks.size) {
-                        bringIntoViewRequester.bringIntoView()
-                        focusRequester.requestFocus()
+                        if (editingSubtaskId == null) {
+                            focusRequester.requestFocus()
+                            bringIntoViewRequester.bringIntoView()
+                        }
                     }
                     val submitInlineSubtask = {
                         val clean = inlineSubtaskDraft.trim()
@@ -1356,7 +1623,10 @@ fun AgendaBoardTaskChip(
                             .clip(RoundedCornerShape(5.dp))
                             .pointerHoverIcon(PointerIcon.Hand)
                             .testTag("agenda_board_subtask_add_${task.uuid}")
-                            .clickable { inlineSubtaskAdding = true }
+                            .clickable {
+                                commitEditingSubtask()
+                                inlineSubtaskAdding = true
+                            }
                             .padding(horizontal = 2.dp, vertical = 2.dp),
                     )
                 }
@@ -1706,6 +1976,8 @@ fun AgendaBoardCompactPanel(
                             onOpenNote = { tv.linkedNoteId?.let(callbacks.onOpenNote) },
                             onToggleSubtask = { subId -> callbacks.onToggleBoardSubtask(tv.task.uuid, subId) },
                             onAddSubtask = { title -> callbacks.onAddBoardSubtask(tv.task.uuid, title) },
+                            onRenameSubtask = { subId, newTitle -> callbacks.onRenameBoardSubtask(tv.task.uuid, subId, newTitle) },
+                            onDeleteSubtask = { subId -> callbacks.onDeleteBoardSubtask(tv.task.uuid, subId) },
                             expanded = tv.task.uuid in compactExpandedUuids,
                             onToggleExpanded = {
                                 compactExpandedUuids = if (tv.task.uuid in compactExpandedUuids) {

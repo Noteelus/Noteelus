@@ -1930,6 +1930,7 @@
     <string name="agenda_board_dialog_subtasks_label">Substeps</string>
     <string name="agenda_board_subtask_placeholder">Add a substep…</string>
     <string name="agenda_board_subtask_add_a11y">Add substep</string>
+    <string name="agenda_board_subtask_edit_a11y">Edit substep</string>
     <string name="agenda_board_subtask_delete_a11y">Remove substep</string>
     <string name="agenda_board_subtask_toggle_expand">Show or hide substeps</string>
     <string name="agenda_board_collapsed_summary">%1$d to do · %2$d waiting</string>

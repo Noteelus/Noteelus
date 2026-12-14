@@ -866,6 +866,25 @@ class AgendaRepository(
         return id
     }
 
+    suspend fun renameTaskSubtask(taskUuid: String, subtaskId: String, newTitle: String) {
+        val cleanTitle = newTitle.trim()
+        if (cleanTitle.isEmpty()) return
+        val current = agendaDao.taskByUuid(taskUuid) ?: return
+        val existing = AgendaSubtaskCodec.decode(current.subtasksJson)
+        val target = existing.firstOrNull { it.id == subtaskId } ?: return
+        if (target.title == cleanTitle) return
+        val updated = existing.map { item ->
+            if (item.id == subtaskId) item.copy(title = cleanTitle) else item
+        }
+        agendaDao.upsertTask(
+            current.copy(
+                subtasksJson = AgendaSubtaskCodec.encode(updated),
+                updatedAt = nowMs(),
+            )
+        )
+        onMutated()
+    }
+
     suspend fun deleteTaskSubtask(taskUuid: String, subtaskId: String) {
         val current = agendaDao.taskByUuid(taskUuid) ?: return
         val existing = AgendaSubtaskCodec.decode(current.subtasksJson)

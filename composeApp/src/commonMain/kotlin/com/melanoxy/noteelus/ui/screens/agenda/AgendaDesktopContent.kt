@@ -37,6 +37,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
@@ -51,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
@@ -62,7 +64,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -203,6 +207,8 @@ data class AgendaUiCallbacks(
     val onArchiveAllDoneTasks: () -> Unit = {},
     val onToggleBoardSubtask: (taskUuid: String, subtaskId: String) -> Unit = { _, _ -> },
     val onAddBoardSubtask: (taskUuid: String, title: String) -> Unit = { _, _ -> },
+    val onRenameBoardSubtask: (taskUuid: String, subtaskId: String, newTitle: String) -> Unit = { _, _, _ -> },
+    val onDeleteBoardSubtask: (taskUuid: String, subtaskId: String) -> Unit = { _, _ -> },
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -1072,6 +1078,8 @@ private fun AgendaDayColumnCard(
                                 onDelete = { callbacks.onDeleteTask(taskView.task.uuid) },
                                 onOpenNote = { taskView.linkedNoteId?.let(callbacks.onOpenNote) },
                                 onToggleSubtask = { subId -> callbacks.onToggleBoardSubtask(taskView.task.uuid, subId) },
+                                onRenameSubtask = { subId, newTitle -> callbacks.onRenameBoardSubtask(taskView.task.uuid, subId, newTitle) },
+                                onDeleteSubtask = { subId -> callbacks.onDeleteBoardSubtask(taskView.task.uuid, subId) },
                             )
                         }
                     }
@@ -1460,6 +1468,8 @@ private fun AgendaFocusDayPanel(
                         onDelete = { callbacks.onDeleteTask(tv.task.uuid) },
                         onOpenNote = { tv.linkedNoteId?.let(callbacks.onOpenNote) },
                         onToggleSubtask = { subId -> callbacks.onToggleBoardSubtask(tv.task.uuid, subId) },
+                        onRenameSubtask = { subId, newTitle -> callbacks.onRenameBoardSubtask(tv.task.uuid, subId, newTitle) },
+                        onDeleteSubtask = { subId -> callbacks.onDeleteBoardSubtask(tv.task.uuid, subId) },
                     )
                 }
             }
@@ -1671,6 +1681,9 @@ fun AgendaTaskRow(
     onDelete: () -> Unit,
     onOpenNote: () -> Unit,
     onToggleSubtask: (String) -> Unit = {},
+    onRenameSubtask: (String, String) -> Unit = { _, _ -> },
+    onDeleteSubtask: (String) -> Unit = {},
+    alwaysShowSubtaskActions: Boolean = false,
 ) {
     val task = taskView.task
     val subtasks = taskView.subtasks
@@ -1679,7 +1692,27 @@ fun AgendaTaskRow(
     val hovered by interaction.collectIsHoveredAsState()
     var menuOpen by remember { mutableStateOf(false) }
     var substepsOpen by remember(task.uuid) { mutableStateOf(false) }
+    var editingSubtaskId by remember(task.uuid) { mutableStateOf<String?>(null) }
+    var editingSubtaskDraft by remember(task.uuid) { mutableStateOf(TextFieldValue("")) }
     val showTrailingBadges = spaceDotColor != null || task.boardStatus != null || (task.priority && !task.done)
+
+    val commitEditingSubtask = {
+        val activeId = editingSubtaskId
+        if (activeId != null) {
+            val clean = editingSubtaskDraft.text.trim()
+            val original = subtasks.firstOrNull { it.id == activeId }?.title
+            editingSubtaskId = null
+            if (clean.isNotEmpty() && clean != original) {
+                onRenameSubtask(activeId, clean)
+            }
+        }
+    }
+
+    LaunchedEffect(substepsOpen) {
+        if (!substepsOpen) {
+            editingSubtaskId = null
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -1778,36 +1811,46 @@ fun AgendaTaskRow(
                     }
                 }
                 if (substepsOpen && subtasks.isNotEmpty()) {
+                    val taskRowBg = if (hovered || menuOpen) {
+                        Notee.colors.insetBgSoft.compositeOver(Notee.colors.cardBg)
+                    } else {
+                        Notee.colors.cardBg
+                    }
                     Column(
                         verticalArrangement = Arrangement.spacedBy(3.dp),
                         modifier = Modifier.fillMaxWidth().padding(top = 1.dp),
                     ) {
                         subtasks.forEach { st ->
-                            Row(
-                                verticalAlignment = Alignment.Top,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .pointerHoverIcon(PointerIcon.Hand)
-                                    .testTag("agenda_day_subtask_row_${st.id}")
-                                    .clickable { onToggleSubtask(st.id) }
-                                    .padding(vertical = 1.5.dp, horizontal = 2.dp),
-                            ) {
-                                Box(modifier = Modifier.height(14.dp), contentAlignment = Alignment.Center) {
-                                    AgendaSubtaskCheckbox(checked = st.done, size = 12.dp, cornerRadius = 3.dp)
-                                }
-                                Text(
-                                    text = st.title,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = NoteeStyle().copy(
-                                        fontSize = 11.sp,
-                                        lineHeight = 14.sp,
-                                        textDecoration = if (st.done) TextDecoration.LineThrough else TextDecoration.None,
-                                        color = if (st.done) Notee.colors.textMuted else Notee.colors.text,
-                                    ),
-                                    modifier = Modifier.weight(1f),
+                            key(st.id) {
+                                AgendaInlineSubtaskRow(
+                                    subtask = st,
+                                    isEditing = editingSubtaskId == st.id,
+                                    editDraft = editingSubtaskDraft,
+                                    onEditDraftChange = { editingSubtaskDraft = it },
+                                    onStartEdit = {
+                                        commitEditingSubtask()
+                                        editingSubtaskId = st.id
+                                        editingSubtaskDraft = TextFieldValue(
+                                            text = st.title,
+                                            selection = TextRange(st.title.length),
+                                        )
+                                    },
+                                    onCommitEdit = commitEditingSubtask,
+                                    onCancelEdit = { editingSubtaskId = null },
+                                    onToggle = { onToggleSubtask(st.id) },
+                                    onDelete = {
+                                        if (editingSubtaskId == st.id) editingSubtaskId = null
+                                        onDeleteSubtask(st.id)
+                                    },
+                                    rowTagPrefix = "agenda_day_subtask",
+                                    rowBaseBg = taskRowBg,
+                                    alwaysShowActions = alwaysShowSubtaskActions,
+                                    checkboxSize = 12.dp,
+                                    checkboxCornerRadius = 3.dp,
+                                    fontSize = 11.sp,
+                                    lineHeight = 14.sp,
+                                    verticalAlignment = Alignment.Top,
+                                    checkboxContainerHeight = 14.dp,
                                 )
                             }
                         }
