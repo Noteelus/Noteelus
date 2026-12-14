@@ -73,6 +73,7 @@ internal fun DesktopQuickTextCaptureWindow(
     onPickOcrRegion: () -> Unit,
     onSave: suspend (title: String, body: String, destKind: CaptureDestinationKind) -> CaptureWriteResult,
     onDismiss: () -> Unit,
+    onConfigureWindow: () -> Unit = {},
 ) {
     if (!visible) return
 
@@ -125,6 +126,11 @@ internal fun DesktopQuickTextCaptureWindow(
     ) {
         LaunchedEffect(visible) {
             runCatching { bodyFocus.requestFocus() }
+        }
+        LaunchedEffect(window) {
+            onConfigureWindow()
+            kotlinx.coroutines.delay(50L)
+            onConfigureWindow()
         }
 
         NoteeTheme(
