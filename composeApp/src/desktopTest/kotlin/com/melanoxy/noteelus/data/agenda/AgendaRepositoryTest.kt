@@ -423,6 +423,14 @@ class AgendaRepositoryTest {
         assertEquals(2, afterDeleteAndUncheck.subtasks.size)
         assertEquals(50, afterDeleteAndUncheck.subtaskCompletionPercent)
 
+        // Renaming a subtask trims whitespace, keeps done state & order, and ignores blank titles
+        repo.renameTaskSubtask(taskUuid, "s2", "  Timbre fiscal (25€)  ")
+        repo.renameTaskSubtask(taskUuid, "s2", "   ")
+        val afterRename = repo.observeWeekSnapshot(listOf(spaceId), spaceId, viewedWeek, today)
+            .first().boardTodoTasks.single { it.task.uuid == taskUuid }
+        assertEquals(listOf("Timbre fiscal (25€)", "Prendre RDV mairie"), afterRename.subtasks.map { it.title })
+        assertEquals(listOf(false, true), afterRename.subtasks.map { it.done })
+
         // Updating title with subtasks = null preserves existing subtasks
         repo.updateBoardTask(taskUuid, "Passeport", priority = true, status = AgendaBoardStatus.TODO, dueDateIso = null)
         val afterTitleUpdate = repo.observeWeekSnapshot(listOf(spaceId), spaceId, viewedWeek, today)

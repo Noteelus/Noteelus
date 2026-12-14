@@ -33,6 +33,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -48,6 +49,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -778,6 +780,9 @@ fun AgendaTaskDialog(
                     onToggle = { id ->
                         subtasks = subtasks.map { if (it.id == id) it.copy(done = !it.done) else it }
                     },
+                    onRename = { id, newTitle ->
+                        subtasks = subtasks.map { if (it.id == id) it.copy(title = newTitle) else it }
+                    },
                     onDelete = { id ->
                         subtasks = subtasks.filterNot { it.id == id }
                     },
@@ -990,6 +995,9 @@ fun AgendaBoardTaskDialog(
                     onToggle = { id ->
                         subtasks = subtasks.map { if (it.id == id) it.copy(done = !it.done) else it }
                     },
+                    onRename = { id, newTitle ->
+                        subtasks = subtasks.map { if (it.id == id) it.copy(title = newTitle) else it }
+                    },
                     onDelete = { id ->
                         subtasks = subtasks.filterNot { it.id == id }
                     },
@@ -1032,6 +1040,7 @@ private fun AgendaSubtasksEditor(
     onDraftChange: (String) -> Unit,
     onAddDraft: () -> Unit,
     onToggle: (String) -> Unit,
+    onRename: (String, String) -> Unit,
     onDelete: (String) -> Unit,
 ) {
     val percent = AgendaSubtaskCodec.completionPercent(subtasks)
@@ -1091,41 +1100,54 @@ private fun AgendaSubtasksEditor(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 subtasks.forEach { item ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(6.dp))
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .clickable { onToggle(item.id) }
-                            .padding(horizontal = 4.dp, vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        AgendaSubtaskCheckbox(
-                            checked = item.done,
-                            size = 14.dp,
-                            cornerRadius = 4.dp,
-                        )
-                        Text(
-                            text = item.title,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            style = NoteeStyle().copy(
-                                fontSize = 12.sp,
-                                lineHeight = 16.sp,
-                                textDecoration = if (item.done) TextDecoration.LineThrough else TextDecoration.None,
-                                color = if (item.done) Notee.colors.textMuted else Notee.colors.text,
-                            ),
-                            modifier = Modifier.weight(1f),
-                        )
-                        NoteeIconButton(
-                            icon = NoteeIconPack.X,
-                            onClick = { onDelete(item.id) },
-                            tooltip = Res.string.agenda_board_subtask_delete_a11y,
-                            size = 20.dp,
-                            iconSize = 11.dp,
-                            tint = Notee.colors.textMuted,
-                        )
+                    key(item.id) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(6.dp))
+                                .padding(horizontal = 4.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .testTag("agenda_dialog_subtask_toggle_${item.id}")
+                                    .clickable { onToggle(item.id) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                AgendaSubtaskCheckbox(
+                                    checked = item.done,
+                                    size = 14.dp,
+                                    cornerRadius = 4.dp,
+                                )
+                            }
+                            BasicTextField(
+                                value = item.title,
+                                onValueChange = { onRename(item.id, it) },
+                                singleLine = true,
+                                textStyle = NoteeStyle().copy(
+                                    fontSize = 12.sp,
+                                    lineHeight = 16.sp,
+                                    textDecoration = if (item.done) TextDecoration.LineThrough else TextDecoration.None,
+                                    color = if (item.done) Notee.colors.textMuted else Notee.colors.text,
+                                ),
+                                cursorBrush = SolidColor(Notee.colors.accent),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("agenda_dialog_subtask_input_${item.id}"),
+                            )
+                            NoteeIconButton(
+                                icon = NoteeIconPack.X,
+                                onClick = { onDelete(item.id) },
+                                tooltip = Res.string.agenda_board_subtask_delete_a11y,
+                                size = 20.dp,
+                                iconSize = 11.dp,
+                                tint = Notee.colors.textMuted,
+                            )
+                        }
                     }
                 }
             }
@@ -1157,7 +1179,7 @@ private fun AgendaSubtasksEditor(
                     modifier = Modifier
                         .fillMaxWidth()
                         .onPreviewKeyEvent { event ->
-                            if (event.type == KeyEventType.KeyDown && event.key == Key.Enter) {
+                            if (event.type == KeyEventType.KeyDown && (event.key == Key.Enter || event.key == Key.NumPadEnter)) {
                                 onAddDraft()
                                 true
                             } else {

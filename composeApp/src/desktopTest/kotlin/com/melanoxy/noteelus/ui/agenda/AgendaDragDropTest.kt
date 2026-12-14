@@ -36,6 +36,7 @@ import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaBoardPanel
+import com.melanoxy.noteelus.ui.screens.agenda.AgendaBoardTaskDialog
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaDesktopContent
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaUiCallbacks
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
@@ -86,6 +87,8 @@ class AgendaDragDropTest {
         onSetTaskDueDate: (String, String?) -> Unit = { _, _ -> },
         onToggleBoardSubtask: (String, String) -> Unit = { _, _ -> },
         onAddBoardSubtask: (String, String) -> Unit = { _, _ -> },
+        onRenameBoardSubtask: (String, String, String) -> Unit = { _, _, _ -> },
+        onDeleteBoardSubtask: (String, String) -> Unit = { _, _ -> },
         onPlace: (String, String) -> Unit,
     ) = AgendaUiCallbacks(
         onClose = {}, onShiftWeek = {}, onResetToday = {}, onSelectDay = {},
@@ -104,6 +107,8 @@ class AgendaDragDropTest {
         onSetTaskDueDate = onSetTaskDueDate,
         onToggleBoardSubtask = onToggleBoardSubtask,
         onAddBoardSubtask = onAddBoardSubtask,
+        onRenameBoardSubtask = onRenameBoardSubtask,
+        onDeleteBoardSubtask = onDeleteBoardSubtask,
     )
 
     @Test
@@ -981,6 +986,341 @@ class AgendaDragDropTest {
                 scene.drag(titleOpen.center, thuCardBounds.center, steps = 16)
                 scene.renderFrame()
                 assertEquals(listOf<Pair<String, String?>>("bt-open" to "2026-12-10"), scheduled)
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun boardSubtasksCanBeRenamedAndDeletedInlineWhileKeepingCardOpen() {
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.FRENCH)
+        try {
+            val spaces = sampleSpaces()
+            val (today, baseSnapshot) = sampleSnapshot()
+            val renamed = mutableListOf<Triple<String, String, String>>()
+            val deleted = mutableListOf<Pair<String, String>>()
+            val firstTask = AgendaTaskView(
+                task = AgendaTaskEntity(
+                    uuid = "bt-top",
+                    spaceId = 1L,
+                    title = "Autre tâche",
+                    boardStatus = AgendaBoardStatus.TODO.wire,
+                    updatedAt = 200L,
+                ),
+                linkedNoteId = null,
+                linkedNoteTitle = null,
+            )
+            val targetTask = AgendaTaskView(
+                task = AgendaTaskEntity(
+                    uuid = "bt-edit",
+                    spaceId = 1L,
+                    title = "Carte d'identitée",
+                    boardStatus = AgendaBoardStatus.TODO.wire,
+                    subtasksJson = AgendaSubtaskCodec.encode(
+                        listOf(
+                            AgendaSubtask("s1", "sdg", done = false),
+                            AgendaSubtask("s2", "this is a long test", done = false),
+                        )
+                    ),
+                    updatedAt = 100L,
+                ),
+                linkedNoteId = null,
+                linkedNoteTitle = null,
+            )
+
+            TestScene(width = 1280, height = 760, density = 1f) {
+                NoteeTheme(themeMode = ThemeMode.Light, accent = AccentColor.Coral) {
+                    var todoTasks by remember { mutableStateOf(listOf(firstTask, targetTask)) }
+                    val snapshot = baseSnapshot.copy(boardTodoTasks = todoTasks)
+                    AgendaDesktopContent(
+                        snapshot = snapshot,
+                        today = today,
+                        selectedDateIso = today.toIso(),
+                        viewMode = AgendaDesktopViewMode.Columns,
+                        stripOpen = true,
+                        spaces = spaces,
+                        activeSpace = spaces.first(),
+                        defaultAccent = AccentColor.Coral,
+                        syncStatus = AgendaCalendarSyncStatus.Synced(0L),
+                        isCalendarConnected = false,
+                        boardHeightDp = 220f,
+                        callbacks = callbacks(
+                            onRenameBoardSubtask = { uuid, subId, newTitle ->
+                                renamed += Triple(uuid, subId, newTitle)
+                                val updatedTarget = todoTasks.first { it.task.uuid == uuid }.let { cur ->
+                                    val nextSubs = cur.subtasks.map { if (it.id == subId) it.copy(title = newTitle) else it }
+                                    cur.copy(
+                                        task = cur.task.copy(
+                                            subtasksJson = AgendaSubtaskCodec.encode(nextSubs),
+                                            updatedAt = 300L + renamed.size,
+                                        )
+                                    )
+                                }
+                                todoTasks = listOf(updatedTarget) + todoTasks.filterNot { it.task.uuid == uuid }
+                            },
+                            onDeleteBoardSubtask = { uuid, subId ->
+                                deleted += uuid to subId
+                                val updatedTarget = todoTasks.first { it.task.uuid == uuid }.let { cur ->
+                                    val nextSubs = cur.subtasks.filterNot { it.id == subId }
+                                    cur.copy(
+                                        task = cur.task.copy(
+                                            subtasksJson = AgendaSubtaskCodec.encode(nextSubs),
+                                            updatedAt = 400L + deleted.size,
+                                        )
+                                    )
+                                }
+                                todoTasks = listOf(updatedTarget) + todoTasks.filterNot { it.task.uuid == uuid }
+                            },
+                            onPlace = { _, _ -> },
+                        ),
+                    )
+                }
+            }.use { scene ->
+                scene.renderFrame()
+                // Open the card
+                val pill = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtasks_pill_bt-edit" },
+                )
+                scene.clickAt(pill.center.x, pill.center.y)
+                scene.renderFrame()
+
+                // Hover s1 -> edit & delete buttons appear
+                val s1Row = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_row_s1" },
+                )
+                scene.hoverAt(s1Row.center.x, s1Row.center.y)
+                scene.renderFrame()
+
+                val editBtn = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_edit_s1" },
+                    "Edit button should appear on hover",
+                )
+                assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_delete_s1" },
+                    "Delete button should appear on hover",
+                )
+                System.getenv("NOTEELUS_SUBTASK_EDIT_PREVIEW")?.takeIf { it.isNotBlank() }?.let { dir ->
+                    File(dir, "subtask-hover.png").apply { parentFile?.mkdirs() }.writeBytes(scene.png())
+                }
+
+                // Click edit -> inline text field opens, replace text and press Enter -> renamed & card stays open
+                scene.clickAt(editBtn.center.x, editBtn.center.y)
+                scene.renderFrame()
+                assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_edit_input_s1" },
+                    "Inline edit input should appear for s1",
+                )
+                System.getenv("NOTEELUS_SUBTASK_EDIT_PREVIEW")?.takeIf { it.isNotBlank() }?.let { dir ->
+                    File(dir, "subtask-editing.png").apply { parentFile?.mkdirs() }.writeBytes(scene.png())
+                }
+                scene.selectInFocusedField(0, 3)
+                scene.renderFrame()
+                scene.typeText("Photos d'identité")
+                scene.pressKey(Key.Enter)
+                scene.renderFrame()
+
+                assertEquals(listOf(Triple("bt-edit", "s1", "Photos d'identité")), renamed)
+                assertNotNull(scene.boundsOf(textEquals("Photos d'identité")), "Renamed subtask should stay visible")
+                assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_add_bt-edit" },
+                    "Card must stay expanded after rename & column reorder",
+                )
+
+                // Hover s2 -> edit -> type -> Escape cancels without renaming
+                val s2Row = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_row_s2" },
+                )
+                scene.hoverAt(s2Row.center.x, s2Row.center.y)
+                scene.renderFrame()
+                val editS2 = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_edit_s2" },
+                )
+                scene.clickAt(editS2.center.x, editS2.center.y)
+                scene.renderFrame()
+                scene.typeText(" cancelled")
+                scene.pressKey(Key.Escape)
+                scene.renderFrame()
+                assertEquals(1, renamed.size, "Escape must cancel without renaming")
+                assertNotNull(scene.boundsOf(textEquals("this is a long test")))
+
+                // Hover s2 -> click delete -> s2 removed and card stays open
+                val s2RowAfter = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_row_s2" },
+                )
+                scene.hoverAt(s2RowAfter.center.x, s2RowAfter.center.y)
+                scene.renderFrame()
+                val deleteS2 = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_delete_s2" },
+                )
+                scene.clickAt(deleteS2.center.x, deleteS2.center.y)
+                scene.renderFrame()
+
+                assertEquals(listOf("bt-edit" to "s2"), deleted)
+                assertEquals(null, scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_row_s2" })
+                assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_row_s1" },
+                    "Card must stay open with remaining subtask after deletion",
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun dayColumnSubtasksCanBeRenamedAndDeletedInline() {
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.FRENCH)
+        try {
+            val spaces = sampleSpaces()
+            val (today, baseSnapshot) = sampleSnapshot()
+            val renamed = mutableListOf<Triple<String, String, String>>()
+            val deleted = mutableListOf<Pair<String, String>>()
+            val dayTask = AgendaTaskView(
+                task = AgendaTaskEntity(
+                    uuid = "day-edit-1",
+                    spaceId = 1L,
+                    dateIso = today.toIso(),
+                    title = "Carte d'identitée",
+                    boardStatus = AgendaBoardStatus.TODO.wire,
+                    dueDateIso = today.toIso(),
+                    subtasksJson = AgendaSubtaskCodec.encode(
+                        listOf(
+                            AgendaSubtask("ds1", "sdg", done = false),
+                            AgendaSubtask("ds2", "Timbre", done = false),
+                        )
+                    ),
+                ),
+                linkedNoteId = null,
+                linkedNoteTitle = null,
+            )
+
+            TestScene(width = 1280, height = 760, density = 1f) {
+                NoteeTheme(themeMode = ThemeMode.Light, accent = AccentColor.Coral) {
+                    var currentTask by remember { mutableStateOf(dayTask) }
+                    val snapshot = baseSnapshot.copy(dayTasksByDay = mapOf(today.toIso() to listOf(currentTask)))
+                    AgendaDesktopContent(
+                        snapshot = snapshot,
+                        today = today,
+                        selectedDateIso = today.toIso(),
+                        viewMode = AgendaDesktopViewMode.Columns,
+                        stripOpen = false,
+                        spaces = spaces,
+                        activeSpace = spaces.first(),
+                        defaultAccent = AccentColor.Coral,
+                        syncStatus = AgendaCalendarSyncStatus.Synced(0L),
+                        isCalendarConnected = false,
+                        callbacks = callbacks(
+                            onRenameBoardSubtask = { uuid, subId, newTitle ->
+                                renamed += Triple(uuid, subId, newTitle)
+                                val nextSubs = currentTask.subtasks.map { if (it.id == subId) it.copy(title = newTitle) else it }
+                                currentTask = currentTask.copy(
+                                    task = currentTask.task.copy(subtasksJson = AgendaSubtaskCodec.encode(nextSubs))
+                                )
+                            },
+                            onDeleteBoardSubtask = { uuid, subId ->
+                                deleted += uuid to subId
+                                val nextSubs = currentTask.subtasks.filterNot { it.id == subId }
+                                currentTask = currentTask.copy(
+                                    task = currentTask.task.copy(subtasksJson = AgendaSubtaskCodec.encode(nextSubs))
+                                )
+                            },
+                            onPlace = { _, _ -> },
+                        ),
+                    )
+                }
+            }.use { scene ->
+                scene.renderFrame()
+                val pill = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_day_subtasks_pill_day-edit-1" },
+                )
+                scene.clickAt(pill.center.x, pill.center.y)
+                scene.renderFrame()
+
+                val row = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_day_subtask_row_ds1" },
+                )
+                scene.hoverAt(row.center.x, row.center.y)
+                scene.renderFrame()
+
+                val editBtn = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_day_subtask_edit_ds1" },
+                )
+                scene.clickAt(editBtn.center.x, editBtn.center.y)
+                scene.renderFrame()
+                scene.selectInFocusedField(0, 3)
+                scene.renderFrame()
+                scene.typeText("Photos")
+                scene.pressKey(Key.Enter)
+                scene.renderFrame()
+
+                assertEquals(listOf(Triple("day-edit-1", "ds1", "Photos")), renamed)
+                assertNotNull(scene.boundsOf(textEquals("Photos")))
+
+                val ds2Row = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_day_subtask_row_ds2" },
+                )
+                scene.hoverAt(ds2Row.center.x, ds2Row.center.y)
+                scene.renderFrame()
+                val deleteBtn = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_day_subtask_delete_ds2" },
+                )
+                scene.clickAt(deleteBtn.center.x, deleteBtn.center.y)
+                scene.renderFrame()
+                assertEquals(listOf("day-edit-1" to "ds2"), deleted)
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun boardTaskDialogAllowsEditingExistingSubtaskTitle() {
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.ENGLISH)
+        try {
+            val today = AgendaDate(2026, 12, 10)
+            var savedSubtasks: List<AgendaSubtask>? = null
+
+            TestScene(width = 800, height = 700, density = 1f) {
+                NoteeTheme(themeMode = ThemeMode.Light, accent = AccentColor.Coral) {
+                    AgendaBoardTaskDialog(
+                        isEdit = true,
+                        today = today,
+                        weekDays = today.weekStartMonday().weekDays(),
+                        initialTitle = "Carte d'identitée",
+                        initialSubtasks = listOf(
+                            AgendaSubtask("d1", "sdg", done = false),
+                            AgendaSubtask("d2", "Timbre fiscal", done = true),
+                        ),
+                        onDismiss = {},
+                        onSave = { _, _, _, _, subs -> savedSubtasks = subs },
+                    )
+                }
+            }.use { scene ->
+                scene.renderFrame()
+                val inputBounds = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_dialog_subtask_input_d1" },
+                    "Editable subtask text field should exist in dialog",
+                )
+                scene.clickAt(inputBounds.center.x, inputBounds.center.y)
+                scene.renderFrame()
+                scene.selectInFocusedField(0, 3)
+                scene.renderFrame()
+                scene.typeText("Photos d'identité")
+                scene.renderFrame()
+
+                val saveBtn = assertNotNull(scene.boundsOf(textEquals("Save")), "Save button")
+                scene.clickAt(saveBtn.center.x, saveBtn.center.y)
+                scene.renderFrame()
+
+                assertEquals(
+                    listOf("Photos d'identité", "Timbre fiscal"),
+                    savedSubtasks?.map { it.title },
+                )
+                assertEquals(listOf(false, true), savedSubtasks?.map { it.done })
             }
         } finally {
             Locale.setDefault(prevLocale)

@@ -1925,6 +1925,7 @@
     <string name="agenda_board_dialog_subtasks_label">Sous-étapes</string>
     <string name="agenda_board_subtask_placeholder">Ajouter une sous-étape…</string>
     <string name="agenda_board_subtask_add_a11y">Ajouter une sous-étape</string>
+    <string name="agenda_board_subtask_edit_a11y">Modifier la sous-étape</string>
     <string name="agenda_board_subtask_delete_a11y">Supprimer la sous-étape</string>
     <string name="agenda_board_subtask_toggle_expand">Afficher ou masquer les sous-étapes</string>
     <string name="agenda_board_collapsed_summary">%1$d à faire · %2$d en attente</string>

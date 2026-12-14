@@ -341,6 +341,12 @@ fun AgendaScreen(
             onAddBoardSubtask = { taskUuid, title ->
                 scope.launch { repository.addTaskSubtask(taskUuid, title) }
             },
+            onRenameBoardSubtask = { taskUuid, subtaskId, newTitle ->
+                scope.launch { repository.renameTaskSubtask(taskUuid, subtaskId, newTitle) }
+            },
+            onDeleteBoardSubtask = { taskUuid, subtaskId ->
+                scope.launch { repository.deleteTaskSubtask(taskUuid, subtaskId) }
+            },
         )
     }
 
