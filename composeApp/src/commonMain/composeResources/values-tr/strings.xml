@@ -2285,6 +2285,6 @@
     <string name="settings_graphics_vsync_auto">Otomatik</string>
     <string name="settings_graphics_vsync_on">Açık</string>
     <string name="settings_graphics_vsync_off">Kapalı</string>
-    <string name="settings_graphics_vsync_desc">VSync’i kapatmak bazı Windows ekranlarında veya Boot Camp kurulumlarında gecikmeyi ve takılmayı azaltabilir. Uygulamak için Noteelus’u yeniden başlatın.</string>
+    <string name="settings_graphics_vsync_desc">VSync’i kapatmak bazı Windows ekranlarında veya grafik sürücülerinde gecikmeyi ve takılmayı azaltabilir. Uygulamak için Noteelus’u yeniden başlatın.</string>
     <string name="about_graphics_engine">Grafik: %1$s</string>
 </resources>

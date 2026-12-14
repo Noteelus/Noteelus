@@ -2,8 +2,6 @@ package com.melanoxy.noteelus.data.services
 
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.FileDeviceSettings
-import com.sun.jna.platform.win32.Advapi32Util
-import com.sun.jna.platform.win32.WinReg
 import org.jetbrains.skiko.SkiaLayer
 import org.jetbrains.skiko.SkikoProperties
 import java.awt.Component
@@ -14,7 +12,6 @@ import kotlin.concurrent.Volatile
 
 data class AppliedGraphicsConfig(
     val isWindows: Boolean = false,
-    val isBootCamp: Boolean = false,
     val configuredRenderApi: DesktopRenderApiMode = DesktopRenderApiMode.AUTO,
     val configuredVsync: DesktopVsyncMode = DesktopVsyncMode.AUTO,
 )
@@ -35,7 +32,6 @@ object DesktopGraphicsConfig {
     private const val PROP_SKIKO_RENDER_API = "skiko.renderApi"
     private const val ENV_SKIKO_RENDER_API = "SKIKO_RENDER_API"
     private const val PROP_SKIKO_VSYNC = "skiko.vsync.enabled"
-    private const val PROP_SKIKO_GPU_PRIORITY = "skiko.gpu.priority"
     private const val PROP_SKIKO_CACHE_LIMIT = "skiko.gpu.resourceCacheLimit"
 
     @Volatile
@@ -52,7 +48,6 @@ object DesktopGraphicsConfig {
             getEnv = System::getenv,
             getProperty = System::getProperty,
             setProperty = System::setProperty,
-            detectBootCamp = ::detectWindowsBootCamp,
         )
     }
 
@@ -62,12 +57,10 @@ object DesktopGraphicsConfig {
         getEnv: (String) -> String? = System::getenv,
         getProperty: (String) -> String? = System::getProperty,
         setProperty: (String, String) -> Unit = { k, v -> System.setProperty(k, v) },
-        detectBootCamp: () -> Boolean = ::detectWindowsBootCamp,
     ): AppliedGraphicsConfig {
         val isWindows = osName.lowercase().contains("win")
         val configuredRenderApi = DesktopRenderApiMode.fromWire(settings?.string(KEY_RENDER_API))
         val configuredVsync = DesktopVsyncMode.fromWire(settings?.string(KEY_VSYNC))
-        val isBootCamp = if (isWindows) runCatching { detectBootCamp() }.getOrDefault(false) else false
 
         if (isWindows) {
             if (getProperty(PROP_JAVA2D_D3D).isNullOrBlank()) {
@@ -85,11 +78,7 @@ object DesktopGraphicsConfig {
                 DesktopRenderApiMode.DIRECT3D -> if (isWindows) setProperty(PROP_SKIKO_RENDER_API, "DIRECT3D")
                 DesktopRenderApiMode.OPENGL -> setProperty(PROP_SKIKO_RENDER_API, "OPENGL")
                 DesktopRenderApiMode.SOFTWARE -> setProperty(PROP_SKIKO_RENDER_API, "SOFTWARE_FAST")
-                DesktopRenderApiMode.AUTO -> {
-                    if (isWindows && isBootCamp && getProperty(PROP_SKIKO_GPU_PRIORITY).isNullOrBlank()) {
-                        setProperty(PROP_SKIKO_GPU_PRIORITY, "discrete")
-                    }
-                }
+                DesktopRenderApiMode.AUTO -> Unit
             }
         }
 
@@ -98,17 +87,12 @@ object DesktopGraphicsConfig {
             when (configuredVsync) {
                 DesktopVsyncMode.ON -> setProperty(PROP_SKIKO_VSYNC, "true")
                 DesktopVsyncMode.OFF -> setProperty(PROP_SKIKO_VSYNC, "false")
-                DesktopVsyncMode.AUTO -> {
-                    if (isWindows && isBootCamp) {
-                        setProperty(PROP_SKIKO_VSYNC, "false")
-                    }
-                }
+                DesktopVsyncMode.AUTO -> Unit
             }
         }
 
         return AppliedGraphicsConfig(
             isWindows = isWindows,
-            isBootCamp = isBootCamp,
             configuredRenderApi = configuredRenderApi,
             configuredVsync = configuredVsync,
         ).also { appliedConfig = it }
@@ -138,7 +122,6 @@ object DesktopGraphicsConfig {
             initialSnapshot = DesktopGraphicsSnapshot(
                 isAvailable = true,
                 isWindows = initial.isWindows,
-                isBootCamp = initial.isBootCamp,
                 configuredRenderApi = initial.configuredRenderApi,
                 configuredVsync = initial.configuredVsync,
                 restartRequired = false,
@@ -187,13 +170,4 @@ object DesktopGraphicsConfig {
         is Container -> component.components.firstNotNullOfOrNull(::findSkiaLayer)
         else -> null
     }
-
-    private fun detectWindowsBootCamp(): Boolean = runCatching {
-        val manufacturer = Advapi32Util.registryGetStringValue(
-            WinReg.HKEY_LOCAL_MACHINE,
-            "HARDWARE\\DESCRIPTION\\System\\BIOS",
-            "SystemManufacturer",
-        )
-        manufacturer.lowercase().contains("apple")
-    }.getOrDefault(false)
 }

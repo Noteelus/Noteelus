@@ -24,39 +24,15 @@ class DesktopGraphicsConfigTest {
             getEnv = { null },
             getProperty = { props[it] },
             setProperty = { k, v -> props[k] = v },
-            detectBootCamp = { false },
         )
 
         assertTrue(applied.isWindows)
-        assertFalse(applied.isBootCamp)
         assertEquals(DesktopRenderApiMode.AUTO, applied.configuredRenderApi)
         assertEquals(DesktopVsyncMode.AUTO, applied.configuredVsync)
         assertEquals("false", props["sun.java2d.d3d"])
         assertEquals("256m", props["skiko.gpu.resourceCacheLimit"])
         assertNull(props["skiko.renderApi"])
         assertNull(props["skiko.vsync.enabled"])
-        assertNull(props["skiko.gpu.priority"])
-    }
-
-    @Test
-    fun windowsBootCampDefaultsPreferDiscreteGpuAndDisableVsync() {
-        val props = mutableMapOf<String, String>()
-        val applied = DesktopGraphicsConfig.applyAtStart(
-            osName = "Windows 10",
-            settings = InMemoryDeviceSettings(),
-            getEnv = { null },
-            getProperty = { props[it] },
-            setProperty = { k, v -> props[k] = v },
-            detectBootCamp = { true },
-        )
-
-        assertTrue(applied.isWindows)
-        assertTrue(applied.isBootCamp)
-        assertEquals("false", props["sun.java2d.d3d"])
-        assertEquals("256m", props["skiko.gpu.resourceCacheLimit"])
-        assertEquals("discrete", props["skiko.gpu.priority"])
-        assertEquals("false", props["skiko.vsync.enabled"])
-        assertNull(props["skiko.renderApi"])
     }
 
     @Test
@@ -72,7 +48,6 @@ class DesktopGraphicsConfigTest {
             getEnv = { null },
             getProperty = { props[it] },
             setProperty = { k, v -> props[k] = v },
-            detectBootCamp = { true },
         )
 
         assertEquals("OPENGL", props["skiko.renderApi"])
@@ -89,7 +64,6 @@ class DesktopGraphicsConfigTest {
             getEnv = { null },
             getProperty = { swProps[it] },
             setProperty = { k, v -> swProps[k] = v },
-            detectBootCamp = { false },
         )
 
         assertEquals("SOFTWARE_FAST", swProps["skiko.renderApi"])
@@ -113,7 +87,6 @@ class DesktopGraphicsConfigTest {
             getEnv = { key -> if (key == "SKIKO_RENDER_API") "DIRECT3D" else null },
             getProperty = { props[it] },
             setProperty = { k, v -> props[k] = v },
-            detectBootCamp = { true },
         )
 
         assertEquals("true", props["sun.java2d.d3d"])
@@ -131,7 +104,6 @@ class DesktopGraphicsConfigTest {
             getEnv = { null },
             getProperty = { null },
             setProperty = { _, _ -> },
-            detectBootCamp = { false },
         )
         DesktopGraphicsConfig.attachController(settings)
 

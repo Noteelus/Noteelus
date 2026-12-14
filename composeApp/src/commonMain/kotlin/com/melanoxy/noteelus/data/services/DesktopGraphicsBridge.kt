@@ -32,7 +32,6 @@ enum class DesktopVsyncMode(val wireValue: String) {
 data class DesktopGraphicsSnapshot(
     val isAvailable: Boolean = false,
     val isWindows: Boolean = false,
-    val isBootCamp: Boolean = false,
     val configuredRenderApi: DesktopRenderApiMode = DesktopRenderApiMode.AUTO,
     val configuredVsync: DesktopVsyncMode = DesktopVsyncMode.AUTO,
     val activeRenderApi: String? = null,
