@@ -1,0 +1,125 @@
+package com.melanoxy.noteelus.data.semantic
+
+import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.data.search.DeepSearchCorpus
+import com.melanoxy.noteelus.data.search.DeepSearchScope
+import com.melanoxy.noteelus.data.services.GalleryFile
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlin.concurrent.Volatile
+
+data class SemanticSearchHit(
+    val ownerKind: String,
+    val ownerUuid: String,
+    val itemKey: String,
+    val modality: SemanticModality,
+    val score: Float,
+    val snippet: String?,
+    val lineNumber: Int?,
+)
+
+data class SimilarNoteItem(
+    val noteId: Long,
+    val noteUuid: String,
+    val title: String,
+    val icon: String?,
+    val spaceId: Long?,
+    val spaceName: String,
+    val spaceAccentColor: AccentColor?,
+    val pathLabel: String,
+    val similarity: Float,
+)
+
+interface SemanticSearchService {
+    val settingsFlow: StateFlow<SemanticSettingsSnapshot>
+
+    suspend fun searchNotesAndFiles(
+        query: String,
+        scope: DeepSearchScope,
+        corpus: DeepSearchCorpus,
+        noteUuidByNoteId: Map<Long, String>,
+        limit: Int = 30,
+    ): List<SemanticSearchHit> = emptyList()
+
+    suspend fun searchGalleryFiles(
+        query: String,
+        files: List<GalleryFile>,
+        limit: Int = 60,
+    ): Map<String, Pair<Float, SemanticModality>> = emptyMap()
+
+    suspend fun findSimilarNotes(
+        openNoteUuid: String,
+        limit: Int = 5,
+    ): List<SimilarNoteItem> = emptyList()
+}
+
+interface SemanticController {
+    fun setEnabled(enabled: Boolean)
+    fun setVisionEnabled(enabled: Boolean)
+    fun setAudioEnabled(enabled: Boolean)
+    fun setDriveSyncEnabled(enabled: Boolean)
+    fun setShowSimilarNotes(show: Boolean)
+    fun downloadPack(pack: SemanticPackKind)
+    fun cancelDownload(pack: SemanticPackKind)
+    fun removePack(pack: SemanticPackKind)
+    fun checkForModelUpdates()
+    fun updateModelNow()
+    fun dismissModelUpdate()
+    fun reindexNow()
+}
+
+object NoOpSemanticSearchService : SemanticSearchService {
+    private val empty = MutableStateFlow(SemanticSettingsSnapshot())
+    override val settingsFlow: StateFlow<SemanticSettingsSnapshot> = empty.asStateFlow()
+}
+
+object SemanticSearchBridge {
+    private val _settings = MutableStateFlow(SemanticSettingsSnapshot())
+    val settingsFlow: StateFlow<SemanticSettingsSnapshot> = _settings.asStateFlow()
+
+    @Volatile
+    var controller: SemanticController? = null
+        private set
+
+    @Volatile
+    var service: SemanticSearchService = NoOpSemanticSearchService
+        private set
+
+    fun attach(service: SemanticSearchService, controller: SemanticController?) {
+        this.service = service
+        this.controller = controller
+        _settings.value = service.settingsFlow.value
+    }
+
+    fun update(snapshot: SemanticSettingsSnapshot) {
+        _settings.value = snapshot
+    }
+
+    fun detach(service: SemanticSearchService) {
+        if (this.service === service) {
+            this.service = NoOpSemanticSearchService
+            this.controller = null
+            _settings.value = SemanticSettingsSnapshot()
+        }
+    }
+
+    suspend fun searchNotesAndFiles(
+        query: String,
+        scope: DeepSearchScope,
+        corpus: DeepSearchCorpus,
+        noteUuidByNoteId: Map<Long, String>,
+        limit: Int = 30,
+    ): List<SemanticSearchHit> = service.searchNotesAndFiles(query, scope, corpus, noteUuidByNoteId, limit)
+
+    suspend fun searchGalleryFiles(
+        query: String,
+        files: List<GalleryFile>,
+        limit: Int = 60,
+    ): Map<String, Pair<Float, SemanticModality>> = service.searchGalleryFiles(query, files, limit)
+
+    suspend fun findSimilarNotes(
+        openNoteUuid: String,
+        limit: Int = 5,
+    ): List<SimilarNoteItem> = service.findSimilarNotes(openNoteUuid, limit)
+}

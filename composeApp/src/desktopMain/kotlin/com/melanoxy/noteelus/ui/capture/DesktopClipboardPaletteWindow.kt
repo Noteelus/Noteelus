@@ -72,6 +72,7 @@ internal fun DesktopClipboardPaletteWindow(
     onRevealClipboardFile: (String) -> Unit = {},
     onConfigurePreviewWindow: () -> Unit = {},
     onRegisterOutsideClick: (onOutsideClick: () -> Unit) -> () -> Unit = { {} },
+    semanticSearch: (suspend (String, List<ClipboardEntry>) -> Map<String, Float>)? = null,
 ) {
     if (!visible) return
 
@@ -95,7 +96,30 @@ internal fun DesktopClipboardPaletteWindow(
     var hoveredRowCenterY by remember(visible) { mutableStateOf<Int?>(null) }
     var paletteBounds by remember(visible) { mutableStateOf<Rectangle?>(null) }
     val allEntries by store.entriesFlow.collectAsState()
-    val filtered = remember(allEntries, query) { store.search(query, allEntries) }
+    var semanticScores by remember(visible) { mutableStateOf<Map<String, Float>>(emptyMap()) }
+    LaunchedEffect(visible, query, allEntries, semanticSearch) {
+        val searchFn = semanticSearch
+        val trimmed = query.trim()
+        if (!visible || searchFn == null || trimmed.length < 2) {
+            semanticScores = emptyMap()
+        } else {
+            kotlinx.coroutines.delay(140L)
+            semanticScores = searchFn(trimmed, allEntries)
+        }
+    }
+    val lexicalFiltered = remember(allEntries, query) { store.search(query, allEntries) }
+    val (filtered, semanticOnlyIds) = remember<Pair<List<ClipboardEntry>, Set<String>>>(allEntries, query, lexicalFiltered, semanticScores) {
+        if (query.trim().length < 2 || semanticScores.isEmpty()) {
+            lexicalFiltered to emptySet()
+        } else {
+            val lexIds = lexicalFiltered.mapTo(HashSet()) { it.id }
+            val extra = allEntries
+                .filter { it.id !in lexIds && it.id in semanticScores }
+                .sortedByDescending { semanticScores[it.id] ?: 0f }
+            val ids = extra.mapTo(HashSet()) { it.id }
+            (lexicalFiltered + extra) to ids
+        }
+    }
 
     LaunchedEffect(filtered.size) {
         if (selectedIndex > filtered.lastIndex) selectedIndex = filtered.lastIndex.coerceAtLeast(0)
@@ -241,6 +265,7 @@ internal fun DesktopClipboardPaletteWindow(
                             onTogglePaused = onTogglePaused,
                             onClearUnpinned = store::clearUnpinned,
                             autoFocusSearch = true,
+                            semanticEntryIds = semanticOnlyIds,
                             onHoverEnter = { hoveredClipEntry = it },
                             onHoverExit = { id -> if (hoveredClipEntry?.id == id) hoveredClipEntry = null },
                             onHoverRowCenterY = { rowYDp ->

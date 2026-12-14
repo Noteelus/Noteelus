@@ -81,9 +81,15 @@ import com.melanoxy.noteelus.data.search.DeepSearchOccurrence
 import com.melanoxy.noteelus.data.search.DeepSearchResultKind
 import com.melanoxy.noteelus.data.search.DeepSearchResults
 import com.melanoxy.noteelus.data.search.DeepSearchScope
+import com.melanoxy.noteelus.data.semantic.DeepSearchHybridMerger
+import com.melanoxy.noteelus.data.semantic.SemanticModality
+import com.melanoxy.noteelus.data.semantic.SemanticSearchBridge
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
+import noteelus.composeapp.generated.resources.semantic_badge_audio
+import noteelus.composeapp.generated.resources.semantic_badge_text
+import noteelus.composeapp.generated.resources.semantic_badge_visual
 import noteelus.composeapp.generated.resources.top_bar_search_file_in_note
 import noteelus.composeapp.generated.resources.top_bar_search_locked_many
 import noteelus.composeapp.generated.resources.top_bar_search_locked_one
@@ -796,7 +802,23 @@ fun ExplorerContent(
     val favouritesOnly by actionBarUiState.favouritesOnlyStateFlow.collectAsState()
     val deepSearchCorpus by actionBarUiState.deepSearchCorpusStateFlow.collectAsState()
     val fileInNoteTemplate = stringResource(Res.string.top_bar_search_file_in_note)
-    val explorerDeepResults = remember(deepSearchCorpus, searchQuery, fileInNoteTemplate) {
+    val noteUuidByNoteId = remember(spacesTree) {
+        buildMap<Long, String> {
+            for (branch in spacesTree.spaces) {
+                for (cb in branch.tree.containers) {
+                    if (cb.container.isKeychain || cb.isLocked) continue
+                    for (fb in cb.folders) {
+                        for (n in fb.notes) put(n.id, n.uuid)
+                    }
+                    for (n in cb.notes) put(n.id, n.uuid)
+                }
+                for (fb in branch.tree.folders) {
+                    for (n in fb.notes) put(n.id, n.uuid)
+                }
+            }
+        }
+    }
+    val lexicalDeepResults = remember(deepSearchCorpus, searchQuery, fileInNoteTemplate) {
         if (searchQuery.isBlank()) {
             DeepSearchResults(
                 query = searchQuery,
@@ -811,6 +833,40 @@ fun ExplorerContent(
                 attachedInNoteFormatter = { noteTitle -> fileInNoteTemplate.replace("%1\$s", noteTitle) },
             )
         }
+    }
+    var hybridDeepResults by remember { mutableStateOf<DeepSearchResults?>(null) }
+    LaunchedEffect(deepSearchCorpus, noteUuidByNoteId, searchQuery, fileInNoteTemplate) {
+        val trimmed = searchQuery.trim()
+        if (trimmed.length < 2) {
+            hybridDeepResults = null
+        } else {
+            kotlinx.coroutines.delay(140L)
+            val hits = SemanticSearchBridge.searchNotesAndFiles(
+                query = trimmed,
+                scope = DeepSearchScope.ALL_SPACES,
+                corpus = deepSearchCorpus,
+                noteUuidByNoteId = noteUuidByNoteId,
+                limit = 25,
+            )
+            hybridDeepResults = if (hits.isEmpty()) {
+                null
+            } else {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    DeepSearchHybridMerger.merge(
+                        lexical = lexicalDeepResults,
+                        semanticHits = hits,
+                        corpus = deepSearchCorpus,
+                        noteUuidByNoteId = noteUuidByNoteId,
+                        scope = DeepSearchScope.ALL_SPACES,
+                        maxTotal = 60,
+                        attachedInNoteFormatter = { noteTitle -> fileInNoteTemplate.replace("%1\$s", noteTitle) },
+                    )
+                }
+            }
+        }
+    }
+    val explorerDeepResults = remember(lexicalDeepResults, hybridDeepResults, searchQuery) {
+        hybridDeepResults?.takeIf { it.query == searchQuery } ?: lexicalDeepResults
     }
     val effectiveMatchingNoteIds = remember(explorerDeepResults, spacesTree, favouritesOnly) {
         if (!favouritesOnly) explorerDeepResults.matchingNoteIds
@@ -1566,6 +1622,22 @@ private fun UnifiedCrossSpaceMatchesList(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false),
+                            )
+                        }
+                        if (occ.isSemanticOnly) {
+                            Spacer(Modifier.width(6.dp))
+                            val badgeRes = when (occ.semanticModality) {
+                                SemanticModality.IMAGE, SemanticModality.VIDEO -> Res.string.semantic_badge_visual
+                                SemanticModality.AUDIO -> Res.string.semantic_badge_audio
+                                else -> Res.string.semantic_badge_text
+                            }
+                            Text(
+                                text = stringResource(badgeRes),
+                                style = NoteeStyle().copy(fontSize = 9.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.accent),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(Notee.colors.accent.copy(alpha = 0.13f))
+                                    .padding(horizontal = 5.dp, vertical = 1.dp),
                             )
                         }
                     }

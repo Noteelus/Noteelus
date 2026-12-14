@@ -748,7 +748,7 @@ class DesktopMediaEditorEngine : MediaEditorEngine {
     }
 }
 
-private fun applyExifOrientation(canvas: Canvas, orientation: Int) {
+internal fun applyExifOrientation(canvas: Canvas, orientation: Int) {
     when (orientation) {
         2 -> canvas.scale(-1f, 1f)
         3 -> canvas.rotate(180f)

@@ -14,6 +14,13 @@ import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.InMemoryLockStore
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
+import com.melanoxy.noteelus.data.search.DeepSearchCorpus
+import com.melanoxy.noteelus.data.search.DeepSearchScope
+import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_NOTE
+import com.melanoxy.noteelus.data.semantic.SemanticModality
+import com.melanoxy.noteelus.data.semantic.SemanticSearchHit
+import com.melanoxy.noteelus.data.semantic.SemanticSearchService
+import com.melanoxy.noteelus.data.semantic.SemanticSettingsSnapshot
 import com.melanoxy.noteelus.data.services.FolderFileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.data.services.NoteSnapshotReason
@@ -30,6 +37,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -79,7 +88,7 @@ class McpServerEngineTest {
         val engine: McpServerEngine,
     )
 
-    private fun createHarness(): Harness {
+    private fun createHarness(semanticSearch: SemanticSearchService? = null): Harness {
         val tempDir = Files.createTempDirectory("noteelus-mcp-test").toFile()
         val db = inMemoryNoteeDatabase()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -150,6 +159,7 @@ class McpServerEngineTest {
             clipboardPort = DesktopMcpClipboardPort { clipboardStore },
             uiActions = uiActions,
             appVersion = "1.0.182-test",
+            semanticSearch = semanticSearch,
         )
         cleanups += {
             scope.cancel()
@@ -618,5 +628,76 @@ class McpServerEngineTest {
         val (clipOkErr, clipOkRes) = h.callTool("search_clipboard", buildJsonObject { put("query", "noteelus") })
         assertFalse(clipOkErr)
         assertEquals(1, clipOkRes["count"]!!.jsonPrimitive.int)
+    }
+
+    @Test
+    fun searchNotesSupportsHybridLexicalAndSemanticModes() = runBlocking {
+        var stubHits: (noteUuids: Map<Long, String>) -> List<SemanticSearchHit> = { emptyList() }
+        val stubSemantic = object : SemanticSearchService {
+            override val settingsFlow: StateFlow<SemanticSettingsSnapshot> =
+                MutableStateFlow(SemanticSettingsSnapshot(isDesktopEngineSupported = true, enabled = true))
+
+            override suspend fun searchNotesAndFiles(
+                query: String,
+                scope: DeepSearchScope,
+                corpus: DeepSearchCorpus,
+                noteUuidByNoteId: Map<Long, String>,
+                limit: Int,
+            ): List<SemanticSearchHit> = stubHits(noteUuidByNoteId)
+        }
+
+        val h = createHarness(semanticSearch = stubSemantic)
+        h.repo.ensureDefaultSpace("Perso")
+        h.settingsStore.setWriteEnabled(true)
+        val (_, c1) = h.callTool("create_note", buildJsonObject {
+            put("title", "Courses hebdomadaires")
+            put("content", "Acheter des pâtes et de la sauce tomate.")
+        })
+        val uuid1 = c1["uuid"]!!.jsonPrimitive.content
+        val (_, c2) = h.callTool("create_note", buildJsonObject {
+            put("title", "Budget vacances")
+            put("content", "Prévoir les billets de train pour l'Italie.")
+        })
+        val uuid2 = c2["uuid"]!!.jsonPrimitive.content
+
+        stubHits = { _ ->
+            listOf(
+                SemanticSearchHit(
+                    ownerKind = SEMANTIC_OWNER_NOTE,
+                    ownerUuid = uuid2,
+                    itemKey = "note:$uuid2:0",
+                    modality = SemanticModality.TEXT,
+                    score = 0.81f,
+                    snippet = "Prévoir les billets de train pour l'Italie.",
+                    lineNumber = 1,
+                )
+            )
+        }
+
+        val (hybErr, hybRes) = h.callTool("search_notes", buildJsonObject { put("query", "pâtes") })
+        assertFalse(hybErr)
+        assertEquals(2, hybRes["total_notes"]!!.jsonPrimitive.int)
+        val hybOccs = hybRes["groups"]!!.jsonArray.single().jsonObject["occurrences"]!!.jsonArray
+        assertEquals(uuid1, hybOccs[0].jsonObject["note_uuid"]!!.jsonPrimitive.content)
+        assertEquals("lexical", hybOccs[0].jsonObject["match_type"]!!.jsonPrimitive.content)
+        assertEquals(uuid2, hybOccs[1].jsonObject["note_uuid"]!!.jsonPrimitive.content)
+        assertEquals("semantic", hybOccs[1].jsonObject["match_type"]!!.jsonPrimitive.content)
+
+        val (lexErr, lexRes) = h.callTool("search_notes", buildJsonObject {
+            put("query", "pâtes")
+            put("mode", "lexical")
+        })
+        assertFalse(lexErr)
+        assertEquals(1, lexRes["total_notes"]!!.jsonPrimitive.int)
+
+        val (semErr, semRes) = h.callTool("search_notes", buildJsonObject {
+            put("query", "pâtes")
+            put("mode", "semantic")
+        })
+        assertFalse(semErr)
+        assertEquals(1, semRes["total_notes"]!!.jsonPrimitive.int)
+        val semOcc = semRes["groups"]!!.jsonArray.single().jsonObject["occurrences"]!!.jsonArray.single().jsonObject
+        assertEquals(uuid2, semOcc["note_uuid"]!!.jsonPrimitive.content)
+        assertEquals("semantic", semOcc["match_type"]!!.jsonPrimitive.content)
     }
 }

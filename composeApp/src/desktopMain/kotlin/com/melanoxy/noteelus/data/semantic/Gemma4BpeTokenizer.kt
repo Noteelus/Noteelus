@@ -1,0 +1,290 @@
+package com.melanoxy.noteelus.data.semantic
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.io.File
+
+/**
+ * Pure-Kotlin Hugging Face `tokenizer.json` BPE tokenizer for Gemma 4 / EmbeddingGemma 2:
+ * - Splits on `added_tokens` (`special == true`) literally before normalization.
+ * - Normalizer: replaces ASCII space `' '` with `'▁'` (`\u2581`).
+ * - BPE merges with rank priority and `byte_fallback` (`<0xNN>`), `fuse_unk = true`.
+ * - Wraps text sequences with `<bos>` (id 2) and `<eos>` (id 1).
+ */
+class Gemma4BpeTokenizer private constructor(
+    private val vocab: HashMap<String, Int>,
+    private val mergeRanks: HashMap<Long, Int>,
+    private val specialTokens: List<Pair<String, Int>>,
+    private val byteTokens: IntArray,
+    val bosId: Int,
+    val eosId: Int,
+    val padId: Int,
+    val unkId: Int,
+) {
+    private val specialRegex: Regex? = if (specialTokens.isEmpty()) null else {
+        specialTokens
+            .sortedByDescending { it.first.length }
+            .joinToString("|") { Regex.escape(it.first) }
+            .let { Regex(it) }
+    }
+    private val specialMap: Map<String, Int> = specialTokens.toMap()
+
+    fun encode(
+        text: String,
+        addBos: Boolean = true,
+        addEos: Boolean = true,
+        maxLength: Int = DEFAULT_MAX_TOKENS,
+    ): LongArray {
+        val ids = ArrayList<Int>(minOf(maxLength, text.length / 2 + 8))
+        if (addBos) ids += bosId
+
+        val maxBody = (maxLength - (if (addBos) 1 else 0) - (if (addEos) 1 else 0)).coerceAtLeast(0)
+        if (text.isNotEmpty() && maxBody > 0) {
+            if (specialRegex == null) {
+                encodeNormalizedSegment(text, ids, maxBody)
+            } else {
+                var cursor = 0
+                for (match in specialRegex.findAll(text)) {
+                    if (ids.size - (if (addBos) 1 else 0) >= maxBody) break
+                    if (match.range.first > cursor) {
+                        encodeNormalizedSegment(text.substring(cursor, match.range.first), ids, maxBody - (ids.size - (if (addBos) 1 else 0)))
+                    }
+                    if (ids.size - (if (addBos) 1 else 0) < maxBody) {
+                        specialMap[match.value]?.let { ids += it }
+                    }
+                    cursor = match.range.last + 1
+                }
+                if (cursor < text.length && ids.size - (if (addBos) 1 else 0) < maxBody) {
+                    encodeNormalizedSegment(text.substring(cursor), ids, maxBody - (ids.size - (if (addBos) 1 else 0)))
+                }
+            }
+        }
+
+        if (addEos) ids += eosId
+        return LongArray(ids.size) { ids[it].toLong() }
+    }
+
+    fun encodeImagePlaceholder(numSoftTokens: Int): LongArray {
+        val count = numSoftTokens.coerceAtLeast(1)
+        val out = LongArray(4 + count)
+        var idx = 0
+        out[idx++] = bosId.toLong()
+        out[idx++] = BOI_TOKEN_ID
+        repeat(count) { out[idx++] = IMAGE_TOKEN_ID }
+        out[idx++] = EOI_TOKEN_ID
+        out[idx] = eosId.toLong()
+        return out
+    }
+
+    fun encodeVideoPlaceholders(frameCount: Int, softTokensPerFrame: Int): LongArray {
+        val frames = frameCount.coerceAtLeast(1)
+        val perFrame = softTokensPerFrame.coerceAtLeast(1)
+        val blockLen = 2 + perFrame
+        val out = LongArray(2 + frames * blockLen)
+        var idx = 0
+        out[idx++] = bosId.toLong()
+        repeat(frames) {
+            out[idx++] = BOI_TOKEN_ID
+            repeat(perFrame) { out[idx++] = VIDEO_TOKEN_ID }
+            out[idx++] = EOI_TOKEN_ID
+        }
+        out[idx] = eosId.toLong()
+        return out
+    }
+
+    fun encodeAudioPlaceholder(numSoftTokens: Int): LongArray {
+        val count = numSoftTokens.coerceAtLeast(1)
+        val out = LongArray(4 + count)
+        var idx = 0
+        out[idx++] = bosId.toLong()
+        out[idx++] = BOA_TOKEN_ID
+        repeat(count) { out[idx++] = AUDIO_TOKEN_ID }
+        out[idx++] = EOA_TOKEN_ID
+        out[idx] = eosId.toLong()
+        return out
+    }
+
+    private fun encodeNormalizedSegment(segment: String, out: MutableList<Int>, budget: Int) {
+        if (segment.isEmpty() || budget <= 0) return
+        val normalized = segment.replace(' ', '\u2581')
+        val limit = out.size + budget
+        var start = 0
+        while (start < normalized.length && out.size < limit) {
+            val nextBoundary = normalized.indexOf('\u2581', start + 1)
+            val end = if (nextBoundary < 0) normalized.length else nextBoundary
+            val piece = normalized.substring(start, end)
+            if (piece.isEmpty()) break
+            bpeEncodePiece(piece, out, limit - out.size)
+            start = end
+        }
+    }
+
+    private fun bpeEncodePiece(piece: String, out: MutableList<Int>, remainingBudget: Int) {
+        if (piece.isEmpty() || remainingBudget <= 0) return
+        var left = remainingBudget
+        // Fast path: whole piece in vocab
+        vocab[piece]?.let { directId ->
+            out += directId
+            return
+        }
+
+        val tokens = ArrayList<String>(piece.length)
+        var i = 0
+        while (i < piece.length) {
+            val cp = piece.codePointAt(i)
+            val chStr = String(Character.toChars(cp))
+            if (vocab.containsKey(chStr)) {
+                tokens += chStr
+            } else {
+                // Byte fallback for unknown codepoint
+                val utf8 = chStr.encodeToByteArray()
+                for (b in utf8) {
+                    tokens += byteHexToken(b.toInt() and 0xFF)
+                }
+            }
+            i += Character.charCount(cp)
+        }
+
+        if (tokens.size > 1) {
+            while (tokens.size > 1) {
+                var bestRank = Int.MAX_VALUE
+                var bestIdx = -1
+                for (idx in 0 until tokens.size - 1) {
+                    val leftId = vocab[tokens[idx]] ?: continue
+                    val rightId = vocab[tokens[idx + 1]] ?: continue
+                    val rank = mergeRanks[packPair(leftId, rightId)] ?: continue
+                    if (rank < bestRank) {
+                        bestRank = rank
+                        bestIdx = idx
+                    }
+                }
+                if (bestIdx < 0) break
+                val merged = tokens[bestIdx] + tokens[bestIdx + 1]
+                if (!vocab.containsKey(merged)) break
+                tokens[bestIdx] = merged
+                tokens.removeAt(bestIdx + 1)
+            }
+        }
+
+        var lastWasUnk = false
+        for (tok in tokens) {
+            if (left <= 0) break
+            val id = vocab[tok]
+            if (id != null) {
+                out += id
+                left--
+                lastWasUnk = false
+            } else {
+                val bytes = tok.encodeToByteArray()
+                var emittedByte = false
+                for (b in bytes) {
+                    if (left <= 0) break
+                    val bid = byteTokens[b.toInt() and 0xFF]
+                    if (bid >= 0) {
+                        out += bid
+                        left--
+                        emittedByte = true
+                        lastWasUnk = false
+                    }
+                }
+                if (!emittedByte && !lastWasUnk && left > 0) {
+                    out += unkId
+                    left--
+                    lastWasUnk = true
+                }
+            }
+        }
+    }
+
+    companion object {
+        const val DEFAULT_MAX_TOKENS = 2048
+        const val MAX_CONTEXT_TOKENS = 8192
+
+        const val PAD_TOKEN_ID = 0L
+        const val EOS_TOKEN_ID = 1L
+        const val BOS_TOKEN_ID = 2L
+        const val BOI_TOKEN_ID = 255999L
+        const val BOA_TOKEN_ID = 256000L
+        const val IMAGE_TOKEN_ID = 258880L
+        const val AUDIO_TOKEN_ID = 258881L
+        const val EOI_TOKEN_ID = 258882L
+        const val EOA_TOKEN_ID = 258883L
+        const val VIDEO_TOKEN_ID = 258884L
+
+        private val json = Json { ignoreUnknownKeys = true }
+
+        fun fromFile(file: File): Gemma4BpeTokenizer = fromJsonString(file.readText(Charsets.UTF_8))
+
+        fun fromJsonString(rawJson: String): Gemma4BpeTokenizer {
+            val root = json.parseToJsonElement(rawJson).jsonObject
+            val model = root["model"]?.jsonObject ?: error("tokenizer.json missing 'model'")
+            val vocabObj = model["vocab"]?.jsonObject ?: error("tokenizer.json missing 'model.vocab'")
+            val mergesArr = model["merges"]?.jsonArray ?: JsonArray(emptyList())
+
+            val vocab = HashMap<String, Int>(vocabObj.size * 2)
+            for ((token, el) in vocabObj.entries) {
+                val id = el.jsonPrimitive.intOrNull ?: continue
+                vocab[token] = id
+            }
+
+            val specialTokens = mutableListOf<Pair<String, Int>>()
+            val addedArr = root["added_tokens"]?.jsonArray
+            if (addedArr != null) {
+                for (el in addedArr) {
+                    val obj = el as? JsonObject ?: continue
+                    val content = obj["content"]?.jsonPrimitive?.content ?: continue
+                    val id = obj["id"]?.jsonPrimitive?.intOrNull ?: vocab[content] ?: continue
+                    vocab.putIfAbsent(content, id)
+                    if (obj["special"]?.jsonPrimitive?.booleanOrNull == true) {
+                        specialTokens += content to id
+                    }
+                }
+            }
+
+            val mergeRanks = HashMap<Long, Int>(mergesArr.size * 2)
+            mergesArr.forEachIndexed { rank, el ->
+                val (a, b) = when (el) {
+                    is JsonArray -> {
+                        if (el.size < 2) return@forEachIndexed
+                        el[0].jsonPrimitive.content to el[1].jsonPrimitive.content
+                    }
+                    else -> {
+                        val parts = el.jsonPrimitive.content.split(' ', limit = 2)
+                        if (parts.size < 2) return@forEachIndexed
+                        parts[0] to parts[1]
+                    }
+                }
+                val idA = vocab[a] ?: return@forEachIndexed
+                val idB = vocab[b] ?: return@forEachIndexed
+                mergeRanks.putIfAbsent(packPair(idA, idB), rank)
+            }
+
+            val byteTokens = IntArray(256) { byteVal ->
+                vocab[byteHexToken(byteVal)] ?: -1
+            }
+
+            return Gemma4BpeTokenizer(
+                vocab = vocab,
+                mergeRanks = mergeRanks,
+                specialTokens = specialTokens,
+                byteTokens = byteTokens,
+                bosId = vocab["<bos>"] ?: BOS_TOKEN_ID.toInt(),
+                eosId = vocab["<eos>"] ?: EOS_TOKEN_ID.toInt(),
+                padId = vocab["<pad>"] ?: PAD_TOKEN_ID.toInt(),
+                unkId = vocab["<unk>"] ?: 3,
+            )
+        }
+
+        private fun packPair(leftId: Int, rightId: Int): Long =
+            (leftId.toLong() shl 32) or (rightId.toLong() and 0xFFFF_FFFFL)
+
+        private fun byteHexToken(unsignedByte: Int): String =
+            "<0x%02X>".format(unsignedByte and 0xFF)
+    }
+}

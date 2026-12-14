@@ -166,6 +166,8 @@ kotlin {
             // The videos: JavaFX Media plays them with the system's decoders. Its jars hold the
             // natives of one platform each, this machine's here; the Windows app gets its own
             javaFxModules.forEach { implementation("org.openjfx:javafx-$it:${libs.versions.javafx.get()}:$javaFxPlatform") { isTransitive = false } }
+            // ONNX Runtime for opt-in local EmbeddingGemma 2 semantic & multimodal search on Desktop
+            implementation(libs.onnxruntime)
         }
 
         desktopTest.dependencies {
@@ -192,6 +194,8 @@ tasks.named<Test>("desktopTest") {
     systemProperty("noteelus.update", "off")
     // Nor start the local MCP HTTP server while tests run
     systemProperty("noteelus.mcp", "off")
+    // Nor start local semantic background indexing while tests run
+    systemProperty("noteelus.semantic", "off")
     // Nor the lock the owner may have set in it (data/lock/AppLock.kt)
     systemProperty("noteelus.lock", "memory")
     // Nor any item of his keychain: the api keys and the Drive sign-in stay in memory (di/AppModules.desktop.kt).

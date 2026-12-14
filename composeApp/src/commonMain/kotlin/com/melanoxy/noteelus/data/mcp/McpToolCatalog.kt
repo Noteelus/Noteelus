@@ -50,11 +50,12 @@ object McpToolCatalog {
         ),
         McpToolDefinition(
             name = "search_notes",
-            description = "Accent- and case-insensitive deep search across allowed Spaces (titles, paths, note bodies, and attached file names).",
+            description = "Accent- and case-insensitive deep search across allowed Spaces (titles, paths, note bodies, attached file names), optionally fused with local multimodal semantic search (EmbeddingGemma 2) when enabled.",
             inputSchema = schemaObject(required = listOf("query")) {
                 put("query", propString("Search query text."))
                 put("space", propString("Optional Space name or UUID to scope search."))
                 put("max_results", propInt("Maximum occurrences to return (default 30, max 100)."))
+                put("mode", propString("Search mode: 'hybrid' (default, lexical + semantic RRF), 'lexical', or 'semantic'.", enum = listOf("hybrid", "lexical", "semantic")))
             },
             annotations = McpToolAnnotations(title = "Search Notes", readOnlyHint = true, idempotentHint = true),
         ),

@@ -375,3 +375,32 @@ val MIGRATION_22_23 = object : Migration(22, 23) {
         connection.execSQL("ALTER TABLE `agenda_task` ADD COLUMN `subtasksJson` TEXT")
     }
 }
+
+val MIGRATION_23_24 = object : Migration(23, 24) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `semantic_vector` (" +
+                "`itemKey` TEXT NOT NULL, " +
+                "`ownerKind` TEXT NOT NULL, " +
+                "`ownerUuid` TEXT NOT NULL, " +
+                "`containerUuid` TEXT, " +
+                "`spaceUuid` TEXT, " +
+                "`modality` TEXT NOT NULL, " +
+                "`modelId` TEXT NOT NULL, " +
+                "`modelVersion` TEXT NOT NULL, " +
+                "`dims` INTEGER NOT NULL, " +
+                "`contentHash` TEXT NOT NULL, " +
+                "`vectorBytes` BLOB, " +
+                "`snippet` TEXT, " +
+                "`lineNumber` INTEGER, " +
+                "`sealedPayload` BLOB, " +
+                "`updatedAt` INTEGER NOT NULL DEFAULT 0, " +
+                "`deletedAt` INTEGER, " +
+                "PRIMARY KEY(`itemKey`))"
+        )
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_semantic_vector_ownerKind_ownerUuid` ON `semantic_vector` (`ownerKind`, `ownerUuid`)")
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_semantic_vector_containerUuid` ON `semantic_vector` (`containerUuid`)")
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_semantic_vector_spaceUuid` ON `semantic_vector` (`spaceUuid`)")
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_semantic_vector_modelId_modelVersion` ON `semantic_vector` (`modelId`, `modelVersion`)")
+    }
+}

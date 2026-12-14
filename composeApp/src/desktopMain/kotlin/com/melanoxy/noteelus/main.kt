@@ -91,6 +91,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.capture.DesktopCaptureCoordinator
+import com.melanoxy.noteelus.data.semantic.DesktopSemanticCoordinator
 import com.melanoxy.noteelus.data.mcp.BACKGROUND_ARGUMENT
 import com.melanoxy.noteelus.data.mcp.DesktopMcpCoordinator
 import com.melanoxy.noteelus.data.mcp.MCP_ARGUMENT
@@ -349,6 +350,29 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
                 }
             }
             mcpCoordinator.HostOverlays(appearance)
+        }
+        val semanticCoordinator = remember(perfRun) {
+            if (perfRun != null) null
+            else DesktopSemanticCoordinator(
+                koin = koin,
+                scope = koin.get(),
+                clipboardStoreProvider = { captureCoordinator?.clipboardStore },
+                clipboardImageProvider = { entry -> captureCoordinator?.clipboardStore?.imageFileOf(entry) },
+            )
+        }
+        if (semanticCoordinator != null) {
+            captureCoordinator?.clipboardSemanticSearch = { query, entries ->
+                semanticCoordinator.clipboardIndex.searchSemantic(query, entries)
+            }
+            DisposableEffect(semanticCoordinator) {
+                semanticCoordinator.start()
+                val shutdownThread = Thread { semanticCoordinator.stop() }
+                runCatching { Runtime.getRuntime().addShutdownHook(shutdownThread) }
+                onDispose {
+                    runCatching { Runtime.getRuntime().removeShutdownHook(shutdownThread) }
+                    semanticCoordinator.stop()
+                }
+            }
         }
 
         // On Windows and Linux a window with no icon shows Java's in the taskbar. The Mac shows

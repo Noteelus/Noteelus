@@ -174,6 +174,9 @@ data class DeepSearchOccurrence(
     val previewLines: List<DeepSearchPreviewLine>,
     val fileDisplayName: String? = null,
     val fileStoredName: String? = null,
+    val semanticScore: Float? = null,
+    val semanticModality: com.melanoxy.noteelus.data.semantic.SemanticModality? = null,
+    val isSemanticOnly: Boolean = false,
 )
 
 data class DeepSearchSpaceGroup(

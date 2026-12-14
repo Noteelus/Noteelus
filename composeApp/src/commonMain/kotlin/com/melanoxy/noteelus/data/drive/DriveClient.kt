@@ -66,6 +66,10 @@ const val DRIVE_KIND_SHARE_MANIFEST = "share-manifest"
 const val DRIVE_SHARE_MANIFESTS_NAME = "Shared"
 const val DRIVE_KIND_AGENDA = "agenda"
 const val DRIVE_AGENDA_FILE_NAME = "agenda.json"
+const val DRIVE_KIND_SEMANTIC_INDEX = "semantic-index"
+const val DRIVE_SEMANTIC_INDEX_FILE_NAME = "semantic-index.nidx"
+const val DRIVE_KIND_SEALED_SEMANTIC_INDEX = "sealed-semantic-index"
+const val DRIVE_SEALED_SEMANTIC_INDEX_FILE_NAME = "sealed-semantic-index.nidx"
 const val DRIVE_UUID = "uuid"
 const val DRIVE_STORED_NAME = "stored" // an attachment's name in the notes, which Drive's own name may stop being
 const val NOTE_CONTENT_MD5 = "contentMd5" // MD5 of the last content Noteelus wrote, to detect external Drive edits
@@ -317,6 +321,12 @@ class DriveClient(
 
     suspend fun listAgendaFiles(spaceFolderId: String): List<DriveFile> =
         list("'$spaceFolderId' in parents and appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_AGENDA' } and trashed = false")
+
+    suspend fun listSemanticIndexFiles(spaceFolderId: String): List<DriveFile> =
+        list("'$spaceFolderId' in parents and appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SEMANTIC_INDEX' } and trashed = false")
+
+    suspend fun listSealedSemanticIndexFiles(containerFolderId: String): List<DriveFile> =
+        list("'$containerFolderId' in parents and appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SEALED_SEMANTIC_INDEX' } and trashed = false")
 
     suspend fun findSealedPoster(folderId: String, fileUuid: String): DriveFile? {
         return listSealedPosterCopies(folderId, fileUuid)

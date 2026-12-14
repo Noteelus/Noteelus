@@ -24,8 +24,11 @@ import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.repository.noteRepository.ContainerLockedException
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.search.DeepSearchEngine
+import com.melanoxy.noteelus.data.search.DeepSearchResults
 import com.melanoxy.noteelus.data.search.DeepSearchScope
 import com.melanoxy.noteelus.data.search.buildDeepSearchCorpus
+import com.melanoxy.noteelus.data.semantic.DeepSearchHybridMerger
+import com.melanoxy.noteelus.data.semantic.SemanticSearchService
 import com.melanoxy.noteelus.data.services.NoteSnapshotReason
 import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import com.melanoxy.noteelus.notee.NoteeBlock
@@ -66,6 +69,7 @@ class McpServerEngine(
     private val appVersion: String = "1.0.0",
     private val clock: Clock = Clock.System,
     private val onLocalMutation: () -> Unit = {},
+    private val semanticSearch: SemanticSearchService? = null,
 ) {
 
     suspend fun handleRawJson(rawBody: String): String? = dispatchRawJson(rawBody).responseJson
@@ -594,6 +598,10 @@ class McpServerEngine(
         if (query.isEmpty()) return McpToolCallResult.error("query must not be empty.", code = "INVALID_PARAMS")
         val spaceFilter = args.str("space")
         val maxResults = (args.int("max_results") ?: 30).coerceIn(1, 100)
+        val mode = (args.str("mode") ?: "hybrid").lowercase()
+        if (mode !in setOf("hybrid", "lexical", "semantic")) {
+            return McpToolCallResult.error("mode must be 'hybrid', 'lexical', or 'semantic'.", code = "INVALID_PARAMS")
+        }
         val tree = allowedSpacesTree()
         val filteredTree = if (!spaceFilter.isNullOrBlank()) {
             val branch = findSpaceBranch(tree, spaceFilter)
@@ -622,9 +630,33 @@ class McpServerEngine(
             activeEditorNoteId = editorState.noteId,
             activeEditorText = editorState.noteId?.let { editorState.textFieldValue.text },
         )
-        val results = DeepSearchEngine.search(corpus, query, DeepSearchScope.ALL_SPACES, maxPerNote = 5, maxTotal = maxResults)
+        val lexical = if (mode == "semantic") {
+            DeepSearchResults(query = query, lockedContainerCount = corpus.lockedContainerCountAll)
+        } else {
+            DeepSearchEngine.search(corpus, query, DeepSearchScope.ALL_SPACES, maxPerNote = 5, maxTotal = maxResults)
+        }
+        val results = if (mode != "lexical" && semanticSearch != null) {
+            val hits = semanticSearch.searchNotesAndFiles(
+                query = query,
+                scope = DeepSearchScope.ALL_SPACES,
+                corpus = corpus,
+                noteUuidByNoteId = uuidByNoteId,
+                limit = maxResults,
+            )
+            DeepSearchHybridMerger.merge(
+                lexical = lexical,
+                semanticHits = hits,
+                corpus = corpus,
+                noteUuidByNoteId = uuidByNoteId,
+                scope = DeepSearchScope.ALL_SPACES,
+                maxTotal = maxResults,
+            )
+        } else {
+            lexical
+        }
         return McpToolCallResult.json(buildJsonObject {
             put("query", results.query)
+            put("mode", mode)
             put("total_notes", results.totalNotes)
             put("total_files", results.totalFiles)
             put("total_occurrences", results.totalOccurrences)
@@ -637,6 +669,17 @@ class McpServerEngine(
                             group.occurrences.forEach { occ ->
                                 add(buildJsonObject {
                                     put("kind", occ.kind.name.lowercase())
+                                    put(
+                                        "match_type",
+                                        when {
+                                            occ.isSemanticOnly -> "semantic"
+                                            occ.semanticScore != null -> "hybrid"
+                                            else -> "lexical"
+                                        }
+                                    )
+                                    occ.semanticScore?.let { s ->
+                                        put("semantic_score", kotlin.math.round(s * 1000.0) / 1000.0)
+                                    }
                                     put("note_id", occ.noteId)
                                     uuidByNoteId[occ.noteId]?.let { put("note_uuid", it) }
                                     put("note_title", occ.noteTitle)

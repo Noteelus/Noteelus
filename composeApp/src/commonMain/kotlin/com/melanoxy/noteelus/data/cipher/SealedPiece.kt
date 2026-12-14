@@ -24,6 +24,7 @@ enum class PieceKind(internal val label: String) {
     NoteBody("note-body"),
     FolderHead("folder-head"),
     FilePoster("file-poster"),
+    SemanticIndex("semantic-index"),
 }
 
 internal const val FILE_LABEL = "file"
