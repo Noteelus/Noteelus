@@ -152,11 +152,12 @@ class NotesMapEngineTest {
             val interDist = hypot(nodeAi1.x - nodeCook1.x, nodeAi1.y - nodeCook1.y)
             assertTrue(intraDist < interDist, "Expected AI cluster ($intraDist) < inter-cluster ($interDist)")
 
-            // Per-note semantic inspector metadata: 32-bucket fingerprint, indexed chunks, local concepts
-            assertEquals(32, nodeAi1.vectorFingerprint.size)
+            // Per-note semantic inspector metadata: 64-bucket fingerprint, indexed chunks, local concepts
+            assertEquals(64, nodeAi1.vectorFingerprint.size)
             assertTrue(nodeAi1.chunks.isNotEmpty())
             assertTrue(nodeAi1.concepts.isNotEmpty())
-            assertEquals(32, nodeCook1.vectorFingerprint.size)
+            assertEquals(64, nodeCook1.vectorFingerprint.size)
+            assertTrue(graph1.clusters.isNotEmpty(), "Expected detected semantic clusters")
 
             // Unindexed placed on outer ring
             assertFalse(nodeUnindexed.isIndexed)
@@ -167,7 +168,7 @@ class NotesMapEngineTest {
             assertTrue(graph1.edges.any { it.kind == NotesMapEdgeKind.SEMANTIC && it.weight > 0.7f })
             assertTrue(graph1.edges.any { it.kind == NotesMapEdgeKind.ATTACHMENT && it.sourceId == nodeCook1.id })
 
-            // Local neighborhood around nAi1 (1-hop) includes nAi2, nSealed (semantic), and nUnindexed (explicit ::note), excludes nCook1
+            // Local neighborhood + radial radar layout around nAi1
             val local = filterLocalNeighborhood(graph1, centerNodeId = nodeAi1.id, hops = 1, minSemanticSimilarity = 0.60f)
             val localNoteIds = local.nodes.map { it.noteId }.toSet()
             assertTrue(nAi1.id in localNoteIds)
@@ -176,6 +177,14 @@ class NotesMapEngineTest {
             assertTrue(nUnindexed.id in localNoteIds)
             assertFalse(nCook1.id in localNoteIds)
             assertNotNull(local.nodes.firstOrNull { it.noteId == nSealed.id }?.isEncryptedUnlocked)
+
+            val radar = layoutLocalRadar(local, centerNodeId = nodeAi1.id, minSemanticSimilarity = 0.60f)
+            val radarCenter = radar.nodes.first { it.id == nodeAi1.id }
+            assertEquals(0f, radarCenter.x)
+            assertEquals(0f, radarCenter.y)
+            val radarAi2 = radar.nodes.first { it.id == nodeAi2.id }
+            val radarUnindexed = radar.nodes.first { it.id == nodeUnindexed.id }
+            assertTrue(hypot(radarAi2.x, radarAi2.y) < hypot(radarUnindexed.x, radarUnindexed.y))
         } finally {
             scope.cancel()
             db.close()

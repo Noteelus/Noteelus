@@ -94,10 +94,22 @@ data class NotesMapCoverage(
     val semanticEdgeCount: Int = 0,
 )
 
+data class NotesMapCluster(
+    val id: String,
+    val label: String,
+    val nodeIds: List<String>,
+    val centerX: Float,
+    val centerY: Float,
+    val radius: Float,
+    val accentColor: AccentColor?,
+    val containerColor: ContainerColor?,
+)
+
 data class NotesMapGraph(
     val nodes: List<NotesMapNode> = emptyList(),
     val edges: List<NotesMapEdge> = emptyList(),
     val coverage: NotesMapCoverage = NotesMapCoverage(),
+    val clusters: List<NotesMapCluster> = emptyList(),
 )
 
 /**
@@ -112,7 +124,8 @@ class NotesMapEngine(
     companion object {
         const val MIN_STORED_SIMILARITY = 0.45f
         const val MAX_SEMANTIC_NEIGHBORS = 6
-        private const val FINGERPRINT_BUCKETS = 32
+        private const val FINGERPRINT_BUCKETS = 64
+        private const val CLUSTER_LINK_THRESHOLD = 0.60f
         private const val MAX_CHUNKS_PER_NODE = 12
         private const val MAX_CONCEPTS_PER_NODE = 5
         private const val PCA_POWER_ITERATIONS = 25
@@ -593,11 +606,114 @@ class NotesMapEngine(
             semanticEdgeCount = semanticEdges.size,
         )
 
+        val allEdges = explicitEdges + semanticEdges + attachmentEdges
+        val clusters = detectClusters(nodes = nodes, edges = allEdges)
+
         return NotesMapGraph(
             nodes = nodes,
-            edges = explicitEdges + semanticEdges + attachmentEdges,
+            edges = allEdges,
             coverage = coverage,
+            clusters = clusters,
         )
+    }
+
+    private fun detectClusters(
+        nodes: List<NotesMapNode>,
+        edges: List<NotesMapEdge>,
+    ): List<NotesMapCluster> {
+        val nodeById = nodes.associateBy { it.id }
+        val indexedNoteIds = nodes.asSequence()
+            .filter { it.kind == NotesMapNodeKind.NOTE && it.isIndexed }
+            .map { it.id }
+            .sorted()
+            .toList()
+        if (indexedNoteIds.size < 2) return emptyList()
+
+        val adjacency = HashMap<String, MutableList<String>>()
+        for (edge in edges) {
+            if (edge.kind != NotesMapEdgeKind.SEMANTIC || edge.weight < CLUSTER_LINK_THRESHOLD) continue
+            val src = nodeById[edge.sourceId] ?: continue
+            val dst = nodeById[edge.targetId] ?: continue
+            if (src.kind != NotesMapNodeKind.NOTE || dst.kind != NotesMapNodeKind.NOTE) continue
+            adjacency.getOrPut(edge.sourceId) { mutableListOf() }.add(edge.targetId)
+            adjacency.getOrPut(edge.targetId) { mutableListOf() }.add(edge.sourceId)
+        }
+
+        val attachedByNote = HashMap<String, MutableList<String>>()
+        for (edge in edges) {
+            if (edge.kind == NotesMapEdgeKind.ATTACHMENT) {
+                attachedByNote.getOrPut(edge.sourceId) { mutableListOf() }.add(edge.targetId)
+            }
+        }
+
+        val visited = HashSet<String>()
+        val result = mutableListOf<NotesMapCluster>()
+        var clusterIdx = 0
+
+        for (startId in indexedNoteIds) {
+            if (!visited.add(startId)) continue
+            val componentNotes = mutableListOf<String>()
+            val queue = ArrayDeque<String>()
+            queue.addLast(startId)
+            while (queue.isNotEmpty()) {
+                val curr = queue.removeFirst()
+                componentNotes += curr
+                for (next in adjacency[curr].orEmpty()) {
+                    if (visited.add(next)) queue.addLast(next)
+                }
+            }
+            if (componentNotes.size < 2) continue
+
+            val memberIds = LinkedHashSet<String>(componentNotes)
+            for (nId in componentNotes) {
+                memberIds += attachedByNote[nId].orEmpty()
+            }
+            val memberNodes = memberIds.mapNotNull { nodeById[it] }
+            if (memberNodes.size < 2) continue
+
+            val cx = memberNodes.map { it.x }.average().toFloat()
+            val cy = memberNodes.map { it.y }.average().toFloat()
+            val maxDist = memberNodes.maxOf { hypot(it.x - cx, it.y - cy) }
+            val radius = (maxDist + 0.14f).coerceIn(0.18f, 0.72f)
+
+            val noteMembers = componentNotes.mapNotNull { nodeById[it] }
+            val conceptCounts = HashMap<String, Float>()
+            for (nm in noteMembers) {
+                nm.concepts.forEachIndexed { rank, c ->
+                    val folded = c.trim()
+                    if (folded.isNotEmpty()) {
+                        conceptCounts[folded] = (conceptCounts[folded] ?: 0f) + (nm.concepts.size - rank).toFloat()
+                    }
+                }
+            }
+            val topConcepts = conceptCounts.entries
+                .sortedWith(compareByDescending<Map.Entry<String, Float>> { it.value }.thenBy { it.key })
+                .take(2)
+                .map { it.key.replaceFirstChar { ch -> ch.uppercaseChar() } }
+            val label = if (topConcepts.isNotEmpty()) {
+                topConcepts.joinToString(" · ")
+            } else {
+                noteMembers.groupingBy { it.spaceName }.eachCount().maxByOrNull { it.value }?.key.orEmpty()
+            }
+
+            val dominantSpaceAccent = noteMembers.mapNotNull { it.spaceAccentColor }
+                .groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+            val dominantContainerColor = noteMembers.mapNotNull { it.containerColor }
+                .groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+
+            result += NotesMapCluster(
+                id = "cluster-${clusterIdx++}",
+                label = label,
+                nodeIds = memberIds.toList(),
+                centerX = cx,
+                centerY = cy,
+                radius = radius,
+                accentColor = dominantSpaceAccent,
+                containerColor = dominantContainerColor,
+            )
+        }
+
+        return result
     }
 
     private data class ExtractedVectorMeta(
@@ -1064,5 +1180,72 @@ fun filterLocalNeighborhood(
 
     val localNodes = graph.nodes.filter { it.id in visited }
     val localEdges = activeEdges.filter { it.sourceId in visited && it.targetId in visited }
-    return graph.copy(nodes = localNodes, edges = localEdges)
+    return graph.copy(nodes = localNodes, edges = localEdges, clusters = emptyList())
+}
+
+/**
+ * Repositions a local subgraph into a concentric similarity radar centered on [centerNodeId].
+ * Higher semantic similarity nodes sit closer to the origin; explicit-only links sit in an outer ring.
+ */
+fun layoutLocalRadar(
+    localGraph: NotesMapGraph,
+    centerNodeId: String,
+    minSemanticSimilarity: Float = 0.50f,
+): NotesMapGraph {
+    val nodeById = localGraph.nodes.associateBy { it.id }
+    val center = nodeById[centerNodeId] ?: return localGraph
+    val others = localGraph.nodes.filter { it.id != centerNodeId }
+    if (others.isEmpty()) {
+        return localGraph.copy(
+            nodes = listOf(center.copy(x = 0f, y = 0f)),
+            clusters = emptyList(),
+        )
+    }
+
+    val bestSemanticWeight = HashMap<String, Float>()
+    val attachmentIds = HashSet<String>()
+    for (edge in localGraph.edges) {
+        val otherId = when {
+            edge.sourceId == centerNodeId -> edge.targetId
+            edge.targetId == centerNodeId -> edge.sourceId
+            else -> continue
+        }
+        when (edge.kind) {
+            NotesMapEdgeKind.SEMANTIC -> {
+                val prev = bestSemanticWeight[otherId]
+                if (prev == null || edge.weight > prev) bestSemanticWeight[otherId] = edge.weight
+            }
+            NotesMapEdgeKind.ATTACHMENT -> attachmentIds += otherId
+            NotesMapEdgeKind.EXPLICIT_LINK -> Unit
+        }
+    }
+
+    val sortedOthers = others.sortedWith(
+        compareByDescending<NotesMapNode> { bestSemanticWeight[it.id] ?: -1f }
+            .thenByDescending { it.id in attachmentIds }
+            .thenBy { it.id }
+    )
+
+    val step = (2.0 * PI) / sortedOthers.size.toDouble()
+    val maxSim = 0.96f
+    val span = (maxSim - minSemanticSimilarity).coerceAtLeast(0.15f)
+    val startAngle = -PI / 3.0
+
+    val positioned = ArrayList<NotesMapNode>(localGraph.nodes.size)
+    positioned += center.copy(x = 0f, y = 0f)
+    sortedOthers.forEachIndexed { idx, node ->
+        val angle = startAngle + idx * step
+        val sim = bestSemanticWeight[node.id]
+        val radius = when {
+            sim != null -> (0.24f + ((maxSim - sim) / span).coerceIn(0f, 1f) * 0.58f).coerceIn(0.24f, 0.84f)
+            node.id in attachmentIds -> 0.34f
+            else -> 0.72f
+        }
+        positioned += node.copy(
+            x = (radius * cos(angle).toFloat()),
+            y = (radius * sin(angle).toFloat()),
+        )
+    }
+
+    return localGraph.copy(nodes = positioned, clusters = emptyList())
 }
