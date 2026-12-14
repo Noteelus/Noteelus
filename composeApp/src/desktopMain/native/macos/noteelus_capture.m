@@ -290,6 +290,32 @@ void ncap_tray_destroy(void) {
     });
 }
 
+void ncap_set_dock_visible(int32_t visible) {
+    ncap_run_on_main_async(^{
+        if (!NSApp) return;
+        NSApplicationActivationPolicy target = visible
+            ? NSApplicationActivationPolicyRegular
+            : NSApplicationActivationPolicyAccessory;
+        BOOL changed = ([NSApp activationPolicy] != target);
+        if (changed) {
+            [NSApp setActivationPolicy:target];
+        }
+        if (visible) {
+            dispatch_block_t activateBlock = ^{
+                if (@available(macOS 14.0, *)) {
+                    [NSApp activate];
+                } else {
+                    [NSApp activateIgnoringOtherApps:YES];
+                }
+            };
+            activateBlock();
+            if (changed) {
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(60 * NSEC_PER_MSEC)), dispatch_get_main_queue(), activateBlock);
+            }
+        }
+    });
+}
+
 // ---- CLIPBOARD & FRONTMOST APP ----
 
 int64_t ncap_pasteboard_change_count(void) {

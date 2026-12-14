@@ -664,6 +664,8 @@
     <string name="settings_close">Fechar</string>
     <string name="settings_section_general">Geral</string>
     <string name="settings_reopen_last_note">Reabrir a última nota ao iniciar</string>
+    <string name="settings_launch_at_startup">Iniciar com o sistema</string>
+    <string name="settings_launch_at_startup_desc">Inicia o Noteelus automaticamente ao iniciar sessão, minimizado na bandeja do sistema.</string>
     <string name="settings_section_editor">Editor</string>
     <string name="settings_line_numbers">Números de linha</string>
     <string name="settings_text_size">Tamanho do texto</string>

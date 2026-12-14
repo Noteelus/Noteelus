@@ -225,6 +225,8 @@ import noteelus.composeapp.generated.resources.settings_language_turkish
 import noteelus.composeapp.generated.resources.settings_line_numbers
 import noteelus.composeapp.generated.resources.settings_ask_import_destination
 import noteelus.composeapp.generated.resources.settings_ask_import_destination_description
+import noteelus.composeapp.generated.resources.settings_launch_at_startup
+import noteelus.composeapp.generated.resources.settings_launch_at_startup_desc
 import noteelus.composeapp.generated.resources.settings_reopen_last_note
 import noteelus.composeapp.generated.resources.keychain_settings_section_title
 import noteelus.composeapp.generated.resources.mcp_settings_status_error
@@ -480,6 +482,7 @@ fun SettingsScreen(
                 }
 
                 // Group 1: Général + Google Drive & Agenda
+                val captureState by DesktopCaptureBridge.settingsFlow.collectAsState()
                 val googleBadgeColor = when {
                     driveConflicts.isNotEmpty() -> SettingsStatusAmber
                     driveAccount is DriveAccount.SignedIn -> SettingsStatusGreen
@@ -509,6 +512,18 @@ fun SettingsScreen(
                                     onCheckedChange = { checked -> coroutineScope.launch { userPreferencesRepository.setReopenLastNoteAtLaunch(checked) } },
                                 )
                             },
+                            if (platformIsDesktop() && captureState.isAvailable && DesktopCaptureBridge.controller != null) {
+                                {
+                                    SettingsSwitchRow(
+                                        label = stringResource(Res.string.settings_launch_at_startup),
+                                        description = stringResource(Res.string.settings_launch_at_startup_desc),
+                                        checked = captureState.launchAtStartup,
+                                        onCheckedChange = { checked ->
+                                            DesktopCaptureBridge.controller?.setLaunchAtStartup(checked)
+                                        },
+                                    )
+                                }
+                            } else null,
                             {
                                 SettingsSwitchRow(
                                     label = stringResource(Res.string.settings_ask_import_destination),
@@ -619,7 +634,6 @@ fun SettingsScreen(
                 val hasVaultLock = containerVault?.isAvailable == true
                 val showLockSection = appLock != null || hasVaultLock
                 val showKeychainSection = clipboardController != null
-                val captureState by DesktopCaptureBridge.settingsFlow.collectAsState()
                 val showCaptureSection = platformIsDesktop() && captureState.isAvailable && DesktopCaptureBridge.controller != null
                 val mcpState by DesktopMcpBridge.settingsFlow.collectAsState()
                 val showMcpSection = platformIsDesktop() && mcpState.isAvailable && DesktopMcpBridge.controller != null

@@ -33,6 +33,10 @@ class DesktopCaptureSettings(
         get() = settings.boolean(KEY_CLOSE_TO_TRAY) ?: true
         set(value) = settings.setBoolean(KEY_CLOSE_TO_TRAY, value)
 
+    var launchAtStartup: Boolean
+        get() = settings.boolean(KEY_LAUNCH_AT_STARTUP) ?: false
+        set(value) = settings.setBoolean(KEY_LAUNCH_AT_STARTUP, value)
+
     var defaultDestinationKind: CaptureDestinationKind
         get() = CaptureDestinationKind.fromWire(settings.string(KEY_DEFAULT_DEST_KIND))
         set(value) = settings.setString(KEY_DEFAULT_DEST_KIND, value.wireValue)
@@ -146,6 +150,7 @@ class DesktopCaptureSettings(
             isAvailable = true,
             trayEnabled = trayEnabled,
             closeToTray = closeToTray,
+            launchAtStartup = launchAtStartup,
             defaultDestinationKind = defaultDestinationKind,
             defaultDestinationNoteId = defaultDestinationNoteId,
             directSilentSave = directSilentSave,
@@ -182,6 +187,7 @@ class DesktopCaptureSettings(
     companion object {
         private const val KEY_TRAY_ENABLED = "capture.tray.enabled"
         private const val KEY_CLOSE_TO_TRAY = "capture.tray.closeToTray"
+        private const val KEY_LAUNCH_AT_STARTUP = "desktop.autostart.enabled"
         private const val KEY_DEFAULT_DEST_KIND = "capture.dest.kind"
         private const val KEY_DEFAULT_DEST_NOTE_ID = "capture.dest.noteId"
         private const val KEY_DIRECT_SILENT_SAVE = "capture.silentSave"

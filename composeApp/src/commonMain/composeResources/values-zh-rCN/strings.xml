@@ -649,6 +649,8 @@
     <string name="settings_close">关闭</string>
     <string name="settings_section_general">常规</string>
     <string name="settings_reopen_last_note">启动时重新打开上次的笔记</string>
+    <string name="settings_launch_at_startup">开机自动启动</string>
+    <string name="settings_launch_at_startup_desc">登录系统时自动启动 Noteelus，并最小化到菜单栏 / 托盘。</string>
     <string name="settings_section_editor">编辑器</string>
     <string name="settings_line_numbers">行号</string>
     <string name="settings_text_size">字体大小</string>

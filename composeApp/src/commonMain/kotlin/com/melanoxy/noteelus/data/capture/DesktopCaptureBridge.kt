@@ -89,6 +89,7 @@ data class DesktopCaptureSettingsSnapshot(
     val isAvailable: Boolean = false,
     val trayEnabled: Boolean = true,
     val closeToTray: Boolean = true,
+    val launchAtStartup: Boolean = false,
     val defaultDestinationKind: CaptureDestinationKind = CaptureDestinationKind.CLIPBOARD,
     val defaultDestinationNoteId: Long? = null,
     val directSilentSave: Boolean = false,
@@ -114,6 +115,7 @@ data class DesktopCaptureSettingsSnapshot(
 interface DesktopCaptureController {
     fun setTrayEnabled(enabled: Boolean)
     fun setCloseToTray(enabled: Boolean)
+    fun setLaunchAtStartup(enabled: Boolean) {}
     fun setDefaultDestination(kind: CaptureDestinationKind, noteId: Long?)
     fun setDirectSilentSave(enabled: Boolean)
     fun setVideoFormat(format: CaptureVideoFormat)

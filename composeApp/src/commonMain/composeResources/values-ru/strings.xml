@@ -694,6 +694,8 @@
     <string name="settings_close">Закрыть</string>
     <string name="settings_section_general">Основные</string>
     <string name="settings_reopen_last_note">Открывать последнюю заметку при запуске</string>
+    <string name="settings_launch_at_startup">Запускать при входе в систему</string>
+    <string name="settings_launch_at_startup_desc">Автоматически запускает Noteelus при входе в систему, свернутым в системный трей.</string>
     <string name="settings_section_editor">Редактор</string>
     <string name="settings_line_numbers">Номера строк</string>
     <string name="settings_text_size">Размер текста</string>

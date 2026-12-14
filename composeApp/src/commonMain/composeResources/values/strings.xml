@@ -671,6 +671,8 @@
     <string name="settings_close">Close</string>
     <string name="settings_section_general">General</string>
     <string name="settings_reopen_last_note">Reopen the last note at launch</string>
+    <string name="settings_launch_at_startup">Launch at startup</string>
+    <string name="settings_launch_at_startup_desc">Automatically start Noteelus at login, minimized to the menu bar / system tray.</string>
     <string name="settings_section_editor">Editor</string>
     <string name="settings_line_numbers">Line numbers</string>
     <string name="settings_text_size">Text size</string>

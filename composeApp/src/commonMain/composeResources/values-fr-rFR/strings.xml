@@ -663,6 +663,8 @@
     <string name="settings_close">Fermer</string>
     <string name="settings_section_general">Général</string>
     <string name="settings_reopen_last_note">Rouvrir la dernière note au lancement</string>
+    <string name="settings_launch_at_startup">Lancer au démarrage</string>
+    <string name="settings_launch_at_startup_desc">Démarre Noteelus automatiquement à l’ouverture de session, en mode minimal dans la barre système.</string>
     <string name="settings_section_editor">Éditeur</string>
     <string name="settings_line_numbers">Numéros de ligne</string>
     <string name="settings_text_size">Taille du texte</string>
