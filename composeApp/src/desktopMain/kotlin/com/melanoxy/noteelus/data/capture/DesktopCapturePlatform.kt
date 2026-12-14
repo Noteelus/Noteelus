@@ -85,6 +85,7 @@ interface DesktopCapturePlatform {
     fun listWindows(): List<CaptureWindowInfo>
     fun captureRectToPng(x: Double, y: Double, w: Double, h: Double, windowId: Long, outPngPath: String): Result<Unit>
     fun captureRectBgra(x: Double, y: Double, w: Double, h: Double): BgraFrame?
+    fun captureRectBestBgra(x: Double, y: Double, w: Double, h: Double): BgraFrame? = captureRectBgra(x, y, w, h)
 
     fun ocrPng(pngPath: String): Result<String>
 

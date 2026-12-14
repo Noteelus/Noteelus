@@ -718,6 +718,76 @@ int32_t ncap_capture_rect_bgra(
     return needed;
 }
 
+void *ncap_capture_rect_bgra_alloc(
+    double x,
+    double y,
+    double w,
+    double h,
+    int32_t bestResolution,
+    int32_t *outW,
+    int32_t *outH,
+    int32_t *outByteLen
+) {
+    if (outW) *outW = 0;
+    if (outH) *outH = 0;
+    if (outByteLen) *outByteLen = 0;
+    CGRect rect = CGRectMake(x, y, fmax(1.0, w), fmax(1.0, h));
+    CGWindowImageOption opts = bestResolution ? kCGWindowImageBestResolution : kCGWindowImageNominalResolution;
+    CGImageRef cgImg = CGWindowListCreateImage(
+        rect,
+        kCGWindowListOptionOnScreenOnly,
+        kCGNullWindowID,
+        opts
+    );
+    if (!cgImg) return NULL;
+    size_t iw = CGImageGetWidth(cgImg);
+    size_t ih = CGImageGetHeight(cgImg);
+    if (iw == 0 || ih == 0 || iw > (SIZE_MAX / 4) || (iw * 4) > (SIZE_MAX / ih)) {
+        CGImageRelease(cgImg);
+        return NULL;
+    }
+    size_t needed = iw * ih * 4;
+    if (needed > (size_t)INT32_MAX) {
+        CGImageRelease(cgImg);
+        return NULL;
+    }
+    void *buf = malloc(needed);
+    if (!buf) {
+        CGImageRelease(cgImg);
+        return NULL;
+    }
+    CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    if (!cs) cs = CGColorSpaceCreateDeviceRGB();
+    CGContextRef ctx = CGBitmapContextCreate(
+        buf,
+        iw,
+        ih,
+        8,
+        iw * 4,
+        cs,
+        kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little
+    );
+    CGColorSpaceRelease(cs);
+    if (!ctx) {
+        free(buf);
+        CGImageRelease(cgImg);
+        return NULL;
+    }
+    CGContextSetBlendMode(ctx, kCGBlendModeCopy);
+    CGContextSetInterpolationQuality(ctx, kCGInterpolationNone);
+    CGContextDrawImage(ctx, CGRectMake(0, 0, (CGFloat)iw, (CGFloat)ih), cgImg);
+    CGContextRelease(ctx);
+    CGImageRelease(cgImg);
+    if (outW) *outW = (int32_t)iw;
+    if (outH) *outH = (int32_t)ih;
+    if (outByteLen) *outByteLen = (int32_t)needed;
+    return buf;
+}
+
+void ncap_free_buffer(void *ptr) {
+    if (ptr) free(ptr);
+}
+
 // ---- OCR (Vision) ----
 
 int32_t ncap_ocr_png(const char *pngPath, char *outUtf8, int32_t outCap, char *errBuf, int32_t errLen) {

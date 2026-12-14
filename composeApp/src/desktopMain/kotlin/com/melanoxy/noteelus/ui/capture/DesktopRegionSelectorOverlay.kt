@@ -33,6 +33,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -47,6 +48,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Window
@@ -56,6 +59,9 @@ import com.melanoxy.noteelus.data.capture.CaptureAudioSource
 import com.melanoxy.noteelus.data.capture.CaptureVideoFormat
 import com.melanoxy.noteelus.data.capture.CaptureWindowInfo
 import com.melanoxy.noteelus.data.capture.DesktopGlobalHotkeyRegistry
+import com.melanoxy.noteelus.data.capture.FrozenScreenSnapshot
+import com.melanoxy.noteelus.data.capture.SelectorScreenEntry
+import com.melanoxy.noteelus.data.capture.computeFrozenBackdropSourceRect
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
@@ -64,6 +70,8 @@ import java.awt.Cursor
 import java.awt.GraphicsEnvironment
 import java.awt.KeyEventDispatcher
 import java.awt.KeyboardFocusManager
+import java.awt.event.ComponentAdapter
+import java.awt.event.ComponentEvent
 import java.awt.event.KeyEvent as AwtKeyEvent
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -127,6 +135,8 @@ internal fun DesktopRegionSelectorOverlay(
     visible: Boolean,
     purpose: CaptureOverlayPurpose,
     windows: List<CaptureWindowInfo>,
+    screens: List<SelectorScreenEntry> = emptyList(),
+    initialActiveScreenIndex: Int = 0,
     initialVideoFormat: CaptureVideoFormat,
     initialAudioSource: CaptureAudioSource,
     appearance: UserPreferencesEntity,
@@ -136,12 +146,17 @@ internal fun DesktopRegionSelectorOverlay(
 ) {
     if (!visible) return
 
-    val (allScreens, initialActiveIndex) = remember(visible) {
-        val rawScreens = runCatching {
-            GraphicsEnvironment.getLocalGraphicsEnvironment().screenDevices.map { it.defaultConfiguration.bounds }
-        }.getOrDefault(emptyList())
-        val pointer = runCatching { java.awt.MouseInfo.getPointerInfo()?.location }.getOrNull()
-        resolveOverlayScreens(rawScreens, pointer)
+    val (resolvedScreens, initialActiveIndex) = remember(visible, screens, initialActiveScreenIndex) {
+        if (screens.isNotEmpty()) {
+            screens to initialActiveScreenIndex.coerceIn(0, screens.lastIndex)
+        } else {
+            val rawScreens = runCatching {
+                GraphicsEnvironment.getLocalGraphicsEnvironment().screenDevices.map { it.defaultConfiguration.bounds }
+            }.getOrDefault(emptyList())
+            val pointer = runCatching { java.awt.MouseInfo.getPointerInfo()?.location }.getOrNull()
+            val (boundsList, idx) = resolveOverlayScreens(rawScreens, pointer)
+            boundsList.map { SelectorScreenEntry(bounds = it, frozen = null) } to idx
+        }
     }
 
     val currentOnCancel by rememberUpdatedState(onCancel)
@@ -165,7 +180,7 @@ internal fun DesktopRegionSelectorOverlay(
         }
     }
 
-    var activeScreenIndex by remember(visible) { mutableIntStateOf(initialActiveIndex) }
+    var activeScreenIndex by remember(visible, initialActiveIndex) { mutableIntStateOf(initialActiveIndex) }
     var subMode by remember(visible, purpose) {
         mutableStateOf(
             if (purpose == CaptureOverlayPurpose.SCROLL_MANUAL) SelectionSubMode.AREA
@@ -182,7 +197,9 @@ internal fun DesktopRegionSelectorOverlay(
 
     val allowWindowAndFull = purpose == CaptureOverlayPurpose.SCREENSHOT || purpose == CaptureOverlayPurpose.VIDEO
 
-    allScreens.forEachIndexed { screenIndex, screenBounds ->
+    resolvedScreens.forEachIndexed { screenIndex, screenEntry ->
+        val screenBounds = screenEntry.bounds
+        val frozenSnapshot = screenEntry.frozen
         key(screenIndex, screenBounds) {
             val winTitle = "Noteelus Sélection #$screenIndex"
             val windowState = rememberWindowState(
@@ -206,10 +223,32 @@ internal fun DesktopRegionSelectorOverlay(
                     } else false
                 },
             ) {
+                var windowOrigin by remember(window, screenBounds) {
+                    val loc = runCatching { window.locationOnScreen }.getOrNull()
+                    mutableStateOf((loc?.x ?: screenBounds.x).toDouble() to (loc?.y ?: screenBounds.y).toDouble())
+                }
+                DisposableEffect(window, screenBounds) {
+                    fun syncOrigin() {
+                        runCatching { window.locationOnScreen }.getOrNull()?.let { loc ->
+                            windowOrigin = loc.x.toDouble() to loc.y.toDouble()
+                        }
+                    }
+                    syncOrigin()
+                    val listener = object : ComponentAdapter() {
+                        override fun componentMoved(e: ComponentEvent?) = syncOrigin()
+                        override fun componentResized(e: ComponentEvent?) = syncOrigin()
+                        override fun componentShown(e: ComponentEvent?) = syncOrigin()
+                    }
+                    window.addComponentListener(listener)
+                    onDispose { window.removeComponentListener(listener) }
+                }
                 LaunchedEffect(window, screenBounds) {
                     onConfigureScreenWindow(winTitle, screenBounds)
                     delay(50L)
                     onConfigureScreenWindow(winTitle, screenBounds)
+                    runCatching { window.locationOnScreen }.getOrNull()?.let { loc ->
+                        windowOrigin = loc.x.toDouble() to loc.y.toDouble()
+                    }
                 }
 
                 val density = LocalDensity.current.density
@@ -373,27 +412,15 @@ internal fun DesktopRegionSelectorOverlay(
                                 }
                             },
                     ) {
-                        Canvas(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
-                        ) {
-                            drawRect(Color.Black.copy(alpha = 0.36f))
-                            if (activeRectPx != null && activeRectPx.width > 2f && activeRectPx.height > 2f) {
-                                drawRect(
-                                    color = Color.Transparent,
-                                    topLeft = activeRectPx.topLeft,
-                                    size = Size(activeRectPx.width, activeRectPx.height),
-                                    blendMode = BlendMode.Clear,
-                                )
-                                drawRect(
-                                    color = Color(0xFF4BA3FF),
-                                    topLeft = activeRectPx.topLeft,
-                                    size = Size(activeRectPx.width, activeRectPx.height),
-                                    style = Stroke(width = 2.5f),
-                                )
-                            }
-                        }
+                        RegionSelectorCanvas(
+                            frozenSnapshot = frozenSnapshot,
+                            screenBounds = screenBounds,
+                            windowOriginX = windowOrigin.first,
+                            windowOriginY = windowOrigin.second,
+                            density = density,
+                            activeRectPx = activeRectPx,
+                            modifier = Modifier.fillMaxSize(),
+                        )
 
                         // Live size pill
                         if (activeRectPx != null && activeRectPx.width > 12f && activeRectPx.height > 12f) {
@@ -474,6 +501,70 @@ internal fun DesktopRegionSelectorOverlay(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun RegionSelectorCanvas(
+    frozenSnapshot: FrozenScreenSnapshot?,
+    screenBounds: java.awt.Rectangle,
+    windowOriginX: Double,
+    windowOriginY: Double,
+    density: Float,
+    activeRectPx: Rect?,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier) {
+        if (frozenSnapshot != null) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val safeDensity = if (density > 0f) density else 1f
+                val dstW = size.width.roundToInt().coerceAtLeast(1)
+                val dstH = size.height.roundToInt().coerceAtLeast(1)
+                val (srcOffset, srcSize) = computeFrozenBackdropSourceRect(
+                    screenBounds = screenBounds,
+                    imageWidthPx = frozenSnapshot.pixelWidth,
+                    imageHeightPx = frozenSnapshot.pixelHeight,
+                    windowOriginX = windowOriginX,
+                    windowOriginY = windowOriginY,
+                    windowLogicalWidth = (size.width / safeDensity).toDouble(),
+                    windowLogicalHeight = (size.height / safeDensity).toDouble(),
+                )
+                val quality = if (srcSize.width == dstW && srcSize.height == dstH) {
+                    FilterQuality.None
+                } else {
+                    FilterQuality.Low
+                }
+                drawImage(
+                    image = frozenSnapshot.imageBitmap,
+                    srcOffset = srcOffset,
+                    srcSize = srcSize,
+                    dstOffset = IntOffset.Zero,
+                    dstSize = IntSize(dstW, dstH),
+                    filterQuality = quality,
+                )
+            }
+        }
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
+        ) {
+            drawRect(Color.Black.copy(alpha = 0.36f))
+            if (activeRectPx != null && activeRectPx.width > 2f && activeRectPx.height > 2f) {
+                drawRect(
+                    color = Color.Transparent,
+                    topLeft = activeRectPx.topLeft,
+                    size = Size(activeRectPx.width, activeRectPx.height),
+                    blendMode = BlendMode.Clear,
+                )
+                drawRect(
+                    color = Color(0xFF4BA3FF),
+                    topLeft = activeRectPx.topLeft,
+                    size = Size(activeRectPx.width, activeRectPx.height),
+                    style = Stroke(width = 2.5f),
+                )
             }
         }
     }

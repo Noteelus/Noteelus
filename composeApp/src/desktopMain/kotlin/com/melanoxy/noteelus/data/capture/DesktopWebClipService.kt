@@ -105,53 +105,58 @@ class DesktopWebClipService(
         customTitle: String,
         region: RegionSelectionResult,
         destination: CaptureDestination,
+        preCapturedPngBytes: ByteArray? = null,
     ): CaptureWriteResult = withContext(Dispatchers.IO) {
         val cleanUrl = normalizeUrl(url)
-        val tmp = File.createTempFile("noteelus-easel-", ".png")
-        try {
-            val cap = platform.captureRectToPng(
-                x = region.x,
-                y = region.y,
-                w = region.width,
-                h = region.height,
-                windowId = region.windowId,
-                outPngPath = tmp.absolutePath,
-            )
-            if (cap.isFailure) {
-                return@withContext CaptureWriteResult.Error(cap.exceptionOrNull()?.message ?: "Capture visuelle impossible")
+        val pngBytes = if (preCapturedPngBytes != null && preCapturedPngBytes.isNotEmpty()) {
+            preCapturedPngBytes
+        } else {
+            val tmp = File.createTempFile("noteelus-easel-", ".png")
+            try {
+                val cap = platform.captureRectToPng(
+                    x = region.x,
+                    y = region.y,
+                    w = region.width,
+                    h = region.height,
+                    windowId = region.windowId,
+                    outPngPath = tmp.absolutePath,
+                )
+                if (cap.isFailure) {
+                    return@withContext CaptureWriteResult.Error(cap.exceptionOrNull()?.message ?: "Capture visuelle impossible")
+                }
+                tmp.readBytes()
+            } finally {
+                runCatching { tmp.delete() }
             }
-            val pngBytes = tmp.readBytes()
-            val db = region.displayBounds
-            val cropL = ((region.x - db.x) / db.width.coerceAtLeast(1)).toFloat().coerceIn(0f, 0.95f)
-            val cropT = ((region.y - db.y) / db.height.coerceAtLeast(1)).toFloat().coerceIn(0f, 0.95f)
-            val cropW = (region.width / db.width.coerceAtLeast(1)).toFloat().coerceIn(0.05f, 1f - cropL)
-            val cropH = (region.height / db.height.coerceAtLeast(1)).toFloat().coerceIn(0.05f, 1f - cropT)
-
-            val finalTitle = customTitle.trim().ifEmpty { extractDomainFromUrl(cleanUrl) ?: "Carte web" }
-            val meta = NoteeWebClipMeta(
-                title = finalTitle,
-                url = cleanUrl,
-                mode = NoteeWebClipMode.EASEL,
-                crop = NoteeWebClipCrop(cropL, cropT, cropW, cropH),
-                viewportWidth = db.width.coerceIn(320, 4096),
-                viewportHeight = db.height.coerceIn(240, 4096),
-                scrollY = 0,
-                updatedIso = Instant.now().toString(),
-                domain = extractDomainFromUrl(cleanUrl),
-            )
-            noteWriter.writeWebClip(
-                destination = destination,
-                meta = meta,
-                imageAttachment = CaptureAttachmentInput(
-                    fileName = "webclip-easel-${System.currentTimeMillis()}.png",
-                    extension = "png",
-                    bytes = pngBytes,
-                    caption = finalTitle,
-                ),
-            )
-        } finally {
-            runCatching { tmp.delete() }
         }
+        val db = region.displayBounds
+        val cropL = ((region.x - db.x) / db.width.coerceAtLeast(1)).toFloat().coerceIn(0f, 0.95f)
+        val cropT = ((region.y - db.y) / db.height.coerceAtLeast(1)).toFloat().coerceIn(0f, 0.95f)
+        val cropW = (region.width / db.width.coerceAtLeast(1)).toFloat().coerceIn(0.05f, 1f - cropL)
+        val cropH = (region.height / db.height.coerceAtLeast(1)).toFloat().coerceIn(0.05f, 1f - cropT)
+
+        val finalTitle = customTitle.trim().ifEmpty { extractDomainFromUrl(cleanUrl) ?: "Carte web" }
+        val meta = NoteeWebClipMeta(
+            title = finalTitle,
+            url = cleanUrl,
+            mode = NoteeWebClipMode.EASEL,
+            crop = NoteeWebClipCrop(cropL, cropT, cropW, cropH),
+            viewportWidth = db.width.coerceIn(320, 4096),
+            viewportHeight = db.height.coerceIn(240, 4096),
+            scrollY = 0,
+            updatedIso = Instant.now().toString(),
+            domain = extractDomainFromUrl(cleanUrl),
+        )
+        noteWriter.writeWebClip(
+            destination = destination,
+            meta = meta,
+            imageAttachment = CaptureAttachmentInput(
+                fileName = "webclip-easel-${System.currentTimeMillis()}.png",
+                extension = "png",
+                bytes = pngBytes,
+                caption = finalTitle,
+            ),
+        )
     }
 
     internal suspend fun fetchText(url: String): Result<String> = runCatching {
