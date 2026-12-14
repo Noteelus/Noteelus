@@ -24,6 +24,7 @@ import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.data.semantic.NotesMapChunkInfo
+import com.melanoxy.noteelus.data.semantic.NotesMapCluster
 import com.melanoxy.noteelus.data.semantic.NotesMapCoverage
 import com.melanoxy.noteelus.data.semantic.NotesMapEdge
 import com.melanoxy.noteelus.data.semantic.NotesMapEdgeKind
@@ -47,13 +48,20 @@ import kotlin.test.assertTrue
 
 class NotesMapPreviewRenderTest {
 
+    private fun spectrum64(seed: Int): List<Float> = List(64) { i ->
+        val raw = kotlin.math.sin((i + 1) * (seed * 0.37 + 1.13)) +
+            0.6 * kotlin.math.cos((i + 3) * (seed * 0.71 + 0.41)) -
+            0.35 * kotlin.math.sin((i + 5) * 2.17)
+        (raw / 1.95).toFloat().coerceIn(-1f, 1f)
+    }
+
     private fun sampleGraph(): NotesMapGraph {
         val nodes = listOf(
             // Cluster A: Travail / IA
-            NotesMapNode("n1", NotesMapNodeKind.NOTE, 1L, "u1", "Architecture ONNX", null, 1L, "Travail", AccentColor.Blue, ContainerColor.Blue, "Projets / IA", "Pipeline EmbeddingGemma 2 Q4 en 256 dimensions quantifiées int8.", true, false, true, 4, 2, 3, -0.44f, -0.28f),
-            NotesMapNode("n2", NotesMapNodeKind.NOTE, 2L, "u2", "Sync Drive Vecteurs", null, 1L, "Travail", AccentColor.Blue, ContainerColor.Blue, "Projets / IA", "Index différentiel compact synchronisé vers Android sans modèle local.", true, false, false, 3, 1, 2, -0.58f, -0.10f),
-            NotesMapNode("n3", NotesMapNodeKind.NOTE, 3L, "u3", "Notes coffre chiffrement", null, 1L, "Travail", AccentColor.Blue, ContainerColor.Violet, "Coffre / Sécurité", "Vecteurs scellés AES-GCM déverrouillés en mémoire vive uniquement.", true, true, false, 2, 1, 2, -0.26f, -0.39f),
-            NotesMapNode("n4", NotesMapNodeKind.NOTE, 4L, "u4", "Benchmark latence CPU", null, 1L, "Travail", AccentColor.Blue, ContainerColor.Blue, "Projets / IA", "Inférence sub-50 ms par requête sur Apple Silicon.", true, false, false, 2, 0, 2, -0.48f, -0.46f),
+            NotesMapNode("n1", NotesMapNodeKind.NOTE, 1L, "u1", "Architecture ONNX", "cpu", 1L, "Travail", AccentColor.Blue, ContainerColor.Blue, "Projets / IA", "Pipeline EmbeddingGemma 2 Q4 en 256 dimensions quantifiées int8.", true, false, true, 4, 2, 3, -0.52f, -0.34f, spectrum64(1), listOf(NotesMapChunkInfo(3, "EmbeddingGemma 2 ONNX Runtime Q4 + Matryoshka 256D", SemanticModality.TEXT)), listOf("onnx", "embedding", "vecteurs", "runtime")),
+            NotesMapNode("n2", NotesMapNodeKind.NOTE, 2L, "u2", "Sync Drive Vecteurs", "cloud", 1L, "Travail", AccentColor.Blue, ContainerColor.Blue, "Projets / IA", "Index différentiel compact synchronisé vers Android sans modèle local.", true, false, false, 3, 1, 2, -0.72f, -0.14f, spectrum64(2), emptyList(), listOf("drive", "android", "vecteurs")),
+            NotesMapNode("n3", NotesMapNodeKind.NOTE, 3L, "u3", "Notes coffre chiffrement", "lock", 1L, "Travail", AccentColor.Blue, ContainerColor.Violet, "Coffre / Sécurité", "Vecteurs scellés AES-GCM déverrouillés en mémoire vive uniquement.", true, true, false, 2, 1, 2, -0.30f, -0.44f, spectrum64(3), emptyList(), listOf("aes-gcm", "coffre", "chiffrement")),
+            NotesMapNode("n4", NotesMapNodeKind.NOTE, 4L, "u4", "Benchmark latence CPU", "chart", 1L, "Travail", AccentColor.Blue, ContainerColor.Blue, "Projets / IA", "Inférence sub-50 ms par requête sur Apple Silicon.", true, false, false, 2, 0, 2, -0.58f, -0.58f, spectrum64(4), emptyList(), listOf("benchmark", "latence", "cpu")),
 
             // Cluster B: Voyages / Lisbonne + Média
             NotesMapNode(
@@ -62,24 +70,22 @@ class NotesMapPreviewRenderTest {
                 noteId = 5L,
                 noteUuid = "u5",
                 title = "Escapade Lisbonne",
-                icon = null,
+                icon = "plane",
                 spaceId = 2L,
                 spaceName = "Perso",
                 spaceAccentColor = AccentColor.Coral,
                 containerColor = ContainerColor.Coral,
                 pathLabel = "Voyages / Europe",
-                snippet = "Tram 28, Alfama au coucher du soleil et pasteis de nata.",
+                snippet = "Tram 28, Alfama au coucher du soleil et pastéis de nata.",
                 isIndexed = true,
                 isEncryptedUnlocked = false,
                 isFavorite = true,
                 chunkCount = 4,
                 explicitLinkCount = 2,
-                semanticNeighborCount = 3,
-                x = 0.42f,
+                semanticNeighborCount = 4,
+                x = 0.44f,
                 y = -0.18f,
-                vectorFingerprint = List(32) { idx ->
-                    kotlin.math.sin((idx + 1) * 0.65).toFloat()
-                },
+                vectorFingerprint = spectrum64(5),
                 chunks = listOf(
                     NotesMapChunkInfo(1, "Itinéraire Lisbonne : arrivée à Baixa, montée en tram 28 vers Alfama.", SemanticModality.TEXT),
                     NotesMapChunkInfo(14, "Coucher de soleil depuis le miradouro de Santa Luzia et Belém.", SemanticModality.TEXT),
@@ -88,18 +94,19 @@ class NotesMapPreviewRenderTest {
                 ),
                 concepts = listOf("lisbonne", "alfama", "tram", "portugal", "belém"),
             ),
-            NotesMapNode("n6", NotesMapNodeKind.NOTE, 6L, "u6", "Hôtels & cafés Alfama", null, 2L, "Perso", AccentColor.Coral, ContainerColor.Coral, "Voyages / Europe", "Sélection de miradouros et petites adresses calmes.", true, false, false, 2, 1, 2, 0.56f, -0.34f),
-            NotesMapNode("n7", NotesMapNodeKind.NOTE, 7L, "u7", "Carnet Porto octobre", null, 2L, "Perso", AccentColor.Coral, ContainerColor.Gold, "Voyages / Europe", "Librairie Lello, pont Dom-Luís et vallée du Douro.", true, false, false, 3, 1, 2, 0.60f, -0.02f),
-            NotesMapNode("f1", NotesMapNodeKind.IMAGE, 5L, "u5", "coucher-soleil-tage.jpg", null, 2L, "Perso", AccentColor.Coral, ContainerColor.Coral, "Voyages / Europe · Escapade Lisbonne", "Vue dorée sur le Tage depuis Santa Luzia.", true, false, false, 1, 0, 1, 0.30f, -0.35f),
+            NotesMapNode("n6", NotesMapNodeKind.NOTE, 6L, "u6", "Hôtels & cafés Alfama", "coffee", 2L, "Perso", AccentColor.Coral, ContainerColor.Coral, "Voyages / Europe", "Sélection de miradouros et petites adresses calmes.", true, false, false, 2, 1, 2, 0.64f, -0.42f, spectrum64(6), emptyList(), listOf("alfama", "cafés", "hôtels")),
+            NotesMapNode("n7", NotesMapNodeKind.NOTE, 7L, "u7", "Carnet Porto octobre", "compass", 2L, "Perso", AccentColor.Coral, ContainerColor.Gold, "Voyages / Europe", "Librairie Lello, pont Dom-Luís et vallée du Douro.", true, false, false, 3, 1, 2, 0.72f, 0.04f, spectrum64(7), emptyList(), listOf("porto", "douro", "portugal")),
+            NotesMapNode("n13", NotesMapNodeKind.NOTE, 13L, "u13", "Itinéraire train Côte", "train", 2L, "Perso", AccentColor.Coral, ContainerColor.Coral, "Voyages / Europe", "Correspondances Lisbonne -> Sintra -> Cascais.", true, false, false, 2, 0, 2, 0.24f, 0.02f, spectrum64(13), emptyList(), listOf("train", "sintra", "lisbonne")),
+            NotesMapNode("f1", NotesMapNodeKind.IMAGE, 5L, "u5", "coucher-soleil-tage.jpg", null, 2L, "Perso", AccentColor.Coral, ContainerColor.Coral, "Voyages / Europe · Escapade Lisbonne", "Vue dorée sur le Tage depuis Santa Luzia.", true, false, false, 1, 0, 1, 0.30f, -0.38f, spectrum64(15)),
 
             // Cluster C: Cuisine / Maison
-            NotesMapNode("n8", NotesMapNodeKind.NOTE, 8L, "u8", "Tarte aux pommes caramélisée", null, 3L, "Maison", AccentColor.Green, ContainerColor.Green, "Cuisine / Desserts", "Pâte sablée maison, pommes Golden et pointe de cannelle.", true, false, false, 2, 1, 2, 0.08f, 0.46f),
-            NotesMapNode("n9", NotesMapNodeKind.NOTE, 9L, "u9", "Crêpes bretonnes", null, 3L, "Maison", AccentColor.Green, ContainerColor.Green, "Cuisine / Desserts", "Repos de pâte 1h, beurre demi-sel.", true, false, false, 2, 1, 2, -0.10f, 0.54f),
-            NotesMapNode("n10", NotesMapNodeKind.NOTE, 10L, "u10", "Menu dîner samedi", null, 3L, "Maison", AccentColor.Green, ContainerColor.Green, "Cuisine / Repas", "Entrée légère + tarte aux pommes en dessert.", true, false, false, 1, 1, 2, 0.24f, 0.58f),
+            NotesMapNode("n8", NotesMapNodeKind.NOTE, 8L, "u8", "Tarte aux pommes caramélisée", "recipe", 3L, "Maison", AccentColor.Green, ContainerColor.Green, "Cuisine / Desserts", "Pâte sablée maison, pommes Golden et pointe de cannelle.", true, false, false, 2, 1, 2, 0.06f, 0.50f, spectrum64(8), emptyList(), listOf("pommes", "tarte", "cannelle")),
+            NotesMapNode("n9", NotesMapNodeKind.NOTE, 9L, "u9", "Crêpes bretonnes", "utensils", 3L, "Maison", AccentColor.Green, ContainerColor.Green, "Cuisine / Desserts", "Repos de pâte 1h, beurre demi-sel.", true, false, false, 2, 1, 2, -0.16f, 0.62f, spectrum64(9), emptyList(), listOf("crêpes", "beurre", "pâte")),
+            NotesMapNode("n10", NotesMapNodeKind.NOTE, 10L, "u10", "Menu dîner samedi", "book", 3L, "Maison", AccentColor.Green, ContainerColor.Green, "Cuisine / Repas", "Entrée légère + tarte aux pommes en dessert.", true, false, false, 1, 1, 2, 0.28f, 0.64f, spectrum64(10), emptyList(), listOf("menu", "dîner", "dessert")),
 
-            // Unindexed outer ring notes
-            NotesMapNode("n11", NotesMapNodeKind.NOTE, 11L, "u11", "Idées rapides vrac", null, 1L, "Travail", AccentColor.Blue, null, "Inbox", "À trier plus tard", false, false, false, 0, 1, 0, -0.82f, 0.67f),
-            NotesMapNode("n12", NotesMapNodeKind.NOTE, 12L, "u12", "Liste courses bricolage", null, 3L, "Maison", AccentColor.Green, null, "Atelier", "Visserie et vernis mat", false, false, false, 0, 0, 0, 0.78f, 0.72f),
+            // Unindexed outer notes
+            NotesMapNode("n11", NotesMapNodeKind.NOTE, 11L, "u11", "Idées rapides vrac", "pencil", 1L, "Travail", AccentColor.Blue, null, "Inbox", "À trier plus tard", false, false, false, 0, 1, 0, -0.82f, 0.42f),
+            NotesMapNode("n12", NotesMapNodeKind.NOTE, 12L, "u12", "Liste courses bricolage", "shopping_cart", 3L, "Maison", AccentColor.Green, null, "Atelier", "Visserie et vernis mat", false, false, false, 0, 0, 0, 0.78f, 0.56f),
         )
 
         val edges = listOf(
@@ -111,9 +118,11 @@ class NotesMapPreviewRenderTest {
             NotesMapEdge("n1", "n11", NotesMapEdgeKind.EXPLICIT_LINK, 1f),
 
             NotesMapEdge("n5", "n6", NotesMapEdgeKind.SEMANTIC, 0.86f),
-            NotesMapEdge("n5", "n7", NotesMapEdgeKind.SEMANTIC, 0.74f),
+            NotesMapEdge("n5", "n13", NotesMapEdgeKind.SEMANTIC, 0.79f),
+            NotesMapEdge("n5", "n7", NotesMapEdgeKind.SEMANTIC, 0.72f),
             NotesMapEdge("n6", "n7", NotesMapEdgeKind.SEMANTIC, 0.66f),
             NotesMapEdge("n5", "n6", NotesMapEdgeKind.EXPLICIT_LINK, 1f),
+            NotesMapEdge("n5", "n13", NotesMapEdgeKind.EXPLICIT_LINK, 1f),
             NotesMapEdge("n5", "f1", NotesMapEdgeKind.ATTACHMENT, 1f),
             NotesMapEdge("n6", "f1", NotesMapEdgeKind.SEMANTIC, 0.64f),
 
@@ -122,19 +131,25 @@ class NotesMapPreviewRenderTest {
             NotesMapEdge("n8", "n10", NotesMapEdgeKind.EXPLICIT_LINK, 1f),
         )
 
+        val clusters = listOf(
+            NotesMapCluster("c0", "Architecture · ONNX", listOf("n1", "n2", "n3", "n4"), -0.53f, -0.37f, 0.34f, AccentColor.Blue, ContainerColor.Blue),
+            NotesMapCluster("c1", "Voyages · Lisbonne", listOf("n5", "n6", "n7", "n13", "f1"), 0.47f, -0.18f, 0.36f, AccentColor.Coral, ContainerColor.Coral),
+            NotesMapCluster("c2", "Cuisine · Desserts", listOf("n8", "n9", "n10"), 0.06f, 0.59f, 0.29f, AccentColor.Green, ContainerColor.Green),
+        )
+
         val coverage = NotesMapCoverage(
-            totalAccessibleNotes = 12,
-            indexedNotes = 10,
+            totalAccessibleNotes = 13,
+            indexedNotes = 11,
             unindexedNotes = 2,
-            indexedVectorRows = 28,
+            indexedVectorRows = 31,
             indexedMediaNodes = 1,
             indexedSealedNotes = 1,
             lockedContainerCount = 1,
             modelVersion = "2026.03",
             explicitLinkCount = 4,
-            semanticEdgeCount = 10,
+            semanticEdgeCount = 12,
         )
-        return NotesMapGraph(nodes, edges, coverage)
+        return NotesMapGraph(nodes, edges, coverage, clusters)
     }
 
     private fun frenchLabels(): NotesMapLabels = NotesMapLabels(
@@ -187,20 +202,22 @@ class NotesMapPreviewRenderTest {
     )
 
     @Test
-    fun renderLightAndDarkPreviewsWithSideRailPlacesCapsule() {
+    fun renderLightDarkAndLocalRadarPreviewsWithSideRailPlacesCapsule() {
         val outPath = System.getProperty("noteelus.previewOutDir")?.takeIf { it.isNotBlank() }
             ?: System.getenv("NOTEELUS_PREVIEW_OUT_DIR")?.takeIf { it.isNotBlank() }
         val outDir = outPath?.let(::File)
         outDir?.mkdirs()
 
-        renderVariant("notes-map-preview-light.png", ThemeMode.Light, DarkBackground.Graphite, outDir)
-        renderVariant("notes-map-preview-dark.png", ThemeMode.Dark, DarkBackground.Graphite, outDir)
+        renderVariant("notes-map-preview-light.png", ThemeMode.Light, DarkBackground.Graphite, NotesMapViewMode.GLOBAL, outDir)
+        renderVariant("notes-map-preview-dark.png", ThemeMode.Dark, DarkBackground.Graphite, NotesMapViewMode.GLOBAL, outDir)
+        renderVariant("notes-map-local-dark.png", ThemeMode.Dark, DarkBackground.Graphite, NotesMapViewMode.LOCAL, outDir)
     }
 
     private fun renderVariant(
         fileName: String,
         themeMode: ThemeMode,
         darkBg: DarkBackground,
+        viewMode: NotesMapViewMode,
         outDir: File?,
     ) {
         val graph = sampleGraph()
@@ -214,7 +231,7 @@ class NotesMapPreviewRenderTest {
             enabled = true,
             installedVersion = "2026.03",
             textPack = SemanticPackState.Installed("2026.03", 206L * 1024 * 1024),
-            indexedNoteVectors = 27,
+            indexedNoteVectors = 30,
             indexedFileVectors = 1,
             indexedSealedVectors = 2,
         )
@@ -224,10 +241,10 @@ class NotesMapPreviewRenderTest {
                 Row(
                     modifier = Modifier.fillMaxSize().background(Notee.colors.windowBg),
                 ) {
-                    // Simulated narrow Desktop side-rail bottom Places capsule for icon review
+                    // Simulated Desktop side-rail bottom Places capsule for icon review
                     Column(
                         modifier = Modifier
-                            .padding(start = 10.dp, top = 74.dp, bottom = 14.dp)
+                            .padding(start = 10.dp, end = 6.dp, top = 74.dp, bottom = 14.dp)
                             .align(Alignment.Bottom),
                         verticalArrangement = Arrangement.Bottom,
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -237,7 +254,7 @@ class NotesMapPreviewRenderTest {
 
                     NotesMapContent(
                         graph = graph,
-                        filterState = NotesMapFilterState(),
+                        filterState = NotesMapFilterState(viewMode = viewMode),
                         onFilterChange = {},
                         spaces = spaces,
                         openNoteId = 1L,
