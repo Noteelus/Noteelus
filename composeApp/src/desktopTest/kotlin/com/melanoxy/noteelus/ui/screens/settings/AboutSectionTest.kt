@@ -294,4 +294,71 @@ class AboutSectionTest {
             Locale.setDefault(previousLocale)
         }
     }
+
+    @Test
+    fun crashLogActionButtonsStayOnOneRowInDesktopSidePanel() = runBlocking {
+        val previousLocale = Locale.getDefault()
+        try {
+            listOf(Locale.FRANCE, Locale.US).forEach { locale ->
+                Locale.setDefault(locale)
+                val copyText = getString(Res.string.about_crash_log_copy)
+                val reportText = getString(Res.string.about_crash_log_report)
+                val clearText = getString(Res.string.about_crash_log_clear)
+
+                // Desktop Settings side panel is 300.dp wide minus 8.dp*2 (group) minus 12.dp*2 (card) = 260.dp inner width
+                TestScene(width = 300, height = 500) {
+                    NoteeTheme {
+                        AboutSection(
+                            version = "1.0.197",
+                            crashLog = "java.lang.IllegalStateException: boom",
+                            onCopy = {},
+                            onClear = {},
+                            onReportGitHub = {},
+                            modifier = Modifier.padding(horizontal = 20.dp),
+                        )
+                    }
+                }.use { scene ->
+                    scene.renderFrame()
+                    scene.renderFrame()
+                    val copyBounds = assertNotNull(
+                        scene.boundsOf { node ->
+                            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == copyText } == true
+                        },
+                        "Copy button not found for $locale",
+                    )
+                    val reportBounds = assertNotNull(
+                        scene.boundsOf { node ->
+                            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == reportText } == true
+                        },
+                        "Report button not found for $locale",
+                    )
+                    val clearBounds = assertNotNull(
+                        scene.boundsOf { node ->
+                            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == clearText } == true
+                        },
+                        "Clear button not found for $locale",
+                    )
+
+                    assertTrue(
+                        abs(copyBounds.center.y - reportBounds.center.y) < 1f,
+                        "Expected Copy and Report on the same row for $locale: $copyBounds vs $reportBounds",
+                    )
+                    assertTrue(
+                        abs(reportBounds.center.y - clearBounds.center.y) < 1f,
+                        "Expected Report and Clear on the same row for $locale: $reportBounds vs $clearBounds",
+                    )
+                    assertTrue(
+                        copyBounds.right <= reportBounds.left && reportBounds.right <= clearBounds.left,
+                        "Expected Copy, Report, Clear left-to-right for $locale",
+                    )
+                    assertTrue(
+                        clearBounds.right <= 280f,
+                        "Expected Clear button within 260dp side-panel content width for $locale: $clearBounds",
+                    )
+                }
+            }
+        } finally {
+            Locale.setDefault(previousLocale)
+        }
+    }
 }
