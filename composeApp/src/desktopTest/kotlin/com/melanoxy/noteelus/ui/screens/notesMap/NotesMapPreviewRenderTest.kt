@@ -12,6 +12,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -44,6 +48,9 @@ import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import org.jetbrains.skia.Image
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class NotesMapPreviewRenderTest {
@@ -200,6 +207,92 @@ class NotesMapPreviewRenderTest {
         zoomOutA11y = "Zoom arrière",
         zoomFitA11y = "Réinitialiser la vue",
     )
+
+    @Test
+    fun inspectorOnlyOpensOnSelectionNotHover() {
+        val centerNode = NotesMapNode(
+            id = "n-center",
+            kind = NotesMapNodeKind.NOTE,
+            noteId = 10L,
+            noteUuid = "u-center",
+            title = "Note centrale",
+            icon = "cpu",
+            spaceId = 1L,
+            spaceName = "Travail",
+            spaceAccentColor = AccentColor.Blue,
+            containerColor = ContainerColor.Blue,
+            pathLabel = "Projets",
+            snippet = "Aperçu",
+            isIndexed = true,
+            isEncryptedUnlocked = false,
+            isFavorite = false,
+            chunkCount = 2,
+            explicitLinkCount = 0,
+            semanticNeighborCount = 2,
+            x = 0f,
+            y = 0f,
+            concepts = listOf("test", "carte"),
+        )
+        val graph = NotesMapGraph(
+            nodes = listOf(
+                NotesMapNode("n-left", NotesMapNodeKind.NOTE, 11L, "u-left", "Note gauche", null, 1L, "Travail", AccentColor.Blue, null, "Projets", null, true, false, false, 1, 0, 1, -0.4f, -0.2f),
+                centerNode,
+                NotesMapNode("n-right", NotesMapNodeKind.NOTE, 12L, "u-right", "Note droite", null, 1L, "Travail", AccentColor.Blue, null, "Projets", null, true, false, false, 1, 0, 1, 0.4f, 0.2f),
+            ),
+            edges = emptyList(),
+            coverage = NotesMapCoverage(totalAccessibleNotes = 3, indexedNotes = 3),
+            clusters = emptyList(),
+        )
+        val spaces = listOf(NotesMapSpaceOption(1L, "Travail", AccentColor.Blue))
+        val snapshot = SemanticSettingsSnapshot(isDesktopEngineSupported = true, enabled = true, indexedNoteVectors = 3)
+        var observedSelection: String? = null
+        var openedNoteId: Long? = null
+
+        TestScene(width = 1000, height = 700, density = 1f) {
+            NoteeTheme(themeMode = ThemeMode.Dark, darkBackground = DarkBackground.Graphite, accent = AccentColor.Coral) {
+                var selectedId by remember { mutableStateOf<String?>(null) }
+                NotesMapContent(
+                    graph = graph,
+                    filterState = NotesMapFilterState(),
+                    onFilterChange = {},
+                    spaces = spaces,
+                    openNoteId = null,
+                    selectedNodeId = selectedId,
+                    onSelectNode = {
+                        selectedId = it
+                        observedSelection = it
+                    },
+                    semanticSnapshot = snapshot,
+                    defaultAccent = AccentColor.Coral,
+                    labels = frenchLabels(),
+                    onOpenNote = { openedNoteId = it },
+                    onOpenSettings = {},
+                    onReindexNow = {},
+                    onClose = {},
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }.use { scene ->
+            scene.renderFrame()
+            assertFalse(scene.texts.any { it.first == "Ouvrir la note" }, "Inspector must remain closed initially")
+
+            // Exact center of symmetric bounds: width/2 = 500, topReserved(56) + usableH(602)/2 = 357
+            scene.hoverAt(500f, 357f)
+            scene.renderFrame()
+            assertNull(observedSelection, "Hovering a node must not select it")
+            assertFalse(scene.texts.any { it.first == "Ouvrir la note" }, "Hovering a node must not open the inspector")
+
+            scene.clickAt(500f, 357f)
+            scene.renderFrame()
+            assertEquals("n-center", observedSelection, "Clicking the center node must select it immediately")
+            assertTrue(scene.texts.any { it.first == "Ouvrir la note" }, "Selecting a node must open the inspector")
+
+            // Second rapid click opens the note even while the inspector is animating in
+            scene.clickAt(500f, 357f)
+            scene.renderFrame()
+            assertEquals(10L, openedNoteId, "Rapid second click must trigger opening the note")
+        }
+    }
 
     @Test
     fun renderLightDarkAndLocalRadarPreviewsWithSideRailPlacesCapsule() {

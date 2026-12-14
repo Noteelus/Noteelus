@@ -1,6 +1,10 @@
 package com.melanoxy.noteelus.ui.screens.notesMap
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
@@ -50,6 +54,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -341,8 +346,7 @@ fun NotesMapContent(
     var spaceMenuOpen by remember { mutableStateOf(false) }
 
     val nodeById = remember(displayedGraph.nodes) { displayedGraph.nodes.associateBy { it.id } }
-    val inspectorNodeId = selectedNodeId ?: hoveredNodeId
-    val inspectorNode = inspectorNodeId?.let { nodeById[it] } ?: selectedNodeId?.let { nodeById[it] }
+    val inspectorNode = selectedNodeId?.let { nodeById[it] }
     val canvasFocusedId = hoveredNodeId ?: selectedNodeId ?: if (isLocalRadar) localCenterId else null
 
     val foldedQuery = remember(filterState.searchQuery) { foldForDeepSearch(filterState.searchQuery.trim()) }
@@ -388,6 +392,8 @@ fun NotesMapContent(
     val glassBorder = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.07f)
     val textMeasurer = rememberTextMeasurer()
 
+    val graphBounds = remember(displayedGraph.nodes, isLocalRadar) { computeGraphBounds(displayedGraph.nodes, isLocalRadar) }
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -396,7 +402,11 @@ fun NotesMapContent(
         val useFloatingRightSheet = maxWidth >= 780.dp
         val isCompactWidth = maxWidth < 720.dp
         val hasInspector = inspectorNode != null
-        val rightReservedDp = if (useFloatingRightSheet && hasInspector) 334.dp else 0.dp
+        val animatedRightReservedDp by animateFloatAsState(
+            targetValue = if (useFloatingRightSheet && hasInspector) 334f else 0f,
+            animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+        )
+        val zoomEndPadding by animateDpAsState(if (useFloatingRightSheet && hasInspector) 340.dp else 16.dp)
 
         // ---- 1. Full-Bleed Atmospheric Constellation Canvas ----
         if (displayedGraph.nodes.isEmpty()) {
@@ -409,6 +419,7 @@ fun NotesMapContent(
         } else {
             AtmosphericConstellationCanvas(
                 graph = displayedGraph,
+                bounds = graphBounds,
                 isLocalRadar = isLocalRadar,
                 localCenterId = localCenterId,
                 openNodeId = activeOpenNodeId,
@@ -418,7 +429,7 @@ fun NotesMapContent(
                 searchMatchingIds = searchMatchingIds,
                 hasActiveSearch = foldedQuery.isNotBlank(),
                 similarityThreshold = filterState.similarityThreshold,
-                rightReservedDp = rightReservedDp.value,
+                rightReservedDp = animatedRightReservedDp,
                 zoom = zoom,
                 panOffset = panOffset,
                 onZoomPan = { nextZoom, nextPan ->
@@ -691,7 +702,7 @@ fun NotesMapContent(
                 border = BorderStroke(0.6.dp, glassBorder),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = if (useFloatingRightSheet && hasInspector) 340.dp else 16.dp, bottom = 14.dp)
+                    .padding(end = zoomEndPadding, bottom = 14.dp)
                     .shadow(6.dp, RoundedCornerShape(10.dp), clip = false),
             ) {
                 Row(
@@ -845,6 +856,7 @@ private fun rememberNeighborsOf(
 @Composable
 private fun AtmosphericConstellationCanvas(
     graph: NotesMapGraph,
+    bounds: GraphBounds,
     isLocalRadar: Boolean,
     localCenterId: String?,
     openNodeId: String?,
@@ -876,8 +888,16 @@ private fun AtmosphericConstellationCanvas(
     modifier: Modifier = Modifier,
 ) {
     val nodeById = remember(graph.nodes) { graph.nodes.associateBy { it.id } }
-    val bounds = remember(graph.nodes, isLocalRadar) { computeGraphBounds(graph.nodes, isLocalRadar) }
     val focusedId = hoveredNodeId ?: selectedNodeId ?: if (isLocalRadar) localCenterId else null
+    val latestNodes by rememberUpdatedState(graph.nodes)
+    val latestBounds by rememberUpdatedState(bounds)
+    val latestRightReservedDp by rememberUpdatedState(rightReservedDp)
+    val latestZoom by rememberUpdatedState(zoom)
+    val latestPanOffset by rememberUpdatedState(panOffset)
+    val latestOnZoomPan by rememberUpdatedState(onZoomPan)
+    val latestOnHoverNode by rememberUpdatedState(onHoverNode)
+    val latestOnTapNode by rememberUpdatedState(onTapNode)
+    val latestOnDoubleTapNode by rememberUpdatedState(onDoubleTapNode)
 
     val labelOrder = remember(
         graph.nodes,
@@ -915,25 +935,27 @@ private fun AtmosphericConstellationCanvas(
 
     Canvas(
         modifier = modifier
-            .pointerInput(bounds, rightReservedDp, zoom, panOffset) {
+            .pointerInput(Unit) {
                 detectTransformGestures { centroid, pan, gestureZoom, _ ->
+                    val currentZoom = latestZoom
+                    val currentPan = latestPanOffset
                     val vp = viewportOf(
                         width = size.width.toFloat(),
                         height = size.height.toFloat(),
-                        rightReservedPx = rightReservedDp * density,
+                        rightReservedPx = latestRightReservedDp * density,
                         topReservedPx = 56f * density,
                         bottomReservedPx = 42f * density,
-                        bounds = bounds,
-                        zoom = zoom,
-                        panOffset = panOffset,
+                        bounds = latestBounds,
+                        zoom = currentZoom,
+                        panOffset = currentPan,
                     )
-                    val newZoom = (zoom * gestureZoom).coerceIn(0.35f, 4.0f)
-                    val ratio = if (zoom > 0f) newZoom / zoom else 1f
-                    val nextPan = panOffset + pan + (centroid - vp.originScreen) * (1f - ratio)
-                    onZoomPan(newZoom, nextPan)
+                    val newZoom = (currentZoom * gestureZoom).coerceIn(0.35f, 4.0f)
+                    val ratio = if (currentZoom > 0f) newZoom / currentZoom else 1f
+                    val nextPan = currentPan + pan + (centroid - vp.originScreen) * (1f - ratio)
+                    latestOnZoomPan(newZoom, nextPan)
                 }
             }
-            .pointerInput(graph.nodes, bounds, rightReservedDp, zoom, panOffset) {
+            .pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent()
@@ -942,22 +964,24 @@ private fun AtmosphericConstellationCanvas(
                                 val change = event.changes.firstOrNull() ?: continue
                                 val dy = change.scrollDelta.y
                                 if (dy != 0f) {
+                                    val currentZoom = latestZoom
+                                    val currentPan = latestPanOffset
                                     val factor = exp(-dy * 0.12f).coerceIn(0.75f, 1.35f)
-                                    val newZoom = (zoom * factor).coerceIn(0.35f, 4.0f)
-                                    val ratio = newZoom / zoom
+                                    val newZoom = (currentZoom * factor).coerceIn(0.35f, 4.0f)
+                                    val ratio = newZoom / currentZoom
                                     val vp = viewportOf(
                                         width = size.width.toFloat(),
                                         height = size.height.toFloat(),
-                                        rightReservedPx = rightReservedDp * density,
+                                        rightReservedPx = latestRightReservedDp * density,
                                         topReservedPx = 56f * density,
                                         bottomReservedPx = 42f * density,
-                                        bounds = bounds,
-                                        zoom = zoom,
-                                        panOffset = panOffset,
+                                        bounds = latestBounds,
+                                        zoom = currentZoom,
+                                        panOffset = currentPan,
                                     )
                                     val cursor = change.position
-                                    val nextPan = panOffset + (cursor - vp.originScreen) * (1f - ratio)
-                                    onZoomPan(newZoom, nextPan)
+                                    val nextPan = currentPan + (cursor - vp.originScreen) * (1f - ratio)
+                                    latestOnZoomPan(newZoom, nextPan)
                                 }
                             }
                             PointerEventType.Move -> {
@@ -966,51 +990,55 @@ private fun AtmosphericConstellationCanvas(
                                     val vp = viewportOf(
                                         width = size.width.toFloat(),
                                         height = size.height.toFloat(),
-                                        rightReservedPx = rightReservedDp * density,
+                                        rightReservedPx = latestRightReservedDp * density,
                                         topReservedPx = 56f * density,
                                         bottomReservedPx = 42f * density,
-                                        bounds = bounds,
-                                        zoom = zoom,
-                                        panOffset = panOffset,
+                                        bounds = latestBounds,
+                                        zoom = latestZoom,
+                                        panOffset = latestPanOffset,
                                     )
-                                    val hit = findHitNodeV3(pos, graph.nodes, vp, hitPadPx = 14f * density)
-                                    onHoverNode(hit?.id)
+                                    val hit = findHitNodeV3(pos, latestNodes, vp, hitPadPx = 14f * density)
+                                    latestOnHoverNode(hit?.id)
                                 }
                             }
-                            PointerEventType.Exit -> onHoverNode(null)
+                            PointerEventType.Exit -> latestOnHoverNode(null)
                         }
                     }
                 }
             }
-            .pointerInput(graph.nodes, bounds, rightReservedDp, zoom, panOffset) {
+            .pointerInput(Unit) {
+                var lastTapNode: NotesMapNode? = null
+                var lastTapPos = Offset.Zero
+                var lastTapMark: kotlin.time.TimeMark? = null
                 detectTapGestures(
                     onTap = { pos ->
                         val vp = viewportOf(
                             width = size.width.toFloat(),
                             height = size.height.toFloat(),
-                            rightReservedPx = rightReservedDp * density,
+                            rightReservedPx = latestRightReservedDp * density,
                             topReservedPx = 56f * density,
                             bottomReservedPx = 42f * density,
-                            bounds = bounds,
-                            zoom = zoom,
-                            panOffset = panOffset,
+                            bounds = latestBounds,
+                            zoom = latestZoom,
+                            panOffset = latestPanOffset,
                         )
-                        val hit = findHitNodeV3(pos, graph.nodes, vp, hitPadPx = 14f * density)
-                        onTapNode(hit?.id)
-                    },
-                    onDoubleTap = { pos ->
-                        val vp = viewportOf(
-                            width = size.width.toFloat(),
-                            height = size.height.toFloat(),
-                            rightReservedPx = rightReservedDp * density,
-                            topReservedPx = 56f * density,
-                            bottomReservedPx = 42f * density,
-                            bounds = bounds,
-                            zoom = zoom,
-                            panOffset = panOffset,
-                        )
-                        val hit = findHitNodeV3(pos, graph.nodes, vp, hitPadPx = 14f * density)
-                        if (hit != null) onDoubleTapNode(hit)
+                        val hit = findHitNodeV3(pos, latestNodes, vp, hitPadPx = 14f * density)
+                        val prevNode = lastTapNode
+                        val prevMark = lastTapMark
+                        val isRapidSecondTap = prevNode != null &&
+                            prevMark != null &&
+                            prevMark.elapsedNow().inWholeMilliseconds <= 380L &&
+                            (hit?.id == prevNode.id || hypot(pos.x - lastTapPos.x, pos.y - lastTapPos.y) <= 18f * density)
+                        if (isRapidSecondTap) {
+                            lastTapNode = null
+                            lastTapMark = null
+                            latestOnDoubleTapNode(prevNode!!)
+                        } else {
+                            lastTapNode = hit
+                            lastTapPos = pos
+                            lastTapMark = if (hit != null) kotlin.time.TimeSource.Monotonic.markNow() else null
+                            latestOnTapNode(hit?.id)
+                        }
                     },
                 )
             }
@@ -1029,22 +1057,10 @@ private fun AtmosphericConstellationCanvas(
             zoom = zoom,
             panOffset = panOffset,
         )
-        val usableCenter = Offset((w - rightInsetPx) * 0.5f, h * 0.52f)
 
         fun toScreen(node: NotesMapNode): Offset = vp.toScreen(node.x, node.y)
 
-        // 1. Atmospheric vignette + whisper-fine hair-dot matrix
-        drawRect(
-            brush = Brush.radialGradient(
-                colors = if (isDark) {
-                    listOf(Color.White.copy(alpha = 0.025f), Color.Transparent, Color.Black.copy(alpha = 0.22f))
-                } else {
-                    listOf(Color.White.copy(alpha = 0.55f), Color.Transparent)
-                },
-                center = usableCenter,
-                radius = max(w, h) * 0.72f,
-            )
-        )
+        // 1. Clean solid backdrop + whisper-fine hair-dot matrix (zero banding gradients)
 
         val gridSpacing = (26f * density * zoom.coerceIn(0.75f, 1.35f)).coerceAtLeast(18f)
         val offsetX = ((vp.originScreen.x % gridSpacing) + gridSpacing) % gridSpacing
@@ -1093,10 +1109,10 @@ private fun AtmosphericConstellationCanvas(
             }
         }
 
-        // 2b. Organic Multi-Node Aurora Clouds (Zero Compass Circles!)
+        // 2b. Organic Multi-Node Aurora Clouds (Smooth 6-stop falloff, zero banding)
         val placedLabelRects = ArrayList<Rect>(64)
         if (!isLocalRadar && graph.clusters.isNotEmpty()) {
-            val auroraRadius = (108f * density * zoom).coerceIn(55f * density, 175f * density)
+            val auroraRadius = (68f * density * zoom).coerceIn(38f * density, 96f * density)
             val topicStyle = TextStyle(
                 fontSize = 9.5.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -1105,6 +1121,25 @@ private fun AtmosphericConstellationCanvas(
             for (cluster in graph.clusters) {
                 val cColor = cluster.containerColor?.let(::containerSwatchOf)
                     ?: accentColorOf(cluster.accentColor ?: defaultAccent)
+                val stops = if (isDark) {
+                    listOf(
+                        cColor.copy(alpha = 0.055f),
+                        cColor.copy(alpha = 0.042f),
+                        cColor.copy(alpha = 0.026f),
+                        cColor.copy(alpha = 0.013f),
+                        cColor.copy(alpha = 0.004f),
+                        Color.Transparent,
+                    )
+                } else {
+                    listOf(
+                        cColor.copy(alpha = 0.050f),
+                        cColor.copy(alpha = 0.036f),
+                        cColor.copy(alpha = 0.022f),
+                        cColor.copy(alpha = 0.010f),
+                        cColor.copy(alpha = 0.003f),
+                        Color.Transparent,
+                    )
+                }
                 var topMostY = Float.POSITIVE_INFINITY
                 var avgX = 0f
                 var memberCount = 0
@@ -1118,11 +1153,7 @@ private fun AtmosphericConstellationCanvas(
 
                     drawCircle(
                         brush = Brush.radialGradient(
-                            colors = listOf(
-                                cColor.copy(alpha = if (isDark) 0.085f else 0.060f),
-                                cColor.copy(alpha = if (isDark) 0.025f else 0.018f),
-                                Color.Transparent,
-                            ),
+                            colors = stops,
                             center = ms,
                             radius = auroraRadius,
                         ),
