@@ -236,7 +236,7 @@ class NotesMapPreviewRenderTest {
             indexedSealedVectors = 2,
         )
 
-        TestScene(width = 1280, height = 800, density = 1f) {
+        TestScene(width = 2560, height = 1600, density = 2f) {
             NoteeTheme(themeMode = themeMode, darkBackground = darkBg, accent = AccentColor.Coral) {
                 Row(
                     modifier = Modifier.fillMaxSize().background(Notee.colors.windowBg),
