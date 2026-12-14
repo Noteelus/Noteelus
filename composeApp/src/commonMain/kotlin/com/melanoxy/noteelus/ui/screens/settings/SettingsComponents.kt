@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.ui.screens.settings
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
@@ -140,18 +141,26 @@ fun CollapsibleSettingsSection(
     summary: String? = null,
     badgeDotColor: Color? = null,
     showDivider: Boolean = true,
+    highlighted: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val chevronRotation by animateFloatAsState(if (expanded) 90f else 0f)
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     val isDark = Notee.colors.isDark
+    val headerBg by animateColorAsState(
+        when {
+            highlighted -> Notee.colors.accent.copy(alpha = if (isDark) 0.13f else 0.09f)
+            hovered -> Notee.colors.menuLit
+            else -> Color.Transparent
+        }
+    )
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(if (hovered) Notee.colors.menuLit else Color.Transparent)
+                .background(headerBg)
                 .hoverable(interactionSource)
                 .pointerHoverIcon(PointerIcon.Hand)
                 .clickable(role = Role.Button, onClick = onToggle)
@@ -163,11 +172,13 @@ fun CollapsibleSettingsSection(
                 val tileShape = RoundedCornerShape(6.dp)
                 val tileBg = if (isDark) Notee.colors.cardBg else Notee.colors.windowBg
                 val tileBorder = when {
+                    highlighted -> Notee.colors.accent
                     expanded || hovered -> Notee.colors.border
                     isDark -> Notee.colors.border.copy(alpha = 0.7f)
                     else -> Notee.colors.cardBorder
                 }
                 val glyphTint = when {
+                    highlighted -> Notee.colors.accent
                     expanded || hovered -> Notee.colors.text
                     else -> Notee.colors.icon.copy(alpha = if (isDark) 0.88f else 0.82f)
                 }

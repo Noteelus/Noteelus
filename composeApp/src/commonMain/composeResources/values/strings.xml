@@ -2287,4 +2287,7 @@
     <string name="settings_graphics_vsync_off">Off</string>
     <string name="settings_graphics_vsync_desc">Disabling VSync can reduce lag and stuttering on some Windows displays or graphics drivers. Restart Noteelus to apply.</string>
     <string name="about_graphics_engine">Graphics: %1$s</string>
+    <string name="settings_search_placeholder">Search settings…</string>
+    <string name="settings_search_clear_a11y">Clear settings search</string>
+    <string name="settings_search_empty">No settings match &quot;%1$s&quot;.</string>
 </resources>

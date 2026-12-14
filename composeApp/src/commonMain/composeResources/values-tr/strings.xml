@@ -2287,4 +2287,7 @@
     <string name="settings_graphics_vsync_off">Kapalı</string>
     <string name="settings_graphics_vsync_desc">VSync’i kapatmak bazı Windows ekranlarında veya grafik sürücülerinde gecikmeyi ve takılmayı azaltabilir. Uygulamak için Noteelus’u yeniden başlatın.</string>
     <string name="about_graphics_engine">Grafik: %1$s</string>
+    <string name="settings_search_placeholder">Ayarlarda ara…</string>
+    <string name="settings_search_clear_a11y">Ayar aramasını temizle</string>
+    <string name="settings_search_empty">&quot;%1$s&quot; ile eşleşen ayar yok.</string>
 </resources>
