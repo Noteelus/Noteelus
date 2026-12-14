@@ -46,8 +46,8 @@ private fun PathBuilder.circleOutline(cx: Float, cy: Float, r: Float) {
     close()
 }
 
-// Constellation / connected notes graph, matching Tabler's 24dp 2f outline weight used across
-// AgendaEntrySign and FilesEntrySign. Connecting spokes stop at the circle rims.
+// Airy 4-node asymmetric constellation matching Tabler's 24dp outline weight used by Agenda & Files.
+// All connecting spokes stop cleanly at the node rims.
 val NotesMapEntrySign: ImageVector by lazy {
     ImageVector.Builder(
         name = "NotesMapEntry",
@@ -59,29 +59,23 @@ val NotesMapEntrySign: ImageVector by lazy {
         path(
             fill = SolidColor(Color.Transparent),
             stroke = SolidColor(Color.Black),
-            strokeLineWidth = 2f,
+            strokeLineWidth = 1.9f,
             strokeLineCap = StrokeCap.Round,
             strokeLineJoin = StrokeJoin.Round,
         ) {
-            // Central hub and four constellation nodes
-            circleOutline(11.5f, 11.5f, 2.5f)
-            circleOutline(5.5f, 6.0f, 2.0f)
+            circleOutline(11.5f, 12.0f, 2.6f)
+            circleOutline(5.5f, 6.5f, 2.0f)
             circleOutline(18.5f, 6.5f, 2.0f)
-            circleOutline(10.0f, 19.0f, 2.0f)
-            circleOutline(19.0f, 16.5f, 1.6f)
+            circleOutline(13.0f, 19.0f, 1.8f)
 
-            // Connecting spokes terminating cleanly at node perimeters
-            moveTo(9.66f, 9.81f)
-            lineTo(6.97f, 7.35f)
+            moveTo(9.58f, 10.24f)
+            lineTo(6.97f, 7.85f)
 
-            moveTo(13.53f, 10.05f)
-            lineTo(16.87f, 7.66f)
+            moveTo(13.54f, 10.39f)
+            lineTo(16.93f, 7.74f)
 
-            moveTo(11.01f, 13.95f)
-            lineTo(10.39f, 17.04f)
-
-            moveTo(13.58f, 12.89f)
-            lineTo(17.67f, 15.61f)
+            moveTo(12.04f, 14.54f)
+            lineTo(12.62f, 17.24f)
         }
     }.build()
 }

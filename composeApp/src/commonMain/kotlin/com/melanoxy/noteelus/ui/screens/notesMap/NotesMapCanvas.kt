@@ -42,7 +42,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -75,6 +74,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
@@ -234,15 +234,22 @@ private fun computeGraphBounds(nodes: List<NotesMapNode>, isLocalRadar: Boolean)
 private fun viewportOf(
     width: Float,
     height: Float,
+    rightReservedPx: Float,
+    topReservedPx: Float,
+    bottomReservedPx: Float,
     bounds: GraphBounds,
     zoom: Float,
     panOffset: Offset,
 ): ViewportTransform {
-    val minDim = min(width * 0.86f, height * 0.82f).coerceAtLeast(120f)
+    val usableW = (width - rightReservedPx).coerceAtLeast(160f)
+    val usableH = (height - topReservedPx - bottomReservedPx).coerceAtLeast(160f)
+    val minDim = min(usableW * 0.84f, usableH * 0.86f).coerceAtLeast(120f)
     val scale = (minDim * 0.5f / bounds.halfSpan) * zoom
+    val centerScreenX = usableW * 0.5f
+    val centerScreenY = topReservedPx + usableH * 0.5f
     val origin = Offset(
-        x = width * 0.5f + panOffset.x - bounds.centerX * scale,
-        y = height * 0.5f + panOffset.y - bounds.centerY * scale,
+        x = centerScreenX + panOffset.x - bounds.centerX * scale,
+        y = centerScreenY + panOffset.y - bounds.centerY * scale,
     )
     return ViewportTransform(scale = scale, originScreen = origin)
 }
@@ -372,434 +379,441 @@ fun NotesMapContent(
     val linkColor = Notee.colors.link
     val textColor = Notee.colors.text
     val textMuted = Notee.colors.textMuted
+    val textHint = Notee.colors.textHint
     val borderColor = Notee.colors.border
+    val glassBg = cardBg.copy(alpha = if (isDark) 0.88f else 0.92f)
+    val glassBorder = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.07f)
     val textMeasurer = rememberTextMeasurer()
 
-    Column(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(windowBg),
     ) {
-        // ---- Architectural Top Header Bar ----
+        val useFloatingRightSheet = maxWidth >= 780.dp
+        val isCompactWidth = maxWidth < 720.dp
+        val hasInspector = inspectorNode != null
+        val rightReservedDp = if (useFloatingRightSheet && hasInspector) 334.dp else 0.dp
+
+        // ---- 1. Full-Bleed Atmospheric Constellation Canvas ----
+        if (displayedGraph.nodes.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                    text = labels.emptyTitle,
+                    style = NoteeStyle().copy(fontSize = 14.sp, color = textMuted),
+                )
+            }
+        } else {
+            AtmosphericConstellationCanvas(
+                graph = displayedGraph,
+                isLocalRadar = isLocalRadar,
+                localCenterId = localCenterId,
+                openNodeId = activeOpenNodeId,
+                selectedNodeId = selectedNodeId,
+                hoveredNodeId = hoveredNodeId,
+                focusedNeighborhood = adjacencyOfFocused,
+                searchMatchingIds = searchMatchingIds,
+                hasActiveSearch = foldedQuery.isNotBlank(),
+                similarityThreshold = filterState.similarityThreshold,
+                rightReservedDp = rightReservedDp.value,
+                zoom = zoom,
+                panOffset = panOffset,
+                onZoomPan = { nextZoom, nextPan ->
+                    zoom = nextZoom.coerceIn(0.35f, 4.0f)
+                    panOffset = nextPan
+                },
+                onHoverNode = { hoveredNodeId = it },
+                onTapNode = { nodeId ->
+                    onSelectNode(nodeId)
+                    if (filterState.showDiagnosticsPopover || filterState.showFiltersPopover) {
+                        onFilterChange(filterState.copy(showDiagnosticsPopover = false, showFiltersPopover = false))
+                    }
+                },
+                onDoubleTapNode = { node -> onOpenNote(node.noteId) },
+                isDark = isDark,
+                windowBg = windowBg,
+                cardBg = cardBg,
+                cardBorder = cardBorder,
+                accentColor = accentColor,
+                linkColor = linkColor,
+                textColor = textColor,
+                textMuted = textMuted,
+                textHint = textHint,
+                gridDotColor = borderColor.copy(alpha = if (isDark) 0.13f else 0.22f),
+                defaultAccent = defaultAccent,
+                textMeasurer = textMeasurer,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+
+        // ---- 2. Floating Top Overlay Bar ----
         Column(
             modifier = Modifier
+                .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .background(cardBg),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 9.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                // Left glass capsule: Title + Coverage indicator
+                Surface(
+                    modifier = Modifier.shadow(6.dp, RoundedCornerShape(11.dp), clip = false),
+                    shape = RoundedCornerShape(11.dp),
+                    color = glassBg,
+                    border = BorderStroke(0.6.dp, glassBorder),
                 ) {
-                    Text(
-                        text = labels.title,
-                        style = NoteeStyle().copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = textColor),
-                        maxLines = 1,
-                    )
-                    CoverageBadgePill(
-                        coverage = graph.coverage,
-                        snapshot = semanticSnapshot,
-                        labels = labels,
-                        isSelected = filterState.showDiagnosticsPopover,
-                        onClick = {
-                            onFilterChange(
-                                filterState.copy(
-                                    showDiagnosticsPopover = !filterState.showDiagnosticsPopover,
-                                    showFiltersPopover = false,
+                    Row(
+                        modifier = Modifier.height(34.dp).padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = labels.title,
+                            style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = textColor),
+                            maxLines = 1,
+                        )
+                        Box(Modifier.width(1.dp).height(14.dp).background(glassBorder))
+                        CoverageInlineTrigger(
+                            coverage = graph.coverage,
+                            snapshot = semanticSnapshot,
+                            labels = labels,
+                            isSelected = filterState.showDiagnosticsPopover,
+                            onClick = {
+                                onFilterChange(
+                                    filterState.copy(
+                                        showDiagnosticsPopover = !filterState.showDiagnosticsPopover,
+                                        showFiltersPopover = false,
+                                    )
                                 )
-                            )
-                        },
-                    )
+                            },
+                        )
+                    }
                 }
 
-                Spacer(Modifier.weight(1f, fill = true))
-
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    MapSearchField(
-                        value = filterState.searchQuery,
-                        placeholder = labels.searchHint,
-                        clearA11y = labels.clearSearchA11y,
-                        onValueChange = { onFilterChange(filterState.copy(searchQuery = it)) },
-                        widthDp = 172,
-                    )
-
-                    ViewModeSegmentedPill(
+                // Center floating segmented pill (desktop/tablet)
+                if (!isCompactWidth) {
+                    GlassSegmentedControl(
                         mode = filterState.viewMode,
                         localEnabled = localCenterId != null,
                         globalLabel = labels.modeGlobal,
                         localLabel = labels.modeLocal,
+                        glassBg = glassBg,
+                        glassBorder = glassBorder,
                         onSelect = { nextMode ->
                             zoom = 1f
                             panOffset = Offset.Zero
                             onFilterChange(filterState.copy(viewMode = nextMode))
                         },
                     )
+                }
 
-                    Box {
-                        val selectedSpace = spaces.firstOrNull { it.id == filterState.selectedSpaceId }
-                        val chipDot = selectedSpace?.let { accentColorOf(it.accentColor ?: defaultAccent) }
-                        FilterPillButton(
-                            label = selectedSpace?.name ?: labels.allSpaces,
-                            dotColor = chipDot,
-                            isActive = filterState.selectedSpaceId != null,
-                            onClick = { spaceMenuOpen = true },
+                // Right unified floating toolbar capsule
+                Surface(
+                    modifier = Modifier.shadow(6.dp, RoundedCornerShape(11.dp), clip = false),
+                    shape = RoundedCornerShape(11.dp),
+                    color = glassBg,
+                    border = BorderStroke(0.6.dp, glassBorder),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .height(34.dp)
+                            .horizontalScroll(rememberScrollState())
+                            .padding(start = 10.dp, end = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (isCompactWidth) {
+                            GlassSegmentedCompactInline(
+                                mode = filterState.viewMode,
+                                localEnabled = localCenterId != null,
+                                globalLabel = labels.modeGlobal,
+                                localLabel = labels.modeLocal,
+                                onSelect = { nextMode ->
+                                    zoom = 1f
+                                    panOffset = Offset.Zero
+                                    onFilterChange(filterState.copy(viewMode = nextMode))
+                                },
+                            )
+                            Box(Modifier.width(1.dp).height(14.dp).background(glassBorder))
+                        }
+
+                        BorderlessSearchInput(
+                            value = filterState.searchQuery,
+                            placeholder = labels.searchHint,
+                            clearA11y = labels.clearSearchA11y,
+                            onValueChange = { onFilterChange(filterState.copy(searchQuery = it)) },
+                            widthDp = if (isCompactWidth) 110 else 148,
                         )
-                        if (spaceMenuOpen) {
-                            val spaceEntries = buildList<NoteeMenuEntry> {
-                                add(
-                                    NoteeMenuEntry.Action(
-                                        label = labels.allSpaces,
-                                        onClick = {
-                                            spaceMenuOpen = false
-                                            zoom = 1f
-                                            panOffset = Offset.Zero
-                                            onFilterChange(filterState.copy(selectedSpaceId = null))
-                                        },
-                                    )
-                                )
-                                if (spaces.isNotEmpty()) add(NoteeMenuEntry.Divider)
-                                for (sp in spaces) {
+
+                        Box(Modifier.width(1.dp).height(14.dp).background(glassBorder))
+
+                        Box {
+                            val selectedSpace = spaces.firstOrNull { it.id == filterState.selectedSpaceId }
+                            val chipDot = selectedSpace?.let { accentColorOf(it.accentColor ?: defaultAccent) }
+                            InlineCapsuleAction(
+                                label = selectedSpace?.name ?: labels.allSpaces,
+                                dotColor = chipDot,
+                                isActive = filterState.selectedSpaceId != null,
+                                onClick = { spaceMenuOpen = true },
+                            )
+                            if (spaceMenuOpen) {
+                                val spaceEntries = buildList<NoteeMenuEntry> {
                                     add(
                                         NoteeMenuEntry.Action(
-                                            label = sp.name,
-                                            dotColor = accentColorOf(sp.accentColor ?: defaultAccent),
+                                            label = labels.allSpaces,
                                             onClick = {
                                                 spaceMenuOpen = false
                                                 zoom = 1f
                                                 panOffset = Offset.Zero
-                                                onFilterChange(filterState.copy(selectedSpaceId = sp.id))
+                                                onFilterChange(filterState.copy(selectedSpaceId = null))
                                             },
                                         )
                                     )
+                                    if (spaces.isNotEmpty()) add(NoteeMenuEntry.Divider)
+                                    for (sp in spaces) {
+                                        add(
+                                            NoteeMenuEntry.Action(
+                                                label = sp.name,
+                                                dotColor = accentColorOf(sp.accentColor ?: defaultAccent),
+                                                onClick = {
+                                                    spaceMenuOpen = false
+                                                    zoom = 1f
+                                                    panOffset = Offset.Zero
+                                                    onFilterChange(filterState.copy(selectedSpaceId = sp.id))
+                                                },
+                                            )
+                                        )
+                                    }
                                 }
+                                NoteeMenu(
+                                    expanded = true,
+                                    onDismissRequest = { spaceMenuOpen = false },
+                                    entries = spaceEntries,
+                                )
                             }
-                            NoteeMenu(
-                                expanded = true,
-                                onDismissRequest = { spaceMenuOpen = false },
-                                entries = spaceEntries,
+                        }
+
+                        InlineCapsuleAction(
+                            label = labels.filtersButton,
+                            dotColor = null,
+                            isActive = filterState.showFiltersPopover,
+                            onClick = {
+                                onFilterChange(
+                                    filterState.copy(
+                                        showFiltersPopover = !filterState.showFiltersPopover,
+                                        showDiagnosticsPopover = false,
+                                    )
+                                )
+                            },
+                        )
+
+                        Box(Modifier.width(1.dp).height(14.dp).background(glassBorder))
+
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .semantics { contentDescription = labels.closeA11y }
+                                .clickable(role = Role.Button, onClick = onClose),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = NoteeIconPack.X,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                                tint = textMuted,
                             )
                         }
                     }
+                }
+            }
 
-                    FilterPillButton(
-                        label = labels.filtersButton,
-                        dotColor = null,
-                        isActive = filterState.showFiltersPopover,
-                        onClick = {
-                            onFilterChange(
-                                filterState.copy(
-                                    showFiltersPopover = !filterState.showFiltersPopover,
-                                    showDiagnosticsPopover = false,
-                                )
-                            )
+            // Popovers anchored neatly below top overlay
+            Box(modifier = Modifier.fillMaxWidth()) {
+                if (filterState.showDiagnosticsPopover) {
+                    DiagnosticsPopoverCard(
+                        coverage = graph.coverage,
+                        snapshot = semanticSnapshot,
+                        labels = labels,
+                        glassBorder = glassBorder,
+                        onReindexNow = {
+                            onFilterChange(filterState.copy(showDiagnosticsPopover = false))
+                            onReindexNow()
                         },
+                        onOpenSettings = {
+                            onFilterChange(filterState.copy(showDiagnosticsPopover = false))
+                            onOpenSettings()
+                        },
+                        modifier = Modifier.align(Alignment.TopStart),
                     )
                 }
-
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(RoundedCornerShape(7.dp))
-                        .pointerHoverIcon(PointerIcon.Hand)
-                        .semantics { contentDescription = labels.closeA11y }
-                        .clickable(role = Role.Button, onClick = onClose),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = NoteeIconPack.X,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = textMuted,
+                if (filterState.showFiltersPopover) {
+                    FiltersPopoverCard(
+                        filterState = filterState,
+                        labels = labels,
+                        glassBorder = glassBorder,
+                        onFilterChange = onFilterChange,
+                        modifier = Modifier.align(Alignment.TopEnd),
                     )
                 }
             }
-            HorizontalDivider(color = Notee.colors.divider)
         }
 
-        // ---- Main Split Workspace: Interactive Canvas + Docked Right Inspector ----
-        BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            val useDockedSidebar = maxWidth >= 780.dp
+        // ---- 3. Quiet Borderless Legend (Bottom-Left) ----
+        if (useFloatingRightSheet || inspectorNode == null) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 18.dp, bottom = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                LegendItemDot(color = accentColor, filled = true, label = labels.legendIndexed)
+                LegendItemDot(color = textMuted.copy(alpha = 0.7f), filled = false, label = labels.legendUnindexed)
+                LegendItemLine(color = textMuted.copy(alpha = 0.7f), dashed = false, label = labels.legendSemantic)
+                LegendItemLine(color = linkColor, dashed = false, label = labels.legendExplicit)
+            }
+        }
 
-            Row(modifier = Modifier.fillMaxSize()) {
-                // Canvas Viewport
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .background(windowBg),
+        // ---- 4. Slim Floating Glass Zoom Capsule ----
+        if (useFloatingRightSheet || inspectorNode == null) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = glassBg,
+                border = BorderStroke(0.6.dp, glassBorder),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = if (useFloatingRightSheet && hasInspector) 340.dp else 16.dp, bottom = 14.dp)
+                    .shadow(6.dp, RoundedCornerShape(10.dp), clip = false),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 3.dp),
                 ) {
-                    if (displayedGraph.nodes.isEmpty()) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text(
-                                text = labels.emptyTitle,
-                                style = NoteeStyle().copy(fontSize = 14.sp, color = textMuted),
-                            )
-                        }
-                    } else {
-                        ConstellationCanvasV2(
-                            graph = displayedGraph,
-                            isLocalRadar = isLocalRadar,
-                            localCenterId = localCenterId,
-                            openNodeId = activeOpenNodeId,
-                            selectedNodeId = selectedNodeId,
-                            hoveredNodeId = hoveredNodeId,
-                            focusedNeighborhood = adjacencyOfFocused,
-                            searchMatchingIds = searchMatchingIds,
-                            hasActiveSearch = foldedQuery.isNotBlank(),
-                            similarityThreshold = filterState.similarityThreshold,
-                            zoom = zoom,
-                            panOffset = panOffset,
-                            onZoomPan = { nextZoom, nextPan ->
-                                zoom = nextZoom.coerceIn(0.35f, 4.0f)
-                                panOffset = nextPan
-                            },
-                            onHoverNode = { hoveredNodeId = it },
-                            onTapNode = { nodeId ->
-                                onSelectNode(nodeId)
-                                if (filterState.showDiagnosticsPopover || filterState.showFiltersPopover) {
-                                    onFilterChange(filterState.copy(showDiagnosticsPopover = false, showFiltersPopover = false))
-                                }
-                            },
-                            onDoubleTapNode = { node -> onOpenNote(node.noteId) },
-                            isDark = isDark,
-                            windowBg = windowBg,
-                            cardBg = cardBg,
-                            cardBorder = cardBorder,
-                            accentColor = accentColor,
-                            linkColor = linkColor,
-                            textColor = textColor,
-                            textMuted = textMuted,
-                            gridDotColor = borderColor.copy(alpha = if (isDark) 0.18f else 0.28f),
-                            defaultAccent = defaultAccent,
-                            textMeasurer = textMeasurer,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
+                    ZoomControlButton(
+                        symbol = "−",
+                        a11y = labels.zoomOutA11y,
+                        onClick = { zoom = (zoom / 1.25f).coerceIn(0.35f, 4.0f) },
+                    )
+                    ZoomControlIconButton(
+                        icon = ActionbarIconPack.Focus2,
+                        a11y = labels.zoomFitA11y,
+                        onClick = {
+                            zoom = 1f
+                            panOffset = Offset.Zero
+                        },
+                    )
+                    ZoomControlButton(
+                        symbol = "+",
+                        a11y = labels.zoomInA11y,
+                        onClick = { zoom = (zoom * 1.25f).coerceIn(0.35f, 4.0f) },
+                    )
+                }
+            }
+        }
 
-                    // Top-anchored popovers inside canvas area
-                    if (filterState.showDiagnosticsPopover) {
-                        DiagnosticsPopoverCard(
-                            coverage = graph.coverage,
-                            snapshot = semanticSnapshot,
-                            labels = labels,
-                            onReindexNow = {
-                                onFilterChange(filterState.copy(showDiagnosticsPopover = false))
-                                onReindexNow()
-                            },
-                            onOpenSettings = {
-                                onFilterChange(filterState.copy(showDiagnosticsPopover = false))
-                                onOpenSettings()
-                            },
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .padding(start = 14.dp, top = 12.dp),
-                        )
-                    }
-                    if (filterState.showFiltersPopover) {
-                        FiltersPopoverCard(
-                            filterState = filterState,
-                            labels = labels,
-                            onFilterChange = onFilterChange,
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(end = 14.dp, top = 12.dp),
-                        )
-                    }
-
-                    // Non-blocking onboarding notice when 0 notes indexed
-                    if (graph.coverage.indexedNotes == 0 && graph.coverage.totalAccessibleNotes > 0 && !semanticSnapshot.indexProgress.isIndexing) {
-                        Surface(
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(horizontal = 16.dp, vertical = 14.dp)
-                                .widthIn(max = 540.dp)
-                                .shadow(4.dp, RoundedCornerShape(10.dp), clip = false),
-                            shape = RoundedCornerShape(10.dp),
-                            color = cardBg.copy(alpha = 0.96f),
-                            border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.35f)),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Text(
-                                    text = if (semanticSnapshot.isDesktopEngineSupported) {
-                                        labels.onboardingDesktopBanner
-                                    } else {
-                                        labels.onboardingMobileBanner
-                                    },
-                                    style = NoteeStyle().copy(fontSize = 12.sp, color = textColor),
-                                    modifier = Modifier.weight(1f),
-                                )
-                                if (semanticSnapshot.isDesktopEngineSupported) {
-                                    val actionLabel = if (semanticSnapshot.isTextReady) labels.diagReindexAction else labels.diagOpenSettingsAction
-                                    val actionClick = if (semanticSnapshot.isTextReady) onReindexNow else onOpenSettings
-                                    SmallAccentButton(label = actionLabel, onClick = actionClick)
-                                }
-                            }
-                        }
-                    }
-
-                    // Compact Legend Pill (bottom-left)
-                    if (useDockedSidebar || inspectorNode == null) {
-                        Surface(
-                            modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .padding(start = 14.dp, bottom = 14.dp),
-                            shape = RoundedCornerShape(9.dp),
-                            color = cardBg.copy(alpha = 0.90f),
-                            border = BorderStroke(0.75.dp, cardBorder),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                LegendItemDot(color = accentColor, filled = true, label = labels.legendIndexed)
-                                LegendItemDot(color = textMuted, filled = false, label = labels.legendUnindexed)
-                                LegendItemLine(color = textMuted, dashed = true, label = labels.legendSemantic)
-                                LegendItemLine(color = linkColor, dashed = false, label = labels.legendExplicit)
-                            }
-                        }
-                    }
-
-                    // Zoom Controls Pill (bottom-right of canvas)
-                    Surface(
-                        shape = RoundedCornerShape(9.dp),
-                        color = cardBg.copy(alpha = 0.94f),
-                        border = BorderStroke(0.75.dp, cardBorder),
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(end = 14.dp, bottom = 14.dp)
-                            .shadow(3.dp, RoundedCornerShape(9.dp), clip = false),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
-                            modifier = Modifier.padding(4.dp),
-                        ) {
-                            ZoomControlButton(
-                                symbol = "−",
-                                a11y = labels.zoomOutA11y,
-                                onClick = { zoom = (zoom / 1.25f).coerceIn(0.35f, 4.0f) },
-                            )
-                            ZoomControlIconButton(
-                                icon = ActionbarIconPack.Focus2,
-                                a11y = labels.zoomFitA11y,
-                                onClick = {
-                                    zoom = 1f
-                                    panOffset = Offset.Zero
-                                },
-                            )
-                            ZoomControlButton(
-                                symbol = "+",
-                                a11y = labels.zoomInA11y,
-                                onClick = { zoom = (zoom * 1.25f).coerceIn(0.35f, 4.0f) },
-                            )
-                        }
-                    }
-
-                    // Compact/Mobile floating bottom sheet inspector
-                    if (!useDockedSidebar && inspectorNode != null) {
-                        val neighborItems = rememberNeighborsOf(displayedGraph, nodeById, inspectorNode.id)
-                        Surface(
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .fillMaxWidth()
-                                .heightIn(max = 360.dp)
-                                .padding(12.dp)
-                                .shadow(8.dp, RoundedCornerShape(14.dp), clip = false),
-                            shape = RoundedCornerShape(14.dp),
-                            color = cardBg,
-                            border = BorderStroke(0.75.dp, cardBorder),
-                        ) {
-                            InspectorPanelBody(
-                                node = inspectorNode,
-                                neighbors = neighborItems,
-                                activeSearchQuery = filterState.searchQuery,
-                                isLocalCenteredHere = isLocalRadar && localCenterId == inspectorNode.id,
-                                defaultAccent = defaultAccent,
-                                labels = labels,
-                                onDismiss = { onSelectNode(null) },
-                                onConceptClick = { concept ->
-                                    val next = if (foldForDeepSearch(filterState.searchQuery) == foldForDeepSearch(concept)) "" else concept
-                                    onFilterChange(filterState.copy(searchQuery = next))
-                                },
-                                onSelectNeighbor = { nbrId -> onSelectNode(nbrId) },
-                                onOpenNote = { onOpenNote(inspectorNode.noteId) },
-                                onToggleLocal = {
-                                    zoom = 1f
-                                    panOffset = Offset.Zero
-                                    if (isLocalRadar && localCenterId == inspectorNode.id) {
-                                        onFilterChange(filterState.copy(viewMode = NotesMapViewMode.GLOBAL))
-                                    } else {
-                                        onSelectNode(inspectorNode.id)
-                                        onFilterChange(filterState.copy(viewMode = NotesMapViewMode.LOCAL))
-                                    }
-                                },
-                            )
-                        }
+        // ---- 5. Non-Blocking Onboarding Banner ----
+        if (graph.coverage.indexedNotes == 0 && graph.coverage.totalAccessibleNotes > 0 && !semanticSnapshot.indexProgress.isIndexing) {
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 16.dp, vertical = 48.dp)
+                    .widthIn(max = 520.dp)
+                    .shadow(8.dp, RoundedCornerShape(12.dp), clip = false),
+                shape = RoundedCornerShape(12.dp),
+                color = glassBg,
+                border = BorderStroke(0.6.dp, accentColor.copy(alpha = 0.35f)),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = if (semanticSnapshot.isDesktopEngineSupported) {
+                            labels.onboardingDesktopBanner
+                        } else {
+                            labels.onboardingMobileBanner
+                        },
+                        style = NoteeStyle().copy(fontSize = 12.sp, color = textColor),
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (semanticSnapshot.isDesktopEngineSupported) {
+                        val actionLabel = if (semanticSnapshot.isTextReady) labels.diagReindexAction else labels.diagOpenSettingsAction
+                        val actionClick = if (semanticSnapshot.isTextReady) onReindexNow else onOpenSettings
+                        SmallAccentButton(label = actionLabel, onClick = actionClick)
                     }
                 }
+            }
+        }
 
-                // Desktop Docked Right-Hand Inspector Panel
-                AnimatedVisibility(
-                    visible = useDockedSidebar && inspectorNode != null,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
+        // ---- 6. Floating Detached Frosted Inspector Sheet ----
+        AnimatedVisibility(
+            visible = inspectorNode != null,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = if (useFloatingRightSheet) {
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 58.dp, end = 14.dp, bottom = 14.dp)
+            } else {
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 12.dp, vertical = 12.dp)
+            },
+        ) {
+            inspectorNode?.let { node ->
+                val neighborItems = rememberNeighborsOf(displayedGraph, nodeById, node.id)
+                Surface(
+                    modifier = if (useFloatingRightSheet) {
+                        Modifier
+                            .width(314.dp)
+                            .fillMaxHeight()
+                            .shadow(14.dp, RoundedCornerShape(16.dp), clip = false)
+                    } else {
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 360.dp)
+                            .shadow(14.dp, RoundedCornerShape(16.dp), clip = false)
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    color = glassBg,
+                    border = BorderStroke(0.6.dp, glassBorder),
                 ) {
-                    inspectorNode?.let { node ->
-                        val neighborItems = rememberNeighborsOf(displayedGraph, nodeById, node.id)
-                        Row(modifier = Modifier.fillMaxHeight()) {
-                            VerticalDivider(color = Notee.colors.divider)
-                            Box(
-                                modifier = Modifier
-                                    .width(332.dp)
-                                    .fillMaxHeight()
-                                    .background(cardBg),
-                            ) {
-                                InspectorPanelBody(
-                                    node = node,
-                                    neighbors = neighborItems,
-                                    activeSearchQuery = filterState.searchQuery,
-                                    isLocalCenteredHere = isLocalRadar && localCenterId == node.id,
-                                    defaultAccent = defaultAccent,
-                                    labels = labels,
-                                    onDismiss = {
-                                        onSelectNode(null)
-                                        hoveredNodeId = null
-                                    },
-                                    onConceptClick = { concept ->
-                                        val next = if (foldForDeepSearch(filterState.searchQuery) == foldForDeepSearch(concept)) "" else concept
-                                        onFilterChange(filterState.copy(searchQuery = next))
-                                    },
-                                    onSelectNeighbor = { nbrId -> onSelectNode(nbrId) },
-                                    onOpenNote = { onOpenNote(node.noteId) },
-                                    onToggleLocal = {
-                                        zoom = 1f
-                                        panOffset = Offset.Zero
-                                        if (isLocalRadar && localCenterId == node.id) {
-                                            onFilterChange(filterState.copy(viewMode = NotesMapViewMode.GLOBAL))
-                                        } else {
-                                            onSelectNode(node.id)
-                                            onFilterChange(filterState.copy(viewMode = NotesMapViewMode.LOCAL))
-                                        }
-                                    },
-                                )
+                    EditorialInspectorBody(
+                        node = node,
+                        neighbors = neighborItems,
+                        activeSearchQuery = filterState.searchQuery,
+                        isLocalCenteredHere = isLocalRadar && localCenterId == node.id,
+                        defaultAccent = defaultAccent,
+                        labels = labels,
+                        onDismiss = {
+                            onSelectNode(null)
+                            hoveredNodeId = null
+                        },
+                        onConceptClick = { concept ->
+                            val next = if (foldForDeepSearch(filterState.searchQuery) == foldForDeepSearch(concept)) "" else concept
+                            onFilterChange(filterState.copy(searchQuery = next))
+                        },
+                        onSelectNeighbor = { nbrId -> onSelectNode(nbrId) },
+                        onOpenNote = { onOpenNote(node.noteId) },
+                        onToggleLocal = {
+                            zoom = 1f
+                            panOffset = Offset.Zero
+                            if (isLocalRadar && localCenterId == node.id) {
+                                onFilterChange(filterState.copy(viewMode = NotesMapViewMode.GLOBAL))
+                            } else {
+                                onSelectNode(node.id)
+                                onFilterChange(filterState.copy(viewMode = NotesMapViewMode.LOCAL))
                             }
-                        }
-                    }
+                        },
+                    )
                 }
             }
         }
@@ -826,7 +840,7 @@ private fun rememberNeighborsOf(
 }
 
 @Composable
-private fun ConstellationCanvasV2(
+private fun AtmosphericConstellationCanvas(
     graph: NotesMapGraph,
     isLocalRadar: Boolean,
     localCenterId: String?,
@@ -837,6 +851,7 @@ private fun ConstellationCanvasV2(
     searchMatchingIds: Set<String>,
     hasActiveSearch: Boolean,
     similarityThreshold: Float,
+    rightReservedDp: Float,
     zoom: Float,
     panOffset: Offset,
     onZoomPan: (Float, Offset) -> Unit,
@@ -851,6 +866,7 @@ private fun ConstellationCanvasV2(
     linkColor: Color,
     textColor: Color,
     textMuted: Color,
+    textHint: Color,
     gridDotColor: Color,
     defaultAccent: AccentColor,
     textMeasurer: TextMeasurer,
@@ -860,7 +876,6 @@ private fun ConstellationCanvasV2(
     val bounds = remember(graph.nodes, isLocalRadar) { computeGraphBounds(graph.nodes, isLocalRadar) }
     val focusedId = hoveredNodeId ?: selectedNodeId ?: if (isLocalRadar) localCenterId else null
 
-    // Prioritized label order across ALL clusters so the whole workspace remains informative
     val labelOrder = remember(
         graph.nodes,
         openNodeId,
@@ -881,36 +896,41 @@ private fun ConstellationCanvasV2(
         )
     }
 
-    val semanticDash = remember { PathEffect.dashPathEffect(floatArrayOf(6f, 5f), 0f) }
-    val attachmentDash = remember { PathEffect.dashPathEffect(floatArrayOf(3f, 4f), 0f) }
-    val unindexedRingDash = remember { PathEffect.dashPathEffect(floatArrayOf(4f, 3f), 0f) }
-    val radarRingDash = remember { PathEffect.dashPathEffect(floatArrayOf(5f, 5f), 0f) }
+    val attachmentDash = remember { PathEffect.dashPathEffect(floatArrayOf(2.5f, 3.5f), 0f) }
+    val radarRingDash = remember { PathEffect.dashPathEffect(floatArrayOf(3f, 5f), 0f) }
 
     fun nodeBaseColor(node: NotesMapNode): Color =
         node.containerColor?.let(::containerSwatchOf) ?: accentColorOf(node.spaceAccentColor ?: defaultAccent)
 
     fun nodeRadiusPx(node: NotesMapNode, densityPx: Float): Float {
-        if (isLocalRadar && node.id == localCenterId) return 14.5f * densityPx
-        if (node.kind != NotesMapNodeKind.NOTE) return 6.0f * densityPx
-        if (!node.isIndexed) return 6.0f * densityPx
+        if (isLocalRadar && node.id == localCenterId) return 11.5f * densityPx
+        if (node.kind != NotesMapNodeKind.NOTE) return 4.6f * densityPx
+        if (!node.isIndexed) return 4.6f * densityPx
         val degree = (node.explicitLinkCount + node.semanticNeighborCount).coerceAtMost(8)
-        return (7.5f + degree * 0.65f) * densityPx
+        return (5.2f + degree * 0.45f) * densityPx
     }
 
     Canvas(
         modifier = modifier
-            .pointerInput(bounds, zoom, panOffset) {
+            .pointerInput(bounds, rightReservedDp, zoom, panOffset) {
                 detectTransformGestures { centroid, pan, gestureZoom, _ ->
-                    val vp = viewportOf(size.width.toFloat(), size.height.toFloat(), bounds, zoom, panOffset)
+                    val vp = viewportOf(
+                        width = size.width.toFloat(),
+                        height = size.height.toFloat(),
+                        rightReservedPx = rightReservedDp * density,
+                        topReservedPx = 56f * density,
+                        bottomReservedPx = 42f * density,
+                        bounds = bounds,
+                        zoom = zoom,
+                        panOffset = panOffset,
+                    )
                     val newZoom = (zoom * gestureZoom).coerceIn(0.35f, 4.0f)
                     val ratio = if (zoom > 0f) newZoom / zoom else 1f
-                    // Keep cursor/centroid anchored during pinch
-                    val screenOriginShift = (centroid - vp.originScreen) * (1f - ratio)
-                    val nextPan = panOffset + pan + screenOriginShift
+                    val nextPan = panOffset + pan + (centroid - vp.originScreen) * (1f - ratio)
                     onZoomPan(newZoom, nextPan)
                 }
             }
-            .pointerInput(graph.nodes, bounds, zoom, panOffset) {
+            .pointerInput(graph.nodes, bounds, rightReservedDp, zoom, panOffset) {
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent()
@@ -922,7 +942,16 @@ private fun ConstellationCanvasV2(
                                     val factor = exp(-dy * 0.12f).coerceIn(0.75f, 1.35f)
                                     val newZoom = (zoom * factor).coerceIn(0.35f, 4.0f)
                                     val ratio = newZoom / zoom
-                                    val vp = viewportOf(size.width.toFloat(), size.height.toFloat(), bounds, zoom, panOffset)
+                                    val vp = viewportOf(
+                                        width = size.width.toFloat(),
+                                        height = size.height.toFloat(),
+                                        rightReservedPx = rightReservedDp * density,
+                                        topReservedPx = 56f * density,
+                                        bottomReservedPx = 42f * density,
+                                        bounds = bounds,
+                                        zoom = zoom,
+                                        panOffset = panOffset,
+                                    )
                                     val cursor = change.position
                                     val nextPan = panOffset + (cursor - vp.originScreen) * (1f - ratio)
                                     onZoomPan(newZoom, nextPan)
@@ -931,13 +960,17 @@ private fun ConstellationCanvasV2(
                             PointerEventType.Move -> {
                                 val pos = event.changes.firstOrNull()?.position
                                 if (pos != null) {
-                                    val vp = viewportOf(size.width.toFloat(), size.height.toFloat(), bounds, zoom, panOffset)
-                                    val hit = findHitNodeV2(
-                                        pos = pos,
-                                        nodes = graph.nodes,
-                                        vp = vp,
-                                        hitPadPx = 15f * density,
+                                    val vp = viewportOf(
+                                        width = size.width.toFloat(),
+                                        height = size.height.toFloat(),
+                                        rightReservedPx = rightReservedDp * density,
+                                        topReservedPx = 56f * density,
+                                        bottomReservedPx = 42f * density,
+                                        bounds = bounds,
+                                        zoom = zoom,
+                                        panOffset = panOffset,
                                     )
+                                    val hit = findHitNodeV3(pos, graph.nodes, vp, hitPadPx = 14f * density)
                                     onHoverNode(hit?.id)
                                 }
                             }
@@ -946,26 +979,34 @@ private fun ConstellationCanvasV2(
                     }
                 }
             }
-            .pointerInput(graph.nodes, bounds, zoom, panOffset) {
+            .pointerInput(graph.nodes, bounds, rightReservedDp, zoom, panOffset) {
                 detectTapGestures(
                     onTap = { pos ->
-                        val vp = viewportOf(size.width.toFloat(), size.height.toFloat(), bounds, zoom, panOffset)
-                        val hit = findHitNodeV2(
-                            pos = pos,
-                            nodes = graph.nodes,
-                            vp = vp,
-                            hitPadPx = 15f * density,
+                        val vp = viewportOf(
+                            width = size.width.toFloat(),
+                            height = size.height.toFloat(),
+                            rightReservedPx = rightReservedDp * density,
+                            topReservedPx = 56f * density,
+                            bottomReservedPx = 42f * density,
+                            bounds = bounds,
+                            zoom = zoom,
+                            panOffset = panOffset,
                         )
+                        val hit = findHitNodeV3(pos, graph.nodes, vp, hitPadPx = 14f * density)
                         onTapNode(hit?.id)
                     },
                     onDoubleTap = { pos ->
-                        val vp = viewportOf(size.width.toFloat(), size.height.toFloat(), bounds, zoom, panOffset)
-                        val hit = findHitNodeV2(
-                            pos = pos,
-                            nodes = graph.nodes,
-                            vp = vp,
-                            hitPadPx = 15f * density,
+                        val vp = viewportOf(
+                            width = size.width.toFloat(),
+                            height = size.height.toFloat(),
+                            rightReservedPx = rightReservedDp * density,
+                            topReservedPx = 56f * density,
+                            bottomReservedPx = 42f * density,
+                            bounds = bounds,
+                            zoom = zoom,
+                            panOffset = panOffset,
                         )
+                        val hit = findHitNodeV3(pos, graph.nodes, vp, hitPadPx = 14f * density)
                         if (hit != null) onDoubleTapNode(hit)
                     },
                 )
@@ -974,26 +1015,38 @@ private fun ConstellationCanvasV2(
     ) {
         val w = size.width
         val h = size.height
-        val vp = viewportOf(w, h, bounds, zoom, panOffset)
+        val rightInsetPx = rightReservedDp * density
+        val vp = viewportOf(
+            width = w,
+            height = h,
+            rightReservedPx = rightInsetPx,
+            topReservedPx = 56f * density,
+            bottomReservedPx = 42f * density,
+            bounds = bounds,
+            zoom = zoom,
+            panOffset = panOffset,
+        )
+        val usableCenter = Offset((w - rightInsetPx) * 0.5f, h * 0.52f)
 
         fun toScreen(node: NotesMapNode): Offset = vp.toScreen(node.x, node.y)
 
-        // 1. Soft blueprint dot grid + subtle ambient vignette
+        // 1. Atmospheric vignette + whisper-fine hair-dot matrix
         drawRect(
             brush = Brush.radialGradient(
-                colors = listOf(
-                    if (isDark) Color.White.copy(alpha = 0.025f) else accentColor.copy(alpha = 0.025f),
-                    Color.Transparent,
-                ),
-                center = Offset(w * 0.5f, h * 0.5f),
-                radius = max(w, h) * 0.65f,
+                colors = if (isDark) {
+                    listOf(Color.White.copy(alpha = 0.025f), Color.Transparent, Color.Black.copy(alpha = 0.22f))
+                } else {
+                    listOf(Color.White.copy(alpha = 0.55f), Color.Transparent)
+                },
+                center = usableCenter,
+                radius = max(w, h) * 0.72f,
             )
         )
 
-        val gridSpacing = (28f * density * zoom.coerceIn(0.7f, 1.4f)).coerceAtLeast(18f)
+        val gridSpacing = (26f * density * zoom.coerceIn(0.75f, 1.35f)).coerceAtLeast(18f)
         val offsetX = ((vp.originScreen.x % gridSpacing) + gridSpacing) % gridSpacing
         val offsetY = ((vp.originScreen.y % gridSpacing) + gridSpacing) % gridSpacing
-        val dotRadius = 0.9.dp.toPx()
+        val dotRadius = 0.65.dp.toPx()
         var gx = offsetX
         while (gx < w) {
             var gy = offsetY
@@ -1004,22 +1057,31 @@ private fun ConstellationCanvasV2(
             gx += gridSpacing
         }
 
-        // 2a. Local Radar Concentric Rings (Local view)
+        // 2a. Local Radar Hairline Concentric Rings
         if (isLocalRadar) {
             val radarCenter = vp.toScreen(0f, 0f)
-            val rings = listOf(
-                0.30f to "85%",
-                0.56f to "70%",
-                0.82f to "55%",
+            val glowR = 0.88f * vp.scale
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        accentColor.copy(alpha = if (isDark) 0.08f else 0.05f),
+                        Color.Transparent,
+                    ),
+                    center = radarCenter,
+                    radius = glowR,
+                ),
+                radius = glowR,
+                center = radarCenter,
             )
-            val tickStyle = TextStyle(fontSize = 9.5.sp, fontWeight = FontWeight.Medium, color = textMuted.copy(alpha = 0.72f))
+            val rings = listOf(0.30f to "85%", 0.56f to "70%", 0.82f to "55%")
+            val tickStyle = TextStyle(fontSize = 9.sp, fontWeight = FontWeight.Medium, color = textHint.copy(alpha = 0.75f))
             for ((rWorld, label) in rings) {
                 val rPx = rWorld * vp.scale
                 drawCircle(
-                    color = textMuted.copy(alpha = if (isDark) 0.22f else 0.28f),
+                    color = textMuted.copy(alpha = if (isDark) 0.14f else 0.18f),
                     radius = rPx,
                     center = radarCenter,
-                    style = Stroke(width = 1.dp.toPx(), pathEffect = radarRingDash),
+                    style = Stroke(width = 0.65.dp.toPx(), pathEffect = radarRingDash),
                 )
                 val measured = textMeasurer.measure(label, style = tickStyle)
                 val lx = radarCenter.x - measured.size.width * 0.5f
@@ -1028,60 +1090,70 @@ private fun ConstellationCanvasV2(
             }
         }
 
-        // 2b. Glowing Cluster Nebulas & Topic Headers (Global view)
-        val placedLabelRects = ArrayList<Rect>(56)
+        // 2b. Organic Multi-Node Aurora Clouds (Zero Compass Circles!)
+        val placedLabelRects = ArrayList<Rect>(64)
         if (!isLocalRadar && graph.clusters.isNotEmpty()) {
+            val auroraRadius = (108f * density * zoom).coerceIn(55f * density, 175f * density)
             val topicStyle = TextStyle(
-                fontSize = 10.sp,
+                fontSize = 9.5.sp,
                 fontWeight = FontWeight.SemiBold,
-                letterSpacing = 1.1.sp,
+                letterSpacing = 1.4.sp,
             )
             for (cluster in graph.clusters) {
-                val cScreen = vp.toScreen(cluster.centerX, cluster.centerY)
                 val cColor = cluster.containerColor?.let(::containerSwatchOf)
                     ?: accentColorOf(cluster.accentColor ?: defaultAccent)
-                val nebulaRadius = (cluster.radius * vp.scale * 1.28f).coerceAtLeast(52.dp.toPx())
+                var topMostY = Float.POSITIVE_INFINITY
+                var avgX = 0f
+                var memberCount = 0
 
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            cColor.copy(alpha = if (isDark) 0.16f else 0.11f),
-                            cColor.copy(alpha = if (isDark) 0.05f else 0.04f),
-                            Color.Transparent,
+                for (memberId in cluster.nodeIds) {
+                    val m = nodeById[memberId] ?: continue
+                    val ms = toScreen(m)
+                    avgX += ms.x
+                    memberCount++
+                    if (ms.y < topMostY) topMostY = ms.y
+
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                cColor.copy(alpha = if (isDark) 0.085f else 0.060f),
+                                cColor.copy(alpha = if (isDark) 0.025f else 0.018f),
+                                Color.Transparent,
+                            ),
+                            center = ms,
+                            radius = auroraRadius,
                         ),
-                        center = cScreen,
-                        radius = nebulaRadius,
-                    ),
-                    radius = nebulaRadius,
-                    center = cScreen,
-                )
-                drawCircle(
-                    color = cColor.copy(alpha = if (isDark) 0.16f else 0.14f),
-                    radius = cluster.radius * vp.scale,
-                    center = cScreen,
-                    style = Stroke(width = 0.75.dp.toPx()),
-                )
-
-                if (cluster.label.isNotBlank()) {
-                    val topicText = cluster.label.uppercase()
-                    val measured = textMeasurer.measure(
-                        text = topicText,
-                        style = topicStyle.copy(color = cColor.copy(alpha = if (isDark) 0.85f else 0.90f)),
+                        radius = auroraRadius,
+                        center = ms,
                     )
-                    val tx = (cScreen.x - measured.size.width * 0.5f)
-                        .coerceIn(10.dp.toPx(), (w - measured.size.width - 10.dp.toPx()).coerceAtLeast(10.dp.toPx()))
-                    val ty = (cScreen.y - cluster.radius * vp.scale - measured.size.height - 6.dp.toPx())
-                        .coerceAtLeast(10.dp.toPx())
-                    val tRect = Rect(tx, ty, tx + measured.size.width, ty + measured.size.height)
-                    if (placedLabelRects.none { it.overlaps(tRect.inflate(4.dp.toPx())) }) {
+                }
+
+                if (cluster.label.isNotBlank() && memberCount > 0) {
+                    val topicText = cluster.label.uppercase()
+                    val labelColor = cColor.copy(alpha = if (isDark) 0.78f else 0.85f)
+                    val measured = textMeasurer.measure(text = topicText, style = topicStyle.copy(color = labelColor))
+                    val dotGap = 6.dp.toPx()
+                    val dotD = 4.dp.toPx()
+                    val totalW = dotD + dotGap + measured.size.width
+                    val maxRight = (w - rightInsetPx - 12.dp.toPx()).coerceAtLeast(100f)
+                    val startX = ((avgX / memberCount.toFloat()) - totalW * 0.5f)
+                        .coerceIn(14.dp.toPx(), (maxRight - totalW).coerceAtLeast(14.dp.toPx()))
+                    val startY = (topMostY - 32.dp.toPx()).coerceAtLeast(60.dp.toPx())
+                    val tRect = Rect(startX, startY, startX + totalW, startY + measured.size.height)
+                    if (placedLabelRects.none { it.overlaps(tRect.inflate(6.dp.toPx())) }) {
                         placedLabelRects += tRect
-                        drawText(measured, topLeft = Offset(tx, ty))
+                        drawCircle(
+                            color = labelColor,
+                            radius = dotD * 0.5f,
+                            center = Offset(startX + dotD * 0.5f, startY + measured.size.height * 0.5f),
+                        )
+                        drawText(measured, topLeft = Offset(startX + dotD + dotGap, startY))
                     }
                 }
             }
         }
 
-        // 3. Curved Quadratic Bezier Edges
+        // 3. Luminous Fine Curved Bezier Filaments
         val activePercentageAnchorId = when {
             isLocalRadar -> localCenterId
             focusedId != null -> focusedId
@@ -1099,7 +1171,7 @@ private fun ConstellationCanvasV2(
             val dy = p2.y - p1.y
             val len = hypot(dx, dy)
             val sign = if (((edge.sourceId.hashCode() * 31 + edge.targetId.hashCode()) and 1) == 0) 1f else -1f
-            val curveOffset = if (len > 1f) (len * 0.11f).coerceAtMost(32.dp.toPx()) * sign else 0f
+            val curveOffset = if (len > 1f) (len * 0.12f).coerceAtMost(34.dp.toPx()) * sign else 0f
             val ctrl = if (len > 1f) {
                 Offset((p1.x + p2.x) * 0.5f + (-dy / len) * curveOffset, (p1.y + p2.y) * 0.5f + (dx / len) * curveOffset)
             } else {
@@ -1115,8 +1187,8 @@ private fun ConstellationCanvasV2(
             val isAnchorEdge = activePercentageAnchorId != null && (edge.sourceId == activePercentageAnchorId || edge.targetId == activePercentageAnchorId)
             val isSearchMatchedEdge = hasActiveSearch && (edge.sourceId in searchMatchingIds || edge.targetId in searchMatchingIds)
             val dimAlphaFactor = when {
-                hasActiveSearch && !isSearchMatchedEdge -> 0.25f
-                focusedId != null && !isFocusedEdge -> 0.36f
+                hasActiveSearch && !isSearchMatchedEdge -> 0.20f
+                focusedId != null && !isFocusedEdge -> 0.34f
                 else -> 1f
             }
 
@@ -1125,8 +1197,15 @@ private fun ConstellationCanvasV2(
 
             when (edge.kind) {
                 NotesMapEdgeKind.EXPLICIT_LINK -> {
-                    val alpha = (if (isFocusedEdge) 0.92f else 0.56f) * dimAlphaFactor
-                    val strokeW = (if (isFocusedEdge) 2.2f else 1.5f).dp.toPx()
+                    val alpha = (if (isFocusedEdge) 0.88f else 0.44f) * dimAlphaFactor
+                    val strokeW = (if (isFocusedEdge) 1.55f else 1.05f).dp.toPx()
+                    if (isFocusedEdge) {
+                        drawPath(
+                            path = edgePath,
+                            color = linkColor.copy(alpha = 0.14f),
+                            style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round),
+                        )
+                    }
                     drawPath(
                         path = edgePath,
                         color = linkColor.copy(alpha = alpha),
@@ -1137,9 +1216,21 @@ private fun ConstellationCanvasV2(
                 NotesMapEdgeKind.SEMANTIC -> {
                     val strength = ((edge.weight - similarityThreshold) / (1f - similarityThreshold).coerceAtLeast(0.05f))
                         .coerceIn(0f, 1f)
-                    val baseAlpha = 0.26f + 0.44f * strength
-                    val alpha = (if (isFocusedEdge) 0.90f else baseAlpha) * dimAlphaFactor
-                    val strokeW = (if (isFocusedEdge) 2.0f else (1.05f + 0.95f * strength)).dp.toPx()
+                    val baseAlpha = 0.18f + 0.24f * strength
+                    val alpha = (if (isFocusedEdge) 0.78f else baseAlpha) * dimAlphaFactor
+                    val strokeW = (if (isFocusedEdge) 1.35f else (0.75f + 0.55f * strength)).dp.toPx()
+
+                    if (isFocusedEdge) {
+                        drawPath(
+                            path = edgePath,
+                            brush = Brush.linearGradient(
+                                colors = listOf(c1.copy(alpha = 0.15f), c2.copy(alpha = 0.15f)),
+                                start = p1,
+                                end = p2,
+                            ),
+                            style = Stroke(width = 3.8.dp.toPx(), cap = StrokeCap.Round),
+                        )
+                    }
                     drawPath(
                         path = edgePath,
                         brush = Brush.linearGradient(
@@ -1147,7 +1238,7 @@ private fun ConstellationCanvasV2(
                             start = p1,
                             end = p2,
                         ),
-                        style = Stroke(width = strokeW, pathEffect = semanticDash, cap = StrokeCap.Round),
+                        style = Stroke(width = strokeW, cap = StrokeCap.Round),
                     )
                     if (isAnchorEdge && edgePctBadges.size < 6) {
                         edgePctBadges += EdgePctCandidate(p1, ctrl, p2, edge.weight, if (isFocusedEdge) accentColor else textMuted)
@@ -1155,83 +1246,70 @@ private fun ConstellationCanvasV2(
                 }
 
                 NotesMapEdgeKind.ATTACHMENT -> {
-                    val alpha = (if (isFocusedEdge) 0.72f else 0.36f) * dimAlphaFactor
+                    val alpha = (if (isFocusedEdge) 0.65f else 0.30f) * dimAlphaFactor
                     drawPath(
                         path = edgePath,
                         color = textMuted.copy(alpha = alpha),
-                        style = Stroke(width = 1.1.dp.toPx(), pathEffect = attachmentDash, cap = StrokeCap.Round),
+                        style = Stroke(width = 0.85.dp.toPx(), pathEffect = attachmentDash, cap = StrokeCap.Round),
                     )
                 }
             }
         }
 
-        // 4. Sculpted Nodes
+        // 4. Jewel-Like Sculpted Star Nodes
         for (node in graph.nodes) {
             val pos = toScreen(node)
             val r = nodeRadiusPx(node, density)
             val baseColor = nodeBaseColor(node)
 
-            val isSelected = node.id == selectedNodeId
-            val isHovered = node.id == hoveredNodeId
+            val isHero = node.id == hoveredNodeId || node.id == selectedNodeId || (isLocalRadar && node.id == localCenterId)
             val isOpen = node.id == openNodeId
-            val isRadarCenter = isLocalRadar && node.id == localCenterId
             val isSearchHit = node.id in searchMatchingIds
             val inFocusedNeighborhood = focusedId == null || node.id in focusedNeighborhood
 
             val alpha = when {
-                hasActiveSearch && !isSearchHit && !isSelected && !isHovered -> 0.26f
-                focusedId != null && !inFocusedNeighborhood -> 0.46f
+                hasActiveSearch && !isSearchHit && !isHero -> 0.25f
+                focusedId != null && !inFocusedNeighborhood -> 0.45f
                 else -> 1f
             }
 
             if (node.kind == NotesMapNodeKind.NOTE) {
                 if (node.isIndexed) {
-                    val bloomRadius = if (isRadarCenter || isHovered || isSelected || isSearchHit) r * 2.3f else r * 1.85f
+                    val bloomR = if (isHero || isSearchHit) r * 3.0f else r * 2.2f
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                baseColor.copy(alpha = (if (isRadarCenter || isHovered || isSelected || isSearchHit) 0.32f else 0.16f) * alpha),
+                                baseColor.copy(alpha = (if (isHero || isSearchHit) 0.32f else 0.16f) * alpha),
                                 Color.Transparent,
                             ),
                             center = pos,
-                            radius = bloomRadius,
+                            radius = bloomR,
                         ),
-                        radius = bloomRadius,
+                        radius = bloomR,
                         center = pos,
                     )
+                    drawCircle(color = baseColor.copy(alpha = alpha), radius = r, center = pos)
+                    // Specular top-left glint
                     drawCircle(
-                        color = baseColor.copy(alpha = alpha),
-                        radius = r,
-                        center = pos,
+                        color = Color.White.copy(alpha = 0.42f * alpha),
+                        radius = (r * 0.28f).coerceAtLeast(1.1f),
+                        center = Offset(pos.x - r * 0.28f, pos.y - r * 0.28f),
                     )
-                    // Subtle inner specular highlight
-                    drawCircle(
-                        color = Color.White.copy(alpha = 0.24f * alpha),
-                        radius = (r - 1.5.dp.toPx()).coerceAtLeast(1f),
-                        center = pos,
-                        style = Stroke(width = 1.dp.toPx()),
-                    )
+                } else {
                     drawCircle(
                         color = windowBg.copy(alpha = 0.85f * alpha),
                         radius = r,
                         center = pos,
-                        style = Stroke(width = 1.4.dp.toPx()),
-                    )
-                } else {
-                    drawCircle(
-                        color = cardBg.copy(alpha = 0.92f * alpha),
-                        radius = r,
-                        center = pos,
                     )
                     drawCircle(
-                        color = baseColor.copy(alpha = 0.72f * alpha),
+                        color = baseColor.copy(alpha = 0.62f * alpha),
                         radius = r,
                         center = pos,
-                        style = Stroke(width = 1.5.dp.toPx(), pathEffect = unindexedRingDash),
+                        style = Stroke(width = 1.dp.toPx()),
                     )
                 }
             } else {
-                val d = r * 1.25f
+                val d = r * 1.2f
                 val diamond = Path().apply {
                     moveTo(pos.x, pos.y - d)
                     lineTo(pos.x + d, pos.y)
@@ -1239,50 +1317,50 @@ private fun ConstellationCanvasV2(
                     lineTo(pos.x - d, pos.y)
                     close()
                 }
-                drawPath(path = diamond, color = baseColor.copy(alpha = 0.90f * alpha))
-                drawPath(path = diamond, color = windowBg.copy(alpha = alpha), style = Stroke(width = 1.3.dp.toPx()))
+                drawPath(path = diamond, color = baseColor.copy(alpha = 0.88f * alpha))
             }
 
-            if (isOpen && !isRadarCenter) {
+            if (isOpen && !isHero) {
                 drawCircle(
-                    color = accentColor.copy(alpha = 0.88f),
-                    radius = r + 3.8.dp.toPx(),
+                    color = accentColor.copy(alpha = 0.72f),
+                    radius = r + 3.2.dp.toPx(),
                     center = pos,
-                    style = Stroke(width = 1.6.dp.toPx()),
+                    style = Stroke(width = 1.dp.toPx()),
                 )
             }
-            if (isHovered || isSelected || isSearchHit || isRadarCenter) {
+            if (isHero || isSearchHit) {
+                val haloTint = if (isSearchHit) accentColor else baseColor
                 drawCircle(
-                    color = (if (isSearchHit || isRadarCenter) accentColor else textColor).copy(alpha = 0.95f),
-                    radius = r + 5.8.dp.toPx(),
+                    color = haloTint.copy(alpha = 0.85f),
+                    radius = r + 4.5.dp.toPx(),
                     center = pos,
-                    style = Stroke(width = 2.dp.toPx()),
+                    style = Stroke(width = 1.1.dp.toPx()),
                 )
-            }
-
-            if (node.isEncryptedUnlocked && node.kind == NotesMapNodeKind.NOTE) {
-                val badgeCenter = Offset(pos.x + r * 0.74f, pos.y - r * 0.74f)
-                drawCircle(color = windowBg, radius = 3.2.dp.toPx(), center = badgeCenter)
-                drawCircle(color = baseColor.copy(alpha = alpha), radius = 2.1.dp.toPx(), center = badgeCenter)
+                drawCircle(
+                    color = haloTint.copy(alpha = 0.24f),
+                    radius = r + 9.5.dp.toPx(),
+                    center = pos,
+                    style = Stroke(width = 0.75.dp.toPx()),
+                )
             }
         }
 
-        // 5. Decluttered Labels across ALL clusters
+        // 5. Borderless Editorial Labels (Hero gets frosted card pill; all others borderless!)
         val labelStyle = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium)
         val maxLabels = when {
-            isLocalRadar -> 30
-            zoom >= 1.7f -> 72
-            zoom >= 1.15f -> 44
+            isLocalRadar -> 28
+            zoom >= 1.6f -> 60
             else -> 28
         }
+        val maxLabelX = (w - rightInsetPx - 8.dp.toPx()).coerceAtLeast(100f)
 
         for (node in labelOrder) {
             if (placedLabelRects.size >= maxLabels) break
             val isHero = node.id == hoveredNodeId ||
                 node.id == selectedNodeId ||
-                node.id == openNodeId ||
                 (isLocalRadar && node.id == localCenterId) ||
                 node.id in searchMatchingIds
+            val isOpen = node.id == openNodeId
             val isNeighborOfFocus = focusedId != null && node.id in focusedNeighborhood
             val keepMutedAmbient = focusedId != null && !isHero && !isNeighborOfFocus && node.isIndexed
 
@@ -1290,70 +1368,74 @@ private fun ConstellationCanvasV2(
             if (!node.isIndexed && !isHero && !isNeighborOfFocus && zoom < 1.1f && node.explicitLinkCount == 0) continue
 
             val pos = toScreen(node)
-            if (pos.x < -30f || pos.x > w + 30f || pos.y < 14.dp.toPx() || pos.y > h - 18.dp.toPx()) continue
+            if (pos.x < -20f || pos.x > maxLabelX + 20f || pos.y < 52.dp.toPx() || pos.y > h - 32.dp.toPx()) continue
 
             val truncated = if (node.title.length > 26) node.title.take(25) + "…" else node.title
             val textAlpha = when {
-                isHero || isNeighborOfFocus || focusedId == null -> 1f
-                keepMutedAmbient -> 0.76f
-                else -> 0.65f
+                isHero || isOpen || isNeighborOfFocus || focusedId == null -> 0.96f
+                keepMutedAmbient -> 0.70f
+                else -> 0.58f
             }
             val measured: TextLayoutResult = textMeasurer.measure(
                 text = truncated,
                 style = labelStyle.copy(
-                    fontWeight = if (isHero) FontWeight.SemiBold else FontWeight.Medium,
+                    fontWeight = if (isHero || isOpen) FontWeight.SemiBold else FontWeight.Medium,
                     color = (if (node.isIndexed || isHero) textColor else textMuted).copy(alpha = textAlpha),
                 ),
             )
-            val padH = 6.dp.toPx()
-            val padV = 2.5.dp.toPx()
+            val padH = if (isHero) 7.dp.toPx() else 4.dp.toPx()
+            val padV = if (isHero) 3.dp.toPx() else 1.5.dp.toPx()
             val r = nodeRadiusPx(node, density)
             val boxW = measured.size.width + padH * 2
             val boxH = measured.size.height + padV * 2
-            val boxLeft = (pos.x - boxW * 0.5f).coerceIn(8.dp.toPx(), (w - boxW - 8.dp.toPx()).coerceAtLeast(8.dp.toPx()))
+            val boxLeft = (pos.x - boxW * 0.5f).coerceIn(10.dp.toPx(), (maxLabelX - boxW).coerceAtLeast(10.dp.toPx()))
             val belowRect = Rect(boxLeft, pos.y + r + 6.dp.toPx(), boxLeft + boxW, pos.y + r + 6.dp.toPx() + boxH)
             val aboveRect = Rect(boxLeft, pos.y - r - 6.dp.toPx() - boxH, boxLeft + boxW, pos.y - r - 6.dp.toPx())
 
             val belowCollides = placedLabelRects.any { it.overlaps(belowRect.inflate(4.dp.toPx())) }
             val aboveCollides = placedLabelRects.any { it.overlaps(aboveRect.inflate(4.dp.toPx())) }
             val chosen = when {
-                !belowCollides && belowRect.bottom <= h - 10.dp.toPx() -> belowRect
-                !aboveCollides && aboveRect.top >= 10.dp.toPx() -> aboveRect
+                !belowCollides && belowRect.bottom <= h - 36.dp.toPx() -> belowRect
+                !aboveCollides && aboveRect.top >= 54.dp.toPx() -> aboveRect
                 isHero -> belowRect
                 else -> continue
             }
 
             placedLabelRects += chosen
-            val bgAlpha = when {
-                isHero -> 0.96f
-                keepMutedAmbient -> if (isDark) 0.68f else 0.78f
-                else -> if (isDark) 0.84f else 0.90f
+            if (isHero) {
+                drawRoundRect(
+                    color = cardBg.copy(alpha = 0.94f),
+                    topLeft = chosen.topLeft,
+                    size = Size(chosen.width, chosen.height),
+                    cornerRadius = CornerRadius(7.dp.toPx(), 7.dp.toPx()),
+                )
+                drawRoundRect(
+                    color = nodeBaseColor(node).copy(alpha = 0.45f),
+                    topLeft = chosen.topLeft,
+                    size = Size(chosen.width, chosen.height),
+                    cornerRadius = CornerRadius(7.dp.toPx(), 7.dp.toPx()),
+                    style = Stroke(width = 0.75.dp.toPx()),
+                )
+            } else {
+                // Soft borderless backdrop fade so text reads effortlessly over filaments
+                drawRoundRect(
+                    color = windowBg.copy(alpha = 0.76f),
+                    topLeft = chosen.topLeft,
+                    size = Size(chosen.width, chosen.height),
+                    cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx()),
+                )
             }
-
-            drawRoundRect(
-                color = cardBg.copy(alpha = bgAlpha),
-                topLeft = chosen.topLeft,
-                size = Size(chosen.width, chosen.height),
-                cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
-            )
-            drawRoundRect(
-                color = if (isHero) accentColor.copy(alpha = 0.65f) else cardBorder.copy(alpha = 0.65f * textAlpha),
-                topLeft = chosen.topLeft,
-                size = Size(chosen.width, chosen.height),
-                cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
-                style = Stroke(width = if (isHero) 1.dp.toPx() else 0.6.dp.toPx()),
-            )
             drawText(
                 textLayoutResult = measured,
                 topLeft = Offset(chosen.left + padH, chosen.top + padV),
             )
         }
 
-        // 6. Collision-free Semantic Similarity % Badges along curved edges
+        // 6. Quiet Borderless Edge Similarity % Micro-Badges
         if (edgePctBadges.isNotEmpty()) {
-            val pctStyle = TextStyle(fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold)
-            val padH = 4.5.dp.toPx()
-            val padV = 1.5.dp.toPx()
+            val pctStyle = TextStyle(fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+            val padH = 4.dp.toPx()
+            val padV = 1.dp.toPx()
             val minEdgeLen = 40.dp.toPx()
             val endpointClearPx = 18.dp.toPx()
 
@@ -1369,7 +1451,7 @@ private fun ConstellationCanvasV2(
                 val len = hypot(cand.p2.x - cand.p1.x, cand.p2.y - cand.p1.y)
                 if (len < minEdgeLen) continue
                 val pctText = "${(cand.weight * 100f).roundToInt()}%"
-                val measured = textMeasurer.measure(pctText, style = pctStyle.copy(color = cand.tint))
+                val measured = textMeasurer.measure(pctText, style = pctStyle.copy(color = cand.tint.copy(alpha = 0.92f)))
                 val bw = measured.size.width + padH * 2
                 val bh = measured.size.height + padV * 2
 
@@ -1385,17 +1467,10 @@ private fun ConstellationCanvasV2(
 
                 placedLabelRects += chosenRect
                 drawRoundRect(
-                    color = cardBg.copy(alpha = 0.95f),
+                    color = windowBg.copy(alpha = 0.90f),
                     topLeft = chosenRect.topLeft,
                     size = Size(bw, bh),
                     cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
-                )
-                drawRoundRect(
-                    color = cand.tint.copy(alpha = 0.45f),
-                    topLeft = chosenRect.topLeft,
-                    size = Size(bw, bh),
-                    cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
-                    style = Stroke(width = 0.6.dp.toPx()),
                 )
                 drawText(measured, topLeft = Offset(chosenRect.left + padH, chosenRect.top + padV))
             }
@@ -1403,7 +1478,7 @@ private fun ConstellationCanvasV2(
     }
 }
 
-private fun findHitNodeV2(
+private fun findHitNodeV3(
     pos: Offset,
     nodes: List<NotesMapNode>,
     vp: ViewportTransform,
@@ -1425,7 +1500,7 @@ private fun findHitNodeV2(
 }
 
 @Composable
-private fun CoverageBadgePill(
+private fun CoverageInlineTrigger(
     coverage: NotesMapCoverage,
     snapshot: SemanticSettingsSnapshot,
     labels: NotesMapLabels,
@@ -1447,34 +1522,130 @@ private fun CoverageBadgePill(
 
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(if (isSelected) Notee.colors.accent.copy(alpha = 0.14f) else Notee.colors.insetBg)
-            .border(
-                width = 0.75.dp,
-                color = if (isSelected) Notee.colors.accent.copy(alpha = 0.55f) else Notee.colors.border,
-                shape = RoundedCornerShape(999.dp),
-            )
+            .clip(RoundedCornerShape(7.dp))
+            .background(if (isSelected) Notee.colors.accent.copy(alpha = 0.14f) else Color.Transparent)
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 9.dp, vertical = 4.dp),
+            .padding(horizontal = 6.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(7.dp)
-                .background(statusColor, CircleShape),
-        )
+        Box(Modifier.size(6.dp).background(statusColor, CircleShape))
         Text(
             text = text,
-            style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
+            style = NoteeStyle().copy(
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium,
+                color = if (isSelected) Notee.colors.accent else Notee.colors.textMuted,
+            ),
             maxLines = 1,
         )
     }
 }
 
 @Composable
-private fun MapSearchField(
+private fun GlassSegmentedControl(
+    mode: NotesMapViewMode,
+    localEnabled: Boolean,
+    globalLabel: String,
+    localLabel: String,
+    glassBg: Color,
+    glassBorder: Color,
+    onSelect: (NotesMapViewMode) -> Unit,
+) {
+    Surface(
+        modifier = Modifier.shadow(6.dp, RoundedCornerShape(11.dp), clip = false),
+        shape = RoundedCornerShape(11.dp),
+        color = glassBg,
+        border = BorderStroke(0.6.dp, glassBorder),
+    ) {
+        Row(
+            modifier = Modifier.height(34.dp).padding(3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            GlassSegmentChip(
+                label = globalLabel,
+                selected = mode == NotesMapViewMode.GLOBAL,
+                enabled = true,
+                onClick = { onSelect(NotesMapViewMode.GLOBAL) },
+            )
+            GlassSegmentChip(
+                label = localLabel,
+                selected = mode == NotesMapViewMode.LOCAL,
+                enabled = localEnabled,
+                onClick = { if (localEnabled) onSelect(NotesMapViewMode.LOCAL) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun GlassSegmentedCompactInline(
+    mode: NotesMapViewMode,
+    localEnabled: Boolean,
+    globalLabel: String,
+    localLabel: String,
+    onSelect: (NotesMapViewMode) -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        GlassSegmentChip(
+            label = globalLabel,
+            selected = mode == NotesMapViewMode.GLOBAL,
+            enabled = true,
+            onClick = { onSelect(NotesMapViewMode.GLOBAL) },
+        )
+        GlassSegmentChip(
+            label = localLabel,
+            selected = mode == NotesMapViewMode.LOCAL,
+            enabled = localEnabled,
+            onClick = { if (localEnabled) onSelect(NotesMapViewMode.LOCAL) },
+        )
+    }
+}
+
+@Composable
+private fun GlassSegmentChip(
+    label: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val activeBg = if (Notee.colors.isDark) Color.White.copy(alpha = 0.10f) else Color.White
+    Box(
+        modifier = Modifier
+            .height(26.dp)
+            .then(
+                if (selected && !Notee.colors.isDark) Modifier.shadow(1.5.dp, RoundedCornerShape(8.dp), clip = false)
+                else Modifier
+            )
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (selected) activeBg else Color.Transparent)
+            .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand).clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .padding(horizontal = 11.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = NoteeStyle().copy(
+                fontSize = 11.5.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                color = when {
+                    !enabled -> Notee.colors.textHint
+                    selected -> Notee.colors.text
+                    else -> Notee.colors.textMuted
+                },
+            ),
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun BorderlessSearchInput(
     value: String,
     placeholder: String,
     clearA11y: String,
@@ -1482,13 +1653,7 @@ private fun MapSearchField(
     widthDp: Int,
 ) {
     Row(
-        modifier = Modifier
-            .width(widthDp.dp)
-            .height(28.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(Notee.colors.windowBg)
-            .border(0.75.dp, Notee.colors.border, RoundedCornerShape(8.dp))
-            .padding(horizontal = 8.dp),
+        modifier = Modifier.width(widthDp.dp).height(26.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
@@ -1537,71 +1702,7 @@ private fun MapSearchField(
 }
 
 @Composable
-private fun ViewModeSegmentedPill(
-    mode: NotesMapViewMode,
-    localEnabled: Boolean,
-    globalLabel: String,
-    localLabel: String,
-    onSelect: (NotesMapViewMode) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .height(28.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(Notee.colors.insetBg)
-            .border(0.75.dp, Notee.colors.border, RoundedCornerShape(8.dp))
-            .padding(2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        SegmentChip(
-            label = globalLabel,
-            selected = mode == NotesMapViewMode.GLOBAL,
-            enabled = true,
-            onClick = { onSelect(NotesMapViewMode.GLOBAL) },
-        )
-        SegmentChip(
-            label = localLabel,
-            selected = mode == NotesMapViewMode.LOCAL,
-            enabled = localEnabled,
-            onClick = { if (localEnabled) onSelect(NotesMapViewMode.LOCAL) },
-        )
-    }
-}
-
-@Composable
-private fun SegmentChip(
-    label: String,
-    selected: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    Box(
-        modifier = Modifier
-            .height(24.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .background(if (selected) Notee.colors.cardBg else Color.Transparent)
-            .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand).clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .padding(horizontal = 9.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = NoteeStyle().copy(
-                fontSize = 11.5.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = when {
-                    !enabled -> Notee.colors.textHint
-                    selected -> Notee.colors.text
-                    else -> Notee.colors.textMuted
-                },
-            ),
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
-private fun FilterPillButton(
+private fun InlineCapsuleAction(
     label: String,
     dotColor: Color?,
     isActive: Boolean,
@@ -1609,22 +1710,17 @@ private fun FilterPillButton(
 ) {
     Row(
         modifier = Modifier
-            .height(28.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (isActive) Notee.colors.accent.copy(alpha = 0.12f) else Notee.colors.insetBg)
-            .border(
-                width = 0.75.dp,
-                color = if (isActive) Notee.colors.accent.copy(alpha = 0.45f) else Notee.colors.border,
-                shape = RoundedCornerShape(8.dp),
-            )
+            .height(26.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .background(if (isActive) Notee.colors.accent.copy(alpha = 0.14f) else Color.Transparent)
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 10.dp),
+            .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         if (dotColor != null) {
-            Box(Modifier.size(7.dp).background(dotColor, CircleShape))
+            Box(Modifier.size(6.5.dp).background(dotColor, CircleShape))
         }
         Text(
             text = label,
@@ -1644,6 +1740,7 @@ private fun DiagnosticsPopoverCard(
     coverage: NotesMapCoverage,
     snapshot: SemanticSettingsSnapshot,
     labels: NotesMapLabels,
+    glassBorder: Color,
     onReindexNow: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1655,14 +1752,14 @@ private fun DiagnosticsPopoverCard(
     Surface(
         modifier = modifier
             .widthIn(min = 260.dp, max = 330.dp)
-            .shadow(6.dp, RoundedCornerShape(11.dp), clip = false),
-        shape = RoundedCornerShape(11.dp),
+            .shadow(12.dp, RoundedCornerShape(14.dp), clip = false),
+        shape = RoundedCornerShape(14.dp),
         color = Notee.colors.menuBg,
-        border = BorderStroke(0.75.dp, Notee.colors.menuBorder),
+        border = BorderStroke(0.6.dp, glassBorder),
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             Text(
                 text = labels.diagTitle,
@@ -1675,21 +1772,20 @@ private fun DiagnosticsPopoverCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(6.dp)
+                    .height(4.dp)
                     .clip(RoundedCornerShape(999.dp))
                     .background(Notee.colors.insetBg),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(ratio)
-                        .height(6.dp)
+                        .height(4.dp)
                         .clip(RoundedCornerShape(999.dp))
                         .background(Notee.colors.accent),
                 )
             }
 
-            HorizontalDivider(color = Notee.colors.divider)
-
+            Spacer(Modifier.height(2.dp))
             DiagnosticStatRow(labels.diagVectorsRow(coverage.indexedVectorRows))
             if (coverage.indexedMediaNodes > 0) {
                 DiagnosticStatRow(labels.diagMediaRow(coverage.indexedMediaNodes))
@@ -1713,7 +1809,7 @@ private fun DiagnosticsPopoverCard(
             }
             Text(
                 text = coverage.modelVersion?.let(labels.diagModelRow) ?: labels.diagModelNone,
-                style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textHint),
+                style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textHint),
             )
 
             Spacer(Modifier.height(2.dp))
@@ -1753,6 +1849,7 @@ private fun DiagnosticStatRow(text: String) {
 private fun FiltersPopoverCard(
     filterState: NotesMapFilterState,
     labels: NotesMapLabels,
+    glassBorder: Color,
     onFilterChange: (NotesMapFilterState) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1760,14 +1857,14 @@ private fun FiltersPopoverCard(
     Surface(
         modifier = modifier
             .widthIn(min = 250.dp, max = 300.dp)
-            .shadow(6.dp, RoundedCornerShape(11.dp), clip = false),
-        shape = RoundedCornerShape(11.dp),
+            .shadow(12.dp, RoundedCornerShape(14.dp), clip = false),
+        shape = RoundedCornerShape(14.dp),
         color = Notee.colors.menuBg,
-        border = BorderStroke(0.75.dp, Notee.colors.menuBorder),
+        border = BorderStroke(0.6.dp, glassBorder),
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             Text(
                 text = labels.filterSimilarityLabel(pct),
@@ -1838,7 +1935,7 @@ private fun FilterCheckRow(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun InspectorPanelBody(
+private fun EditorialInspectorBody(
     node: NotesMapNode,
     neighbors: List<Pair<NotesMapNode, Float>>,
     activeSearchQuery: String,
@@ -1858,162 +1955,139 @@ private fun InspectorPanelBody(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        // 1. Header with note icon badge + title + close
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(dotColor.copy(alpha = 0.14f))
-                    .border(0.75.dp, dotColor.copy(alpha = 0.35f), RoundedCornerShape(9.dp)),
-                contentAlignment = Alignment.Center,
+        // 1. Editorial Header
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(11.dp),
             ) {
-                Icon(
-                    imageVector = noteIconVector(node.icon),
-                    contentDescription = null,
-                    modifier = Modifier.size(17.dp),
-                    tint = dotColor,
-                )
-            }
-
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(dotColor.copy(alpha = 0.13f)),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = node.title,
-                        style = NoteeStyle().copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
+                    Icon(
+                        imageVector = noteIconVector(node.icon),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = dotColor,
                     )
-                    if (node.isEncryptedUnlocked) {
-                        Icon(
-                            imageVector = ActionbarIconPack.Lock,
-                            contentDescription = labels.inspectorEncryptedBadge,
-                            modifier = Modifier.size(13.dp),
-                            tint = Notee.colors.textMuted,
-                        )
-                    }
                 }
-                Text(
-                    text = "${node.spaceName} · ${node.pathLabel}",
-                    style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textMuted),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Text(
+                            text = node.title,
+                            style = NoteeStyle().copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (node.isEncryptedUnlocked) {
+                            Icon(
+                                imageVector = ActionbarIconPack.Lock,
+                                contentDescription = labels.inspectorEncryptedBadge,
+                                modifier = Modifier.size(13.dp),
+                                tint = Notee.colors.textMuted,
+                            )
+                        }
+                    }
+                    Text(
+                        text = "${node.spaceName} › ${node.pathLabel}",
+                        style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textMuted),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .semantics { contentDescription = labels.closeA11y }
+                        .clickable(role = Role.Button, onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = NoteeIconPack.X,
+                        contentDescription = null,
+                        modifier = Modifier.size(13.dp),
+                        tint = Notee.colors.textMuted,
+                    )
+                }
             }
 
-            Box(
-                modifier = Modifier
-                    .size(24.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .pointerHoverIcon(PointerIcon.Hand)
-                    .semantics { contentDescription = labels.closeA11y }
-                    .clickable(role = Role.Button, onClick = onDismiss),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = NoteeIconPack.X,
-                    contentDescription = null,
-                    modifier = Modifier.size(14.dp),
-                    tint = Notee.colors.textMuted,
-                )
-            }
-        }
-
-        // Status chips row
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+            // Quiet inline telemetry subtitle
             val statusText = when {
                 node.kind != NotesMapNodeKind.NOTE -> labels.inspectorMediaChip
                 node.isIndexed -> labels.inspectorIndexedChip(node.chunkCount)
                 else -> labels.inspectorUnindexedChip
             }
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(Notee.colors.insetBg)
-                    .padding(horizontal = 8.dp, vertical = 3.5.dp),
-            ) {
-                Text(
-                    text = statusText,
-                    style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
-                )
-            }
             Text(
-                text = labels.inspectorLinksStat(node.explicitLinkCount, node.semanticNeighborCount),
-                style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
+                text = "$statusText  ·  ${labels.inspectorLinksStat(node.explicitLinkCount, node.semanticNeighborCount)}",
+                style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textHint),
                 maxLines = 1,
             )
-        }
 
-        // 2. Primary actions right under header
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Button(
-                onClick = onOpenNote,
-                shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Notee.colors.accent,
-                    contentColor = Notee.colors.onAccent,
-                ),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                modifier = Modifier.weight(1f).height(32.dp),
+            // Action buttons
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    text = labels.inspectorOpenNote,
-                    style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.onAccent),
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(32.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(if (isLocalCenteredHere) Notee.colors.accent.copy(alpha = 0.14f) else Notee.colors.insetBg)
-                    .border(
-                        width = 0.75.dp,
-                        color = if (isLocalCenteredHere) Notee.colors.accent.copy(alpha = 0.45f) else Notee.colors.border,
-                        shape = RoundedCornerShape(8.dp),
-                    )
-                    .pointerHoverIcon(PointerIcon.Hand)
-                    .clickable(role = Role.Button, onClick = onToggleLocal)
-                    .padding(horizontal = 10.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = if (isLocalCenteredHere) labels.inspectorShowAll else labels.inspectorCenterLocal,
-                    style = NoteeStyle().copy(
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = if (isLocalCenteredHere) Notee.colors.accent else Notee.colors.text,
+                Button(
+                    onClick = onOpenNote,
+                    shape = RoundedCornerShape(9.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Notee.colors.accent,
+                        contentColor = Notee.colors.onAccent,
                     ),
-                )
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.weight(1f).height(31.dp),
+                ) {
+                    Text(
+                        text = labels.inspectorOpenNote,
+                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.onAccent),
+                    )
+                }
+
+                val toggleBg = if (isLocalCenteredHere) Notee.colors.accent.copy(alpha = 0.12f) else Notee.colors.insetBg
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(31.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(toggleBg)
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .clickable(role = Role.Button, onClick = onToggleLocal)
+                        .padding(horizontal = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (isLocalCenteredHere) labels.inspectorShowAll else labels.inspectorCenterLocal,
+                        style = NoteeStyle().copy(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (isLocalCenteredHere) Notee.colors.accent else Notee.colors.text,
+                        ),
+                    )
+                }
             }
         }
 
-        // 3. Concepts clés
+        // 2. Borderless Concepts Pills
         if (node.concepts.isNotEmpty()) {
-            HorizontalDivider(color = Notee.colors.divider)
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = labels.inspectorConceptsTitle,
-                    style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.textMuted),
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                SectionEyebrow(labels.inspectorConceptsTitle)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -2024,22 +2098,20 @@ private fun InspectorPanelBody(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(if (isActiveConcept) Notee.colors.accent.copy(alpha = 0.16f) else Notee.colors.insetBg)
-                                .border(
-                                    width = 0.6.dp,
-                                    color = if (isActiveConcept) Notee.colors.accent else Notee.colors.border,
-                                    shape = RoundedCornerShape(999.dp),
+                                .background(
+                                    if (isActiveConcept) Notee.colors.accent
+                                    else dotColor.copy(alpha = if (Notee.colors.isDark) 0.14f else 0.10f)
                                 )
                                 .pointerHoverIcon(PointerIcon.Hand)
                                 .clickable(role = Role.Button) { onConceptClick(concept) }
-                                .padding(horizontal = 9.dp, vertical = 3.dp),
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
                         ) {
                             Text(
-                                text = "#$concept",
+                                text = concept,
                                 style = NoteeStyle().copy(
                                     fontSize = 11.sp,
-                                    fontWeight = if (isActiveConcept) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (isActiveConcept) Notee.colors.accent else Notee.colors.text,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (isActiveConcept) Notee.colors.onAccent else Notee.colors.text,
                                 ),
                                 maxLines = 1,
                             )
@@ -2049,133 +2121,139 @@ private fun InspectorPanelBody(
             }
         }
 
-        // 4. Closest Semantic Neighbors with proportional similarity bars
+        // 3. Clean Closest Neighbors (No Grey Boxes)
         if (neighbors.isNotEmpty()) {
-            HorizontalDivider(color = Notee.colors.divider)
-            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text(
-                    text = labels.inspectorNeighborsTitle,
-                    style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.textMuted),
-                )
-                for ((nbr, sim) in neighbors) {
-                    val nbrColor = nbr.containerColor?.let(::containerSwatchOf)
-                        ?: accentColorOf(nbr.spaceAccentColor ?: defaultAccent)
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(7.dp))
-                            .background(Notee.colors.insetBgSoft)
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .clickable(role = Role.Button) { onSelectNeighbor(nbr.id) }
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Icon(
-                                imageVector = noteIconVector(nbr.icon),
-                                contentDescription = null,
-                                modifier = Modifier.size(13.dp),
-                                tint = nbrColor,
-                            )
-                            Text(
-                                text = nbr.title,
-                                style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                text = "${(sim * 100f).roundToInt()}%",
-                                style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = nbrColor),
-                            )
-                        }
-                        Box(
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionEyebrow(labels.inspectorNeighborsTitle)
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    for ((nbr, sim) in neighbors) {
+                        val nbrColor = nbr.containerColor?.let(::containerSwatchOf)
+                            ?: accentColorOf(nbr.spaceAccentColor ?: defaultAccent)
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(3.dp)
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(Notee.colors.insetBg),
+                                .clip(RoundedCornerShape(6.dp))
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .clickable(role = Role.Button) { onSelectNeighbor(nbr.id) }
+                                .padding(vertical = 2.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            ) {
+                                Icon(
+                                    imageVector = noteIconVector(nbr.icon),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(13.dp),
+                                    tint = nbrColor,
+                                )
+                                Text(
+                                    text = nbr.title,
+                                    style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = "${(sim * 100f).roundToInt()}%",
+                                    style = NoteeStyle().copy(
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = nbrColor,
+                                    ),
+                                )
+                            }
                             Box(
                                 modifier = Modifier
-                                    .fillMaxWidth(sim.coerceIn(0.05f, 1f))
-                                    .height(3.dp)
+                                    .fillMaxWidth()
+                                    .height(2.dp)
                                     .clip(RoundedCornerShape(999.dp))
-                                    .background(nbrColor),
-                            )
+                                    .background(Notee.colors.border.copy(alpha = 0.45f)),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(sim.coerceIn(0.05f, 1f))
+                                        .height(2.dp)
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                colors = listOf(nbrColor.copy(alpha = 0.55f), nbrColor),
+                                            )
+                                        ),
+                                )
+                            }
                         }
                     }
                 }
             }
         }
 
-        // 5. High-density 64-bar 256D Vector Spectrum
+        // 4. Frameless 256D Cubic-Spline Mirror Waveform
         if (node.vectorFingerprint.isNotEmpty()) {
-            HorizontalDivider(color = Notee.colors.divider)
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text(
-                        text = labels.inspectorVectorLabel,
-                        style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.textMuted),
-                    )
+                    SectionEyebrow(labels.inspectorVectorLabel)
                     Text(
                         text = "256D · int8",
-                        style = NoteeStyle().copy(fontSize = 10.sp, color = Notee.colors.textHint),
+                        style = NoteeStyle().copy(
+                            fontSize = 9.5.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = Notee.colors.textHint,
+                        ),
                     )
                 }
-                VectorSpectrumBar(
+                SmoothVectorWaveform(
                     values = node.vectorFingerprint,
                     accent = dotColor,
                 )
             }
         }
 
-        // 6. Indexed Chunks
+        // 5. Editorial Quote Strips for Indexed Passages
         if (node.chunks.isNotEmpty()) {
-            HorizontalDivider(color = Notee.colors.divider)
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(
-                    text = labels.inspectorChunksTitle(node.chunks.size),
-                    style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.textMuted),
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionEyebrow(labels.inspectorChunksTitle(node.chunks.size))
                 val shownChunks = if (chunksExpanded) node.chunks else node.chunks.take(2)
-                for (chunk in shownChunks) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(7.dp))
-                            .background(Notee.colors.insetBgSoft)
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    ) {
-                        chunk.lineNumber?.let { ln ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (chunk in shownChunks) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(9.dp),
+                        ) {
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(Notee.colors.insetBg)
-                                    .padding(horizontal = 4.dp, vertical = 1.dp),
-                            ) {
+                                    .width(2.dp)
+                                    .height(28.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(dotColor.copy(alpha = 0.45f)),
+                            )
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                chunk.lineNumber?.let { ln ->
+                                    Text(
+                                        text = "L$ln",
+                                        style = NoteeStyle().copy(
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontFamily = FontFamily.Monospace,
+                                            color = Notee.colors.textHint,
+                                        ),
+                                    )
+                                }
                                 Text(
-                                    text = "L$ln",
-                                    style = NoteeStyle().copy(fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.textMuted),
+                                    text = chunk.snippet.ifBlank { chunk.modality.wire },
+                                    style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textFaded),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
-                        Text(
-                            text = chunk.snippet.ifBlank { chunk.modality.wire },
-                            style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textFaded),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
                     }
                 }
                 if (!chunksExpanded && node.chunks.size > 2) {
@@ -2190,7 +2268,6 @@ private fun InspectorPanelBody(
                 }
             }
         } else if (!node.snippet.isNullOrBlank()) {
-            HorizontalDivider(color = Notee.colors.divider)
             Text(
                 text = node.snippet,
                 style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textFaded),
@@ -2202,48 +2279,89 @@ private fun InspectorPanelBody(
 }
 
 @Composable
-private fun VectorSpectrumBar(
+private fun SectionEyebrow(text: String) {
+    Text(
+        text = text.uppercase(),
+        style = NoteeStyle().copy(
+            fontSize = 9.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 1.0.sp,
+            color = Notee.colors.textHint,
+        ),
+        maxLines = 1,
+    )
+}
+
+@Composable
+private fun SmoothVectorWaveform(
     values: List<Float>,
     accent: Color,
 ) {
-    val trackColor = Notee.colors.insetBg
-    val axisColor = Notee.colors.border
-    val mutedBar = Notee.colors.textMuted.copy(alpha = 0.55f)
+    val zeroLineColor = Notee.colors.border.copy(alpha = 0.45f)
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
-            .height(26.dp)
-            .clip(RoundedCornerShape(7.dp))
-            .background(trackColor)
-            .border(0.5.dp, axisColor.copy(alpha = 0.7f), RoundedCornerShape(7.dp)),
+            .height(30.dp),
     ) {
         val midY = size.height * 0.5f
         drawLine(
-            color = axisColor,
+            color = zeroLineColor,
             start = Offset(0f, midY),
             end = Offset(size.width, midY),
             strokeWidth = 0.6.dp.toPx(),
         )
-        if (values.isEmpty()) return@Canvas
-        val padX = 5.dp.toPx()
-        val usableW = (size.width - padX * 2f).coerceAtLeast(1f)
-        val step = usableW / values.size.toFloat()
-        val barW = (step * 0.58f).coerceIn(1.1f, 3.dp.toPx())
-        val maxHalfH = (size.height * 0.5f) - 2.5.dp.toPx()
+        if (values.size < 2) return@Canvas
 
+        val maxAmp = (size.height * 0.46f)
+        val step = size.width / (values.size - 1).toFloat()
+
+        // Smooth upper & lower symmetric envelope path from |value| and signed modulation
+        val topPts = ArrayList<Offset>(values.size)
+        val botPts = ArrayList<Offset>(values.size)
         for (i in values.indices) {
             val v = values[i].coerceIn(-1f, 1f)
-            val bh = (abs(v) * maxHalfH).coerceAtLeast(1.2f)
-            val x = padX + i * step + (step - barW) * 0.5f
-            val top = if (v >= 0f) midY - bh else midY
-            val barColor = if (v >= 0f) accent else mutedBar
-            drawRoundRect(
-                color = barColor,
-                topLeft = Offset(x, top),
-                size = Size(barW, bh),
-                cornerRadius = CornerRadius(barW * 0.35f, barW * 0.35f),
-            )
+            val x = i * step
+            val amp = (abs(v) * maxAmp).coerceAtLeast(1.dp.toPx())
+            topPts += Offset(x, midY - amp)
+            botPts += Offset(x, midY + amp * 0.72f)
         }
+
+        val upperStroke = Path().apply {
+            moveTo(topPts[0].x, topPts[0].y)
+            for (i in 0 until topPts.lastIndex) {
+                val p0 = topPts[i]
+                val p1 = topPts[i + 1]
+                val mx = (p0.x + p1.x) * 0.5f
+                cubicTo(mx, p0.y, mx, p1.y, p1.x, p1.y)
+            }
+        }
+
+        val areaPath = Path().apply {
+            addPath(upperStroke)
+            lineTo(botPts.last().x, botPts.last().y)
+            for (i in botPts.lastIndex downTo 1) {
+                val p0 = botPts[i]
+                val p1 = botPts[i - 1]
+                val mx = (p0.x + p1.x) * 0.5f
+                cubicTo(mx, p0.y, mx, p1.y, p1.x, p1.y)
+            }
+            close()
+        }
+
+        drawPath(
+            path = areaPath,
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    accent.copy(alpha = 0.34f),
+                    accent.copy(alpha = 0.08f),
+                ),
+            ),
+        )
+        drawPath(
+            path = upperStroke,
+            color = accent.copy(alpha = 0.90f),
+            style = Stroke(width = 1.25.dp.toPx(), cap = StrokeCap.Round),
+        )
     }
 }
 
@@ -2288,15 +2406,15 @@ private fun LegendItemDot(color: Color, filled: Boolean, label: String) {
     ) {
         Box(
             modifier = Modifier
-                .size(8.dp)
+                .size(6.5.dp)
                 .then(
                     if (filled) Modifier.background(color, CircleShape)
-                    else Modifier.border(1.3.dp, color, CircleShape)
+                    else Modifier.border(1.1.dp, color, CircleShape)
                 ),
         )
         Text(
             text = label,
-            style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
+            style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textMuted),
         )
     }
 }
@@ -2313,14 +2431,14 @@ private fun LegendItemLine(color: Color, dashed: Boolean, label: String) {
                 color = color,
                 start = Offset(0f, y),
                 end = Offset(size.width, y),
-                strokeWidth = 1.6.dp.toPx(),
+                strokeWidth = 1.4.dp.toPx(),
                 pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(4f, 3f), 0f) else null,
                 cap = StrokeCap.Round,
             )
         }
         Text(
             text = label,
-            style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
+            style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textMuted),
         )
     }
 }
@@ -2333,7 +2451,7 @@ private fun ZoomControlButton(
 ) {
     Box(
         modifier = Modifier
-            .size(26.dp)
+            .size(24.dp)
             .clip(RoundedCornerShape(6.dp))
             .pointerHoverIcon(PointerIcon.Hand)
             .semantics { contentDescription = a11y }
@@ -2342,7 +2460,7 @@ private fun ZoomControlButton(
     ) {
         Text(
             text = symbol,
-            style = NoteeStyle().copy(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
+            style = NoteeStyle().copy(fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
         )
     }
 }
@@ -2355,7 +2473,7 @@ private fun ZoomControlIconButton(
 ) {
     Box(
         modifier = Modifier
-            .size(26.dp)
+            .size(24.dp)
             .clip(RoundedCornerShape(6.dp))
             .pointerHoverIcon(PointerIcon.Hand)
             .semantics { contentDescription = a11y }
@@ -2365,7 +2483,7 @@ private fun ZoomControlIconButton(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            modifier = Modifier.size(14.dp),
+            modifier = Modifier.size(13.dp),
             tint = Notee.colors.textMuted,
         )
     }
