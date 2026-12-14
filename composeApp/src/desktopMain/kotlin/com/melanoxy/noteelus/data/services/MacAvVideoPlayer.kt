@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.asComposeImageBitmap
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import com.melanoxy.noteelus.data.capture.CaptureTempCleanup
 import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
 import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.Platform
 import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.PlatformUtil
@@ -166,6 +167,7 @@ internal object MacAvNativeLoader {
                     staging.delete()
                 }
             }
+            runCatching { CaptureTempCleanup.pruneStaleTempArtifacts(tempDir, "noteelus-avplayer-", outFile.name) }
             val loaded = Native.load(outFile.absolutePath, NoteelusAvPlayerLib::class.java)
             if (loaded.nav_available() == 1) loaded else null
         }.getOrNull()

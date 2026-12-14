@@ -1,7 +1,10 @@
 package com.melanoxy.noteelus.capture
 
+import com.melanoxy.noteelus.data.capture.CaptureTempCleanup
+import com.melanoxy.noteelus.data.capture.clipboard.ClipboardEntry
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardHistoryStore
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardItemKind
+import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -65,6 +68,84 @@ class ClipboardHistoryStoreTest {
             assertFalse(mediaFile.exists())
         } finally {
             tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun removesManagedCaptureFilesOnEvictionDeleteClearAndPrunesOrphanMediaOnReload() {
+        val root = Files.createTempDirectory("noteelus-clip-cleanup-test-").toFile()
+        try {
+            val baseDir = File(root, "clipboard-history")
+            val captureDir = File(root, "noteelus-captures").apply { mkdirs() }
+            val userDir = File(root, "user-docs").apply { mkdirs() }
+            val removedEvents = mutableListOf<List<ClipboardEntry>>()
+
+            var tick = 1_000L
+            val store = ClipboardHistoryStore(
+                baseDir = baseDir,
+                maxUnpinnedItems = { 10 },
+                nowMs = { tick += 100L; tick },
+                onEntriesRemoved = { removed, remaining ->
+                    removedEvents += removed
+                    val protected = remaining.flatMapTo(HashSet()) { it.filePaths }
+                    CaptureTempCleanup.deleteIfManagedAndUnused(
+                        paths = removed.flatMap { it.filePaths },
+                        captureDir = captureDir,
+                        stillProtectedPaths = protected,
+                    )
+                },
+            )
+
+            // 1) Eviction by history limit deletes old managed file, leaves external user file alone
+            val evictedManaged = File(captureDir, "capture-1.mp4").apply { writeBytes(byteArrayOf(1, 2)) }
+            val evictedExternal = File(userDir, "doc.pdf").apply { writeBytes(byteArrayOf(3, 4)) }
+            store.recordFiles(listOf(evictedManaged.absolutePath))
+            store.recordFiles(listOf(evictedExternal.absolutePath))
+
+            for (i in 1..10) {
+                store.recordText("Filler $i")
+            }
+
+            assertFalse(evictedManaged.exists())
+            assertTrue(evictedExternal.exists())
+            assertTrue(removedEvents.isNotEmpty())
+
+            // 2) delete() deletes managed file
+            val deletedManaged = File(captureDir, "capture-2.mp4").apply { writeBytes(byteArrayOf(5)) }
+            val deletedEntry = store.recordFiles(listOf(deletedManaged.absolutePath))!!
+            assertTrue(deletedManaged.exists())
+            assertTrue(store.delete(deletedEntry.id))
+            assertFalse(deletedManaged.exists())
+
+            // 3) clearUnpinned() deletes unpinned managed file, keeps pinned managed file
+            val pinnedManaged = File(captureDir, "capture-pinned.mp4").apply { writeBytes(byteArrayOf(6)) }
+            val unpinnedManaged = File(captureDir, "capture-unpinned.mp4").apply { writeBytes(byteArrayOf(7)) }
+            val pinnedEntry = store.recordFiles(listOf(pinnedManaged.absolutePath))!!
+            store.togglePin(pinnedEntry.id)
+            store.recordFiles(listOf(unpinnedManaged.absolutePath))
+            store.clearUnpinned()
+            assertTrue(pinnedManaged.exists())
+            assertFalse(unpinnedManaged.exists())
+
+            // 4) clearAll() deletes pinned managed file too
+            store.clearAll()
+            assertFalse(pinnedManaged.exists())
+
+            // 5) Reloading from disk prunes orphan files in clipboard-history/media/
+            val keptImg = store.recordImage(byteArrayOf(9, 8, 7), 10, 10)!!
+            val keptMediaFile = store.imageFileOf(keptImg)!!
+            val orphanMediaFile = File(File(baseDir, "media"), "orphan-stale.png").apply {
+                writeBytes(byteArrayOf(1, 1, 1))
+            }
+            assertTrue(keptMediaFile.exists())
+            assertTrue(orphanMediaFile.exists())
+
+            val reloaded = ClipboardHistoryStore(baseDir = baseDir, maxUnpinnedItems = { 10 })
+            assertTrue(keptMediaFile.exists())
+            assertFalse(orphanMediaFile.exists())
+            assertEquals(1, reloaded.entriesFlow.value.size)
+        } finally {
+            root.deleteRecursively()
         }
     }
 }
