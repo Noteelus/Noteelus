@@ -30,7 +30,7 @@
           {
             "path": "config_sentence_transformers.json",
             "size": 1565,
-            "sha256": "031e56a498d33c349ab489a21885bcfe25b4fcba841149dc99e1e90d1a7c28f5"
+            "sha256": "031e56a498d33c349ab489a21885bcfe25b4fcba841149dc99e1e90d4a7c28f5"
           },
           {
             "path": "tokenizer.json",
