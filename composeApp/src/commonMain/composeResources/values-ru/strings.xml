@@ -2329,4 +2329,18 @@
     <string name="notes_map_empty">Нет доступных заметок в этой области.</string>
     <string name="notes_map_onboarding_desktop">Включите EmbeddingGemma 2 в Настройках, чтобы сгруппировать заметки по смыслу.</string>
     <string name="notes_map_onboarding_mobile">Включите синхронизацию индекса Google Drive на компьютере и телефоне для просмотра кластеров.</string>
+    <string name="settings_graphics_renderer">Графический рендеринг</string>
+    <string name="settings_graphics_renderer_auto">Автоматически</string>
+    <string name="settings_graphics_renderer_direct3d">Direct3D</string>
+    <string name="settings_graphics_renderer_opengl">OpenGL</string>
+    <string name="settings_graphics_renderer_software">Программный (CPU)</string>
+    <string name="settings_graphics_renderer_desc">Переключитесь на OpenGL или программный режим, если интерфейс работает медленно или с рывками. Перезапустите Noteelus для применения.</string>
+    <string name="settings_graphics_renderer_restart">Перезапустите Noteelus, чтобы применить новый графический движок.</string>
+    <string name="settings_graphics_renderer_active">Активно: %1$s</string>
+    <string name="settings_graphics_vsync">Вертикальная синхронизация (VSync)</string>
+    <string name="settings_graphics_vsync_auto">Автоматически</string>
+    <string name="settings_graphics_vsync_on">Включена</string>
+    <string name="settings_graphics_vsync_off">Отключена</string>
+    <string name="settings_graphics_vsync_desc">Отключение VSync может снизить задержку и подтормаживания на некоторых экранах Windows или в Boot Camp. Перезапустите Noteelus для применения.</string>
+    <string name="about_graphics_engine">Графика: %1$s</string>
 </resources>

@@ -38,6 +38,7 @@ import com.melanoxy.noteelus.ui.screens.composition.LocalWindowTitleBarHostsMaxi
 import com.melanoxy.noteelus.ui.screens.composition.PaneNoteHeader
 import com.melanoxy.noteelus.ui.screens.composition.PaneNoteHeaderController
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import com.melanoxy.noteelus.ui.components.items.menu.ProvideNoteeContextMenus
@@ -103,6 +104,7 @@ import com.melanoxy.noteelus.data.keychain.KeychainPlatformActions
 import com.melanoxy.noteelus.data.local.database.databaseFile
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.services.DesktopSingleInstanceServer
+import com.melanoxy.noteelus.data.services.DesktopGraphicsConfig
 import com.melanoxy.noteelus.data.services.ExternalFileOpenQueue
 import com.melanoxy.noteelus.data.services.SaveOnExit
 import com.melanoxy.noteelus.data.services.StartupCrashGuard
@@ -146,6 +148,8 @@ fun main(args: Array<String>) {
     if (args.firstOrNull() == DEMO_ARGUMENT) {
         exitProcess(runDemo(args.getOrNull(1)?.let(::File)))
     }
+    // Before any AWT/Swing/Skiko window or --perf-run: apply saved Windows graphics settings / defaults
+    DesktopGraphicsConfig.applyAtStart()
     // Noteelus --perf-run [report]: the real window on demo notes of a folder of its own, played
     // through a scripted session and measured (perf/PerfRun.kt). Before anything opens the notes
     val perfRun = PerfRun.startIfAsked(args)
@@ -185,6 +189,9 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
     initKoin()
     val koin = KoinPlatform.getKoin()
     perfRun?.afterKoin(koin)
+    if (perfRun == null) {
+        DesktopGraphicsConfig.attachController(koin.get())
+    }
 
     val externalFileOpenQueue = koin.get<ExternalFileOpenQueue>()
     val tinyExternalSession = koin.get<TinyExternalSession>()
@@ -449,6 +456,13 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
         ) {
             LaunchedEffect(Unit) {
                 StartupCrashGuard.markWindowOpened()
+            }
+            LaunchedEffect(window) {
+                DesktopGraphicsConfig.publishWindowRenderer(window)
+                if (com.melanoxy.noteelus.data.services.DesktopGraphicsBridge.stateFlow.value.activeRenderApi == null) {
+                    delay(400L)
+                    DesktopGraphicsConfig.publishWindowRenderer(window)
+                }
             }
             val latestAlwaysOnTop by rememberUpdatedState(alwaysOnTop)
             LaunchedEffect(reopenRequestSeq) {

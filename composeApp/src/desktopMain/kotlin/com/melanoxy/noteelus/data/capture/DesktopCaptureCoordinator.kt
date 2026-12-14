@@ -131,6 +131,7 @@ class DesktopCaptureCoordinator(
     val clipboardStore = ClipboardHistoryStore(
         baseDir = File(appDataDirectory(), "clipboard-history"),
         maxUnpinnedItems = { settings.clipboardMaxItems },
+        deferInitialLoad = true,
     )
     private val clipboardMonitor = ClipboardHistoryMonitor(
         platform = platform,
@@ -228,30 +229,34 @@ class DesktopCaptureCoordinator(
 
     fun start() {
         if (!isEnabledEnvironment()) return
-        if (autoStart.isSupported()) {
-            val osEnabled = autoStart.isEnabled()
-            settings.launchAtStartup = osEnabled
-            if (osEnabled) {
-                scope.launch(Dispatchers.IO) { autoStart.syncExecutablePathIfEnabled() }
-            }
-        }
         DesktopCaptureBridge.attach(this, buildSnapshot())
         platform.initKeyboardLayoutListener {
             SwingUtilities.invokeLater {
                 if (!isShortcutRecording) syncHotkeys()
             }
         }
-        syncTray()
         syncHotkeys()
         clipboardMonitor.start()
         scope.launch(Dispatchers.IO) {
+            clipboardStore.ensureLoaded()
+            syncTray()
+            if (autoStart.isSupported()) {
+                val osEnabled = autoStart.isEnabled()
+                if (settings.launchAtStartup != osEnabled) {
+                    settings.launchAtStartup = osEnabled
+                }
+                if (osEnabled) {
+                    autoStart.syncExecutablePathIfEnabled()
+                }
+            }
+            publishSettingsSnapshot()
             delay(2_500L)
             platform.warmupOcr()
         }
 
         notesObserverJob = scope.launch {
             noteRepository.getNotesTreeFlow().collectLatest { tree ->
-                availableNotesCache = tree.allNotes
+                val nextNotes = tree.allNotes
                     .filter { it.deletedAt == null }
                     .map { note ->
                         CaptureNoteSummary(
@@ -260,7 +265,10 @@ class DesktopCaptureCoordinator(
                             isLocked = false,
                         )
                     }
-                publishSettingsSnapshot()
+                if (nextNotes != availableNotesCache) {
+                    availableNotesCache = nextNotes
+                    publishSettingsSnapshot()
+                }
             }
         }
         entriesObserverJob = scope.launch {

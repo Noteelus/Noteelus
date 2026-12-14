@@ -44,10 +44,10 @@ class ClipboardHistoryMonitor(
     fun start() {
         if (GraphicsEnvironment.isHeadless() || System.getProperty("noteelus.keystore") == "memory") return
         if (pollJob?.isActive == true) return
-        lastSeq = runCatching { platform.getClipboardSequenceNumber() }.getOrDefault(0L)
         pollJob = scope.launch(Dispatchers.IO) {
+            lastSeq = runCatching { platform.getClipboardSequenceNumber() }.getOrDefault(0L)
             while (isActive) {
-                delay(350L)
+                delay(500L)
                 if (!settings.clipboardEnabled || settings.clipboardPaused) {
                     lastSeq = runCatching { platform.getClipboardSequenceNumber() }.getOrDefault(lastSeq)
                     continue
@@ -147,9 +147,9 @@ class ClipboardHistoryMonitor(
         }
     }
 
-    private suspend fun pollOnce() {
+    internal suspend fun pollOnce() {
         val seq = platform.getClipboardSequenceNumber()
-        if (seq != 0L && seq == lastSeq) return
+        if (seq == lastSeq) return
         lastSeq = seq
 
         if (ignoreNextChanges.get() > 0) {
