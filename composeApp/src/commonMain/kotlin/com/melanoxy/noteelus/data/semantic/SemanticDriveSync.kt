@@ -114,7 +114,7 @@ class SemanticDriveSyncService(
         val shouldSync = if (canWriteIndex) {
             cfg.enabled && cfg.driveSyncEnabled
         } else {
-            cfg.driveSyncEnabled && cfg.showSimilarNotes
+            cfg.driveSyncEnabled
         }
         if (!shouldSync) return@withLock
 

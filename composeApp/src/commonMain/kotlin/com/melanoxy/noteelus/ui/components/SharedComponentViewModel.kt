@@ -196,8 +196,11 @@ import com.melanoxy.noteelus.data.agenda.AgendaMobileMode
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.ui.components.items.actionBar.AgendaEntrySign
 import com.melanoxy.noteelus.ui.components.items.actionBar.FilesEntrySign
+import com.melanoxy.noteelus.ui.components.items.actionBar.NotesMapEntrySign
 import noteelus.composeapp.generated.resources.action_item_agenda
 import noteelus.composeapp.generated.resources.action_item_agenda_short
+import noteelus.composeapp.generated.resources.action_item_notes_map
+import noteelus.composeapp.generated.resources.action_item_notes_map_short
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Files
 import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
@@ -458,6 +461,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
 
     fun openAgenda() {
         closeDrawer()
+        closeNotesMap()
         isAgendaOpenMutableStateFlow.value = true
     }
 
@@ -467,6 +471,31 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
 
     fun toggleAgenda() {
         if (isAgendaOpenMutableStateFlow.value) closeAgenda() else openAgenda()
+    }
+
+    // ---- NOTES MAP ----
+    private val isNotesMapOpenMutableStateFlow = MutableStateFlow(false)
+    val isNotesMapOpenStateFlow: StateFlow<Boolean> = isNotesMapOpenMutableStateFlow.asStateFlow()
+
+    fun openNotesMap() {
+        closeDrawer()
+        closeAgenda()
+        isNotesMapOpenMutableStateFlow.value = true
+    }
+
+    fun closeNotesMap() {
+        isNotesMapOpenMutableStateFlow.value = false
+    }
+
+    fun toggleNotesMap() {
+        if (isNotesMapOpenMutableStateFlow.value) closeNotesMap() else openNotesMap()
+    }
+
+    fun openNoteFromNotesMap(noteId: Long) {
+        closeNotesMap()
+        viewModelScope.launch {
+            noteRepository.openNoteAcrossSpaces(noteId)
+        }
     }
 
     fun setMobileAgendaMode(mode: AgendaMobileMode) {
@@ -733,6 +762,9 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 .collect { noteId ->
                     if (noteId != null && isAgendaOpenMutableStateFlow.value && !(hasDesktopSplit && isAgendaSideNoteOpenMutableStateFlow.value)) {
                         isAgendaOpenMutableStateFlow.value = false
+                    }
+                    if (noteId != null && isNotesMapOpenMutableStateFlow.value) {
+                        isNotesMapOpenMutableStateFlow.value = false
                     }
                 }
         }
@@ -1440,6 +1472,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             actionStateItems = actionStateItems(
                 isOpenNoteFavorite = isOpenNoteFavoriteStateFlow.value,
                 isAgendaOpen = isAgendaOpenStateFlow.value,
+                isNotesMapOpen = isNotesMapOpenStateFlow.value,
                 onActionClick = ::onActionClick
             ),
             explorerToolItem = explorerToolItems,
@@ -1513,6 +1546,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             ActionBarAction.OpenNoteeSettings -> openSettings()
             ActionBarAction.OpenFilesLibrary -> noteeManager.requestFilesLibrary()
             ActionBarAction.OpenAgenda -> toggleAgenda()
+            ActionBarAction.OpenNotesMap -> toggleNotesMap()
             //---
             ActionBarAction.BookmarkCurrentNote -> {
                 val openNoteId = noteEditorSession.editorStateFlow.value.noteId
@@ -1529,6 +1563,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             }
             ActionBarAction.CreateNewNote -> {
                 closeAgenda()
+                closeNotesMap()
                 viewModelScope.launch {
                     spaceSwitchJob?.join()
                     // A container or folder highlighted in the explorer takes the note; otherwise the
@@ -1555,6 +1590,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             }
             is ActionBarAction.CreateNewNoteIn -> {
                 closeAgenda()
+                closeNotesMap()
                 viewModelScope.launch { noteRepository.createNewNote(actionBarAction.place) }
                 closeDrawer()
             }
@@ -1663,6 +1699,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             }
             is ActionBarAction.OpenSharedNote -> {
                 closeAgenda()
+                closeNotesMap()
                 viewModelScope.launch {
                     noteRepository.openNoteAcrossSpaces(actionBarAction.noteId)
                     if (!hasDesktopSplit) closeDrawer()
@@ -1674,6 +1711,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             is ActionBarAction.SelectExplorerItem -> {
 
                 closeAgenda()
+                closeNotesMap()
                 explorerElementSelectedMutableStateFlow.value = actionBarAction.explorerElement
 
                 when (actionBarAction.explorerElement) {
@@ -1896,6 +1934,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             }
             is ActionBarAction.SelectSpaceAndOpenNote -> viewModelScope.launch {
                 closeAgenda()
+                closeNotesMap()
                 noteRepository.openNoteAcrossSpaces(actionBarAction.noteId, withItsCaret = actionBarAction.withItsCaret)
             }
             ActionBarAction.CreateNewSpace -> createSpaceDialog()
@@ -3677,6 +3716,7 @@ fun firstPaneIndex(isDesktop: Boolean): Int = if (isDesktop) 0 else 1
 fun actionStateItems(
     isOpenNoteFavorite: Boolean = false,
     isAgendaOpen: Boolean = false,
+    isNotesMapOpen: Boolean = false,
     onActionClick: (ActionBarAction) -> Unit
 ) = listOf(
     ActionStateItem(imageVector = if (isOpenNoteFavorite) ActionbarIconPack.BookmarkFilled else ActionbarIconPack.Bookmark,
@@ -3741,6 +3781,13 @@ fun actionStateItems(
         isAPlace = true,
         shortcut = KeyShortcut.FILES,
         onClick = { onActionClick(ActionBarAction.OpenFilesLibrary) }),
+    ActionStateItem(imageVector = NotesMapEntrySign,
+        labelResourceId = Res.string.action_item_notes_map,
+        shortLabelResourceId = Res.string.action_item_notes_map_short,
+        isAPlace = true,
+        shortcut = KeyShortcut.NOTES_MAP,
+        isSelected = isNotesMapOpen,
+        onClick = { onActionClick(ActionBarAction.OpenNotesMap) }),
 )
 
 // The zip whole, never more than most bytes: null beyond, before it is all read. Its size is

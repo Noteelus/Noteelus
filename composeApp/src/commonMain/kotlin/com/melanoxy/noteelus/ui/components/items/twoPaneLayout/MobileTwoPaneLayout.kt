@@ -49,6 +49,7 @@ import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionPanel
 import com.melanoxy.noteelus.ui.components.items.actionBar.AgendaEntryIcon
 import com.melanoxy.noteelus.ui.components.items.actionBar.FilesEntryIcon
+import com.melanoxy.noteelus.ui.components.items.actionBar.NotesMapEntryIcon
 import com.melanoxy.noteelus.ui.components.items.actionBar.LocalPrettyViewFloatingBarState
 import com.melanoxy.noteelus.ui.components.items.actionBar.MobileDrawerHeaderButtonSize
 import com.melanoxy.noteelus.ui.components.items.actionBar.MobileDrawerHeaderIconSize
@@ -286,6 +287,7 @@ internal fun ActionBarDrawerContent(
                 // « Agenda » & « Fichiers », places of the app beside the gear
                 AgendaEntryIcon(actionBarUiState.actionStateItems)
                 FilesEntryIcon(actionBarUiState.actionStateItems)
+                NotesMapEntryIcon(actionBarUiState.actionStateItems)
                 beforeSettingsIcon()
                 Box {
                     NoteeIconButton(

@@ -43,6 +43,15 @@ enum class KeyShortcut(
                 (if (os == PlatformOs.MAC) event.isMetaPressed && !event.isCtrlPressed else event.isCtrlPressed || event.isMetaPressed)
     }),
 
+    // « Carte des notes »: Shift+Cmd+G on the Mac, Ctrl+Shift+G elsewhere
+    NOTES_MAP({ event, os ->
+        event.type == KeyEventType.KeyDown &&
+                event.key == Key.G &&
+                event.isShiftPressed &&
+                !event.isAltPressed &&
+                (if (os == PlatformOs.MAC) event.isMetaPressed && !event.isCtrlPressed else event.isCtrlPressed || event.isMetaPressed)
+    }),
+
     // Cmd+Option+F on the Mac, where Cmd+H hides the app and Ctrl+H deletes the letter before the
     // cursor. Ctrl+H elsewhere
     REPLACE({ event, os ->
@@ -127,6 +136,7 @@ fun KeyShortcut.keysName(os: PlatformOs = platformOs): String {
         KeyShortcut.FIND -> if (isMac) "⌘F" else "Ctrl+F"
         KeyShortcut.FILES -> if (isMac) "⇧⌘F" else "Ctrl+Shift+F"
         KeyShortcut.AGENDA -> if (isMac) "⇧⌘J" else "Ctrl+Shift+J"
+        KeyShortcut.NOTES_MAP -> if (isMac) "⇧⌘G" else "Ctrl+Shift+G"
         KeyShortcut.REPLACE -> if (isMac) "⌥⌘F" else "Ctrl+H"
         KeyShortcut.UNDO -> if (isMac) "⌘Z" else "Ctrl+Z"
         KeyShortcut.REDO -> if (isMac) "⇧⌘Z" else "Ctrl+Y"

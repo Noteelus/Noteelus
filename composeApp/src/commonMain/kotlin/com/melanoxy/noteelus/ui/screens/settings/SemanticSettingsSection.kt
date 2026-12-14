@@ -123,10 +123,10 @@ private fun MobileSemanticSettingsContent(
         },
         {
             SettingsSwitchRow(
-                label = stringResource(Res.string.semantic_settings_similar_notes),
-                description = stringResource(Res.string.semantic_settings_similar_notes_desc),
-                checked = state.showSimilarNotes,
-                onCheckedChange = controller::setShowSimilarNotes,
+                label = stringResource(Res.string.semantic_settings_drive_sync),
+                description = stringResource(Res.string.semantic_settings_drive_sync_desc),
+                checked = state.driveSyncEnabled,
+                onCheckedChange = controller::setDriveSyncEnabled,
             )
         },
     )
@@ -225,14 +225,6 @@ private fun DesktopSemanticSettingsContent(
                         description = stringResource(Res.string.semantic_settings_drive_sync_desc),
                         checked = state.driveSyncEnabled,
                         onCheckedChange = controller::setDriveSyncEnabled,
-                    )
-                },
-                {
-                    SettingsSwitchRow(
-                        label = stringResource(Res.string.semantic_settings_similar_notes),
-                        description = stringResource(Res.string.semantic_settings_similar_notes_desc),
-                        checked = state.showSimilarNotes,
-                        onCheckedChange = controller::setShowSimilarNotes,
                     )
                 },
                 {

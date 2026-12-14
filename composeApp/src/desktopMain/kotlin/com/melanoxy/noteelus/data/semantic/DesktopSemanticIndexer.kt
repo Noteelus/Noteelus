@@ -119,16 +119,16 @@ class DesktopSemanticIndexer(
         scheduledJob = null
     }
 
-    fun scheduleIndex(immediate: Boolean = false) {
+    fun scheduleIndex(immediate: Boolean = false, forceRebuild: Boolean = false) {
         scheduledJob?.cancel()
         scheduledJob = scope.launch {
             if (!immediate) delay(INDEX_DEBOUNCE_MILLIS)
-            runCatching { indexOnce() }
+            runCatching { indexOnce(forceRebuild = forceRebuild) }
                 .onFailure { if (it is CancellationException) throw it }
         }
     }
 
-    suspend fun indexOnce() = indexMutex.withLock {
+    suspend fun indexOnce(forceRebuild: Boolean = false) = indexMutex.withLock {
         val cfg = settingsStore.current
         if (!cfg.enabled) return@withLock
         if (appLock?.state?.value?.isLocked == true) return@withLock
@@ -188,7 +188,7 @@ class DesktopSemanticIndexer(
                 }
                 val contentHash = sha256Hex("${modelVersion}|${resolvedNote.title}|${resolvedNote.content}")
                 val currentRows = existingByOwner[ownerKind to resolvedNote.uuid].orEmpty()
-                if (currentRows.isNotEmpty() && currentRows.all { it.contentHash == contentHash && it.modelVersion == modelVersion }) {
+                if (!forceRebuild && currentRows.isNotEmpty() && currentRows.all { it.contentHash == contentHash && it.modelVersion == modelVersion }) {
                     continue
                 }
 
@@ -262,7 +262,7 @@ class DesktopSemanticIndexer(
                 val currentRows = existingByOwner[ownerKind to att.storedName].orEmpty()
                 val bytes = readAttachmentBytes(att.storedName, att.containerUuid) ?: continue
                 val contentHash = sha256Hex("${modelVersion}|${att.displayName}|${att.legend.orEmpty()}|${bytes.size}|${md5Hex(bytes)}")
-                if (currentRows.isNotEmpty() && currentRows.all { it.contentHash == contentHash && it.modelVersion == modelVersion }) {
+                if (!forceRebuild && currentRows.isNotEmpty() && currentRows.all { it.contentHash == contentHash && it.modelVersion == modelVersion }) {
                     continue
                 }
 

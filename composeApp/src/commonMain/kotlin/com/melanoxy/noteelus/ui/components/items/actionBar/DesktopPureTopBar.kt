@@ -108,6 +108,7 @@ import com.melanoxy.noteelus.data.semantic.SemanticModality
 import com.melanoxy.noteelus.data.semantic.SemanticSearchBridge
 import com.melanoxy.noteelus.getPlatform
 import com.melanoxy.noteelus.ui.components.items.menu.commandKeysName
+import com.melanoxy.noteelus.ui.components.items.actionBar.NotesMapEntrySign
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
@@ -133,6 +134,7 @@ import noteelus.composeapp.generated.resources.a11y_gallery_clear_search
 import noteelus.composeapp.generated.resources.a11y_icon_settings
 import noteelus.composeapp.generated.resources.action_item_agenda
 import noteelus.composeapp.generated.resources.action_item_files
+import noteelus.composeapp.generated.resources.action_item_notes_map
 import noteelus.composeapp.generated.resources.action_item_import_note
 import noteelus.composeapp.generated.resources.action_item_new_note
 import noteelus.composeapp.generated.resources.file_name_untitled
@@ -839,6 +841,12 @@ private fun EmptyQuickPaletteContent(
             onClick = { onAction(ActionBarAction.OpenFilesLibrary) },
         )
         QuickActionRow(
+            label = stringResource(Res.string.action_item_notes_map),
+            icon = NotesMapEntrySign,
+            shortcut = KeyShortcut.NOTES_MAP.keysName(),
+            onClick = { onAction(ActionBarAction.OpenNotesMap) },
+        )
+        QuickActionRow(
             label = stringResource(Res.string.action_item_import_note),
             icon = ActionbarIconPack.FileSymlink,
             onClick = { onAction(ActionBarAction.ImportNote) },
@@ -1001,6 +1009,11 @@ private fun ExpandedDeepSearchContent(
                     label = stringResource(Res.string.action_item_files),
                     shortcut = KeyShortcut.FILES.keysName(),
                     onClick = { onAction(ActionBarAction.OpenFilesLibrary) },
+                )
+                QuickActionChip(
+                    label = stringResource(Res.string.action_item_notes_map),
+                    shortcut = KeyShortcut.NOTES_MAP.keysName(),
+                    onClick = { onAction(ActionBarAction.OpenNotesMap) },
                 )
                 QuickActionChip(
                     label = stringResource(Res.string.action_item_import_note),
