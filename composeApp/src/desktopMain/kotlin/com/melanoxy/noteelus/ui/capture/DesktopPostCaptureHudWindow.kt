@@ -166,9 +166,11 @@ internal fun DesktopPostCaptureHudWindow(
         windowState.position = positionFor(winW.value.toInt(), winH.value.toInt())
     }
 
-    val previewBitmap = remember(artifact) {
-        if (artifact is CapturedArtifact.Image) {
-            runCatching { SkiaImage.makeFromEncoded(artifact.pngBytes).toComposeImageBitmap() }.getOrNull()
+    val previewBitmap by produceState<ImageBitmap?>(null, artifact) {
+        value = if (artifact is CapturedArtifact.Image) {
+            withContext(Dispatchers.IO) {
+                runCatching { SkiaImage.makeFromEncoded(artifact.pngBytes).toComposeImageBitmap() }.getOrNull()
+            }
         } else null
     }
 
@@ -277,9 +279,10 @@ internal fun DesktopPostCaptureHudWindow(
                             .border(0.5.dp, Notee.colors.border, RoundedCornerShape(8.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (previewBitmap != null) {
+                        val bmp = previewBitmap
+                        if (bmp != null) {
                             Image(
-                                bitmap = previewBitmap,
+                                bitmap = bmp,
                                 contentDescription = null,
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier.fillMaxSize(),

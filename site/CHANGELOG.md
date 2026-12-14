@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.197] - 2026-12-14
+- Replaced the multi-window Compose/AWT screenshot region selector on macOS with a 100% native Cocoa `NSPanel` + CoreAnimation overlay (`Zone`, `Fenêtre`, `Plein écran`, Spacebar drag-reposition, subtle crosshair guides, and frosted-glass floating toolbar) that renders frozen Retina displays in zero-copy GPU memory without hiding Noteelus's main window or jumping below the menu bar.
+- Sped up macOS screenshots and clipboard copy using in-memory `CGImageDestination` PNG encoding, lazy TIFF pasteboard provisioning, IO-thread post-capture HUD preview decoding, and animation-free overlay windows.
+- Accelerated macOS **Vision OCR** by cropping directly from the in-memory `CGImageRef` without temporary PNG disk I/O, pre-warming `VNRecognizeTextRequest` on a QoS-inherited serial queue after launch, and displaying a compact native progress pill if recognition takes longer than 180 ms.
+
 ## [1.0.196] - 2026-12-14
 - Added local multimodal **Semantic Search** on Desktop powered by **EmbeddingGemma 2 (Q4, Apache 2.0)** via **ONNX Runtime 1.23.2**, with opt-in modular downloads in **Settings → Semantic search** (**Text & documents**, optional **Vision** for images and video frames, optional **Audio** for voice notes and audio files), SHA-256 verification, model update notifications, and automatic idle unloading to return to 0 MB RAM at rest.
 - Integrated hybrid RRF lexical + semantic ranking across **DeepSearch** (`Cmd/Ctrl+P` and the explorer drawer), **MCP `search_notes`** (`mode`: `hybrid`, `lexical`, or `semantic`), the **Files** gallery library, a new collapsible **Similar notes** strip below the open note, and strictly local **Clipboard** history semantic search (stored only in `clipboard-history/vectors.bin` and never synced to Drive).

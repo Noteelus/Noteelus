@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.data.capture
 
+import com.melanoxy.noteelus.ui.capture.CaptureOverlayPurpose
+import com.melanoxy.noteelus.ui.capture.RegionSelectionResult
 import kotlinx.serialization.Serializable
 import java.awt.GraphicsEnvironment
 import java.awt.Rectangle
@@ -118,6 +120,35 @@ interface DesktopCapturePlatform {
         cropH: Double,
         outPngPath: String,
     ): Result<String?>
+
+    val supportsNativeRegionSelector: Boolean get() = false
+    fun warmupOcr() {}
+    fun startNativeRegionSelector(
+        request: NativeSelectorRequest,
+        onResult: (NativeSelectorOutcome) -> Unit,
+    ): Boolean = false
+    fun cancelNativeRegionSelector() {}
+}
+
+data class NativeSelectorRequest(
+    val purpose: CaptureOverlayPurpose,
+    val freezeScreen: Boolean,
+    val initialVideoFormat: CaptureVideoFormat,
+    val initialAudioSource: CaptureAudioSource,
+    val dismissWindowTitle: String? = null,
+    val dismissDelayMs: Int = 0,
+)
+
+sealed class NativeSelectorOutcome {
+    data object Cancelled : NativeSelectorOutcome()
+    data class Error(val message: String) : NativeSelectorOutcome()
+    data class Selected(
+        val selection: RegionSelectionResult,
+        val pngBytes: ByteArray? = null,
+        val imageWidth: Int = 0,
+        val imageHeight: Int = 0,
+        val ocrText: String? = null,
+    ) : NativeSelectorOutcome()
 }
 
 class BgraFrame(

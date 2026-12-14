@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.data.capture
 
+import com.melanoxy.noteelus.ui.capture.CaptureOverlayPurpose
+import com.melanoxy.noteelus.ui.capture.RegionSelectionResult
 import com.sun.jna.Callback
 import com.sun.jna.Library
 import com.sun.jna.Native
@@ -7,6 +9,7 @@ import com.sun.jna.Pointer
 import com.sun.jna.ptr.DoubleByReference
 import com.sun.jna.ptr.IntByReference
 import kotlinx.serialization.json.Json
+import java.awt.Rectangle
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicLong
@@ -21,6 +24,29 @@ internal interface NoteelusCaptureLib : Library {
 
     fun interface VoidCallback : Callback {
         fun invoke()
+    }
+
+    fun interface SelectorResultCallback : Callback {
+        fun invoke(
+            status: Int,
+            x: Double,
+            y: Double,
+            w: Double,
+            h: Double,
+            windowId: Int,
+            videoFormat: Int,
+            audioSource: Int,
+            dispX: Double,
+            dispY: Double,
+            dispW: Double,
+            dispH: Double,
+            pngBytes: Pointer?,
+            pngLen: Int,
+            imgW: Int,
+            imgH: Int,
+            ocrTextUtf8: String?,
+            errUtf8: String?,
+        )
     }
 
     fun ncap_available(): Int
@@ -103,6 +129,8 @@ internal interface NoteelusCaptureLib : Library {
 
     fun ncap_free_buffer(ptr: Pointer?)
 
+    fun ncap_ocr_warmup()
+
     fun ncap_ocr_png(
         pngPath: String,
         outUtf8: ByteArray,
@@ -110,6 +138,18 @@ internal interface NoteelusCaptureLib : Library {
         errBuf: ByteArray,
         errLen: Int,
     ): Int
+
+    fun ncap_selector_start(
+        purpose: Int,
+        freezeScreen: Int,
+        initialVideoFormat: Int,
+        initialAudioSource: Int,
+        dismissTitleUtf8: String?,
+        dismissDelayMs: Int,
+        cb: SelectorResultCallback,
+    ): Int
+
+    fun ncap_selector_cancel()
 
     fun ncap_rec_start(
         outMp4Path: String,
@@ -199,9 +239,13 @@ class MacCapturePlatform : DesktopCapturePlatform {
     private var keepKeyboardLayoutCallback: NoteelusCaptureLib.VoidCallback? = null
 
     @Volatile
+    private var keepSelectorCallback: NoteelusCaptureLib.SelectorResultCallback? = null
+
+    @Volatile
     private var reusableBgraBuf = ByteArray(1920 * 1080 * 4)
 
     override val isSupported: Boolean get() = lib != null
+    override val supportsNativeRegionSelector: Boolean get() = lib != null
 
     override fun hasScreenCapturePermission(): Boolean =
         lib?.ncap_has_screen_permission() == 1
@@ -374,6 +418,94 @@ class MacCapturePlatform : DesktopCapturePlatform {
         } finally {
             native.ncap_free_buffer(ptr)
         }
+    }
+
+    override fun warmupOcr() {
+        lib?.ncap_ocr_warmup()
+    }
+
+    override fun startNativeRegionSelector(
+        request: NativeSelectorRequest,
+        onResult: (NativeSelectorOutcome) -> Unit,
+    ): Boolean {
+        val native = lib ?: return false
+        val purposeCode = when (request.purpose) {
+            CaptureOverlayPurpose.SCREENSHOT -> 0
+            CaptureOverlayPurpose.OCR -> 1
+            CaptureOverlayPurpose.SCROLL_MANUAL -> 2
+            CaptureOverlayPurpose.VIDEO -> 3
+            CaptureOverlayPurpose.WEBCLIP_EASEL -> 4
+        }
+        val initialFmtCode = if (request.initialVideoFormat == CaptureVideoFormat.GIF) 1 else 0
+        val initialAudioCode = when (request.initialAudioSource) {
+            CaptureAudioSource.NONE -> 0
+            CaptureAudioSource.MICROPHONE -> 1
+            CaptureAudioSource.SYSTEM -> 2
+            CaptureAudioSource.BOTH -> 3
+        }
+        lateinit var cb: NoteelusCaptureLib.SelectorResultCallback
+        cb = NoteelusCaptureLib.SelectorResultCallback { status, x, y, w, h, windowId, videoFormat, audioSource, dispX, dispY, dispW, dispH, pngPtr, pngLen, imgW, imgH, ocrTextUtf8, errUtf8 ->
+            if (keepSelectorCallback === cb) {
+                keepSelectorCallback = null
+            }
+            val outcome = when (status) {
+                0 -> NativeSelectorOutcome.Cancelled
+                1 -> {
+                    val copiedPng = if (pngPtr != null && pngLen > 0) pngPtr.getByteArray(0, pngLen) else null
+                    val fmt = if (videoFormat == 1) CaptureVideoFormat.GIF else CaptureVideoFormat.MP4
+                    val audio = when (audioSource) {
+                        0 -> CaptureAudioSource.NONE
+                        2 -> CaptureAudioSource.SYSTEM
+                        3 -> CaptureAudioSource.BOTH
+                        else -> CaptureAudioSource.MICROPHONE
+                    }
+                    val sel = RegionSelectionResult(
+                        x = x,
+                        y = y,
+                        width = w,
+                        height = h,
+                        windowId = windowId.toLong() and 0xFFFFFFFFL,
+                        videoFormat = fmt,
+                        audioSource = audio,
+                        displayBounds = Rectangle(
+                            dispX.toInt(),
+                            dispY.toInt(),
+                            dispW.toInt().coerceAtLeast(1),
+                            dispH.toInt().coerceAtLeast(1),
+                        ),
+                    )
+                    NativeSelectorOutcome.Selected(
+                        selection = sel,
+                        pngBytes = copiedPng,
+                        imageWidth = imgW,
+                        imageHeight = imgH,
+                        ocrText = ocrTextUtf8,
+                    )
+                }
+                else -> NativeSelectorOutcome.Error(errUtf8?.takeIf { it.isNotBlank() } ?: "Capture d'écran impossible")
+            }
+            onResult(outcome)
+        }
+        keepSelectorCallback = cb
+        val started = native.ncap_selector_start(
+            purposeCode,
+            if (request.freezeScreen) 1 else 0,
+            initialFmtCode,
+            initialAudioCode,
+            request.dismissWindowTitle,
+            request.dismissDelayMs,
+            cb,
+        ) == 1
+        if (!started) {
+            if (keepSelectorCallback === cb) {
+                keepSelectorCallback = null
+            }
+        }
+        return started
+    }
+
+    override fun cancelNativeRegionSelector() {
+        lib?.ncap_selector_cancel()
     }
 
     override fun ocrPng(pngPath: String): Result<String> {

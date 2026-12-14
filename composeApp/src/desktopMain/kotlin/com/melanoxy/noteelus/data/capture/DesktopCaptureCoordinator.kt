@@ -151,6 +151,10 @@ class DesktopCaptureCoordinator(
     @Volatile
     private var isPreparingSelector: Boolean = false
     @Volatile
+    private var isNativeSelectorActive: Boolean = false
+    @Volatile
+    private var stopNativeSelectorEsc: (() -> Unit)? = null
+    @Volatile
     private var toastHovered: Boolean = false
     @Volatile
     var clipboardSemanticSearch: (suspend (String, List<ClipboardEntry>) -> Map<String, Float>)? = null
@@ -166,6 +170,7 @@ class DesktopCaptureCoordinator(
             s.webClipVisible ||
             s.selectorPurpose != null ||
             isPreparingSelector ||
+            isNativeSelectorActive ||
             s.scrollRegion != null ||
             s.hudArtifact != null ||
             s.editingArtifact != null ||
@@ -198,6 +203,10 @@ class DesktopCaptureCoordinator(
         selectorLaunchJob?.cancel()
         selectorLaunchJob = null
         isPreparingSelector = false
+        isNativeSelectorActive = false
+        stopNativeSelectorEsc?.invoke()
+        stopNativeSelectorEsc = null
+        platform.cancelNativeRegionSelector()
         _uiState.update { it.copy(selectorPurpose = null, selectorScreens = emptyList()) }
         endBackgroundCaptureIfIdle()
     }
@@ -219,6 +228,10 @@ class DesktopCaptureCoordinator(
         syncTray()
         syncHotkeys()
         clipboardMonitor.start()
+        scope.launch(Dispatchers.IO) {
+            delay(2_500L)
+            platform.warmupOcr()
+        }
 
         notesObserverJob = scope.launch {
             noteRepository.getNotesTreeFlow().collectLatest { tree ->
@@ -249,6 +262,10 @@ class DesktopCaptureCoordinator(
         selectorLaunchJob?.cancel()
         selectorLaunchJob = null
         isPreparingSelector = false
+        isNativeSelectorActive = false
+        stopNativeSelectorEsc?.invoke()
+        stopNativeSelectorEsc = null
+        platform.cancelNativeRegionSelector()
         backgroundSession.end(restorePreviousApp = false)
         clipboardMonitor.stop()
         hotkeyRegistry.stopAll()
@@ -406,6 +423,59 @@ class DesktopCaptureCoordinator(
             true
         }
         val cur = _uiState.value
+        if (platform.supportsNativeRegionSelector) {
+            val dismissWindowTitle = when {
+                cur.popoverVisible -> "Noteelus Tray"
+                cur.clipboardPaletteVisible -> "Noteelus Presse-papiers"
+                cur.expandedClipboardEntry != null -> "Aperçu presse-papiers étendu"
+                cur.quickTextVisible -> "Capture texte Noteelus"
+                cur.webClipVisible -> "Noteelus Webclip"
+                else -> null
+            }
+            val dismissDelayMs = if (waitForWindowDismiss || dismissWindowTitle != null) 24 else 0
+            val token = selectorLaunchToken.incrementAndGet()
+            selectorLaunchJob?.cancel()
+            selectorLaunchJob = null
+            isPreparingSelector = false
+            _uiState.update {
+                it.copy(
+                    popoverVisible = false,
+                    clipboardPaletteVisible = false,
+                    expandedClipboardEntry = null,
+                    quickTextVisible = false,
+                    webClipVisible = false,
+                    selectorPurpose = null,
+                    selectorScreens = emptyList(),
+                )
+            }
+            stopNativeSelectorEsc?.invoke()
+            stopNativeSelectorEsc = DesktopGlobalHotkeyRegistry.registerEscapeKeyListener {
+                cancelSelector()
+            }
+            isNativeSelectorActive = true
+            val freeze = shouldFreezeScreenFor(purpose, isMacOs = isMacOs, hasScreenPermission = hasPermission)
+            val started = platform.startNativeRegionSelector(
+                NativeSelectorRequest(
+                    purpose = purpose,
+                    freezeScreen = freeze,
+                    initialVideoFormat = settings.videoFormat,
+                    initialAudioSource = settings.videoAudioSource,
+                    dismissWindowTitle = dismissWindowTitle,
+                    dismissDelayMs = dismissDelayMs,
+                ),
+            ) { outcome ->
+                scope.launch(Dispatchers.IO) {
+                    handleNativeSelectorOutcome(token, purpose, outcome)
+                }
+            }
+            if (started) {
+                return
+            }
+            isNativeSelectorActive = false
+            stopNativeSelectorEsc?.invoke()
+            stopNativeSelectorEsc = null
+        }
+
         val shouldWaitForDismiss = waitForWindowDismiss ||
             cur.popoverVisible ||
             cur.clipboardPaletteVisible ||
@@ -558,7 +628,7 @@ class DesktopCaptureCoordinator(
                     }
                     if (settings.directSilentSave) {
                         if (text.isBlank()) {
-                            noteeManager.triggerNoteeSnackBar(NativeText.StringText("Aucun texte détecté"))
+                            showToast(-1L, "", "Aucun texte détecté")
                             return@launch
                         }
                         if (settings.defaultDestinationKind == CaptureDestinationKind.CLIPBOARD) {
@@ -660,6 +730,181 @@ class DesktopCaptureCoordinator(
                         }
                     } finally {
                         endBackgroundCaptureIfIdle()
+                    }
+                }
+            }
+        }
+    }
+
+    internal suspend fun handleNativeSelectorOutcome(
+        token: Long,
+        purpose: CaptureOverlayPurpose,
+        outcome: NativeSelectorOutcome,
+    ) {
+        if (selectorLaunchToken.get() != token) return
+        isNativeSelectorActive = false
+        stopNativeSelectorEsc?.invoke()
+        stopNativeSelectorEsc = null
+
+        when (outcome) {
+            is NativeSelectorOutcome.Cancelled -> {
+                endBackgroundCaptureIfIdle()
+            }
+            is NativeSelectorOutcome.Error -> {
+                showToast(-1L, "", outcome.message)
+                endBackgroundCaptureIfIdle()
+            }
+            is NativeSelectorOutcome.Selected -> {
+                val sel = outcome.selection
+                when (purpose) {
+                    CaptureOverlayPurpose.SCREENSHOT -> {
+                        try {
+                            val pngBytes = outcome.pngBytes
+                            if (pngBytes != null && pngBytes.isNotEmpty()) {
+                                val decoded = if (outcome.imageWidth <= 0 || outcome.imageHeight <= 0) {
+                                    SkiaImage.makeFromEncoded(pngBytes)
+                                } else null
+                                val w = if (outcome.imageWidth > 0) outcome.imageWidth else decoded!!.width
+                                val h = if (outcome.imageHeight > 0) outcome.imageHeight else decoded!!.height
+                                val artifact = CapturedArtifact.Image(
+                                    pngBytes = pngBytes,
+                                    width = w,
+                                    height = h,
+                                    fileName = "screenshot-${System.currentTimeMillis()}.png",
+                                )
+                                if (!settings.directSilentSave) {
+                                    backgroundSession.onAuxiliaryOverlayOpening()
+                                }
+                                presentCapturedArtifact(artifact)
+                            } else {
+                                val tmp = File.createTempFile("noteelus-shot-", ".png")
+                                try {
+                                    val res = platform.captureRectToPng(sel.x, sel.y, sel.width, sel.height, sel.windowId, tmp.absolutePath)
+                                    if (res.isSuccess && tmp.isFile && tmp.length() > 0L) {
+                                        val fallbackBytes = tmp.readBytes()
+                                        val img = SkiaImage.makeFromEncoded(fallbackBytes)
+                                        val artifact = CapturedArtifact.Image(
+                                            pngBytes = fallbackBytes,
+                                            width = img.width,
+                                            height = img.height,
+                                            fileName = "screenshot-${System.currentTimeMillis()}.png",
+                                        )
+                                        if (!settings.directSilentSave) {
+                                            backgroundSession.onAuxiliaryOverlayOpening()
+                                        }
+                                        presentCapturedArtifact(artifact)
+                                    } else {
+                                        showToast(-1L, "", res.exceptionOrNull()?.message ?: "Capture d'écran impossible")
+                                    }
+                                } finally {
+                                    runCatching { tmp.delete() }
+                                }
+                            }
+                        } finally {
+                            endBackgroundCaptureIfIdle()
+                        }
+                    }
+                    CaptureOverlayPurpose.OCR -> {
+                        try {
+                            val text = outcome.ocrText.orEmpty()
+                            if (text.isBlank()) {
+                                showToast(-1L, "", "Aucun texte détecté")
+                                return
+                            }
+                            if (settings.directSilentSave) {
+                                if (settings.defaultDestinationKind == CaptureDestinationKind.CLIPBOARD) {
+                                    copyTextToClipboard(text)
+                                    showToast(-1L, "Presse-papiers", "Texte OCR copié")
+                                    return
+                                } else {
+                                    val res = noteWriter.writeTextCapture(destinationForKind(settings.defaultDestinationKind), text)
+                                    if (res is CaptureWriteResult.Saved) {
+                                        flushDriveInBackground()
+                                        showToast(res.noteId, res.noteTitle, "Texte OCR enregistré dans ${res.noteTitle}")
+                                        return
+                                    }
+                                }
+                            }
+                            if (settings.defaultDestinationKind == CaptureDestinationKind.CLIPBOARD) {
+                                copyTextToClipboard(text)
+                            }
+                            backgroundSession.onAuxiliaryOverlayOpening()
+                            _uiState.update {
+                                it.copy(
+                                    quickTextVisible = true,
+                                    quickTextInitial = text,
+                                )
+                            }
+                        } finally {
+                            endBackgroundCaptureIfIdle()
+                        }
+                    }
+                    CaptureOverlayPurpose.WEBCLIP_EASEL -> {
+                        val cur = _uiState.value
+                        val url = cur.pendingEaselUrl
+                        val title = cur.pendingEaselTitle
+                        val destKind = cur.pendingEaselDestKind
+                        try {
+                            val preBytes = outcome.pngBytes
+                            if (destKind == CaptureDestinationKind.CLIPBOARD) {
+                                val pngBytes = if (preBytes != null && preBytes.isNotEmpty()) {
+                                    preBytes
+                                } else {
+                                    val tmp = File.createTempFile("noteelus-easel-clip-", ".png")
+                                    try {
+                                        val cap = platform.captureRectToPng(sel.x, sel.y, sel.width, sel.height, sel.windowId, tmp.absolutePath)
+                                        if (cap.isSuccess && tmp.isFile && tmp.length() > 0L) tmp.readBytes()
+                                        else {
+                                            showToast(-1L, "", cap.exceptionOrNull()?.message ?: "Capture webclip impossible")
+                                            null
+                                        }
+                                    } finally {
+                                        runCatching { tmp.delete() }
+                                    }
+                                }
+                                if (pngBytes != null) {
+                                    val decoded = if (outcome.imageWidth <= 0 || outcome.imageHeight <= 0 || pngBytes !== preBytes) {
+                                        SkiaImage.makeFromEncoded(pngBytes)
+                                    } else null
+                                    val w = if (outcome.imageWidth > 0 && pngBytes === preBytes) outcome.imageWidth else decoded!!.width
+                                    val h = if (outcome.imageHeight > 0 && pngBytes === preBytes) outcome.imageHeight else decoded!!.height
+                                    val easelArtifact = CapturedArtifact.Image(
+                                        pngBytes = pngBytes,
+                                        width = w,
+                                        height = h,
+                                        fileName = "webclip-${System.currentTimeMillis()}.png",
+                                    )
+                                    copyArtifactToClipboard(easelArtifact)
+                                    showToast(-1L, "", "Copié dans le presse-papiers", editableArtifact = easelArtifact)
+                                }
+                            } else {
+                                val res = webClipService.clipEaselRegion(
+                                    url = url,
+                                    customTitle = title,
+                                    region = sel,
+                                    destination = destinationForKind(destKind),
+                                    preCapturedPngBytes = preBytes,
+                                )
+                                if (res is CaptureWriteResult.Saved) {
+                                    showToast(res.noteId, res.noteTitle, "Carte Webclip enregistrée")
+                                } else if (res is CaptureWriteResult.Error) {
+                                    showToast(-1L, "", res.message)
+                                }
+                            }
+                        } finally {
+                            endBackgroundCaptureIfIdle()
+                        }
+                    }
+                    CaptureOverlayPurpose.SCROLL_MANUAL -> {
+                        backgroundSession.onAuxiliaryOverlayOpening()
+                        _uiState.update { it.copy(scrollRegion = sel) }
+                    }
+                    CaptureOverlayPurpose.VIDEO -> {
+                        backgroundSession.onAuxiliaryOverlayOpening()
+                        videoService.start(sel, settings.videoFps) { err ->
+                            endBackgroundCaptureIfIdle()
+                            showToast(-1L, "", err)
+                        }
                     }
                 }
             }
@@ -1189,6 +1434,7 @@ class DesktopCaptureCoordinator(
                 _uiState.update { it.copy(quickTextVisible = false) }
                 endBackgroundCaptureIfIdle()
             },
+            onConfigureWindow = { platform.configureOverlayWindow("Capture texte Noteelus", isScreenOverlay = false) },
         )
 
         val purpose = state.selectorPurpose

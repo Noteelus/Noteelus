@@ -8,10 +8,13 @@
 #import <Vision/Vision.h>
 #import <WebKit/WebKit.h>
 #import <Carbon/Carbon.h>
+#import <QuartzCore/QuartzCore.h>
+#import <ImageIO/ImageIO.h>
 #if __has_include(<ScreenCaptureKit/ScreenCaptureKit.h>)
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
 #endif
 #include <math.h>
+#include <stdatomic.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -49,10 +52,21 @@ static void ncap_run_on_main_async(dispatch_block_t block) {
     }
 }
 
+static NSData *ncap_encode_cgimage_png_data(CGImageRef cgImage) {
+    if (!cgImage) return nil;
+    NSMutableData *png = [NSMutableData data];
+    CGImageDestinationRef dst = CGImageDestinationCreateWithData((__bridge CFMutableDataRef)png, CFSTR("public.png"), 1, NULL);
+    if (!dst) return nil;
+    CGImageDestinationAddImage(dst, cgImage, NULL);
+    BOOL finalized = CGImageDestinationFinalize(dst);
+    CFRelease(dst);
+    if (!finalized || png.length == 0) return nil;
+    return png;
+}
+
 static BOOL ncap_write_cgimage_png(CGImageRef cgImage, NSString *path, NSError **outErr) {
     if (!cgImage || path.length == 0) return NO;
-    NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithCGImage:cgImage];
-    NSData *png = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+    NSData *png = ncap_encode_cgimage_png_data(cgImage);
     if (!png) return NO;
     return [png writeToFile:path options:NSDataWritingAtomic error:outErr];
 }
@@ -301,6 +315,24 @@ int32_t ncap_pasteboard_is_concealed(void) {
     return 0;
 }
 
+@interface NcapLazyImagePasteboardProvider : NSObject <NSPasteboardItemDataProvider>
+@property (nonatomic, copy) NSData *pngData;
+@end
+
+@implementation NcapLazyImagePasteboardProvider
+- (void)pasteboard:(NSPasteboard *)pasteboard item:(NSPasteboardItem *)item provideDataForType:(NSPasteboardType)type {
+    if ([type isEqualToString:NSPasteboardTypeTIFF] && self.pngData.length > 0) {
+        NSImage *img = [[NSImage alloc] initWithData:self.pngData];
+        NSData *tiffData = img ? [img TIFFRepresentation] : nil;
+        if (tiffData) {
+            [item setData:tiffData forType:NSPasteboardTypeTIFF];
+        }
+    }
+}
+@end
+
+static NcapLazyImagePasteboardProvider *gLastClipboardProvider = nil;
+
 int32_t ncap_pasteboard_set_png(const void *pngBytes, int32_t len) {
     if (!pngBytes || len <= 0) return 0;
     NSData *pngData = [NSData dataWithBytes:pngBytes length:(NSUInteger)len];
@@ -311,11 +343,10 @@ int32_t ncap_pasteboard_set_png(const void *pngBytes, int32_t len) {
         [pb clearContents];
         NSPasteboardItem *item = [[NSPasteboardItem alloc] init];
         BOOL wrotePng = [item setData:pngData forType:NSPasteboardTypePNG];
-        NSImage *img = [[NSImage alloc] initWithData:pngData];
-        NSData *tiffData = img ? [img TIFFRepresentation] : nil;
-        if (tiffData) {
-            [item setData:tiffData forType:NSPasteboardTypeTIFF];
-        }
+        NcapLazyImagePasteboardProvider *provider = [NcapLazyImagePasteboardProvider new];
+        provider.pngData = pngData;
+        gLastClipboardProvider = provider;
+        [item setDataProvider:provider forTypes:@[NSPasteboardTypeTIFF]];
         ok = wrotePng && [pb writeObjects:@[item]];
     });
     return ok ? 1 : 0;
@@ -541,6 +572,10 @@ void ncap_configure_overlay_window(const char *windowTitleUtf8, int32_t levelKin
                 win.hidesOnDeactivate = NO;
                 win.acceptsMouseMovedEvents = YES;
                 win.level = targetLevel;
+                if (levelKind == 0) {
+                    win.animationBehavior = NSWindowAnimationBehaviorNone;
+                    win.hasShadow = NO;
+                }
                 [win orderFrontRegardless];
             }
         }
@@ -790,37 +825,1461 @@ void ncap_free_buffer(void *ptr) {
 
 // ---- OCR (Vision) ----
 
+static dispatch_queue_t ncap_ocr_queue(void) {
+    static dispatch_queue_t q = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        dispatch_queue_attr_t attr = dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_UTILITY, 0);
+        q = dispatch_queue_create("com.melanoxy.noteelus.capture.ocr", attr);
+    });
+    return q;
+}
+
+void ncap_ocr_warmup(void) {
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        dispatch_async(ncap_ocr_queue(), ^{
+            @autoreleasepool {
+                CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+                CGContextRef ctx = CGBitmapContextCreate(NULL, 64, 32, 8, 64 * 4, cs, (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
+                CGColorSpaceRelease(cs);
+                if (!ctx) return;
+                CGContextSetRGBFillColor(ctx, 1, 1, 1, 1);
+                CGContextFillRect(ctx, CGRectMake(0, 0, 64, 32));
+                CGImageRef tiny = CGBitmapContextCreateImage(ctx);
+                CGContextRelease(ctx);
+                if (!tiny) return;
+                VNRecognizeTextRequest *req = [[VNRecognizeTextRequest alloc] init];
+                req.recognitionLevel = VNRequestTextRecognitionLevelAccurate;
+                req.usesLanguageCorrection = YES;
+                req.recognitionLanguages = @[@"fr-FR", @"en-US"];
+                VNImageRequestHandler *handler = [[VNImageRequestHandler alloc] initWithCGImage:tiny options:@{}];
+                NSError *err = nil;
+                [handler performRequests:@[req] error:&err];
+                CGImageRelease(tiny);
+            }
+        });
+    });
+}
+
+static NSString *ncap_perform_ocr_on_cgimage(CGImageRef cgImg, NSError **outErr) {
+    if (!cgImg) {
+        if (outErr) {
+            *outErr = [NSError errorWithDomain:@"com.melanoxy.noteelus.capture"
+                                          code:-10
+                                      userInfo:@{NSLocalizedDescriptionKey: @"Invalid image for OCR"}];
+        }
+        return nil;
+    }
+    __block NSString *resultText = nil;
+    __block NSError *resultErr = nil;
+    dispatch_sync(ncap_ocr_queue(), ^{
+        @autoreleasepool {
+            __block NSError *reqErr = nil;
+            __block NSMutableArray<NSString *> *lines = [NSMutableArray array];
+
+            VNRecognizeTextRequest *req = [[VNRecognizeTextRequest alloc] initWithCompletionHandler:^(VNRequest *request, NSError *error) {
+                if (error) {
+                    reqErr = error;
+                    return;
+                }
+                for (VNRecognizedTextObservation *obs in request.results) {
+                    VNRecognizedText *top = [obs topCandidates:1].firstObject;
+                    if (top.string.length > 0) [lines addObject:top.string];
+                }
+            }];
+            req.recognitionLevel = VNRequestTextRecognitionLevelAccurate;
+            req.usesLanguageCorrection = YES;
+            req.recognitionLanguages = @[@"fr-FR", @"en-US"];
+
+            VNImageRequestHandler *handler = [[VNImageRequestHandler alloc] initWithCGImage:cgImg options:@{}];
+            NSError *performErr = nil;
+            BOOL performed = [handler performRequests:@[req] error:&performErr];
+            if (!performed || reqErr || performErr) {
+                resultErr = reqErr ?: performErr;
+                return;
+            }
+            resultText = [lines componentsJoinedByString:@"\n"];
+        }
+    });
+    if (!resultText && outErr) {
+        *outErr = resultErr;
+    }
+    return resultText;
+}
+
 int32_t ncap_ocr_png(const char *pngPath, char *outUtf8, int32_t outCap, char *errBuf, int32_t errLen) {
     if (!pngPath || !outUtf8 || outCap <= 1) return 0;
     NSString *path = [NSString stringWithUTF8String:pngPath];
     NSURL *url = [NSURL fileURLWithPath:path];
-    __block NSError *reqErr = nil;
-    __block NSMutableArray<NSString *> *lines = [NSMutableArray array];
-
-    VNRecognizeTextRequest *req = [[VNRecognizeTextRequest alloc] initWithCompletionHandler:^(VNRequest *request, NSError *error) {
-        if (error) {
-            reqErr = error;
-            return;
-        }
-        for (VNRecognizedTextObservation *obs in request.results) {
-            VNRecognizedText *top = [obs topCandidates:1].firstObject;
-            if (top.string.length > 0) [lines addObject:top.string];
-        }
-    }];
-    req.recognitionLevel = VNRequestTextRecognitionLevelAccurate;
-    req.usesLanguageCorrection = YES;
-    req.recognitionLanguages = @[@"fr-FR", @"en-US"];
-
-    VNImageRequestHandler *handler = [[VNImageRequestHandler alloc] initWithURL:url options:@{}];
-    BOOL performed = [handler performRequests:@[req] error:&reqErr];
-    if (!performed || reqErr) {
-        ncap_write_err(reqErr, "Vision OCR failed", errBuf, errLen);
+    CGImageSourceRef src = CGImageSourceCreateWithURL((__bridge CFURLRef)url, NULL);
+    if (!src) {
+        ncap_write_err(nil, "Failed to open image for OCR", errBuf, errLen);
         return 0;
     }
-    NSString *joined = [lines componentsJoinedByString:@"\n"];
+    CGImageRef cgImg = CGImageSourceCreateImageAtIndex(src, 0, NULL);
+    CFRelease(src);
+    if (!cgImg) {
+        ncap_write_err(nil, "Failed to decode image for OCR", errBuf, errLen);
+        return 0;
+    }
+    NSError *err = nil;
+    NSString *joined = ncap_perform_ocr_on_cgimage(cgImg, &err);
+    CGImageRelease(cgImg);
+    if (!joined) {
+        ncap_write_err(err, "Vision OCR failed", errBuf, errLen);
+        return 0;
+    }
     const char *utf8 = joined.UTF8String ?: "";
     strlcpy(outUtf8, utf8, (size_t)outCap);
     return 1;
+}
+
+// ---- NATIVE MULTI-MONITOR REGION SELECTOR OVERLAY ----
+
+typedef void (*ncap_selector_result_cb)(
+    int32_t status,        // 0 = cancelled, 1 = selected, -1 = error
+    double x, double y, double w, double h,
+    uint32_t windowId,
+    int32_t videoFormat,   // 0 = MP4, 1 = GIF
+    int32_t audioSource,   // 0 = NONE, 1 = MICROPHONE, 2 = SYSTEM, 3 = BOTH
+    double dispX, double dispY, double dispW, double dispH,
+    const uint8_t *pngBytes, int32_t pngLen,
+    int32_t imgW, int32_t imgH,
+    const char *ocrTextUtf8,
+    const char *errUtf8
+);
+
+enum {
+    NCAP_PURPOSE_SCREENSHOT = 0,
+    NCAP_PURPOSE_OCR = 1,
+    NCAP_PURPOSE_SCROLL_MANUAL = 2,
+    NCAP_PURPOSE_VIDEO = 3,
+    NCAP_PURPOSE_WEBCLIP_EASEL = 4,
+};
+
+enum {
+    NCAP_SUBMODE_AREA = 0,
+    NCAP_SUBMODE_WINDOW = 1,
+    NCAP_SUBMODE_FULLSCREEN = 2,
+};
+
+typedef struct {
+    uint32_t windowId;
+    CGRect cgRect;
+    NSString *owner;
+    NSString *title;
+} NcapWinCandidate;
+
+@class NcapSelectorSession;
+@class NcapSelectorView;
+
+@interface NcapSelectorPanel : NSPanel
+@end
+
+@implementation NcapSelectorPanel
+- (BOOL)canBecomeKeyWindow { return YES; }
+- (BOOL)canBecomeMainWindow { return NO; }
+@end
+
+typedef NS_ENUM(NSInteger, NcapChipAction) {
+    NcapChipModeArea = 1,
+    NcapChipModeWindow = 2,
+    NcapChipModeFullscreen = 3,
+    NcapChipFormatMp4 = 10,
+    NcapChipFormatGif = 11,
+    NcapChipAudioNone = 20,
+    NcapChipAudioMic = 21,
+    NcapChipAudioSys = 22,
+    NcapChipAudioBoth = 23,
+    NcapChipCancel = 99,
+};
+
+@interface NcapToolbarChip : NSView
+@property (nonatomic, assign) NcapChipAction chipAction;
+@property (nonatomic, assign) BOOL active;
+@property (nonatomic, assign) BOOL hovered;
+@property (nonatomic, strong) NSTextField *labelField;
+@property (nonatomic, strong) NSTrackingArea *tracking;
+@property (nonatomic, copy) void (^onTap)(NcapChipAction action);
+- (instancetype)initWithTitle:(NSString *)title action:(NcapChipAction)action active:(BOOL)active;
+- (void)refreshStyle;
+@end
+
+@implementation NcapToolbarChip
+
+- (instancetype)initWithTitle:(NSString *)title action:(NcapChipAction)action active:(BOOL)active {
+    self = [super initWithFrame:NSZeroRect];
+    if (self) {
+        _chipAction = action;
+        _active = active;
+        self.wantsLayer = YES;
+        self.layer.cornerRadius = 7.0;
+        self.layer.masksToBounds = YES;
+
+        NSTextField *tf = [NSTextField labelWithString:title ?: @""];
+        tf.font = [NSFont systemFontOfSize:11.5 weight:NSFontWeightMedium];
+        tf.alignment = NSTextAlignmentCenter;
+        tf.lineBreakMode = NSLineBreakByClipping;
+        [tf sizeToFit];
+        _labelField = tf;
+        [self addSubview:tf];
+
+        CGFloat w = ceil(tf.frame.size.width) + 18.0;
+        CGFloat h = 24.0;
+        self.frame = NSMakeRect(0, 0, w, h);
+        tf.frame = NSMakeRect(9.0, floor((h - tf.frame.size.height) * 0.5), ceil(tf.frame.size.width), ceil(tf.frame.size.height));
+        [self refreshStyle];
+    }
+    return self;
+}
+
+- (BOOL)acceptsFirstMouse:(NSEvent *)event { return YES; }
+
+- (void)updateTrackingAreas {
+    [super updateTrackingAreas];
+    if (self.tracking) [self removeTrackingArea:self.tracking];
+    self.tracking = [[NSTrackingArea alloc] initWithRect:self.bounds
+                                                 options:(NSTrackingMouseEnteredAndExited | NSTrackingActiveAlways | NSTrackingInVisibleRect)
+                                                   owner:self
+                                                userInfo:nil];
+    [self addTrackingArea:self.tracking];
+}
+
+- (void)mouseEntered:(NSEvent *)event {
+    self.hovered = YES;
+    [self refreshStyle];
+}
+
+- (void)mouseExited:(NSEvent *)event {
+    self.hovered = NO;
+    [self refreshStyle];
+}
+
+- (void)mouseDown:(NSEvent *)event {
+    // Consume so parent view does not begin a drag
+}
+
+- (void)mouseUp:(NSEvent *)event {
+    NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
+    if (NSPointInRect(p, self.bounds) && self.onTap) {
+        self.onTap(self.chipAction);
+    }
+}
+
+- (void)refreshStyle {
+    if (self.active) {
+        self.layer.backgroundColor = [NSColor colorWithRed:0.294 green:0.639 blue:1.0 alpha:0.92].CGColor;
+        self.labelField.textColor = [NSColor whiteColor];
+    } else if (self.hovered) {
+        self.layer.backgroundColor = [NSColor colorWithWhite:1.0 alpha:0.16].CGColor;
+        self.labelField.textColor = [NSColor whiteColor];
+    } else {
+        self.layer.backgroundColor = [NSColor colorWithWhite:1.0 alpha:0.06].CGColor;
+        self.labelField.textColor = [NSColor colorWithWhite:1.0 alpha:0.86];
+    }
+}
+
+@end
+
+@interface NcapSelectorToolbarView : NSVisualEffectView
+@property (nonatomic, weak) NcapSelectorSession *session;
+- (instancetype)initWithSession:(NcapSelectorSession *)session;
+- (void)rebuild;
+@end
+
+@interface NcapSelectorView : NSView
+@property (nonatomic, weak) NcapSelectorSession *session;
+@property (nonatomic, assign) NSUInteger screenIndex;
+@property (nonatomic, assign) CGRect screenCgFrame;
+@property (nonatomic, assign) CGFloat topBarInset;
+@property (nonatomic, assign) CGImageRef frozenImage;
+@property (nonatomic, strong) CALayer *backdropLayer;
+@property (nonatomic, strong) CAShapeLayer *scrimLayer;
+@property (nonatomic, strong) CAShapeLayer *guidesLayer;
+@property (nonatomic, strong) CAShapeLayer *selectionOuterLayer;
+@property (nonatomic, strong) CAShapeLayer *selectionInnerLayer;
+@property (nonatomic, strong) NSView *sizePillView;
+@property (nonatomic, strong) NSTextField *sizePillLabel;
+@property (nonatomic, strong) NSTrackingArea *trackingArea;
+@property (nonatomic, assign) BOOL hasPointer;
+@property (nonatomic, assign) NSPoint pointerLocal;
+@property (nonatomic, assign) BOOL isDragging;
+@property (nonatomic, assign) NSPoint dragStartLocal;
+@property (nonatomic, assign) NSPoint dragEndLocal;
+@property (nonatomic, assign) NSPoint lastDragLocal;
+@property (nonatomic, assign) BOOL hasHoveredWindow;
+@property (nonatomic, assign) NSRect hoveredWindowLocal;
+@property (nonatomic, assign) uint32_t hoveredWindowId;
+@property (nonatomic, copy) NSString *hoveredWindowCaption;
+- (instancetype)initWithFrame:(NSRect)frame
+                      session:(NcapSelectorSession *)session
+                  screenIndex:(NSUInteger)screenIndex
+                screenCgFrame:(CGRect)cgFrame
+                  topBarInset:(CGFloat)topInset
+                  frozenImage:(CGImageRef)frozenImg;
+- (void)updateOverlayLayers;
+- (void)animateScrimIn;
+@end
+
+@interface NcapSelectorSession : NSObject
+@property (nonatomic, assign) uint64_t token;
+@property (nonatomic, assign) int32_t purpose;
+@property (nonatomic, assign) int32_t subMode;
+@property (nonatomic, assign) int32_t videoFormat;
+@property (nonatomic, assign) int32_t audioSource;
+@property (nonatomic, assign) ncap_selector_result_cb callback;
+@property (nonatomic, assign) BOOL finished;
+@property (nonatomic, assign) BOOL spacePressed;
+@property (nonatomic, assign) NSUInteger activeScreenIndex;
+@property (nonatomic, strong) NSMutableArray<NcapSelectorPanel *> *panels;
+@property (nonatomic, strong) NSMutableArray<NcapSelectorView *> *views;
+@property (nonatomic, strong) NSMutableSet<NSNumber *> *excludedWindowNumbers;
+@property (nonatomic, strong) NcapSelectorToolbarView *toolbarView;
+@property (nonatomic, strong) NSArray<NSDictionary *> *cachedWindowInfos;
+@property (nonatomic, strong) id keyDownMonitor;
+@property (nonatomic, strong) id keyUpMonitor;
+- (void)handleChipAction:(NcapChipAction)action;
+- (void)setActiveScreen:(NSUInteger)index;
+- (void)updateWindowHoverAtGlobalCgPoint:(NSPoint)globalPt inView:(NcapSelectorView *)view;
+- (void)commitSelectionInView:(NcapSelectorView *)view
+                    localRect:(NSRect)localRect
+                     windowId:(uint32_t)windowId;
+- (void)cancel;
+@end
+
+static NcapSelectorSession *gActiveSelectorSession = nil;
+static uint64_t gNextSelectorToken = 1;
+static ncap_selector_result_cb gPendingSelectorCb = NULL;
+
+static CGRect ncap_screen_to_cg_rect(NSScreen *screen) {
+    NSScreen *primary = [NSScreen screens].firstObject;
+    CGFloat primaryH = primary ? primary.frame.size.height : 1080.0;
+    NSRect sf = screen.frame;
+    CGFloat cgY = primaryH - (sf.origin.y + sf.size.height);
+    return CGRectMake(sf.origin.x, cgY, sf.size.width, sf.size.height);
+}
+
+static CGImageRef ncap_capture_screen_cgimage(CGRect cgFrame, NSScreen *screen) {
+    CGImageRef img = CGWindowListCreateImage(
+        cgFrame,
+        kCGWindowListOptionOnScreenOnly,
+        kCGNullWindowID,
+        kCGWindowImageBestResolution
+    );
+    if (img) return img;
+#if __has_include(<ScreenCaptureKit/ScreenCaptureKit.h>)
+    if (@available(macOS 14.0, *)) {
+        __block CGImageRef scImg = NULL;
+        dispatch_semaphore_t sem = dispatch_semaphore_create(0);
+        [SCShareableContent getShareableContentExcludingDesktopWindows:NO onScreenWindowsOnly:YES completionHandler:^(SCShareableContent *sc, NSError *err) {
+            if (err || !sc) {
+                dispatch_semaphore_signal(sem);
+                return;
+            }
+            NSNumber *screenNum = screen.deviceDescription[@"NSScreenNumber"];
+            CGDirectDisplayID targetId = screenNum ? (CGDirectDisplayID)screenNum.unsignedIntValue : CGMainDisplayID();
+            SCDisplay *picked = nil;
+            for (SCDisplay *d in sc.displays) {
+                if (d.displayID == targetId) { picked = d; break; }
+            }
+            if (!picked) picked = sc.displays.firstObject;
+            if (!picked) {
+                dispatch_semaphore_signal(sem);
+                return;
+            }
+            SCContentFilter *filter = [[SCContentFilter alloc] initWithDisplay:picked excludingWindows:@[]];
+            SCStreamConfiguration *cfg = [SCStreamConfiguration new];
+            CGFloat scale = screen ? screen.backingScaleFactor : 2.0;
+            cfg.width = (size_t)llround(picked.width * scale);
+            cfg.height = (size_t)llround(picked.height * scale);
+            cfg.showsCursor = NO;
+            [SCScreenshotManager captureImageWithFilter:filter configuration:cfg completionHandler:^(CGImageRef captured, NSError *serr) {
+                if (captured) scImg = CGImageRetain(captured);
+                dispatch_semaphore_signal(sem);
+            }];
+        }];
+        dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC));
+        return scImg;
+    }
+#endif
+    return NULL;
+}
+
+@implementation NcapSelectorToolbarView
+
+- (instancetype)initWithSession:(NcapSelectorSession *)session {
+    self = [super initWithFrame:NSZeroRect];
+    if (self) {
+        _session = session;
+        self.appearance = [NSAppearance appearanceNamed:NSAppearanceNameVibrantDark];
+        self.material = NSVisualEffectMaterialHUDWindow;
+        self.blendingMode = NSVisualEffectBlendingModeBehindWindow;
+        self.state = NSVisualEffectStateActive;
+        self.wantsLayer = YES;
+        self.layer.cornerRadius = 12.0;
+        self.layer.masksToBounds = YES;
+        self.layer.borderWidth = 0.75;
+        self.layer.borderColor = [NSColor colorWithWhite:1.0 alpha:0.16].CGColor;
+        [self rebuild];
+    }
+    return self;
+}
+
+- (BOOL)acceptsFirstMouse:(NSEvent *)event { return YES; }
+
+- (void)mouseDown:(NSEvent *)event {}
+- (void)mouseDragged:(NSEvent *)event {}
+- (void)mouseUp:(NSEvent *)event {}
+
+- (void)rebuild {
+    for (NSView *sub in [self.subviews copy]) {
+        [sub removeFromSuperview];
+    }
+    NcapSelectorSession *sess = self.session;
+    if (!sess) return;
+
+    NSString *hint = @"Screenshot";
+    switch (sess.purpose) {
+        case NCAP_PURPOSE_SCREENSHOT: hint = @"Screenshot"; break;
+        case NCAP_PURPOSE_OCR: hint = @"OCR texte"; break;
+        case NCAP_PURPOSE_SCROLL_MANUAL: hint = @"Scroll manuel : tracez la zone"; break;
+        case NCAP_PURPOSE_VIDEO: hint = @"Vidéo"; break;
+        case NCAP_PURPOSE_WEBCLIP_EASEL: hint = @"Webclip : tracez la carte"; break;
+    }
+
+    NSMutableArray<NSView *> *items = [NSMutableArray array];
+    NSTextField *titleLabel = [NSTextField labelWithString:hint];
+    titleLabel.font = [NSFont systemFontOfSize:12.0 weight:NSFontWeightSemibold];
+    titleLabel.textColor = [NSColor whiteColor];
+    [titleLabel sizeToFit];
+    [items addObject:titleLabel];
+
+    __weak NcapSelectorSession *weakSess = sess;
+    void (^addChip)(NSString *, NcapChipAction, BOOL) = ^(NSString *title, NcapChipAction action, BOOL active) {
+        NcapToolbarChip *chip = [[NcapToolbarChip alloc] initWithTitle:title action:action active:active];
+        chip.onTap = ^(NcapChipAction act) {
+            [weakSess handleChipAction:act];
+        };
+        [items addObject:chip];
+    };
+
+    if (sess.purpose == NCAP_PURPOSE_SCREENSHOT || sess.purpose == NCAP_PURPOSE_VIDEO) {
+        addChip(@"Zone", NcapChipModeArea, sess.subMode == NCAP_SUBMODE_AREA);
+        addChip(@"Fenêtre", NcapChipModeWindow, sess.subMode == NCAP_SUBMODE_WINDOW);
+        addChip(@"Plein écran", NcapChipModeFullscreen, sess.subMode == NCAP_SUBMODE_FULLSCREEN);
+    }
+
+    if (sess.purpose == NCAP_PURPOSE_VIDEO) {
+        addChip(@"MP4", NcapChipFormatMp4, sess.videoFormat == 0);
+        addChip(@"GIF", NcapChipFormatGif, sess.videoFormat == 1);
+        if (sess.videoFormat == 0) {
+            addChip(@"Muet", NcapChipAudioNone, sess.audioSource == 0);
+            addChip(@"Micro", NcapChipAudioMic, sess.audioSource == 1);
+            addChip(@"Système", NcapChipAudioSys, sess.audioSource == 2);
+            addChip(@"Les 2", NcapChipAudioBoth, sess.audioSource == 3);
+        }
+    }
+
+    addChip(@"Échap", NcapChipCancel, NO);
+
+    CGFloat padX = 12.0;
+    CGFloat padY = 7.0;
+    CGFloat gap = 6.0;
+    CGFloat barH = 24.0 + padY * 2.0;
+    CGFloat x = padX;
+    for (NSUInteger i = 0; i < items.count; i++) {
+        NSView *v = items[i];
+        CGFloat vw = ceil(v.frame.size.width);
+        CGFloat vh = ceil(v.frame.size.height);
+        CGFloat vy = floor((barH - vh) * 0.5);
+        v.frame = NSMakeRect(x, vy, vw, vh);
+        [self addSubview:v];
+        x += vw + (i + 1 < items.count ? gap : 0.0);
+        if (i == 0 && items.count > 1) {
+            x += 4.0;
+        }
+    }
+    CGFloat totalW = x + padX;
+    self.frame = NSMakeRect(0, 0, totalW, barH);
+}
+
+@end
+
+@implementation NcapSelectorView
+
+- (instancetype)initWithFrame:(NSRect)frame
+                      session:(NcapSelectorSession *)session
+                  screenIndex:(NSUInteger)screenIndex
+                screenCgFrame:(CGRect)cgFrame
+                  topBarInset:(CGFloat)topInset
+                  frozenImage:(CGImageRef)frozenImg {
+    self = [super initWithFrame:frame];
+    if (self) {
+        _session = session;
+        _screenIndex = screenIndex;
+        _screenCgFrame = cgFrame;
+        _topBarInset = topInset;
+        _frozenImage = frozenImg ? CGImageRetain(frozenImg) : NULL;
+
+        self.wantsLayer = YES;
+        CALayer *root = self.layer;
+
+        CALayer *backdrop = [CALayer layer];
+        backdrop.frame = self.bounds;
+        backdrop.contentsGravity = kCAGravityResize;
+        if (_frozenImage) {
+            backdrop.contents = (__bridge id)_frozenImage;
+        }
+        [root addSublayer:backdrop];
+        _backdropLayer = backdrop;
+
+        CAShapeLayer *scrim = [CAShapeLayer layer];
+        scrim.frame = self.bounds;
+        scrim.fillRule = kCAFillRuleEvenOdd;
+        scrim.fillColor = [NSColor colorWithWhite:0.0 alpha:0.34].CGColor;
+        [root addSublayer:scrim];
+        _scrimLayer = scrim;
+
+        CAShapeLayer *guides = [CAShapeLayer layer];
+        guides.frame = self.bounds;
+        guides.strokeColor = [NSColor colorWithWhite:1.0 alpha:0.26].CGColor;
+        guides.lineWidth = 1.0;
+        guides.fillColor = nil;
+        [root addSublayer:guides];
+        _guidesLayer = guides;
+
+        CAShapeLayer *outer = [CAShapeLayer layer];
+        outer.frame = self.bounds;
+        outer.strokeColor = [NSColor colorWithWhite:0.0 alpha:0.42].CGColor;
+        outer.lineWidth = 2.5;
+        outer.fillColor = nil;
+        [root addSublayer:outer];
+        _selectionOuterLayer = outer;
+
+        CAShapeLayer *inner = [CAShapeLayer layer];
+        inner.frame = self.bounds;
+        inner.strokeColor = [NSColor colorWithRed:0.294 green:0.639 blue:1.0 alpha:0.95].CGColor;
+        inner.lineWidth = 1.5;
+        inner.fillColor = nil;
+        [root addSublayer:inner];
+        _selectionInnerLayer = inner;
+
+        NSView *pill = [[NSView alloc] initWithFrame:NSZeroRect];
+        pill.wantsLayer = YES;
+        pill.layer.backgroundColor = [NSColor colorWithRed:0.07 green:0.08 blue:0.095 alpha:0.88].CGColor;
+        pill.layer.cornerRadius = 6.0;
+        pill.layer.borderWidth = 0.5;
+        pill.layer.borderColor = [NSColor colorWithWhite:1.0 alpha:0.14].CGColor;
+        pill.hidden = YES;
+
+        NSTextField *pillLabel = [NSTextField labelWithString:@""];
+        pillLabel.font = [NSFont monospacedDigitSystemFontOfSize:11.5 weight:NSFontWeightMedium];
+        pillLabel.textColor = [NSColor whiteColor];
+        pillLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+        [pill addSubview:pillLabel];
+        [self addSubview:pill];
+
+        _sizePillView = pill;
+        _sizePillLabel = pillLabel;
+
+        [self updateOverlayLayers];
+    }
+    return self;
+}
+
+- (void)dealloc {
+    if (_frozenImage) {
+        CGImageRelease(_frozenImage);
+        _frozenImage = NULL;
+    }
+}
+
+- (BOOL)isFlipped { return NO; }
+- (BOOL)acceptsFirstMouse:(NSEvent *)event { return YES; }
+- (BOOL)acceptsFirstResponder { return YES; }
+
+- (void)resetCursorRects {
+    [self addCursorRect:self.bounds cursor:[NSCursor crosshairCursor]];
+}
+
+- (void)updateTrackingAreas {
+    [super updateTrackingAreas];
+    if (self.trackingArea) [self removeTrackingArea:self.trackingArea];
+    self.trackingArea = [[NSTrackingArea alloc] initWithRect:self.bounds
+                                                     options:(NSTrackingMouseMoved | NSTrackingMouseEnteredAndExited | NSTrackingCursorUpdate | NSTrackingActiveAlways | NSTrackingInVisibleRect)
+                                                       owner:self
+                                                    userInfo:nil];
+    [self addTrackingArea:self.trackingArea];
+}
+
+- (NSPoint)clampLocalPoint:(NSPoint)pt {
+    CGFloat x = fmax(0.0, fmin(self.bounds.size.width, pt.x));
+    CGFloat y = fmax(0.0, fmin(self.bounds.size.height, pt.y));
+    return NSMakePoint(x, y);
+}
+
+- (NSRect)normalizedDragRect {
+    CGFloat x1 = fmin(self.dragStartLocal.x, self.dragEndLocal.x);
+    CGFloat y1 = fmin(self.dragStartLocal.y, self.dragEndLocal.y);
+    CGFloat x2 = fmax(self.dragStartLocal.x, self.dragEndLocal.x);
+    CGFloat y2 = fmax(self.dragStartLocal.y, self.dragEndLocal.y);
+    return NSMakeRect(x1, y1, x2 - x1, y2 - y1);
+}
+
+- (BOOL)isPointOverToolbar:(NSPoint)localPt {
+    NcapSelectorToolbarView *tb = self.session.toolbarView;
+    if (!tb || tb.superview != self) return NO;
+    return NSPointInRect(localPt, tb.frame);
+}
+
+- (void)animateScrimIn {
+    self.scrimLayer.opacity = 0.0f;
+    CABasicAnimation *fade = [CABasicAnimation animationWithKeyPath:@"opacity"];
+    fade.fromValue = @(0.0);
+    fade.toValue = @(1.0);
+    fade.duration = 0.08;
+    fade.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
+    [self.scrimLayer addAnimation:fade forKey:@"fadeIn"];
+    self.scrimLayer.opacity = 1.0f;
+}
+
+- (void)updateOverlayLayers {
+    NcapSelectorSession *sess = self.session;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+
+    NSRect bounds = self.bounds;
+    self.backdropLayer.frame = bounds;
+    self.scrimLayer.frame = bounds;
+    self.guidesLayer.frame = bounds;
+    self.selectionOuterLayer.frame = bounds;
+    self.selectionInnerLayer.frame = bounds;
+
+    BOOL showArea = (sess.subMode == NCAP_SUBMODE_AREA && self.isDragging);
+    BOOL showWindow = (sess.subMode == NCAP_SUBMODE_WINDOW && self.hasHoveredWindow);
+
+    if (showArea) {
+        NSRect sel = [self normalizedDragRect];
+        if (sel.size.width > 1.5 && sel.size.height > 1.5) {
+            CGMutablePathRef scrimPath = CGPathCreateMutable();
+            CGPathAddRect(scrimPath, NULL, bounds);
+            CGPathAddRect(scrimPath, NULL, sel);
+            self.scrimLayer.path = scrimPath;
+            CGPathRelease(scrimPath);
+
+            CGPathRef selPath = CGPathCreateWithRect(sel, NULL);
+            self.selectionOuterLayer.path = selPath;
+            self.selectionInnerLayer.path = selPath;
+            self.selectionInnerLayer.fillColor = nil;
+            CGPathRelease(selPath);
+        } else {
+            CGPathRef full = CGPathCreateWithRect(bounds, NULL);
+            self.scrimLayer.path = full;
+            CGPathRelease(full);
+            self.selectionOuterLayer.path = NULL;
+            self.selectionInnerLayer.path = NULL;
+        }
+        self.guidesLayer.path = NULL;
+
+        if (sel.size.width >= 12.0 && sel.size.height >= 12.0) {
+            self.sizePillLabel.stringValue = [NSString stringWithFormat:@"%ld × %ld", (long)llround(sel.size.width), (long)llround(sel.size.height)];
+            [self.sizePillLabel sizeToFit];
+            CGFloat pw = ceil(self.sizePillLabel.frame.size.width) + 14.0;
+            CGFloat ph = 22.0;
+            self.sizePillLabel.frame = NSMakeRect(7.0, floor((ph - self.sizePillLabel.frame.size.height) * 0.5), ceil(self.sizePillLabel.frame.size.width), ceil(self.sizePillLabel.frame.size.height));
+            CGFloat px = NSMaxX(sel) - pw;
+            if (px < 8.0) px = NSMinX(sel);
+            px = fmax(8.0, fmin(bounds.size.width - pw - 8.0, px));
+            CGFloat py = NSMinY(sel) - ph - 8.0;
+            if (py < 8.0) py = NSMinY(sel) + 8.0;
+            py = fmax(8.0, fmin(bounds.size.height - ph - 8.0, py));
+            self.sizePillView.frame = NSMakeRect(px, py, pw, ph);
+            self.sizePillView.hidden = NO;
+        } else {
+            self.sizePillView.hidden = YES;
+        }
+    } else if (showWindow) {
+        NSRect winRect = NSIntersectionRect(self.hoveredWindowLocal, bounds);
+        if (winRect.size.width > 4.0 && winRect.size.height > 4.0) {
+            CGMutablePathRef scrimPath = CGPathCreateMutable();
+            CGPathAddRect(scrimPath, NULL, bounds);
+            CGPathRef hole = CGPathCreateWithRoundedRect(winRect, 8.0, 8.0, NULL);
+            CGPathAddPath(scrimPath, NULL, hole);
+            self.scrimLayer.path = scrimPath;
+            CGPathRelease(scrimPath);
+
+            self.selectionOuterLayer.path = hole;
+            self.selectionInnerLayer.path = hole;
+            self.selectionInnerLayer.fillColor = [NSColor colorWithRed:0.294 green:0.639 blue:1.0 alpha:0.12].CGColor;
+            CGPathRelease(hole);
+
+            if (self.hoveredWindowCaption.length > 0) {
+                self.sizePillLabel.stringValue = self.hoveredWindowCaption;
+                [self.sizePillLabel sizeToFit];
+                CGFloat maxTextW = fmin(360.0, ceil(self.sizePillLabel.frame.size.width));
+                CGFloat pw = maxTextW + 16.0;
+                CGFloat ph = 24.0;
+                self.sizePillLabel.frame = NSMakeRect(8.0, floor((ph - self.sizePillLabel.frame.size.height) * 0.5), maxTextW, ceil(self.sizePillLabel.frame.size.height));
+                CGFloat px = fmax(8.0, fmin(bounds.size.width - pw - 8.0, NSMidX(winRect) - pw * 0.5));
+                CGFloat py = fmax(12.0, fmin(bounds.size.height - ph - 12.0, NSMinY(winRect) + 12.0));
+                self.sizePillView.frame = NSMakeRect(px, py, pw, ph);
+                self.sizePillView.hidden = NO;
+            } else {
+                self.sizePillView.hidden = YES;
+            }
+        } else {
+            CGPathRef full = CGPathCreateWithRect(bounds, NULL);
+            self.scrimLayer.path = full;
+            CGPathRelease(full);
+            self.selectionOuterLayer.path = NULL;
+            self.selectionInnerLayer.path = NULL;
+            self.sizePillView.hidden = YES;
+        }
+        self.guidesLayer.path = NULL;
+    } else {
+        CGPathRef full = CGPathCreateWithRect(bounds, NULL);
+        self.scrimLayer.path = full;
+        CGPathRelease(full);
+        self.selectionOuterLayer.path = NULL;
+        self.selectionInnerLayer.path = NULL;
+        self.sizePillView.hidden = YES;
+
+        if (sess.subMode == NCAP_SUBMODE_AREA && self.hasPointer && ![self isPointOverToolbar:self.pointerLocal]) {
+            CGMutablePathRef gp = CGPathCreateMutable();
+            CGFloat cx = floor(self.pointerLocal.x) + 0.5;
+            CGFloat cy = floor(self.pointerLocal.y) + 0.5;
+            CGPathMoveToPoint(gp, NULL, 0, cy);
+            CGPathAddLineToPoint(gp, NULL, bounds.size.width, cy);
+            CGPathMoveToPoint(gp, NULL, cx, 0);
+            CGPathAddLineToPoint(gp, NULL, cx, bounds.size.height);
+            self.guidesLayer.path = gp;
+            CGPathRelease(gp);
+        } else {
+            self.guidesLayer.path = NULL;
+        }
+    }
+
+    [CATransaction commit];
+}
+
+- (void)cursorUpdate:(NSEvent *)event {
+    NSPoint local = [self convertPoint:event.locationInWindow fromView:nil];
+    if ([self isPointOverToolbar:local]) {
+        [[NSCursor arrowCursor] set];
+    } else {
+        [[NSCursor crosshairCursor] set];
+    }
+}
+
+- (void)mouseEntered:(NSEvent *)event {
+    NSPoint local = [self convertPoint:event.locationInWindow fromView:nil];
+    self.hasPointer = YES;
+    self.pointerLocal = local;
+    [self.session setActiveScreen:self.screenIndex];
+    if (self.session.subMode == NCAP_SUBMODE_WINDOW) {
+        [self.session updateWindowHoverAtGlobalCgPoint:[self localPointToGlobalCg:local] inView:self];
+    }
+    [self cursorUpdate:event];
+    [self updateOverlayLayers];
+}
+
+- (void)mouseExited:(NSEvent *)event {
+    self.hasPointer = NO;
+    self.hasHoveredWindow = NO;
+    [self updateOverlayLayers];
+}
+
+- (void)mouseMoved:(NSEvent *)event {
+    NSPoint local = [self convertPoint:event.locationInWindow fromView:nil];
+    self.hasPointer = YES;
+    self.pointerLocal = local;
+    [self.session setActiveScreen:self.screenIndex];
+    if (self.session.subMode == NCAP_SUBMODE_WINDOW) {
+        [self.session updateWindowHoverAtGlobalCgPoint:[self localPointToGlobalCg:local] inView:self];
+    }
+    [self cursorUpdate:event];
+    [self updateOverlayLayers];
+}
+
+- (NSPoint)localPointToGlobalCg:(NSPoint)localPt {
+    CGFloat localTop = self.bounds.size.height - localPt.y;
+    return NSMakePoint(self.screenCgFrame.origin.x + localPt.x, self.screenCgFrame.origin.y + localTop);
+}
+
+- (void)mouseDown:(NSEvent *)event {
+    NSPoint local = [self convertPoint:event.locationInWindow fromView:nil];
+    if ([self isPointOverToolbar:local]) return;
+    [self.session setActiveScreen:self.screenIndex];
+
+    if (self.session.subMode == NCAP_SUBMODE_AREA) {
+        NSPoint clamped = [self clampLocalPoint:local];
+        self.isDragging = YES;
+        self.dragStartLocal = clamped;
+        self.dragEndLocal = clamped;
+        self.lastDragLocal = clamped;
+        [self updateOverlayLayers];
+    } else if (self.session.subMode == NCAP_SUBMODE_WINDOW) {
+        [self.session updateWindowHoverAtGlobalCgPoint:[self localPointToGlobalCg:local] inView:self];
+        if (self.hasHoveredWindow && self.hoveredWindowId > 0) {
+            [self.session commitSelectionInView:self localRect:self.hoveredWindowLocal windowId:self.hoveredWindowId];
+        }
+    } else if (self.session.subMode == NCAP_SUBMODE_FULLSCREEN) {
+        [self.session commitSelectionInView:self localRect:self.bounds windowId:0];
+    }
+}
+
+- (void)mouseDragged:(NSEvent *)event {
+    if (!self.isDragging || self.session.subMode != NCAP_SUBMODE_AREA) return;
+    NSPoint raw = [self convertPoint:event.locationInWindow fromView:nil];
+    NSPoint clamped = [self clampLocalPoint:raw];
+    if (self.session.spacePressed) {
+        CGFloat dx = clamped.x - self.lastDragLocal.x;
+        CGFloat dy = clamped.y - self.lastDragLocal.y;
+        CGFloat minX = fmin(self.dragStartLocal.x, self.dragEndLocal.x);
+        CGFloat maxX = fmax(self.dragStartLocal.x, self.dragEndLocal.x);
+        CGFloat minY = fmin(self.dragStartLocal.y, self.dragEndLocal.y);
+        CGFloat maxY = fmax(self.dragStartLocal.y, self.dragEndLocal.y);
+        if (minX + dx < 0.0) dx = -minX;
+        if (maxX + dx > self.bounds.size.width) dx = self.bounds.size.width - maxX;
+        if (minY + dy < 0.0) dy = -minY;
+        if (maxY + dy > self.bounds.size.height) dy = self.bounds.size.height - maxY;
+        self.dragStartLocal = NSMakePoint(self.dragStartLocal.x + dx, self.dragStartLocal.y + dy);
+        self.dragEndLocal = NSMakePoint(self.dragEndLocal.x + dx, self.dragEndLocal.y + dy);
+    } else {
+        self.dragEndLocal = clamped;
+    }
+    self.lastDragLocal = clamped;
+    [self updateOverlayLayers];
+}
+
+- (void)mouseUp:(NSEvent *)event {
+    if (!self.isDragging || self.session.subMode != NCAP_SUBMODE_AREA) return;
+    NSPoint raw = [self convertPoint:event.locationInWindow fromView:nil];
+    if (!self.session.spacePressed) {
+        self.dragEndLocal = [self clampLocalPoint:raw];
+    }
+    NSRect sel = [self normalizedDragRect];
+    self.isDragging = NO;
+    if (sel.size.width >= 12.0 && sel.size.height >= 12.0) {
+        [self.session commitSelectionInView:self localRect:sel windowId:0];
+    } else {
+        [self updateOverlayLayers];
+    }
+}
+
+- (void)rightMouseDown:(NSEvent *)event {
+    [self.session cancel];
+}
+
+- (void)keyDown:(NSEvent *)event {
+    if (event.keyCode == 53) { // Escape
+        [self.session cancel];
+    } else if (event.keyCode == 49) { // Space
+        self.session.spacePressed = YES;
+    }
+}
+
+- (void)keyUp:(NSEvent *)event {
+    if (event.keyCode == 49) {
+        self.session.spacePressed = NO;
+    }
+}
+
+@end
+
+@implementation NcapSelectorSession
+
+- (instancetype)init {
+    self = [super init];
+    if (self) {
+        _panels = [NSMutableArray array];
+        _views = [NSMutableArray array];
+        _excludedWindowNumbers = [NSMutableSet set];
+    }
+    return self;
+}
+
+- (void)teardownUiOnMain {
+    if (self.keyDownMonitor) {
+        [NSEvent removeMonitor:self.keyDownMonitor];
+        self.keyDownMonitor = nil;
+    }
+    if (self.keyUpMonitor) {
+        [NSEvent removeMonitor:self.keyUpMonitor];
+        self.keyUpMonitor = nil;
+    }
+    if (self.toolbarView) {
+        [self.toolbarView removeFromSuperview];
+        self.toolbarView = nil;
+    }
+    for (NcapSelectorPanel *p in self.panels) {
+        [p orderOut:nil];
+        [p close];
+    }
+    [self.panels removeAllObjects];
+    [self.views removeAllObjects];
+    [[NSCursor arrowCursor] set];
+    if (gActiveSelectorSession == self) {
+        gActiveSelectorSession = nil;
+    }
+}
+
+- (void)setActiveScreen:(NSUInteger)index {
+    if (index >= self.views.count) return;
+    if (self.activeScreenIndex == index && self.toolbarView.superview == self.views[index]) return;
+    self.activeScreenIndex = index;
+    NcapSelectorView *targetView = self.views[index];
+    NcapSelectorToolbarView *tb = self.toolbarView;
+    if (tb && targetView) {
+        [tb removeFromSuperview];
+        [targetView addSubview:tb];
+        CGFloat x = floor((targetView.bounds.size.width - tb.frame.size.width) * 0.5);
+        CGFloat y = targetView.bounds.size.height - targetView.topBarInset - tb.frame.size.height;
+        tb.frame = NSMakeRect(x, fmax(16.0, y), tb.frame.size.width, tb.frame.size.height);
+    }
+}
+
+- (void)ensureWindowListLoaded {
+    if (self.cachedWindowInfos) return;
+    CFArrayRef list = CGWindowListCopyWindowInfo(
+        kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements,
+        kCGNullWindowID
+    );
+    NSMutableArray<NSDictionary *> *filtered = [NSMutableArray array];
+    if (list) {
+        NSArray *arr = (__bridge_transfer NSArray *)list;
+        for (NSDictionary *info in arr) {
+            NSNumber *wid = info[(id)kCGWindowNumber];
+            if (!wid || [self.excludedWindowNumbers containsObject:wid]) continue;
+            NSInteger layer = [info[(id)kCGWindowLayer] integerValue];
+            if (layer != 0) continue;
+            NSDictionary *boundsDict = info[(id)kCGWindowBounds];
+            CGRect rect = CGRectZero;
+            if (!CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)boundsDict, &rect)) continue;
+            if (rect.size.width < 40.0 || rect.size.height < 40.0) continue;
+            [filtered addObject:info];
+        }
+    }
+    self.cachedWindowInfos = filtered;
+}
+
+- (void)updateWindowHoverAtGlobalCgPoint:(NSPoint)globalPt inView:(NcapSelectorView *)view {
+    [self ensureWindowListLoaded];
+    BOOL found = NO;
+    NSRect localFound = NSZeroRect;
+    uint32_t foundWid = 0;
+    NSString *foundCaption = @"";
+
+    for (NSDictionary *info in self.cachedWindowInfos) {
+        NSDictionary *boundsDict = info[(id)kCGWindowBounds];
+        CGRect rect = CGRectZero;
+        if (!CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)boundsDict, &rect)) continue;
+        if (CGRectContainsPoint(rect, CGPointMake(globalPt.x, globalPt.y))) {
+            found = YES;
+            foundWid = [info[(id)kCGWindowNumber] unsignedIntValue];
+            CGFloat localX = rect.origin.x - view.screenCgFrame.origin.x;
+            CGFloat localTop = rect.origin.y - view.screenCgFrame.origin.y;
+            CGFloat localY = view.bounds.size.height - (localTop + rect.size.height);
+            localFound = NSMakeRect(localX, localY, rect.size.width, rect.size.height);
+            NSString *owner = info[(id)kCGWindowOwnerName] ?: @"";
+            NSString *title = info[(id)kCGWindowName] ?: @"";
+            if (owner.length > 0 && title.length > 0) {
+                foundCaption = [NSString stringWithFormat:@"%@ — %@", owner, title];
+            } else {
+                foundCaption = owner.length > 0 ? owner : title;
+            }
+            break;
+        }
+    }
+
+    view.hasHoveredWindow = found;
+    view.hoveredWindowLocal = localFound;
+    view.hoveredWindowId = foundWid;
+    view.hoveredWindowCaption = foundCaption;
+}
+
+- (void)handleChipAction:(NcapChipAction)action {
+    if (self.finished) return;
+    switch (action) {
+        case NcapChipModeArea:
+            self.subMode = NCAP_SUBMODE_AREA;
+            break;
+        case NcapChipModeWindow:
+            self.subMode = NCAP_SUBMODE_WINDOW;
+            [self ensureWindowListLoaded];
+            break;
+        case NcapChipModeFullscreen: {
+            self.subMode = NCAP_SUBMODE_FULLSCREEN;
+            NSUInteger idx = self.activeScreenIndex < self.views.count ? self.activeScreenIndex : 0;
+            if (idx < self.views.count) {
+                NcapSelectorView *v = self.views[idx];
+                [self commitSelectionInView:v localRect:v.bounds windowId:0];
+            }
+            return;
+        }
+        case NcapChipFormatMp4:
+            self.videoFormat = 0;
+            break;
+        case NcapChipFormatGif:
+            self.videoFormat = 1;
+            break;
+        case NcapChipAudioNone:
+            self.audioSource = 0;
+            break;
+        case NcapChipAudioMic:
+            self.audioSource = 1;
+            break;
+        case NcapChipAudioSys:
+            self.audioSource = 2;
+            break;
+        case NcapChipAudioBoth:
+            self.audioSource = 3;
+            break;
+        case NcapChipCancel:
+            [self cancel];
+            return;
+    }
+    if (self.toolbarView) {
+        [self.toolbarView rebuild];
+        NSUInteger idx = self.activeScreenIndex < self.views.count ? self.activeScreenIndex : 0;
+        if (idx < self.views.count) {
+            NcapSelectorView *v = self.views[idx];
+            CGFloat x = floor((v.bounds.size.width - self.toolbarView.frame.size.width) * 0.5);
+            CGFloat y = v.bounds.size.height - v.topBarInset - self.toolbarView.frame.size.height;
+            self.toolbarView.frame = NSMakeRect(x, fmax(16.0, y), self.toolbarView.frame.size.width, self.toolbarView.frame.size.height);
+        }
+    }
+    for (NcapSelectorView *v in self.views) {
+        v.hasHoveredWindow = NO;
+        [v updateOverlayLayers];
+    }
+}
+
+- (void)cancel {
+    if (self.finished) return;
+    self.finished = YES;
+    ncap_selector_result_cb cb = self.callback;
+    [self teardownUiOnMain];
+    if (cb) {
+        dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_HIGH, 0), ^{
+            cb(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, NULL, 0, 0, 0, NULL, NULL);
+        });
+    }
+}
+
+- (void)commitSelectionInView:(NcapSelectorView *)view
+                    localRect:(NSRect)localRect
+                     windowId:(uint32_t)windowId {
+    if (self.finished) return;
+    self.finished = YES;
+
+    CGRect screenCgFrame = view.screenCgFrame;
+    CGFloat viewW = fmax(1.0, view.bounds.size.width);
+    CGFloat viewH = fmax(1.0, view.bounds.size.height);
+    CGFloat localTop = viewH - NSMaxY(localRect);
+    CGRect globalCgRect = CGRectMake(
+        screenCgFrame.origin.x + localRect.origin.x,
+        screenCgFrame.origin.y + localTop,
+        fmax(1.0, localRect.size.width),
+        fmax(1.0, localRect.size.height)
+    );
+
+    CGImageRef retainedFrozen = view.frozenImage ? CGImageRetain(view.frozenImage) : NULL;
+    int32_t purpose = self.purpose;
+    int32_t videoFormat = self.videoFormat;
+    int32_t audioSource = self.audioSource;
+    ncap_selector_result_cb cb = self.callback;
+
+    [self teardownUiOnMain];
+
+    if (purpose == NCAP_PURPOSE_SCROLL_MANUAL || purpose == NCAP_PURPOSE_VIDEO) {
+        if (retainedFrozen) CGImageRelease(retainedFrozen);
+        if (cb) {
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+                cb(1,
+                   globalCgRect.origin.x, globalCgRect.origin.y, globalCgRect.size.width, globalCgRect.size.height,
+                   windowId,
+                   videoFormat,
+                   audioSource,
+                   screenCgFrame.origin.x, screenCgFrame.origin.y, screenCgFrame.size.width, screenCgFrame.size.height,
+                   NULL, 0, 0, 0, NULL, NULL);
+            });
+        }
+        return;
+    }
+
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        @autoreleasepool {
+            CGImageRef cropped = NULL;
+            if (windowId > 0) {
+                cropped = CGWindowListCreateImage(
+                    CGRectNull,
+                    kCGWindowListOptionIncludingWindow,
+                    (CGWindowID)windowId,
+                    kCGWindowImageBoundsIgnoreFraming | kCGWindowImageBestResolution
+                );
+            } else if (retainedFrozen) {
+                size_t imgW = CGImageGetWidth(retainedFrozen);
+                size_t imgH = CGImageGetHeight(retainedFrozen);
+                if (imgW > 0 && imgH > 0) {
+                    double scaleX = (double)imgW / (double)viewW;
+                    double scaleY = (double)imgH / (double)viewH;
+                    long px = llround(localRect.origin.x * scaleX);
+                    long py = llround(localTop * scaleY);
+                    long pr = llround((localRect.origin.x + localRect.size.width) * scaleX);
+                    long pb = llround((localTop + localRect.size.height) * scaleY);
+                    if (px < 0) px = 0;
+                    if (px >= (long)imgW) px = (long)imgW - 1;
+                    if (py < 0) py = 0;
+                    if (py >= (long)imgH) py = (long)imgH - 1;
+                    if (pr <= px) pr = px + 1;
+                    if (pr > (long)imgW) pr = (long)imgW;
+                    if (pb <= py) pb = py + 1;
+                    if (pb > (long)imgH) pb = (long)imgH;
+                    CGRect pxRect = CGRectMake((CGFloat)px, (CGFloat)py, (CGFloat)(pr - px), (CGFloat)(pb - py));
+                    cropped = CGImageCreateWithImageInRect(retainedFrozen, pxRect);
+                }
+            } else {
+                cropped = CGWindowListCreateImage(
+                    globalCgRect,
+                    kCGWindowListOptionOnScreenOnly,
+                    kCGNullWindowID,
+                    kCGWindowImageBestResolution
+                );
+            }
+
+            if (retainedFrozen) {
+                CGImageRelease(retainedFrozen);
+            }
+
+            if (!cropped) {
+                if (cb) {
+                    cb(-1,
+                       globalCgRect.origin.x, globalCgRect.origin.y, globalCgRect.size.width, globalCgRect.size.height,
+                       windowId, videoFormat, audioSource,
+                       screenCgFrame.origin.x, screenCgFrame.origin.y, screenCgFrame.size.width, screenCgFrame.size.height,
+                       NULL, 0, 0, 0, NULL, "Screen capture returned null image");
+                }
+                return;
+            }
+
+            if (purpose == NCAP_PURPOSE_OCR) {
+                __block atomic_int ocrFinished = 0;
+                __block NSPanel *progressPanel = nil;
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(180 * NSEC_PER_MSEC)), dispatch_get_main_queue(), ^{
+                    if (atomic_load(&ocrFinished) != 0) return;
+                    CGFloat pw = 216.0;
+                    CGFloat ph = 34.0;
+                    CGFloat cx = screenCgFrame.origin.x + (screenCgFrame.size.width - pw) * 0.5;
+                    NSScreen *primary = [NSScreen screens].firstObject;
+                    CGFloat primaryH = primary ? primary.frame.size.height : 1080.0;
+                    CGFloat bottomScreenY = primaryH - (screenCgFrame.origin.y + screenCgFrame.size.height);
+                    CGFloat py = bottomScreenY + 48.0;
+
+                    NSPanel *hud = [[NSPanel alloc] initWithContentRect:NSMakeRect(cx, py, pw, ph)
+                                                              styleMask:(NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel)
+                                                                backing:NSBackingStoreBuffered
+                                                                  defer:NO];
+                    hud.level = NSScreenSaverWindowLevel;
+                    hud.opaque = NO;
+                    hud.backgroundColor = [NSColor clearColor];
+                    hud.hasShadow = YES;
+                    hud.hidesOnDeactivate = NO;
+                    hud.animationBehavior = NSWindowAnimationBehaviorNone;
+                    hud.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary | NSWindowCollectionBehaviorTransient;
+
+                    NSVisualEffectView *vev = [[NSVisualEffectView alloc] initWithFrame:NSMakeRect(0, 0, pw, ph)];
+                    vev.appearance = [NSAppearance appearanceNamed:NSAppearanceNameVibrantDark];
+                    vev.material = NSVisualEffectMaterialHUDWindow;
+                    vev.blendingMode = NSVisualEffectBlendingModeBehindWindow;
+                    vev.state = NSVisualEffectStateActive;
+                    vev.wantsLayer = YES;
+                    vev.layer.cornerRadius = 10.0;
+                    vev.layer.masksToBounds = YES;
+                    vev.layer.borderWidth = 0.75;
+                    vev.layer.borderColor = [NSColor colorWithWhite:1.0 alpha:0.16].CGColor;
+
+                    NSTextField *lbl = [NSTextField labelWithString:@"Reconnaissance du texte…"];
+                    lbl.font = [NSFont systemFontOfSize:12.0 weight:NSFontWeightMedium];
+                    lbl.textColor = [NSColor whiteColor];
+                    lbl.alignment = NSTextAlignmentCenter;
+                    [lbl sizeToFit];
+                    lbl.frame = NSMakeRect(0, floor((ph - lbl.frame.size.height) * 0.5), pw, ceil(lbl.frame.size.height));
+                    [vev addSubview:lbl];
+                    hud.contentView = vev;
+                    [hud orderFrontRegardless];
+                    progressPanel = hud;
+                });
+
+                NSError *ocrErr = nil;
+                NSString *text = ncap_perform_ocr_on_cgimage(cropped, &ocrErr);
+                CGImageRelease(cropped);
+                atomic_store(&ocrFinished, 1);
+
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    if (progressPanel) {
+                        [progressPanel orderOut:nil];
+                        [progressPanel close];
+                        progressPanel = nil;
+                    }
+                });
+
+                if (cb) {
+                    if (!text) {
+                        const char *errMsg = ocrErr ? (ocrErr.localizedDescription.UTF8String ?: "OCR failed") : "OCR failed";
+                        cb(-1,
+                           globalCgRect.origin.x, globalCgRect.origin.y, globalCgRect.size.width, globalCgRect.size.height,
+                           windowId, videoFormat, audioSource,
+                           screenCgFrame.origin.x, screenCgFrame.origin.y, screenCgFrame.size.width, screenCgFrame.size.height,
+                           NULL, 0, 0, 0, NULL, errMsg);
+                    } else {
+                        cb(1,
+                           globalCgRect.origin.x, globalCgRect.origin.y, globalCgRect.size.width, globalCgRect.size.height,
+                           windowId, videoFormat, audioSource,
+                           screenCgFrame.origin.x, screenCgFrame.origin.y, screenCgFrame.size.width, screenCgFrame.size.height,
+                           NULL, 0, 0, 0, text.UTF8String ?: "", NULL);
+                    }
+                }
+                return;
+            }
+
+            // SCREENSHOT / WEBCLIP_EASEL
+            int32_t iw = (int32_t)CGImageGetWidth(cropped);
+            int32_t ih = (int32_t)CGImageGetHeight(cropped);
+            NSData *pngData = ncap_encode_cgimage_png_data(cropped);
+            CGImageRelease(cropped);
+            if (!pngData || pngData.length == 0 || pngData.length > (NSUInteger)INT32_MAX) {
+                if (cb) {
+                    cb(-1,
+                       globalCgRect.origin.x, globalCgRect.origin.y, globalCgRect.size.width, globalCgRect.size.height,
+                       windowId, videoFormat, audioSource,
+                       screenCgFrame.origin.x, screenCgFrame.origin.y, screenCgFrame.size.width, screenCgFrame.size.height,
+                       NULL, 0, 0, 0, NULL, "Failed to encode screenshot PNG");
+                }
+                return;
+            }
+
+            if (cb) {
+                cb(1,
+                   globalCgRect.origin.x, globalCgRect.origin.y, globalCgRect.size.width, globalCgRect.size.height,
+                   windowId, videoFormat, audioSource,
+                   screenCgFrame.origin.x, screenCgFrame.origin.y, screenCgFrame.size.width, screenCgFrame.size.height,
+                   (const uint8_t *)pngData.bytes, (int32_t)pngData.length, iw, ih, NULL, NULL);
+            }
+        }
+    });
+}
+
+@end
+
+static void ncap_present_selector_on_main(
+    uint64_t token,
+    int32_t purpose,
+    int32_t freezeScreen,
+    int32_t initialVideoFormat,
+    int32_t initialAudioSource,
+    ncap_selector_result_cb cb
+) {
+    if (gActiveSelectorSession) {
+        [gActiveSelectorSession cancel];
+    }
+
+    NSArray<NSScreen *> *screens = [NSScreen screens];
+    if (screens.count == 0) {
+        if (cb) {
+            dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_HIGH, 0), ^{
+                cb(-1, 0, 0, 0, 0, 0, initialVideoFormat, initialAudioSource, 0, 0, 0, 0, NULL, 0, 0, 0, NULL, "No display available");
+            });
+        }
+        return;
+    }
+
+    NSPoint mouse = [NSEvent mouseLocation];
+    NSUInteger activeIdx = 0;
+    for (NSUInteger i = 0; i < screens.count; i++) {
+        if (NSPointInRect(mouse, screens[i].frame)) {
+            activeIdx = i;
+            break;
+        }
+    }
+
+    // Capture frozen frames in pointer-first order BEFORE creating any overlay panels
+    NSMutableArray *frozenImages = [NSMutableArray arrayWithCapacity:screens.count];
+    for (NSUInteger i = 0; i < screens.count; i++) {
+        [frozenImages addObject:[NSNull null]];
+    }
+    if (freezeScreen) {
+        NSMutableArray<NSNumber *> *order = [NSMutableArray arrayWithCapacity:screens.count];
+        [order addObject:@(activeIdx)];
+        for (NSUInteger i = 0; i < screens.count; i++) {
+            if (i != activeIdx) [order addObject:@(i)];
+        }
+        for (NSNumber *idxNum in order) {
+            NSUInteger idx = idxNum.unsignedIntegerValue;
+            NSScreen *scr = screens[idx];
+            CGRect cgFrame = ncap_screen_to_cg_rect(scr);
+            CGImageRef img = ncap_capture_screen_cgimage(cgFrame, scr);
+            if (img) {
+                frozenImages[idx] = (__bridge_transfer id)img;
+            }
+        }
+    }
+
+    NcapSelectorSession *sess = [NcapSelectorSession new];
+    sess.token = token;
+    sess.purpose = purpose;
+    sess.subMode = NCAP_SUBMODE_AREA;
+    sess.videoFormat = initialVideoFormat;
+    sess.audioSource = initialAudioSource;
+    sess.callback = cb;
+    sess.activeScreenIndex = activeIdx;
+    gActiveSelectorSession = sess;
+
+    NSWindowCollectionBehavior behavior =
+        NSWindowCollectionBehaviorCanJoinAllSpaces |
+        NSWindowCollectionBehaviorFullScreenAuxiliary |
+        NSWindowCollectionBehaviorStationary |
+        NSWindowCollectionBehaviorIgnoresCycle;
+
+    for (NSUInteger i = 0; i < screens.count; i++) {
+        NSScreen *scr = screens[i];
+        NSRect frame = scr.frame;
+        CGRect cgFrame = ncap_screen_to_cg_rect(scr);
+        CGFloat menuInset = frame.size.height - (scr.visibleFrame.size.height + (scr.visibleFrame.origin.y - frame.origin.y));
+        CGFloat topInset = fmax(menuInset + 12.0, 48.0);
+        id imgObj = frozenImages[i];
+        CGImageRef frozenImg = (imgObj != [NSNull null]) ? (__bridge CGImageRef)imgObj : NULL;
+
+        NcapSelectorPanel *panel = [[NcapSelectorPanel alloc] initWithContentRect:frame
+                                                                        styleMask:(NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel)
+                                                                          backing:NSBackingStoreBuffered
+                                                                            defer:NO];
+        panel.level = NSScreenSaverWindowLevel;
+        panel.hidesOnDeactivate = NO;
+        panel.backgroundColor = [NSColor clearColor];
+        panel.opaque = NO;
+        panel.hasShadow = NO;
+        panel.acceptsMouseMovedEvents = YES;
+        panel.floatingPanel = YES;
+        panel.becomesKeyOnlyIfNeeded = NO;
+        panel.animationBehavior = NSWindowAnimationBehaviorNone;
+        panel.collectionBehavior = behavior;
+
+        NcapSelectorView *view = [[NcapSelectorView alloc] initWithFrame:NSMakeRect(0, 0, frame.size.width, frame.size.height)
+                                                                 session:sess
+                                                             screenIndex:i
+                                                           screenCgFrame:cgFrame
+                                                             topBarInset:topInset
+                                                             frozenImage:frozenImg];
+        panel.contentView = view;
+        [panel setFrame:frame display:YES];
+        [sess.panels addObject:panel];
+        [sess.views addObject:view];
+        [sess.excludedWindowNumbers addObject:@(panel.windowNumber)];
+    }
+
+    NcapSelectorToolbarView *tb = [[NcapSelectorToolbarView alloc] initWithSession:sess];
+    sess.toolbarView = tb;
+    [sess setActiveScreen:activeIdx];
+
+    for (NSUInteger i = 0; i < sess.panels.count; i++) {
+        NcapSelectorPanel *p = sess.panels[i];
+        NcapSelectorView *v = sess.views[i];
+        [p orderFrontRegardless];
+        if (i == activeIdx) {
+            [p makeKeyWindow];
+            [p makeFirstResponder:v];
+        }
+        [v animateScrimIn];
+    }
+
+    __weak NcapSelectorSession *weakSess = sess;
+    sess.keyDownMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown handler:^NSEvent *(NSEvent *ev) {
+        NcapSelectorSession *s = weakSess;
+        if (!s || s.finished) return ev;
+        if (ev.keyCode == 53) { // Escape
+            [s cancel];
+            return nil;
+        }
+        if (ev.keyCode == 49) { // Space
+            s.spacePressed = YES;
+            return nil;
+        }
+        return ev;
+    }];
+    sess.keyUpMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyUp handler:^NSEvent *(NSEvent *ev) {
+        NcapSelectorSession *s = weakSess;
+        if (!s || s.finished) return ev;
+        if (ev.keyCode == 49) {
+            s.spacePressed = NO;
+            return nil;
+        }
+        return ev;
+    }];
+}
+
+int32_t ncap_selector_start(
+    int32_t purpose,
+    int32_t freezeScreen,
+    int32_t initialVideoFormat,
+    int32_t initialAudioSource,
+    const char *dismissTitleUtf8,
+    int32_t dismissDelayMs,
+    ncap_selector_result_cb cb
+) {
+    if (!cb) return 0;
+    NSString *dismissTitle = (dismissTitleUtf8 && dismissTitleUtf8[0] != '\0')
+        ? [NSString stringWithUTF8String:dismissTitleUtf8]
+        : nil;
+
+    ncap_run_on_main_async(^{
+        if (gActiveSelectorSession) {
+            [gActiveSelectorSession cancel];
+        } else if (gPendingSelectorCb) {
+            ncap_selector_result_cb prevCb = gPendingSelectorCb;
+            gPendingSelectorCb = NULL;
+            dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_HIGH, 0), ^{
+                prevCb(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, NULL, 0, 0, 0, NULL, NULL);
+            });
+        }
+        uint64_t token = ++gNextSelectorToken;
+        gPendingSelectorCb = cb;
+        if (dismissTitle.length > 0) {
+            for (NSWindow *win in [NSApp windows]) {
+                if ([win.title isEqualToString:dismissTitle] && win.isVisible) {
+                    [win orderOut:nil];
+                }
+            }
+        }
+        if (dismissDelayMs > 0) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)dismissDelayMs * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+                if (gNextSelectorToken != token) return;
+                gPendingSelectorCb = NULL;
+                ncap_present_selector_on_main(token, purpose, freezeScreen, initialVideoFormat, initialAudioSource, cb);
+            });
+        } else {
+            gPendingSelectorCb = NULL;
+            ncap_present_selector_on_main(token, purpose, freezeScreen, initialVideoFormat, initialAudioSource, cb);
+        }
+    });
+    return 1;
+}
+
+void ncap_selector_cancel(void) {
+    ncap_run_on_main_async(^{
+        ++gNextSelectorToken;
+        if (gPendingSelectorCb) {
+            ncap_selector_result_cb pendingCb = gPendingSelectorCb;
+            gPendingSelectorCb = NULL;
+            dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_HIGH, 0), ^{
+                pendingCb(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, NULL, 0, 0, 0, NULL, NULL);
+            });
+        }
+        if (gActiveSelectorSession) {
+            [gActiveSelectorSession cancel];
+        }
+    });
 }
 
 // ---- VIDEO + AUDIO RECORDING ----
