@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.196",
+  "version": "1.0.199",
   "publishedAt": "2026-12-14",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.196",
-  "summary": "- Added local multimodal **Semantic Search** on Desktop powered by **EmbeddingGemma 2 (Q4, Apache 2.0)** via **ONNX Runtime 1.23.2**, with opt-in modular downloads in **Settings \u2192 Semantic search** (**Text & documents**, optional **Vision** for images and video frames, optional **Audio** for voice notes and audio files), SHA-256 verification, model update notifications, and automatic idle unloading to return to 0 MB RAM at rest. - Integrated hybrid RRF lexical + semantic ranking across **DeepSearch** (`Cmd/Ctrl+P` and the explorer drawer), **MCP `search_notes`** (`mode`: `hybrid`, `lexical`, or `semantic`), the **Files** gallery library, a new collapsible **Similar notes** strip below the open note, and strictly local **Clipboard** history semantic search (stored only in `clipboard-history/vectors.bin` and never synced to Drive). - Added quantized 256-dimension Room `v24` storage with `SealedRowsGuard` enforcement, AES-GCM `ContainerVault` vector sealing for non-Keychain encrypted containers, and **Google Drive** index sync (`semantic-index.nidx` & `sealed-semantic-index.nidx`) so **Android and iOS** display **Similar notes** with zero model download or local ML compute.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.199",
+  "summary": "- Removed the exterior card shadows and inner chart shadows/halos from **NoteeGraph** (`graph-pie`, `graph-bar`, `graph-line`, and hover tooltips) for a cleaner, sharper flat aesthetic across Light and Dark themes.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.196-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.196/Noteelus-1.0.196-mac-apple-silicon.pkg",
-      "size": 142979347,
-      "sha256": "8f6d930d733f01e88b2534b1c306a45b136d284449870a0e309319207e37aa5c"
+      "name": "Noteelus-1.0.199-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.199/Noteelus-1.0.199-mac-apple-silicon.pkg",
+      "size": 143064309,
+      "sha256": "e146a44d338cc0e28a870da8b15fe6addcdc30736108d30cd2342b9349bf30e3"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.196-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.196/Noteelus-1.0.196-mac-intel.pkg",
-      "size": 156282145,
-      "sha256": "aaff934c36dfc477bba4bd7d31c6e792f5f7274791d7f3d0a28a5911846b3608"
+      "name": "Noteelus-1.0.199-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.199/Noteelus-1.0.199-mac-intel.pkg",
+      "size": 156363778,
+      "sha256": "b78d902c78fb5223e842a432ed50c9e47220fa56f953226fff677a8d6837477b"
     },
     "windows": {
-      "name": "Noteelus-1.0.196-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.196/Noteelus-1.0.196-windows.exe",
-      "size": 106130516,
-      "sha256": "885b3239d1e9eb42b3d77b8937cafc9d0addcb15c8831340c5acd2836e23e506"
+      "name": "Noteelus-1.0.199-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.199/Noteelus-1.0.199-windows.exe",
+      "size": 106216787,
+      "sha256": "5fbfd825c55ee70bac854cf96502da26dda87172e8b60c8c907c02a53f1a7d96"
     },
     "android": {
-      "name": "Noteelus-1.0.196-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.196/Noteelus-1.0.196-android.apk",
+      "name": "Noteelus-1.0.199-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.199/Noteelus-1.0.199-android.apk",
       "size": 16152890,
-      "sha256": "121c5f095d43ab164dd0b3e90cfa159f527b2e57fc11959d8f74bb5a71c4c037"
+      "sha256": "f9004d58a7a68b0edcf21f62794a06df7baf95b36f2cdbf32b8f255c65cffd16"
     }
   }
 }
