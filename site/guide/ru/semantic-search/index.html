@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ru" data-guide-lang="ru" data-guide-slug="semantic-search" data-guide-search="/guide/ru/search-index.json" data-copied-label="Скопировано" data-search-empty="По запросу «{q}» ничего не найдено." class="guide-page">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Семантический и визуальный поиск · Руководство Noteelus</title>
+<meta name="description" content="Ищите заметки, фото, видео, аудио и буфер обмена по смыслу на компьютере с синхронизацией похожих заметок на телефон.">
+<link rel="canonical" href="https://noteelus.github.io/guide/ru/semantic-search/">
+<link rel="alternate" hreflang="en" href="https://noteelus.github.io/guide/semantic-search/">
+<link rel="alternate" hreflang="zh-CN" href="https://noteelus.github.io/guide/zh-cn/semantic-search/">
+<link rel="alternate" hreflang="ru" href="https://noteelus.github.io/guide/ru/semantic-search/">
+<link rel="alternate" hreflang="es" href="https://noteelus.github.io/guide/es/semantic-search/">
+<link rel="alternate" hreflang="pt-BR" href="https://noteelus.github.io/guide/pt-br/semantic-search/">
+<link rel="alternate" hreflang="fr" href="https://noteelus.github.io/guide/fr/semantic-search/">
+<link rel="alternate" hreflang="tr" href="https://noteelus.github.io/guide/tr/semantic-search/">
+<link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/guide/semantic-search/">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<meta name="theme-color" content="#FAF9F5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Noteelus">
+<meta property="og:title" content="Семантический и визуальный поиск · Руководство Noteelus">
+<meta property="og:description" content="Ищите заметки, фото, видео, аудио и буфер обмена по смыслу на компьютере с синхронизацией похожих заметок на телефон.">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=6">
+<meta property="og:url" content="https://noteelus.github.io/guide/ru/semantic-search/">
+<script>
+(function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
+</script>
+<link rel="stylesheet" href="/assets/site.css?v=25">
+<link rel="stylesheet" href="/assets/guide.css?v=4">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="guide-brand-wrap">
+      <button type="button" class="guide-menu-btn" data-guide-menu-btn aria-expanded="false" aria-controls="guide-sidebar" aria-label="Открыть меню руководства">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
+      </button>
+      <a class="brand" href="/">
+        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <span>Noteelus</span>
+      </a>
+      <a class="guide-pill" href="/guide/ru/">Справка</a>
+    </div>
+    <div class="tools">
+      <button type="button" class="guide-search-trigger" data-guide-search-open aria-label="Поиск по справке">
+        <span class="guide-search-trigger-left">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+          <span class="guide-search-trigger-text">Поиск по справке…</span>
+        </span>
+        <span class="guide-search-kbd">⌘K</span>
+      </button>
+      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="Тёмная" title="Переключить светлую / тёмную тему">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
+      </button>
+      <div class="lang-menu" data-lang-menu><button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Язык" title="Язык"><svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg><span class="lang-name-full" data-lang-full>Русский</span><span class="lang-name-short" data-lang-short>RU</span><svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg></button><div class="lang-popover" data-lang-popover role="listbox" aria-label="Язык" hidden><button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="false"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="false"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="true"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="false"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="false"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="false"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="false"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button></div></div>
+      <span class="tools-sep" aria-hidden="true"></span>
+      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+    </div>
+  </div>
+</header>
+
+<div class="guide-drawer-backdrop" data-guide-backdrop data-open="false"></div>
+
+<div class="guide-shell">
+  <aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar data-open="false" aria-label="Навигация по руководству">
+    <div class="guide-sidebar-mobile-head">
+      <span>Руководство Noteelus</span>
+      <button type="button" class="guide-sidebar-close" data-guide-sidebar-close aria-label="Закрыть меню руководства">×</button>
+    </div>
+    <nav>
+      <div class="guide-nav-group"><div class="guide-nav-heading">Начало работы</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/ru/"><span>Добро пожаловать в Noteelus</span></a></li><li><a class="guide-nav-link" href="/guide/ru/getting-started/"><span>Установка и настройка</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Повседневные задачи</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/ru/travel-journal/"><span>Планирование и дневник поездок</span></a></li><li><a class="guide-nav-link" href="/guide/ru/everyday-calculators/"><span>Бюджеты, рецепты и списки</span></a></li><li><a class="guide-nav-link" href="/guide/ru/spaces-and-organization/"><span>Пространства, браузеры и поиск</span></a></li><li><a class="guide-nav-link" href="/guide/ru/weekly-agenda/"><span>Еженедельник и магниты</span></a></li><li><a class="guide-nav-link" href="/guide/ru/photos-and-video-editor/"><span>Фото, видео и встроенный редактор</span></a></li><li><a class="guide-nav-link" href="/guide/ru/quick-capture-and-clipboard/"><span>Захват из трея и буфер обмена</span></a></li><li><a class="guide-nav-link" href="/guide/ru/phone-and-sync/"><span>Синхронизация компьютера и телефона</span></a></li><li><a class="guide-nav-link" href="/guide/ru/teamwork-and-sharing/"><span>Совместная работа и локальный Wi-Fi</span></a></li><li><a class="guide-nav-link" href="/guide/ru/ai-assistants-mcp/"><span>ИИ-ассистенты (MCP)</span></a></li><li><a class="guide-nav-link is-active" aria-current="page" href="/guide/ru/semantic-search/"><span>Семантический и визуальный поиск</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Приватность и пароли</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/ru/privacy-and-vaults/"><span>Личные папки под замком</span></a></li><li><a class="guide-nav-link" href="/guide/ru/keychain/"><span>Пароли, коды 2FA и карты</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Справочник синтаксиса</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/ru/writing-and-formatting/"><span>Текст, оформление и ссылки на заметки</span></a></li><li><a class="guide-nav-link" href="/guide/ru/formulas-and-charts/"><span>Формулы, поля и живые графики</span></a></li><li><a class="guide-nav-link" href="/guide/ru/live-api-blocks/"><span>Внешние данные (API-блоки)</span></a></li><li><a class="guide-nav-link" href="/guide/ru/shortcuts-and-cheatsheet/"><span>Горячие клавиши и шпаргалка</span></a></li></ul></div>
+    </nav>
+  </aside>
+
+  <main class="guide-article">
+    <div class="guide-breadcrumb">Повседневные задачи</div>
+    <h1>Семантический и визуальный поиск</h1>
+    <p class="guide-lead">Ищите заметки, фото, видео, аудио и буфер обмена по смыслу на компьютере с синхронизацией похожих заметок на телефон.</p>
+    <p>Находите заметки, PDF-документы, фото, видео, голосовые записи и скопированные фрагменты по смыслу на macOS и Windows, даже если вы забыли точные слова.</p>
+<p>Поиск работает локально на вашем компьютере на базе <strong>EmbeddingGemma 2 (Q4, Apache 2.0)</strong> и ONNX Runtime. Данные не отправляются во внешние ИИ-сервисы, а сама функция выключена, пока вы сами не решите ее включить и скачать нужные пакеты.</p>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-semantic-search.jpg" loading="lazy" decoding="async" alt="Настройки семантического поиска в Noteelus: модульные пакеты Текст, Зрение и Аудио, синхронизация индекса через Google Drive, переключатель Похожие заметки, гибридный Быстрый поиск с метками и панель похожих заметок."><img class="theme-dark" src="/assets/guide/guide-semantic-search-dark.jpg" loading="lazy" decoding="async" alt="Настройки семантического поиска в Noteelus: модульные пакеты Текст, Зрение и Аудио, синхронизация индекса через Google Drive, переключатель Похожие заметки, гибридный Быстрый поиск с метками и панель похожих заметок."></div><figcaption>Включите семантический поиск в Настройки -&gt; Семантический поиск, скачайте нужные пакеты и открывайте похожие заметки на компьютере и телефоне.</figcaption></figure>
+<h2 id="1-включение-и-загрузка-пакетов-модели">1. Включение и загрузка пакетов модели<a class="guide-anchor" href="#1-включение-и-загрузка-пакетов-модели" aria-label="Ссылка на 1. Включение и загрузка пакетов модели">#</a></h2>
+<ol><li>Откройте <strong>Настройки → Семантический поиск</strong> на компьютере.</li><li>Включите <strong>Включить семантический поиск</strong>.</li><li>Скачайте по запросу только нужные пакеты:</li></ol>
+<ul><li><strong>Текст и документы (~206 МБ)</strong>: индексирует заметки, блоки кода, вложения PDF/DOCX/ODT/RTF/Markdown, поиск MCP и текст из буфера обмена.</li><li><strong>Зрение (+109 МБ, по желанию)</strong>: индексирует фото, GIF, кадры видео и скопированные изображения, чтобы искать их по описанию без подписей.</li><li><strong>Аудио (+189 МБ, по желанию)</strong>: индексирует голосовые заметки и аудиофайлы по смыслу.</li></ul>
+<p>Каждый загруженный файл проверяется по контрольной сумме SHA-256. При выходе новой версии модели появляется баннер с кнопкой обновления.</p>
+<p>Через 5 минут простоя движок автоматически выгружается из оперативной памяти, чтобы в покое занимать 0 МБ ОЗУ.</p>
+<h2 id="2-где-работает-семантический-поиск">2. Где работает семантический поиск<a class="guide-anchor" href="#2-где-работает-семантический-поиск" aria-label="Ссылка на 2. Где работает семантический поиск">#</a></h2>
+<p>После установки смысловой поиск дополняет обычный поиск по ключевым словам в пяти местах Noteelus:</p>
+<ul><li><strong>Быстрый поиск (<code>⌘P</code> / <code>Ctrl+P</code>) и Проводник</strong>: точные совпадения показываются сразу, а следом добавляются результаты по смыслу с метками <strong>Семантика</strong>, <strong>Визуал</strong> или <strong>Аудио</strong>.</li><li><strong>Похожие заметки</strong>: сворачиваемая панель под открытой заметкой со ссылками на близкие по теме заметки в открытых Пространствах.</li><li><strong>Библиотека файлов</strong>: опишите содержимое фото, видео, аудиозаписи или PDF, чтобы найти файл даже без точного имени.</li><li><strong>История буфера обмена (Maccy)</strong>: ищите скопированный текст, ссылки и скриншоты по смыслу (векторы хранятся только локально в <code>clipboard-history/vectors.bin</code>, никогда не уходят в Drive и удаляются сразу после очистки записи).</li><li><strong>ИИ-ассистенты (MCP)</strong>: при включенном локальном MCP-сервере инструмент <code>search_notes</code> поддерживает режимы <code>hybrid</code> (по умолчанию), <code>lexical</code> и <code>semantic</code>.</li></ul>
+<h2 id="3-телефон-и-синхронизация-через-google-drive">3. Телефон и синхронизация через Google Drive<a class="guide-anchor" href="#3-телефон-и-синхронизация-через-google-drive" aria-label="Ссылка на 3. Телефон и синхронизация через Google Drive">#</a></h2>
+<p>Телефоны не скачивают модели ONNX и не тратят ресурсы на вычисление эмбеддингов. Включите <strong>Синхронизировать индекс через Google Drive</strong> на компьютере:</p>
+<ul><li>Компьютер вычисляет компактные квантованные векторы (256 измерений, <code>int8</code>) и передает их через ваш Google Drive (<code>semantic-index.nidx</code>).</li><li>Android и iOS напрямую используют этот индекс для показа блока <strong>Похожие заметки</strong> под открытой заметкой без загрузки модели.</li></ul>
+<h2 id="4-приватность-зашифрованные-папки-и-связка-ключей">4. Приватность, зашифрованные папки и Связка ключей<a class="guide-anchor" href="#4-приватность-зашифрованные-папки-и-связка-ключей" aria-label="Ссылка на 4. Приватность, зашифрованные папки и Связка ключей">#</a></h2>
+<ul><li><strong>Полностью локально</strong>: тексты, изображения и аудио не покидают ваш компьютер.</li><li><strong>Зашифрованные папки</strong>: в открытых сейфах векторы шифруются AES-GCM (<code>sealed-semantic-index.nidx</code> на Drive), а зашифрованное аудио декодируется строго в памяти без временных файлов на диске.</li><li><strong>Строгие исключения</strong>: заблокированные папки остаются невидимыми, а <strong>Связка ключей</strong> (пароли, коды 2FA и карты) никогда не индексируется. При активной <strong>Блокировке приложения</strong> индексация ставится на паузу.</li></ul>
+<aside class="callout is-tip"><div class="callout-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8a4.2 4.2 0 0 0-2.5 7.6c.4.3.7.8.7 1.3v.6h3.6v-.6c0-.5.3-1 .7-1.3A4.2 4.2 0 0 0 8 1.8z"/><path d="M6.4 13.5h3.2"/></svg><span>Легко отключить или удалить</span></div><p>Вы можете в любой момент отключить семантический поиск или удалить пакеты Зрения, Аудио или Текста в разделе <strong>Настройки → Семантический поиск</strong>, не затрагивая сами заметки и файлы.</p></aside>
+    <nav class="guide-pager" aria-label="Страницы руководства">
+      <a class="pager-card" href="/guide/ru/ai-assistants-mcp/"><span class="pager-dir">← Назад</span><span class="pager-title">ИИ-ассистенты (MCP)</span></a>
+      <a class="pager-card is-next" href="/guide/ru/privacy-and-vaults/"><span class="pager-dir">Далее →</span><span class="pager-title">Личные папки под замком</span></a>
+    </nav>
+  </main>
+
+  <aside class="guide-toc" aria-label="На этой странице"><div class="guide-toc-title">На этой странице</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#1-включение-и-загрузка-пакетов-модели">1. Включение и загрузка пакетов модели</a></li><li><a class="guide-toc-link" href="#2-где-работает-семантический-поиск">2. Где работает семантический поиск</a></li><li><a class="guide-toc-link" href="#3-телефон-и-синхронизация-через-google-drive">3. Телефон и синхронизация через Google Drive</a></li><li><a class="guide-toc-link" href="#4-приватность-зашифрованные-папки-и-связка-ключей">4. Приватность, зашифрованные папки и Связка ключей</a></li></ul></aside>
+</div>
+
+<dialog class="guide-search-dialog" data-guide-search-dialog aria-label="Поиск по руководству Noteelus">
+  <div class="guide-search-box">
+    <div class="guide-search-input-row">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+      <input type="search" class="guide-search-input" data-guide-search-input placeholder="Поиск функций, формул, карт, сочетаний…" autocomplete="off" spellcheck="false">
+      <button type="button" class="guide-search-close" data-guide-search-close>ESC</button>
+    </div>
+    <div class="guide-search-results" data-guide-search-results role="listbox"></div>
+  </div>
+</dialog>
+
+<footer class="site-footer">
+  <nav class="foot-links">
+    <a href="/" data-i18n="foot.home">Home</a>
+    <a href="/guide/ru/" data-i18n="nav.guide">Guide</a>
+    <a href="/community/" data-i18n="nav.community">Community</a>
+    <a href="/download/" data-i18n="nav.download">Download</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
+    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
+    <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
+  </nav>
+  <div>© 2026 Noteelus</div>
+</footer>
+
+<script src="/assets/i18n.js?v=19"></script>
+<script src="/assets/site.js?v=14"></script>
+<script src="/assets/guide.js?v=2"></script>
+</body>
+</html>
