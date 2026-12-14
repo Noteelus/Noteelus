@@ -2273,4 +2273,18 @@
     <string name="notes_map_empty">No accessible notes in this scope.</string>
     <string name="notes_map_onboarding_desktop">Enable EmbeddingGemma 2 in Settings to organize notes into semantic clusters.</string>
     <string name="notes_map_onboarding_mobile">Enable Drive semantic sync on Desktop and mobile to display semantic clusters here.</string>
+    <string name="settings_graphics_renderer">Graphics rendering</string>
+    <string name="settings_graphics_renderer_auto">Automatic</string>
+    <string name="settings_graphics_renderer_direct3d">Direct3D</string>
+    <string name="settings_graphics_renderer_opengl">OpenGL</string>
+    <string name="settings_graphics_renderer_software">Software (CPU)</string>
+    <string name="settings_graphics_renderer_desc">Switch to OpenGL or Software if the interface feels slow or stutters on your graphics driver. Restart Noteelus to apply.</string>
+    <string name="settings_graphics_renderer_restart">Restart Noteelus to apply the new rendering engine.</string>
+    <string name="settings_graphics_renderer_active">Active: %1$s</string>
+    <string name="settings_graphics_vsync">Vertical sync (VSync)</string>
+    <string name="settings_graphics_vsync_auto">Automatic</string>
+    <string name="settings_graphics_vsync_on">On</string>
+    <string name="settings_graphics_vsync_off">Off</string>
+    <string name="settings_graphics_vsync_desc">Disabling VSync can reduce lag and stuttering on some Windows displays or Boot Camp setups. Restart Noteelus to apply.</string>
+    <string name="about_graphics_engine">Graphics: %1$s</string>
 </resources>

@@ -2245,4 +2245,18 @@
     <string name="notes_map_empty">此范围内没有可访问的笔记。</string>
     <string name="notes_map_onboarding_desktop">在设置中启用 EmbeddingGemma 2，即可将笔记聚合成语义星图。</string>
     <string name="notes_map_onboarding_mobile">在电脑和手机上开启 Drive 语义同步，即可在此显示语义聚类。</string>
+    <string name="settings_graphics_renderer">图形渲染</string>
+    <string name="settings_graphics_renderer_auto">自动</string>
+    <string name="settings_graphics_renderer_direct3d">Direct3D</string>
+    <string name="settings_graphics_renderer_opengl">OpenGL</string>
+    <string name="settings_graphics_renderer_software">软件渲染 (CPU)</string>
+    <string name="settings_graphics_renderer_desc">如果界面在当前显卡驱动下卡顿或掉帧，请切换为 OpenGL 或软件渲染。重启 Noteelus 后生效。</string>
+    <string name="settings_graphics_renderer_restart">请重启 Noteelus 以应用新的渲染引擎。</string>
+    <string name="settings_graphics_renderer_active">当前：%1$s</string>
+    <string name="settings_graphics_vsync">垂直同步 (VSync)</string>
+    <string name="settings_graphics_vsync_auto">自动</string>
+    <string name="settings_graphics_vsync_on">开启</string>
+    <string name="settings_graphics_vsync_off">关闭</string>
+    <string name="settings_graphics_vsync_desc">关闭 VSync 可在部分 Windows 显示器或 Boot Camp 环境中降低延迟和卡顿。重启 Noteelus 后生效。</string>
+    <string name="about_graphics_engine">图形：%1$s</string>
 </resources>

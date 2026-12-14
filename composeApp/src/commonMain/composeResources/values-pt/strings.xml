@@ -2273,4 +2273,18 @@
     <string name="notes_map_empty">Nenhuma nota acessível neste escopo.</string>
     <string name="notes_map_onboarding_desktop">Ative EmbeddingGemma 2 em Ajustes para organizar suas notas em grupos semânticos.</string>
     <string name="notes_map_onboarding_mobile">Ative a sincronização semântica do Drive no computador e no celular para ver os grupos aqui.</string>
+    <string name="settings_graphics_renderer">Renderização gráfica</string>
+    <string name="settings_graphics_renderer_auto">Automática</string>
+    <string name="settings_graphics_renderer_direct3d">Direct3D</string>
+    <string name="settings_graphics_renderer_opengl">OpenGL</string>
+    <string name="settings_graphics_renderer_software">Software (CPU)</string>
+    <string name="settings_graphics_renderer_desc">Mude para OpenGL ou Software se a interface parecer lenta ou travando com seu driver gráfico. Reinicie o Noteelus para aplicar.</string>
+    <string name="settings_graphics_renderer_restart">Reinicie o Noteelus para aplicar o novo motor de renderização.</string>
+    <string name="settings_graphics_renderer_active">Ativo: %1$s</string>
+    <string name="settings_graphics_vsync">Sincronização vertical (VSync)</string>
+    <string name="settings_graphics_vsync_auto">Automática</string>
+    <string name="settings_graphics_vsync_on">Ativada</string>
+    <string name="settings_graphics_vsync_off">Desativada</string>
+    <string name="settings_graphics_vsync_desc">Desativar o VSync pode reduzir a latência e os engasgos em algumas telas do Windows ou configurações Boot Camp. Reinicie o Noteelus para aplicar.</string>
+    <string name="about_graphics_engine">Gráficos: %1$s</string>
 </resources>

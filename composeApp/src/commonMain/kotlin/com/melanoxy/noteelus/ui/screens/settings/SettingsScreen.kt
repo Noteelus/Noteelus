@@ -117,6 +117,9 @@ import com.melanoxy.noteelus.data.local.domain.model.TrashedNote
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.data.services.BackupFolder
+import com.melanoxy.noteelus.data.services.DesktopGraphicsBridge
+import com.melanoxy.noteelus.data.services.DesktopRenderApiMode
+import com.melanoxy.noteelus.data.services.DesktopVsyncMode
 import com.melanoxy.noteelus.data.services.FilePicker
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.buildGitHubCrashIssueUrl
@@ -227,6 +230,19 @@ import noteelus.composeapp.generated.resources.settings_ask_import_destination
 import noteelus.composeapp.generated.resources.settings_ask_import_destination_description
 import noteelus.composeapp.generated.resources.settings_launch_at_startup
 import noteelus.composeapp.generated.resources.settings_launch_at_startup_desc
+import noteelus.composeapp.generated.resources.settings_graphics_renderer
+import noteelus.composeapp.generated.resources.settings_graphics_renderer_active
+import noteelus.composeapp.generated.resources.settings_graphics_renderer_auto
+import noteelus.composeapp.generated.resources.settings_graphics_renderer_desc
+import noteelus.composeapp.generated.resources.settings_graphics_renderer_direct3d
+import noteelus.composeapp.generated.resources.settings_graphics_renderer_opengl
+import noteelus.composeapp.generated.resources.settings_graphics_renderer_restart
+import noteelus.composeapp.generated.resources.settings_graphics_renderer_software
+import noteelus.composeapp.generated.resources.settings_graphics_vsync
+import noteelus.composeapp.generated.resources.settings_graphics_vsync_auto
+import noteelus.composeapp.generated.resources.settings_graphics_vsync_desc
+import noteelus.composeapp.generated.resources.settings_graphics_vsync_off
+import noteelus.composeapp.generated.resources.settings_graphics_vsync_on
 import noteelus.composeapp.generated.resources.settings_reopen_last_note
 import noteelus.composeapp.generated.resources.keychain_settings_section_title
 import noteelus.composeapp.generated.resources.mcp_settings_status_error
@@ -483,6 +499,7 @@ fun SettingsScreen(
 
                 // Group 1: Général + Google Drive & Agenda
                 val captureState by DesktopCaptureBridge.settingsFlow.collectAsState()
+                val graphicsState by DesktopGraphicsBridge.stateFlow.collectAsState()
                 val googleBadgeColor = when {
                     driveConflicts.isNotEmpty() -> SettingsStatusAmber
                     driveAccount is DriveAccount.SignedIn -> SettingsStatusGreen
@@ -553,6 +570,53 @@ fun SettingsScreen(
                                     onSelect = { index -> coroutineScope.launch { userPreferencesRepository.setLanguage(AppLanguage.entries[index]) } },
                                 )
                             },
+                            if (platformIsDesktop() && graphicsState.isWindows && DesktopGraphicsBridge.controller != null) {
+                                {
+                                    val activeSummary = graphicsState.runtimeSummary()
+                                    val rendererDesc = buildString {
+                                        if (graphicsState.restartRequired) {
+                                            append(stringResource(Res.string.settings_graphics_renderer_restart))
+                                        } else {
+                                            if (activeSummary != null) {
+                                                append(stringResource(Res.string.settings_graphics_renderer_active, activeSummary))
+                                                append('\n')
+                                            }
+                                            append(stringResource(Res.string.settings_graphics_renderer_desc))
+                                        }
+                                    }
+                                    SettingsDropdownRow(
+                                        label = stringResource(Res.string.settings_graphics_renderer),
+                                        description = rendererDesc,
+                                        options = listOf(
+                                            stringResource(Res.string.settings_graphics_renderer_auto),
+                                            stringResource(Res.string.settings_graphics_renderer_direct3d),
+                                            stringResource(Res.string.settings_graphics_renderer_opengl),
+                                            stringResource(Res.string.settings_graphics_renderer_software),
+                                        ),
+                                        selectedIndex = DesktopRenderApiMode.entries.indexOf(graphicsState.configuredRenderApi),
+                                        onSelect = { index ->
+                                            DesktopGraphicsBridge.controller?.setRenderApiMode(DesktopRenderApiMode.entries[index])
+                                        },
+                                    )
+                                }
+                            } else null,
+                            if (platformIsDesktop() && graphicsState.isWindows && DesktopGraphicsBridge.controller != null) {
+                                {
+                                    SettingsDropdownRow(
+                                        label = stringResource(Res.string.settings_graphics_vsync),
+                                        description = stringResource(Res.string.settings_graphics_vsync_desc),
+                                        options = listOf(
+                                            stringResource(Res.string.settings_graphics_vsync_auto),
+                                            stringResource(Res.string.settings_graphics_vsync_on),
+                                            stringResource(Res.string.settings_graphics_vsync_off),
+                                        ),
+                                        selectedIndex = DesktopVsyncMode.entries.indexOf(graphicsState.configuredVsync),
+                                        onSelect = { index ->
+                                            DesktopGraphicsBridge.controller?.setVsyncMode(DesktopVsyncMode.entries[index])
+                                        },
+                                    )
+                                }
+                            } else null,
                         )
                     }
 
@@ -1236,6 +1300,7 @@ fun SettingsScreen(
                                             )
                                         }
                                     },
+                                    graphicsSummary = graphicsState.runtimeSummary(),
                                 )
                             },
                             if (appUpdater == null) null else {

@@ -2273,4 +2273,18 @@
     <string name="notes_map_empty">Bu kapsamda erişilebilir not yok.</string>
     <string name="notes_map_onboarding_desktop">Notları anlamsal kümelere ayırmak için Ayarlar’dan EmbeddingGemma 2’yi etkinleştirin.</string>
     <string name="notes_map_onboarding_mobile">Kümeleri burada görmek için masaüstünde ve mobilde Drive anlamsal senkronizasyonunu açın.</string>
+    <string name="settings_graphics_renderer">Grafik işleme</string>
+    <string name="settings_graphics_renderer_auto">Otomatik</string>
+    <string name="settings_graphics_renderer_direct3d">Direct3D</string>
+    <string name="settings_graphics_renderer_opengl">OpenGL</string>
+    <string name="settings_graphics_renderer_software">Yazılım (CPU)</string>
+    <string name="settings_graphics_renderer_desc">Arayüz grafik sürücünüzde yavaş veya takılmalı çalışıyorsa OpenGL veya Yazılım seçeneğine geçin. Uygulamak için Noteelus’u yeniden başlatın.</string>
+    <string name="settings_graphics_renderer_restart">Yeni işleme motorunu uygulamak için Noteelus’u yeniden başlatın.</string>
+    <string name="settings_graphics_renderer_active">Etkin: %1$s</string>
+    <string name="settings_graphics_vsync">Dikey eşitleme (VSync)</string>
+    <string name="settings_graphics_vsync_auto">Otomatik</string>
+    <string name="settings_graphics_vsync_on">Açık</string>
+    <string name="settings_graphics_vsync_off">Kapalı</string>
+    <string name="settings_graphics_vsync_desc">VSync’i kapatmak bazı Windows ekranlarında veya Boot Camp kurulumlarında gecikmeyi ve takılmayı azaltabilir. Uygulamak için Noteelus’u yeniden başlatın.</string>
+    <string name="about_graphics_engine">Grafik: %1$s</string>
 </resources>

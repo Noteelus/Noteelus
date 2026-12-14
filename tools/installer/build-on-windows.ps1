@@ -111,6 +111,10 @@ $cfg += "java-options=-Djpackage.app-version=$version"
 $cfg += 'java-options=-Dcompose.application.resources.dir=$APPDIR\resources'
 $cfg += 'java-options=-Dcompose.application.configure.swing.globals=true'
 $cfg += 'java-options=-Dskiko.library.path=$APPDIR'
+# Keep AWT/Swing off legacy Direct3D 9 so it does not contend with Skiko on AMD/Boot Camp GPUs
+$cfg += 'java-options=-Dsun.java2d.d3d=false'
+# Larger Skia Ganesh GPU cache for HiDPI (4K/5K/6K) displays
+$cfg += 'java-options=-Dskiko.gpu.resourceCacheLimit=256m'
 # As the Mac's (composeApp/build.gradle.kts): Skiko's System.gc() every 30 s, concurrent
 $cfg += 'java-options=-XX:+ExplicitGCInvokesConcurrent'
 [System.IO.File]::WriteAllText((Join-Path $image 'app\Noteelus.cfg'), (($cfg -join "`r`n") + "`r`n"), (New-Object System.Text.UTF8Encoding($false)))

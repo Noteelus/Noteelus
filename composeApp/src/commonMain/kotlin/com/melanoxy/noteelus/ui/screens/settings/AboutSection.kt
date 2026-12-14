@@ -58,6 +58,7 @@ import noteelus.composeapp.generated.resources.about_crash_log
 import noteelus.composeapp.generated.resources.about_crash_log_clear
 import noteelus.composeapp.generated.resources.about_crash_log_copy
 import noteelus.composeapp.generated.resources.about_crash_log_report
+import noteelus.composeapp.generated.resources.about_graphics_engine
 import noteelus.composeapp.generated.resources.about_licences
 import noteelus.composeapp.generated.resources.about_no_crash
 import org.jetbrains.compose.resources.stringResource
@@ -70,6 +71,7 @@ fun AboutSection(
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
     onReportGitHub: ((String) -> Unit)? = null,
+    graphicsSummary: String? = null,
 ) {
     var isLicencesOpen by remember { mutableStateOf(false) }
     var noticesText by remember { mutableStateOf<String?>(null) }
@@ -102,6 +104,17 @@ fun AboutSection(
                 style = NoteeStyle().copy(
                     fontSize = MediumTextSize,
                     fontWeight = FontWeight.Medium,
+                    color = Notee.colors.textMuted
+                )
+            )
+        }
+
+        if (!graphicsSummary.isNullOrBlank()) {
+            Text(
+                text = stringResource(Res.string.about_graphics_engine, graphicsSummary),
+                style = NoteeStyle().copy(
+                    fontSize = SmallTextSize,
+                    fontWeight = FontWeight.Normal,
                     color = Notee.colors.textMuted
                 )
             )

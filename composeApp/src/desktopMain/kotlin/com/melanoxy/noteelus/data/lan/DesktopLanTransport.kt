@@ -41,6 +41,7 @@ import kotlin.uuid.Uuid
 private const val LAN_DEVICE_ID_KEY = "lan.device.id"
 private const val PEER_EXPIRY_MILLIS = 7_500L
 private const val BEACON_INTERVAL_MILLIS = 2_000L
+private const val BROADCAST_CACHE_TTL_NANOS = 30_000_000_000L
 
 class DesktopLanTransport(
     settings: DeviceSettings,
@@ -83,6 +84,11 @@ class DesktopLanTransport(
 
     private val jobs = mutableListOf<Job>()
     private var started = false
+
+    @Volatile
+    private var cachedBroadcastAddresses: List<InetAddress> = emptyList()
+    @Volatile
+    private var broadcastCacheUpdatedNanos: Long = 0L
 
     override fun start(roomsProvider: () -> List<LanRoomAnnouncement>) {
         if (started) return
@@ -239,6 +245,8 @@ class DesktopLanTransport(
         for (bcast in activeBroadcastAddresses()) {
             runCatching {
                 sock.send(DatagramPacket(payload, payload.size, bcast, LAN_DISCOVERY_PORT))
+            }.onFailure {
+                broadcastCacheUpdatedNanos = 0L
             }
         }
     }
@@ -269,21 +277,31 @@ class DesktopLanTransport(
         }
     }.getOrDefault(emptyList())
 
-    private fun activeBroadcastAddresses(): List<InetAddress> = runCatching {
-        val addrs = linkedSetOf<InetAddress>()
-        NetworkInterface.getNetworkInterfaces().toList()
-            .filter { it.isUp && !it.isLoopback }
-            .forEach { iface ->
-                iface.interfaceAddresses.forEach { ifAddr ->
-                    val bcast = ifAddr.broadcast
-                    if (bcast != null && ifAddr.address is Inet4Address) {
-                        addrs += bcast
+    private fun activeBroadcastAddresses(): List<InetAddress> {
+        val now = System.nanoTime()
+        val cached = cachedBroadcastAddresses
+        if (cached.isNotEmpty() && now - broadcastCacheUpdatedNanos < BROADCAST_CACHE_TTL_NANOS) {
+            return cached
+        }
+        return runCatching {
+            val addrs = linkedSetOf<InetAddress>()
+            NetworkInterface.getNetworkInterfaces().toList()
+                .filter { it.isUp && !it.isLoopback }
+                .forEach { iface ->
+                    iface.interfaceAddresses.forEach { ifAddr ->
+                        val bcast = ifAddr.broadcast
+                        if (bcast != null && ifAddr.address is Inet4Address) {
+                            addrs += bcast
+                        }
                     }
                 }
-            }
-        addrs += InetAddress.getByName("255.255.255.255")
-        addrs.toList()
-    }.getOrDefault(emptyList())
+            addrs += InetAddress.getByName("255.255.255.255")
+            addrs.toList()
+        }.getOrDefault(emptyList()).also {
+            cachedBroadcastAddresses = it
+            broadcastCacheUpdatedNanos = now
+        }
+    }
 }
 
 private class SocketLanConnection(

@@ -129,17 +129,20 @@ class WindowsCapturePlatform : DesktopCapturePlatform {
     override fun getClipboardSequenceNumber(): Long =
         runCatching { WinNativeUser32.INSTANCE.GetClipboardSequenceNumber().toLong() }.getOrDefault(0L)
 
-    override fun isClipboardConcealed(): Boolean = runCatching {
+    private val concealedFormatIds: List<Int> by lazy {
         val u32 = WinNativeUser32.INSTANCE
-        val markerNames = listOf(
+        listOf(
             "ExcludeClipboardContentFromMonitorProcessing",
             "CanIncludeInClipboardHistory",
             "CanUploadDataToCloudClipboard",
-        )
-        markerNames.any { name ->
-            val fmt = u32.RegisterClipboardFormatW(name)
-            fmt != 0 && u32.IsClipboardFormatAvailable(fmt)
+        ).mapNotNull { name ->
+            u32.RegisterClipboardFormatW(name).takeIf { it != 0 }
         }
+    }
+
+    override fun isClipboardConcealed(): Boolean = runCatching {
+        val u32 = WinNativeUser32.INSTANCE
+        concealedFormatIds.any { fmt -> u32.IsClipboardFormatAvailable(fmt) }
     }.getOrDefault(false)
 
     override fun getFrontmostAppInfo(): FrontmostAppInfo? = runCatching {
@@ -498,7 +501,7 @@ class WindowsCapturePlatform : DesktopCapturePlatform {
 
         companion object {
             val INSTANCE: WinNativeUser32 by lazy {
-                Native.load("user32", WinNativeUser32::class.java, W32APIOptions.DEFAULT_OPTIONS)
+                Native.load("user32", WinNativeUser32::class.java, W32APIOptions.UNICODE_OPTIONS)
             }
         }
     }

@@ -95,6 +95,7 @@ class DesktopSemanticCoordinator(
         modelManager = modelManager,
         engine = engine,
         scope = scope,
+        deferInitialLoad = true,
     )
 
     private val similarNotesEngine = SimilarNotesEngine(vectorDao, vault)
@@ -103,6 +104,7 @@ class DesktopSemanticCoordinator(
     private val _settings = MutableStateFlow(SemanticSettingsSnapshot(isDesktopEngineSupported = true))
     override val settingsFlow: StateFlow<SemanticSettingsSnapshot> = _settings.asStateFlow()
 
+    private var startupJob: Job? = null
     private var snapshotJob: Job? = null
     private var packDownloadJobs = mutableMapOf<SemanticPackKind, Job>()
     private var updateJob: Job? = null
@@ -112,10 +114,18 @@ class DesktopSemanticCoordinator(
 
     fun start() {
         if (!isEnabledEnvironment()) return
-        modelManager.refreshLocalStates()
         SemanticSearchBridge.attach(this, this)
-        indexer.start()
-        clipboardIndex.start()
+        startupJob?.cancel()
+        startupJob = scope.launch(Dispatchers.IO) {
+            modelManager.refreshLocalStates()
+            clipboardIndex.ensureLoaded()
+            indexer.start()
+            clipboardIndex.start()
+
+            if (settingsStore.current.enabled) {
+                runCatching { modelManager.checkForUpdatesIfDue(force = false) }
+            }
+        }
 
         snapshotJob?.cancel()
         snapshotJob = scope.launch {
@@ -140,15 +150,11 @@ class DesktopSemanticCoordinator(
                 SemanticSearchBridge.update(snap)
             }
         }
-
-        if (settingsStore.current.enabled) {
-            scope.launch {
-                runCatching { modelManager.checkForUpdatesIfDue(force = false) }
-            }
-        }
     }
 
     fun stop() {
+        startupJob?.cancel()
+        startupJob = null
         snapshotJob?.cancel()
         snapshotJob = null
         packDownloadJobs.values.forEach { it.cancel() }

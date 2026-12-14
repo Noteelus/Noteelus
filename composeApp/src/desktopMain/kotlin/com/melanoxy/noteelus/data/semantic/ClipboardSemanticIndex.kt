@@ -44,6 +44,7 @@ class ClipboardSemanticIndex(
     private val modelManager: SemanticModelManager,
     private val engine: OnnxEmbeddingGemmaEngine,
     private val scope: CoroutineScope,
+    deferInitialLoad: Boolean = false,
 ) {
     private val mutex = Mutex()
     private val vectorsFile = File(baseDir, "vectors.bin")
@@ -51,8 +52,24 @@ class ClipboardSemanticIndex(
     private var observerJob: Job? = null
     private var indexJob: Job? = null
 
+    @Volatile
+    private var loaded = false
+
     init {
-        loadFromDisk()
+        if (!deferInitialLoad) {
+            loadFromDisk()
+            loaded = true
+        }
+    }
+
+    suspend fun ensureLoaded() {
+        if (loaded) return
+        mutex.withLock {
+            if (!loaded) {
+                withContext(Dispatchers.IO) { loadFromDisk() }
+                loaded = true
+            }
+        }
     }
 
     fun start() {
@@ -95,6 +112,7 @@ class ClipboardSemanticIndex(
         val packs = modelManager.packStatesFlow.value
         if (packs[SemanticPackKind.TEXT] !is SemanticPackState.Installed) return emptyMap()
         val version = cfg.installedVersion ?: return emptyMap()
+        ensureLoaded()
 
         val queryVec = runCatching { engine.embedQuery(trimmed) }.getOrNull() ?: return emptyMap()
         return mutex.withLock {
@@ -112,6 +130,7 @@ class ClipboardSemanticIndex(
     }
 
     internal suspend fun syncWithEntries(entries: List<ClipboardEntry>) = withContext(Dispatchers.Default) {
+        ensureLoaded()
         val cfg = settingsStore.current
         val packs = modelManager.packStatesFlow.value
         val textReady = cfg.enabled && packs[SemanticPackKind.TEXT] is SemanticPackState.Installed

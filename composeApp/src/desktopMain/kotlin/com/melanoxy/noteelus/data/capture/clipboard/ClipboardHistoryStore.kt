@@ -16,6 +16,7 @@ class ClipboardHistoryStore(
     private val baseDir: File,
     private val maxUnpinnedItems: () -> Int = { 200 },
     private val nowMs: () -> Long = { System.currentTimeMillis() },
+    deferInitialLoad: Boolean = false,
 ) {
     private val lock = Any()
     private val json = Json {
@@ -30,8 +31,19 @@ class ClipboardHistoryStore(
     private val _entriesFlow = MutableStateFlow<List<ClipboardEntry>>(emptyList())
     val entriesFlow: StateFlow<List<ClipboardEntry>> = _entriesFlow.asStateFlow()
 
+    @Volatile
+    private var loaded = false
+
     init {
-        loadFromDisk()
+        if (!deferInitialLoad) {
+            ensureLoaded()
+        }
+    }
+
+    fun ensureLoaded() = synchronized(lock) {
+        if (loaded) return
+        loaded = true
+        loadFromDiskLocked()
     }
 
     fun recordText(
@@ -44,6 +56,7 @@ class ClipboardHistoryStore(
         val kind = if (isSingleHttpUrl(trimmed)) ClipboardItemKind.URL else ClipboardItemKind.TEXT
         val hash = sha256("text:$rawText")
         return synchronized(lock) {
+            ensureLoaded()
             upsertLocked(
                 contentHash = hash,
                 buildNew = {
@@ -74,6 +87,7 @@ class ClipboardHistoryStore(
         if (pngBytes.isEmpty()) return null
         val hash = sha256Bytes(pngBytes)
         return synchronized(lock) {
+            ensureLoaded()
             val existing = entries.firstOrNull { it.contentHash == hash }
             val imageName = existing?.imageFileName ?: "${UUID.randomUUID()}.png"
             if (existing == null || !File(mediaDir, imageName).isFile) {
@@ -111,6 +125,7 @@ class ClipboardHistoryStore(
         if (normalized.isEmpty()) return null
         val hash = sha256("files:" + normalized.joinToString("\n"))
         return synchronized(lock) {
+            ensureLoaded()
             upsertLocked(
                 contentHash = hash,
                 buildNew = {
@@ -132,6 +147,7 @@ class ClipboardHistoryStore(
     }
 
     fun togglePin(entryId: String): ClipboardEntry? = synchronized(lock) {
+        ensureLoaded()
         val idx = entries.indexOfFirst { it.id == entryId }
         if (idx < 0) return null
         val updated = entries[idx].copy(isPinned = !entries[idx].isPinned)
@@ -142,6 +158,7 @@ class ClipboardHistoryStore(
     }
 
     fun delete(entryId: String): Boolean = synchronized(lock) {
+        ensureLoaded()
         val idx = entries.indexOfFirst { it.id == entryId }
         if (idx < 0) return false
         val removed = entries.removeAt(idx)
@@ -151,6 +168,7 @@ class ClipboardHistoryStore(
     }
 
     fun clearUnpinned() = synchronized(lock) {
+        ensureLoaded()
         val removed = entries.filter { !it.isPinned }
         entries.removeAll { !it.isPinned }
         removed.forEach { deleteMediaIfUnusedLocked(it.imageFileName) }
@@ -158,6 +176,7 @@ class ClipboardHistoryStore(
     }
 
     fun clearAll() = synchronized(lock) {
+        ensureLoaded()
         val removed = entries.toList()
         entries.clear()
         removed.forEach { deleteMediaIfUnusedLocked(it.imageFileName) }
@@ -230,7 +249,7 @@ class ClipboardHistoryStore(
         }
     }
 
-    private fun loadFromDisk() = synchronized(lock) {
+    private fun loadFromDiskLocked() {
         if (!indexFile.isFile) return
         val loaded = runCatching {
             json.decodeFromString<List<ClipboardEntry>>(indexFile.readText(Charsets.UTF_8))
