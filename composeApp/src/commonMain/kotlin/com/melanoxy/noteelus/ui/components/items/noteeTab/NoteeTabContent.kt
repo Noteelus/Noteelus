@@ -2,12 +2,17 @@ package com.melanoxy.noteelus.ui.components.items.noteeTab
 
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import com.melanoxy.noteelus.PlatformOs
 import com.melanoxy.noteelus.getPlatform
 import com.melanoxy.noteelus.ui.components.items.drive.DriveWarning
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Icon
@@ -20,17 +25,41 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import com.melanoxy.noteelus.ui.theme.DefaultBarSize
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonBox
@@ -60,6 +89,40 @@ fun NoteeTabContent(
     }
 
     val isDesktop = platformIsDesktop()
+    var editingNoteId by remember { mutableStateOf<Long?>(null) }
+    val editingDraftState = remember { mutableStateOf(TextFieldValue("")) }
+    var lastTabClick by remember { mutableStateOf<Pair<Long, TimeMark>?>(null) }
+    val doubleClickWindowMillis = LocalViewConfiguration.current.doubleTapTimeoutMillis.coerceIn(300L, 500L)
+
+    LaunchedEffect(tabs) {
+        if (editingNoteId != null && tabs.none { it.noteId == editingNoteId }) {
+            editingNoteId = null
+        }
+    }
+
+    fun commitInlineRename(noteId: Long, originalTitle: String, newTitle: String, allowEmptySnackbar: Boolean) {
+        editingNoteId = null
+        val trimmed = newTitle.trim()
+        if (trimmed.isEmpty()) {
+            if (allowEmptySnackbar) noteeTabUiState.onRenameTab?.invoke(noteId, trimmed, true)
+        } else if (trimmed != originalTitle) {
+            noteeTabUiState.onRenameTab?.invoke(noteId, trimmed, allowEmptySnackbar)
+        }
+    }
+
+    fun commitActiveInlineEdit() {
+        val editingId = editingNoteId ?: return
+        val tab = tabs.firstOrNull { it.noteId == editingId }
+        if (tab != null) {
+            commitInlineRename(tab.noteId, tab.title, editingDraftState.value.text, false)
+        } else {
+            editingNoteId = null
+        }
+    }
+
+    fun cancelInlineRename() {
+        editingNoteId = null
+    }
 
     Row(
         modifier = modifier.background(if (isDesktop) Notee.colors.windowBg else MaterialTheme.colorScheme.surfaceVariant)
@@ -80,12 +143,44 @@ fun NoteeTabContent(
             tabs.forEachIndexed { index, noteTabStateItem ->
                 // Its menu acts on its note, the open one or not
                 val onMenuAction = onTabMenuAction?.let { act -> { action: NoteTabMenuAction -> act(noteTabStateItem.noteId, action) } }
+                val isSelected = selectedTabIndex == index
+                val canRename = noteeTabUiState.onRenameTab != null && !noteTabStateItem.isReadOnly
+                val isEditing = editingNoteId == noteTabStateItem.noteId
                 key(noteTabStateItem.noteId) {
-                    TabWithMenu(noteTabStateItem, onMenuAction) {
+                    TabWithMenu(
+                        tab = noteTabStateItem,
+                        onAction = onMenuAction,
+                        onMenuOpening = ::commitActiveInlineEdit,
+                    ) {
                         NoteeTabItem(
-                            selected = selectedTabIndex == index,
-                            onClick = { noteeTabUiState.onTabClick(index) },
-                            selectedTabColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            selected = isSelected,
+                            onClick = {
+                                if (editingNoteId != null && editingNoteId != noteTabStateItem.noteId) {
+                                    commitActiveInlineEdit()
+                                }
+                                val nowClick = lastTabClick
+                                if (canRename && nowClick != null &&
+                                    nowClick.first == noteTabStateItem.noteId &&
+                                    nowClick.second.elapsedNow().inWholeMilliseconds <= doubleClickWindowMillis
+                                ) {
+                                    lastTabClick = null
+                                    editingDraftState.value = TextFieldValue(
+                                        noteTabStateItem.title,
+                                        TextRange(0, noteTabStateItem.title.length),
+                                    )
+                                    editingNoteId = noteTabStateItem.noteId
+                                    return@NoteeTabItem
+                                }
+                                lastTabClick = if (canRename) {
+                                    noteTabStateItem.noteId to TimeSource.Monotonic.markNow()
+                                } else null
+                                if (!isSelected) {
+                                    noteeTabUiState.onTabClick(index)
+                                }
+                            },
+                            selectedTabColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            enableClickWhenSelected = canRename,
+                            clickEnabled = !isEditing,
                         ) {
                             Row(
                                 modifier = Modifier
@@ -107,10 +202,20 @@ fun NoteeTabContent(
                                     )
                                     Spacer(Modifier.width(5.dp))
                                 }
-                                Text(
-                                    text = noteTabStateItem.title,
-                                    modifier = Modifier.wrapContentSize()
-                                )
+                                if (isEditing) {
+                                    TabInlineNameField(
+                                        noteId = noteTabStateItem.noteId,
+                                        originalTitle = noteTabStateItem.title,
+                                        draftState = editingDraftState,
+                                        onCommit = ::commitInlineRename,
+                                        onCancel = ::cancelInlineRename,
+                                    )
+                                } else {
+                                    Text(
+                                        text = noteTabStateItem.title,
+                                        modifier = Modifier.wrapContentSize()
+                                    )
+                                }
                             }
                         }
                     }
@@ -165,3 +270,82 @@ private fun NewNoteAfterTabs(onClick: () -> Unit) {
 
 // As high as a tab
 internal val NewNoteButtonSize = 24.dp
+
+@Composable
+private fun TabInlineNameField(
+    noteId: Long,
+    originalTitle: String,
+    draftState: MutableState<TextFieldValue>,
+    onCommit: (noteId: Long, originalTitle: String, newTitle: String, allowEmptySnackbar: Boolean) -> Unit,
+    onCancel: () -> Unit,
+) {
+    val textStyle = LocalTextStyle.current.copy(color = LocalContentColor.current)
+    val focusRequester = remember(noteId) { FocusRequester() }
+    var hadFocus by remember(noteId) { mutableStateOf(false) }
+    var finished by remember(noteId) { mutableStateOf(false) }
+
+    LaunchedEffect(noteId) {
+        runCatching { focusRequester.requestFocus() }
+        withFrameNanos {}
+        if (!hadFocus) runCatching { focusRequester.requestFocus() }
+    }
+
+    Box(
+        modifier = Modifier
+            .background(Notee.colors.cardBg, RoundedCornerShape(4.dp))
+            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f), RoundedCornerShape(4.dp))
+            .padding(horizontal = 4.dp)
+            .widthIn(min = 64.dp, max = 240.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        // Invisible sizer keeps the inline field sized to the draft with zero vertical shift
+        Text(
+            text = (draftState.value.text.ifEmpty { " " }) + " ",
+            style = textStyle,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier
+                .alpha(0f)
+                .clearAndSetSemantics {},
+        )
+        BasicTextField(
+            value = draftState.value,
+            onValueChange = { draftState.value = it },
+            singleLine = true,
+            textStyle = textStyle,
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            modifier = Modifier
+                .matchParentSize()
+                .focusRequester(focusRequester)
+                .semantics { testTag = "tab_note_rename_field" }
+                .onFocusChanged { focusState ->
+                    if (focusState.isFocused) {
+                        hadFocus = true
+                    } else if (hadFocus && !finished) {
+                        finished = true
+                        onCommit(noteId, originalTitle, draftState.value.text, false)
+                    }
+                }
+                .onPreviewKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    when (event.key) {
+                        Key.Enter, Key.NumPadEnter -> {
+                            if (!finished) {
+                                finished = true
+                                onCommit(noteId, originalTitle, draftState.value.text, true)
+                            }
+                            true
+                        }
+                        Key.Escape -> {
+                            if (!finished) {
+                                finished = true
+                                onCancel()
+                            }
+                            true
+                        }
+                        else -> false
+                    }
+                },
+        )
+    }
+}

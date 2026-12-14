@@ -72,6 +72,7 @@ internal fun noteTabMenuEntries(tab: NoteTabStateItem, onAction: (NoteTabMenuAct
 internal fun TabWithMenu(
     tab: NoteTabStateItem,
     onAction: ((NoteTabMenuAction) -> Unit)?,
+    onMenuOpening: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     if (onAction == null) {
@@ -81,7 +82,7 @@ internal fun TabWithMenu(
     var isOpen by remember { mutableStateOf(false) }
     // Kept while the menu fades out
     var at by remember { mutableStateOf(Offset.Zero) }
-    Box(Modifier.onTabMenuGesture { at = it; isOpen = true }) {
+    Box(Modifier.onTabMenuGesture { onMenuOpening?.invoke(); at = it; isOpen = true }) {
         content()
         Box(Modifier.matchParentSize()) {
             NoteeMenu(

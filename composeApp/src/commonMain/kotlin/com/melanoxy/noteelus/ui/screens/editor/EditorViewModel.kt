@@ -203,6 +203,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.shared_with_me_copied_to_space
+import noteelus.composeapp.generated.resources.snackbar_field_empty
 import noteelus.composeapp.generated.resources.dialog_box_confirm_add_new_files
 import noteelus.composeapp.generated.resources.dialog_box_confirm_add_old_files
 import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
@@ -473,28 +474,31 @@ class EditorViewModel : ViewModel(), KoinComponent {
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
 
-    private val tabListStateFlow =
-        editorStateFlow.map { it.noteId }.distinctUntilChanged().combine(notesAssociatedWithSelectedFolder) { selectedNoteId, notesInCurrentFolder ->
-
-            notesInCurrentFolder.mapIndexed { index, note ->
-                NoteTabStateItem(
-                    index = index,
-                    noteId = note.id,
-                    title = note.title,
-                    selected = if (selectedNoteId != null) {
-                        selectedNoteId == note.id
-                    } else {
-                        index == (notesInCurrentFolder.size - 1)
-                    },
-                    isFavorite = note.isFavorite,
-                    icon = note.icon,
-                )
-            }
-        }.stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(),
-            initialValue = emptyList()
-        )
+    private val tabListStateFlow = combine(
+        editorStateFlow.map { it.noteId }.distinctUntilChanged(),
+        notesAssociatedWithSelectedFolder,
+        sharedDriveService?.readOnlyNoteIdsFlow ?: flowOf(emptySet()),
+    ) { selectedNoteId, notesInCurrentFolder, readOnlyIds ->
+        notesInCurrentFolder.mapIndexed { index, note ->
+            NoteTabStateItem(
+                index = index,
+                noteId = note.id,
+                title = note.title,
+                selected = if (selectedNoteId != null) {
+                    selectedNoteId == note.id
+                } else {
+                    index == (notesInCurrentFolder.size - 1)
+                },
+                isFavorite = note.isFavorite,
+                icon = note.icon,
+                isReadOnly = note.id in readOnlyIds,
+            )
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(),
+        initialValue = emptyList()
+    )
 
     private val undoToolbarItem = ToolbarItem(
         icon = ToolbarIconPack.ArrowBack,
@@ -697,6 +701,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             tabListStateFlow = tabListStateFlow,
             onTabClick = ::selectNoteTab,
             onAdditionalTabAction = ::onAdditionalTabAction,
+            onRenameTab = ::renameNoteTab,
             isMinimalStateFlow = noteeManager.isOnMinimalistVersionStateFlow,
         ),
         searchBarEditorUiState = SearchBarEditorUiState(
@@ -1519,6 +1524,23 @@ class EditorViewModel : ViewModel(), KoinComponent {
             noteEditorSession.openNote(noteId)
         }
 
+    }
+
+    private fun renameNoteTab(noteId: Long, newTitle: String, allowEmptySnackbar: Boolean) {
+        val isTabReadOnly = tabListStateFlow.value.firstOrNull { it.noteId == noteId }?.isReadOnly == true
+        if (isTabReadOnly || noteId in noteEditorSession.readOnlyNoteIds()) return
+        val trimmed = newTitle.trim()
+        if (trimmed.isEmpty()) {
+            if (allowEmptySnackbar) {
+                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_field_empty))
+            }
+            return
+        }
+        viewModelScope.launch {
+            val readOnlyIds = sharedDriveService?.readOnlyNoteIdsFlow?.first() ?: emptySet()
+            if (noteId in readOnlyIds || noteId in noteEditorSession.readOnlyNoteIds()) return@launch
+            noteRepository.renameNote(noteId, trimmed)
+        }
     }
 
 
