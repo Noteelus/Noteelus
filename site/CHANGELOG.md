@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.194] - 2026-12-14
+- Fixed expanded **Agenda** board task cards collapsing unexpectedly while adding or editing substeps: hoisted expanded card state by UUID with keyed list items so re-sorting after subtask edits preserves expansion, scoped collapse clicks to the card header and progress bar (keeping clicks inside the expanded area and inline input safe), and added auto-scroll (`BringIntoViewRequester`) plus an inline confirm button for new substeps.
+- Enabled dragging expanded **Agenda** board task cards to any column or calendar day (even while the inline substep input is open, by grabbing the card header or any area outside the text box) using `PointerEventPass.Initial` drag capture without conflicting with scrolling or child taps.
+- Replaced the star icon for **Urgent / Priority** Agenda tasks with a crisp Linear-style **`[!]`** rounded-square badge icon (`AgendaIconUrgent`).
+
 ## [1.0.193] - 2026-12-14
 - Fixed narrow **Agenda** day-column task layout so task titles no longer wrap awkwardly mid-word when substeps or board indicators are present: moved the substep completion progress bar and percentage pill below the title (matching board cards), removed permanently reserved trailing whitespace by overlaying the hover `…` menu button cleanly without reflow, and top-aligned checkboxes and indicators with line 1.
 
