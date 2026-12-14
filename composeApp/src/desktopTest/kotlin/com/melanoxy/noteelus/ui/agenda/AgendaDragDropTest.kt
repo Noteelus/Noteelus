@@ -649,4 +649,136 @@ class AgendaDragDropTest {
             Locale.setDefault(prevLocale)
         }
     }
+
+    @Test
+    fun dayColumnTaskWithSubstepsKeepsTitleUnbrokenAndPlacesProgressBelow() {
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.FRENCH)
+        try {
+            val toggled = mutableListOf<Pair<String, String>>()
+            val spaces = sampleSpaces()
+            val (today, baseSnapshot) = sampleSnapshot()
+            val tueIso = "2026-12-08"
+            val wedIso = "2026-12-09"
+            val thuIso = "2026-12-10"
+            val cardTask = AgendaTaskView(
+                task = AgendaTaskEntity(
+                    uuid = "day-st-1",
+                    spaceId = 1L,
+                    dateIso = tueIso,
+                    dueDateIso = tueIso,
+                    title = "Carte d'identitée",
+                    boardStatus = AgendaBoardStatus.TODO.wire,
+                    subtasksJson = AgendaSubtaskCodec.encode(
+                        listOf(
+                            AgendaSubtask("ds1", "Photos d'identité", done = false),
+                            AgendaSubtask("ds2", "Justificatif de domicile", done = false),
+                        )
+                    ),
+                ),
+                linkedNoteId = null,
+                linkedNoteTitle = null,
+            )
+            val progressTask = AgendaTaskView(
+                task = AgendaTaskEntity(
+                    uuid = "day-st-2",
+                    spaceId = 1L,
+                    dateIso = wedIso,
+                    dueDateIso = wedIso,
+                    title = "Renouveler passeport à la mairie",
+                    priority = true,
+                    boardStatus = AgendaBoardStatus.TODO.wire,
+                    subtasksJson = AgendaSubtaskCodec.encode(
+                        listOf(
+                            AgendaSubtask("ds3", "Pré-demande ANTS", done = true),
+                            AgendaSubtask("ds4", "RDV mairie", done = false),
+                        )
+                    ),
+                ),
+                linkedNoteId = 1L,
+                linkedNoteTitle = "Papiers",
+            )
+            val simpleTask = AgendaTaskView(
+                task = AgendaTaskEntity(
+                    uuid = "day-simple-1",
+                    spaceId = 1L,
+                    dateIso = thuIso,
+                    title = "Appeler maman",
+                ),
+                linkedNoteId = null,
+                linkedNoteTitle = null,
+            )
+            val snapshot = baseSnapshot.copy(
+                dayTasksByDay = mapOf(
+                    tueIso to listOf(cardTask),
+                    wedIso to listOf(progressTask),
+                    thuIso to listOf(simpleTask),
+                ),
+            )
+
+            // Standard desktop Agenda width (1280dp @2x -> ~172dp per day column)
+            val outPath = System.getenv("NOTEELUS_CAPTURE_AGENDA_DAY_TASK")
+            TestScene(width = 2560, height = 1240, density = 2f) {
+                NoteeTheme(themeMode = ThemeMode.Light, accent = AccentColor.Coral) {
+                    AgendaDesktopContent(
+                        snapshot = snapshot,
+                        today = today,
+                        selectedDateIso = today.toIso(),
+                        viewMode = AgendaDesktopViewMode.Columns,
+                        stripOpen = false,
+                        spaces = spaces,
+                        activeSpace = spaces.first(),
+                        defaultAccent = AccentColor.Coral,
+                        syncStatus = AgendaCalendarSyncStatus.Synced(0L),
+                        isCalendarConnected = false,
+                        callbacks = callbacks(
+                            onToggleBoardSubtask = { taskUuid, subId -> toggled += taskUuid to subId },
+                            onPlace = { _, _ -> },
+                        ),
+                    )
+                }
+            }.use { scene ->
+                scene.renderFrame()
+                val titleBounds = assertNotNull(
+                    scene.allBoundsOf(textEquals("Carte d'identitée")).firstOrNull(),
+                    "Unmerged title bounds",
+                )
+                val pillBounds = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_day_subtasks_pill_day-st-1" },
+                    "Day subtask pill bounds",
+                )
+                // At 1280dp desktop width, title fits on a single line (32px @2x) with plenty of horizontal room
+                assertTrue(
+                    titleBounds.height <= 40f,
+                    "Expected single-line title height <= 40px (@2x), got ${titleBounds.height} (bounds=$titleBounds, pill=$pillBounds)",
+                )
+                assertTrue(
+                    titleBounds.width >= 200f,
+                    "Expected title width >= 200px (@2x) instead of cramped beside pill, got ${titleBounds.width} (bounds=$titleBounds)",
+                )
+                // Subtask progress bar + pill sits cleanly below the title, not cramped beside it
+                assertTrue(
+                    pillBounds.top >= titleBounds.bottom,
+                    "Expected subtask pill below title: title=$titleBounds pill=$pillBounds",
+                )
+
+                // Clicking the subtask progress row expands substeps and allows toggling
+                scene.clickAt(pillBounds.center.x, pillBounds.center.y)
+                scene.renderFrame()
+                val subRowBounds = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_day_subtask_row_ds2" },
+                    "Expanded day substep row bounds",
+                )
+                scene.clickAt(subRowBounds.center.x, subRowBounds.center.y)
+                scene.renderFrame()
+                assertEquals(listOf("day-st-1" to "ds2"), toggled)
+
+                if (!outPath.isNullOrBlank()) {
+                    File(outPath).apply { parentFile?.mkdirs() }.writeBytes(scene.png())
+                }
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
 }
