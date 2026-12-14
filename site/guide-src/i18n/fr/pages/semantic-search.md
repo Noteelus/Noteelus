@@ -4,7 +4,7 @@ Retrouvez vos notes, documents PDF, photos, vidéos, enregistrements vocaux et �
 
 Tout s'exécute localement sur votre ordinateur grâce au modèle ouvert **EmbeddingGemma 2 (Q4, licence Apache 2.0)** sur ONNX Runtime. Aucune donnée n'est envoyée vers un service d'IA externe, et la fonction reste inactive tant que vous ne l'activez pas.
 
-::media{light="/assets/guide/guide-semantic-search.jpg" dark="/assets/guide/guide-semantic-search-dark.jpg" alt="Réglages de la Recherche sémantique dans Noteelus montrant les packs Texte, Vision et Audio, la synchronisation d'index Google Drive, l'option Notes similaires, un aperçu de la Recherche rapide hybride avec badges Sémantique et Visuel et le bandeau Notes similaires." caption="Activez la recherche sémantique dans Réglages -> Recherche sémantique, téléchargez les packs utiles et retrouvez vos notes liées sur ordinateur et téléphone."}
+::media{light="/assets/guide/guide-semantic-search.jpg" dark="/assets/guide/guide-semantic-search-dark.jpg" alt="Réglages de la Recherche sémantique dans Noteelus montrant les packs Texte, Vision et Audio, la synchronisation d'index Google Drive, la Recherche rapide hybride avec badges Sémantique et Visuel et la Carte des notes interactive." caption="Activez la recherche sémantique dans Réglages -> Recherche sémantique, téléchargez les packs utiles et explorez vos notes liées dans DeepSearch et la Carte des notes sur ordinateur et téléphone."}
 
 ## 1. Activer et télécharger les packs
 
@@ -24,7 +24,7 @@ Pour libérer la mémoire vive au repos, le moteur se décharge automatiquement 
 Une fois activée, la recherche par le sens complète la recherche par mots-clés sur cinq surfaces :
 
 - **Recherche rapide (`⌘P` / `Ctrl+P`) et Explorateur** : les résultats exacts apparaissent instantanément, puis les notes et médias proches par le sens s'ajoutent avec un badge **Sémantique**, **Visuel** ou **Audio**.
-- **Notes similaires** : un bandeau repliable sous la note ouverte propose les notes les plus proches dans vos Espaces déverrouillés.
+- **Carte des notes (`⇧⌘G` / `Ctrl+Shift+G`)** : ouvrez l'icône de carte dans la barre latérale pour explorer vos notes indexées sous forme de constellation 2D, avec nébuleuses thématiques, liens `::note`, vue radar Locale autour d'une note sélectionnée, concepts clés, notes les plus proches et blocs vectorisés.
 - **Bibliothèque Fichiers** : ouvrez la galerie des fichiers et décrivez le sujet d'une photo, d'une vidéo, d'un son ou d'un document PDF pour le retrouver sans connaître son nom de fichier.
 - **Historique du presse-papiers (Maccy)** : recherchez par idée dans vos textes et captures copiés depuis la palette bureau (les vecteurs restent uniquement en local dans `clipboard-history/vectors.bin`, jamais sur Drive, et sont purgés dès la suppression d'un élément).
 - **Assistants IA (MCP)** : lorsque le serveur MCP local est activé, l'outil `search_notes` accepte les modes `hybrid` (par défaut), `lexical` et `semantic`.
@@ -34,7 +34,7 @@ Une fois activée, la recherche par le sens complète la recherche par mots-clé
 Votre téléphone ne télécharge aucun modèle et n'exécute aucun calcul d'IA en local. Activez simplement **Synchroniser l'index via Google Drive** sur ordinateur :
 
 - Votre ordinateur calcule des vecteurs quantifiés compacts (256 dimensions, `int8`) et les synchronise via votre Google Drive (`semantic-index.nidx`).
-- Android et iOS utilisent directement cet index synchronisé pour afficher le bandeau **Notes similaires** sous la note ouverte.
+- Android et iOS utilisent directement cet index synchronisé pour afficher la **Carte des notes** sur téléphone, sans téléchargement de modèle ni calcul local.
 
 ## 4. Confidentialité, coffres verrouillés et Trousseau
 

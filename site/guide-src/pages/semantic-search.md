@@ -4,7 +4,7 @@ Find notes, PDF documents, photos, videos, voice recordings, and copied snippets
 
 Semantic search is powered locally on your computer by **EmbeddingGemma 2 (Q4, Apache 2.0)** running on ONNX Runtime. Nothing is sent to a remote AI service, and semantic search stays turned off until you choose to enable it and download a pack.
 
-::media{light="/assets/guide/guide-semantic-search.jpg" dark="/assets/guide/guide-semantic-search-dark.jpg" alt="Noteelus Semantic search settings showing modular Text, Vision, and Audio model packs, Google Drive index sync, Similar notes toggle, hybrid Quick Search results with Semantic and Visual tags, and the Similar notes strip." caption="Enable local semantic search in Settings -> Semantic search, choose which packs to download, and browse related notes across desktop and phone."}
+::media{light="/assets/guide/guide-semantic-search.jpg" dark="/assets/guide/guide-semantic-search-dark.jpg" alt="Noteelus Semantic search settings showing modular Text, Vision, and Audio model packs, Google Drive index sync, hybrid Quick Search results with Semantic and Visual tags, and the interactive Notes Map constellation." caption="Enable local semantic search in Settings -> Semantic search, choose which packs to download, and explore related notes in DeepSearch and Notes Map across desktop and phone."}
 
 ## 1. Enable & Download Model Packs
 
@@ -24,7 +24,7 @@ To keep memory usage at zero when not searching or indexing, the local engine au
 Once installed, semantic search works alongside exact keyword search across five places in Noteelus:
 
 - **Quick Search (`⌘P` / `Ctrl+P`) & Explorer**: Exact keyword matches stay at the top for instant feedback, followed after a brief pause by meaning-based results tagged **Semantic**, **Visual**, or **Audio**.
-- **Similar Notes**: Displays a collapsible strip below the open note linking the closest related notes across your unlocked Spaces.
+- **Notes Map (`⇧⌘G` / `Ctrl+Shift+G`)**: Open the side-rail map icon to explore your indexed notes as a 2D semantic constellation with cluster labels, explicit `::note` links, a Local radar view around any selected note, key concepts, closest neighbors, and vectorized passages.
 - **Files Library**: Open the Files gallery from the toolbar or sidebar and describe what a photo, video, sound, or PDF contains to locate it without exact filenames.
 - **Clipboard History (Maccy)**: Search previously copied text, links, file lists, and screenshots by idea inside the desktop clipboard palette (vectors stay in `clipboard-history/vectors.bin` only on that computer and are pruned immediately when items expire or are cleared).
 - **AI Assistants (MCP)**: When the local MCP server is active, the `search_notes` tool supports `hybrid` (default), `lexical`, and `semantic` modes.
@@ -34,7 +34,7 @@ Once installed, semantic search works alongside exact keyword search across five
 Mobile devices do not download the ONNX models or run heavy AI embeddings locally. Instead, turn on **Sync index via Google Drive** on your computer:
 
 - Your desktop computes compact quantized vectors (256 dimensions, `int8`) and syncs them through your own Google Drive (`semantic-index.nidx`).
-- Android and iOS read those synced vectors directly to display **Similar notes** under open notes with zero extra storage or model compute.
+- Android and iOS read those synced vectors directly to power the **Notes Map** on your phone with zero extra storage or model compute.
 
 ## 4. Privacy, Locked Folders & Keychain
 

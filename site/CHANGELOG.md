@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.201] - 2026-12-14
+- Added the interactive **Notes Map** (`⇧⌘G` / `Ctrl+Shift+G` and dedicated side-rail icon) to explore indexed notes as a semantic 2D constellation with cluster nebulas, curved semantic and explicit `::note` links, optional media nodes, a **Local** concentric radar view around a selected note, and a floating glass inspector showing key concepts, closest neighbors, a 256D vector waveform, and vectorized blocks.
+- Removed the **Similar notes** strip from the open note view and Settings so semantic discovery stays focused in **DeepSearch** and **Notes Map**, while continuing to sync compact quantized vectors via Google Drive so Android and iOS can browse **Notes Map** without downloading models locally.
+
 ## [1.0.200] - 2026-12-14
 - Kept the **About → Crash log** action buttons (`Open log`, `Clear`, `Copy`) on a single row inside the desktop Settings side panel instead of wrapping awkwardly.
 
