@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.192] - 2026-12-14
+- Fixed desktop **Screenshot**, **OCR**, and **Webclip Easel** captures breaking hover tooltips and popovers: Noteelus now freezes every display at full native Retina/HiDPI resolution (prioritizing the monitor under the cursor first) before opening the selection overlay, renders the frozen frame behind the dimmed selection cutout, and crops the final PNG directly from the pre-captured frame with zero post-selection delay.
+
 ## [1.0.191] - 2026-12-13
 - Dramatically improved **NoteeGraph** rendering, scrolling, and hover performance: pre-computed axes, `TextLayoutResult`s (with an expanded text measurer cache), `Path`s, and `Brush`es inside `drawWithCache`; added an offscreen resting `ImageBitmap` cache (throttled during live resize, height-slider drag, and rapid typing, while keeping crisp vector output for PDF/image exports); removed expensive Skia `clipPath` / `ClipOp.Difference` passes; and moved hover tracking and pane hover-ring animations completely to the draw phase with O(log N) binary search and zero recompositions.
 - Extended the **Files** library (and gallery picker) so every media type and document can be opened directly in large view or played without needing to insert it into a note: videos and sounds now open inside the full-window **Large View** (with a new centered audio player stage, Spacebar play/pause, volume/mute controls, and automatic pause on close or container lock), PDFs and other documents open via the system viewer, and every tile gains a one-click hover open button, a bottom-bar **Open large / Play / Open** action button when selected (even with no note open), and extended long-press and `Enter` shortcuts across all file types.
