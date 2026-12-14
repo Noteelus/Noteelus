@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.193] - 2026-12-14
+- Fixed narrow **Agenda** day-column task layout so task titles no longer wrap awkwardly mid-word when substeps or board indicators are present: moved the substep completion progress bar and percentage pill below the title (matching board cards), removed permanently reserved trailing whitespace by overlaying the hover `…` menu button cleanly without reflow, and top-aligned checkboxes and indicators with line 1.
+
 ## [1.0.192] - 2026-12-14
 - Fixed desktop **Screenshot**, **OCR**, and **Webclip Easel** captures breaking hover tooltips and popovers: Noteelus now freezes every display at full native Retina/HiDPI resolution (prioritizing the monitor under the cursor first) before opening the selection overlay, renders the frozen frame behind the dimmed selection cutout, and crops the final PNG directly from the pre-captured frame with zero post-selection delay.
 
