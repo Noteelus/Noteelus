@@ -29,14 +29,23 @@ Once installed, semantic search works alongside exact keyword search across five
 - **Clipboard History (Maccy)**: Search previously copied text, links, file lists, and screenshots by idea inside the desktop clipboard palette (vectors stay in `clipboard-history/vectors.bin` only on that computer and are pruned immediately when items expire or are cleared).
 - **AI Assistants (MCP)**: When the local MCP server is active, the `search_notes` tool supports `hybrid` (default), `lexical`, and `semantic` modes.
 
-## 3. Phone & Google Drive Sync
+## 3. Explore Your Notes Map
+
+::media{light="/assets/guide/guide-notes-map.jpg" dark="/assets/guide/guide-notes-map-dark.jpg" alt="Interactive Notes Map in Noteelus showing thematic cluster nebulas, semantic connections, ::note links, attached media nodes, and the floating glass inspector with key concepts, closest notes, 256D vector waveform, and vectorized blocks." caption="Open Notes Map from the side rail or with ⇧⌘G / Ctrl+Shift+G to explore semantic clusters, note connections, and vectorized passages."}
+
+- **Open the map**: Click the map icon in the side rail or press `⇧⌘G` (`Ctrl+Shift+G` on Windows and Linux).
+- **All & Local views**: Switch between **All** (the full 2D constellation with thematic cluster nebulas, semantic connections, explicit `::note` links, and optional media or unindexed notes filtered by Space and similarity threshold) and **Local** (concentric similarity rings centered on the selected note).
+- **Floating inspector**: Select any node to inspect its key concepts, closest neighboring notes with similarity percentages, 256D vector waveform, and vectorized blocks, then jump straight to the note or switch to its Local radar view.
+- **Automatic re-indexing**: Whenever you edit a note, background indexing updates its vectors automatically. You can also trigger an on-demand re-index from the coverage status popover at the top left of the map or in **Settings → Semantic search**.
+
+## 4. Phone & Google Drive Sync
 
 Mobile devices do not download the ONNX models or run heavy AI embeddings locally. Instead, turn on **Sync index via Google Drive** on your computer:
 
 - Your desktop computes compact quantized vectors (256 dimensions, `int8`) and syncs them through your own Google Drive (`semantic-index.nidx`).
 - Android and iOS read those synced vectors directly to power the **Notes Map** on your phone with zero extra storage or model compute.
 
-## 4. Privacy, Locked Folders & Keychain
+## 5. Privacy, Locked Folders & Keychain
 
 - **100% local indexing**: Your text, images, and audio stay on your computer and never leave via an external AI API.
 - **Encrypted folders**: Unlocked encrypted folders store AES-GCM sealed vectors only (`sealed-semantic-index.nidx` on Drive), and encrypted audio is decoded strictly in memory without temporary disk files.

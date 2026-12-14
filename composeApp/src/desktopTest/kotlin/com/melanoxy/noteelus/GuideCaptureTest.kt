@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,14 +70,29 @@ import com.melanoxy.noteelus.ui.mcp.McpToastCard
 import com.melanoxy.noteelus.ui.screens.settings.McpActivityCard
 import com.melanoxy.noteelus.ui.screens.settings.McpClientsCard
 import com.melanoxy.noteelus.ui.screens.settings.McpControlsCard
+import com.melanoxy.noteelus.data.semantic.NotesMapChunkInfo
+import com.melanoxy.noteelus.data.semantic.NotesMapCluster
+import com.melanoxy.noteelus.data.semantic.NotesMapCoverage
+import com.melanoxy.noteelus.data.semantic.NotesMapEdge
+import com.melanoxy.noteelus.data.semantic.NotesMapEdgeKind
+import com.melanoxy.noteelus.data.semantic.NotesMapGraph
+import com.melanoxy.noteelus.data.semantic.NotesMapNode
+import com.melanoxy.noteelus.data.semantic.NotesMapNodeKind
 import com.melanoxy.noteelus.data.semantic.SemanticController
+import com.melanoxy.noteelus.data.semantic.SemanticModality
 import com.melanoxy.noteelus.data.semantic.SemanticPackKind
 import com.melanoxy.noteelus.data.semantic.SemanticPackState
 import com.melanoxy.noteelus.data.semantic.SemanticSearchBridge
 import com.melanoxy.noteelus.data.semantic.SemanticSearchService
 import com.melanoxy.noteelus.data.semantic.SemanticSettingsSnapshot
-import com.melanoxy.noteelus.data.semantic.SimilarNoteItem
-import com.melanoxy.noteelus.ui.screens.composition.SimilarNotesStrip
+import com.melanoxy.noteelus.ui.components.items.actionBar.AgendaEntrySign
+import com.melanoxy.noteelus.ui.components.items.actionBar.FilesEntrySign
+import com.melanoxy.noteelus.ui.components.items.actionBar.NotesMapEntrySign
+import com.melanoxy.noteelus.ui.screens.notesMap.NotesMapContent
+import com.melanoxy.noteelus.ui.screens.notesMap.NotesMapFilterState
+import com.melanoxy.noteelus.ui.screens.notesMap.NotesMapLabels
+import com.melanoxy.noteelus.ui.screens.notesMap.NotesMapSpaceOption
+import com.melanoxy.noteelus.ui.screens.notesMap.NotesMapViewMode
 import com.melanoxy.noteelus.ui.screens.settings.SemanticSettingsSection
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetInstanceEntity
@@ -1660,7 +1677,6 @@ class GuideCaptureTest {
             visionEnabled = true,
             audioEnabled = false,
             driveSyncEnabled = true,
-            showSimilarNotes = true,
             installedVersion = "2026-10-06-q4",
             textPack = SemanticPackState.Installed("2026-10-06-q4", 206L * 1024L * 1024L),
             visionPack = SemanticPackState.Installed("2026-10-06-q4", 109L * 1024L * 1024L),
@@ -1670,15 +1686,9 @@ class GuideCaptureTest {
             indexedFileVectors = 38,
             indexedSealedVectors = 12,
         )
-        val demoSimilar = listOf(
-            SimilarNoteItem(101L, "demo-1", "Lisbon Weekend", null, 3L, "Travel", AccentColor.Coral, "Trips", 0.84f),
-            SimilarNoteItem(102L, "demo-2", "Flight & Hotel Receipts", null, 3L, "Travel", AccentColor.Coral, "Bookings", 0.76f),
-            SimilarNoteItem(103L, "demo-3", "Portugal Food Notes", null, 1L, "Personal", AccentColor.Green, "Ideas", 0.71f),
-        )
         val mockService = object : SemanticSearchService {
             private val flow = kotlinx.coroutines.flow.MutableStateFlow(demoSnapshot)
             override val settingsFlow: kotlinx.coroutines.flow.StateFlow<SemanticSettingsSnapshot> = flow
-            override suspend fun findSimilarNotes(openNoteUuid: String, limit: Int): List<SimilarNoteItem> = demoSimilar
         }
         val noopController = object : SemanticController {
             override fun setEnabled(enabled: Boolean) {}
@@ -1859,16 +1869,79 @@ class GuideCaptureTest {
                                             .background(Notee.colors.cardBg)
                                             .border(1.dp, Notee.colors.cardBorder, cardShape)
                                             .padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp),
                                     ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Icon(
+                                                    imageVector = NotesMapEntrySign,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(14.dp),
+                                                    tint = Notee.colors.accent,
+                                                )
+                                                Text(
+                                                    text = "Notes Map",
+                                                    style = com.melanoxy.noteelus.ui.theme.NoteeStyle().copy(
+                                                        fontSize = 12.5.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = Notee.colors.text,
+                                                    ),
+                                                )
+                                            }
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(999.dp))
+                                                    .background(Notee.colors.accent.copy(alpha = 0.14f))
+                                                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                                            ) {
+                                                Text(
+                                                    text = "142 / 150 indexed",
+                                                    style = com.melanoxy.noteelus.ui.theme.NoteeStyle().copy(
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = Notee.colors.accent,
+                                                    ),
+                                                )
+                                            }
+                                        }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            val clusterBadges = listOf(
+                                                "Travel · Lisbon" to Notee.colors.accent,
+                                                "Work · ONNX" to Color(0xFF4A90E2),
+                                                "Recipes" to Color(0xFF34A853),
+                                            )
+                                            for ((label, tint) in clusterBadges) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(999.dp))
+                                                        .background(tint.copy(alpha = if (Notee.colors.isDark) 0.16f else 0.11f))
+                                                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                                                ) {
+                                                    Text(
+                                                        text = label,
+                                                        style = com.melanoxy.noteelus.ui.theme.NoteeStyle().copy(
+                                                            fontSize = 10.sp,
+                                                            fontWeight = FontWeight.Medium,
+                                                            color = tint,
+                                                        ),
+                                                    )
+                                                }
+                                            }
+                                        }
                                         Text(
-                                            text = "Inside Open Note (Desktop & Mobile via Drive Sync)",
+                                            text = "Interactive 2D constellation from the side rail (Cmd+Shift+G / Ctrl+Shift+G), synced via Drive to phone.",
                                             style = com.melanoxy.noteelus.ui.theme.NoteeStyle().copy(
-                                                fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 11.sp,
                                                 color = Notee.colors.textMuted,
                                             ),
                                         )
-                                        SimilarNotesStrip(openNoteUuid = "demo-open", onOpenNote = {})
                                     }
                                 }
                             }
@@ -1884,6 +1957,235 @@ class GuideCaptureTest {
             captureVariant("guide-semantic-search-dark.png", ThemeMode.Dark, DarkBackground.Ink)
         } finally {
             SemanticSearchBridge.detach(mockService)
+            java.util.Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun captureNotesMapGuide() {
+        if (!shouldRun()) return
+        val prevLocale = java.util.Locale.getDefault()
+        java.util.Locale.setDefault(java.util.Locale.ENGLISH)
+        fun spectrum64(seed: Int): List<Float> = List(64) { i ->
+            val raw = kotlin.math.sin((i + 1) * (seed * 0.37 + 1.13)) +
+                0.6 * kotlin.math.cos((i + 3) * (seed * 0.71 + 0.41)) -
+                0.35 * kotlin.math.sin((i + 5) * 2.17)
+            (raw / 1.95).toFloat().coerceIn(-1f, 1f)
+        }
+        val nodes = listOf(
+            NotesMapNode("n1", NotesMapNodeKind.NOTE, 1L, "u1", "ONNX Architecture", "cpu", 1L, "Work", AccentColor.Blue, ContainerColor.Blue, "Projects / AI", "EmbeddingGemma 2 Q4 pipeline in 256 quantized int8 dimensions.", true, false, true, 4, 2, 3, -0.52f, -0.34f, spectrum64(1), listOf(NotesMapChunkInfo(3, "EmbeddingGemma 2 ONNX Runtime Q4 + Matryoshka 256D", SemanticModality.TEXT)), listOf("onnx", "embedding", "vectors", "runtime")),
+            NotesMapNode("n2", NotesMapNodeKind.NOTE, 2L, "u2", "Drive Vector Sync", "cloud", 1L, "Work", AccentColor.Blue, ContainerColor.Blue, "Projects / AI", "Compact differential index synced to phone without local compute.", true, false, false, 3, 1, 2, -0.72f, -0.14f, spectrum64(2), emptyList(), listOf("drive", "android", "vectors")),
+            NotesMapNode("n3", NotesMapNodeKind.NOTE, 3L, "u3", "Vault Encryption Notes", "lock", 1L, "Work", AccentColor.Blue, ContainerColor.Violet, "Vault / Security", "AES-GCM sealed vectors unlocked strictly in memory.", true, true, false, 2, 1, 2, -0.30f, -0.44f, spectrum64(3), emptyList(), listOf("aes-gcm", "vault", "cipher")),
+            NotesMapNode("n4", NotesMapNodeKind.NOTE, 4L, "u4", "CPU Latency Benchmark", "chart", 1L, "Work", AccentColor.Blue, ContainerColor.Blue, "Projects / AI", "Sub-50 ms inference per query on desktop.", true, false, false, 2, 0, 2, -0.58f, -0.58f, spectrum64(4), emptyList(), listOf("benchmark", "latency", "cpu")),
+            NotesMapNode(
+                id = "n5",
+                kind = NotesMapNodeKind.NOTE,
+                noteId = 5L,
+                noteUuid = "u5",
+                title = "Lisbon Getaway",
+                icon = "plane",
+                spaceId = 2L,
+                spaceName = "Personal",
+                spaceAccentColor = AccentColor.Coral,
+                containerColor = ContainerColor.Coral,
+                pathLabel = "Travel / Europe",
+                snippet = "Tram 28, Alfama at sunset, and warm pasteis de nata.",
+                isIndexed = true,
+                isEncryptedUnlocked = false,
+                isFavorite = true,
+                chunkCount = 4,
+                explicitLinkCount = 2,
+                semanticNeighborCount = 4,
+                x = 0.44f,
+                y = -0.18f,
+                vectorFingerprint = spectrum64(5),
+                chunks = listOf(
+                    NotesMapChunkInfo(1, "Lisbon itinerary: arrive in Baixa, ride Tram 28 up to Alfama.", SemanticModality.TEXT),
+                    NotesMapChunkInfo(14, "Sunset viewpoint at Santa Luzia and Belem waterfront.", SemanticModality.TEXT),
+                    NotesMapChunkInfo(28, "Stops: Pasteis de Belem, A Brasileira cafe, evening fado.", SemanticModality.TEXT),
+                    NotesMapChunkInfo(41, "Round-trip Porto coastal train tickets booked.", SemanticModality.TEXT),
+                ),
+                concepts = listOf("lisbon", "alfama", "tram", "portugal", "belem"),
+            ),
+            NotesMapNode("n6", NotesMapNodeKind.NOTE, 6L, "u6", "Alfama Hotels & Cafes", "coffee", 2L, "Personal", AccentColor.Coral, ContainerColor.Coral, "Travel / Europe", "Quiet miradouros and small boutique stays.", true, false, false, 2, 1, 2, 0.64f, -0.42f, spectrum64(6), emptyList(), listOf("alfama", "cafes", "hotels")),
+            NotesMapNode("n7", NotesMapNodeKind.NOTE, 7L, "u7", "Porto October Notebook", "compass", 2L, "Personal", AccentColor.Coral, ContainerColor.Gold, "Travel / Europe", "Lello bookshop, Dom Luis bridge, and Douro valley.", true, false, false, 3, 1, 2, 0.72f, 0.04f, spectrum64(7), emptyList(), listOf("porto", "douro", "portugal")),
+            NotesMapNode("n13", NotesMapNodeKind.NOTE, 13L, "u13", "Coastal Train Route", "train", 2L, "Personal", AccentColor.Coral, ContainerColor.Coral, "Travel / Europe", "Lisbon -> Sintra -> Cascais day transfers.", true, false, false, 2, 0, 2, 0.24f, 0.02f, spectrum64(13), emptyList(), listOf("train", "sintra", "lisbon")),
+            NotesMapNode("f1", NotesMapNodeKind.IMAGE, 5L, "u5", "sunset-tagus.jpg", null, 2L, "Personal", AccentColor.Coral, ContainerColor.Coral, "Travel / Europe · Lisbon Getaway", "Golden light over the Tagus from Santa Luzia.", true, false, false, 1, 0, 1, 0.30f, -0.38f, spectrum64(15)),
+            NotesMapNode("n8", NotesMapNodeKind.NOTE, 8L, "u8", "Caramelized Apple Tart", "recipe", 3L, "Home", AccentColor.Green, ContainerColor.Green, "Kitchen / Desserts", "Crisp pastry, Golden apples, and cinnamon.", true, false, false, 2, 1, 2, 0.06f, 0.50f, spectrum64(8), emptyList(), listOf("apples", "tart", "cinnamon")),
+            NotesMapNode("n9", NotesMapNodeKind.NOTE, 9L, "u9", "Brittany Crepes", "utensils", 3L, "Home", AccentColor.Green, ContainerColor.Green, "Kitchen / Desserts", "1h batter rest and salted butter.", true, false, false, 2, 1, 2, -0.16f, 0.62f, spectrum64(9), emptyList(), listOf("crepes", "butter", "batter")),
+            NotesMapNode("n10", NotesMapNodeKind.NOTE, 10L, "u10", "Saturday Dinner Menu", "book", 3L, "Home", AccentColor.Green, ContainerColor.Green, "Kitchen / Meals", "Light starter + apple tart dessert.", true, false, false, 1, 1, 2, 0.28f, 0.64f, spectrum64(10), emptyList(), listOf("menu", "dinner", "dessert")),
+            NotesMapNode("n11", NotesMapNodeKind.NOTE, 11L, "u11", "Quick Scratch Ideas", "pencil", 1L, "Work", AccentColor.Blue, null, "Inbox", "To sort later", false, false, false, 0, 1, 0, -0.82f, 0.42f),
+            NotesMapNode("n12", NotesMapNodeKind.NOTE, 12L, "u12", "Hardware Shopping List", "shopping_cart", 3L, "Home", AccentColor.Green, null, "Workshop", "Screws and matte varnish", false, false, false, 0, 0, 0, 0.78f, 0.56f),
+        )
+        val edges = listOf(
+            NotesMapEdge("n1", "n2", NotesMapEdgeKind.SEMANTIC, 0.84f),
+            NotesMapEdge("n1", "n3", NotesMapEdgeKind.SEMANTIC, 0.78f),
+            NotesMapEdge("n1", "n4", NotesMapEdgeKind.SEMANTIC, 0.76f),
+            NotesMapEdge("n2", "n4", NotesMapEdgeKind.SEMANTIC, 0.69f),
+            NotesMapEdge("n1", "n2", NotesMapEdgeKind.EXPLICIT_LINK, 1f),
+            NotesMapEdge("n1", "n11", NotesMapEdgeKind.EXPLICIT_LINK, 1f),
+            NotesMapEdge("n5", "n6", NotesMapEdgeKind.SEMANTIC, 0.86f),
+            NotesMapEdge("n5", "n13", NotesMapEdgeKind.SEMANTIC, 0.79f),
+            NotesMapEdge("n5", "n7", NotesMapEdgeKind.SEMANTIC, 0.72f),
+            NotesMapEdge("n6", "n7", NotesMapEdgeKind.SEMANTIC, 0.66f),
+            NotesMapEdge("n5", "n6", NotesMapEdgeKind.EXPLICIT_LINK, 1f),
+            NotesMapEdge("n5", "n13", NotesMapEdgeKind.EXPLICIT_LINK, 1f),
+            NotesMapEdge("n5", "f1", NotesMapEdgeKind.ATTACHMENT, 1f),
+            NotesMapEdge("n6", "f1", NotesMapEdgeKind.SEMANTIC, 0.64f),
+            NotesMapEdge("n8", "n9", NotesMapEdgeKind.SEMANTIC, 0.81f),
+            NotesMapEdge("n8", "n10", NotesMapEdgeKind.SEMANTIC, 0.73f),
+            NotesMapEdge("n8", "n10", NotesMapEdgeKind.EXPLICIT_LINK, 1f),
+        )
+        val clusters = listOf(
+            NotesMapCluster("c0", "ONNX · Architecture", listOf("n1", "n2", "n3", "n4"), -0.53f, -0.37f, 0.34f, AccentColor.Blue, ContainerColor.Blue),
+            NotesMapCluster("c1", "Travel · Lisbon", listOf("n5", "n6", "n7", "n13", "f1"), 0.47f, -0.18f, 0.36f, AccentColor.Coral, ContainerColor.Coral),
+            NotesMapCluster("c2", "Kitchen · Desserts", listOf("n8", "n9", "n10"), 0.06f, 0.59f, 0.29f, AccentColor.Green, ContainerColor.Green),
+        )
+        val graph = NotesMapGraph(
+            nodes = nodes,
+            edges = edges,
+            coverage = NotesMapCoverage(
+                totalAccessibleNotes = 13,
+                indexedNotes = 11,
+                unindexedNotes = 2,
+                indexedVectorRows = 31,
+                indexedMediaNodes = 1,
+                indexedSealedNotes = 1,
+                lockedContainerCount = 1,
+                modelVersion = "2026-10-06-q4",
+                explicitLinkCount = 4,
+                semanticEdgeCount = 12,
+            ),
+            clusters = clusters,
+        )
+        val spaces = listOf(
+            NotesMapSpaceOption(1L, "Work", AccentColor.Blue),
+            NotesMapSpaceOption(2L, "Personal", AccentColor.Coral),
+            NotesMapSpaceOption(3L, "Home", AccentColor.Green),
+        )
+        val snapshot = SemanticSettingsSnapshot(
+            isDesktopEngineSupported = true,
+            enabled = true,
+            installedVersion = "2026-10-06-q4",
+            textPack = SemanticPackState.Installed("2026-10-06-q4", 206L * 1024 * 1024),
+            indexedNoteVectors = 30,
+            indexedFileVectors = 1,
+            indexedSealedVectors = 2,
+        )
+        val labels = NotesMapLabels(
+            title = "Notes Map",
+            searchHint = "Highlight a note…",
+            clearSearchA11y = "Clear search",
+            modeGlobal = "All",
+            modeLocal = "Local",
+            allSpaces = "All spaces",
+            filtersButton = "Filters",
+            closeA11y = "Close Notes Map",
+            coverageBadge = { i, t -> "$i / $t indexed" },
+            coverageIndexingProgress = { d, t -> "Indexing $d / $t…" },
+            diagTitle = "Indexing status",
+            diagIndexedNotes = { i, t -> "$i of $t accessible notes indexed" },
+            diagVectorsRow = { c -> "Stored vectors: $c" },
+            diagMediaRow = { c -> "Indexed media: $c" },
+            diagSealedRow = { c -> "Unlocked vault notes: $c" },
+            diagLockedNotice = { c -> "$c locked encrypted container(s) hidden" },
+            diagModelRow = { v -> "EmbeddingGemma 2 · $v" },
+            diagModelNone = "No active vector index",
+            diagReindexAction = "Re-index",
+            diagOpenSettingsAction = "Enable semantic search",
+            diagMobileSyncHint = "Synced automatically from your computer via Google Drive.",
+            filterSimilarityLabel = { p -> "Similarity threshold: $p%" },
+            filterSemanticEdges = "Semantic connections",
+            filterExplicitLinks = "Explicit ::note links",
+            filterMediaNodes = "Indexed attachments",
+            filterUnindexedNotes = "Unindexed notes (outer ring)",
+            inspectorIndexedChip = { c -> "Indexed · $c block(s)" },
+            inspectorUnindexedChip = "Not indexed yet",
+            inspectorMediaChip = "Indexed media",
+            inspectorLinksStat = { e, s -> "$e ::note · $s semantic" },
+            inspectorConceptsTitle = "Key concepts",
+            inspectorVectorLabel = "256D vector fingerprint",
+            inspectorNeighborsTitle = "Closest notes",
+            inspectorChunksTitle = { c -> "Vectorized blocks ($c)" },
+            inspectorChunksMore = { c -> "+$c more" },
+            inspectorShowAll = "Show all",
+            inspectorOpenNote = "Open note",
+            inspectorCenterLocal = "Local view",
+            inspectorEncryptedBadge = "Unlocked vault",
+            legendIndexed = "Indexed",
+            legendUnindexed = "Unindexed",
+            legendSemantic = "Semantic",
+            legendExplicit = "::note",
+            zoomInA11y = "Zoom in",
+            zoomOutA11y = "Zoom out",
+            zoomFitA11y = "Reset view",
+        )
+        try {
+            fun captureMapVariant(outName: String, themeMode: ThemeMode, darkBg: DarkBackground) {
+                TestScene(width = 2560, height = 1600, density = 2f) {
+                    NoteeTheme(themeMode = themeMode, darkBackground = darkBg, accent = AccentColor.Coral) {
+                        Row(modifier = Modifier.fillMaxSize().background(Notee.colors.windowBg)) {
+                            Column(
+                                modifier = Modifier
+                                    .padding(start = 10.dp, end = 6.dp, top = 74.dp, bottom = 14.dp)
+                                    .align(Alignment.Bottom),
+                                verticalArrangement = Arrangement.Bottom,
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                val cardBg = if (Notee.colors.isDark) Notee.colors.menuBg else Notee.colors.cardBg
+                                val idleTint = if (Notee.colors.isDark) Notee.colors.icon.copy(alpha = 0.88f) else Color(0xFF475569)
+                                Column(
+                                    modifier = Modifier
+                                        .shadow(3.dp, RoundedCornerShape(10.dp), clip = false)
+                                        .background(cardBg, RoundedCornerShape(10.dp))
+                                        .border(0.75.dp, Notee.colors.border, RoundedCornerShape(10.dp))
+                                        .padding(5.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                                        Icon(AgendaEntrySign, contentDescription = null, modifier = Modifier.size(16.dp), tint = idleTint)
+                                    }
+                                    Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                                        Icon(FilesEntrySign, contentDescription = null, modifier = Modifier.size(16.dp), tint = idleTint)
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .background(Notee.colors.accent.copy(alpha = 0.14f), RoundedCornerShape(7.dp)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(NotesMapEntrySign, contentDescription = null, modifier = Modifier.size(16.dp), tint = Notee.colors.accent)
+                                    }
+                                }
+                            }
+                            NotesMapContent(
+                                graph = graph,
+                                filterState = NotesMapFilterState(viewMode = NotesMapViewMode.GLOBAL),
+                                onFilterChange = {},
+                                spaces = spaces,
+                                openNoteId = 1L,
+                                selectedNodeId = "n5",
+                                onSelectNode = {},
+                                semanticSnapshot = snapshot,
+                                defaultAccent = AccentColor.Coral,
+                                labels = labels,
+                                onOpenNote = {},
+                                onOpenSettings = {},
+                                onReindexNow = {},
+                                onClose = {},
+                                modifier = Modifier.weight(1f).fillMaxSize(),
+                            )
+                        }
+                    }
+                }.use { scene ->
+                    scene.renderFrame()
+                    savePng(decodePng(scene.pngAtTheClock()), File(outRoot, outName))
+                }
+            }
+            captureMapVariant("guide-notes-map.png", ThemeMode.Light, DarkBackground.Graphite)
+            captureMapVariant("guide-notes-map-dark.png", ThemeMode.Dark, DarkBackground.Graphite)
+        } finally {
             java.util.Locale.setDefault(prevLocale)
         }
     }

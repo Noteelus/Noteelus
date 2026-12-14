@@ -18,7 +18,7 @@ Tudo fica armazenado localmente no seu computador ou celular. Você não precisa
 - [Sincronização entre computador e celular](/guide/phone-and-sync/) | Envie o app Android para o seu celular com um código QR e sincronize entre dispositivos usando o seu próprio Google Drive.
 - [Trabalho em equipe, compartilhamento e Wi-Fi local](/guide/teamwork-and-sharing/) | Compartilhe um plano de viagem por link ou edite notas em conjunto na mesma rede Wi-Fi com os Espaços LAN.
 - [Assistentes de IA (MCP)](/guide/ai-assistants-mcp/) | Conecte Claude, Cursor ou Antigravity localmente para buscar e editar notas, fórmulas, agenda e anexos.
-- [Busca semântica e visual](/guide/semantic-search/) | Encontre notas, fotos, vídeos, áudios e itens da área de transferência pelo significado no computador, com Notas similares no celular.
+- [Busca semântica e visual](/guide/semantic-search/) | Encontre notas, fotos, vídeos, áudios e itens da área de transferência pelo significado no computador e explore o Mapa de notas no computador e no celular.
 - [Pastas privadas bloqueadas](/guide/privacy-and-vaults/) | Tranque passaportes, documentos fiscais e diários pessoais com senha ou biometria.
 - [Senhas, códigos 2FA e cartões](/guide/keychain/) | Salve logins, códigos 2FA de 6 dígitos e cartões de pagamento com preenchimento automático no Android e digitação automática no computador.
 :::

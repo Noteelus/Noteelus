@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.200",
+  "version": "1.0.201",
   "publishedAt": "2026-12-14",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.200",
-  "summary": "- Kept the **About \u2192 Crash log** action buttons (`Open log`, `Clear`, `Copy`) on a single row inside the desktop Settings side panel instead of wrapping awkwardly.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.201",
+  "summary": "- Added the interactive **Notes Map** (`\u21e7\u2318G` / `Ctrl+Shift+G` and dedicated side-rail icon) to explore indexed notes as a semantic 2D constellation with cluster nebulas, curved semantic and explicit `::note` links, optional media nodes, a **Local** concentric radar view around a selected note, and a floating glass inspector showing key concepts, closest neighbors, a 256D vector waveform, and vectorized blocks. - Removed the **Similar notes** strip from the open note view and Settings so semantic discovery stays focused in **DeepSearch** and **Notes Map**, while continuing to sync compact quantized vectors via Google Drive so Android and iOS can browse **Notes Map** without downloading models locally.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.200-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.200/Noteelus-1.0.200-mac-apple-silicon.pkg",
-      "size": 143069588,
-      "sha256": "7564aa020f2447604db3d661bd0e9bcc5092e1ef28965b8b4e47bd57b2ed9be6"
+      "name": "Noteelus-1.0.201-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.201/Noteelus-1.0.201-mac-apple-silicon.pkg",
+      "size": 143470995,
+      "sha256": "d894c18805d33d6e5da366a983abe249882912a6d57c4a25d132c449de1ee045"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.200-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.200/Noteelus-1.0.200-mac-intel.pkg",
-      "size": 156371878,
-      "sha256": "a2a056fcf4ac8f0d087d80de1d4ebaf831b272b6ca2a8f34a52b47a159dc4366"
+      "name": "Noteelus-1.0.201-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.201/Noteelus-1.0.201-mac-intel.pkg",
+      "size": 156776430,
+      "sha256": "27d5e2e6d0122cd2c97abe72a81f6b3bf65c24bc2e592f3f57e1f8c3362b8f35"
     },
     "windows": {
-      "name": "Noteelus-1.0.200-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.200/Noteelus-1.0.200-windows.exe",
-      "size": 106219507,
-      "sha256": "0ece2bd4fc3ea70404dc9f11aab041a9448b06ed9d1dfb2578551cbc1c9787f6"
+      "name": "Noteelus-1.0.201-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.201/Noteelus-1.0.201-windows.exe",
+      "size": 106620205,
+      "sha256": "2f5508b310037b18bde6e9a867f6669afe415c07ad9fe7fa9e1cfb9f8887cc03"
     },
     "android": {
-      "name": "Noteelus-1.0.200-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.200/Noteelus-1.0.200-android.apk",
-      "size": 16152890,
-      "sha256": "05ec3567396262cb5b531ef482d3960da9d89b5397ab96097cdc7c14013617ca"
+      "name": "Noteelus-1.0.201-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.201/Noteelus-1.0.201-android.apk",
+      "size": 16231142,
+      "sha256": "67348c1f16f078e19c2263f4e6bb3439f2a687c4f927fc468b2c476a47687d3a"
     }
   }
 }

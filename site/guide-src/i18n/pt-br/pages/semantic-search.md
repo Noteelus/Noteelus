@@ -4,7 +4,7 @@ Encontre notas, documentos PDF, fotos, vídeos, gravações de voz e itens copia
 
 Tudo roda localmente no seu computador com o modelo **EmbeddingGemma 2 (Q4, Apache 2.0)** via ONNX Runtime. Nada é enviado a servidores externos de IA e o recurso permanece desativado até que você escolha ativá-lo e baixar um pacote.
 
-::media{light="/assets/guide/guide-semantic-search.jpg" dark="/assets/guide/guide-semantic-search-dark.jpg" alt="Configurações de Busca semântica do Noteelus mostrando os pacotes Texto, Visão e Áudio, sincronização de índice no Google Drive, opção Notas similares, resultados híbridos da Busca rápida e a faixa Notas similares." caption="Ative a busca semântica em Configurações -> Busca semântica, baixe os pacotes desejados e navegue por notas relacionadas no computador e no celular."}
+::media{light="/assets/guide/guide-semantic-search.jpg" dark="/assets/guide/guide-semantic-search-dark.jpg" alt="Configurações de Busca semântica do Noteelus mostrando os pacotes Texto, Visão e Áudio, sincronização de índice no Google Drive, resultados híbridos da Busca rápida e o cartão Mapa de notas." caption="Ative a busca semântica em Configurações -> Busca semântica, baixe os pacotes desejados e explore notas relacionadas na Busca rápida e no Mapa de notas no computador e no celular."}
 
 ## 1. Ativar e baixar pacotes do modelo
 
@@ -24,19 +24,28 @@ Após 5 minutos de inatividade, o motor descarrega automaticamente da memória R
 Depois de instalada, a busca por significado complementa a busca por palavras-chave em cinco pontos do Noteelus:
 
 - **Busca rápida (`⌘P` / `Ctrl+P`) e Explorador**: resultados exatos aparecem imediatamente, seguidos após uma breve pausa por correspondências semânticas marcadas com **Semântica**, **Visual** ou **Áudio**.
-- **Notas similares**: exibe uma faixa retrátil abaixo da nota aberta com as notas mais relacionadas nos seus Espaços desbloqueados.
+- **Mapa de notas (`⇧⌘G` / `Ctrl+Shift+G`)**: abra o ícone de mapa na barra lateral para explorar suas notas indexadas em uma constelação 2D com grupos temáticos, links `::note`, visão de radar Local em torno de uma nota selecionada, conceitos-chave, notas mais próximas e blocos vetorizados.
 - **Biblioteca de Arquivos**: abra a galeria e descreva o conteúdo de uma foto, vídeo, som ou PDF para encontrá-lo sem saber o nome exato do arquivo.
 - **Histórico da área de transferência (Maccy)**: pesquise por ideia entre textos e capturas copiadas (os vetores ficam apenas localmente em `clipboard-history/vectors.bin`, nunca no Drive, e são removidos assim que o item expira ou é apagado).
 - **Assistentes de IA (MCP)**: quando o servidor MCP local está ativo, a ferramenta `search_notes` aceita os modos `hybrid` (padrão), `lexical` e `semantic`.
 
-## 3. Celular e sincronização pelo Google Drive
+## 3. Explore seu Mapa de notas
+
+::media{light="/assets/guide/guide-notes-map.jpg" dark="/assets/guide/guide-notes-map-dark.jpg" alt="Mapa de notas interativo no Noteelus exibindo nebulosas de grupos temáticos, conexões semânticas, links ::note, mídias indexadas e o inspetor flutuante com conceitos-chave, notas mais próximas, onda vetorial 256D e blocos vetorizados." caption="Abra o Mapa de notas pela barra lateral ou com ⇧⌘G / Ctrl+Shift+G para explorar grupos semânticos, conexões e blocos vetorizados."}
+
+- **Abrir o mapa**: clique no ícone do mapa na barra lateral ou pressione `⇧⌘G` (`Ctrl+Shift+G` no Windows e Linux).
+- **Modos Tudo e Local**: alterne entre **Tudo** (constelação 2D completa com nebulosas temáticas, conexões semânticas, links `::note` e filtros por Espaço ou similaridade) e **Local** (anéis concêntricos de proximidade centralizados na nota selecionada).
+- **Inspetor flutuante**: selecione qualquer nó para ver seus conceitos-chave, notas mais próximas com percentual de similaridade, forma de onda vetorial 256D e blocos vetorizados, abrir a nota ou ativar a visão Local.
+- **Reindexação automática**: sempre que você edita uma nota, seus vetores são atualizados em segundo plano. Você também pode reindexar sob demanda pelo indicador de cobertura no topo do mapa ou em **Configurações → Busca semântica**.
+
+## 4. Celular e sincronização pelo Google Drive
 
 Os celulares não baixam modelos ONNX nem executam cálculos pesados de IA. Ative **Sincronizar índice via Google Drive** no computador:
 
 - O computador calcula vetores quantizados compactos (256 dimensões, `int8`) e os sincroniza pelo seu próprio Google Drive (`semantic-index.nidx`).
-- Android e iOS leem diretamente esse índice para exibir **Notas similares** na nota aberta com zero download de modelo.
+- Android e iOS leem diretamente esse índice para exibir o **Mapa de notas** no celular com zero download de modelo ou cálculo local.
 
-## 4. Privacidade, pastas bloqueadas e Cofre de senhas
+## 5. Privacidade, pastas bloqueadas e Cofre de senhas
 
 - **Processamento 100% local**: textos, imagens e áudios permanecem no seu computador sem chamadas a APIs externas.
 - **Pastas criptografadas**: pastas desbloqueadas armazenam apenas vetores selados com AES-GCM (`sealed-semantic-index.nidx` no Drive), e áudios criptografados são decodificados apenas em memória sem gravar arquivos temporários.

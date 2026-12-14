@@ -77,7 +77,7 @@
         {
           "slug": "semantic-search",
           "title": "Búsqueda semántica y visual",
-          "description": "Busca notas, fotos, vídeos, audios y copias del portapapeles por significado en tu ordenador, con Notas similares sincronizadas en el móvil.",
+          "description": "Busca notas, fotos, vídeos, audios y copias del portapapeles por significado en tu ordenador, y explora tu Mapa de notas en ordenador y móvil.",
           "file": "semantic-search.md"
         }
       ]

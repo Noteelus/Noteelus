@@ -9,6 +9,7 @@ Raccourcis clavier sur ordinateur pour macOS et Windows/Linux, suivis d'un pense
 | Palette de recherche rapide (notes et commandes) | [[⌘P]] | [[Ctrl+P]] |
 | Ouvrir la galerie unifiée Fichiers | [[⇧⌘F]] | [[Ctrl+Shift+F]] |
 | Ouvrir ou fermer l'Agenda hebdomadaire | [[⇧⌘A]] | [[Ctrl+Shift+A]] |
+| Ouvrir la Carte des notes | [[⇧⌘G]] | [[Ctrl+Shift+G]] |
 | Note précédente dans l'historique | [[⌘[]] | [[Alt+←]] |
 | Note suivante dans l'historique | [[⌘]]] | [[Alt+→]] |
 | Aller à l'Espace 1 à 9 | [[Ctrl+1]] … [[Ctrl+9]] | [[Alt+1]] … [[Alt+9]] |

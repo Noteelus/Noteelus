@@ -9,6 +9,7 @@ Desktop keyboard shortcuts for macOS and Windows/Linux, followed by a compact sy
 | Quick Command Palette (search notes & actions) | [[⌘P]] | [[Ctrl+P]] |
 | Open Unified Files Gallery | [[⇧⌘F]] | [[Ctrl+Shift+F]] |
 | Open or close Weekly Agenda | [[⇧⌘A]] | [[Ctrl+Shift+A]] |
+| Open interactive Notes Map | [[⇧⌘G]] | [[Ctrl+Shift+G]] |
 | Previous note in history | [[⌘[]] | [[Alt+←]] |
 | Next note in history | [[⌘]]] | [[Alt+→]] |
 | Jump to Space 1–9 | [[Ctrl+1]] … [[Ctrl+9]] | [[Alt+1]] … [[Alt+9]] |

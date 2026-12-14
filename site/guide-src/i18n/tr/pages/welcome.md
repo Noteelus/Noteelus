@@ -18,7 +18,7 @@ Her şey bilgisayarınızda veya telefonunuzda yerel olarak saklanır. Noteelus 
 - [Bilgisayar ve Telefon Eşitleme](/guide/phone-and-sync/) | Android uygulamasını QR kodla telefonunuza gönderin ve cihazlar arasında kendi Google Drive hesabınız üzerinden eşitleyin.
 - [Ekip Çalışması, Paylaşım ve Yerel Wi-Fi](/guide/teamwork-and-sharing/) | Bir gezi planını bağlantıyla paylaşın veya LAN Alanları ile aynı Wi-Fi ağında notları canlı olarak birlikte düzenleyin.
 - [Yapay Zeka Asistanları (MCP)](/guide/ai-assistants-mcp/) | Notlarınızı, formüllerinizi, ajandanızı ve eklerinizi aramak ve düzenlemek için Claude, Cursor veya Antigravity'yi yerel olarak bağlayın.
-- [Anlamsal ve Görsel Arama](/guide/semantic-search/) | Bilgisayarınızda notları, fotoğrafları, videoları, sesleri ve pano öğelerini anlamına göre bulun, telefonunuzda Benzer notları görün.
+- [Anlamsal ve Görsel Arama](/guide/semantic-search/) | Bilgisayarınızda notları, fotoğrafları, videoları, sesleri ve pano öğelerini anlamına göre bulun, masaüstü ve mobilde Not Haritanızı gezin.
 - [Özel Kilitli Klasörler](/guide/privacy-and-vaults/) | Pasaportları, vergi belgelerini ve kişisel günlükleri parola veya biyometrik doğrulama ile kilitleyin.
 - [Parolalar, 2FA Kodları ve Kartlar](/guide/keychain/) | Android Otomatik Doldurma ve masaüstü Otomatik Yazma desteğiyle giriş bilgilerini, 6 haneli 2FA kodlarını ve ödeme kartlarını saklayın.
 :::
