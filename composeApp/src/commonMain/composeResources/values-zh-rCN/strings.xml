@@ -2257,6 +2257,6 @@
     <string name="settings_graphics_vsync_auto">自动</string>
     <string name="settings_graphics_vsync_on">开启</string>
     <string name="settings_graphics_vsync_off">关闭</string>
-    <string name="settings_graphics_vsync_desc">关闭 VSync 可在部分 Windows 显示器或 Boot Camp 环境中降低延迟和卡顿。重启 Noteelus 后生效。</string>
+    <string name="settings_graphics_vsync_desc">关闭 VSync 可在部分 Windows 显示器或显卡驱动下降低延迟和卡顿。重启 Noteelus 后生效。</string>
     <string name="about_graphics_engine">图形：%1$s</string>
 </resources>

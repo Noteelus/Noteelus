@@ -2285,6 +2285,6 @@
     <string name="settings_graphics_vsync_auto">Automática</string>
     <string name="settings_graphics_vsync_on">Ativada</string>
     <string name="settings_graphics_vsync_off">Desativada</string>
-    <string name="settings_graphics_vsync_desc">Desativar o VSync pode reduzir a latência e os engasgos em algumas telas do Windows ou configurações Boot Camp. Reinicie o Noteelus para aplicar.</string>
+    <string name="settings_graphics_vsync_desc">Desativar o VSync pode reduzir a latência e os engasgos em algumas telas ou drivers gráficos do Windows. Reinicie o Noteelus para aplicar.</string>
     <string name="about_graphics_engine">Gráficos: %1$s</string>
 </resources>

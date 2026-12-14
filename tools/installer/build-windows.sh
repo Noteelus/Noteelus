@@ -107,7 +107,7 @@ cp composeApp/icons/noteelus.ico "$image/Noteelus.ico"
     printf 'java-options=-Dcompose.application.resources.dir=$APPDIR\\resources\r\n'
     printf 'java-options=-Dcompose.application.configure.swing.globals=true\r\n'
     printf 'java-options=-Dskiko.library.path=$APPDIR\r\n'
-    # Keep AWT/Swing off legacy Direct3D 9 so it does not contend with Skiko on AMD/Boot Camp GPUs
+    # Keep AWT/Swing off legacy Direct3D 9 so it does not contend with Skiko on Windows GPUs
     printf 'java-options=-Dsun.java2d.d3d=false\r\n'
     # Larger Skia Ganesh GPU cache for HiDPI (4K/5K/6K) displays
     printf 'java-options=-Dskiko.gpu.resourceCacheLimit=256m\r\n'

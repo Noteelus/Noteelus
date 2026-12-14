@@ -2341,6 +2341,6 @@
     <string name="settings_graphics_vsync_auto">Автоматически</string>
     <string name="settings_graphics_vsync_on">Включена</string>
     <string name="settings_graphics_vsync_off">Отключена</string>
-    <string name="settings_graphics_vsync_desc">Отключение VSync может снизить задержку и подтормаживания на некоторых экранах Windows или в Boot Camp. Перезапустите Noteelus для применения.</string>
+    <string name="settings_graphics_vsync_desc">Отключение VSync может снизить задержку и подтормаживания на некоторых экранах или видеодрайверах Windows. Перезапустите Noteelus для применения.</string>
     <string name="about_graphics_engine">Графика: %1$s</string>
 </resources>

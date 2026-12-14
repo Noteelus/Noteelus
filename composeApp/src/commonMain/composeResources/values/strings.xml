@@ -2285,6 +2285,6 @@
     <string name="settings_graphics_vsync_auto">Automatic</string>
     <string name="settings_graphics_vsync_on">On</string>
     <string name="settings_graphics_vsync_off">Off</string>
-    <string name="settings_graphics_vsync_desc">Disabling VSync can reduce lag and stuttering on some Windows displays or Boot Camp setups. Restart Noteelus to apply.</string>
+    <string name="settings_graphics_vsync_desc">Disabling VSync can reduce lag and stuttering on some Windows displays or graphics drivers. Restart Noteelus to apply.</string>
     <string name="about_graphics_engine">Graphics: %1$s</string>
 </resources>
