@@ -8,8 +8,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -264,6 +268,7 @@ class AgendaDragDropTest {
                             defaultAccent = AccentColor.Coral,
                             syncStatus = AgendaCalendarSyncStatus.Synced(0L),
                             isCalendarConnected = false,
+                            boardHeightDp = 220f,
                             callbacks = callbacks(
                                 onPlace = { tmplUuid, dateIso -> placed += tmplUuid to dateIso },
                                 onAttachDayNote = { dateIso -> attachedDays += dateIso },
@@ -320,6 +325,7 @@ class AgendaDragDropTest {
                             defaultAccent = AccentColor.Coral,
                             syncStatus = AgendaCalendarSyncStatus.Synced(0L),
                             isCalendarConnected = false,
+                            boardHeightDp = 220f,
                             callbacks = callbacks(
                                 onMoveBoardTaskStatus = { uuid, status -> moved += uuid to status },
                                 onSetTaskDueDate = { uuid, dueIso -> scheduled += uuid to dueIso },
@@ -776,6 +782,205 @@ class AgendaDragDropTest {
                 if (!outPath.isNullOrBlank()) {
                     File(outPath).apply { parentFile?.mkdirs() }.writeBytes(scene.png())
                 }
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun expandedBoardTaskStaysOpenDuringSubtaskEditAndColumnReorder() {
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.FRENCH)
+        try {
+            val spaces = sampleSpaces()
+            val (today, baseSnapshot) = sampleSnapshot()
+            val addedSubtasks = mutableListOf<Pair<String, String>>()
+            val firstTask = AgendaTaskView(
+                task = AgendaTaskEntity(
+                    uuid = "bt-other",
+                    spaceId = 1L,
+                    title = "Autre tâche",
+                    boardStatus = AgendaBoardStatus.TODO.wire,
+                    updatedAt = 200L,
+                ),
+                linkedNoteId = null,
+                linkedNoteTitle = null,
+            )
+            val targetTask = AgendaTaskView(
+                task = AgendaTaskEntity(
+                    uuid = "bt-id",
+                    spaceId = 1L,
+                    title = "Carte d'identitée",
+                    boardStatus = AgendaBoardStatus.TODO.wire,
+                    updatedAt = 100L,
+                ),
+                linkedNoteId = null,
+                linkedNoteTitle = null,
+            )
+
+            TestScene(width = 1280, height = 760, density = 1f) {
+                NoteeTheme(themeMode = ThemeMode.Light, accent = AccentColor.Coral) {
+                    var todoTasks by remember { mutableStateOf(listOf(firstTask, targetTask)) }
+                    val snapshot = baseSnapshot.copy(boardTodoTasks = todoTasks)
+                    AgendaDesktopContent(
+                        snapshot = snapshot,
+                        today = today,
+                        selectedDateIso = today.toIso(),
+                        viewMode = AgendaDesktopViewMode.Columns,
+                        stripOpen = true,
+                        spaces = spaces,
+                        activeSpace = spaces.first(),
+                        defaultAccent = AccentColor.Coral,
+                        syncStatus = AgendaCalendarSyncStatus.Synced(0L),
+                        isCalendarConnected = false,
+                        callbacks = callbacks(
+                            onAddBoardSubtask = { uuid, title ->
+                                addedSubtasks += uuid to title
+                                // Simulate Room re-sorting the updated task to the top of the column (-updatedAt)
+                                val updatedTarget = todoTasks.first { it.task.uuid == uuid }.let { cur ->
+                                    val nextSubs = cur.subtasks + AgendaSubtask("sub-${addedSubtasks.size}", title, done = false)
+                                    cur.copy(
+                                        task = cur.task.copy(
+                                            subtasksJson = AgendaSubtaskCodec.encode(nextSubs),
+                                            updatedAt = 300L + addedSubtasks.size,
+                                        )
+                                    )
+                                }
+                                val others = todoTasks.filterNot { it.task.uuid == uuid }
+                                todoTasks = listOf(updatedTarget) + others
+                            },
+                            onPlace = { _, _ -> },
+                        ),
+                    )
+                }
+            }.use { scene ->
+                scene.renderFrame()
+                val cardTitle = assertNotNull(scene.allBoundsOf(textEquals("Carte d'identitée")).firstOrNull())
+                scene.clickAt(cardTitle.center.x, cardTitle.center.y)
+                scene.renderFrame()
+
+                val addTrigger = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_add_bt-id" },
+                    "Inline subtask trigger should appear when expanded",
+                )
+                scene.clickAt(addTrigger.center.x, addTrigger.center.y)
+                scene.renderFrame()
+
+                val inputBounds = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_input_bt-id" },
+                    "Inline subtask input should appear",
+                )
+                // Clicking inside the input box or expanded details area must NOT collapse the card
+                scene.clickAt(inputBounds.left + 4f, inputBounds.center.y)
+                scene.renderFrame()
+                assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_input_bt-id" },
+                    "Clicking inside input area must keep task expanded and input open",
+                )
+
+                // Type a subtask and press Enter -> Room reorders card to index 0; card & input must stay open!
+                scene.typeText("Photos")
+                scene.pressKey(Key.Enter)
+                scene.renderFrame()
+
+                assertEquals(listOf("bt-id" to "Photos"), addedSubtasks)
+                assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_row_sub-1" },
+                    "New subtask row must remain visible after reorder",
+                )
+                assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_input_bt-id" },
+                    "Inline input must remain open after adding a subtask",
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun expandedBoardTaskCanBeDraggedToWaitingColumnAndCalendarDayEvenWithInputOpen() {
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.ENGLISH)
+        try {
+            val moved = mutableListOf<Pair<String, AgendaBoardStatus>>()
+            val scheduled = mutableListOf<Pair<String, String?>>()
+            val spaces = sampleSpaces()
+            val (today, baseSnapshot) = sampleSnapshot()
+            val openTask = AgendaTaskView(
+                task = AgendaTaskEntity(
+                    uuid = "bt-open",
+                    spaceId = 1L,
+                    title = "Carte d'identitée",
+                    boardStatus = AgendaBoardStatus.TODO.wire,
+                    subtasksJson = AgendaSubtaskCodec.encode(
+                        listOf(
+                            AgendaSubtask("s1", "Photos d'identité", done = false),
+                            AgendaSubtask("s2", "Timbre fiscal", done = false),
+                        )
+                    ),
+                ),
+                linkedNoteId = null,
+                linkedNoteTitle = null,
+            )
+            val snapshot = baseSnapshot.copy(boardTodoTasks = listOf(openTask))
+
+            TestScene(width = 1600, height = 900, density = 1f) {
+                NoteeTheme(themeMode = ThemeMode.Light) {
+                    Box(Modifier.fillMaxSize().padding(start = 240.dp, top = 48.dp)) {
+                        AgendaDesktopContent(
+                            snapshot = snapshot,
+                            today = today,
+                            selectedDateIso = today.toIso(),
+                            viewMode = AgendaDesktopViewMode.Columns,
+                            stripOpen = true,
+                            spaces = spaces,
+                            activeSpace = spaces.first(),
+                            defaultAccent = AccentColor.Coral,
+                            syncStatus = AgendaCalendarSyncStatus.Synced(0L),
+                            isCalendarConnected = false,
+                            boardHeightDp = 220f,
+                            callbacks = callbacks(
+                                onMoveBoardTaskStatus = { uuid, status -> moved += uuid to status },
+                                onSetTaskDueDate = { uuid, dueIso -> scheduled += uuid to dueIso },
+                                onPlace = { _, _ -> },
+                            ),
+                        )
+                    }
+                }
+            }.use { scene ->
+                scene.renderFrame()
+                // Open the board task card
+                val titleClosed = assertNotNull(scene.allBoundsOf(textEquals("Carte d'identitée")).firstOrNull())
+                scene.clickAt(titleClosed.center.x, titleClosed.center.y)
+                scene.renderFrame()
+                assertNotNull(scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_add_bt-open" })
+
+                // 1) Drag open card from its expanded substep area into Waiting column
+                val subRowBounds = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_row_s1" },
+                )
+                val waitingBounds = assertNotNull(scene.boundsOf(textEquals("Waiting")))
+                scene.drag(subRowBounds.center, Offset(waitingBounds.center.x, waitingBounds.center.y + 40f), steps = 16)
+                scene.renderFrame()
+                assertEquals(listOf("bt-open" to AgendaBoardStatus.WAITING), moved)
+
+                // 2) Open inline subtask input and STILL drag the open card by its title onto Thursday 10!
+                val addTrigger = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_add_bt-open" },
+                )
+                scene.clickAt(addTrigger.center.x, addTrigger.center.y)
+                scene.renderFrame()
+                assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_input_bt-open" },
+                )
+
+                val titleOpen = assertNotNull(scene.allBoundsOf(textEquals("Carte d'identitée")).firstOrNull())
+                val thuCardBounds = assertNotNull(scene.boundsOf(textEquals("10")))
+                scene.drag(titleOpen.center, thuCardBounds.center, steps = 16)
+                scene.renderFrame()
+                assertEquals(listOf<Pair<String, String?>>("bt-open" to "2026-12-10"), scheduled)
             }
         } finally {
             Locale.setDefault(prevLocale)

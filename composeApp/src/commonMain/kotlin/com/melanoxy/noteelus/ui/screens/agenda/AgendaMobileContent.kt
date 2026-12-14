@@ -31,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -419,17 +420,19 @@ fun AgendaMobileContent(
                         )
                     } else {
                         dayTasks.forEach { tv ->
-                            AgendaTaskRow(
-                                taskView = tv,
-                                spaceDotColor = null,
-                                onToggleDone = { callbacks.onToggleTaskDone(tv.task.uuid) },
-                                onTogglePriority = { callbacks.onToggleTaskPriority(tv.task.uuid) },
-                                onLinkNote = { callbacks.onLinkNoteToTask(tv.task.uuid) },
-                                onUnlinkNote = { callbacks.onUnlinkNoteFromTask(tv.task.uuid) },
-                                onDelete = { callbacks.onDeleteTask(tv.task.uuid) },
-                                onOpenNote = { tv.linkedNoteId?.let(callbacks.onOpenNote) },
-                                onToggleSubtask = { subId -> callbacks.onToggleBoardSubtask(tv.task.uuid, subId) },
-                            )
+                            key(tv.task.uuid) {
+                                AgendaTaskRow(
+                                    taskView = tv,
+                                    spaceDotColor = null,
+                                    onToggleDone = { callbacks.onToggleTaskDone(tv.task.uuid) },
+                                    onTogglePriority = { callbacks.onToggleTaskPriority(tv.task.uuid) },
+                                    onLinkNote = { callbacks.onLinkNoteToTask(tv.task.uuid) },
+                                    onUnlinkNote = { callbacks.onUnlinkNoteFromTask(tv.task.uuid) },
+                                    onDelete = { callbacks.onDeleteTask(tv.task.uuid) },
+                                    onOpenNote = { tv.linkedNoteId?.let(callbacks.onOpenNote) },
+                                    onToggleSubtask = { subId -> callbacks.onToggleBoardSubtask(tv.task.uuid, subId) },
+                                )
+                            }
                         }
                     }
                 }
