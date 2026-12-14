@@ -13,6 +13,7 @@ import com.melanoxy.noteelus.data.local.dao.ExplorerOrderDao
 import com.melanoxy.noteelus.data.local.dao.FolderDao
 import com.melanoxy.noteelus.data.local.dao.NoteDao
 import com.melanoxy.noteelus.data.local.dao.SealedDao
+import com.melanoxy.noteelus.data.local.dao.SemanticVectorDao
 import com.melanoxy.noteelus.data.local.dao.SharedDriveDao
 import com.melanoxy.noteelus.data.local.dao.SpaceDao
 import com.melanoxy.noteelus.data.local.dao.TrashDao
@@ -42,6 +43,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.sealed.ContainerKeyEntit
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.DriveDeleteForGoodEntity
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.SealedConflictEntity
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.SealedSyncEntity
+import com.melanoxy.noteelus.data.local.domain.entities.semantic.SemanticVectorEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
 
@@ -74,6 +76,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPref
         AgendaPinnedNoteEntity::class,
         AgendaCalendarEventCacheEntity::class,
         AgendaEventNoteLinkEntity::class,
+        SemanticVectorEntity::class,
     ],
     // 11: Spaces above containers + multi-account Drive sync scoping, migrated forward from v10 via MIGRATION_10_11.
     // 12: Public Drive share manifests + read-only « Partagés avec moi » sync tables, migrated via MIGRATION_11_12.
@@ -88,7 +91,8 @@ import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPref
     // 21: Event recurrence rule (`agenda_calendar_event_cache.recurrenceRule`), migrated via MIGRATION_20_21.
     // 22: Continuous GTD agenda board fields (`agenda_task.boardStatus`, `dueDateIso`, `completedAt`), migrated via MIGRATION_21_22.
     // 23: Task substeps checklist (`agenda_task.subtasksJson`), migrated via MIGRATION_22_23.
-    version = 23,
+    // 24: Local & synced semantic search vectors (`semantic_vector`), migrated via MIGRATION_23_24.
+    version = 24,
 )
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class NoteeDatabase : RoomDatabase() {
@@ -106,6 +110,7 @@ abstract class NoteeDatabase : RoomDatabase() {
     abstract fun borderDao(): BorderDao
     abstract fun sharedDriveDao(): SharedDriveDao
     abstract fun agendaDao(): AgendaDao
+    abstract fun semanticVectorDao(): SemanticVectorDao
 }
 
 @Suppress("NO_ACTUAL_FOR_EXPECT")

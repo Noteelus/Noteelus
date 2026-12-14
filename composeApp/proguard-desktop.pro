@@ -68,6 +68,11 @@
 -keep class com.melanoxy.noteelus.data.agenda.** { *; }
 -keep class com.melanoxy.noteelus.data.capture.** { *; }
 -keep class com.melanoxy.noteelus.data.mcp.** { *; }
+-keep class com.melanoxy.noteelus.data.semantic.** { *; }
 -keep class com.melanoxy.noteelus.data.services.AwtSystemClipboard$WinClipboardUser32 { *; }
 -keep class com.melanoxy.noteelus.data.services.AwtSystemClipboard$WinClipboardKernel32 { *; }
 -keep class com.melanoxy.noteelus.data.services.StartupCrashGuard$WinMessageBoxUser32 { *; }
+
+# ONNX Runtime (EmbeddingGemma 2 local semantic search)
+-keep class ai.onnxruntime.** { *; }
+-dontwarn ai.onnxruntime.**

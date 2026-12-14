@@ -14,6 +14,11 @@ import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPref
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
+import com.melanoxy.noteelus.data.search.DeepSearchCorpus
+import com.melanoxy.noteelus.data.search.DeepSearchScope
+import com.melanoxy.noteelus.data.semantic.SemanticSearchBridge
+import com.melanoxy.noteelus.data.semantic.SemanticSearchService
+import com.melanoxy.noteelus.data.semantic.SemanticSettingsSnapshot
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
@@ -130,6 +135,18 @@ class DesktopMcpCoordinator(
         appVersion = getAppVersion(),
         onLocalMutation = {
             scope.launch(Dispatchers.IO) { runCatching { driveSync?.flush() } }
+        },
+        semanticSearch = object : SemanticSearchService {
+            override val settingsFlow: StateFlow<SemanticSettingsSnapshot>
+                get() = SemanticSearchBridge.settingsFlow
+
+            override suspend fun searchNotesAndFiles(
+                query: String,
+                scope: DeepSearchScope,
+                corpus: DeepSearchCorpus,
+                noteUuidByNoteId: Map<Long, String>,
+                limit: Int,
+            ) = SemanticSearchBridge.searchNotesAndFiles(query, scope, corpus, noteUuidByNoteId, limit)
         },
     )
 

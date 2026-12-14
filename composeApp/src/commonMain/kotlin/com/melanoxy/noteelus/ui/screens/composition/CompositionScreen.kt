@@ -281,6 +281,7 @@ fun CompositionScreen(
     }
 
     val compositionItems by compositionUiState.compositionItemListStateFlow.collectAsStateWithLifecycle()
+    val openNoteUuid by compositionUiState.openNoteUuidStateFlow.collectAsStateWithLifecycle()
     // A sound stops when the pane leaves the screen or when its line goes; on app stop only video stops so audio keeps playing
     DisposableEffect(Unit) { onDispose { compositionUiState.onPaneGone() } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { compositionUiState.onAppStopped() }
@@ -832,6 +833,12 @@ fun CompositionScreen(
                             depth = 0
                         )
                     }
+                }
+                item(key = "similar_notes_strip") {
+                    SimilarNotesStrip(
+                        openNoteUuid = openNoteUuid,
+                        onOpenNote = compositionUiState.onOpenNoteById,
+                    )
                 }
                 }
                 // Nothing is written into a note of a newer Notee

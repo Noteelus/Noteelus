@@ -30,6 +30,16 @@ private const val FOLDER_RULE =
 // The message holds no text of the row
 private const val REFUSAL = "SELECT RAISE(ABORT, 'noteelus: a row of an encrypted container written in clear')"
 private const val KEYCHAIN_REFUSAL = "SELECT RAISE(ABORT, 'noteelus: a keychain container must be encrypted')"
+private const val SEMANTIC_SEALED_REFUSAL = "SELECT RAISE(ABORT, 'noteelus: a semantic vector of an encrypted container must be sealed')"
+private const val SEMANTIC_PLAIN_REFUSAL = "SELECT RAISE(ABORT, 'noteelus: a plain semantic vector cannot carry a sealed payload')"
+
+private const val SEMANTIC_SEALED_RULE =
+    "NEW.containerUuid IS NOT NULL AND NEW.deletedAt IS NULL AND (" +
+        "NEW.vectorBytes IS NOT NULL OR NEW.snippet IS NOT NULL OR NEW.lineNumber IS NOT NULL OR " +
+        "NEW.modality != 'SEALED' OR NEW.sealedPayload IS NULL)"
+
+private const val SEMANTIC_PLAIN_RULE =
+    "NEW.containerUuid IS NULL AND NEW.deletedAt IS NULL AND NEW.sealedPayload IS NOT NULL"
 
 internal val SEALED_ROW_TRIGGERS = listOf(
     "CREATE TRIGGER IF NOT EXISTS sealedNoteInsert BEFORE INSERT ON note WHEN $NOTE_RULE BEGIN $REFUSAL; END",
@@ -38,6 +48,10 @@ internal val SEALED_ROW_TRIGGERS = listOf(
     "CREATE TRIGGER IF NOT EXISTS sealedFolderUpdate BEFORE UPDATE ON folder WHEN $FOLDER_RULE BEGIN $REFUSAL; END",
     "CREATE TRIGGER IF NOT EXISTS sealedKeychainInsert BEFORE INSERT ON container WHEN NEW.isKeychain = 1 AND NEW.isEncrypted = 0 BEGIN $KEYCHAIN_REFUSAL; END",
     "CREATE TRIGGER IF NOT EXISTS sealedKeychainUpdate BEFORE UPDATE ON container WHEN NEW.isKeychain = 1 AND NEW.isEncrypted = 0 BEGIN $KEYCHAIN_REFUSAL; END",
+    "CREATE TRIGGER IF NOT EXISTS sealedSemanticInsert BEFORE INSERT ON semantic_vector WHEN $SEMANTIC_SEALED_RULE BEGIN $SEMANTIC_SEALED_REFUSAL; END",
+    "CREATE TRIGGER IF NOT EXISTS sealedSemanticUpdate BEFORE UPDATE ON semantic_vector WHEN $SEMANTIC_SEALED_RULE BEGIN $SEMANTIC_SEALED_REFUSAL; END",
+    "CREATE TRIGGER IF NOT EXISTS plainSemanticInsert BEFORE INSERT ON semantic_vector WHEN $SEMANTIC_PLAIN_RULE BEGIN $SEMANTIC_PLAIN_REFUSAL; END",
+    "CREATE TRIGGER IF NOT EXISTS plainSemanticUpdate BEFORE UPDATE ON semantic_vector WHEN $SEMANTIC_PLAIN_RULE BEGIN $SEMANTIC_PLAIN_REFUSAL; END",
 )
 
 // Made each time the database opens: Room's schema does not hold triggers, and a file made empty

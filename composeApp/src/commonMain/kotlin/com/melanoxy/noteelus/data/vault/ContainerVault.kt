@@ -2389,6 +2389,7 @@ class ContainerVault(
             dao.deleteOldPlainDeletions(now.uuid, accountKey)
             dao.deleteSealedConflicts(notes.map { it.first.uuid })
             dao.deleteKey(now.uuid)
+            database.semanticVectorDao().deleteForContainer(now.uuid)
             VaultAnswer.Done
         }
         if (answer == VaultAnswer.Done) {
@@ -3316,6 +3317,30 @@ class ContainerVault(
 
     internal fun openFolderHead(key: ContainerKey, folder: FolderEntity): FolderHead? =
         folder.sealedHead?.let { open(key, PieceKind.FolderHead, folder.uuid, it) }?.let(::folderHeadOf)
+
+    /**
+     * Seals a semantic index payload for an unlocked, non-Keychain encrypted container.
+     * Returns null if cipher is unavailable, container is not encrypted/is Keychain, or is locked.
+     */
+    suspend fun sealSemanticPiece(containerUuid: String, itemUuid: String, plain: ByteArray): ByteArray? {
+        val cipher = cipher ?: return null
+        val container = dao.containerByUuid(containerUuid)?.takeIf { it.isEncrypted && !it.isKeychain } ?: return null
+        val key = keyOf(container.uuid) ?: return null
+        return runCatching { cipher.seal(key, PieceKind.SemanticIndex, itemUuid, plain) }.getOrNull()
+    }
+
+    /**
+     * Opens a sealed semantic index payload in RAM for an unlocked, non-Keychain encrypted container.
+     * Returns null if locked, Keychain, damaged, or cipher unavailable.
+     */
+    suspend fun openSemanticPiece(containerUuid: String, itemUuid: String, sealed: ByteArray): ByteArray? {
+        val cipher = cipher ?: return null
+        val container = dao.containerByUuid(containerUuid)?.takeIf { it.isEncrypted && !it.isKeychain } ?: return null
+        val key = keyOf(container.uuid) ?: return null
+        return runCatching {
+            (cipher.open(key, PieceKind.SemanticIndex, itemUuid, sealed) as? PieceOpening.Opened)?.bytes
+        }.getOrNull()
+    }
 
     // Inside the mutex. A head opened once is kept while its bytes stay the same: the tree is read
     // again at every save of any note

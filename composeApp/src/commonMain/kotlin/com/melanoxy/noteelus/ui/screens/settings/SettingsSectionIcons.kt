@@ -96,6 +96,20 @@ internal object SettingsSectionIcons {
         }
     }
 
+    val Semantic: ImageVector by lazy {
+        strokeIcon("SettingsSemantic") {
+            // 4-point semantic sparkle + secondary star
+            moveTo(11f, 3.8f)
+            quadTo(11.4f, 10.6f, 18.2f, 11f)
+            quadTo(11.4f, 11.4f, 11f, 18.2f)
+            quadTo(10.6f, 11.4f, 3.8f, 11f)
+            quadTo(10.6f, 10.6f, 11f, 3.8f)
+            close()
+            moveTo(18.5f, 16f); verticalLineTo(20f)
+            moveTo(16.5f, 18f); horizontalLineTo(20.5f)
+        }
+    }
+
     val Appearance: ImageVector by lazy {
         strokeIcon("SettingsAppearance") {
             // Sun outline

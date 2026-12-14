@@ -107,6 +107,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.melanoxy.noteelus.LocalAppConfiguration
+import com.melanoxy.noteelus.data.semantic.SemanticModality
+import com.melanoxy.noteelus.data.semantic.SemanticSearchBridge
 import com.melanoxy.noteelus.data.services.GalleryFile
 import com.melanoxy.noteelus.data.services.GalleryKind
 import com.melanoxy.noteelus.data.services.GallerySide
@@ -139,6 +141,7 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.containerSwatchOf
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -183,6 +186,9 @@ import noteelus.composeapp.generated.resources.gallery_filter_sounds
 import noteelus.composeapp.generated.resources.gallery_filter_videos
 import noteelus.composeapp.generated.resources.gallery_no_match
 import noteelus.composeapp.generated.resources.gallery_search
+import noteelus.composeapp.generated.resources.semantic_badge_audio
+import noteelus.composeapp.generated.resources.semantic_badge_text
+import noteelus.composeapp.generated.resources.semantic_badge_visual
 import noteelus.composeapp.generated.resources.gallery_size_bytes
 import noteelus.composeapp.generated.resources.gallery_size_gb
 import noteelus.composeapp.generated.resources.gallery_size_kb
@@ -261,6 +267,7 @@ class NoteFilesGalleryState(
 
     // The tags chosen in the library (NoteFilesLibrary.kt): none shows every file
     var tags by mutableStateOf<Set<GalleryTag>>(emptySet())
+    var semanticMatches by mutableStateOf<Map<String, Pair<Float, SemanticModality>>>(emptyMap())
     val chosen = mutableStateListOf<String>()
     var current by mutableStateOf(0)
 
@@ -291,15 +298,32 @@ class NoteFilesGalleryState(
     fun tagsThere(): List<Pair<GalleryTag, Int>> =
         GalleryTag.entries.map { tag -> tag to files.count(tag::holdsFor) }.filter { it.second > 0 }
 
+    private fun matchesLexically(file: GalleryFile, typed: String): Boolean =
+        typed.isEmpty() ||
+            file.name?.contains(typed, ignoreCase = true) == true ||
+            file.description?.contains(typed, ignoreCase = true) == true ||
+            file.extension.equals(typed, ignoreCase = true) ||
+            file.legends.any { it.contains(typed, ignoreCase = true) }
+
+    fun semanticOnlyModalityOf(file: GalleryFile): SemanticModality? {
+        val typed = query.trim()
+        if (typed.length < 2 || matchesLexically(file, typed)) return null
+        return semanticMatches[file.storedName]?.second
+    }
+
     // What shows: the filter's kinds, with every tag chosen, whose name, legend, description or
-    // extension holds the search
+    // extension holds the search (followed by semantic-only multimodal matches when enabled)
     fun shown(): List<GalleryFile> {
         val typed = query.trim()
-        return files.filter { file ->
-            filter.takes(file.kind) && tags.all { it.holdsFor(file) } && (typed.isEmpty() || file.name?.contains(typed, ignoreCase = true) == true ||
-                file.description?.contains(typed, ignoreCase = true) == true || file.extension.equals(typed, ignoreCase = true) ||
-                file.legends.any { it.contains(typed, ignoreCase = true) })
-        }
+        val eligible = files.filter { filter.takes(it.kind) && tags.all { tag -> tag.holdsFor(it) } }
+        if (typed.isEmpty()) return eligible
+        val lexical = eligible.filter { matchesLexically(it, typed) }
+        if (typed.length < 2 || semanticMatches.isEmpty()) return lexical
+        val lexicalSet = lexical.mapTo(HashSet()) { it.storedName }
+        val semanticExtra = eligible
+            .filter { it.storedName !in lexicalSet && it.storedName in semanticMatches }
+            .sortedByDescending { semanticMatches[it.storedName]?.first ?: 0f }
+        return lexical + semanticExtra
     }
 
     fun toggle(file: GalleryFile) {
@@ -349,6 +373,7 @@ class NoteFilesGalleryState(
         ratios.clear()
         query = ""
         tags = emptySet()
+        semanticMatches = emptyMap()
     }
 }
 
@@ -382,6 +407,15 @@ fun NoteFilesGalleryDialog(
 ) {
     val close by rememberUpdatedState(onClose)
     LaunchedEffect(state) { if (!state.open()) close() }
+    LaunchedEffect(state.query, state.side) {
+        val trimmed = state.query.trim()
+        if (trimmed.length < 2 || state.files.isEmpty()) {
+            state.semanticMatches = emptyMap()
+        } else {
+            delay(140L)
+            state.semanticMatches = SemanticSearchBridge.searchGalleryFiles(trimmed, state.files)
+        }
+    }
     DisposableEffect(state) {
         onDispose {
             media?.onStop()
@@ -1165,6 +1199,30 @@ private fun MosaicTile(
                 modifier = Modifier.align(Alignment.TopStart).padding(top = if (file.kind == GalleryKind.Gif || file.kind == GalleryKind.Video) 22.dp else 0.dp),
                 icon = ActionbarIconPack.Lock,
             )
+            state.semanticOnlyModalityOf(file)?.let { mod ->
+                val semRes = when (mod) {
+                    SemanticModality.IMAGE, SemanticModality.VIDEO -> Res.string.semantic_badge_visual
+                    SemanticModality.AUDIO -> Res.string.semantic_badge_audio
+                    SemanticModality.TEXT -> Res.string.semantic_badge_text
+                }
+                val topPad = 6.dp +
+                    (if (file.kind == GalleryKind.Gif || file.kind == GalleryKind.Video) 22.dp else 0.dp) +
+                    (if (showsItsLock && file.isSealed) 22.dp else 0.dp)
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(start = 6.dp, top = topPad)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(Notee.colors.accent.copy(alpha = 0.88f))
+                        .padding(horizontal = 5.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = stringResource(semRes),
+                        style = NoteeStyle().copy(fontSize = 9.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.onAccent),
+                        maxLines = 1,
+                    )
+                }
+            }
         }
         if (hasAPointer && isHovered && onOpenButton != null) {
             TileOpenButton(

@@ -102,6 +102,13 @@ build_mac_pkg() {
     # around the app signed with the local identity (tools/signing/sign-mac.sh), with Gradle's
     # own scripts, pictures and settings: jpackage would sign ad hoc again
     local app=composeApp/build/compose/binaries/main-release/app/Noteelus.app
+    local ort_drop="ai/onnxruntime/native/osx-x64/*"
+    if [ "$expected_arch" = "x86_64" ]; then
+        ort_drop="ai/onnxruntime/native/osx-aarch64/*"
+    fi
+    for jar in "$app/Contents/app"/onnxruntime-*.jar; do
+        [ -f "$jar" ] && zip -q -d "$jar" 'ai/onnxruntime/native/linux-*' 'ai/onnxruntime/native/win-*' "$ort_drop" 'ai/onnxruntime/native/*/*.dSYM/*' > /dev/null || true
+    done
     cp composeApp/icons/Assets.car "$app/Contents/Resources/Assets.car"
     /usr/libexec/PlistBuddy -c "Add :CFBundleIconName string Noteelus" "$app/Contents/Info.plist" 2>/dev/null \
         || /usr/libexec/PlistBuddy -c "Set :CFBundleIconName Noteelus" "$app/Contents/Info.plist"
@@ -158,6 +165,9 @@ build_mac_intel_pkg_cross() {
 
         mkdir -p "$work/input"
         cp composeApp/build/mac-intel/jars/*.jar "$work/input/"
+        for jar in "$work"/input/onnxruntime-*.jar; do
+            [ -f "$jar" ] && zip -q -d "$jar" 'ai/onnxruntime/native/linux-*' 'ai/onnxruntime/native/win-*' 'ai/onnxruntime/native/osx-aarch64/*' 'ai/onnxruntime/native/*/*.dSYM/*' > /dev/null || true
+        done
         local main_jar
         main_jar=$(basename "$work"/input/composeApp-desktop*.jar)
 

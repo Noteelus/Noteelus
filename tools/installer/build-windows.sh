@@ -71,6 +71,9 @@ done
 for jar in "$image"/app/sqlite-bundled-jvm-*.jar; do
     zip -q -d "$jar" 'natives/linux_*' 'natives/osx_*' > /dev/null || true
 done
+for jar in "$image"/app/onnxruntime-*.jar; do
+    [ -f "$jar" ] && zip -q -d "$jar" 'ai/onnxruntime/native/linux-*' 'ai/onnxruntime/native/osx-*' 'ai/onnxruntime/native/*/*.dSYM/*' > /dev/null || true
+done
 
 # java.exe stays in the runtime: with it a start that fails can be run from a terminal to read
 # the error (docs/WINDOWS-AGENT.md)

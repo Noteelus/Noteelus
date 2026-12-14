@@ -129,6 +129,7 @@ internal fun DesktopTrayPopoverWindow(
     onConfigureWindow: () -> Unit = {},
     onConfigurePreviewWindow: () -> Unit = {},
     onRegisterOutsideClick: (onOutsideClick: () -> Unit) -> () -> Unit = { {} },
+    semanticSearch: (suspend (String, List<ClipboardEntry>) -> Map<String, Float>)? = null,
 ) {
     if (!visible) return
 
@@ -215,6 +216,7 @@ internal fun DesktopTrayPopoverWindow(
                 settingsSnapshot = settingsSnapshot,
                 allEntries = allEntries,
                 searchEntries = { query, list -> clipboardStore.search(query, list) },
+                semanticSearch = semanticSearch,
                 imageFileOf = clipboardStore::imageFileOf,
                 onDismiss = onDismiss,
                 onOpenMainWindow = onOpenMainWindow,
@@ -269,6 +271,7 @@ internal fun TrayPopoverCardContent(
     settingsSnapshot: DesktopCaptureSettingsSnapshot,
     allEntries: List<ClipboardEntry>,
     searchEntries: (String, List<ClipboardEntry>) -> List<ClipboardEntry>,
+    semanticSearch: (suspend (String, List<ClipboardEntry>) -> Map<String, Float>)? = null,
     imageFileOf: (ClipboardEntry) -> java.io.File?,
     onDismiss: () -> Unit,
     onOpenMainWindow: () -> Unit,
@@ -295,7 +298,30 @@ internal fun TrayPopoverCardContent(
     var destMenuOpen by remember(activeTab, initialDestMenuOpen) { mutableStateOf(initialDestMenuOpen) }
     var clipQuery by remember { mutableStateOf("") }
     var clipSelectedIdx by remember { mutableIntStateOf(0) }
-    val filteredEntries = remember(allEntries, clipQuery) { searchEntries(clipQuery, allEntries) }
+    var semanticScores by remember { mutableStateOf<Map<String, Float>>(emptyMap()) }
+    LaunchedEffect(activeTab, clipQuery, allEntries, semanticSearch) {
+        val searchFn = semanticSearch
+        val trimmed = clipQuery.trim()
+        if (activeTab != 1 || searchFn == null || trimmed.length < 2) {
+            semanticScores = emptyMap()
+        } else {
+            kotlinx.coroutines.delay(140L)
+            semanticScores = searchFn(trimmed, allEntries)
+        }
+    }
+    val lexicalEntries = remember(allEntries, clipQuery) { searchEntries(clipQuery, allEntries) }
+    val (filteredEntries, semanticOnlyIds) = remember<Pair<List<ClipboardEntry>, Set<String>>>(allEntries, clipQuery, lexicalEntries, semanticScores) {
+        if (clipQuery.trim().length < 2 || semanticScores.isEmpty()) {
+            lexicalEntries to emptySet()
+        } else {
+            val lexIds = lexicalEntries.mapTo(HashSet()) { it.id }
+            val extra = allEntries
+                .filter { it.id !in lexIds && it.id in semanticScores }
+                .sortedByDescending { semanticScores[it.id] ?: 0f }
+            val ids = extra.mapTo(HashSet()) { it.id }
+            (lexicalEntries + extra) to ids
+        }
+    }
     val shape = RoundedCornerShape(12.dp)
     val shortcutsByAction = remember(settingsSnapshot.shortcuts) {
         settingsSnapshot.shortcuts.associateBy { it.action }
@@ -481,6 +507,7 @@ internal fun TrayPopoverCardContent(
                     onClearUnpinned = onClearUnpinned,
                     autoFocusSearch = autoFocusClipboardSearch,
                     compact = true,
+                    semanticEntryIds = semanticOnlyIds,
                     shortcutHint = shortcutsByAction[CaptureShortcutAction.CLIPBOARD_HISTORY]?.takeIf { it.enabled }?.displayLabel,
                     onHoverEnter = onClipHoverEnter,
                     onHoverExit = onClipHoverExit,

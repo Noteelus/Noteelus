@@ -103,6 +103,9 @@ import com.melanoxy.noteelus.data.search.DeepSearchResults
 import com.melanoxy.noteelus.data.search.DeepSearchScope
 import com.melanoxy.noteelus.data.search.DeepSearchSpaceGroup
 import com.melanoxy.noteelus.data.search.findAccentInsensitiveHighlightRanges
+import com.melanoxy.noteelus.data.semantic.DeepSearchHybridMerger
+import com.melanoxy.noteelus.data.semantic.SemanticModality
+import com.melanoxy.noteelus.data.semantic.SemanticSearchBridge
 import com.melanoxy.noteelus.getPlatform
 import com.melanoxy.noteelus.ui.components.items.menu.commandKeysName
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
@@ -120,8 +123,12 @@ import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.accentColorOf
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.semantic_badge_audio
+import noteelus.composeapp.generated.resources.semantic_badge_text
+import noteelus.composeapp.generated.resources.semantic_badge_visual
 import noteelus.composeapp.generated.resources.a11y_gallery_clear_search
 import noteelus.composeapp.generated.resources.a11y_icon_settings
 import noteelus.composeapp.generated.resources.action_item_agenda
@@ -277,8 +284,25 @@ fun DesktopPureTopBar(
         }.take(6)
     }
 
+    val noteUuidByNoteId = remember(spacesTree) {
+        buildMap<Long, String> {
+            for (branch in spacesTree.spaces) {
+                for (cb in branch.tree.containers) {
+                    if (cb.container.isKeychain || cb.isLocked) continue
+                    for (fb in cb.folders) {
+                        for (n in fb.notes) put(n.id, n.uuid)
+                    }
+                    for (n in cb.notes) put(n.id, n.uuid)
+                }
+                for (fb in branch.tree.folders) {
+                    for (n in fb.notes) put(n.id, n.uuid)
+                }
+            }
+        }
+    }
+
     var deepResults by remember { mutableStateOf(DeepSearchResults(query = "")) }
-    LaunchedEffect(deepSearchCorpus, query, scope, fileInNoteTemplate) {
+    LaunchedEffect(deepSearchCorpus, noteUuidByNoteId, query, scope, fileInNoteTemplate) {
         val trimmed = query.trim()
         val lockedCount = if (scope == DeepSearchScope.ACTIVE_SPACE) {
             deepSearchCorpus.lockedContainerCountActive
@@ -288,14 +312,39 @@ fun DesktopPureTopBar(
         if (trimmed.isEmpty()) {
             deepResults = DeepSearchResults(query = query, lockedContainerCount = lockedCount)
         } else {
-            deepResults = withContext(Dispatchers.Default) {
+            val formatter: (String) -> String = { noteTitle -> fileInNoteTemplate.replace("%1\$s", noteTitle) }
+            val lexical = withContext(Dispatchers.Default) {
                 DeepSearchEngine.search(
                     corpus = deepSearchCorpus,
                     rawQuery = query,
                     scope = scope,
                     maxTotal = 60,
-                    attachedInNoteFormatter = { noteTitle -> fileInNoteTemplate.replace("%1\$s", noteTitle) },
+                    attachedInNoteFormatter = formatter,
                 )
+            }
+            deepResults = lexical
+            if (trimmed.length >= 2) {
+                delay(140L)
+                val semanticHits = SemanticSearchBridge.searchNotesAndFiles(
+                    query = trimmed,
+                    scope = scope,
+                    corpus = deepSearchCorpus,
+                    noteUuidByNoteId = noteUuidByNoteId,
+                    limit = 30,
+                )
+                if (semanticHits.isNotEmpty()) {
+                    deepResults = withContext(Dispatchers.Default) {
+                        DeepSearchHybridMerger.merge(
+                            lexical = lexical,
+                            semanticHits = semanticHits,
+                            corpus = deepSearchCorpus,
+                            noteUuidByNoteId = noteUuidByNoteId,
+                            scope = scope,
+                            maxTotal = 60,
+                            attachedInNoteFormatter = formatter,
+                        )
+                    }
+                }
             }
         }
     }
@@ -1209,6 +1258,25 @@ private fun DeepSearchOccurrenceRow(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
                         )
+                    }
+                    if (occurrence.isSemanticOnly) {
+                        val badgeRes = when (occurrence.semanticModality) {
+                            SemanticModality.IMAGE, SemanticModality.VIDEO -> Res.string.semantic_badge_visual
+                            SemanticModality.AUDIO -> Res.string.semantic_badge_audio
+                            else -> Res.string.semantic_badge_text
+                        }
+                        Box(
+                            modifier = Modifier
+                                .background(Notee.colors.accent.copy(alpha = 0.13f), RoundedCornerShape(4.dp))
+                                .padding(horizontal = 5.dp, vertical = 1.dp),
+                        ) {
+                            Text(
+                                text = stringResource(badgeRes),
+                                color = Notee.colors.accent,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
                     }
                 }
                 Spacer(Modifier.width(8.dp))

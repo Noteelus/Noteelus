@@ -1029,6 +1029,14 @@ class CompositionViewModel(
         onPaneFiles = { paths -> attachments.stopUnlessIn(paths) },
         linkOriginStateFlow = linkOrigin,
         onBackToLinkOrigin = { viewModelScope.launch { noteEditorSession.navigateBack() } },
+        openNoteUuidStateFlow = noteEditorSession.editorStateFlow
+            .map { it.noteId }
+            .distinctUntilChanged()
+            .flatMapLatest { id ->
+                if (id == null) flowOf(null) else noteRepository.getNoteById(id).map { it?.uuid }
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null),
+        onOpenNoteById = { noteId -> viewModelScope.launch { noteRepository.openNoteAcrossSpaces(noteId) } },
         compositionItemListStateFlow = noteEditorSession.editorStateFlow
             //.debounce(150) // Add debounce to be less aggressive
             .distinctUntilChangedBy { it.bufferId to it.textFieldValue.text }

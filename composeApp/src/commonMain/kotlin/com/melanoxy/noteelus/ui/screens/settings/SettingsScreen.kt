@@ -244,6 +244,7 @@ import noteelus.composeapp.generated.resources.settings_section_google
 import noteelus.composeapp.generated.resources.settings_section_lock
 import noteelus.composeapp.generated.resources.settings_section_mcp
 import noteelus.composeapp.generated.resources.settings_section_notes_and_data
+import noteelus.composeapp.generated.resources.settings_section_semantic
 import noteelus.composeapp.generated.resources.settings_section_shortcuts
 import noteelus.composeapp.generated.resources.settings_section_window
 import noteelus.composeapp.generated.resources.settings_subtitle_about
@@ -254,6 +255,9 @@ import noteelus.composeapp.generated.resources.settings_subtitle_keychain
 import noteelus.composeapp.generated.resources.settings_subtitle_lock
 import noteelus.composeapp.generated.resources.settings_subtitle_mcp
 import noteelus.composeapp.generated.resources.settings_subtitle_notes_data
+import noteelus.composeapp.generated.resources.settings_subtitle_semantic
+import noteelus.composeapp.generated.resources.settings_subtitle_semantic_ready
+import noteelus.composeapp.generated.resources.settings_subtitle_semantic_synced
 import noteelus.composeapp.generated.resources.settings_subtitle_shortcuts
 import noteelus.composeapp.generated.resources.settings_subtitle_window
 import noteelus.composeapp.generated.resources.settings_shortcut_agenda
@@ -307,6 +311,7 @@ enum class SettingsSection {
     KEYCHAIN,
     CAPTURE,
     MCP,
+    SEMANTIC,
     APPEARANCE,
     EDITOR,
     WINDOW,
@@ -617,8 +622,10 @@ fun SettingsScreen(
                 val showCaptureSection = platformIsDesktop() && captureState.isAvailable && DesktopCaptureBridge.controller != null
                 val mcpState by DesktopMcpBridge.settingsFlow.collectAsState()
                 val showMcpSection = platformIsDesktop() && mcpState.isAvailable && DesktopMcpBridge.controller != null
+                val semanticState by com.melanoxy.noteelus.data.semantic.SemanticSearchBridge.settingsFlow.collectAsState()
+                val showSemanticSection = com.melanoxy.noteelus.data.semantic.SemanticSearchBridge.controller != null
 
-                if (showLockSection || showKeychainSection || showCaptureSection || showMcpSection) {
+                if (showLockSection || showKeychainSection || showCaptureSection || showMcpSection || showSemanticSection) {
                     SettingsGroupCard(
                         label = stringResource(Res.string.settings_group_security_tools),
                         inSidePanel = inSidePanel,
@@ -632,7 +639,7 @@ fun SettingsScreen(
                                 expanded = SettingsSection.LOCK in expandedSections,
                                 onToggle = { toggleSection(SettingsSection.LOCK) },
                                 badgeDotColor = if (lockState?.isEnabled == true) SettingsStatusGreen else null,
-                                showDivider = showKeychainSection || showCaptureSection || showMcpSection,
+                                showDivider = showKeychainSection || showCaptureSection || showMcpSection || showSemanticSection,
                             ) {
                                 if (appLock != null) LockSection(appLock, showHeader = false)
                                 // The encrypted containers' time away, where the system can open them
@@ -649,7 +656,7 @@ fun SettingsScreen(
                                 icon = SettingsSectionIcons.Keychain,
                                 expanded = SettingsSection.KEYCHAIN in expandedSections,
                                 onToggle = { toggleSection(SettingsSection.KEYCHAIN) },
-                                showDivider = showCaptureSection || showMcpSection,
+                                showDivider = showCaptureSection || showMcpSection || showSemanticSection,
                             ) {
                                 KeychainSettingsSection(clipboardController!!, showHeader = false)
                             }
@@ -662,7 +669,7 @@ fun SettingsScreen(
                                 icon = SettingsSectionIcons.Capture,
                                 expanded = SettingsSection.CAPTURE in expandedSections,
                                 onToggle = { toggleSection(SettingsSection.CAPTURE) },
-                                showDivider = showMcpSection,
+                                showDivider = showMcpSection || showSemanticSection,
                             ) {
                                 CaptureSettingsSection(showHeader = false)
                             }
@@ -690,9 +697,36 @@ fun SettingsScreen(
                                 expanded = SettingsSection.MCP in expandedSections,
                                 onToggle = { toggleSection(SettingsSection.MCP) },
                                 badgeDotColor = mcpBadgeColor,
-                                showDivider = false,
+                                showDivider = showSemanticSection,
                             ) {
                                 McpSettingsSection(showHeader = false)
+                            }
+                        }
+
+                        if (showSemanticSection) {
+                            val semanticBadgeColor = when {
+                                semanticState.indexProgress.isIndexing -> SettingsStatusAmber
+                                semanticState.isTextReady -> SettingsStatusGreen
+                                !semanticState.isDesktopEngineSupported && semanticState.totalVectors > 0 -> SettingsStatusGreen
+                                else -> null
+                            }
+                            val semanticSubtitle = when {
+                                semanticState.isDesktopEngineSupported && semanticState.isTextReady ->
+                                    stringResource(Res.string.settings_subtitle_semantic_ready, semanticState.totalVectors)
+                                !semanticState.isDesktopEngineSupported && semanticState.totalVectors > 0 ->
+                                    stringResource(Res.string.settings_subtitle_semantic_synced, semanticState.totalVectors)
+                                else -> stringResource(Res.string.settings_subtitle_semantic)
+                            }
+                            CollapsibleSettingsSection(
+                                title = stringResource(Res.string.settings_section_semantic),
+                                subtitle = semanticSubtitle,
+                                icon = SettingsSectionIcons.Semantic,
+                                expanded = SettingsSection.SEMANTIC in expandedSections,
+                                onToggle = { toggleSection(SettingsSection.SEMANTIC) },
+                                badgeDotColor = semanticBadgeColor,
+                                showDivider = false,
+                            ) {
+                                SemanticSettingsSection(showHeader = false)
                             }
                         }
                     }

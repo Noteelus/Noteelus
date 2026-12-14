@@ -147,11 +147,13 @@ class DesktopCaptureCoordinator(
     private var entriesObserverJob: Job? = null
     private var toastDismissJob: Job? = null
     private var selectorLaunchJob: Job? = null
-    private val selectorLaunchToken = AtomicLong(0L)
+    private var selectorLaunchToken = AtomicLong(0L)
     @Volatile
     private var isPreparingSelector: Boolean = false
     @Volatile
     private var toastHovered: Boolean = false
+    @Volatile
+    var clipboardSemanticSearch: (suspend (String, List<ClipboardEntry>) -> Map<String, Float>)? = null
 
     private val backgroundSession = BackgroundCaptureSessionController(platform)
 
@@ -1099,6 +1101,7 @@ class DesktopCaptureCoordinator(
             onConfigureWindow = { platform.configureOverlayWindow("Noteelus Tray", isScreenOverlay = false) },
             onConfigurePreviewWindow = { platform.configureOverlayWindow("Aperçu presse-papiers", isScreenOverlay = false) },
             onRegisterOutsideClick = { cb -> platform.registerOutsideClickDismiss("Noteelus Tray", cb) },
+            semanticSearch = clipboardSemanticSearch,
         )
 
         DesktopClipboardPaletteWindow(
@@ -1123,6 +1126,7 @@ class DesktopCaptureCoordinator(
             onRevealClipboardFile = ::revealClipboardFile,
             onConfigurePreviewWindow = { platform.configureOverlayWindow("Aperçu presse-papiers", isScreenOverlay = false) },
             onRegisterOutsideClick = { cb -> platform.registerOutsideClickDismiss("Noteelus Presse-papiers", cb) },
+            semanticSearch = clipboardSemanticSearch,
         )
 
         val liveExpandedEntry = if (isLockedHidden) {

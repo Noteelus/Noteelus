@@ -72,6 +72,9 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.semantic_badge_text
+import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.skia.Image as SkiaImage
 import java.io.File
 
@@ -93,6 +96,7 @@ internal fun ClipboardHistoryListContent(
     onClearUnpinned: () -> Unit,
     autoFocusSearch: Boolean = true,
     compact: Boolean = false,
+    semanticEntryIds: Set<String> = emptySet(),
     shortcutHint: String? = null,
     onHoverEnter: (ClipboardEntry) -> Unit = {},
     onHoverExit: (String) -> Unit = {},
@@ -207,11 +211,13 @@ internal fun ClipboardHistoryListContent(
             ) {
                 itemsIndexed(entries, key = { _, e -> e.id }) { index, entry ->
                     val imgFile = if (entry.kind == ClipboardItemKind.IMAGE) imageFileOf(entry) else null
+                    val isSemantic = entry.id in semanticEntryIds
                     if (compact) {
                         CompactClipboardEntryRow(
                             entry = entry,
                             index = index,
                             isSelected = index == selectedIndex,
+                            isSemanticOnly = isSemantic,
                             imageFile = imgFile,
                             onHoverEnter = { onHoverEnter(entry) },
                             onHoverExit = { onHoverExit(entry.id) },
@@ -229,6 +235,7 @@ internal fun ClipboardHistoryListContent(
                             entry = entry,
                             index = index,
                             isSelected = index == selectedIndex,
+                            isSemanticOnly = isSemantic,
                             imageFile = imgFile,
                             onHoverEnter = { onHoverEnter(entry) },
                             onHoverExit = { onHoverExit(entry.id) },
@@ -317,6 +324,7 @@ private fun CompactClipboardEntryRow(
     entry: ClipboardEntry,
     index: Int,
     isSelected: Boolean,
+    isSemanticOnly: Boolean,
     imageFile: File?,
     onHoverEnter: () -> Unit,
     onHoverExit: () -> Unit,
@@ -388,12 +396,21 @@ private fun CompactClipboardEntryRow(
         }
 
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = entry.previewTitle,
-                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Normal, color = Notee.colors.text),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Text(
+                    text = entry.previewTitle,
+                    style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Normal, color = Notee.colors.text),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (isSemanticOnly) {
+                    SemanticClipboardBadge()
+                }
+            }
             Text(
                 text = metaLine,
                 style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textHint),
@@ -526,6 +543,7 @@ private fun ClipboardEntryRow(
     entry: ClipboardEntry,
     index: Int,
     isSelected: Boolean,
+    isSemanticOnly: Boolean,
     imageFile: File?,
     onHoverEnter: () -> Unit,
     onHoverExit: () -> Unit,
@@ -620,6 +638,9 @@ private fun ClipboardEntryRow(
                     style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textFaded),
                     maxLines = 1,
                 )
+                if (isSemanticOnly) {
+                    SemanticClipboardBadge()
+                }
             }
         }
 
@@ -695,6 +716,23 @@ internal fun SmallActionChip(
             ),
         )
     }
+}
+
+@Composable
+private fun SemanticClipboardBadge() {
+    Text(
+        text = stringResource(Res.string.semantic_badge_text),
+        style = NoteeStyle().copy(
+            fontSize = 9.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = Notee.colors.accent,
+        ),
+        maxLines = 1,
+        modifier = Modifier
+            .clip(RoundedCornerShape(4.dp))
+            .background(Notee.colors.accent.copy(alpha = 0.12f))
+            .padding(horizontal = 4.dp, vertical = 1.dp),
+    )
 }
 
 internal fun formatRelativeAge(createdAtMs: Long): String {

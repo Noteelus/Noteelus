@@ -163,16 +163,8 @@ class DesktopMcpAttachmentPort(
         return storage.readFile("${storage.getStoragePath()}/$storedName")
     }
 
-    private fun extractTextFromBytes(bytes: ByteArray, fileName: String, ext: String): String? {
-        if (ext in setOf("pdf", "docx", "odt", "rtf", "html", "htm", "xhtml")) {
-            return when (val outcome = readImportedFile(bytes, fileName)) {
-                is ImportedNote -> outcome.document.text { null }
-                is ImportVerbatim -> outcome.text
-                is ImportRefused -> null
-            }
-        }
-        return runCatching { bytes.toString(StandardCharsets.UTF_8) }.getOrNull()
-    }
+    private fun extractTextFromBytes(bytes: ByteArray, fileName: String, ext: String): String? =
+        extractAttachmentTextFromBytes(bytes, fileName, ext)
 
     private fun encodeImageForMcp(meta: McpAttachmentMeta, bytes: ByteArray, originalMime: String): McpAttachmentReadResult {
         val encoded = encodeSkiaImageForMcp(
@@ -288,3 +280,14 @@ internal fun encodeSkiaImageForMcp(
         }
     }
 }.getOrNull()
+
+internal fun extractAttachmentTextFromBytes(bytes: ByteArray, fileName: String, ext: String): String? {
+    if (ext in setOf("pdf", "docx", "odt", "rtf", "html", "htm", "xhtml")) {
+        return when (val outcome = readImportedFile(bytes, fileName)) {
+            is ImportedNote -> outcome.document.text { null }
+            is ImportVerbatim -> outcome.text
+            is ImportRefused -> null
+        }
+    }
+    return runCatching { bytes.toString(StandardCharsets.UTF_8) }.getOrNull()
+}
