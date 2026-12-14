@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.200] - 2026-12-14
+- Kept the **About → Crash log** action buttons (`Open log`, `Clear`, `Copy`) on a single row inside the desktop Settings side panel instead of wrapping awkwardly.
+
 ## [1.0.199] - 2026-12-14
 - Removed the exterior card shadows and inner chart shadows/halos from **NoteeGraph** (`graph-pie`, `graph-bar`, `graph-line`, and hover tooltips) for a cleaner, sharper flat aesthetic across Light and Dark themes.
 
