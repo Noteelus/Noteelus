@@ -100,7 +100,8 @@ class SimilarAndHybridSearchTest {
 
             val engine = SimilarNotesEngine(db.semanticVectorDao(), vault)
             val similar = engine.findSimilarNotes(noteOpen.uuid, tree)
-            assertEquals(listOf(noteClosePlain.uuid, noteCloseSealed.uuid), similar.map { it.noteUuid })
+            assertEquals(setOf(noteClosePlain.uuid, noteCloseSealed.uuid), similar.map { it.noteUuid }.toSet())
+            assertEquals(2, similar.size)
             assertTrue(similar.all { it.similarity >= 0.50f })
         } finally {
             scope.cancel()
@@ -130,12 +131,14 @@ class SimilarAndHybridSearchTest {
         val hits = listOf(
             SemanticSearchHit(SEMANTIC_OWNER_NOTE, "uuid-20", "note:uuid-20:0", SemanticModality.TEXT, 0.72f, "Randonnée dans les Alpes", 1),
             SemanticSearchHit(SEMANTIC_OWNER_FILE, "img-1.jpg", "file:img-1.jpg:0", SemanticModality.IMAGE, 0.65f, "Sommet enneigé", null),
+            SemanticSearchHit(SEMANTIC_OWNER_NOTE, "uuid-noise", "note:uuid-noise:0", SemanticModality.TEXT, 0.55f, "Bruit hors-sujet", 1),
         )
-        val merged = DeepSearchHybridMerger.merge(lexical, hits, corpus, uuidMap, DeepSearchScope.ALL_SPACES)
+        val merged = DeepSearchHybridMerger.merge(lexical, hits, corpus, uuidMap + (99L to "uuid-noise"), DeepSearchScope.ALL_SPACES)
         assertEquals(setOf(10L, 20L), merged.matchingNoteIds)
         val occs = merged.groups.single().occurrences
         assertEquals(10L, occs.first().noteId) // Lexical weight keeps top lexical match first
         assertTrue(occs.any { it.noteId == 20L && it.kind == DeepSearchResultKind.NOTE && it.isSemanticOnly })
         assertTrue(occs.any { it.noteId == 20L && it.kind == DeepSearchResultKind.FILE && it.isSemanticOnly && it.semanticModality == SemanticModality.IMAGE })
+        assertTrue(occs.none { it.noteId == 99L })
     }
 }

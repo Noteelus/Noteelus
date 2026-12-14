@@ -82,6 +82,31 @@ class Gemma4BpeTokenizer private constructor(
         return out
     }
 
+    /**
+     * Wraps image soft-token placeholders with EmbeddingGemma 2's asymmetric document prompt
+     * (`title: <title|none> | text: <|image>...<image|>`), improving image-to-query retrieval margin.
+     */
+    fun encodeImageDocument(numSoftTokens: Int, title: String? = null): LongArray {
+        val cleanTitle = title?.trim()?.takeIf { it.isNotEmpty() } ?: "none"
+        val prefixIds = encode(
+            text = "title: $cleanTitle | text: ",
+            addBos = false,
+            addEos = false,
+            maxLength = 64,
+        )
+        val count = numSoftTokens.coerceAtLeast(1)
+        val out = LongArray(4 + prefixIds.size + count)
+        var idx = 0
+        out[idx++] = bosId.toLong()
+        prefixIds.copyInto(out, idx)
+        idx += prefixIds.size
+        out[idx++] = BOI_TOKEN_ID
+        repeat(count) { out[idx++] = IMAGE_TOKEN_ID }
+        out[idx++] = EOI_TOKEN_ID
+        out[idx] = eosId.toLong()
+        return out
+    }
+
     fun encodeVideoPlaceholders(frameCount: Int, softTokensPerFrame: Int): LongArray {
         val frames = frameCount.coerceAtLeast(1)
         val perFrame = softTokensPerFrame.coerceAtLeast(1)

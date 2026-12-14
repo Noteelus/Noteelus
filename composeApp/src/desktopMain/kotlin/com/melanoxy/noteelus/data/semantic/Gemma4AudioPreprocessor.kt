@@ -50,6 +50,7 @@ object Gemma4AudioPreprocessor {
     const val MEL_FLOOR = 0.001f
     const val MAX_SAMPLES = 480_000 // 30 seconds at 16 kHz
     const val PAD_MULTIPLE = 128
+    const val MAX_AUDIO_WINDOWS = 8
 
     private val hannWindow: DoubleArray by lazy {
         DoubleArray(FRAME_LENGTH) { n ->
@@ -156,17 +157,55 @@ object Gemma4AudioPreprocessor {
     }
 
     /**
-     * Decodes audio bytes (in memory when possible via AudioSystem or ffmpeg stdin/stdout pipe so
-     * sealed container audio never touches disk) into 16 kHz mono float samples in `[-1f, 1f]`.
+     * Splits a 16 kHz mono waveform into sequential 30-second windows (up to [maxWindows] = 4 minutes)
+     * so spoken or long audio attachments beyond 30 seconds stay searchable.
      */
-    fun decodeTo16kMono(audioBytes: ByteArray, extension: String, allowTempFile: Boolean = true): FloatArray? {
-        if (audioBytes.isEmpty()) return null
+    fun extractFeatureWindows(
+        waveform16kMono: FloatArray,
+        maxWindows: Int = MAX_AUDIO_WINDOWS,
+    ): List<Gemma4AudioInputs> {
+        if (waveform16kMono.size < HOP_LENGTH || maxWindows <= 0) return emptyList()
+        val windows = ArrayList<Gemma4AudioInputs>(min(maxWindows, (waveform16kMono.size + MAX_SAMPLES - 1) / MAX_SAMPLES))
+        var offset = 0
+        var count = 0
+        while (offset < waveform16kMono.size && count < maxWindows) {
+            val end = min(waveform16kMono.size, offset + MAX_SAMPLES)
+            if (end - offset < HOP_LENGTH) break
+            val slice = if (offset == 0 && end == waveform16kMono.size) {
+                waveform16kMono
+            } else {
+                waveform16kMono.copyOfRange(offset, end)
+            }
+            windows += extractFeatures(slice)
+            offset = end
+            count++
+        }
+        return windows
+    }
+
+    /**
+     * Decodes audio bytes or a plain disk file (using in-memory pipe or JavaSound for sealed audio
+     * so sealed containers never touch disk, and direct disk path for plain files so non-faststart
+     * MP4/M4A containers seek cleanly via ffmpeg) into 16 kHz mono float samples in `[-1f, 1f]`.
+     */
+    fun decodeTo16kMono(
+        audioBytes: ByteArray,
+        extension: String,
+        allowTempFile: Boolean = true,
+        sourceFile: File? = null,
+    ): FloatArray? {
+        if (audioBytes.isEmpty() && (sourceFile == null || !sourceFile.isFile)) return null
         val ext = extension.lowercase()
-        if (ext in setOf("wav", "wave", "aif", "aiff", "au")) {
+        if (ext in setOf("wav", "wave", "aif", "aiff", "au") && audioBytes.isNotEmpty()) {
             decodeViaJavaSound(audioBytes)?.let { return it }
         }
-        decodeViaFfmpegPipe(audioBytes)?.let { return it }
-        if (allowTempFile && afconvertPath != null && ext in setOf("m4a", "mp3", "aac", "caf", "mp4", "mov", "wav", "aif", "aiff")) {
+        if (sourceFile != null && sourceFile.isFile) {
+            decodeViaFfmpegFile(sourceFile)?.let { return it }
+        }
+        if (audioBytes.isNotEmpty()) {
+            decodeViaFfmpegPipe(audioBytes)?.let { return it }
+        }
+        if (allowTempFile && afconvertPath != null && audioBytes.isNotEmpty() && ext in setOf("m4a", "mp3", "aac", "caf", "mp4", "mov", "wav", "aif", "aiff")) {
             decodeViaAfconvert(audioBytes, ext)?.let { return it }
         }
         return null
@@ -204,6 +243,38 @@ object Gemma4AudioPreprocessor {
             resampleLinear(mono, targetPcm.sampleRate.toInt(), SAMPLING_RATE)
         }
     }.getOrNull()
+
+    private fun decodeViaFfmpegFile(sourceFile: File): FloatArray? {
+        val ffmpeg = ffmpegPath ?: return null
+        var proc: Process? = null
+        return runCatching {
+            proc = ProcessBuilder(
+                ffmpeg,
+                "-hide_banner",
+                "-loglevel", "error",
+                "-i", sourceFile.absolutePath,
+                "-vn",
+                "-ac", "1",
+                "-ar", SAMPLING_RATE.toString(),
+                "-f", "f32le",
+                "pipe:1",
+            ).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+            val p = proc!!
+            val pcmBytes = p.inputStream.use { it.readAllBytes() }
+            if (!p.waitFor(20, TimeUnit.SECONDS)) {
+                p.destroyForcibly()
+                return@runCatching null
+            }
+            if (p.exitValue() != 0 || pcmBytes.size < 4) return@runCatching null
+            val n = pcmBytes.size / 4
+            val out = FloatArray(n)
+            ByteBuffer.wrap(pcmBytes).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(out)
+            out
+        }.getOrElse {
+            proc?.destroyForcibly()
+            null
+        }
+    }
 
     private fun decodeViaFfmpegPipe(inputBytes: ByteArray): FloatArray? {
         val ffmpeg = ffmpegPath ?: return null

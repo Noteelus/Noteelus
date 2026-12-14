@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.data.semantic
 
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.PI
@@ -83,6 +84,38 @@ class Gemma4PreprocessorsTest {
 
         // Unknown / empty or non-wav with allowTempFile=false when no ffmpeg decodable stream cleanly returns null
         assertNull(Gemma4AudioPreprocessor.decodeTo16kMono(byteArrayOf(1, 2, 3), "m4a", allowTempFile = false))
+
+        // Direct sourceFile path decoding works for WAV as well (empty byteArray forces sourceFile path)
+        val tmpWav = File.createTempFile("noteelus_test_src_", ".wav")
+        try {
+            tmpWav.writeBytes(wav)
+            val fromFile = assertNotNull(
+                Gemma4AudioPreprocessor.decodeTo16kMono(
+                    audioBytes = ByteArray(0),
+                    extension = "wav",
+                    allowTempFile = false,
+                    sourceFile = tmpWav,
+                )
+            )
+            assertTrue(fromFile.size >= 1500)
+        } finally {
+            tmpWav.delete()
+        }
+    }
+
+    @Test
+    fun audioFeatureWindowsSplitLongAudioAndRespectMaxWindows() {
+        // 75 seconds at 16 kHz = 1_200_000 samples -> 30s + 30s + 15s (3 windows)
+        val totalSamples = 75 * Gemma4AudioPreprocessor.SAMPLING_RATE
+        val waveform = FloatArray(totalSamples) { n -> sin(2.0 * PI * 440.0 * n / Gemma4AudioPreprocessor.SAMPLING_RATE).toFloat() * 0.4f }
+
+        val windows = Gemma4AudioPreprocessor.extractFeatureWindows(waveform)
+        assertEquals(3, windows.size)
+        assertEquals(windows[0].numFrames, windows[1].numFrames)
+        assertTrue(windows[2].numFrames < windows[0].numFrames)
+
+        val capped = Gemma4AudioPreprocessor.extractFeatureWindows(waveform, maxWindows = 2)
+        assertEquals(2, capped.size)
     }
 
     private fun buildPcm16MonoWav(sampleRate: Int, numSamples: Int): ByteArray {

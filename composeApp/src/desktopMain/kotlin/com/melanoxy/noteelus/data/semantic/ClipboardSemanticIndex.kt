@@ -103,7 +103,7 @@ class ClipboardSemanticIndex(
         query: String,
         entries: List<ClipboardEntry>,
         topK: Int = 20,
-        minScore: Float = 0.28f,
+        minScore: Float = 0.62f,
     ): Map<String, Float> {
         val trimmed = query.trim()
         if (trimmed.isEmpty() || entries.isEmpty()) return emptyMap()

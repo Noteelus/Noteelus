@@ -27,6 +27,7 @@ import com.melanoxy.noteelus.data.services.MediaEditorEngine
 import com.melanoxy.noteelus.data.services.galleryKindOf
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.notee.noteeEmbedSpansOf
+import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -256,12 +257,24 @@ class DesktopSemanticIndexer(
                     GalleryKind.Sound -> audioReady
                     GalleryKind.Other -> ext in TEXT_ATTACHMENT_EXTENSIONS
                 }
-                if (!shouldIndex) continue
-
                 val ownerKind = if (att.isEncrypted) SEMANTIC_OWNER_SEALED_FILE else SEMANTIC_OWNER_FILE
                 val currentRows = existingByOwner[ownerKind to att.storedName].orEmpty()
+                if (!shouldIndex) {
+                    if (currentRows.isNotEmpty()) {
+                        vectorDao.markDeletedByItemKeys(currentRows.map { it.itemKey }, now)
+                        mutated = true
+                    }
+                    continue
+                }
+
                 val bytes = readAttachmentBytes(att.storedName, att.containerUuid) ?: continue
-                val contentHash = sha256Hex("${modelVersion}|${att.displayName}|${att.legend.orEmpty()}|${bytes.size}|${md5Hex(bytes)}")
+                val modalitySignature = when (kind) {
+                    GalleryKind.Picture, GalleryKind.Gif -> "v=$visionReady"
+                    GalleryKind.Video -> "v=$visionReady:a=$audioReady"
+                    GalleryKind.Sound -> "a=$audioReady"
+                    GalleryKind.Other -> "t=true"
+                }
+                val contentHash = sha256Hex("${modelVersion}|m2|${modalitySignature}|${att.displayName}|${att.legend.orEmpty()}|${bytes.size}|${md5Hex(bytes)}")
                 if (!forceRebuild && currentRows.isNotEmpty() && currentRows.all { it.contentHash == contentHash && it.modelVersion == modelVersion }) {
                     continue
                 }
@@ -273,10 +286,15 @@ class DesktopSemanticIndexer(
                     currentLabel = att.displayName,
                 )
 
+                val plainSourceFile = if (!att.isEncrypted) {
+                    File("${storage.getStoragePath()}/${att.storedName}").takeIf { it.isFile }
+                } else {
+                    null
+                }
                 val newEntities = mutableListOf<SemanticVectorEntity>()
                 when (kind) {
                     GalleryKind.Picture, GalleryKind.Gif -> {
-                        val vec = runCatching { engine.embedImage(bytes) }.getOrNull() ?: continue
+                        val vec = runMediaCatching(att.storedName, "image") { engine.embedImage(bytes) } ?: continue
                         val quantized = SemanticVectorCodec.quantizeInt8(vec)
                         val itemKey = fileItemKey(att, 0)
                         buildEntity(
@@ -298,7 +316,7 @@ class DesktopSemanticIndexer(
                         if (visionReady) {
                             val frames = extractVideoKeyframes(att.storedName, att.containerUuid)
                             if (frames.isNotEmpty()) {
-                                val vec = runCatching { engine.embedVideoFrames(frames) }.getOrNull()
+                                val vec = runMediaCatching(att.storedName, "video") { engine.embedVideoFrames(frames) }
                                 if (vec != null) {
                                     val quantized = SemanticVectorCodec.quantizeInt8(vec)
                                     buildEntity(
@@ -319,49 +337,43 @@ class DesktopSemanticIndexer(
                             }
                         }
                         if (audioReady) {
-                            val aVec = runCatching { engine.embedAudio(bytes, ext, allowTempFile = !att.isEncrypted) }.getOrNull()
-                            if (aVec != null) {
-                                val quantized = SemanticVectorCodec.quantizeInt8(aVec)
-                                buildEntity(
-                                    itemKey = fileItemKey(att, 1),
-                                    ownerKind = ownerKind,
-                                    ownerUuid = att.storedName,
-                                    spaceUuid = if (att.isEncrypted) null else att.spaceUuid,
-                                    containerUuid = att.containerUuid,
-                                    modality = SemanticModality.AUDIO,
-                                    modelVersion = modelVersion,
-                                    contentHash = contentHash,
-                                    vectorBytes = quantized,
-                                    snippet = att.legend ?: att.displayName,
-                                    lineNumber = null,
-                                    nowMillis = now,
-                                )?.let { newEntities += it }
-                            }
+                            emitAudioWindowEntities(
+                                att = att,
+                                ownerKind = ownerKind,
+                                modelVersion = modelVersion,
+                                contentHash = contentHash,
+                                bytes = bytes,
+                                ext = ext,
+                                plainSourceFile = plainSourceFile,
+                                stage = "video-audio",
+                                startItemIdx = 1,
+                                nowMillis = now,
+                                out = newEntities,
+                            )
                         }
                     }
                     GalleryKind.Sound -> {
-                        val vec = runCatching { engine.embedAudio(bytes, ext, allowTempFile = !att.isEncrypted) }.getOrNull() ?: continue
-                        val quantized = SemanticVectorCodec.quantizeInt8(vec)
-                        buildEntity(
-                            itemKey = fileItemKey(att, 0),
+                        emitAudioWindowEntities(
+                            att = att,
                             ownerKind = ownerKind,
-                            ownerUuid = att.storedName,
-                            spaceUuid = if (att.isEncrypted) null else att.spaceUuid,
-                            containerUuid = att.containerUuid,
-                            modality = SemanticModality.AUDIO,
                             modelVersion = modelVersion,
                             contentHash = contentHash,
-                            vectorBytes = quantized,
-                            snippet = att.legend ?: att.displayName,
-                            lineNumber = null,
+                            bytes = bytes,
+                            ext = ext,
+                            plainSourceFile = plainSourceFile,
+                            stage = "audio",
+                            startItemIdx = 0,
                             nowMillis = now,
-                        )?.let { newEntities += it }
+                            out = newEntities,
+                        )
                     }
                     GalleryKind.Other -> {
                         val extracted = extractAttachmentTextFromBytes(bytes, att.displayName, ext) ?: continue
                         val chunks = SemanticTextChunker.chunkNote(att.displayName, extracted, maxChunks = 12)
                         for (chunk in chunks) {
-                            val vec = runCatching { engine.embedDocument(att.displayName, chunk.text) }.getOrNull() ?: continue
+                            val vec = runMediaCatching(att.storedName, "document") {
+                                engine.embedDocument(att.displayName, chunk.text)
+                            } ?: continue
                             val quantized = SemanticVectorCodec.quantizeInt8(vec)
                             buildEntity(
                                 itemKey = fileItemKey(att, chunk.chunkIndex),
@@ -397,9 +409,68 @@ class DesktopSemanticIndexer(
         }
     }
 
+    private suspend fun emitAudioWindowEntities(
+        att: IndexTargetAttachment,
+        ownerKind: String,
+        modelVersion: String,
+        contentHash: String,
+        bytes: ByteArray,
+        ext: String,
+        plainSourceFile: File?,
+        stage: String,
+        startItemIdx: Int,
+        nowMillis: Long,
+        out: MutableList<SemanticVectorEntity>,
+    ) {
+        val vectors = runMediaCatching(att.storedName, stage) {
+            engine.embedAudioWindows(
+                audioBytes = bytes,
+                extension = ext,
+                allowTempFile = !att.isEncrypted,
+                sourceFile = plainSourceFile,
+            )
+        }.orEmpty()
+        val baseLabel = att.legend ?: att.displayName
+        vectors.forEachIndexed { windowIdx, vec ->
+            val quantized = SemanticVectorCodec.quantizeInt8(vec)
+            val windowSnippet = if (windowIdx == 0) {
+                baseLabel
+            } else {
+                "$baseLabel · ${formatAudioWindowOffset(windowIdx)}"
+            }
+            buildEntity(
+                itemKey = fileItemKey(att, startItemIdx + windowIdx),
+                ownerKind = ownerKind,
+                ownerUuid = att.storedName,
+                spaceUuid = if (att.isEncrypted) null else att.spaceUuid,
+                containerUuid = att.containerUuid,
+                modality = SemanticModality.AUDIO,
+                modelVersion = modelVersion,
+                contentHash = contentHash,
+                vectorBytes = quantized,
+                snippet = windowSnippet,
+                lineNumber = null,
+                nowMillis = nowMillis,
+            )?.let { out += it }
+        }
+    }
+
     private fun fileItemKey(att: IndexTargetAttachment, idx: Int): String =
         if (att.isEncrypted) "sealed-file:${att.containerUuid}:${att.storedName}:$idx"
         else "file:${att.storedName}:$idx"
+
+    private fun formatAudioWindowOffset(windowIdx: Int): String {
+        val totalSec = windowIdx * (Gemma4AudioPreprocessor.MAX_SAMPLES / Gemma4AudioPreprocessor.SAMPLING_RATE)
+        val mins = totalSec / 60
+        val secs = totalSec % 60
+        return "%d:%02d".format(mins, secs)
+    }
+
+    private inline fun <T> runMediaCatching(storedName: String, stage: String, block: () -> T): T? =
+        runCatching(block).onFailure { err ->
+            if (err is CancellationException) throw err
+            System.err.println("Noteelus semantic $stage failed for $storedName: ${err.message}")
+        }.getOrNull()
 
     private suspend fun buildEntity(
         itemKey: String,
@@ -551,24 +622,29 @@ class DesktopSemanticIndexer(
             notes += IndexTargetNote(note, spaceUuid, containerUuid, isEncrypted)
             val content = if (note.holdsItsText) note.content
             else noteRepository.withTheirTexts(listOf(note)).firstOrNull()?.content.orEmpty()
+            fun addAttachment(dest: String, alt: String) {
+                if (!STORED_NAME.matches(dest)) return
+                val fKey = "${containerUuid.orEmpty()}:$dest"
+                if (!seenFileKeys.add(fKey)) return
+                val legend = alt.takeIf { it.isNotBlank() }
+                attachments += IndexTargetAttachment(
+                    storedName = dest,
+                    displayName = fileNames[dest] ?: legend ?: dest,
+                    legend = legend,
+                    spaceUuid = spaceUuid,
+                    containerUuid = containerUuid,
+                    isEncrypted = isEncrypted,
+                )
+            }
             for (line in content.lineSequence()) {
                 if ("![" !in line) continue
                 val spans = noteeEmbedSpansOf(line) ?: continue
                 for (span in spans) {
-                    val dest = span.embed.dest
-                    if (!STORED_NAME.matches(dest)) continue
-                    val fKey = "${containerUuid.orEmpty()}:$dest"
-                    if (!seenFileKeys.add(fKey)) continue
-                    val legend = span.embed.alt.takeIf { it.isNotBlank() }
-                    attachments += IndexTargetAttachment(
-                        storedName = dest,
-                        displayName = fileNames[dest] ?: legend ?: dest,
-                        legend = legend,
-                        spaceUuid = spaceUuid,
-                        containerUuid = containerUuid,
-                        isEncrypted = isEncrypted,
-                    )
+                    addAttachment(span.embed.dest, span.embed.alt)
                 }
+            }
+            for (embed in noteeMapEmbedsIn(content)) {
+                addAttachment(embed.dest, embed.alt)
             }
         }
 
