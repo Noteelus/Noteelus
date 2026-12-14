@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.199] - 2026-12-14
+- Removed the exterior card shadows and inner chart shadows/halos from **NoteeGraph** (`graph-pie`, `graph-bar`, `graph-line`, and hover tooltips) for a cleaner, sharper flat aesthetic across Light and Dark themes.
+
 ## [1.0.198] - 2026-12-14
 - Fixed the collapsed **AI Connector (MCP)** settings row displaying raw `%1$s` placeholders instead of the active loopback address (`127.0.0.1:<port>`) or error message.
 - Fixed a one-character SHA-256 typo for `config_sentence_transformers.json` in the embedded and hosted **Semantic Search** model manifests (`models.json`) that caused Text pack downloads to fail verification immediately on activation.
