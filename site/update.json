@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.194",
+  "version": "1.0.195",
   "publishedAt": "2026-12-14",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.194",
-  "summary": "- Fixed expanded **Agenda** board task cards collapsing unexpectedly while adding or editing substeps: hoisted expanded card state by UUID with keyed list items so re-sorting after subtask edits preserves expansion, scoped collapse clicks to the card header and progress bar (keeping clicks inside the expanded area and inline input safe), and added auto-scroll (`BringIntoViewRequester`) plus an inline confirm button for new substeps. - Enabled dragging expanded **Agenda** board task cards to any column or calendar day (even while the inline substep input is open, by grabbing the card header or any area outside the text box) using `PointerEventPass.Initial` drag capture without conflicting with scrolling or child taps. - Replaced the star icon for **Urgent / Priority** Agenda tasks with a crisp Linear-style **`[!]`** rounded-square badge icon (`AgendaIconUrgent`).",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.195",
+  "summary": "- Added inline **Agenda** substep editing and deletion across board task cards, calendar day columns, mobile task views, and task edit dialogs: hovering a substep (or viewing on touch) reveals quick Edit (`Pencil`) and Remove (`\u00d7`) buttons without layout shift, clicking Edit opens an immediately focused inline text field (Enter/checkmark/blur saves while keeping the card open, Escape cancels, and drag selection stays inside the field without triggering card drag), and substeps inside the task edit dialog are directly editable inline. - Removed the stray hover highlight box behind the board task card substep progress bar.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.194-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.194/Noteelus-1.0.194-mac-apple-silicon.pkg",
-      "size": 132580521,
-      "sha256": "d2fed104e58fc0c43d5c64651210cff49af499c38f6223a9a6417f46f57c55f7"
+      "name": "Noteelus-1.0.195-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.195/Noteelus-1.0.195-mac-apple-silicon.pkg",
+      "size": 132629106,
+      "sha256": "efd1c9431f4dc5c3584da0844e4a7e7987e9578f9a20b83f001eca91504c26d2"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.194-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.194/Noteelus-1.0.194-mac-intel.pkg",
-      "size": 144376061,
-      "sha256": "621f773593f3319012af5f33263934357392bd13424593c7be708b3eae929216"
+      "name": "Noteelus-1.0.195-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.195/Noteelus-1.0.195-mac-intel.pkg",
+      "size": 144426146,
+      "sha256": "e8fad716ab27e15323cde3c9140a6adab1b05ff762532ef63c631f04dcd55117"
     },
     "windows": {
-      "name": "Noteelus-1.0.194-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.194/Noteelus-1.0.194-windows.exe",
-      "size": 99915644,
-      "sha256": "2d47e728a65b3037260134d2bac55accd611bbe1a58132ab4a4237ed63aa8794"
+      "name": "Noteelus-1.0.195-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.195/Noteelus-1.0.195-windows.exe",
+      "size": 99959975,
+      "sha256": "5c27a11fff6462a4fcfc55b9466d1cafb654ca836732380cb2aecb54a0ccd108"
     },
     "android": {
-      "name": "Noteelus-1.0.194-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.194/Noteelus-1.0.194-android.apk",
-      "size": 16101406,
-      "sha256": "70eb377d1afcd8d5672249d1f6fe4ca4ec9ed81a2c209d2976c09524deca4abc"
+      "name": "Noteelus-1.0.195-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.195/Noteelus-1.0.195-android.apk",
+      "size": 16117822,
+      "sha256": "343e877e8aff0485d5e33b1590162beda9d137e32484da0338fe3520431f9334"
     }
   }
 }
