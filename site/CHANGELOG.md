@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.196] - 2026-12-14
+- Added local multimodal **Semantic Search** on Desktop powered by **EmbeddingGemma 2 (Q4, Apache 2.0)** via **ONNX Runtime 1.23.2**, with opt-in modular downloads in **Settings → Semantic search** (**Text & documents**, optional **Vision** for images and video frames, optional **Audio** for voice notes and audio files), SHA-256 verification, model update notifications, and automatic idle unloading to return to 0 MB RAM at rest.
+- Integrated hybrid RRF lexical + semantic ranking across **DeepSearch** (`Cmd/Ctrl+P` and the explorer drawer), **MCP `search_notes`** (`mode`: `hybrid`, `lexical`, or `semantic`), the **Files** gallery library, a new collapsible **Similar notes** strip below the open note, and strictly local **Clipboard** history semantic search (stored only in `clipboard-history/vectors.bin` and never synced to Drive).
+- Added quantized 256-dimension Room `v24` storage with `SealedRowsGuard` enforcement, AES-GCM `ContainerVault` vector sealing for non-Keychain encrypted containers, and **Google Drive** index sync (`semantic-index.nidx` & `sealed-semantic-index.nidx`) so **Android and iOS** display **Similar notes** with zero model download or local ML compute.
+
 ## [1.0.195] - 2026-12-14
 - Added inline **Agenda** substep editing and deletion across board task cards, calendar day columns, mobile task views, and task edit dialogs: hovering a substep (or viewing on touch) reveals quick Edit (`Pencil`) and Remove (`×`) buttons without layout shift, clicking Edit opens an immediately focused inline text field (Enter/checkmark/blur saves while keeping the card open, Escape cancels, and drag selection stays inside the field without triggering card drag), and substeps inside the task edit dialog are directly editable inline.
 - Removed the stray hover highlight box behind the board task card substep progress bar.
