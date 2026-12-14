@@ -77,7 +77,7 @@
         {
           "slug": "semantic-search",
           "title": "Semantic & Visual Search",
-          "description": "Search notes, photos, videos, audio, and clipboard items by meaning on your computer, with Similar notes synced to your phone.",
+          "description": "Search notes, photos, videos, audio, and clipboard items by meaning on your computer, and explore your Notes Map on desktop and phone.",
           "file": "semantic-search.md"
         }
       ]

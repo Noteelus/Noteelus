@@ -18,7 +18,7 @@ Everything is stored locally on your computer or phone. You do not need to creat
 - [Computer & Phone Sync](/guide/phone-and-sync/) | Send the Android app to your phone with a QR code and sync across devices via your own Google Drive.
 - [Teamwork, Sharing & Local Wi-Fi](/guide/teamwork-and-sharing/) | Share a trip plan with a link, or co-edit notes live on the same Wi-Fi with LAN Spaces.
 - [AI Assistants (MCP)](/guide/ai-assistants-mcp/) | Connect Claude, Cursor, or Antigravity locally to search and edit notes, formulas, agenda items, and attachments.
-- [Semantic & Visual Search](/guide/semantic-search/) | Find notes, photos, videos, audio, and clipboard items by meaning on your computer, with Similar notes on your phone.
+- [Semantic & Visual Search](/guide/semantic-search/) | Find notes, photos, videos, audio, and clipboard items by meaning on your computer, and browse your Notes Map on desktop and phone.
 - [Private Locked Folders](/guide/privacy-and-vaults/) | Lock passports, tax documents, and personal journals behind a password or biometrics.
 - [Passwords, 2FA Codes & Cards](/guide/keychain/) | Save logins, 6-digit 2FA codes, and payment cards with Android Autofill and desktop Auto-type.
 :::

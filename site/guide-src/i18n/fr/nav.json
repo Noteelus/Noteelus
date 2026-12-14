@@ -77,7 +77,7 @@
         {
           "slug": "semantic-search",
           "title": "Recherche sémantique et visuelle",
-          "description": "Retrouvez notes, photos, vidéos, sons et presse-papiers par le sens sur ordinateur, avec Notes similaires synchronisées sur mobile.",
+          "description": "Retrouvez notes, photos, vidéos, sons et presse-papiers par le sens sur ordinateur, et explorez la Carte des notes sur ordinateur et téléphone.",
           "file": "semantic-search.md"
         }
       ]
