@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.195] - 2026-12-14
+- Added inline **Agenda** substep editing and deletion across board task cards, calendar day columns, mobile task views, and task edit dialogs: hovering a substep (or viewing on touch) reveals quick Edit (`Pencil`) and Remove (`×`) buttons without layout shift, clicking Edit opens an immediately focused inline text field (Enter/checkmark/blur saves while keeping the card open, Escape cancels, and drag selection stays inside the field without triggering card drag), and substeps inside the task edit dialog are directly editable inline.
+- Removed the stray hover highlight box behind the board task card substep progress bar.
+
 ## [1.0.194] - 2026-12-14
 - Fixed expanded **Agenda** board task cards collapsing unexpectedly while adding or editing substeps: hoisted expanded card state by UUID with keyed list items so re-sorting after subtask edits preserves expansion, scoped collapse clicks to the card header and progress bar (keeping clicks inside the expanded area and inline input safe), and added auto-scroll (`BringIntoViewRequester`) plus an inline confirm button for new substeps.
 - Enabled dragging expanded **Agenda** board task cards to any column or calendar day (even while the inline substep input is open, by grabbing the card header or any area outside the text box) using `PointerEventPass.Initial` drag capture without conflicting with scrolling or child taps.
