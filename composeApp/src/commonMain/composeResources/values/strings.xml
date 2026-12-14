@@ -2175,7 +2175,7 @@
 
     <!-- Semantic Search (EmbeddingGemma 2) -->
     <string name="settings_section_semantic">Semantic search</string>
-    <string name="settings_subtitle_semantic">Local EmbeddingGemma 2 search &amp; similar notes</string>
+    <string name="settings_subtitle_semantic">Local EmbeddingGemma 2 search &amp; Notes Map</string>
     <string name="settings_subtitle_semantic_ready">Active · %1$s vectors</string>
     <string name="settings_subtitle_semantic_synced">Synced · %1$s vectors</string>
     <string name="semantic_settings_enable">Enable semantic search</string>
@@ -2211,10 +2211,64 @@
     <string name="semantic_settings_update_dismiss">Later</string>
     <string name="semantic_settings_index_stats">Indexed: %1$s notes · %2$s files · %3$s sealed</string>
     <string name="semantic_settings_android_title">Synced semantic index</string>
-    <string name="semantic_settings_android_desc">Your computer computes the embeddings and syncs them via Google Drive so your phone can show similar notes with zero model download.</string>
+    <string name="semantic_settings_android_desc">Your computer computes the embeddings and syncs them via Google Drive so your phone can explore Deep Search and the Notes Map with zero model download.</string>
     <string name="semantic_badge_text">Semantic</string>
     <string name="semantic_badge_visual">Visual</string>
     <string name="semantic_badge_audio">Audio</string>
     <string name="similar_notes_title">Similar notes (%1$s)</string>
     <string name="a11y_similar_notes_toggle">Toggle similar notes</string>
+
+    <!-- Notes Map -->
+    <string name="action_item_notes_map">Notes Map</string>
+    <string name="action_item_notes_map_short">Map</string>
+    <string name="settings_shortcut_notes_map">Notes Map</string>
+    <string name="notes_map_title">Notes Map</string>
+    <string name="notes_map_search_hint">Highlight a note…</string>
+    <string name="notes_map_clear_search_a11y">Clear search</string>
+    <string name="notes_map_mode_global">All</string>
+    <string name="notes_map_mode_local">Local</string>
+    <string name="notes_map_all_spaces">All spaces</string>
+    <string name="notes_map_filters_button">Filters</string>
+    <string name="notes_map_close_a11y">Close Notes Map</string>
+    <string name="notes_map_coverage_badge">%1$d / %2$d indexed</string>
+    <string name="notes_map_coverage_indexing">Indexing %1$d / %2$d…</string>
+    <string name="notes_map_diag_title">Indexing status</string>
+    <string name="notes_map_diag_indexed_notes">%1$d of %2$d accessible notes indexed</string>
+    <string name="notes_map_diag_vectors">Vectors stored: %1$d</string>
+    <string name="notes_map_diag_media">Indexed media nodes: %1$d</string>
+    <string name="notes_map_diag_sealed">Unlocked vault notes: %1$d</string>
+    <string name="notes_map_diag_locked">%1$d locked encrypted container(s) hidden</string>
+    <string name="notes_map_diag_model">EmbeddingGemma 2 · %1$s</string>
+    <string name="notes_map_diag_model_none">No active vector index yet</string>
+    <string name="notes_map_diag_reindex">Rebuild index</string>
+    <string name="notes_map_diag_open_settings">Enable semantic search</string>
+    <string name="notes_map_diag_mobile_hint">Synced automatically from Desktop via Google Drive.</string>
+    <string name="notes_map_filter_similarity">Semantic threshold: %1$d%%</string>
+    <string name="notes_map_filter_semantic">Semantic links</string>
+    <string name="notes_map_filter_explicit">Explicit ::note links</string>
+    <string name="notes_map_filter_media">Attached media nodes</string>
+    <string name="notes_map_filter_unindexed">Unindexed notes (outer ring)</string>
+    <string name="notes_map_inspector_indexed_chunks">Indexed · %1$d chunks</string>
+    <string name="notes_map_inspector_unindexed">Not indexed yet</string>
+    <string name="notes_map_inspector_media">Indexed media</string>
+    <string name="notes_map_inspector_links_stat">%1$d ::note · %2$d semantic</string>
+    <string name="notes_map_inspector_concepts">Concepts</string>
+    <string name="notes_map_inspector_vector_label">256D vector</string>
+    <string name="notes_map_inspector_neighbors">Closest notes</string>
+    <string name="notes_map_inspector_chunks">Vectorized passages (%1$d)</string>
+    <string name="notes_map_inspector_chunks_more">+%1$d more</string>
+    <string name="notes_map_inspector_show_all">Show all</string>
+    <string name="notes_map_inspector_open">Open note</string>
+    <string name="notes_map_inspector_local">Local view</string>
+    <string name="notes_map_inspector_encrypted">Unlocked vault</string>
+    <string name="notes_map_legend_indexed">Indexed</string>
+    <string name="notes_map_legend_unindexed">Unindexed</string>
+    <string name="notes_map_legend_semantic">Semantic</string>
+    <string name="notes_map_legend_explicit">::note</string>
+    <string name="notes_map_zoom_in_a11y">Zoom in</string>
+    <string name="notes_map_zoom_out_a11y">Zoom out</string>
+    <string name="notes_map_zoom_fit_a11y">Reset view</string>
+    <string name="notes_map_empty">No accessible notes in this scope.</string>
+    <string name="notes_map_onboarding_desktop">Enable EmbeddingGemma 2 in Settings to organize notes into semantic clusters.</string>
+    <string name="notes_map_onboarding_mobile">Enable Drive semantic sync on Desktop and mobile to display semantic clusters here.</string>
 </resources>

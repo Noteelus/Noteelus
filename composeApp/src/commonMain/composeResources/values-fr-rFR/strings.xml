@@ -2170,7 +2170,7 @@
 
     <!-- Recherche sémantique (EmbeddingGemma 2) -->
     <string name="settings_section_semantic">Recherche sémantique</string>
-    <string name="settings_subtitle_semantic">EmbeddingGemma 2 local et notes similaires</string>
+    <string name="settings_subtitle_semantic">EmbeddingGemma 2 local et carte des notes</string>
     <string name="settings_subtitle_semantic_ready">Actif · %1$s vecteurs</string>
     <string name="settings_subtitle_semantic_synced">Synchronisé · %1$s vecteurs</string>
     <string name="semantic_settings_enable">Activer la recherche sémantique</string>
@@ -2206,10 +2206,64 @@
     <string name="semantic_settings_update_dismiss">Plus tard</string>
     <string name="semantic_settings_index_stats">Indexé : %1$s notes · %2$s fichiers · %3$s scellés</string>
     <string name="semantic_settings_android_title">Index sémantique synchronisé</string>
-    <string name="semantic_settings_android_desc">Votre ordinateur calcule les embeddings et les synchronise via Google Drive pour afficher les notes similaires sur téléphone sans aucun modèle local.</string>
+    <string name="semantic_settings_android_desc">Votre ordinateur calcule les embeddings et les synchronise via Google Drive pour explorer la recherche et la carte des notes sur téléphone sans aucun modèle local.</string>
     <string name="semantic_badge_text">Sémantique</string>
     <string name="semantic_badge_visual">Visuel</string>
     <string name="semantic_badge_audio">Audio</string>
     <string name="similar_notes_title">Notes similaires (%1$s)</string>
     <string name="a11y_similar_notes_toggle">Afficher ou masquer les notes similaires</string>
+
+    <!-- Carte des notes -->
+    <string name="action_item_notes_map">Carte des notes</string>
+    <string name="action_item_notes_map_short">Carte</string>
+    <string name="settings_shortcut_notes_map">Carte des notes</string>
+    <string name="notes_map_title">Carte des notes</string>
+    <string name="notes_map_search_hint">Surligner une note…</string>
+    <string name="notes_map_clear_search_a11y">Effacer la recherche</string>
+    <string name="notes_map_mode_global">Tout</string>
+    <string name="notes_map_mode_local">Local</string>
+    <string name="notes_map_all_spaces">Tous les espaces</string>
+    <string name="notes_map_filters_button">Filtres</string>
+    <string name="notes_map_close_a11y">Fermer la carte des notes</string>
+    <string name="notes_map_coverage_badge">%1$d / %2$d indexées</string>
+    <string name="notes_map_coverage_indexing">Indexation %1$d / %2$d…</string>
+    <string name="notes_map_diag_title">État de l’indexation</string>
+    <string name="notes_map_diag_indexed_notes">%1$d note(s) indexée(s) sur %2$d accessibles</string>
+    <string name="notes_map_diag_vectors">Vecteurs stockés : %1$d</string>
+    <string name="notes_map_diag_media">Médias indexés : %1$d</string>
+    <string name="notes_map_diag_sealed">Notes de coffre ouvertes : %1$d</string>
+    <string name="notes_map_diag_locked">%1$d conteneur(s) chiffré(s) verrouillé(s) masqué(s)</string>
+    <string name="notes_map_diag_model">EmbeddingGemma 2 · %1$s</string>
+    <string name="notes_map_diag_model_none">Aucun index vectoriel actif</string>
+    <string name="notes_map_diag_reindex">Réindexer</string>
+    <string name="notes_map_diag_open_settings">Activer la recherche sémantique</string>
+    <string name="notes_map_diag_mobile_hint">Synchronisé automatiquement depuis l’ordinateur via Google Drive.</string>
+    <string name="notes_map_filter_similarity">Seuil sémantique : %1$d%%</string>
+    <string name="notes_map_filter_semantic">Liens sémantiques</string>
+    <string name="notes_map_filter_explicit">Liens explicites ::note</string>
+    <string name="notes_map_filter_media">Médias joints indexés</string>
+    <string name="notes_map_filter_unindexed">Notes non indexées (anneau externe)</string>
+    <string name="notes_map_inspector_indexed_chunks">Indexée · %1$d bloc(s)</string>
+    <string name="notes_map_inspector_unindexed">Pas encore indexée</string>
+    <string name="notes_map_inspector_media">Média indexé</string>
+    <string name="notes_map_inspector_links_stat">%1$d ::note · %2$d sémantiques</string>
+    <string name="notes_map_inspector_concepts">Concepts clés</string>
+    <string name="notes_map_inspector_vector_label">Empreinte vecteur 256D</string>
+    <string name="notes_map_inspector_neighbors">Notes les plus proches</string>
+    <string name="notes_map_inspector_chunks">Blocs vectorisés (%1$d)</string>
+    <string name="notes_map_inspector_chunks_more">+%1$d de plus</string>
+    <string name="notes_map_inspector_show_all">Tout voir</string>
+    <string name="notes_map_inspector_open">Ouvrir la note</string>
+    <string name="notes_map_inspector_local">Vue locale</string>
+    <string name="notes_map_inspector_encrypted">Coffre ouvert</string>
+    <string name="notes_map_legend_indexed">Indexée</string>
+    <string name="notes_map_legend_unindexed">Non indexée</string>
+    <string name="notes_map_legend_semantic">Sémantique</string>
+    <string name="notes_map_legend_explicit">::note</string>
+    <string name="notes_map_zoom_in_a11y">Zoom avant</string>
+    <string name="notes_map_zoom_out_a11y">Zoom arrière</string>
+    <string name="notes_map_zoom_fit_a11y">Réinitialiser la vue</string>
+    <string name="notes_map_empty">Aucune note accessible dans ce périmètre.</string>
+    <string name="notes_map_onboarding_desktop">Activez EmbeddingGemma 2 dans les Réglages pour regrouper vos notes par proximité sémantique.</string>
+    <string name="notes_map_onboarding_mobile">Activez la synchro sémantique Drive sur ordinateur et mobile pour afficher la carte sémantique ici.</string>
 </resources>

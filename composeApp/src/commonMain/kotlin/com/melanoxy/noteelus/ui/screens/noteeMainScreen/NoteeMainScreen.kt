@@ -118,6 +118,7 @@ import com.melanoxy.noteelus.ui.screens.agenda.AgendaNoteSplitPane
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaScreen
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaSideNotePanel
 import com.melanoxy.noteelus.ui.screens.keychain.KeychainScreen
+import com.melanoxy.noteelus.ui.screens.notesMap.NotesMapScreen
 import com.melanoxy.noteelus.ui.components.fileTree.folderKey
 import com.melanoxy.noteelus.ui.components.fileTree.matchesExplorerQuery
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
@@ -273,15 +274,17 @@ fun NoteeMainScreen(
     val isFullScreen by paneUiState.isFullScreenStateFlow.collectAsStateWithLifecycle()
     val isSettingsOpen by sharedComponentViewModel.isSettingsOpenStateFlow.collectAsStateWithLifecycle()
     val isAgendaOpen by sharedComponentViewModel.isAgendaOpenStateFlow.collectAsStateWithLifecycle()
+    val isNotesMapOpen by sharedComponentViewModel.isNotesMapOpenStateFlow.collectAsStateWithLifecycle()
     val mobileAgendaMode by sharedComponentViewModel.mobileAgendaModeStateFlow.collectAsStateWithLifecycle()
     val isAgendaSideNoteOpen by sharedComponentViewModel.isAgendaSideNoteOpenStateFlow.collectAsStateWithLifecycle()
     val isAgendaSideNotePreview by sharedComponentViewModel.isAgendaSideNotePreviewStateFlow.collectAsStateWithLifecycle()
     val agendaSideNoteSplitRatio by sharedComponentViewModel.agendaSideNoteSplitRatioStateFlow.collectAsStateWithLifecycle()
     val activeKeychain by sharedComponentViewModel.activeKeychainStateFlow.collectAsStateWithLifecycle()
 
-    LaunchedEffect(activeKeychain, isAgendaOpen) {
-        if (activeKeychain != null && isAgendaOpen) {
-            sharedComponentViewModel.closeAgenda()
+    LaunchedEffect(activeKeychain, isAgendaOpen, isNotesMapOpen) {
+        if (activeKeychain != null) {
+            if (isAgendaOpen) sharedComponentViewModel.closeAgenda()
+            if (isNotesMapOpen) sharedComponentViewModel.closeNotesMap()
         }
     }
     val keychainUiTrigger by sharedComponentViewModel.keychainUiTriggerStateFlow.collectAsStateWithLifecycle()
@@ -337,7 +340,7 @@ fun NoteeMainScreen(
     val textScale = userPreferences?.textScale ?: 1.0f
 
     // The editor and the pane of the split scroll together, as Réglages say. Full screen shows the pane alone
-    val scrollSync = rememberScrollSync(isOn = (userPreferences?.scrollSync ?: true) && !isFullScreen && !isAgendaOpen)
+    val scrollSync = rememberScrollSync(isOn = (userPreferences?.scrollSync ?: true) && !isFullScreen && !isAgendaOpen && !isNotesMapOpen)
     ScrollSyncEffect(scrollSync)
 
     // Full screen (the mode Rendu) is the rendered pane alone, until its buttons or Esc on the
@@ -369,7 +372,7 @@ fun NoteeMainScreen(
                 if (isAgendaSideNoteOpen && !isAgendaSideNotePreview) {
                     runCatching { editorFocusRequester.requestFocus() }
                 }
-            } else if (!paneUiState.isFullScreenStateFlow.value && !paneUiState.isEditorFoldedStateFlow.value) {
+            } else if (!isNotesMapOpen && !paneUiState.isFullScreenStateFlow.value && !paneUiState.isEditorFoldedStateFlow.value) {
                 runCatching { editorFocusRequester.requestFocus() }
             }
         }
@@ -540,6 +543,27 @@ fun NoteeMainScreen(
         }
     } else null
 
+    val notesMapSinglePane: (@Composable () -> Unit)? = if (isNotesMapOpen) {
+        {
+            NavigationBackHandler(
+                rememberNavigationEventState(NavigationEventInfo.None),
+                onBackCompleted = { sharedComponentViewModel.closeNotesMap() },
+            )
+            NotesMapScreen(
+                spacesTreeStateFlow = actionBarUiState.spacesTreeStateFlow,
+                deepSearchCorpusStateFlow = actionBarUiState.deepSearchCorpusStateFlow,
+                openNoteIdStateFlow = actionBarUiState.openNoteIdStateFlow,
+                defaultAccent = userPreferences?.accentColor ?: AccentColor.Coral,
+                onOpenNote = sharedComponentViewModel::openNoteFromNotesMap,
+                onOpenSettings = {
+                    sharedComponentViewModel.closeNotesMap()
+                    sharedComponentViewModel.openSettings()
+                },
+                onClose = sharedComponentViewModel::closeNotesMap,
+            )
+        }
+    } else null
+
     val dragKeys = remember { DragKeys() }
     var isQuickPaletteOpen by remember { mutableStateOf(false) }
     var searchBarRootBounds by remember { mutableStateOf<Rect?>(null) }
@@ -547,6 +571,7 @@ fun NoteeMainScreen(
     val topBarSlot = LocalDesktopTopBarSlot.current
     val latestOnOpenDeepSearchResult by rememberUpdatedState<(DeepSearchOccurrence, String) -> Unit> { occ, effectiveQuery ->
         sharedComponentViewModel.closeAgenda()
+        sharedComponentViewModel.closeNotesMap()
         editorViewModel.openNoteAtSearchMatch(
             noteId = occ.noteId,
             query = effectiveQuery,
@@ -613,6 +638,10 @@ fun NoteeMainScreen(
                         sharedComponentViewModel.toggleAgenda()
                         return@onPreviewKeyEvent true
                     }
+                    if (event.toShortcut() == KeyShortcut.NOTES_MAP) {
+                        sharedComponentViewModel.toggleNotesMap()
+                        return@onPreviewKeyEvent true
+                    }
                     val spacesTree = actionBarUiState.spacesTreeStateFlow.value
                     val spaces = spacesTree.spaces
                     val currentIndex = spaces.indexOfFirst { it.space.id == spacesTree.activeSpaceId }.coerceAtLeast(0)
@@ -646,7 +675,7 @@ fun NoteeMainScreen(
                     )
                 },
             ),
-            singlePaneContent = agendaSinglePane ?: keychainSinglePane,
+            singlePaneContent = agendaSinglePane ?: notesMapSinglePane ?: keychainSinglePane,
             topBar = if (platformIsDesktop() && topBarSlot == null && keychainSinglePane == null) {
                 {
                     DesktopPureTopBar(
@@ -701,6 +730,8 @@ fun NoteeMainScreen(
 
             if (agendaSinglePane != null) {
                 agendaSinglePane()
+            } else if (notesMapSinglePane != null) {
+                notesMapSinglePane()
             } else if (keychainSinglePane != null) {
                 keychainSinglePane()
             } else {

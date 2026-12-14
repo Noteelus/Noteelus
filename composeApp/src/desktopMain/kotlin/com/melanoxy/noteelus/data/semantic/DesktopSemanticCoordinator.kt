@@ -357,7 +357,7 @@ class DesktopSemanticCoordinator(
     }
 
     override fun reindexNow() {
-        indexer.scheduleIndex(immediate = true)
+        indexer.scheduleIndex(immediate = true, forceRebuild = true)
     }
 
     private data class ExtractedRow(

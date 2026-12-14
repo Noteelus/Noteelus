@@ -261,6 +261,7 @@ import noteelus.composeapp.generated.resources.settings_subtitle_semantic_synced
 import noteelus.composeapp.generated.resources.settings_subtitle_shortcuts
 import noteelus.composeapp.generated.resources.settings_subtitle_window
 import noteelus.composeapp.generated.resources.settings_shortcut_agenda
+import noteelus.composeapp.generated.resources.settings_shortcut_notes_map
 import noteelus.composeapp.generated.resources.settings_shortcut_back
 import noteelus.composeapp.generated.resources.settings_shortcut_bold
 import noteelus.composeapp.generated.resources.settings_shortcut_forward
@@ -1169,6 +1170,7 @@ fun SettingsScreen(
                                 Res.string.settings_shortcut_forward to shortcutLabel(KeyShortcut.NAVIGATE_FORWARD, isMac),
                                 Res.string.settings_shortcut_agenda to shortcutLabel(KeyShortcut.AGENDA, isMac),
                                 Res.string.settings_shortcut_files to shortcutLabel(KeyShortcut.FILES, isMac),
+                                Res.string.settings_shortcut_notes_map to shortcutLabel(KeyShortcut.NOTES_MAP, isMac),
                             )
                             SettingsCard(*shortcuts.map { (labelRes, keyLabel) ->
                                 @Composable {
@@ -1502,6 +1504,7 @@ private fun shortcutLabel(shortcut: KeyShortcut, isMac: Boolean): String {
         KeyShortcut.FIND -> "$mod+F"
         KeyShortcut.FILES -> "Shift+$mod+F"
         KeyShortcut.AGENDA -> "Shift+$mod+J"
+        KeyShortcut.NOTES_MAP -> "Shift+$mod+G"
         KeyShortcut.REPLACE -> if (isMac) "Option+$mod+F" else "$mod+H"
         KeyShortcut.NAVIGATE_BACK -> if (isMac) "$mod+[" else "Alt+←"
         KeyShortcut.NAVIGATE_FORWARD -> if (isMac) "$mod+]" else "Alt+→"

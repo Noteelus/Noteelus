@@ -36,6 +36,8 @@ sealed class ActionBarAction {
     object OpenFilesLibrary : ActionBarAction()
     // « Agenda »: weekly planner & Google Calendar (docs/design/agenda.md)
     object OpenAgenda : ActionBarAction()
+    // « Carte des notes »: 2D semantic & link constellation of accessible notes
+    object OpenNotesMap : ActionBarAction()
     object CreateNewNote : ActionBarAction()
     object BookmarkCurrentNote : ActionBarAction()
     object DownloadCurrentFolder : ActionBarAction()
