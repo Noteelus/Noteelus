@@ -77,7 +77,7 @@
         {
           "slug": "semantic-search",
           "title": "Busca semântica e visual",
-          "description": "Encontre notas, fotos, vídeos, áudios e itens da área de transferência pelo significado no computador, com Notas similares no celular.",
+          "description": "Encontre notas, fotos, vídeos, áudios e itens da área de transferência pelo significado no computador e explore o Mapa de notas no computador e no celular.",
           "file": "semantic-search.md"
         }
       ]

@@ -9,6 +9,7 @@ macOS ve Windows/Linux için masaüstü klavye kısayolları ve ardından tek sa
 | Hızlı Komut Paleti (not ve eylem arama) | [[⌘P]] | [[Ctrl+P]] |
 | Birleşik Dosyalar Galerisini Aç | [[⇧⌘F]] | [[Ctrl+Shift+F]] |
 | Haftalık Ajandayı aç veya kapat | [[⇧⌘A]] | [[Ctrl+Shift+A]] |
+| Etkileşimli Not Haritasını aç | [[⇧⌘G]] | [[Ctrl+Shift+G]] |
 | Geçmişteki önceki not | [[⌘[]] | [[Alt+←]] |
 | Geçmişteki sonraki not | [[⌘]]] | [[Alt+→]] |
 | 1–9 arası Alana geç | [[Ctrl+1]] … [[Ctrl+9]] | [[Alt+1]] … [[Alt+9]] |

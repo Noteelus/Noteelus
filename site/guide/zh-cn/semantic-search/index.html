@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>语义与视觉搜索 · Noteelus 指南</title>
-<meta name="description" content="在电脑上按语义搜索笔记、照片、视频、音频和剪贴板内容，并将相似笔记索引同步到手机。">
+<meta name="description" content="在电脑上按语义搜索笔记、照片、视频、音频和剪贴板内容，并在电脑和手机上浏览笔记地图。">
 <link rel="canonical" href="https://noteelus.github.io/guide/zh-cn/semantic-search/">
 <link rel="alternate" hreflang="en" href="https://noteelus.github.io/guide/semantic-search/">
 <link rel="alternate" hreflang="zh-CN" href="https://noteelus.github.io/guide/zh-cn/semantic-search/">
@@ -20,7 +20,7 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Noteelus">
 <meta property="og:title" content="语义与视觉搜索 · Noteelus 指南">
-<meta property="og:description" content="在电脑上按语义搜索笔记、照片、视频、音频和剪贴板内容，并将相似笔记索引同步到手机。">
+<meta property="og:description" content="在电脑上按语义搜索笔记、照片、视频、音频和剪贴板内容，并在电脑和手机上浏览笔记地图。">
 <meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=6">
 <meta property="og:url" content="https://noteelus.github.io/guide/zh-cn/semantic-search/">
 <script>
@@ -77,10 +77,10 @@
   <main class="guide-article">
     <div class="guide-breadcrumb">日常场景</div>
     <h1>语义与视觉搜索</h1>
-    <p class="guide-lead">在电脑上按语义搜索笔记、照片、视频、音频和剪贴板内容，并将相似笔记索引同步到手机。</p>
+    <p class="guide-lead">在电脑上按语义搜索笔记、照片、视频、音频和剪贴板内容，并在电脑和手机上浏览笔记地图。</p>
     <p>在 macOS 和 Windows 上，即使忘记了确切用词，也可以按语义查找笔记、PDF 文档、照片、视频、语音录音以及剪贴板中的历史条目。</p>
 <p>该功能完全在你的电脑本地运行，基于 <strong>EmbeddingGemma 2（Q4，Apache 2.0）</strong> 与 ONNX Runtime。数据不会发送到任何外部 AI 服务器，在你主动启用并下载模型包之前，它始终保持关闭。</p>
-<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-semantic-search.jpg" loading="lazy" decoding="async" alt="Noteelus 语义搜索设置界面，显示文本、视觉和音频模块包、Google Drive 索引同步开关、相似笔记开关、带语义与视觉标签的混合快速搜索预览以及相似笔记栏。"><img class="theme-dark" src="/assets/guide/guide-semantic-search-dark.jpg" loading="lazy" decoding="async" alt="Noteelus 语义搜索设置界面，显示文本、视觉和音频模块包、Google Drive 索引同步开关、相似笔记开关、带语义与视觉标签的混合快速搜索预览以及相似笔记栏。"></div><figcaption>在 设置 -&gt; 语义搜索 中开启本地语义搜索，按需下载模型包，并在电脑和手机上查看关联笔记。</figcaption></figure>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-semantic-search.jpg" loading="lazy" decoding="async" alt="Noteelus 语义搜索设置界面，显示文本、视觉和音频模块包、Google Drive 索引同步开关、带语义与视觉标签的混合快速搜索预览以及笔记地图卡片。"><img class="theme-dark" src="/assets/guide/guide-semantic-search-dark.jpg" loading="lazy" decoding="async" alt="Noteelus 语义搜索设置界面，显示文本、视觉和音频模块包、Google Drive 索引同步开关、带语义与视觉标签的混合快速搜索预览以及笔记地图卡片。"></div><figcaption>在 设置 -&gt; 语义搜索 中开启本地语义搜索，按需下载模型包，并在桌面端和手机端通过快速搜索与笔记地图探索关联笔记。</figcaption></figure>
 <h2 id="1-启用并下载模型包">1. 启用并下载模型包<a class="guide-anchor" href="#1-启用并下载模型包" aria-label="链接到 1. 启用并下载模型包">#</a></h2>
 <ol><li>在电脑端打开 <strong>设置 → 语义搜索</strong>。</li><li>开启 <strong>启用语义搜索</strong>。</li><li>按需选择要下载的模块包：</li></ol>
 <ul><li><strong>文本与文档（约 206 MB）</strong>：索引笔记正文、代码块、PDF/DOCX/ODT/RTF/Markdown 附件、MCP 搜索以及剪贴板文本。</li><li><strong>视觉（+109 MB，可选）</strong>：索引照片、GIF、视频关键帧和复制的图片，无需手动添加说明即可按画面描述搜索。</li><li><strong>音频（+189 MB，可选）</strong>：按语义索引语音记录和音频附件。</li></ul>
@@ -88,11 +88,14 @@
 <p>为了在闲置时不占用内存，本地引擎会在 5 分钟无操作后自动卸载（静置内存 0 MB）。</p>
 <h2 id="2-支持语义搜索的位置">2. 支持语义搜索的位置<a class="guide-anchor" href="#2-支持语义搜索的位置" aria-label="链接到 2. 支持语义搜索的位置">#</a></h2>
 <p>安装后，按语义匹配会与关键词搜索一起在 Noteelus 的五个位置生效：</p>
-<ul><li><strong>快速搜索（<code>⌘P</code> / <code>Ctrl+P</code>）与侧栏资源管理器</strong>：精确词匹配立刻置顶显示，随后补充带有 <strong>语义</strong>、<strong>视觉</strong> 或 <strong>音频</strong> 标签的相关结果。</li><li><strong>相似笔记</strong>：在当前打开的笔记底部显示可折叠条带，列出已解锁空间中内容最接近的笔记。</li><li><strong>文件图库</strong>：打开文件图库并描述照片、视频、音频或 PDF 的内容，即使不记得文件名也能找到。</li><li><strong>剪贴板历史（Maccy）</strong>：在桌面剪贴板面板中按语义搜索复制过的文字、链接和截图（向量仅保存在本地 <code>clipboard-history/vectors.bin</code>，绝不同步到 Drive，条目过期或清空时立即清理）。</li><li><strong>AI 助手（MCP）</strong>：开启本地 MCP 服务器后，<code>search_notes</code> 工具支持 <code>hybrid</code>（默认）、<code>lexical</code> 和 <code>semantic</code> 三种模式。</li></ul>
-<h2 id="3-手机端与-google-drive-同步">3. 手机端与 Google Drive 同步<a class="guide-anchor" href="#3-手机端与-google-drive-同步" aria-label="链接到 3. 手机端与 Google Drive 同步">#</a></h2>
+<ul><li><strong>快速搜索（<code>⌘P</code> / <code>Ctrl+P</code>）与侧栏资源管理器</strong>：精确词匹配立刻置顶显示，随后补充带有 <strong>语义</strong>、<strong>视觉</strong> 或 <strong>音频</strong> 标签的相关结果。</li><li><strong>笔记地图（<code>⇧⌘G</code> / <code>Ctrl+Shift+G</code>）</strong>：点击侧边栏地图图标，以交互式 2D 星图形式浏览已索引的笔记，查看主题聚类、显式 <code>::note</code> 链接、围绕选中笔记的局部雷达视图、核心概念、最相近笔记与向量化段落。</li><li><strong>文件图库</strong>：打开文件图库并描述照片、视频、音频或 PDF 的内容，即使不记得文件名也能找到。</li><li><strong>剪贴板历史（Maccy）</strong>：在桌面剪贴板面板中按语义搜索复制过的文字、链接和截图（向量仅保存在本地 <code>clipboard-history/vectors.bin</code>，绝不同步到 Drive，条目过期或清空时立即清理）。</li><li><strong>AI 助手（MCP）</strong>：开启本地 MCP 服务器后，<code>search_notes</code> 工具支持 <code>hybrid</code>（默认）、<code>lexical</code> 和 <code>semantic</code> 三种模式。</li></ul>
+<h2 id="3-探索笔记地图">3. 探索笔记地图<a class="guide-anchor" href="#3-探索笔记地图" aria-label="链接到 3. 探索笔记地图">#</a></h2>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-notes-map.jpg" loading="lazy" decoding="async" alt="Noteelus 交互式笔记地图，展示主题聚类星云、语义连线、::note 链接、已索引附件节点，以及显示核心概念、最相近笔记、256 维向量波形与向量化段落的悬浮玻璃检查器。"><img class="theme-dark" src="/assets/guide/guide-notes-map-dark.jpg" loading="lazy" decoding="async" alt="Noteelus 交互式笔记地图，展示主题聚类星云、语义连线、::note 链接、已索引附件节点，以及显示核心概念、最相近笔记、256 维向量波形与向量化段落的悬浮玻璃检查器。"></div><figcaption>从侧边栏或按 ⇧⌘G / Ctrl+Shift+G 打开笔记地图，探索语义聚类、笔记关联与向量化段落。</figcaption></figure>
+<ul><li><strong>打开地图</strong>：点击侧边栏中的地图图标，或按下 <code>⇧⌘G</code>（Windows 和 Linux 为 <code>Ctrl+Shift+G</code>）。</li><li><strong>全部与局部视图</strong>：可在 <strong>全部</strong>（完整的 2D 星图，包含主题聚类星云、语义连线、显式 <code>::note</code> 链接及按空间和相似度阈值筛选的附件节点）与 <strong>局部</strong>（以选中笔记为中心的同心圆相似度雷达）之间切换。</li><li><strong>悬浮检查器</strong>：选中任意节点即可查看核心概念、带相似度百分比的最相近笔记、256 维向量波形和已向量化段落，并一键打开笔记或切换到局部视图。</li><li><strong>自动重新索引</strong>：编辑笔记后，后台会自动更新其向量。你也可以在地图左上角的覆盖率状态浮窗或 <strong>设置 → 语义搜索</strong> 中手动触发重新索引。</li></ul>
+<h2 id="4-手机端与-google-drive-同步">4. 手机端与 Google Drive 同步<a class="guide-anchor" href="#4-手机端与-google-drive-同步" aria-label="链接到 4. 手机端与 Google Drive 同步">#</a></h2>
 <p>手机端不需要下载 ONNX 模型，也不在本地运行重的 AI 计算。只需在电脑上开启 <strong>通过 Google Drive 同步索引</strong>：</p>
-<ul><li>电脑端会计算轻量量化向量（256 维 <code>int8</code>），并通过你自己的 Google Drive 同步（<code>semantic-index.nidx</code>）。</li><li>Android 和 iOS 直接读取同步后的索引，在笔记下方显示 <strong>相似笔记</strong>，手机端无需任何模型下载。</li></ul>
-<h2 id="4-隐私保护-加密文件夹与钥匙串">4. 隐私保护、加密文件夹与钥匙串<a class="guide-anchor" href="#4-隐私保护-加密文件夹与钥匙串" aria-label="链接到 4. 隐私保护、加密文件夹与钥匙串">#</a></h2>
+<ul><li>电脑端会计算轻量量化向量（256 维 <code>int8</code>），并通过你自己的 Google Drive 同步（<code>semantic-index.nidx</code>）。</li><li>Android 和 iOS 直接读取同步后的索引来驱动手机端的 <strong>笔记地图</strong>，无需任何模型下载。</li></ul>
+<h2 id="5-隐私保护-加密文件夹与钥匙串">5. 隐私保护、加密文件夹与钥匙串<a class="guide-anchor" href="#5-隐私保护-加密文件夹与钥匙串" aria-label="链接到 5. 隐私保护、加密文件夹与钥匙串">#</a></h2>
 <ul><li><strong>100% 本地处理</strong>：文本、图片和音频始终留在你的电脑上，不调用外部 AI 接口。</li><li><strong>加密文件夹</strong>：已解锁的加密文件夹仅保存 AES-GCM 封装后的向量（Drive 中为 <code>sealed-semantic-index.nidx</code>），加密音频也仅在内存中解码，不产生磁盘临时文件。</li><li><strong>严格排除</strong>：锁定的加密文件夹保持不可见，<strong>钥匙串</strong>（密码、2FA 验证码、银行卡）永远不会被索引。当 <strong>应用锁定</strong> 开启时，后台索引也会自动暂停。</li></ul>
 <aside class="callout is-tip"><div class="callout-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8a4.2 4.2 0 0 0-2.5 7.6c.4.3.7.8.7 1.3v.6h3.6v-.6c0-.5.3-1 .7-1.3A4.2 4.2 0 0 0 8 1.8z"/><path d="M6.4 13.5h3.2"/></svg><span>随时关闭或清理空间</span></div><p>你可以随时在 <strong>设置 → 语义搜索</strong> 中关闭该功能，或单独删除视觉、音频、文本模型包，不会影响任何现有笔记或文件。</p></aside>
     <nav class="guide-pager" aria-label="指南页面">
@@ -101,7 +104,7 @@
     </nav>
   </main>
 
-  <aside class="guide-toc" aria-label="本页目录"><div class="guide-toc-title">本页目录</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#1-启用并下载模型包">1. 启用并下载模型包</a></li><li><a class="guide-toc-link" href="#2-支持语义搜索的位置">2. 支持语义搜索的位置</a></li><li><a class="guide-toc-link" href="#3-手机端与-google-drive-同步">3. 手机端与 Google Drive 同步</a></li><li><a class="guide-toc-link" href="#4-隐私保护-加密文件夹与钥匙串">4. 隐私保护、加密文件夹与钥匙串</a></li></ul></aside>
+  <aside class="guide-toc" aria-label="本页目录"><div class="guide-toc-title">本页目录</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#1-启用并下载模型包">1. 启用并下载模型包</a></li><li><a class="guide-toc-link" href="#2-支持语义搜索的位置">2. 支持语义搜索的位置</a></li><li><a class="guide-toc-link" href="#3-探索笔记地图">3. 探索笔记地图</a></li><li><a class="guide-toc-link" href="#4-手机端与-google-drive-同步">4. 手机端与 Google Drive 同步</a></li><li><a class="guide-toc-link" href="#5-隐私保护-加密文件夹与钥匙串">5. 隐私保护、加密文件夹与钥匙串</a></li></ul></aside>
 </div>
 
 <dialog class="guide-search-dialog" data-guide-search-dialog aria-label="搜索 Noteelus 用户指南">

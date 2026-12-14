@@ -77,7 +77,7 @@
         {
           "slug": "semantic-search",
           "title": "语义与视觉搜索",
-          "description": "在电脑上按语义搜索笔记、照片、视频、音频和剪贴板内容，并将相似笔记索引同步到手机。",
+          "description": "在电脑上按语义搜索笔记、照片、视频、音频和剪贴板内容，并在电脑和手机上浏览笔记地图。",
           "file": "semantic-search.md"
         }
       ]

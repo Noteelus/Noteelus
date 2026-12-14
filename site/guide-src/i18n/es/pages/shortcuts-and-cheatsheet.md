@@ -9,6 +9,7 @@ Atajos de teclado para macOS y Windows/Linux, seguidos de una hoja resumen de si
 | Paleta rápida de comandos (buscar notas y acciones) | [[⌘P]] | [[Ctrl+P]] |
 | Abrir galería unificada de archivos | [[⇧⌘F]] | [[Ctrl+Shift+F]] |
 | Abrir o cerrar la Agenda semanal | [[⇧⌘A]] | [[Ctrl+Shift+A]] |
+| Abrir el Mapa de notas | [[⇧⌘G]] | [[Ctrl+Shift+G]] |
 | Nota anterior en el historial | [[⌘[]] | [[Alt+←]] |
 | Nota siguiente en el historial | [[⌘]]] | [[Alt+→]] |
 | Ir al Espacio 1-9 | [[Ctrl+1]] … [[Ctrl+9]] | [[Alt+1]] … [[Alt+9]] |
