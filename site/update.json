@@ -1,31 +1,31 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.202",
+  "version": "1.0.203",
   "publishedAt": "2026-12-15",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.202",
-  "summary": "- Added a pinned **Settings search bar** (`Cmd/Ctrl+F`) with Quick-Jump matches, automatic section filtering/expansion, smooth scroll, and subtle header highlight, backed by a pre-computed lexical/synonym/typo-tolerant index plus a persistent on-disk **EmbeddingGemma 2** vector cache (`settings-index.bin`) on Desktop. - Fixed **Notes Map** hover teleportation/oscillation by opening the floating inspector only on node selection with a smooth 240 ms viewport glide, made single-click selection immediate with reliable double-click note opening, prevented mid-gesture pointer input restarts during pan/zoom, removed blurry radial gradient halos/dark backdrop banding, and prevented overlapping search-hit labels.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.203",
+  "summary": "- Improved multimodal **Semantic Search** accuracy and media indexing: calibrated EmbeddingGemma 2 cosine thresholds (`0.62`) across **DeepSearch**, **Files** gallery, and **Clipboard** history to filter out unrelated noise; fixed video re-indexing when toggling **Vision** / **Audio** packs independently (with stale-vector cleanup on disable); indexed media embedded inside ` ```map ` blocks; added document prompting for image embeddings; and split long audio files into 30-second windows (up to 4 minutes) with direct file decoding via `ffmpeg`. - Allowed inline note renaming by double-clicking any open note tab. - Added bounded automatic cleanup for desktop capture and temporary files.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.202-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.202/Noteelus-1.0.202-mac-apple-silicon.pkg",
+      "name": "Noteelus-1.0.203-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.203/Noteelus-1.0.203-mac-apple-silicon.pkg",
       "size": null,
       "sha256": null
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.202-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.202/Noteelus-1.0.202-mac-intel.pkg",
+      "name": "Noteelus-1.0.203-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.203/Noteelus-1.0.203-mac-intel.pkg",
       "size": null,
       "sha256": null
     },
     "windows": {
-      "name": "Noteelus-1.0.202-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.202/Noteelus-1.0.202-windows.exe",
+      "name": "Noteelus-1.0.203-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.203/Noteelus-1.0.203-windows.exe",
       "size": null,
       "sha256": null
     },
     "android": {
-      "name": "Noteelus-1.0.202-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.202/Noteelus-1.0.202-android.apk",
+      "name": "Noteelus-1.0.203-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.203/Noteelus-1.0.203-android.apk",
       "size": null,
       "sha256": null
     }
