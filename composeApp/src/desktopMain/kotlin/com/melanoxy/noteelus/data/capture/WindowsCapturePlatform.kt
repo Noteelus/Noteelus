@@ -221,7 +221,19 @@ class WindowsCapturePlatform : DesktopCapturePlatform {
 
     override fun captureRectBgra(x: Double, y: Double, w: Double, h: Double): BgraFrame? = runCatching {
         val rect = Rectangle(x.toInt(), y.toInt(), w.toInt().coerceAtLeast(1), h.toInt().coerceAtLeast(1))
-        val img = Robot().createScreenCapture(rect)
+        bufferedImageToBgraFrame(Robot().createScreenCapture(rect))
+    }.getOrNull()
+
+    override fun captureRectBestBgra(x: Double, y: Double, w: Double, h: Double): BgraFrame? = runCatching {
+        val rect = Rectangle(x.toInt(), y.toInt(), w.toInt().coerceAtLeast(1), h.toInt().coerceAtLeast(1))
+        val robot = Robot()
+        val img = runCatching {
+            robot.createMultiResolutionScreenCapture(rect).resolutionVariants.lastOrNull()
+        }.getOrNull() ?: robot.createScreenCapture(rect)
+        bufferedImageToBgraFrame(toBufferedImage(img))
+    }.getOrNull()
+
+    private fun bufferedImageToBgraFrame(img: BufferedImage): BgraFrame {
         val iw = img.width
         val ih = img.height
         val argb = img.getRGB(0, 0, iw, ih, null, 0, iw)
@@ -234,8 +246,8 @@ class WindowsCapturePlatform : DesktopCapturePlatform {
             bgra[o + 2] = ((p ushr 16) and 0xFF).toByte()
             bgra[o + 3] = ((p ushr 24) and 0xFF).toByte()
         }
-        BgraFrame(iw, ih, bgra)
-    }.getOrNull()
+        return BgraFrame(iw, ih, bgra)
+    }
 
     override fun ocrPng(pngPath: String): Result<String> = runCatching {
         val escapedPath = pngPath.replace("'", "''")

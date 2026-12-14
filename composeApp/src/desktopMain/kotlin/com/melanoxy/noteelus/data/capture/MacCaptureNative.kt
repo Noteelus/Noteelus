@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.data.capture
 import com.sun.jna.Callback
 import com.sun.jna.Library
 import com.sun.jna.Native
+import com.sun.jna.Pointer
 import com.sun.jna.ptr.DoubleByReference
 import com.sun.jna.ptr.IntByReference
 import kotlinx.serialization.json.Json
@@ -88,6 +89,19 @@ internal interface NoteelusCaptureLib : Library {
         outW: IntByReference,
         outH: IntByReference,
     ): Int
+
+    fun ncap_capture_rect_bgra_alloc(
+        x: Double,
+        y: Double,
+        w: Double,
+        h: Double,
+        bestResolution: Int,
+        outW: IntByReference,
+        outH: IntByReference,
+        outByteLen: IntByReference,
+    ): Pointer?
+
+    fun ncap_free_buffer(ptr: Pointer?)
 
     fun ncap_ocr_png(
         pngPath: String,
@@ -343,6 +357,23 @@ class MacCapturePlatform : DesktopCapturePlatform {
         }
         if (res <= 0 || outW.value <= 0 || outH.value <= 0) return null
         return BgraFrame(outW.value, outH.value, reusableBgraBuf.copyOf(res))
+    }
+
+    override fun captureRectBestBgra(x: Double, y: Double, w: Double, h: Double): BgraFrame? {
+        val native = lib ?: return null
+        val outW = IntByReference()
+        val outH = IntByReference()
+        val outByteLen = IntByReference()
+        val ptr = native.ncap_capture_rect_bgra_alloc(x, y, w, h, 1, outW, outH, outByteLen) ?: return null
+        return try {
+            val iw = outW.value
+            val ih = outH.value
+            val len = outByteLen.value
+            if (iw <= 0 || ih <= 0 || len <= 0) null
+            else BgraFrame(iw, ih, ptr.getByteArray(0, len))
+        } finally {
+            native.ncap_free_buffer(ptr)
+        }
     }
 
     override fun ocrPng(pngPath: String): Result<String> {
