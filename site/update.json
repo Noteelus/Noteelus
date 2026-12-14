@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.192",
+  "version": "1.0.193",
   "publishedAt": "2026-12-14",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.192",
-  "summary": "- Fixed desktop **Screenshot**, **OCR**, and **Webclip Easel** captures breaking hover tooltips and popovers: Noteelus now freezes every display at full native Retina/HiDPI resolution (prioritizing the monitor under the cursor first) before opening the selection overlay, renders the frozen frame behind the dimmed selection cutout, and crops the final PNG directly from the pre-captured frame with zero post-selection delay.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.193",
+  "summary": "- Fixed narrow **Agenda** day-column task layout so task titles no longer wrap awkwardly mid-word when substeps or board indicators are present: moved the substep completion progress bar and percentage pill below the title (matching board cards), removed permanently reserved trailing whitespace by overlaying the hover `\u2026` menu button cleanly without reflow, and top-aligned checkboxes and indicators with line 1.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.192-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.192/Noteelus-1.0.192-mac-apple-silicon.pkg",
-      "size": 132573288,
-      "sha256": "d1eb28f4c1974d7efdc65833b1072c354b43904a5bcca54de27027090645981a"
+      "name": "Noteelus-1.0.193-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.193/Noteelus-1.0.193-mac-apple-silicon.pkg",
+      "size": 132580364,
+      "sha256": "d521303a3f2a4d8b989cdb75b9a81faf05c30c3c3ab6a171cbefa066e8d2e8f4"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.192-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.192/Noteelus-1.0.192-mac-intel.pkg",
-      "size": 144361762,
-      "sha256": "eb39f961cbd229f8ded6241b5c3c4f2537b8823bda23132b0d11272e9776349c"
+      "name": "Noteelus-1.0.193-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.193/Noteelus-1.0.193-mac-intel.pkg",
+      "size": 144372548,
+      "sha256": "96a953e8ea865efc9762cc804ea748d4567d7813d98dbd49b2681b2d45211449"
     },
     "windows": {
-      "name": "Noteelus-1.0.192-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.192/Noteelus-1.0.192-windows.exe",
-      "size": 99897802,
-      "sha256": "93caf5b55d5dd80df0ed44c3abb6df045757d2c172dde1cf17c0ed154b7c0729"
+      "name": "Noteelus-1.0.193-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.193/Noteelus-1.0.193-windows.exe",
+      "size": 99908631,
+      "sha256": "3f360addc797c0c003b9da8c8668612e946a311d30dd710f3273ecb0e561e7ad"
     },
     "android": {
-      "name": "Noteelus-1.0.192-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.192/Noteelus-1.0.192-android.apk",
+      "name": "Noteelus-1.0.193-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.193/Noteelus-1.0.193-android.apk",
       "size": 16101406,
-      "sha256": "cab7c75598d6eabaaef47b0b07c8232945488cf012eaeed2639bc1e43651d3af"
+      "sha256": "e78dd2ae82ac9ce541283abc6ef977d1f99a3a39d0c24b2bd0240f2fd6f8ce19"
     }
   }
 }
