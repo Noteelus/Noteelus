@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.198] - 2026-12-14
+- Fixed the collapsed **AI Connector (MCP)** settings row displaying raw `%1$s` placeholders instead of the active loopback address (`127.0.0.1:<port>`) or error message.
+- Fixed a one-character SHA-256 typo for `config_sentence_transformers.json` in the embedded and hosted **Semantic Search** model manifests (`models.json`) that caused Text pack downloads to fail verification immediately on activation.
+
 ## [1.0.197] - 2026-12-14
 - Replaced the multi-window Compose/AWT screenshot region selector on macOS with a 100% native Cocoa `NSPanel` + CoreAnimation overlay (`Zone`, `Fenêtre`, `Plein écran`, Spacebar drag-reposition, subtle crosshair guides, and frosted-glass floating toolbar) that renders frozen Retina displays in zero-copy GPU memory without hiding Noteelus's main window or jumping below the menu bar.
 - Sped up macOS screenshots and clipboard copy using in-memory `CGImageDestination` PNG encoding, lazy TIFF pasteboard provisioning, IO-thread post-capture HUD preview decoding, and animation-free overlay windows.
