@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Adds non-intrusive Open With document types (LSHandlerRank=Alternate) to a macOS Info.plist."""
+"""Adds Open With document types and Spotlight/App metadata to a macOS Info.plist."""
 
 import plistlib
 import sys
@@ -89,6 +89,19 @@ IMPORTED_UTIS = [
 def patch_plist(path: Path) -> None:
     with path.open("rb") as f:
         data = plistlib.load(f)
+
+    data["LSApplicationCategoryType"] = "public.app-category.productivity"
+    data["CFBundleDisplayName"] = "Noteelus"
+    data["MDItemDescription"] = (
+        "Minimalist offline notes app with live math, charts, travel maps, and locked vaults."
+    )
+    data["MDItemKeywords"] = (
+        "notes, markdown, offline, math, charts, maps, budget, agenda, vault, productivity"
+    )
+    data["CFBundleGetInfoString"] = (
+        "Noteelus · Minimalist offline notes app with live math, charts, travel maps, and locked vaults."
+    )
+    data["NSHumanReadableCopyright"] = "Copyright © 2026 Noteelus"
 
     data["CFBundleDocumentTypes"] = DOCUMENT_TYPES
     existing_utis = [
