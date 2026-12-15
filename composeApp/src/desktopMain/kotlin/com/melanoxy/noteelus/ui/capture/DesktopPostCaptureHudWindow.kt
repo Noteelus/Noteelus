@@ -67,7 +67,7 @@ import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeDropdownMenu
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.VideoFrame
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
@@ -463,7 +463,7 @@ internal fun DesktopPostCaptureHudWindow(
                                 }
                             }
                             HudIconActionButton(
-                                icon = ActionbarIconPack.FileDownload,
+                                icon = ActionbarIconPack.Download,
                                 tooltip = "Enregistrer le fichier",
                                 onClick = {
                                     scope.launch {

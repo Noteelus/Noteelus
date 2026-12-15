@@ -96,7 +96,7 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttac
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlertTriangle
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderOpen
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
@@ -333,7 +333,7 @@ fun TinyNoteelusScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(
-                        imageVector = ActionbarIconPack.FileDownload,
+                        imageVector = ActionbarIconPack.Download,
                         contentDescription = null,
                         tint = Notee.colors.accent,
                         modifier = Modifier.size(28.dp),
@@ -776,7 +776,7 @@ private fun TinyActionToolbar(
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 Icon(
-                    imageVector = ActionbarIconPack.FileDownload,
+                    imageVector = ActionbarIconPack.Download,
                     contentDescription = null,
                     tint = Notee.colors.onAccent,
                     modifier = Modifier.size(14.dp),

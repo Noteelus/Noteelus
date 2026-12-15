@@ -75,7 +75,7 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictu
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ExternalLink
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Maximize
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.Pause
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.VolumeDown
@@ -287,7 +287,7 @@ internal fun NoteeVideoPlayer(
                         if (isLoading) {
                             Icon(
                                 modifier = Modifier.size(IconSize).noteeQuietWait(),
-                                imageVector = ActionbarIconPack.FileDownload,
+                                imageVector = ActionbarIconPack.Download,
                                 contentDescription = null,
                                 tint = colors.accent,
                             )

@@ -82,7 +82,7 @@ import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.components.items.iconButtonBackground
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretLeft
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretRight
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
@@ -272,7 +272,7 @@ internal fun NoteeVideoPosterPicker(
                         )
                     } else if (isDecoding) {
                         Icon(
-                            imageVector = ActionbarIconPack.FileDownload,
+                            imageVector = ActionbarIconPack.Download,
                             contentDescription = null,
                             tint = colors.accent,
                             modifier = Modifier.size(IconSize).noteeQuietWait(),

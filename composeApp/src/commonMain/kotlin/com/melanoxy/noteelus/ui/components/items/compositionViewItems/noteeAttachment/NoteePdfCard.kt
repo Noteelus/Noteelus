@@ -42,7 +42,7 @@ import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.PictureLoad
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ExternalLink
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Maximize
 import com.melanoxy.noteelus.ui.screens.composition.LocalPictureLoads
@@ -208,7 +208,7 @@ internal fun NoteePdfCard(
                 )
                 if (uiState.onSaveCopy != null) {
                     NoteeIconButton(
-                        icon = ActionbarIconPack.FileDownload,
+                        icon = ActionbarIconPack.Download,
                         onClick = { uiState.onSaveCopy.invoke(file) },
                         tooltip = Res.string.note_details_action_save_copy,
                         size = 28.dp,

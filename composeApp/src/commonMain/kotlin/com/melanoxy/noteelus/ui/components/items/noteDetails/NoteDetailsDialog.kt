@@ -42,7 +42,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.CloudDownload
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cloud
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.CloudOff
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypeJpg
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.History
@@ -535,7 +535,7 @@ private fun AttachmentDetailRow(
         }
         if (item.canExport && !isBusy) {
             NoteeIconButton(
-                icon = ActionbarIconPack.FileDownload,
+                icon = ActionbarIconPack.Download,
                 onClick = onSaveCopy,
                 tooltip = Res.string.note_details_action_save_copy,
                 size = 26.dp,
