@@ -67,6 +67,7 @@ import androidx.compose.ui.window.rememberWindowState
 import com.melanoxy.noteelus.data.capture.TrayAnchorRect
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardEntry
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardItemKind
+import com.melanoxy.noteelus.data.keychain.KeychainPlatformActions
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowsDiagonal
@@ -439,6 +440,12 @@ internal fun DesktopClipboardHoverPreviewWindow(
         focusable = false,
         state = windowState,
     ) {
+        remember(window) {
+            if (!KeychainPlatformActions.isMacOs && !window.isDisplayable) {
+                runCatching { window.type = java.awt.Window.Type.UTILITY }
+            }
+            Unit
+        }
         LaunchedEffect(window) {
             onConfigureWindow()
             delay(50L)

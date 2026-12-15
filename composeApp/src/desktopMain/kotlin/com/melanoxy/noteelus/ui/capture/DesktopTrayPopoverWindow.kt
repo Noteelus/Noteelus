@@ -112,6 +112,7 @@ internal fun DesktopTrayPopoverWindow(
     clipboardStore: ClipboardHistoryStore,
     appearance: UserPreferencesEntity,
     onDismiss: () -> Unit,
+    onFocusLostDismiss: () -> Unit = onDismiss,
     onOpenMainWindow: () -> Unit,
     onOpenSettings: () -> Unit,
     onQuitApp: () -> Unit,
@@ -134,6 +135,7 @@ internal fun DesktopTrayPopoverWindow(
     if (!visible) return
 
     val currentOnDismiss by rememberUpdatedState(onDismiss)
+    val currentOnFocusLostDismiss by rememberUpdatedState(onFocusLostDismiss)
     DisposableEffect(visible) {
         val stopOutside = onRegisterOutsideClick { currentOnDismiss() }
         val stopEsc = DesktopGlobalHotkeyRegistry.registerEscapeKeyListener { currentOnDismiss() }
@@ -186,6 +188,12 @@ internal fun DesktopTrayPopoverWindow(
             } else false
         },
     ) {
+        remember(window) {
+            if (!KeychainPlatformActions.isMacOs && !window.isDisplayable) {
+                runCatching { window.type = java.awt.Window.Type.UTILITY }
+            }
+            Unit
+        }
         LaunchedEffect(window) {
             onConfigureWindow()
             kotlinx.coroutines.delay(50L)
@@ -195,7 +203,7 @@ internal fun DesktopTrayPopoverWindow(
             val focusListener = object : WindowFocusListener {
                 override fun windowGainedFocus(e: WindowEvent?) = Unit
                 override fun windowLostFocus(e: WindowEvent?) {
-                    onDismiss()
+                    currentOnFocusLostDismiss()
                 }
             }
             window.addWindowFocusListener(focusListener)
@@ -1072,7 +1080,12 @@ internal fun computePopoverPositionForBounds(
         val maxY = bounds.y + bounds.height - heightPx - 8
         (anchor.y + anchor.height + 6).toInt().coerceIn(bounds.y + topInset.coerceAtLeast(24), maxY.coerceAtLeast(bounds.y + 24))
     } else {
-        (anchor.y - heightPx - 8).toInt().coerceAtLeast(bounds.y + 8)
+        val maxY = (bounds.y + bounds.height - heightPx - bottomInset + 16).coerceAtLeast(bounds.y + 8)
+        if (anchor.y < bounds.y + bounds.height / 2.0) {
+            (anchor.y + anchor.height + 6).toInt().coerceIn(bounds.y + topInset.coerceAtLeast(8), maxY)
+        } else {
+            (anchor.y - heightPx - 8).toInt().coerceIn(bounds.y + 8, maxY)
+        }
     }
     return WindowPosition(x.dp, y.dp)
 }

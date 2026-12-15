@@ -5,6 +5,9 @@ import com.melanoxy.noteelus.data.capture.CaptureNoteWriter
 import com.melanoxy.noteelus.data.capture.DesktopCaptureSettings
 import com.melanoxy.noteelus.data.capture.NoOpDesktopCapturePlatform
 import com.melanoxy.noteelus.data.capture.TrayAnchorRect
+import com.melanoxy.noteelus.data.capture.computeWindowsToolWindowExStyle
+import com.melanoxy.noteelus.data.capture.isWindowsTrayPopoverTrigger
+import com.melanoxy.noteelus.data.capture.shouldSuppressTrayReopenAfterFocusDismiss
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardEntry
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardHistoryMonitor
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardHistoryStore
@@ -29,6 +32,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import java.awt.Point
 import java.awt.Rectangle
+import java.awt.event.MouseEvent
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -322,5 +326,92 @@ class DesktopTrayPositionTest {
         val rightPreview = Rectangle(300, 120, previewW, previewH)
         val leftHost = Rectangle(4, 32, 288, 400)
         assertTrue(isPointerInHoverPreviewOrBridge(Point(296, 160), rightPreview, leftHost))
+    }
+
+    @Test
+    fun windowsTraySupportsLeftAndRightClicksAndToolWindowStyles() {
+        assertTrue(isWindowsTrayPopoverTrigger(MouseEvent.BUTTON1, isPopupTrigger = false))
+        assertTrue(isWindowsTrayPopoverTrigger(MouseEvent.BUTTON3, isPopupTrigger = false))
+        assertTrue(isWindowsTrayPopoverTrigger(MouseEvent.BUTTON3, isPopupTrigger = true))
+        assertTrue(isWindowsTrayPopoverTrigger(MouseEvent.NOBUTTON, isPopupTrigger = true))
+        assertFalse(isWindowsTrayPopoverTrigger(MouseEvent.BUTTON2, isPopupTrigger = false))
+
+        val wsExToolWindow = 0x00000080
+        val wsExAppWindow = 0x00040000
+        val wsExTopMost = 0x00000008
+        val updated = computeWindowsToolWindowExStyle(wsExAppWindow or wsExTopMost)
+        assertTrue((updated and wsExToolWindow) != 0)
+        assertEquals(0, updated and wsExAppWindow)
+        assertTrue((updated and wsExTopMost) != 0)
+    }
+
+    @Test
+    fun windowsTraySuppressesImmediateReopenAfterFocusLoss() {
+        assertFalse(shouldSuppressTrayReopenAfterFocusDismiss(nowMs = 1_000L, lastFocusDismissAtMs = 0L))
+        assertTrue(shouldSuppressTrayReopenAfterFocusDismiss(nowMs = 1_100L, lastFocusDismissAtMs = 1_000L))
+        assertTrue(shouldSuppressTrayReopenAfterFocusDismiss(nowMs = 1_350L, lastFocusDismissAtMs = 1_000L))
+        assertFalse(shouldSuppressTrayReopenAfterFocusDismiss(nowMs = 1_351L, lastFocusDismissAtMs = 1_000L))
+        assertFalse(shouldSuppressTrayReopenAfterFocusDismiss(nowMs = 950L, lastFocusDismissAtMs = 1_000L))
+    }
+
+    @Test
+    fun windowsPopoverPositionsCleanlyAboveBottomTaskbarAndBelowTopTaskbar() {
+        val screen = Rectangle(0, 0, 1920, 1080)
+        val widthPx = 328
+        val heightPx = 428
+        val bottomInset = 48
+
+        // Bottom taskbar click: opens above the anchor, clamped cleanly above the taskbar
+        val bottomAnchor = TrayAnchorRect(x = 1780.0, y = 1052.0, width = 16.0, height = 16.0)
+        val posBottom = computePopoverPositionForBounds(
+            anchor = bottomAnchor,
+            widthPx = widthPx,
+            heightPx = heightPx,
+            bounds = screen,
+            topInset = 0,
+            bottomInset = bottomInset,
+            isMacOs = false,
+        )
+        assertEquals(1584f, posBottom.x.value)
+        assertEquals(616f, posBottom.y.value)
+
+        // Very-bottom-edge click (anchor.y = 1075): still clamped to maxY = 1080 - 428 - 48 + 16 = 620
+        val bottomEdgeAnchor = TrayAnchorRect(x = 1780.0, y = 1075.0, width = 16.0, height = 16.0)
+        val posBottomEdge = computePopoverPositionForBounds(
+            anchor = bottomEdgeAnchor,
+            widthPx = widthPx,
+            heightPx = heightPx,
+            bounds = screen,
+            topInset = 0,
+            bottomInset = bottomInset,
+            isMacOs = false,
+        )
+        assertEquals(620f, posBottomEdge.y.value)
+
+        // Overflow flyout click sitting above the taskbar: opens directly above the flyout icon
+        val flyoutAnchor = TrayAnchorRect(x = 1720.0, y = 960.0, width = 16.0, height = 16.0)
+        val posFlyout = computePopoverPositionForBounds(
+            anchor = flyoutAnchor,
+            widthPx = widthPx,
+            heightPx = heightPx,
+            bounds = screen,
+            topInset = 0,
+            bottomInset = bottomInset,
+            isMacOs = false,
+        )
+        assertEquals(524f, posFlyout.y.value)
+
+        // Top-edge taskbar click: opens below the anchor instead of off-screen at the top
+        val topTaskbarAnchor = TrayAnchorRect(x = 1780.0, y = 12.0, width = 16.0, height = 16.0)
+        val posTopTaskbar = computePopoverPositionForBounds(
+            anchor = topTaskbarAnchor,
+            widthPx = widthPx,
+            heightPx = heightPx,
+            bounds = screen,
+            topInset = 48,
+            bottomInset = 0,
+            isMacOs = false,
+        )
+        assertEquals(48f, posTopTaskbar.y.value)
     }
 }
