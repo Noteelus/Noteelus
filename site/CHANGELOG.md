@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.221] - 2026-12-15
+- Polished **Agenda** day task and scheduled subtask cards with balanced inset spacing around the rounded accent rail, symmetrical equal-length rounded dashes on subtasks, centered line-1 checkbox alignment, and cleaner trailing layout.
+- Removed the redundant `All day ·` / `Journée ·` prefix from **Agenda** timeline all-day event pills so full event titles remain readable across day columns.
+- Replaced all vanilla Material 3 text inputs and priority checkboxes across **Agenda** dialogs (tasks, details, weekly goal, link picker search, new note, and magnet manager) with Noteelus's Swiss Sheet `NoteeDialogTextField` (readable top labels, focus accent halo, search icons, clear button, and multi-line wrapping for long task titles).
+
 ## [1.0.220] - 2026-12-15
 - Fixed a Desktop release crash (`VerifyError` in `AgendaTaskRow` caused by ProGuard stackmap preverification on local inline `Color` slots) and added full JVM bytecode verification of all packaged classes to the release self-test.
 
