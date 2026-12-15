@@ -121,8 +121,8 @@ internal fun DesktopTrayPopoverWindow(
     onTriggerAction: (CaptureShortcutAction) -> Unit,
     onTriggerOcr: () -> Unit,
     onStopRecording: () -> Unit,
-    onPasteClipboard: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
-    onSendClipboardToNoteelus: (ClipboardEntry) -> Unit,
+    onCopyClipboard: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
+    onInsertClipboardAtCursor: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
     onToggleClipboardPaused: () -> Unit,
     onOpenClipboardUrl: (String) -> Unit = {},
     onExpandClipboardEntry: (ClipboardEntry) -> Unit = {},
@@ -235,8 +235,8 @@ internal fun DesktopTrayPopoverWindow(
                 onTriggerAction = onTriggerAction,
                 onTriggerOcr = onTriggerOcr,
                 onStopRecording = onStopRecording,
-                onPasteClipboard = onPasteClipboard,
-                onSendClipboardToNoteelus = onSendClipboardToNoteelus,
+                onCopyClipboard = onCopyClipboard,
+                onInsertClipboardAtCursor = onInsertClipboardAtCursor,
                 onToggleClipboardPaused = onToggleClipboardPaused,
                 onTogglePin = { clipboardStore.togglePin(it.id) },
                 onDeleteEntry = { clipboardStore.delete(it.id) },
@@ -290,8 +290,8 @@ internal fun TrayPopoverCardContent(
     onTriggerAction: (CaptureShortcutAction) -> Unit,
     onTriggerOcr: () -> Unit,
     onStopRecording: () -> Unit,
-    onPasteClipboard: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
-    onSendClipboardToNoteelus: (ClipboardEntry) -> Unit,
+    onCopyClipboard: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
+    onInsertClipboardAtCursor: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
     onToggleClipboardPaused: () -> Unit,
     onTogglePin: (ClipboardEntry) -> Unit,
     onDeleteEntry: (ClipboardEntry) -> Unit,
@@ -501,13 +501,13 @@ internal fun TrayPopoverCardContent(
                     isPaused = settingsSnapshot.clipboardPaused,
                     linkedNoteTitle = if (settingsSnapshot.linkedNoteEnabled) settingsSnapshot.linkedNoteTitle else null,
                     imageFileOf = imageFileOf,
-                    onPasteEntry = { entry, plain ->
+                    onCopyEntry = { entry, plain ->
                         onDismiss()
-                        onPasteClipboard(entry, plain)
+                        onCopyClipboard(entry, plain)
                     },
-                    onSendToNoteelus = { entry ->
+                    onInsertAtCursor = { entry, plain ->
                         onDismiss()
-                        onSendClipboardToNoteelus(entry)
+                        onInsertClipboardAtCursor(entry, plain)
                     },
                     onTogglePin = onTogglePin,
                     onDeleteEntry = onDeleteEntry,

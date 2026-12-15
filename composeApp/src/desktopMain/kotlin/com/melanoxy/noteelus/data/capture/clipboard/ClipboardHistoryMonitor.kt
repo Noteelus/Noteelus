@@ -4,6 +4,7 @@ import com.melanoxy.noteelus.data.capture.CaptureNoteWriter
 import com.melanoxy.noteelus.data.capture.DesktopCapturePlatform
 import com.melanoxy.noteelus.data.capture.DesktopCaptureSettings
 import com.melanoxy.noteelus.data.capture.copyPngToSystemClipboard
+import com.melanoxy.noteelus.data.keychain.AutoTypePasteResult
 import com.melanoxy.noteelus.data.keychain.DesktopAutoType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +24,13 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import javax.imageio.ImageIO
+
+enum class ClipboardPasteResult {
+    Pasted,
+    CopiedNeedsAccessibility,
+    CopiedOnly,
+    Failed,
+}
 
 class ClipboardHistoryMonitor(
     private val platform: DesktopCapturePlatform,
@@ -102,6 +110,20 @@ class ClipboardHistoryMonitor(
             DesktopAutoType.pasteIntoPreviousTarget()
         }
         return restored
+    }
+
+    fun restoreAndPasteAtCursor(
+        entry: ClipboardEntry,
+        plainTextOnly: Boolean = false,
+        pasteAction: () -> AutoTypePasteResult = DesktopAutoType::pasteIntoPreviousTargetDetailed,
+    ): ClipboardPasteResult {
+        val restored = restoreToClipboard(entry, plainTextOnly, pasteImmediately = false)
+        if (!restored) return ClipboardPasteResult.Failed
+        return when (pasteAction()) {
+            AutoTypePasteResult.Pasted -> ClipboardPasteResult.Pasted
+            AutoTypePasteResult.NeedsMacAccessibility -> ClipboardPasteResult.CopiedNeedsAccessibility
+            AutoTypePasteResult.Failed -> ClipboardPasteResult.CopiedOnly
+        }
     }
 
     fun recordFromCaptureImage(pngBytes: ByteArray, width: Int, height: Int) {

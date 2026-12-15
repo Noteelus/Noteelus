@@ -48,6 +48,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardEntry
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardItemKind
+import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ClipboardPaste
@@ -88,8 +90,8 @@ internal fun ClipboardHistoryListContent(
     isPaused: Boolean,
     linkedNoteTitle: String?,
     imageFileOf: (ClipboardEntry) -> File?,
-    onPasteEntry: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
-    onSendToNoteelus: (ClipboardEntry) -> Unit,
+    onCopyEntry: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
+    onInsertAtCursor: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
     onTogglePin: (ClipboardEntry) -> Unit,
     onDeleteEntry: (ClipboardEntry) -> Unit,
     onTogglePaused: () -> Unit,
@@ -224,9 +226,9 @@ internal fun ClipboardHistoryListContent(
                             onHoverRowCenterY = onHoverRowCenterY,
                             onClick = {
                                 onSelectIndex(index)
-                                onPasteEntry(entry, false)
+                                onCopyEntry(entry, false)
                             },
-                            onSendToNoteelus = { onSendToNoteelus(entry) },
+                            onInsertAtCursor = { onInsertAtCursor(entry, false) },
                             onTogglePin = { onTogglePin(entry) },
                             onDelete = { onDeleteEntry(entry) },
                         )
@@ -242,9 +244,9 @@ internal fun ClipboardHistoryListContent(
                             onHoverRowCenterY = onHoverRowCenterY,
                             onClick = {
                                 onSelectIndex(index)
-                                onPasteEntry(entry, false)
+                                onCopyEntry(entry, false)
                             },
-                            onSendToNoteelus = { onSendToNoteelus(entry) },
+                            onInsertAtCursor = { onInsertAtCursor(entry, false) },
                             onTogglePin = { onTogglePin(entry) },
                             onDelete = { onDeleteEntry(entry) },
                         )
@@ -330,7 +332,7 @@ private fun CompactClipboardEntryRow(
     onHoverExit: () -> Unit,
     onHoverRowCenterY: (Int) -> Unit,
     onClick: () -> Unit,
-    onSendToNoteelus: () -> Unit,
+    onInsertAtCursor: () -> Unit,
     onTogglePin: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -427,16 +429,20 @@ private fun CompactClipboardEntryRow(
                 CompactRowIcon(
                     icon = ActionbarIconPack.Plus,
                     tint = Notee.colors.accent,
-                    onClick = onSendToNoteelus,
+                    tooltip = "Écrire au curseur",
+                    testTag = "clipboard_row_insert_${entry.id}",
+                    onClick = onInsertAtCursor,
                 )
                 CompactRowIcon(
                     icon = if (entry.isPinned) ActionbarIconPack.PinFilled else ActionbarIconPack.Pin,
                     tint = if (entry.isPinned) Notee.colors.accent else Notee.colors.textMuted,
+                    tooltip = if (entry.isPinned) "Désépingler" else "Épingler",
                     onClick = onTogglePin,
                 )
                 CompactRowIcon(
                     icon = ActionbarIconPack.Trash,
                     tint = Notee.colors.textMuted,
+                    tooltip = "Supprimer",
                     onClick = onDelete,
                 )
             }
@@ -444,6 +450,7 @@ private fun CompactClipboardEntryRow(
             CompactRowIcon(
                 icon = ActionbarIconPack.PinFilled,
                 tint = Notee.colors.accent,
+                tooltip = "Désépingler",
                 onClick = onTogglePin,
             )
         }
@@ -454,21 +461,26 @@ private fun CompactClipboardEntryRow(
 private fun CompactRowIcon(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     tint: Color,
+    tooltip: String? = null,
+    testTag: String? = null,
     onClick: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    Box(
-        modifier = Modifier
-            .size(22.dp)
-            .clip(RoundedCornerShape(5.dp))
-            .background(if (hovered) Notee.colors.menuLit else Color.Transparent)
-            .hoverable(interaction)
-            .clickable(onClick = onClick)
-            .pointerHoverIcon(PointerIcon.Hand),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(13.dp))
+    NoteeTooltip(labelResourceId = null, label = tooltip) {
+        Box(
+            modifier = Modifier
+                .size(22.dp)
+                .clip(RoundedCornerShape(5.dp))
+                .background(if (hovered) Notee.colors.menuLit else Color.Transparent)
+                .hoverable(interaction)
+                .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+                .clickable(onClick = onClick)
+                .pointerHoverIcon(PointerIcon.Hand),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(13.dp))
+        }
     }
 }
 
@@ -549,7 +561,7 @@ private fun ClipboardEntryRow(
     onHoverExit: () -> Unit,
     onHoverRowCenterY: (Int) -> Unit,
     onClick: () -> Unit,
-    onSendToNoteelus: () -> Unit,
+    onInsertAtCursor: () -> Unit,
     onTogglePin: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -658,16 +670,20 @@ private fun ClipboardEntryRow(
         MiniRowIcon(
             icon = ActionbarIconPack.Plus,
             tint = Notee.colors.accent,
-            onClick = onSendToNoteelus,
+            tooltip = "Écrire au curseur",
+            testTag = "clipboard_row_insert_${entry.id}",
+            onClick = onInsertAtCursor,
         )
         MiniRowIcon(
             icon = if (entry.isPinned) ActionbarIconPack.PinFilled else ActionbarIconPack.Pin,
             tint = if (entry.isPinned) Notee.colors.accent else Notee.colors.textFaded,
+            tooltip = if (entry.isPinned) "Désépingler" else "Épingler",
             onClick = onTogglePin,
         )
         MiniRowIcon(
             icon = ActionbarIconPack.Trash,
             tint = Notee.colors.textFaded,
+            tooltip = "Supprimer",
             onClick = onDelete,
         )
     }
@@ -677,17 +693,22 @@ private fun ClipboardEntryRow(
 private fun MiniRowIcon(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     tint: androidx.compose.ui.graphics.Color,
+    tooltip: String? = null,
+    testTag: String? = null,
     onClick: () -> Unit,
 ) {
-    Box(
-        modifier = Modifier
-            .size(24.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .clickable(onClick = onClick)
-            .pointerHoverIcon(PointerIcon.Hand),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(13.dp))
+    NoteeTooltip(labelResourceId = null, label = tooltip) {
+        Box(
+            modifier = Modifier
+                .size(24.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+                .clickable(onClick = onClick)
+                .pointerHoverIcon(PointerIcon.Hand),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(13.dp))
+        }
     }
 }
 

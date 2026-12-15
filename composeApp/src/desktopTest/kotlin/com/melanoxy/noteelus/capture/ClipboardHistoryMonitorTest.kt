@@ -1,5 +1,10 @@
 package com.melanoxy.noteelus.capture
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import com.melanoxy.noteelus.data.capture.ActiveBrowserTab
 import com.melanoxy.noteelus.data.capture.BgraFrame
 import com.melanoxy.noteelus.data.capture.CaptureNoteWriter
@@ -8,13 +13,21 @@ import com.melanoxy.noteelus.data.capture.DesktopCapturePlatform
 import com.melanoxy.noteelus.data.capture.DesktopCaptureSettings
 import com.melanoxy.noteelus.data.capture.FrontmostAppInfo
 import com.melanoxy.noteelus.data.capture.TrayEventAction
+import com.melanoxy.noteelus.data.capture.clipboard.ClipboardEntry
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardHistoryMonitor
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardHistoryStore
+import com.melanoxy.noteelus.data.capture.clipboard.ClipboardItemKind
+import com.melanoxy.noteelus.data.capture.clipboard.ClipboardPasteResult
+import com.melanoxy.noteelus.data.keychain.AutoTypePasteResult
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
+import com.melanoxy.noteelus.ui.capture.ClipboardHistoryListContent
+import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import kotlin.test.assertNotNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -94,6 +107,111 @@ class ClipboardHistoryMonitorTest {
 
         assertEquals(3, platform.concealedChecks)
         assertEquals(0, platform.frontmostChecks)
+    }
+
+    @Test
+    fun restoreAndPasteAtCursorMapsAutoTypeOutcomeCleanly() {
+        val platform = StubCapturePlatform(sequenceProvider = { 0L })
+        val monitor = ClipboardHistoryMonitor(
+            platform = platform,
+            store = ClipboardHistoryStore(tempDir.resolve("store")),
+            settings = DesktopCaptureSettings(InMemoryDeviceSettings(), isMacOs = true),
+            noteWriter = noteWriter,
+            scope = scope,
+        )
+        val entry = ClipboardEntry(
+            id = "e-1",
+            kind = ClipboardItemKind.TEXT,
+            createdAtMs = 1_000L,
+            contentHash = "h1",
+            text = "Bonjour curseur",
+        )
+        val missingImage = ClipboardEntry(
+            id = "e-img",
+            kind = ClipboardItemKind.IMAGE,
+            createdAtMs = 1_000L,
+            contentHash = "h2",
+            imageFileName = "does-not-exist.png",
+        )
+
+        assertEquals(
+            ClipboardPasteResult.Failed,
+            monitor.restoreAndPasteAtCursor(missingImage) { AutoTypePasteResult.Pasted },
+        )
+        // On non-headless dev machines, restoreToClipboard succeeds and maps each paste outcome
+        if (monitor.restoreToClipboard(entry, plainTextOnly = false, pasteImmediately = false)) {
+            assertEquals(
+                ClipboardPasteResult.Pasted,
+                monitor.restoreAndPasteAtCursor(entry) { AutoTypePasteResult.Pasted },
+            )
+            assertEquals(
+                ClipboardPasteResult.CopiedNeedsAccessibility,
+                monitor.restoreAndPasteAtCursor(entry) { AutoTypePasteResult.NeedsMacAccessibility },
+            )
+            assertEquals(
+                ClipboardPasteResult.CopiedOnly,
+                monitor.restoreAndPasteAtCursor(entry) { AutoTypePasteResult.Failed },
+            )
+        }
+    }
+
+    @Test
+    fun rowClickCopiesOnlyAndOrangePlusInsertsAtCursor() = runTest {
+        val entry = ClipboardEntry(
+            id = "clip-42",
+            kind = ClipboardItemKind.TEXT,
+            createdAtMs = 1_000L,
+            contentHash = "h42",
+            text = "Texte à insérer",
+        )
+        val copied = mutableListOf<String>()
+        val inserted = mutableListOf<String>()
+
+        TestScene(width = 320, height = 280) {
+            NoteeTheme {
+                Box(Modifier.fillMaxSize()) {
+                    ClipboardHistoryListContent(
+                        entries = listOf(entry),
+                        query = "",
+                        onQueryChange = {},
+                        selectedIndex = 0,
+                        onSelectIndex = {},
+                        isPaused = false,
+                        linkedNoteTitle = null,
+                        imageFileOf = { null },
+                        onCopyEntry = { e, _ -> copied += e.id },
+                        onInsertAtCursor = { e, _ -> inserted += e.id },
+                        onTogglePin = {},
+                        onDeleteEntry = {},
+                        onTogglePaused = {},
+                        onClearUnpinned = {},
+                        autoFocusSearch = false,
+                        compact = true,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }.use { scene ->
+            scene.renderFrame()
+
+            // Clicking the row copies only
+            val textBounds = assertNotNull(
+                scene.boundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == "Texte à insérer" } == true }
+            )
+            scene.clickAt(textBounds.center.x, textBounds.center.y)
+            scene.renderFrame()
+            assertEquals(listOf("clip-42"), copied)
+            assertEquals(emptyList(), inserted)
+
+            // Clicking the orange '+' button writes at cursor
+            val insertBtn = assertNotNull(
+                scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "clipboard_row_insert_clip-42" }
+            )
+            scene.clickAt(insertBtn.center.x, insertBtn.center.y)
+            scene.renderFrame()
+            assertEquals(listOf("clip-42"), copied)
+            assertEquals(listOf("clip-42"), inserted)
+        }
     }
 
     private class StubCapturePlatform(

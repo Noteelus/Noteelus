@@ -63,7 +63,8 @@ internal fun DesktopClipboardPaletteWindow(
     store: ClipboardHistoryStore,
     appearance: UserPreferencesEntity,
     onDismiss: () -> Unit,
-    onPasteEntry: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
+    onCopyEntry: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
+    onInsertAtCursor: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
     onSendToNoteelus: (ClipboardEntry) -> Unit,
     onTogglePaused: () -> Unit,
     onUnlockApp: () -> Unit,
@@ -205,7 +206,7 @@ internal fun DesktopClipboardPaletteWindow(
                                 true
                             }
                             event.key == Key.Enter -> {
-                                current?.let { onPasteEntry(it, event.isShiftPressed); onDismiss() }
+                                current?.let { onInsertAtCursor(it, event.isShiftPressed); onDismiss() }
                                 true
                             }
                             primary && event.key == Key.P -> {
@@ -252,12 +253,12 @@ internal fun DesktopClipboardPaletteWindow(
                             isPaused = isPaused,
                             linkedNoteTitle = linkedNoteTitle,
                             imageFileOf = store::imageFileOf,
-                            onPasteEntry = { entry, plain ->
-                                onPasteEntry(entry, plain)
+                            onCopyEntry = { entry, plain ->
+                                onCopyEntry(entry, plain)
                                 onDismiss()
                             },
-                            onSendToNoteelus = { entry ->
-                                onSendToNoteelus(entry)
+                            onInsertAtCursor = { entry, plain ->
+                                onInsertAtCursor(entry, plain)
                                 onDismiss()
                             },
                             onTogglePin = { entry -> store.togglePin(entry.id) },
@@ -279,7 +280,7 @@ internal fun DesktopClipboardPaletteWindow(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
-                                text = "Entrée : coller · Shift+Entrée : texte brut · ${if (KeychainPlatformActions.isMacOs) "Cmd" else "Ctrl"}+Entrée : Noteelus",
+                                text = "Clic : copier · + / Entrée : écrire au curseur · ${if (KeychainPlatformActions.isMacOs) "Cmd" else "Ctrl"}+Entrée : Noteelus",
                                 style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textFaded),
                             )
                             Text(
