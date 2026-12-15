@@ -1,6 +1,8 @@
 package com.melanoxy.noteelus.utils
 
+import androidx.compose.runtime.Composable
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 sealed class NativeText {
     abstract suspend fun toTextString(): String
@@ -14,4 +16,10 @@ sealed class NativeText {
     }
 
 
+}
+
+@Composable
+fun NativeText.asComposableString(): String = when (this) {
+    is NativeText.StringText -> text
+    is NativeText.ResourceText -> stringResource(resourceId)
 }

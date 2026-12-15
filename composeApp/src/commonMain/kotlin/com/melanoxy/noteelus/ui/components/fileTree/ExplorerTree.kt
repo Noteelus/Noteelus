@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.noteIcon
 import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
 import com.melanoxy.noteelus.ui.components.fileTree.node.Branch
@@ -58,6 +60,7 @@ import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.KeychainIcons
 import com.melanoxy.noteelus.ui.icons.noteIconVector
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.BookmarkFilled
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.World
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Box
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
@@ -70,6 +73,7 @@ import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeFontFamily
 import com.melanoxy.noteelus.ui.theme.containerSwatchOf
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.a11y_item_shared_badge
 import noteelus.composeapp.generated.resources.a11y_node_actions
 import noteelus.composeapp.generated.resources.a11y_node_collapse
 import noteelus.composeapp.generated.resources.a11y_node_expand
@@ -92,9 +96,12 @@ fun ExplorerBonsaiStyle(
     editingDraftState: MutableState<TextFieldValue>? = null,
     onCommitInlineRename: ((noteId: Long, originalName: String, newName: String, allowEmptySnackbar: Boolean) -> Unit)? = null,
     onCancelInlineRename: (() -> Unit)? = null,
+    sharingExplorerKey: String? = null,
+    sharedOutMap: Map<Pair<String, String>, SharedOutEntity> = emptyMap(),
 ): BonsaiStyle<ExplorerElement> {
     val colors = Notee.colors
     val favourite = stringResource(Res.string.a11y_node_favourite)
+    val sharedBadgeDesc = stringResource(Res.string.a11y_item_shared_badge)
     val expand = stringResource(Res.string.a11y_node_expand)
     val collapse = stringResource(Res.string.a11y_node_collapse)
 
@@ -132,6 +139,7 @@ fun ExplorerBonsaiStyle(
     val filePainter = rememberVectorPainter(ActionbarIconPack.FileDescription)
     val noteIconPainters = NoteIcon.entries.associateWith { rememberVectorPainter(noteIconVector(it)) }
     val bookmarkFilledPainter = rememberVectorPainter(ActionbarIconPack.BookmarkFilled)
+    val worldPainter = rememberVectorPainter(ActionbarIconPack.World)
 
     val accent = colors.accent
     val isDark = colors.isDark
@@ -162,6 +170,8 @@ fun ExplorerBonsaiStyle(
         onHoverNewNote,
         onHoverMenu,
         editingNoteId,
+        sharingExplorerKey,
+        sharedOutMap,
     ) {
         fun isVisuallyHighlighted(node: Node<ExplorerElement>): Boolean {
             val content = node.content as? NoteElement ?: return false
@@ -290,6 +300,20 @@ fun ExplorerBonsaiStyle(
             },
             nodeTrailing = { node, isHovered ->
                 val content = node.content
+                if (content.key == sharingExplorerKey) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.padding(start = 4.dp, end = 2.dp).size(12.dp),
+                        strokeWidth = 1.5.dp,
+                        color = accent,
+                    )
+                } else if (sharedOutMap[content.sharedOutKey()] != null) {
+                    Icon(
+                        painter = worldPainter,
+                        contentDescription = sharedBadgeDesc,
+                        tint = accent,
+                        modifier = Modifier.padding(start = 4.dp, end = 2.dp).size(12.dp),
+                    )
+                }
                 if (content.isFavoriteNote()) {
                     Icon(
                         painter = bookmarkFilledPainter,

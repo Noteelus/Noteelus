@@ -1947,6 +1947,7 @@ fun BonsaiContent(
         { node: Node<ExplorerElement> -> latestOpenMenuOf(node, null, false) }
     }
     val openNoteId by actionBarUiState.openNoteIdStateFlow.collectAsState()
+    val sharingExplorerKey by actionBarUiState.sharingExplorerKeyStateFlow.collectAsState()
     val installedBrowsers by actionBarUiState.installedBrowsersStateFlow.collectAsState()
     val linkBrowserOverrides by actionBarUiState.linkBrowserOverridesStateFlow.collectAsState()
     val activeSpaceUuid = remember(spaces, activeSpaceId) {
@@ -1967,6 +1968,8 @@ fun BonsaiContent(
             editingDraftState = editingDraftState,
             onCommitInlineRename = ::commitInlineRename,
             onCancelInlineRename = ::cancelInlineRename,
+            sharingExplorerKey = sharingExplorerKey,
+            sharedOutMap = sharedOutMap,
         ),
         modifier = modifier.explorerDragList(drag, onKey),
         listState = listState,

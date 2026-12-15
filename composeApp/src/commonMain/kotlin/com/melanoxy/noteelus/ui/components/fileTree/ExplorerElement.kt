@@ -1,6 +1,9 @@
 package com.melanoxy.noteelus.ui.components.fileTree
 
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
+import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_CONTAINER
+import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_FOLDER
+import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_NOTE
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
@@ -56,11 +59,17 @@ data class NoteElement(
     val isFavorite: Boolean = noteEntity.isFavorite,
     override val container: ContainerEntity? = null,
 ) : ExplorerElement() {
-    override val key get() = "n$id"
+    override val key get() = noteKey(id)
     override val created get() = noteEntity.creationInstant
 }
 
 fun ExplorerElement.isLockedContainer(): Boolean = (this as? ContainerElement)?.isLocked == true
+
+fun ExplorerElement.sharedOutKey(): Pair<String, String> = when (this) {
+    is NoteElement -> SHARED_KIND_NOTE to noteEntity.uuid
+    is FolderElement -> SHARED_KIND_FOLDER to folderEntity.uuid
+    is ContainerElement -> SHARED_KIND_CONTAINER to containerEntity.uuid
+}
 
 fun ContainerElement.noteCount(): Int =
     if (isLocked) 0 else children.sumOf { child ->
@@ -74,6 +83,7 @@ fun ContainerElement.noteCount(): Int =
 // Folders keep their bare id, as the stored open set has them; a container's id gets a « c »
 fun containerKey(id: Long) = "c$id"
 fun folderKey(id: Long) = "$id"
+fun noteKey(id: Long) = "n$id"
 
 // Where a note pasted or made on this row goes: the container itself, the folder itself, the
 // place of the note

@@ -11,6 +11,7 @@ const val SHARED_KIND_CONTAINER = "container"
 
 const val SHARED_MODE_READ_ONLY = "read_only"
 const val SHARED_MODE_READ_WRITE = "read_write"
+const val SHARED_MODE_UNIVERSAL = "universal"
 
 // An item (note, folder, or container) owned by this user and shared publicly on Google Drive via a manifest.
 @Entity(tableName = "sharedOut", primaryKeys = ["accountKey", "itemKind", "itemUuid"])

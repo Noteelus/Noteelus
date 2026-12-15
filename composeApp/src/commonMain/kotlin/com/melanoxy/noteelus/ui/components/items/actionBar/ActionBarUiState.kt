@@ -54,6 +54,8 @@ data class ActionBarUiState(
     val sharedOutMapStateFlow: StateFlow<Map<Pair<String, String>, SharedOutEntity>> = MutableStateFlow(emptyMap()),
     val sharedWithMeTreeStateFlow: StateFlow<SharedWithMeTree> = MutableStateFlow(SharedWithMeTree()),
     val isSyncingSharedStateFlow: StateFlow<Boolean> = MutableStateFlow(false),
+    val isSharingPubliclyStateFlow: StateFlow<Boolean> = MutableStateFlow(false),
+    val sharingExplorerKeyStateFlow: StateFlow<String?> = MutableStateFlow(null),
     val lanPeersStateFlow: StateFlow<List<LanPeer>> = MutableStateFlow(emptyList()),
     val lanRoomStatusStateFlow: StateFlow<Map<String, LanRoomStatus>> = MutableStateFlow(emptyMap()),
     val installedBrowsersStateFlow: StateFlow<List<InstalledBrowser>> = MutableStateFlow(emptyList()),

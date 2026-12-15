@@ -264,11 +264,21 @@ class ShareTest {
                 syncApp.sharedComponentViewModel.onActionClick(ActionBarAction.ShareNotePublicly())
             }
             syncApp.waitUntil("public share url copied") {
-                syncApp.noteSharer.shared.any { "https://drive.google.com/file/d/" in it.text }
+                syncApp.noteSharer.shared.any { "noteelus://share/" in it.text }
             }
             val sharedUrl = syncApp.noteSharer.shared.last().text
             val manifestId = com.melanoxy.noteelus.data.drive.parseDriveFileId(sharedUrl)!!
             assertEquals(true, fakeDrive.isPubliclyReadable(manifestId))
+            val busyMessages = kotlinx.coroutines.runBlocking {
+                syncApp.noteeManager.busySnackbars.map { it.toTextString() }
+            }
+            kotlin.test.assertTrue(busyMessages.any { it == "Préparation du partage…" })
+            kotlin.test.assertTrue(busyMessages.any { it == "Création du lien public…" })
+            syncApp.waitUntil("busy state cleared after share") {
+                syncApp.noteeManager.busySnackBarStateFlow.value == null &&
+                    !syncApp.sharedComponentViewModel.actionBarUiState.isSharingPubliclyStateFlow.value &&
+                    syncApp.sharedComponentViewModel.actionBarUiState.sharingExplorerKeyStateFlow.value == null
+            }
 
             // Encrypted container is refused
             val sealedContainer = com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity(
@@ -291,6 +301,11 @@ class ShareTest {
                     it.toTextString() == "Les éléments chiffrés ne peuvent pas être partagés publiquement."
                 }
             }
+            syncApp.waitUntil("busy state cleared after refusal") {
+                syncApp.noteeManager.busySnackBarStateFlow.value == null &&
+                    !syncApp.sharedComponentViewModel.actionBarUiState.isSharingPubliclyStateFlow.value &&
+                    syncApp.sharedComponentViewModel.actionBarUiState.sharingExplorerKeyStateFlow.value == null
+            }
             serviceRef.stopPublicSharing(com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_NOTE, note.id)
             assertEquals(false, fakeDrive.isPubliclyReadable(manifestId))
 
@@ -306,6 +321,63 @@ class ShareTest {
                         it.accessMode == com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_READ_WRITE
                     } == true
                 }
+            }
+        } finally {
+            syncApp.close()
+        }
+    }
+
+    @Test
+    fun universalShareWithAttachmentReportsUploadProgressAndCopiesFolderUrl() = runBlocking {
+        app.close()
+        val fakeDrive = com.melanoxy.noteelus.data.drive.FakeDrive()
+        val authorAuth = com.melanoxy.noteelus.data.drive.FakeDriveAuth()
+        val client = com.melanoxy.noteelus.data.drive.DriveClient(
+            com.melanoxy.noteelus.data.drive.driveHttpClient(fakeDrive.engine()),
+            authorAuth,
+        )
+        val storage = com.melanoxy.noteelus.data.services.InMemoryFileStorageManager()
+        val storedPic = "22222222-3333-4444-5555-666666666666.png"
+        storage.saveFileNamed(storedPic, byteArrayOf(7, 8, 9))
+        val syncApp = EditorTestApp(
+            withVault = false,
+            driveAuth = authorAuth,
+            fileStorageManager = storage,
+            sharedDriveServiceFactory = { db, repo, scope ->
+                com.melanoxy.noteelus.data.drive.SharedDriveService(
+                    auth = authorAuth,
+                    drive = client,
+                    database = db,
+                    noteRepository = repo,
+                    scope = scope,
+                    storage = storage,
+                )
+            },
+        )
+        try {
+            val (folder, notes) = syncApp.folder("Partage", "Note PJ" to "Voir image\n![Plan]($storedPic)\n")
+            val note = notes.single()
+            syncApp.ui { syncApp.clickNote(folder, note) }
+            syncApp.waitForEditorText("Voir image\n![Plan]($storedPic)\n")
+
+            syncApp.ui {
+                syncApp.sharedComponentViewModel.onActionClick(
+                    ActionBarAction.ShareNotePublicly(
+                        com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_UNIVERSAL
+                    )
+                )
+            }
+            syncApp.waitUntil("universal folder url copied") {
+                syncApp.noteSharer.shared.any { "https://drive.google.com/drive/folders/" in it.text }
+            }
+            val busyMessages = syncApp.noteeManager.busySnackbars.map { it.toTextString() }
+            kotlin.test.assertTrue(busyMessages.any { it == "Préparation du partage…" })
+            kotlin.test.assertTrue(busyMessages.any { it == "Envoi des pièces jointes (1/1)…" })
+            kotlin.test.assertTrue(busyMessages.any { it == "Création du lien public…" })
+            syncApp.waitUntil("busy state cleared after universal share") {
+                syncApp.noteeManager.busySnackBarStateFlow.value == null &&
+                    !syncApp.sharedComponentViewModel.actionBarUiState.isSharingPubliclyStateFlow.value &&
+                    syncApp.sharedComponentViewModel.actionBarUiState.sharingExplorerKeyStateFlow.value == null
             }
         } finally {
             syncApp.close()

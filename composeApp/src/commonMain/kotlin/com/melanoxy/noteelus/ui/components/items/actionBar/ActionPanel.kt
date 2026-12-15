@@ -16,6 +16,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -124,6 +125,8 @@ fun ActionPanel(
     modifier: Modifier = Modifier,
     actionStateItems: List<ActionStateItem>,
     shareMenuEntries: (@Composable () -> List<NoteeMenuEntry>)? = null,
+    isSharingPublicly: Boolean = false,
+    isCurrentNoteShared: Boolean = false,
 ) {
     val cells = remember(actionStateItems) { buildPanelCells(actionStateItems) }
     val rows = ((cells.size + 3) / 4).coerceAtLeast(1)
@@ -179,11 +182,17 @@ fun ActionPanel(
                         }
                     }
                     is PanelCell.Share -> {
+                        val styledShareItem = if (isCurrentNoteShared) {
+                            cell.item.copy(iconTint = Notee.colors.accent)
+                        } else {
+                            cell.item
+                        }
                         if (shareMenuEntries != null) {
                             var shareMenuOpen by remember { mutableStateOf(false) }
                             Box(modifier = Modifier.fillMaxSize()) {
                                 ActionCell(
-                                    actionItem = cell.item.copy(onClick = { shareMenuOpen = true }),
+                                    actionItem = styledShareItem.copy(onClick = { shareMenuOpen = true }),
+                                    isLoading = isSharingPublicly,
                                 )
                                 if (shareMenuOpen) {
                                     NoteeMenu(
@@ -194,7 +203,7 @@ fun ActionPanel(
                                 }
                             }
                         } else {
-                            ActionCell(cell.item)
+                            ActionCell(styledShareItem, isLoading = isSharingPublicly)
                         }
                     }
                 }
@@ -208,7 +217,7 @@ fun ActionPanel(
 // The whole cell is the button: the icon, the short label under it, and the full label for
 // TalkBack and VoiceOver
 @Composable
-private fun ActionCell(actionItem: ActionStateItem) {
+private fun ActionCell(actionItem: ActionStateItem, isLoading: Boolean = false) {
 
     val label = actionItem.labelResourceId?.let { stringResource(it) } ?: ""
     val shortLabel = actionItem.shortLabelResourceId?.let { stringResource(it) } ?: label
@@ -226,12 +235,20 @@ private fun ActionCell(actionItem: ActionStateItem) {
         verticalArrangement = Arrangement.Center
     ) {
 
-        Icon(
-            imageVector = actionItem.imageVector,
-            contentDescription = null,
-            modifier = Modifier.size(ActionIconSize),
-            tint = actionItem.iconTint ?: MaterialTheme.colorScheme.onPrimaryContainer
-        )
+        if (isLoading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(ActionIconSize - 4.dp),
+                strokeWidth = 2.dp,
+                color = Notee.colors.accent,
+            )
+        } else {
+            Icon(
+                imageVector = actionItem.imageVector,
+                contentDescription = null,
+                modifier = Modifier.size(ActionIconSize),
+                tint = actionItem.iconTint ?: MaterialTheme.colorScheme.onPrimaryContainer
+            )
+        }
 
         Spacer(modifier = Modifier.height(DefaultPadding))
 
