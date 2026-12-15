@@ -47,6 +47,8 @@ import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
+import com.melanoxy.noteelus.data.semantic.AgendaSemanticScores
+import com.melanoxy.noteelus.data.semantic.SemanticModality
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaAttachmentImportTarget
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaBoardPanel
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaBoardTaskChip
@@ -2246,6 +2248,193 @@ class AgendaDragDropTest {
                 scene.clickAt(createEvBtn.center.x, createEvBtn.center.y)
                 scene.renderFrame()
                 assertNotNull(createdEventQuery)
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun pickerShowsContextSuggestionsAndHybridSemanticResultsAcrossTabs() {
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.FRANCE)
+        try {
+            val spaces = sampleSpaces()
+            val notes = listOf(
+                AgendaLinkableNote(1L, "n-courses", 1L, "Liste courses"),
+                AgendaLinkableNote(2L, "n-plombier", 1L, "Rénovation salle de bain"),
+                AgendaLinkableNote(3L, "n-voyage", 1L, "Billets train"),
+            )
+            val attachments = listOf(
+                AgendaLinkableAttachment(
+                    storedName = "receipt.pdf",
+                    displayName = "ticket-caisse.pdf",
+                    extension = "pdf",
+                    spaceId = 1L,
+                ),
+                AgendaLinkableAttachment(
+                    storedName = "photo-fuite.jpg",
+                    displayName = "IMG_2026.jpg",
+                    extension = "jpg",
+                    spaceId = 1L,
+                ),
+            )
+            val events = listOf(
+                AgendaLinkableEvent(
+                    accountEmail = "a@b.c",
+                    calendarId = "cal-1",
+                    eventId = "ev-1",
+                    spaceId = 1L,
+                    title = "Boulangerie",
+                    startEpochMs = 1_765_500_000_000L,
+                    endEpochMs = 1_765_503_600_000L,
+                    allDay = false,
+                    dateIso = "2026-12-12",
+                ),
+                AgendaLinkableEvent(
+                    accountEmail = "a@b.c",
+                    calendarId = "cal-1",
+                    eventId = "ev-2",
+                    spaceId = 1L,
+                    title = "Visite artisan sanitaire",
+                    startEpochMs = 1_765_507_200_000L,
+                    endEpochMs = 1_765_510_800_000L,
+                    allDay = false,
+                    dateIso = "2026-12-12",
+                ),
+            )
+            val tasks = listOf(
+                AgendaLinkableTask(
+                    uuid = "t-1",
+                    spaceId = 1L,
+                    title = "Acheter joints étanchéité",
+                    done = false,
+                    priority = false,
+                ),
+            )
+
+            var pickedNote: AgendaLinkableNote? = null
+            TestScene(width = 900, height = 760, density = 1f) {
+                NoteeTheme(themeMode = ThemeMode.Light, accent = AccentColor.Coral) {
+                    AgendaNotePickerDialog(
+                        notes = notes,
+                        attachments = attachments,
+                        events = events,
+                        tasks = tasks,
+                        spaces = spaces,
+                        contextQuery = "Appeler le plombier pour la fuite",
+                        semanticRanker = { query, _, _, _, _, _, _ ->
+                            if (query.contains("plombier", ignoreCase = true) || query.contains("fuite", ignoreCase = true)) {
+                                AgendaSemanticScores(
+                                    noteScores = mapOf("n-plombier" to 0.89f),
+                                    attachmentScores = mapOf("photo-fuite.jpg" to (0.86f to SemanticModality.IMAGE)),
+                                    eventScores = mapOf("cal-1:ev-2" to 0.84f),
+                                    taskScores = mapOf("t-1" to 0.81f),
+                                )
+                            } else if (query.contains("salle", ignoreCase = true) || query.contains("train", ignoreCase = true) || query.contains("vacances", ignoreCase = true)) {
+                                AgendaSemanticScores(
+                                    noteScores = mapOf("n-voyage" to 0.88f),
+                                )
+                            } else {
+                                AgendaSemanticScores()
+                            }
+                        },
+                        onDismiss = {},
+                        onPick = { pickedNote = it },
+                        onPickAttachment = {},
+                        onPickEvent = {},
+                        onPickTask = {},
+                    )
+                }
+            }.use { scene ->
+                scene.renderFrame()
+                Thread.sleep(30)
+                scene.renderFrame()
+
+                // 1) Context suggestion on Notes tab surfaces n-plombier above n-courses
+                assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_suggested_notes_header" },
+                )
+                val suggestedNoteBounds = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_note_n-plombier" },
+                )
+                val regularNoteBounds = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_note_n-courses" },
+                )
+                assertTrue(suggestedNoteBounds.top < regularNoteBounds.top)
+
+                // 2) Switch to Attachments tab -> visual attachment photo-fuite.jpg suggested above receipt.pdf
+                val attTab = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_tab_attachments" },
+                )
+                scene.clickAt(attTab.center.x, attTab.center.y)
+                scene.renderFrame()
+                Thread.sleep(30)
+                scene.renderFrame()
+
+                assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_suggested_attachments_header" },
+                )
+                val suggestedAtt = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_attachment_photo-fuite.jpg" },
+                )
+                val regularAtt = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_attachment_receipt.pdf" },
+                )
+                assertTrue(suggestedAtt.top < regularAtt.top)
+
+                // 3) Switch to Events/Tasks tab -> ev-2 & t-1 suggested above ev-1
+                val evTab = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_tab_events_tasks" },
+                )
+                scene.clickAt(evTab.center.x, evTab.center.y)
+                scene.renderFrame()
+                Thread.sleep(30)
+                scene.renderFrame()
+
+                assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_suggested_events_tasks_header" },
+                )
+                val suggestedEv = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_event_ev-2" },
+                )
+                val regularEv = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_event_ev-1" },
+                )
+                assertTrue(suggestedEv.top < regularEv.top)
+
+                // 4) Switch back to Notes tab, type a query ("vacances") -> Suggested disappears, semantic match n-voyage appears with badge
+                val notesTab = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_tab_notes" },
+                )
+                scene.clickAt(notesTab.center.x, notesTab.center.y)
+                scene.renderFrame()
+
+                val searchField = assertNotNull(
+                    scene.boundsOf { SemanticsProperties.EditableText in it.config },
+                )
+                scene.clickAt(searchField.center.x, searchField.center.y)
+                scene.renderFrame()
+                scene.typeText("vacances")
+                Thread.sleep(240)
+                scene.renderFrame()
+
+                assertEquals(
+                    null,
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_suggested_notes_header" },
+                )
+                val semanticNoteBounds = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_note_n-voyage" },
+                )
+                assertNotNull(
+                    scene.boundsOf { node ->
+                        node.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_note_n-voyage" &&
+                            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Sémantique" } == true
+                    },
+                )
+                scene.clickAt(semanticNoteBounds.center.x, semanticNoteBounds.center.y)
+                scene.renderFrame()
+                assertEquals("n-voyage", pickedNote?.noteUuid)
             }
         } finally {
             Locale.setDefault(prevLocale)

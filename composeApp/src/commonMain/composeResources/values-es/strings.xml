@@ -2095,6 +2095,7 @@
     <string name="agenda_note_picker_search_events_tasks">Filtrar citas o tareas…</string>
     <string name="agenda_note_picker_events_tasks_empty">No hay citas ni tareas disponibles en estos Spaces.</string>
     <string name="agenda_note_picker_events_section">Citas</string>
+    <string name="agenda_picker_suggested_section">Sugeridos</string>
     <string name="agenda_note_picker_tasks_section">Tareas</string>
     <string name="agenda_note_picker_create_event">+ Nueva cita…</string>
     <string name="agenda_menu_detach_day_note">Quitar del día</string>

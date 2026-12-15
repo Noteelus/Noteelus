@@ -34,6 +34,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.semantic.buildAgendaPickerContextQuery
 import com.melanoxy.noteelus.data.services.FileOpener
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
@@ -883,6 +884,7 @@ fun AgendaScreen(
             lastSpaceId = preferences.lastNoteSpaceId(),
             lastPlace = preferences.lastNotePlace(),
             defaultAccent = defaultAccent,
+            contextQuery = buildAgendaPickerContextQuery(primaryText = snapshot.weeklyGoal),
             onDismiss = { showPinNotePicker = false },
             onPick = { note ->
                 showPinNotePicker = false
@@ -896,6 +898,8 @@ fun AgendaScreen(
     }
 
     attachingNoteForDateIso?.let { targetDateIso ->
+        val dayParts = snapshot.eventsByDay[targetDateIso].orEmpty().take(3).map { it.event.title } +
+            snapshot.dayTasksByDay[targetDateIso].orEmpty().take(3).map { it.task.title }
         AgendaNotePickerDialog(
             notes = linkableNotes,
             spaces = liveSpaces,
@@ -904,6 +908,10 @@ fun AgendaScreen(
             lastSpaceId = preferences.lastNoteSpaceId(),
             lastPlace = preferences.lastNotePlace(),
             defaultAccent = defaultAccent,
+            contextQuery = buildAgendaPickerContextQuery(
+                primaryText = dayParts.firstOrNull(),
+                extraParts = dayParts.drop(1),
+            ),
             onDismiss = { attachingNoteForDateIso = null },
             onPick = { note ->
                 attachingNoteForDateIso = null
@@ -931,6 +939,10 @@ fun AgendaScreen(
             lastPlace = preferences.lastNotePlace(),
             preferredHostNoteUuid = taskView?.task?.linkedNoteUuid,
             defaultAccent = defaultAccent,
+            contextQuery = buildAgendaPickerContextQuery(
+                primaryText = taskView?.task?.title,
+                extraParts = taskView?.subtasks?.take(3)?.map { it.title }.orEmpty(),
+            ),
             onDismiss = { linkingTaskUuid = null },
             onPick = { note ->
                 linkingTaskUuid = null
@@ -996,6 +1008,10 @@ fun AgendaScreen(
             lastPlace = preferences.lastNotePlace(),
             preferredHostNoteUuid = preferredHostUuid,
             defaultAccent = defaultAccent,
+            contextQuery = buildAgendaPickerContextQuery(
+                primaryText = currentSub?.title,
+                secondaryText = parentView?.task?.title,
+            ),
             onDismiss = { linkingSubtaskTarget = null },
             onPick = { note ->
                 linkingSubtaskTarget = null

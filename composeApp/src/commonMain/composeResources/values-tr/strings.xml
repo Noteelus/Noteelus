@@ -2095,6 +2095,7 @@
     <string name="agenda_note_picker_search_events_tasks">Randevuları veya görevleri filtrele…</string>
     <string name="agenda_note_picker_events_tasks_empty">Bu Alanlarda uygun randevu veya görev yok.</string>
     <string name="agenda_note_picker_events_section">Randevular</string>
+    <string name="agenda_picker_suggested_section">Önerilenler</string>
     <string name="agenda_note_picker_tasks_section">Görevler</string>
     <string name="agenda_note_picker_create_event">+ Yeni randevu…</string>
     <string name="agenda_menu_detach_day_note">Günden kaldır</string>

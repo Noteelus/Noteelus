@@ -31,6 +31,24 @@ data class SimilarNoteItem(
     val similarity: Float,
 )
 
+data class AgendaSemanticCandidate(
+    val id: String,
+    val text: String,
+)
+
+data class AgendaSemanticScores(
+    val noteScores: Map<String, Float> = emptyMap(),
+    val attachmentScores: Map<String, Pair<Float, SemanticModality>> = emptyMap(),
+    val eventScores: Map<String, Float> = emptyMap(),
+    val taskScores: Map<String, Float> = emptyMap(),
+) {
+    val isEmpty: Boolean
+        get() = noteScores.isEmpty() &&
+            attachmentScores.isEmpty() &&
+            eventScores.isEmpty() &&
+            taskScores.isEmpty()
+}
+
 interface SemanticSearchService {
     val settingsFlow: StateFlow<SemanticSettingsSnapshot>
 
@@ -63,6 +81,17 @@ interface SemanticSearchService {
         documents: List<Pair<String, String>>,
         cacheFingerprint: String,
     ): Map<String, Float> = emptyMap()
+
+    suspend fun rankAgendaPickerItems(
+        query: String,
+        noteUuids: Set<String> = emptySet(),
+        attachmentStoredNames: Set<String> = emptySet(),
+        attachmentHostNoteUuids: Map<String, List<String>> = emptyMap(),
+        eventCandidates: List<AgendaSemanticCandidate> = emptyList(),
+        taskCandidates: List<AgendaSemanticCandidate> = emptyList(),
+        minScore: Float = 0.60f,
+        limitPerKind: Int = 8,
+    ): AgendaSemanticScores = AgendaSemanticScores()
 }
 
 interface SemanticController {
@@ -144,4 +173,24 @@ object SemanticSearchBridge {
         documents: List<Pair<String, String>>,
         cacheFingerprint: String,
     ): Map<String, Float> = service.searchSettings(query, documents, cacheFingerprint)
+
+    suspend fun rankAgendaPickerItems(
+        query: String,
+        noteUuids: Set<String> = emptySet(),
+        attachmentStoredNames: Set<String> = emptySet(),
+        attachmentHostNoteUuids: Map<String, List<String>> = emptyMap(),
+        eventCandidates: List<AgendaSemanticCandidate> = emptyList(),
+        taskCandidates: List<AgendaSemanticCandidate> = emptyList(),
+        minScore: Float = 0.60f,
+        limitPerKind: Int = 8,
+    ): AgendaSemanticScores = service.rankAgendaPickerItems(
+        query = query,
+        noteUuids = noteUuids,
+        attachmentStoredNames = attachmentStoredNames,
+        attachmentHostNoteUuids = attachmentHostNoteUuids,
+        eventCandidates = eventCandidates,
+        taskCandidates = taskCandidates,
+        minScore = minScore,
+        limitPerKind = limitPerKind,
+    )
 }
