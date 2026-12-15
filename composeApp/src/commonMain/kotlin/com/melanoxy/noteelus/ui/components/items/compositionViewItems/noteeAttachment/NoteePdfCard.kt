@@ -29,6 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
@@ -110,7 +112,7 @@ internal fun NoteePdfCard(
         pluralStringResource(Res.plurals.composition_pdf_pages, count, count)
     }
     val sizeText = file.sizeBytes?.let { driveSizeText(it) }
-    val metaText = listOfNotNull("PDF", pageCountText, sizeText).joinToString(" · ")
+    val detailsText = listOfNotNull(pageCountText, sizeText).joinToString(" · ")
 
     val primaryOpen: () -> Unit = {
         if (onOpenViewer != null && uiState.viewsPdfItself) {
@@ -120,7 +122,9 @@ internal fun NoteePdfCard(
         }
     }
 
-    val cardBg = if (colors.isDark) colors.insetBg else Color(0xFFF5F6F8)
+    val extStyle = attachmentExtensionStyleOf(file.name)
+    val chrome = attachmentCardChrome(colors, extStyle)
+    val pdfAccent = chrome.accent ?: colors.accent
     val thumbShape = RoundedCornerShape(PDF_THUMB_CORNER)
     var isEditingName by remember(file.playbackKey) { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
@@ -129,9 +133,7 @@ internal fun NoteePdfCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(PDF_CARD_CORNER))
-            .background(cardBg)
-            .border(1.dp, colors.cardBorder, RoundedCornerShape(PDF_CARD_CORNER))
+            .attachmentCardSurface(chrome, cornerRadius = PDF_CARD_CORNER, isDark = colors.isDark)
             .then(
                 when {
                     forExport -> Modifier
@@ -145,10 +147,27 @@ internal fun NoteePdfCard(
                         .clickable(role = Role.Button, onClick = primaryOpen)
                 }
             )
-            .padding(12.dp),
+            .padding(
+                start = if (chrome.accent != null) 15.dp else 12.dp,
+                top = 12.dp,
+                end = 12.dp,
+                bottom = 12.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        val thumbBg = if (firstPage != null) {
+            Color.White
+        } else if (colors.isDark) {
+            pdfAccent.copy(alpha = 0.12f).compositeOver(colors.cardBg)
+        } else {
+            Color.White
+        }
+        val thumbBorder = lerp(
+            colors.cardBorder,
+            pdfAccent,
+            if (firstPage != null) (if (colors.isDark) 0.20f else 0.16f) else 0.28f,
+        )
         Box(
             modifier = Modifier
                 .width(PDF_THUMB_WIDTH)
@@ -164,8 +183,8 @@ internal fun NoteePdfCard(
                     } else Modifier
                 )
                 .clip(thumbShape)
-                .background(Color.White)
-                .border(1.dp, colors.cardBorder, thumbShape),
+                .background(thumbBg)
+                .border(1.dp, thumbBorder, thumbShape),
             contentAlignment = Alignment.Center,
         ) {
             val rendered = firstPage
@@ -180,7 +199,7 @@ internal fun NoteePdfCard(
                 Icon(
                     imageVector = ActionbarIconPack.FileTypePdf,
                     contentDescription = null,
-                    tint = colors.accent,
+                    tint = pdfAccent,
                     modifier = Modifier.size(28.dp),
                 )
             }
@@ -188,7 +207,7 @@ internal fun NoteePdfCard(
 
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             NoteeAttachmentEditableName(
                 file = file,
@@ -199,13 +218,24 @@ internal fun NoteePdfCard(
                 showExtension = true,
                 onEditingChange = { isEditingName = it },
             )
-            Text(
-                text = metaText,
-                color = colors.textMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Normal),
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                AttachmentExtensionBadge(
+                    label = extStyle.badgeLabel.ifEmpty { "PDF" },
+                    accent = chrome.accent,
+                )
+                if (detailsText.isNotEmpty()) {
+                    Text(
+                        text = detailsText,
+                        color = colors.textMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Normal),
+                    )
+                }
+            }
         }
 
         if (!forExport) {

@@ -172,7 +172,8 @@ class PdfAttachmentSupportTest {
             waitUntil("PDF card renders extension and page count") {
                 val texts = scene.texts.map { it.first }
                 "facturePlombier15Decembre2026.pdf" in texts &&
-                    texts.any { "PDF" in it && expectedPages in it }
+                    "PDF" in texts &&
+                    texts.any { expectedPages in it }
             }
 
             scene.clickOn(hasDesc(externalDesc))

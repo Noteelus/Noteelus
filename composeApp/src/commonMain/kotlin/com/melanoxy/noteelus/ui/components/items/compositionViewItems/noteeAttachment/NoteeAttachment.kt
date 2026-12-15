@@ -84,6 +84,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlertTriangle
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cloud
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.CloudDownload
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Download
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Maximize
 import com.melanoxy.noteelus.ui.screens.composition.FileType
@@ -340,21 +341,83 @@ fun NoteeAttachment(
 // A file chip: its alt text (with its extension), or its name when it has none. A tap opens the file; a trailing button saves a copy
 @Composable
 private fun NoteeFileAttachmentChip(file: NoteeAttachedFile, uiState: NoteeAttachmentUiState) {
+    val colors = Notee.colors
+    val extStyle = attachmentExtensionStyleOf(file.name)
+    val chrome = attachmentCardChrome(colors, extStyle)
+    val sizeText = file.sizeBytes?.let { driveSizeText(it) }
+    val emblemShape = RoundedCornerShape(8.dp)
+    val emblemBg = if (chrome.accent != null) {
+        chrome.accent.copy(alpha = if (colors.isDark) 0.16f else 0.11f)
+    } else {
+        if (colors.isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.04f)
+    }
+    val emblemBorder = if (chrome.accent != null) {
+        chrome.accent.copy(alpha = if (colors.isDark) 0.32f else 0.22f)
+    } else {
+        colors.cardBorder
+    }
+
     Row(
         modifier = Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(CornerShapeInSize))
-            .background(Notee.colors.insetBg)
-            .clickable { uiState.onOpen(file) }
-            .padding(horizontal = MediumPadding, vertical = MediumPadding),
+            .attachmentCardSurface(chrome, cornerRadius = 12.dp, isDark = colors.isDark)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(role = Role.Button) { uiState.onOpen(file) }
+            .padding(
+                start = if (chrome.accent != null) 15.dp else 12.dp,
+                top = 10.dp,
+                end = 12.dp,
+                bottom = 10.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(MediumPadding),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(emblemShape)
+                .background(emblemBg)
+                .border(0.5.dp, emblemBorder, emblemShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = ActionbarIconPack.FileDescription,
+                contentDescription = null,
+                tint = chrome.accent ?: colors.textMuted,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        Column(
             modifier = Modifier.weight(1f),
-            text = attachmentLabelWithExtension(file.alt, file.name),
-            color = Notee.colors.text,
-            style = NoteeStyle().copy(fontWeight = FontWeight.Normal),
-        )
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Text(
+                text = attachmentLabelWithExtension(file.alt, file.name),
+                color = colors.text,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = NoteeStyle().copy(fontWeight = FontWeight.Medium),
+            )
+            if (extStyle.badgeLabel.isNotEmpty() || sizeText != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    AttachmentExtensionBadge(
+                        label = extStyle.badgeLabel,
+                        accent = chrome.accent,
+                    )
+                    if (sizeText != null) {
+                        Text(
+                            text = sizeText,
+                            color = colors.textMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Normal),
+                        )
+                    }
+                }
+            }
+        }
         val onSaveCopy = uiState.onSaveCopy
         if (onSaveCopy != null) {
             NoteeIconButton(
@@ -363,7 +426,7 @@ private fun NoteeFileAttachmentChip(file: NoteeAttachedFile, uiState: NoteeAttac
                 tooltip = Res.string.note_details_action_save_copy,
                 size = 26.dp,
                 iconSize = 15.dp,
-                tint = Notee.colors.textMuted,
+                tint = colors.textMuted,
             )
         }
     }
@@ -404,9 +467,12 @@ private fun NoteeMissingAttachment(file: NoteeAttachedFile, uiState: NoteeAttach
 
 @Composable
 private fun NoteeOnlineOnlyAttachment(file: NoteeAttachedFile, uiState: NoteeAttachmentUiState) {
+    val colors = Notee.colors
     val tempTransfers by uiState.tempTransfers.collectAsStateWithLifecycle()
     val transfer = tempTransfers[file.name]
     val fileType = FileType.fromExtension(file.name.substringAfterLast('.', ""))
+    val extStyle = attachmentExtensionStyleOf(file.name)
+    val chrome = attachmentCardChrome(colors, extStyle, emphasized = transfer != AttachmentTransfer.Failed)
     val isPlayable = fileType == FileType.VIDEO || fileType == FileType.AUDIO
     val subtitle = when (transfer) {
         AttachmentTransfer.Failed -> stringResource(Res.string.composition_attachment_failed)
@@ -420,9 +486,13 @@ private fun NoteeOnlineOnlyAttachment(file: NoteeAttachedFile, uiState: NoteeAtt
     }
     Row(
         modifier = Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(CornerShapeInSize))
-            .background(Notee.colors.insetBg)
-            .padding(horizontal = MediumPadding + 4.dp, vertical = MediumPadding),
+            .attachmentCardSurface(chrome, cornerRadius = 12.dp, isDark = colors.isDark)
+            .padding(
+                start = if (chrome.accent != null) 15.dp else 12.dp,
+                top = 10.dp,
+                end = 12.dp,
+                bottom = 10.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(MediumPadding + 4.dp),
     ) {
@@ -430,23 +500,26 @@ private fun NoteeOnlineOnlyAttachment(file: NoteeAttachedFile, uiState: NoteeAtt
             AttachmentTransfer.Failed -> Icon(
                 ActionbarIconPack.AlertTriangle,
                 contentDescription = null,
-                tint = Notee.colors.textMuted,
+                tint = colors.textMuted,
                 modifier = Modifier.size(18.dp),
             )
             AttachmentTransfer.Coming -> Icon(
                 ActionbarIconPack.Download,
                 contentDescription = null,
-                tint = Notee.colors.accent,
+                tint = colors.accent,
                 modifier = Modifier.size(18.dp).noteeQuietWait(),
             )
             else -> Icon(
                 if (fileType == FileType.PDF) ActionbarIconPack.FileTypePdf else ActionbarIconPack.Cloud,
                 contentDescription = null,
-                tint = Notee.colors.textMuted,
+                tint = chrome.accent ?: colors.textMuted,
                 modifier = Modifier.size(18.dp),
             )
         }
-        Column(Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
             NoteeAttachmentEditableName(
                 file = file,
                 onRename = uiState.onRenameCaption,
@@ -454,13 +527,22 @@ private fun NoteeOnlineOnlyAttachment(file: NoteeAttachedFile, uiState: NoteeAtt
                 maxLines = 1,
                 showExtension = true,
             )
-            Text(
-                text = subtitle,
-                color = Notee.colors.textMuted,
-                style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Normal),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                AttachmentExtensionBadge(
+                    label = extStyle.badgeLabel,
+                    accent = chrome.accent,
+                )
+                Text(
+                    text = subtitle,
+                    color = colors.textMuted,
+                    style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Normal),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         if (transfer == AttachmentTransfer.Failed) {
             val retryInteraction = remember { MutableInteractionSource() }
