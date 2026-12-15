@@ -915,6 +915,7 @@ internal fun AgendaSubtaskCheckbox(
     checked: Boolean,
     size: Dp = 13.dp,
     cornerRadius: Dp = 3.5.dp,
+    accentOutline: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(cornerRadius)
@@ -924,8 +925,12 @@ internal fun AgendaSubtaskCheckbox(
             .clip(shape)
             .background(if (checked) Notee.colors.accent else Color.Transparent)
             .border(
-                width = 1.25.dp,
-                color = if (checked) Notee.colors.accent else Notee.colors.border,
+                width = if (accentOutline) 1.35.dp else 1.25.dp,
+                color = when {
+                    checked -> Notee.colors.accent
+                    accentOutline -> Notee.colors.accent.copy(alpha = 0.70f)
+                    else -> Notee.colors.border
+                },
                 shape = shape,
             ),
         contentAlignment = Alignment.Center,
