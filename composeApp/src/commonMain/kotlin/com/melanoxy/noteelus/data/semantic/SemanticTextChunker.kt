@@ -5,7 +5,10 @@ import com.melanoxy.noteelus.notee.NoteeBlock
 import com.melanoxy.noteelus.notee.NoteeNoteLink
 import com.melanoxy.noteelus.notee.NoteeShownValue
 import com.melanoxy.noteelus.notee.NoteeValueKind
+import com.melanoxy.noteelus.notee.cleanNoteeBoardBodyLineForSearch
 import com.melanoxy.noteelus.notee.noteeApiNameOf
+import com.melanoxy.noteelus.notee.noteeBoardKindOf
+import com.melanoxy.noteelus.notee.noteeBoardTitleOf
 import com.melanoxy.noteelus.notee.noteeEmbedSpansOf
 import com.melanoxy.noteelus.notee.noteeGraphKindOf
 import com.melanoxy.noteelus.notee.noteeGraphTitleOf
@@ -268,6 +271,20 @@ object SemanticTextChunker {
             }
             block.code.lineSequence().forEachIndexed { idx, line ->
                 val cleaned = cleanMapLine(line)
+                if (cleaned.isNotEmpty()) {
+                    out += (baseLine + 1 + idx) to cleaned
+                }
+            }
+            return
+        }
+
+        if (noteeBoardKindOf(lang) != null) {
+            val title = cleanInlineText(noteeBoardTitleOf(block.title))
+            if (title.isNotEmpty()) {
+                out += baseLine to title
+            }
+            block.code.lineSequence().forEachIndexed { idx, line ->
+                val cleaned = cleanNoteeBoardBodyLineForSearch(line)?.first ?: return@forEachIndexed
                 if (cleaned.isNotEmpty()) {
                     out += (baseLine + 1 + idx) to cleaned
                 }

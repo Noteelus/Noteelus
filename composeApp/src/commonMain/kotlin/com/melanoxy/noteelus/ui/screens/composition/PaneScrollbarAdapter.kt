@@ -375,6 +375,7 @@ private fun estimateItemHeightDp(
         }
         is CompositionItem.Graph -> 280f
         is CompositionItem.Map -> 320f
+        is CompositionItem.Whiteboard -> item.uiState.heightDp.toFloat()
         is CompositionItem.Attachment -> when (item.uiState.kind) {
             NoteeAttachmentKind.Gallery, NoteeAttachmentKind.Video -> 260f
             NoteeAttachmentKind.OnlineOnly -> when {

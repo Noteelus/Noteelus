@@ -423,10 +423,36 @@ import noteelus.composeapp.generated.resources.composition_api_http_error
 import com.melanoxy.noteelus.data.capture.UnavailableWebClipRefresher
 import com.melanoxy.noteelus.data.capture.WebClipRefreshResult
 import com.melanoxy.noteelus.data.capture.WebClipRefresher
+import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.data.services.WhiteboardStorageService
 import com.melanoxy.noteelus.data.services.isWebUrl
+import com.melanoxy.noteelus.data.whiteboard.BoardElement
+import com.melanoxy.noteelus.data.whiteboard.WhiteboardDocument
+import com.melanoxy.noteelus.data.whiteboard.WHITEBOARD_DEFAULT_HEIGHT_DP
+import com.melanoxy.noteelus.data.whiteboard.WhiteboardGeometry
 import com.melanoxy.noteelus.notee.isWebClip
+import com.melanoxy.noteelus.notee.noteeBoardAlignWrite
+import com.melanoxy.noteelus.notee.noteeBoardHeightWrite
+import com.melanoxy.noteelus.notee.noteeBoardKindOf
+import com.melanoxy.noteelus.notee.noteeBoardRewriteBlock
+import com.melanoxy.noteelus.notee.noteeBoardTitleWrite
+import com.melanoxy.noteelus.notee.noteeBoardWidthWrite
+import com.melanoxy.noteelus.notee.parseNoteeBoardFence
 import com.melanoxy.noteelus.notee.parseWebClipMeta
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWebClip.NoteeWebClipUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWhiteboard.NoteeWhiteboardActions
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWhiteboard.NoteeWhiteboardSettingsUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWhiteboard.NoteeWhiteboardUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWhiteboard.StoredBoardImage
+import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardNoteCardDisplay
+import com.melanoxy.noteelus.ui.components.items.whiteboard.extractWhiteboardCardExcerpt
+import com.melanoxy.noteelus.ui.components.items.whiteboard.whiteboardPickableNotesOf
+import com.melanoxy.noteelus.utils.randomUUID
+import kotlin.math.roundToInt
+import noteelus.composeapp.generated.resources.whiteboard_label
 import org.jetbrains.compose.resources.StringResource
 import com.melanoxy.noteelus.utils.getString
 import org.koin.core.component.KoinComponent
@@ -475,6 +501,21 @@ class CompositionViewModel(
     private val lanSpaceService = getKoin().getOrNull<LanSpaceService>()
     private val lanTransfers = lanSpaceService?.attachmentTransfersFlow ?: kotlinx.coroutines.flow.MutableStateFlow(emptyMap())
     private val lanLocalMediaVersion = lanSpaceService?.localMediaVersionFlow ?: kotlinx.coroutines.flow.MutableStateFlow(0L)
+    private val whiteboardStorageService = getKoin().getOrNull<WhiteboardStorageService>()
+    private val whiteboardRefreshVersion = MutableStateFlow(0)
+    private val pendingWhiteboardFocus = MutableStateFlow<Pair<Long, String>?>(null)
+
+    fun focusWhiteboardElement(noteId: Long, elementId: String) {
+        pendingWhiteboardFocus.value = noteId to elementId
+    }
+
+    fun clearWhiteboardFocus() {
+        pendingWhiteboardFocus.value = null
+    }
+
+    fun bumpWhiteboardRefresh() {
+        whiteboardRefreshVersion.update { it + 1 }
+    }
 
     private val noteEditorSession = noteRepository.noteEditorSession
 
@@ -1070,6 +1111,8 @@ class CompositionViewModel(
             // Rows crossed the border of an encrypted container (lot K4), the open note or its folder
             // maybe: its files are where its new side keeps them, the old copies deleted
             .combine(vault?.state?.map { it.crossings }?.distinctUntilChanged() ?: flowOf(0)) { state, _ -> state }
+            .combine(whiteboardRefreshVersion) { state, _ -> state }
+            .combine(pendingWhiteboardFocus) { state, _ -> state }
             // Off the main thread, so that the editor never waits for it. A newer text cancels the
             // parse of an older one: a parse that ends late can never replace a newer one
             .mapLatest { (editorState, sections, answers) ->
@@ -1931,6 +1974,22 @@ class CompositionViewModel(
                                     key = key,
                                 )
                             )
+                        } ?: noteeBoardKindOf(block.language)?.let { _ ->
+                            val editableLines = if (isTooNew || starts == null) null else paneBlock(block.start, block.end)
+                            CompositionItem.Whiteboard(
+                                key = key,
+                                uiState = whiteboardUiStateOf(
+                                    bufferId = bufferId,
+                                    openNoteId = openNoteId,
+                                    block = block,
+                                    blockRankInNote = rank,
+                                    colors = colors,
+                                    sealedIn = sealedIn,
+                                    editableLines = editableLines,
+                                    calls = calls,
+                                    key = key,
+                                ),
+                            )
                         } ?: run {
                             // A component of a newer version stays as it is: it may mean more than its text
                             val isUnknown = isUnknownNoteeComponent(block.language)
@@ -2436,6 +2495,442 @@ class CompositionViewModel(
 
     private fun writeMapBody(bufferId: Long, block: NoteePaneBlock, edits: (String) -> List<NoteeEdit>?) {
         noteEditorSession.writeIntoBlock(bufferId, block, owned = null, kind = EditKind.Step, edits = edits)
+    }
+
+    private fun writeBoardFence(bufferId: Long, block: NoteePaneBlock, kind: EditKind, burst: Any?, edits: (String) -> List<NoteeEdit>?) {
+        var fenceEnd = 0
+        while (!isNoteeLineEnd(block.text, fenceEnd)) fenceEnd++
+        noteEditorSession.writeIntoBlock(bufferId, block, owned = 0 until fenceEnd, kind = kind, burst = burst, edits = edits)
+    }
+
+    private suspend fun whiteboardUiStateOf(
+        bufferId: Long,
+        openNoteId: Long?,
+        block: NoteeBlock.Code,
+        blockRankInNote: Int,
+        colors: NoteeColors,
+        sealedIn: SealedNoteFiles?,
+        editableLines: NoteePaneBlock?,
+        calls: PaneCalls,
+        key: String,
+    ): NoteeWhiteboardUiState {
+        val spec = parseNoteeBoardFence(block)
+        val linkedUuid = spec.linkedNoteUuid
+        val spacesTree = runCatching { noteRepository.getSpacesTreeFlow().first() }.getOrNull()
+        val accent = spacesTree?.activeBranch()?.space?.accentColor ?: AccentColor.Coral
+
+        var targetNote: NoteEntity? = null
+        var effectiveNoteId = openNoteId
+        var effectiveStoredFile = spec.storedFileName
+        var effectiveTitle = spec.title
+        var effectiveSealedIn = sealedIn
+        var sourceLocked = false
+        var sourceMissing = false
+
+        if (linkedUuid != null) {
+            val lockedPair = vault?.lockedNoteOf(linkedUuid)
+            if (lockedPair != null) {
+                sourceLocked = true
+            } else {
+                targetNote = runCatching {
+                    noteRepository.getNotesByUuidsFlow(listOf(linkedUuid)).first().firstOrNull()
+                }.getOrNull()
+                if (targetNote == null || targetNote.deletedAt != null) {
+                    sourceMissing = true
+                } else {
+                    effectiveNoteId = targetNote.id
+                    effectiveSealedIn = sealedFilesOf(targetNote.id)
+                    val targetBlocks = parseNote(targetNote.content)
+                    val targetCode = targetBlocks.filterIsInstance<NoteeBlock.Code>()
+                        .firstOrNull { noteeBoardKindOf(it.language) != null }
+                    val targetSpec = targetCode?.let(::parseNoteeBoardFence)
+                    effectiveStoredFile = targetSpec?.storedFileName
+                    if (effectiveTitle.isBlank()) {
+                        effectiveTitle = targetNote.title
+                    }
+                }
+            }
+        }
+
+        val doc = if (!sourceLocked && !sourceMissing && effectiveStoredFile != null) {
+            whiteboardStorageService?.loadBoard(effectiveNoteId, effectiveStoredFile, effectiveSealedIn) ?: WhiteboardDocument()
+        } else {
+            WhiteboardDocument()
+        }
+
+        val transfer = if (doc.elements.isEmpty() && effectiveStoredFile != null && !sourceLocked && !sourceMissing) {
+            driveTransfers.value[effectiveStoredFile]
+        } else null
+
+        val imagesByStoredName = if (!sourceLocked && !sourceMissing && doc.elements.isNotEmpty()) {
+            whiteboardStorageService?.loadCanvasImages(effectiveNoteId, doc, effectiveSealedIn) ?: emptyMap()
+        } else {
+            emptyMap()
+        }
+
+        // Build lookup map for all notes in SpacesTree (carries container color & lock flag)
+        val noteIndex = HashMap<String, Pair<NoteEntity, ContainerColor?>>()
+        val lockedNoteIds = HashSet<String>()
+        if (spacesTree != null) {
+            for (spaceBranch in spacesTree.spaces) {
+                for (c in spaceBranch.tree.containers) {
+                    if (c.container.isKeychain) continue
+                    for (f in c.folders) {
+                        for (n in f.notes) {
+                            noteIndex[n.uuid.lowercase()] = n to c.container.color
+                            if (c.isLocked) lockedNoteIds += n.uuid.lowercase()
+                        }
+                    }
+                    for (n in c.notes) {
+                        noteIndex[n.uuid.lowercase()] = n to c.container.color
+                        if (c.isLocked) lockedNoteIds += n.uuid.lowercase()
+                    }
+                }
+                for (f in spaceBranch.tree.folders) {
+                    for (n in f.notes) noteIndex[n.uuid.lowercase()] = n to null
+                }
+            }
+        }
+
+        val cardUuids = doc.elements.filterIsInstance<BoardElement.NoteCard>().map { it.noteUuid.lowercase() }.distinct()
+        val missingCardUuids = cardUuids.filter { it !in noteIndex }
+        val extraNotes = if (missingCardUuids.isNotEmpty()) {
+            runCatching { noteRepository.getNotesByUuidsFlow(missingCardUuids).first() }.getOrElse { emptyList() }
+                .associateBy { it.uuid.lowercase() }
+        } else emptyMap()
+
+        val noteCardsByUuid = HashMap<String, WhiteboardNoteCardDisplay>(cardUuids.size)
+        for (card in doc.elements.filterIsInstance<BoardElement.NoteCard>()) {
+            val uuid = card.noteUuid.lowercase()
+            if (uuid in noteCardsByUuid) continue
+            val lockedElsewhere = vault?.lockedNoteOf(uuid) != null || uuid in lockedNoteIds
+            val found = noteIndex[uuid]?.first ?: extraNotes[uuid]
+            val cColor = noteIndex[uuid]?.second
+            when {
+                lockedElsewhere -> noteCardsByUuid[uuid] = WhiteboardNoteCardDisplay(
+                    noteUuid = uuid,
+                    noteId = found?.id,
+                    title = found?.title ?: card.cachedTitle,
+                    excerpt = "",
+                    iconRaw = found?.icon,
+                    containerColor = cColor,
+                    isLocked = true,
+                )
+                found == null || found.deletedAt != null -> noteCardsByUuid[uuid] = WhiteboardNoteCardDisplay(
+                    noteUuid = uuid,
+                    title = card.cachedTitle,
+                    excerpt = card.cachedExcerpt,
+                    isMissing = true,
+                )
+                else -> noteCardsByUuid[uuid] = WhiteboardNoteCardDisplay(
+                    noteUuid = uuid,
+                    noteId = found.id,
+                    title = found.title,
+                    excerpt = extractWhiteboardCardExcerpt(found.content),
+                    iconRaw = found.icon,
+                    containerColor = cColor,
+                )
+            }
+        }
+
+        val pickableNotes = if (spacesTree != null && editableLines != null) {
+            whiteboardPickableNotesOf(spacesTree, excludeNoteId = effectiveNoteId)
+        } else emptyList()
+
+        val isExportMode = editableLines == null && spec.isStandalone
+        val computedHeightDp = if (isExportMode) {
+            val cb = WhiteboardGeometry.contentBoundsOf(doc.elements)
+            if (cb != null && cb.width > 1f && cb.height > 1f) {
+                ((560f * (cb.height / cb.width)).roundToInt()).coerceIn(320, 720)
+            } else 460
+        } else spec.heightDp
+
+        val focusedId = pendingWhiteboardFocus.value?.takeIf { it.first == openNoteId }?.second
+
+        val canEditBody = editableLines != null && !sourceLocked && !sourceMissing
+        val settingsUi = editableLines?.let { lines ->
+            NoteeWhiteboardSettingsUiState(
+                title = spec.title,
+                heightDp = spec.heightDp,
+                widthFraction = spec.widthFraction,
+                align = spec.align,
+                isLinkedBoard = linkedUuid != null,
+                canPromoteToStandalone = !spec.isStandalone && linkedUuid == null && openNoteId != null,
+                onTitle = calls.of1(key, "wb title") { typed ->
+                    writeBoardFence(bufferId, lines, EditKind.FieldKeys, null) { fence -> noteeBoardTitleWrite(fence, typed) }
+                },
+                onHeight = calls.of1(key, "wb height") { h ->
+                    writeBoardFence(bufferId, lines, EditKind.Step, null) { fence -> noteeBoardHeightWrite(fence, h) }
+                },
+                onWidth = calls.of1(key, "wb width") { wPct ->
+                    writeBoardFence(bufferId, lines, EditKind.Step, null) { fence -> noteeBoardWidthWrite(fence, wPct) }
+                },
+                onAlign = calls.of1(key, "wb align") { alignVal ->
+                    writeBoardFence(bufferId, lines, EditKind.Step, null) { fence -> noteeBoardAlignWrite(fence, alignVal) }
+                },
+                onPromoteToStandalone = if (!spec.isStandalone && linkedUuid == null && openNoteId != null) {
+                    calls.of0(key, "wb promote") {
+                        promoteInlineBoardToStandalone(
+                            bufferId = bufferId,
+                            blockRankInNote = blockRankInNote,
+                            spec = spec,
+                            currentDoc = doc,
+                            noteCardsByUuid = noteCardsByUuid,
+                        )
+                    }
+                } else null,
+            )
+        }
+
+        val actionsUi = if (!canEditBody) null else NoteeWhiteboardActions(
+            onSaveDocument = { updatedDoc ->
+                viewModelScope.launch {
+                    val storageSvc = whiteboardStorageService ?: return@launch
+                    if (linkedUuid != null && targetNote != null) {
+                        val targetId = targetNote.id
+                        val latestTarget = runCatching { noteRepository.getNoteById(targetId).first() }.getOrNull() ?: return@launch
+                        val targetPlace = placeOfNote(latestTarget)
+                        val newStored = storageSvc.saveBoard(
+                            noteId = targetId,
+                            draftPlace = targetPlace,
+                            openText = latestTarget.content,
+                            boardTitle = latestTarget.title.ifBlank { effectiveTitle },
+                            doc = updatedDoc,
+                        )
+                        var updatedContent = latestTarget.content
+                        noteRepository.transformNoteContent(targetId) { current ->
+                            replaceFirstBoardBlock(current, isStandalone = true, title = latestTarget.title, storedFileName = newStored, doc = updatedDoc, cardDisplays = noteCardsByUuid)
+                                ?.also { updatedContent = it }
+                        }
+                        storageSvc.recordVersionSnapshotIfNeeded(
+                            noteUuid = latestTarget.uuid,
+                            title = latestTarget.title,
+                            content = updatedContent,
+                            noteUpdatedMillis = Clock.System.now().toEpochMilliseconds(),
+                        )
+                        whiteboardRefreshVersion.update { it + 1 }
+                    } else {
+                        val open = noteEditorSession.editorStateFlow.value
+                        if (open.bufferId != bufferId) return@launch
+                        val newStored = storageSvc.saveBoard(
+                            noteId = open.noteId,
+                            draftPlace = open.place,
+                            openText = open.textFieldValue.text,
+                            boardTitle = spec.title.ifBlank { getString(Res.string.whiteboard_label) },
+                            doc = updatedDoc,
+                        )
+                        replaceBoardBlockInOpenBuffer(
+                            bufferId = bufferId,
+                            blockRankInNote = blockRankInNote,
+                            spec = spec,
+                            newStoredFileName = newStored,
+                            doc = updatedDoc,
+                            cardDisplays = noteCardsByUuid,
+                        )
+                        val noteUuid = open.noteId?.let { id -> runCatching { noteRepository.getNoteById(id).first()?.uuid }.getOrNull() }
+                        if (noteUuid != null) {
+                            val after = noteEditorSession.editorStateFlow.value
+                            val noteTitle = runCatching { noteRepository.getNoteById(open.noteId!!).first()?.title }.getOrNull().orEmpty()
+                            storageSvc.recordVersionSnapshotIfNeeded(
+                                noteUuid = noteUuid,
+                                title = noteTitle,
+                                content = after.textFieldValue.text,
+                                noteUpdatedMillis = Clock.System.now().toEpochMilliseconds(),
+                            )
+                        }
+                        whiteboardRefreshVersion.update { it + 1 }
+                    }
+                }
+            },
+            onStoreImage = { fileName, bytes ->
+                val storageSvc = whiteboardStorageService ?: return@NoteeWhiteboardActions null
+                val open = noteEditorSession.editorStateFlow.value
+                val targetId = if (linkedUuid != null && targetNote != null) targetNote.id else open.noteId
+                val draftPlace = if (linkedUuid != null && targetNote != null) placeOfNote(targetNote) else open.place
+                val openText = if (linkedUuid != null && targetNote != null) targetNote.content else open.textFieldValue.text
+                val res = storageSvc.storeCanvasImage(targetId, draftPlace, openText, fileName, bytes) ?: return@NoteeWhiteboardActions null
+                whiteboardRefreshVersion.update { it + 1 }
+                StoredBoardImage(storedName = res.first, width = res.second, height = res.third)
+            },
+            onOpenNoteCard = { cardUuid ->
+                viewModelScope.launch {
+                    val target = noteRepository.getNotesByUuidsFlow(listOf(cardUuid)).first().firstOrNull()
+                    if (target != null && target.deletedAt == null) {
+                        noteRepository.openNoteAcrossSpaces(target.id)
+                    }
+                }
+            },
+            onOpenSourceBoard = targetNote?.let { src ->
+                { viewModelScope.launch { noteRepository.openNoteAcrossSpaces(src.id) } }
+            },
+            onUpdateLinkedNoteTitle = targetNote?.let { src ->
+                { nextTitle ->
+                    viewModelScope.launch {
+                        noteRepository.renameNote(src.id, nextTitle)
+                        whiteboardRefreshVersion.update { it + 1 }
+                    }
+                }
+            },
+        )
+
+        return NoteeWhiteboardUiState(
+            itemKey = key,
+            isStandalone = spec.isStandalone,
+            title = effectiveTitle,
+            storedFileName = effectiveStoredFile,
+            linkedNoteUuid = linkedUuid,
+            heightDp = computedHeightDp,
+            widthFraction = spec.widthFraction,
+            align = spec.align,
+            document = doc,
+            imagesByStoredName = imagesByStoredName,
+            noteCardsByUuid = noteCardsByUuid,
+            pickableNotes = pickableNotes,
+            transfer = transfer,
+            sourceMissing = sourceMissing,
+            sourceLocked = sourceLocked,
+            accentColor = accent,
+            settings = settingsUi,
+            actions = actionsUi,
+            focusedElementId = focusedId,
+        )
+    }
+
+    private fun placeOfNote(note: NoteEntity): NotePlace? = when {
+        note.folderId != null -> NotePlace.Folder(note.folderId)
+        note.containerId != null -> NotePlace.Container(note.containerId)
+        else -> null
+    }
+
+    private fun replaceFirstBoardBlock(
+        noteContent: String,
+        isStandalone: Boolean,
+        title: String,
+        storedFileName: String,
+        doc: WhiteboardDocument,
+        cardDisplays: Map<String, WhiteboardNoteCardDisplay>,
+    ): String? {
+        val blocks = parseNote(noteContent).filterIsInstance<NoteeBlock.Code>()
+            .filter { noteeBoardKindOf(it.language) != null }
+        val target = blocks.firstOrNull() ?: return null
+        val oldSlice = noteContent.substring(target.start, target.end)
+        val edits = noteeBoardRewriteBlock(
+            fenceBlock = oldSlice,
+            isStandalone = isStandalone,
+            title = title,
+            storedFileName = storedFileName,
+            linkedNoteUuid = null,
+            heightDp = null,
+            widthFraction = null,
+            align = null,
+            doc = doc,
+        )
+        return noteContent.substring(0, target.start) + oldSlice.withNoteeEdits(edits) + noteContent.substring(target.end)
+    }
+
+    private fun replaceBoardBlockInOpenBuffer(
+        bufferId: Long,
+        blockRankInNote: Int,
+        spec: com.melanoxy.noteelus.notee.NoteeBoardSpec,
+        newStoredFileName: String,
+        doc: WhiteboardDocument,
+        cardDisplays: Map<String, WhiteboardNoteCardDisplay>,
+    ) {
+        noteEditorSession.edit(bufferId, EditKind.Step) { tfv ->
+            val currentText = tfv.text
+            val boardBlocks = parseNote(currentText).filterIsInstance<NoteeBlock.Code>()
+                .filter { noteeBoardKindOf(it.language) != null }
+            val target = boardBlocks.firstOrNull { parseNoteeBoardFence(it).storedFileName == spec.storedFileName }
+                ?: boardBlocks.getOrNull(blockRankInNote)
+                ?: boardBlocks.firstOrNull()
+                ?: return@edit tfv
+            val currentSpec = parseNoteeBoardFence(target)
+            val slice = currentText.substring(target.start, target.end)
+            val edits = noteeBoardRewriteBlock(
+                fenceBlock = slice,
+                isStandalone = currentSpec.isStandalone,
+                title = currentSpec.title,
+                storedFileName = newStoredFileName,
+                linkedNoteUuid = currentSpec.linkedNoteUuid,
+                heightDp = if (currentSpec.isStandalone) null else currentSpec.heightDp,
+                widthFraction = if (currentSpec.isStandalone) null else currentSpec.widthFraction,
+                align = if (currentSpec.isStandalone) null else currentSpec.align,
+                doc = doc,
+            )
+            if (edits.isEmpty()) return@edit tfv
+            val rewritten = slice.withNoteeEdits(edits)
+            val nextText = currentText.substring(0, target.start) + rewritten + currentText.substring(target.end)
+            TextFieldValue(nextText, TextRange(tfv.selection.start.coerceIn(0, nextText.length), tfv.selection.end.coerceIn(0, nextText.length)))
+        }
+    }
+
+    private fun promoteInlineBoardToStandalone(
+        bufferId: Long,
+        blockRankInNote: Int,
+        spec: com.melanoxy.noteelus.notee.NoteeBoardSpec,
+        currentDoc: WhiteboardDocument,
+        noteCardsByUuid: Map<String, WhiteboardNoteCardDisplay>,
+    ) {
+        viewModelScope.launch {
+            val storageSvc = whiteboardStorageService ?: return@launch
+            val open = noteEditorSession.editorStateFlow.value
+            val openEntity = open.noteId?.let { runCatching { noteRepository.getNoteById(it).first() }.getOrNull() }
+            val targetPlace = openEntity?.let(::placeOfNote)
+                ?: open.place
+                ?: noteRepository.defaultNotePlaceInActiveSpace(createFolderIfEmpty = true)
+                ?: return@launch
+            if (noteRepository.isKeychainPlace(targetPlace)) return@launch
+
+            val boardTitle = spec.title.ifBlank { getString(Res.string.whiteboard_label) }
+            val newUuid = randomUUID
+            val storedFile = storageSvc.saveBoard(
+                noteId = null,
+                draftPlace = targetPlace,
+                openText = null,
+                boardTitle = boardTitle,
+                doc = currentDoc,
+            )
+            val standaloneContent = com.melanoxy.noteelus.notee.formatNoteeBoardFence(
+                isStandalone = true,
+                title = boardTitle,
+                storedFileName = storedFile,
+                linkedNoteUuid = null,
+                doc = currentDoc,
+            )
+            val createdId = noteRepository.createNote(
+                place = targetPlace,
+                title = boardTitle,
+                content = standaloneContent,
+                uuid = newUuid,
+            )
+            noteRepository.setNoteIcon(createdId, NoteIcon.Whiteboard.wireValue, null)
+
+            noteEditorSession.edit(bufferId, EditKind.Step) { tfv ->
+                val currentText = tfv.text
+                val boardBlocks = parseNote(currentText).filterIsInstance<NoteeBlock.Code>()
+                    .filter { noteeBoardKindOf(it.language) != null }
+                val target = boardBlocks.firstOrNull { parseNoteeBoardFence(it).storedFileName == spec.storedFileName }
+                    ?: boardBlocks.getOrNull(blockRankInNote)
+                    ?: return@edit tfv
+                val curSpec = parseNoteeBoardFence(target)
+                val slice = currentText.substring(target.start, target.end)
+                val edits = noteeBoardRewriteBlock(
+                    fenceBlock = slice,
+                    isStandalone = false,
+                    title = curSpec.title.ifBlank { boardTitle },
+                    storedFileName = null,
+                    linkedNoteUuid = newUuid,
+                    heightDp = curSpec.heightDp,
+                    widthFraction = curSpec.widthFraction,
+                    align = curSpec.align,
+                    doc = null,
+                )
+                val rewritten = slice.withNoteeEdits(edits)
+                val nextText = currentText.substring(0, target.start) + rewritten + currentText.substring(target.end)
+                TextFieldValue(nextText, TextRange(tfv.selection.start.coerceIn(0, nextText.length), tfv.selection.end.coerceIn(0, nextText.length)))
+            }
+            whiteboardRefreshVersion.update { it + 1 }
+        }
     }
 
     private suspend fun storeMapPhotoForOpenNote(fileName: String, bytes: ByteArray): StoredMapPhoto? {

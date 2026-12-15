@@ -22,6 +22,7 @@ import com.melanoxy.noteelus.data.semantic.SemanticSettingsSnapshot
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
+import com.melanoxy.noteelus.data.services.WhiteboardStorageService
 import com.melanoxy.noteelus.data.services.desktopNoteeKeyStore
 import com.melanoxy.noteelus.data.services.MemoryNoteeKeyStore
 import com.melanoxy.noteelus.data.vault.ContainerVault
@@ -66,6 +67,7 @@ class DesktopMcpCoordinator(
     private val appLock: AppLock? = koin.getOrNull()
     private val driveSync: DriveSync? = koin.getOrNull()
     private val clipboard: SystemClipboard? = koin.getOrNull()
+    private val whiteboardStorage: WhiteboardStorageService? = koin.getOrNull()
 
     private val settingsStore = McpSettingsStore(deviceSettings)
     private val tokenStore = DesktopMcpTokenStore(
@@ -133,6 +135,7 @@ class DesktopMcpCoordinator(
         clipboardPort = DesktopMcpClipboardPort(clipboardStoreProvider),
         uiActions = uiActionsPort,
         appVersion = getAppVersion(),
+        whiteboardStorage = whiteboardStorage,
         onLocalMutation = {
             scope.launch(Dispatchers.IO) { runCatching { driveSync?.flush() } }
         },

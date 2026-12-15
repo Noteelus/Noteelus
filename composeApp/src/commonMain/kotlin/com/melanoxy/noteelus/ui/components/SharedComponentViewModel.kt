@@ -61,6 +61,12 @@ import com.melanoxy.noteelus.data.services.NoteSharer
 import com.melanoxy.noteelus.data.services.NoteSnapshotReason
 import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.services.NoteeManager
+import com.melanoxy.noteelus.data.services.WhiteboardStorageService
+import com.melanoxy.noteelus.data.whiteboard.WhiteboardDocument
+import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
+import com.melanoxy.noteelus.notee.formatNoteeBoardFence
+import com.melanoxy.noteelus.utils.randomUUID
+import noteelus.composeapp.generated.resources.whiteboard_untitled
 import com.melanoxy.noteelus.data.services.isWebUrl
 import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
 import com.melanoxy.noteelus.notee.readNoteeEmbeds
@@ -436,6 +442,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     private val noteSnapshotter: NoteSnapshotter by inject()
     private val filePicker: FilePicker by inject()
     private val noteSharer: NoteSharer by inject()
+    private val whiteboardStorageService: WhiteboardStorageService? by lazy { getKoin().getOrNull() }
     private val deviceSettings: DeviceSettings by lazy { getKoin().getOrNull<DeviceSettings>() ?: InMemoryDeviceSettings() }
     private val exportPreferences by lazy { NoteExportPreferences(deviceSettings) }
     private val browserOpener: BrowserOpener by lazy { getKoin().getOrNull<BrowserOpener>() ?: NoOpBrowserOpener }
@@ -1619,6 +1626,16 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 closeNotesMap()
                 viewModelScope.launch { noteRepository.createNewNote(actionBarAction.place) }
                 closeDrawer()
+            }
+            ActionBarAction.CreateNewWhiteboard -> {
+                closeAgenda()
+                closeNotesMap()
+                createWhiteboardNote(explicitPlace = null)
+            }
+            is ActionBarAction.CreateNewWhiteboardIn -> {
+                closeAgenda()
+                closeNotesMap()
+                createWhiteboardNote(explicitPlace = actionBarAction.place)
             }
             is ActionBarAction.SetContainerColor -> {
                 viewModelScope.launch { noteRepository.setContainerColor(actionBarAction.containerId, actionBarAction.color) }
@@ -3838,6 +3855,55 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 spacesTreeStateFlow.map { explorerElementsOf(it.activeBranch()?.tree ?: NotesTree()).noteElement(copyId) }.filterNotNull().first()
             } ?: return@launch
             explorerElementSelectedMutableStateFlow.value = copy
+        }
+    }
+
+    private fun createWhiteboardNote(explicitPlace: NotePlace?) {
+        viewModelScope.launch {
+            spaceSwitchJob?.join()
+            val selected = explorerElementSelectedStateFlow.value
+            val selectedPlace = when (selected) {
+                is ContainerElement -> selected.notePlace.takeUnless { selected.isLocked }
+                is FolderElement -> selected.notePlace
+                is NoteElement -> selected.notePlace
+                null -> null
+            }
+            var place = explicitPlace
+                ?: selectedPlace
+                ?: noteEditorSession.editorStateFlow.value.place
+                ?: noteRepository.defaultNotePlaceInActiveSpace(createFolderIfEmpty = true)
+            if (place != null && noteRepository.isKeychainPlace(place)) {
+                place = noteRepository.defaultNotePlaceInActiveSpace(createFolderIfEmpty = true)
+                    ?.takeUnless { noteRepository.isKeychainPlace(it) }
+            }
+            if (place == null) {
+                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_folder_selected))
+                return@launch
+            }
+
+            val defaultTitle = getString(Res.string.whiteboard_untitled)
+            val storedName = whiteboardStorageService?.saveBoard(
+                noteId = null,
+                draftPlace = place,
+                openText = null,
+                boardTitle = defaultTitle,
+                doc = WhiteboardDocument(),
+            ) ?: "${randomUUID}.noteeboard"
+            val initialContent = formatNoteeBoardFence(
+                isStandalone = true,
+                title = defaultTitle,
+                storedFileName = storedName,
+                linkedNoteUuid = null,
+            )
+            val noteId = noteRepository.createNote(
+                place = place,
+                title = defaultTitle,
+                content = initialContent,
+                uuid = randomUUID,
+            )
+            noteRepository.setNoteIcon(noteId, NoteIcon.Whiteboard.wireValue, null)
+            noteRepository.openNoteAcrossSpaces(noteId)
+            closeDrawer()
         }
     }
 

@@ -22,6 +22,8 @@ object McpToolCatalog {
         "place_agenda_magnet",
         "toggle_agenda_magnet",
         "attach_file",
+        "create_whiteboard",
+        "update_whiteboard",
     )
 
     val CLIPBOARD_TOOL_NAMES: Set<String> = setOf(
@@ -375,6 +377,49 @@ object McpToolCatalog {
                 put("entry_id", propString("Clipboard entry ID from search_clipboard."))
             },
             annotations = McpToolAnnotations(title = "Read Clipboard Image", readOnlyHint = true, idempotentHint = true),
+        ),
+
+        // ---- WHITEBOARD TOOLS ----
+        McpToolDefinition(
+            name = "read_whiteboard",
+            description = "Read structured Whiteboard JSON (elements, shapes, connectors, sticky notes, frames, note cards) from a standalone whiteboard note or an inline whiteboard block.",
+            inputSchema = schemaObject {
+                put("uuid", propString("Note UUID (preferred)."))
+                put("note_id", propInt("Local numeric note ID (alternative to uuid)."))
+                put("board_index", propInt("Zero-based index if the note contains multiple inline whiteboards (default 0)."))
+            },
+            annotations = McpToolAnnotations(title = "Read Whiteboard", readOnlyHint = true, idempotentHint = true),
+        ),
+        McpToolDefinition(
+            name = "create_whiteboard",
+            description = "Create a new standalone canvas-first whiteboard note (auto-creating missing plain container/folder if named, or using Inbox/active Space).",
+            inputSchema = schemaObject(required = listOf("title")) {
+                put("title", propString("Title of the new standalone whiteboard."))
+                put("space", propString("Target Space name or UUID (default active Space)."))
+                put("container", propString("Target Container name or UUID (auto-created as plain if absent)."))
+                put("container_color", propString("Optional colour when auto-creating a container.", enum = listOf("Grey", "Coral", "Blue", "Green", "Violet", "Gold")))
+                put("folder", propString("Target Folder name or UUID inside container or Space root (auto-created if absent)."))
+                put("document", propObject("Optional full WhiteboardDocument JSON object."))
+                put("elements", propObjectArray("Optional initial BoardElement JSON array (used if document is omitted)."))
+                put("open", propBool("Open the newly created whiteboard in Noteelus (default false)."))
+            },
+            annotations = McpToolAnnotations(title = "Create Whiteboard", readOnlyHint = false, destructiveHint = false),
+        ),
+        McpToolDefinition(
+            name = "update_whiteboard",
+            description = "Update a standalone or inline whiteboard via full replacement (`document`) or incremental element operations (`add_elements`, `update_elements`, `remove_element_ids`, `backdrop`). Respects base_hash and saves a version snapshot.",
+            inputSchema = schemaObject {
+                put("uuid", propString("Note UUID (preferred)."))
+                put("note_id", propInt("Local numeric note ID (alternative to uuid)."))
+                put("board_index", propInt("Zero-based index if updating one of multiple inline whiteboards (default 0)."))
+                put("base_hash", propString("Optional content_hash from read_whiteboard/read_note for optimistic locking."))
+                put("document", propObject("Full replacement WhiteboardDocument JSON object."))
+                put("add_elements", propObjectArray("BoardElement JSON objects to append."))
+                put("update_elements", propObjectArray("BoardElement JSON objects matched by id to replace/update."))
+                put("remove_element_ids", propStringArray("Element IDs to remove."))
+                put("backdrop", propString("Optional canvas background: 'dots', 'grid', or 'blank'.", enum = listOf("dots", "grid", "blank")))
+            },
+            annotations = McpToolAnnotations(title = "Update Whiteboard", readOnlyHint = false, destructiveHint = false),
         ),
     )
 

@@ -102,6 +102,9 @@ class RenderedPaneTest {
             is CompositionItem.Map -> with(item.uiState) {
                 "map $kind '$title' " + steps.map { it.stop.name }
             }
+            is CompositionItem.Whiteboard -> with(item.uiState) {
+                "whiteboard '$title' ${document.elements.size}"
+            }
             is CompositionItem.Variable -> with(item.uiState) {
                 "variable $editType-$inputType '$label' $name=$value" + warnings.joinToString("") { " ⚠${it.text.key}${it.args}" }
             }

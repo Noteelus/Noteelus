@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.drive.ConflictChoice
 import com.melanoxy.noteelus.data.drive.ConflictSide
 import com.melanoxy.noteelus.data.drive.DriveConflict
+import com.melanoxy.noteelus.notee.isStandaloneWhiteboardNote
 import com.melanoxy.noteelus.ui.components.items.RoundedCornerCheckbox
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
@@ -52,6 +53,7 @@ import noteelus.composeapp.generated.resources.drive_conflict_drive
 import noteelus.composeapp.generated.resources.drive_conflict_drive_external
 import noteelus.composeapp.generated.resources.drive_conflict_external_title
 import noteelus.composeapp.generated.resources.drive_conflict_in_trash
+import noteelus.composeapp.generated.resources.drive_conflict_keep_both
 import noteelus.composeapp.generated.resources.drive_conflict_keep_drive
 import noteelus.composeapp.generated.resources.drive_conflict_keep_most_recent
 import noteelus.composeapp.generated.resources.drive_conflict_keep_this_device
@@ -181,6 +183,13 @@ fun DriveConflictDialog(
                 )
 
                 // Resolution actions
+                val isStandaloneBoardConflict = remember(conflict.noteUuid, conflict.thisDevice.text, conflict.drive.text) {
+                    isStandaloneWhiteboardNote(conflict.thisDevice.text) || isStandaloneWhiteboardNote(conflict.drive.text)
+                }
+                val mergeOrKeepBothLabel = stringResource(
+                    if (isStandaloneBoardConflict) Res.string.drive_conflict_keep_both
+                    else Res.string.drive_conflict_merge_by_hand
+                )
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -197,7 +206,7 @@ fun DriveConflictDialog(
                             onClick = { choose(ConflictChoice.Drive) },
                         )
                         ConflictActionRow(
-                            label = stringResource(Res.string.drive_conflict_merge_by_hand),
+                            label = mergeOrKeepBothLabel,
                             isPrimary = false,
                             onClick = { choose(ConflictChoice.MergeByHand) },
                         )
@@ -213,7 +222,7 @@ fun DriveConflictDialog(
                             onClick = { choose(ConflictChoice.ThisDevice) },
                         )
                         ConflictActionRow(
-                            label = stringResource(Res.string.drive_conflict_merge_by_hand),
+                            label = mergeOrKeepBothLabel,
                             isPrimary = false,
                             onClick = { choose(ConflictChoice.MergeByHand) },
                         )

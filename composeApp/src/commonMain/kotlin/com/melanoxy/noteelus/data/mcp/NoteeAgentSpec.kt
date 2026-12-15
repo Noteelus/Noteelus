@@ -84,6 +84,10 @@ y: expenses.total
 - Settings: `style=dots|wireframe`, `color=coral|orange|blue|gold|green|violet|pink|teal|red`, `unit=km|mi`, `timeline=on|off`, `route=on|off`, `visited=on|off`, `graticule=on|off`.
 - Simple lines like `- Tokyo` without coordinates are auto-resolved from Noteelus's offline city index.
 
+### Whiteboards (`board`, `board-canvas`)
+- Standalone whiteboards (`board-canvas`) and inline whiteboards (`board`) store vector geometry in a `.noteeboard` JSON file.
+- Use `read_whiteboard`, `create_whiteboard`, and `update_whiteboard` rather than hand-editing `.noteeboard` files or fence UUIDs.
+
 ### API Blocks & Embeds
 - API block (device keys `{{key}}` stay local and never sync):
   ````markdown

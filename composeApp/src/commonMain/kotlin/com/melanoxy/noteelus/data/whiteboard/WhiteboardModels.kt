@@ -3,6 +3,9 @@ package com.melanoxy.noteelus.data.whiteboard
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.encodeToJsonElement
 
 const val WHITEBOARD_SCHEMA_VERSION = 1
 const val WHITEBOARD_DEFAULT_HEIGHT_DP = 400
@@ -328,6 +331,15 @@ object WhiteboardJsonCodec {
 
     fun decode(raw: String): WhiteboardDocument? =
         runCatching { json.decodeFromString<WhiteboardDocument>(raw) }.getOrNull()
+
+    fun encodeToJsonElement(doc: WhiteboardDocument): JsonElement =
+        json.encodeToJsonElement(doc)
+
+    fun decodeFromJsonElement(el: JsonElement): WhiteboardDocument? =
+        runCatching { json.decodeFromJsonElement<WhiteboardDocument>(el) }.getOrNull()
+
+    fun decodeElementFromJsonElement(el: JsonElement): BoardElement? =
+        runCatching { json.decodeFromJsonElement<BoardElement>(el) }.getOrNull()
 
     fun extractSearchIndexEntries(doc: WhiteboardDocument): List<Pair<String, String>> {
         val entries = mutableListOf<Pair<String, String>>()

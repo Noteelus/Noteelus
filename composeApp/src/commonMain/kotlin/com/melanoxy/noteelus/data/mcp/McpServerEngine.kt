@@ -31,15 +31,28 @@ import com.melanoxy.noteelus.data.semantic.DeepSearchHybridMerger
 import com.melanoxy.noteelus.data.semantic.SemanticSearchService
 import com.melanoxy.noteelus.data.services.NoteSnapshotReason
 import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
+import com.melanoxy.noteelus.data.services.WhiteboardStorageService
+import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
+import com.melanoxy.noteelus.data.whiteboard.BoardBackdrop
+import com.melanoxy.noteelus.data.whiteboard.BoardElement
+import com.melanoxy.noteelus.data.whiteboard.WhiteboardDocument
+import com.melanoxy.noteelus.data.whiteboard.WhiteboardJsonCodec
+import com.melanoxy.noteelus.data.whiteboard.WhiteboardOperations
 import com.melanoxy.noteelus.notee.NoteeBlock
 import com.melanoxy.noteelus.notee.NoteeLinked
 import com.melanoxy.noteelus.notee.NoteeNoteLink
+import com.melanoxy.noteelus.notee.formatNoteeBoardFence
 import com.melanoxy.noteelus.notee.isNoteeNoteLink
+import com.melanoxy.noteelus.notee.isStandaloneWhiteboardNote
+import com.melanoxy.noteelus.notee.noteeBoardKindOf
+import com.melanoxy.noteelus.notee.noteeBoardRewriteBlock
 import com.melanoxy.noteelus.notee.noteeEmbedSpansOf
 import com.melanoxy.noteelus.notee.noteeExportedSchemaOf
 import com.melanoxy.noteelus.notee.noteeLinkedValuesOf
 import com.melanoxy.noteelus.notee.parseNoteeBlocksUnprobed
+import com.melanoxy.noteelus.notee.parseNoteeBoardFence
 import com.melanoxy.noteelus.notee.readNoteeNoteLink
+import com.melanoxy.noteelus.notee.withNoteeEdits
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.JsonArray
@@ -70,6 +83,7 @@ class McpServerEngine(
     private val clock: Clock = Clock.System,
     private val onLocalMutation: () -> Unit = {},
     private val semanticSearch: SemanticSearchService? = null,
+    private val whiteboardStorage: WhiteboardStorageService? = null,
 ) {
 
     suspend fun handleRawJson(rawBody: String): String? = dispatchRawJson(rawBody).responseJson
@@ -258,6 +272,9 @@ class McpServerEngine(
                 "attach_file" -> toolAttachFile(args, trackNote("Attached file to"))
                 "search_clipboard" -> toolSearchClipboard(args).also { activitySummary = "Searched clipboard history" }
                 "read_clipboard_image" -> toolReadClipboardImage(args).also { activitySummary = "Read clipboard image" }
+                "read_whiteboard" -> toolReadWhiteboard(args, trackNote("Read whiteboard"))
+                "create_whiteboard" -> toolCreateWhiteboard(args, trackNote("Created whiteboard"))
+                "update_whiteboard" -> toolUpdateWhiteboard(args, trackNote("Updated whiteboard"))
                 else -> McpToolCallResult.error("Unknown tool: $toolName", code = "UNKNOWN_TOOL")
             }
         } catch (e: CancellationException) {
@@ -1700,5 +1717,285 @@ class McpServerEngine(
         is JsonNull -> ""
         is JsonPrimitive -> contentOrNull.orEmpty()
         else -> toString()
+    }
+
+    // ---- WHITEBOARD TOOLS ----
+
+    private suspend fun toolReadWhiteboard(
+        args: JsonObject,
+        onResolved: (Long, String) -> Unit,
+    ): McpToolCallResult = withAccessibleNote(args, onResolved) { resolved, tree ->
+        val storageSvc = whiteboardStorage
+            ?: return@withAccessibleNote McpToolCallResult.error("Whiteboard storage is unavailable.", code = "WHITEBOARD_UNAVAILABLE")
+        val boardIndex = args.int("board_index") ?: 0
+        val boardBlocks = parseNoteeBlocksUnprobed(resolved.content)
+            .filterIsInstance<NoteeBlock.Code>()
+            .filter { noteeBoardKindOf(it.language) != null }
+        val block = boardBlocks.getOrNull(boardIndex)
+            ?: return@withAccessibleNote McpToolCallResult.error(
+                "No whiteboard block found at board_index=$boardIndex.",
+                code = "WHITEBOARD_NOT_FOUND",
+            )
+        var spec = parseNoteeBoardFence(block)
+        var docNoteId = resolved.note.id
+        var storedFile = spec.storedFileName
+        if (spec.linkedNoteUuid != null) {
+            val linkedResolved = resolveAccessibleNote(spec.linkedNoteUuid, null, tree)
+                ?: return@withAccessibleNote McpToolCallResult.error(
+                    "Linked standalone whiteboard is locked, outside allowed Spaces, or missing.",
+                    code = "NOTE_NOT_FOUND",
+                )
+            val linkedBlock = parseNoteeBlocksUnprobed(linkedResolved.content)
+                .filterIsInstance<NoteeBlock.Code>()
+                .firstOrNull { noteeBoardKindOf(it.language) != null }
+                ?: return@withAccessibleNote McpToolCallResult.error("Linked note has no whiteboard block.", code = "WHITEBOARD_NOT_FOUND")
+            val linkedSpec = parseNoteeBoardFence(linkedBlock)
+            docNoteId = linkedResolved.note.id
+            storedFile = linkedSpec.storedFileName
+            spec = linkedSpec
+        }
+        val doc = if (storedFile != null) {
+            storageSvc.loadBoard(docNoteId, storedFile) ?: WhiteboardDocument()
+        } else {
+            WhiteboardDocument()
+        }
+        McpToolCallResult.json(buildJsonObject {
+            put("note_id", resolved.note.id)
+            put("uuid", resolved.note.uuid)
+            put("title", resolved.displayTitle)
+            put("is_standalone", isStandaloneWhiteboardNote(resolved.content))
+            put("board_index", boardIndex)
+            storedFile?.let { put("stored_file_name", it) }
+            put("content_hash", md5Hex(resolved.content))
+            put("element_count", doc.elements.size)
+            put("document", WhiteboardJsonCodec.encodeToJsonElement(doc))
+        })
+    }
+
+    private suspend fun toolCreateWhiteboard(
+        args: JsonObject,
+        onCreated: (Long, String) -> Unit,
+    ): McpToolCallResult {
+        val storageSvc = whiteboardStorage
+            ?: return McpToolCallResult.error("Whiteboard storage is unavailable.", code = "WHITEBOARD_UNAVAILABLE")
+        val title = args.str("title")?.trim().orEmpty()
+        if (title.isEmpty()) return McpToolCallResult.error("title must not be empty.", code = "INVALID_PARAMS")
+        val dest = when (
+            val res = resolveOrCreateDestination(
+                spaceRef = args.str("space"),
+                containerRef = args.str("container"),
+                containerColorRaw = args.str("container_color"),
+                folderRef = args.str("folder"),
+                createMissing = true,
+                fallbackInbox = true,
+            )
+        ) {
+            is DestinationResult.Found -> res
+            is DestinationResult.Error -> return res.result
+        }
+        if (noteRepository.isKeychainPlace(dest.place)) {
+            return McpToolCallResult.error("Creating whiteboards inside a Keychain container is prohibited.", code = "KEYCHAIN_FORBIDDEN")
+        }
+
+        val initialDoc = parseInitialWhiteboardDoc(args)
+            ?: return McpToolCallResult.error("Invalid 'document' or 'elements' whiteboard JSON payload.", code = "INVALID_PARAMS")
+        val storedFile = storageSvc.saveBoard(
+            noteId = null,
+            draftPlace = dest.place,
+            openText = null,
+            boardTitle = title,
+            doc = initialDoc,
+        )
+        val content = formatNoteeBoardFence(
+            isStandalone = true,
+            title = title,
+            storedFileName = storedFile,
+            linkedNoteUuid = null,
+            doc = initialDoc,
+        )
+        val uuid = Uuid.random().toString()
+        val noteId = noteRepository.createNote(
+            place = dest.place,
+            title = title,
+            content = content,
+            uuid = uuid,
+            updatedInstant = clock.now(),
+        )
+        noteRepository.setNoteIcon(noteId, NoteIcon.Whiteboard.wireValue, null)
+        if (args.bool("open") == true) uiActions.openNote(noteId, focusWindow = true)
+        onCreated(noteId, title)
+        return McpToolCallResult.json(buildJsonObject {
+            put("note_id", noteId)
+            put("uuid", uuid)
+            put("title", title)
+            put("space", dest.branch.space.name)
+            put("stored_file_name", storedFile)
+            put("element_count", initialDoc.elements.size)
+            put("content_hash", md5Hex(content))
+        })
+    }
+
+    private suspend fun toolUpdateWhiteboard(
+        args: JsonObject,
+        onResolved: (Long, String) -> Unit,
+    ): McpToolCallResult = withAccessibleNote(args, onResolved) { resolved, tree ->
+        val storageSvc = whiteboardStorage
+            ?: return@withAccessibleNote McpToolCallResult.error("Whiteboard storage is unavailable.", code = "WHITEBOARD_UNAVAILABLE")
+        val expectedHash = args.str("base_hash")?.trim()?.takeIf { it.isNotEmpty() }
+        if (expectedHash != null && !expectedHash.equals(md5Hex(resolved.content), ignoreCase = true)) {
+            return@withAccessibleNote McpToolCallResult.error(
+                message = "Conflict: note changed since you last read it.",
+                code = "HASH_MISMATCH",
+                details = buildJsonObject {
+                    put("expected_hash", expectedHash)
+                    put("current_hash", md5Hex(resolved.content))
+                },
+            )
+        }
+
+        val boardIndex = args.int("board_index") ?: 0
+        val initialBlocks = parseNoteeBlocksUnprobed(resolved.content)
+            .filterIsInstance<NoteeBlock.Code>()
+            .filter { noteeBoardKindOf(it.language) != null }
+        val initialBlock = initialBlocks.getOrNull(boardIndex)
+            ?: return@withAccessibleNote McpToolCallResult.error(
+                "No whiteboard block found at board_index=$boardIndex.",
+                code = "WHITEBOARD_NOT_FOUND",
+            )
+        val initialSpec = parseNoteeBoardFence(initialBlock)
+        val targetResolved = if (initialSpec.linkedNoteUuid != null) {
+            resolveAccessibleNote(initialSpec.linkedNoteUuid, null, tree)
+                ?: return@withAccessibleNote McpToolCallResult.error(
+                    "Linked standalone whiteboard is locked, outside allowed Spaces, or missing.",
+                    code = "NOTE_NOT_FOUND",
+                )
+        } else resolved
+
+        val targetBlocks = parseNoteeBlocksUnprobed(targetResolved.content)
+            .filterIsInstance<NoteeBlock.Code>()
+            .filter { noteeBoardKindOf(it.language) != null }
+        val targetBlock = if (initialSpec.linkedNoteUuid != null) targetBlocks.firstOrNull() else targetBlocks.getOrNull(boardIndex)
+        if (targetBlock == null) {
+            return@withAccessibleNote McpToolCallResult.error("Target whiteboard block not found.", code = "WHITEBOARD_NOT_FOUND")
+        }
+        val targetSpec = parseNoteeBoardFence(targetBlock)
+        val baseDoc = if (targetSpec.storedFileName != null) {
+            storageSvc.loadBoard(targetResolved.note.id, targetSpec.storedFileName) ?: WhiteboardDocument()
+        } else {
+            WhiteboardDocument()
+        }
+
+        val updatedDoc = applyWhiteboardMcpPatch(baseDoc, args)
+            ?: return@withAccessibleNote McpToolCallResult.error("Invalid whiteboard update payload.", code = "INVALID_PARAMS")
+
+        val place = targetResolved.note.folderId?.let { NotePlace.Folder(it) }
+            ?: targetResolved.note.containerId?.let { NotePlace.Container(it) }
+        val newStored = storageSvc.saveBoard(
+            noteId = targetResolved.note.id,
+            draftPlace = place,
+            openText = targetResolved.content,
+            boardTitle = targetSpec.title.ifBlank { targetResolved.displayTitle },
+            doc = updatedDoc,
+        )
+
+        var preEdit: String? = null
+        var postEdit: String? = null
+        val applied = noteRepository.transformNoteContent(targetResolved.note.id) { current ->
+            val blocksNow = parseNoteeBlocksUnprobed(current)
+                .filterIsInstance<NoteeBlock.Code>()
+                .filter { noteeBoardKindOf(it.language) != null }
+            val blkNow = (if (initialSpec.linkedNoteUuid != null) blocksNow.firstOrNull() else blocksNow.getOrNull(boardIndex))
+                ?: return@transformNoteContent null
+            val spNow = parseNoteeBoardFence(blkNow)
+            val slice = current.substring(blkNow.start, blkNow.end)
+            val edits = noteeBoardRewriteBlock(
+                fenceBlock = slice,
+                isStandalone = spNow.isStandalone,
+                title = spNow.title,
+                storedFileName = newStored,
+                linkedNoteUuid = null,
+                heightDp = if (spNow.isStandalone) null else spNow.heightDp,
+                widthFraction = if (spNow.isStandalone) null else spNow.widthFraction,
+                align = if (spNow.isStandalone) null else spNow.align,
+                doc = updatedDoc,
+            )
+            preEdit = current
+            val next = current.substring(0, blkNow.start) + slice.withNoteeEdits(edits) + current.substring(blkNow.end)
+            postEdit = next
+            next
+        }
+        if (!applied) {
+            return@withAccessibleNote McpToolCallResult.error("Failed to apply whiteboard update.", code = "EDIT_FAILED")
+        }
+        if (preEdit != null && preEdit != postEdit) {
+            versionHistoryStore.recordSnapshot(
+                noteUuid = targetResolved.note.uuid,
+                title = targetResolved.note.title,
+                content = preEdit!!,
+                noteUpdatedMillis = targetResolved.note.updatedInstant.toEpochMilliseconds(),
+                savedAtMillis = clock.now().toEpochMilliseconds(),
+                reason = NoteSnapshotReason.MCP_EDIT,
+            )
+        }
+        val finalContent = postEdit ?: targetResolved.content
+        McpToolCallResult.json(buildJsonObject {
+            put("ok", true)
+            put("note_id", targetResolved.note.id)
+            put("uuid", targetResolved.note.uuid)
+            put("title", targetResolved.displayTitle)
+            put("stored_file_name", newStored)
+            put("element_count", updatedDoc.elements.size)
+            put("content_hash", md5Hex(finalContent))
+        })
+    }
+
+    private fun parseInitialWhiteboardDoc(args: JsonObject): WhiteboardDocument? {
+        val docEl = args["document"]
+        if (docEl != null && docEl !is JsonNull) {
+            return WhiteboardJsonCodec.decodeFromJsonElement(docEl)
+        }
+        val elemsEl = args["elements"]
+        if (elemsEl != null && elemsEl !is JsonNull) {
+            val arr = elemsEl as? JsonArray ?: return null
+            val elements = mutableListOf<BoardElement>()
+            for (item in arr) {
+                elements += WhiteboardJsonCodec.decodeElementFromJsonElement(item) ?: return null
+            }
+            return WhiteboardDocument(elements = elements)
+        }
+        return WhiteboardDocument()
+    }
+
+    private fun applyWhiteboardMcpPatch(base: WhiteboardDocument, args: JsonObject): WhiteboardDocument? {
+        val docEl = args["document"]
+        var doc = if (docEl != null && docEl !is JsonNull) {
+            WhiteboardJsonCodec.decodeFromJsonElement(docEl) ?: return null
+        } else {
+            base
+        }
+        args.str("backdrop")?.trim()?.takeIf { it.isNotEmpty() }?.let { raw ->
+            val bd = BoardBackdrop.entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: return null
+            doc = doc.copy(backdrop = bd)
+        }
+        val removeIdsEl = args["remove_element_ids"] as? JsonArray
+        if (removeIdsEl != null && removeIdsEl.isNotEmpty()) {
+            val removeSet = removeIdsEl.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.toSet()
+            doc = WhiteboardOperations.deleteElements(doc, removeSet)
+        }
+        val updateEls = args["update_elements"] as? JsonArray
+        if (updateEls != null) {
+            for (item in updateEls) {
+                val parsed = WhiteboardJsonCodec.decodeElementFromJsonElement(item) ?: return null
+                doc = WhiteboardOperations.updateElement(doc, parsed)
+            }
+        }
+        val addEls = args["add_elements"] as? JsonArray
+        if (addEls != null) {
+            for (item in addEls) {
+                val parsed = WhiteboardJsonCodec.decodeElementFromJsonElement(item) ?: return null
+                doc = WhiteboardOperations.addElement(doc, parsed)
+            }
+        }
+        return doc
     }
 }

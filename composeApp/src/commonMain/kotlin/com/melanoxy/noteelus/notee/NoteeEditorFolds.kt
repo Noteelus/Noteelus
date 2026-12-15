@@ -77,7 +77,7 @@ private val SOUND_EXTENSIONS = setOf("mp3", "m4a", "wav", "aac", "ogg", "oga", "
 // folded, outside fenced code:
 // a ::note line's first name=<uuid>, and a target (<uuid>) or (<uuid>.<ext>) just after a ]
 fun noteeFoldsOf(text: String, nameOf: (String) -> String?, words: NoteeFoldWords): List<NoteeFold> {
-    if (text.indexOf("::note") < 0 && text.indexOf("](") < 0) return emptyList()
+    if (text.indexOf("::note") < 0 && text.indexOf("](") < 0 && text.indexOf("```board", ignoreCase = true) < 0) return emptyList()
     val lines = EditorLines(text)
     val folds = ArrayList<NoteeFold>()
     var line = 0
@@ -86,14 +86,23 @@ fun noteeFoldsOf(text: String, nameOf: (String) -> String?, words: NoteeFoldWord
         if (fence > 0) {
             // Code: a fence closed below holds it up to its closer. Inside ```map blocks, photo
             // embeds still fold their stored UUIDs into readable filenames just like prose embeds.
+            // Inside ```board blocks, fold header file=/note= UUIDs and body image/@note UUIDs.
             if (lines.longestCloserBelow(line) >= fence) {
                 var closing = line + 1
                 while (lines.closerLength(closing) < fence) closing++
                 val header = text.substring(lines.start(line) + fence, lines.end(line)).trimStart { it == ' ' || it == '\t' }
                 val lang = header.takeWhile { it != ' ' && it != '\t' && it != '\r' }
-                if (noteeMapKindOf(lang) != null) {
-                    for (bodyLine in line + 1 until closing) {
-                        fileFolds(text, lines.start(bodyLine), lines.end(bodyLine), nameOf, words, folds)
+                when {
+                    noteeMapKindOf(lang) != null -> {
+                        for (bodyLine in line + 1 until closing) {
+                            fileFolds(text, lines.start(bodyLine), lines.end(bodyLine), nameOf, words, folds)
+                        }
+                    }
+                    noteeBoardKindOf(lang) != null -> {
+                        boardHeaderFold(text, lines.start(line), lines.end(line), folds)
+                        for (bodyLine in line + 1 until closing) {
+                            fileFolds(text, lines.start(bodyLine), lines.end(bodyLine), nameOf, words, folds)
+                        }
                     }
                 }
                 line = closing + 1
@@ -107,6 +116,41 @@ fun noteeFoldsOf(text: String, nameOf: (String) -> String?, words: NoteeFoldWord
         line++
     }
     return folds
+}
+
+private fun boardHeaderFold(text: String, start: Int, end: Int, folds: MutableList<NoteeFold>) {
+    val line = text.substring(start, end)
+    val brace = line.lastIndexOf('{')
+    if (brace < 0) return
+    val closeBrace = line.indexOf('}', brace)
+    if (closeBrace < 0) return
+    val attrs = readNoteeAttributes(line, brace, closeBrace + 1) ?: return
+    for (attr in attrs) {
+        val value = attr.value ?: continue
+        val key = attr.name.lowercase()
+        if (key == "file" && value.text.endsWith(".noteeboard", ignoreCase = true) && value.text.length == 47 && isNoteeUuid(value.text.substring(0, 36))) {
+            val eqAt = start + attr.start + attr.name.length
+            if (eqAt < start + value.start) {
+                folds += NoteeFold(
+                    start = start + value.start,
+                    end = start + value.end,
+                    shown = "board",
+                    idStart = start + value.start,
+                    idEnd = start + value.end,
+                    areaStart = start + attr.start,
+                )
+            }
+        } else if (key == "note" && isNoteeUuid(value.text)) {
+            folds += NoteeFold(
+                start = start + value.start,
+                end = start + value.end,
+                shown = "linked",
+                idStart = start + value.start,
+                idEnd = start + value.end,
+                areaStart = start + attr.start,
+            )
+        }
+    }
 }
 
 // ::note[label]{name=<uuid> …} or ::note{name=<uuid>}: its first value, when it is a uuid

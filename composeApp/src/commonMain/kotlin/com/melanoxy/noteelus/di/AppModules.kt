@@ -52,6 +52,7 @@ import com.melanoxy.noteelus.data.services.NoteeManagerImpl
 import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.services.SoundPlayer
+import com.melanoxy.noteelus.data.services.WhiteboardStorageService
 import kotlinx.coroutines.CancellationException
 import com.melanoxy.noteelus.data.services.chainUncaughtExceptionHandler
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
@@ -238,6 +239,14 @@ val repositoryModule = module {
     }
     // DriveAuth and DriveClient come from the platform's module
     single { NoteVersionHistoryStore(get<FileStorageManager>()) }
+    single {
+        WhiteboardStorageService(
+            storage = get(),
+            noteFiles = get(),
+            vault = get(),
+            versionHistory = get(),
+        )
+    }
     single { DriveConflictQueue() }
     single<DriveSync> {
         // The lock comes from the platform's module, and is read only when a sync starts

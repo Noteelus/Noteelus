@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.NoteLinkChoice
+import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardPickableNote
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.compose.resources.StringResource
 
@@ -51,6 +52,15 @@ data class EditorUiState(
     val onSyncReadOnly: () -> Unit = {},
     val onFieldValueChange: ((bufferId: Long, baseText: String, value: TextFieldValue) -> Unit)? = null,
     val remoteCursorsStateFlow: StateFlow<List<LanRemoteCursor>> = MutableStateFlow(emptyList()),
+    val whiteboardPickerRequestFlow: StateFlow<WhiteboardEmbedPickerRequest?> = MutableStateFlow(null),
+    val pendingWhiteboardFocusFlow: StateFlow<Pair<Long, String>?> = MutableStateFlow(null),
+    val onConsumeWhiteboardFocus: () -> Unit = {},
+)
+
+data class WhiteboardEmbedPickerRequest(
+    val candidates: List<WhiteboardPickableNote>,
+    val onPick: (WhiteboardPickableNote) -> Unit,
+    val onDismiss: () -> Unit,
 )
 
 // Where files dropped go: a line boundary at offset, in this text of this note. Once their copies

@@ -194,8 +194,8 @@ internal fun NoteeItemMenu(
     // A map handles touch/pointer drag directly on its canvas, so long press stays clear of its menu.
     val isMediaAttachment = item is CompositionItem.Attachment &&
         (item.uiState.kind == NoteeAttachmentKind.Gallery || item.uiState.isVideoCard || item.uiState.hasOnlineVideo)
-    val opensOnLongPress = item !is CompositionItem.Map && !isMediaAttachment
-    val opensOnTouchLongPress = item !is CompositionItem.Map
+    val opensOnLongPress = item !is CompositionItem.Map && item !is CompositionItem.Whiteboard && !isMediaAttachment
+    val opensOnTouchLongPress = item !is CompositionItem.Map && item !is CompositionItem.Whiteboard
     PaneMenuBox(
         menus = menus,
         key = item.key,
@@ -267,7 +267,7 @@ internal fun paneItemMenuEntries(
     )
 
     // A graph's « Réglages du graphique », a map's « Réglages de la carte », a field's « Réglages du champ », and what the other kinds do
-    val own = ownMenuEntries(item) + paneGraphMenuEntries(item) + paneMapMenuEntries(item) + paneFieldMenuEntries(item)
+    val own = ownMenuEntries(item) + paneGraphMenuEntries(item) + paneMapMenuEntries(item) + paneWhiteboardMenuEntries(item) + paneFieldMenuEntries(item)
     // Every block of the pane moves up or down in its list, as its handle drags it
     val moves = LocalPaneBlockMoves.current?.let { moves ->
         listOf(
@@ -337,6 +337,7 @@ private fun ownMenuEntries(item: CompositionItem): List<NoteeMenuEntry> {
         is CompositionItem.Attachment -> if (item.uiState.hasPictureControls) emptyList() else attachmentMenuEntries(item.uiState)
         is CompositionItem.Graph,
         is CompositionItem.Map,
+        is CompositionItem.Whiteboard,
         is CompositionItem.Variable,
         is CompositionItem.NoteLink,
         is CompositionItem.Api,

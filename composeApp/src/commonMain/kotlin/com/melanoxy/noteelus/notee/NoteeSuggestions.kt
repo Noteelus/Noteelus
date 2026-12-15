@@ -27,7 +27,7 @@ enum class NoteeSuggestionPlace {
 }
 
 // The construct whose {…} the caret is in
-enum class NoteeConstruct { Picture, Video, Field, Section, Map }
+enum class NoteeConstruct { Picture, Video, Field, Section, Map, Board }
 
 // Where the caret is in a trigger: what a choice replaces, from `from` to the caret, and what was
 // typed of it. start is where the trigger itself is, the = or the line: Esc closes the list there
@@ -52,7 +52,7 @@ class NoteeSuggestionTrigger internal constructor(
 // What a choice is, for its icon and its hint
 enum class NoteeSuggestionKind {
     Function, Column, Field, Table, Api, ApiKey, Link, LinkedName,
-    Directive, NoteLink, Section, Graph, Map, ApiFence, Language,
+    Directive, NoteLink, Section, Graph, Map, Board, ApiFence, Language,
     Colour, Highlight, Underline, Callout, Key,
     MapPlace, MapKey, MapTransport,
     LinkedNote, // a note of this device, for the ::note[ being typed
@@ -275,6 +275,7 @@ private fun keysTrigger(line: String, lineStart: Int, caret: Int, fence: Fences)
         line.startsWith("::var") -> NoteeConstruct.Field
         line.startsWith(":::details") -> NoteeConstruct.Section
         line.startsWith("```") && noteeMapKindOf(line.dropWhile { it == '`' }.trimStart().takeWhile { !it.isNoteeSpace() }) != null -> NoteeConstruct.Map
+        line.startsWith("```") && noteeBoardKindOf(line.dropWhile { it == '`' }.trimStart().takeWhile { !it.isNoteeSpace() }) != null -> NoteeConstruct.Board
         brace > 0 && line[brace - 1] == ')' && line.lastIndexOf("![", brace) >= 0 -> {
             // A video reads only w and align, a sound or a file none: its keys are those of its file
             val file = line.substring(line.lastIndexOf("](", brace).coerceAtLeast(0), brace - 1)
@@ -543,6 +544,7 @@ private fun directiveChoices(): List<NoteeSuggestion> {
 private fun fenceChoices(languages: List<String>): List<NoteeSuggestion> =
     NOTEE_GRAPH_FENCES.filter { it != "graph" }.sorted().map { NoteeSuggestion(it, "$it ", kind = NoteeSuggestionKind.Graph) } +
         listOf("map-3d", "map-2d").map { NoteeSuggestion(it, "$it ", kind = NoteeSuggestionKind.Map) } +
+        NoteeSuggestion("board", "board ", kind = NoteeSuggestionKind.Board) +
         NoteeSuggestion("api", "api ", kind = NoteeSuggestionKind.ApiFence) +
         languages.map { NoteeSuggestion(it, it, kind = NoteeSuggestionKind.Language) }
 
@@ -555,6 +557,7 @@ private fun keyChoices(trigger: NoteeSuggestionTrigger): List<NoteeSuggestion> {
         NoteeConstruct.Field -> if (trigger.hasAField) listOf(NOTEE_FIELD_OPTIONS to "$NOTEE_FIELD_OPTIONS=") else emptyList()
         NoteeConstruct.Section -> listOf(NOTEE_SECTION_OPEN to NOTEE_SECTION_OPEN)
         NoteeConstruct.Map -> listOf("style", "color", "unit", "height", "timeline", "route", "visited", "graticule", "shadow", "view").map { it to "$it=" }
+        NoteeConstruct.Board -> listOf("h", "w", "align").map { it to "$it=" }
         null -> emptyList()
     }
     return keys.filter { it.first !in trigger.keysWritten }.map { (key, insert) -> NoteeSuggestion(key, insert, kind = NoteeSuggestionKind.Key) }

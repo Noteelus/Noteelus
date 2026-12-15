@@ -302,6 +302,7 @@ private val QuickInsertKinds = listOf(
     PaneInsertKind.Section,
     PaneInsertKind.Graph,
     PaneInsertKind.Map,
+    PaneInsertKind.Whiteboard,
     PaneInsertKind.Field,
     PaneInsertKind.NoteLink,
     PaneInsertKind.Divider,

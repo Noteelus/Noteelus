@@ -21,6 +21,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_NOTE
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.SealedConflictEntity
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.SealedSyncEntity
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.containerColorOf
 import com.melanoxy.noteelus.data.local.domain.model.containerId
@@ -30,6 +31,8 @@ import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.OpenContainer
 import com.melanoxy.noteelus.data.vault.OpenedFolder
 import com.melanoxy.noteelus.data.vault.OpenedNote
+import com.melanoxy.noteelus.notee.isStandaloneWhiteboardNote
+import com.melanoxy.noteelus.utils.randomUUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
@@ -1799,11 +1802,38 @@ internal class SealedDrivePass(
             ConflictChoice.Drive -> keepTheirs(container, conflict, local, keepPlace = false)
             ConflictChoice.MostRecent -> if (theirs.edited > mine.edited) keepTheirs(container, conflict, local, keepPlace = false) else keepMine(conflict)
             ConflictChoice.MergeByHand -> {
-                val merged = open.sealNote(uuid, mine.copy(text = mergeWithMarkers(mine.text, theirs.text), edited = now()))
-                if (!writeNote(container, local, merged.head, merged.body, local.place, null)) return true
-                driveDao.restoreFoldersOfLiveNotes(now())
-                setRowToDriveSide(conflict)
-                dao.upsertSealedConflict(conflict.copy(mergingByHand = true))
+                if (isStandaloneWhiteboardNote(mine.text) || isStandaloneWhiteboardNote(theirs.text)) {
+                    val dupUuid = randomUUID
+                    val baseTitle = theirs.title.ifBlank { mine.title }.ifBlank { "Whiteboard" }
+                    val dupNote = theirs.copy(
+                        title = "$baseTitle (conflit)",
+                        edited = now(),
+                        icon = theirs.icon ?: mine.icon ?: NoteIcon.Whiteboard.wireValue,
+                    )
+                    val sealedDup = open.sealNote(dupUuid, dupNote)
+                    dao.insertNote(
+                        NoteEntity(
+                            folderId = local.place.folderId,
+                            containerId = local.place.containerId,
+                            title = "",
+                            content = "",
+                            uuid = dupUuid,
+                            creationInstant = EPOCH,
+                            updatedInstant = EPOCH,
+                            position = driveDao.nextNotePosition(local.place),
+                            sealedHead = sealedDup.head,
+                            sealedBody = sealedDup.body,
+                        )
+                    )
+                    driveDao.restoreFoldersOfLiveNotes(now())
+                    keepMine(conflict)
+                } else {
+                    val merged = open.sealNote(uuid, mine.copy(text = mergeWithMarkers(mine.text, theirs.text), edited = now()))
+                    if (!writeNote(container, local, merged.head, merged.body, local.place, null)) return true
+                    driveDao.restoreFoldersOfLiveNotes(now())
+                    setRowToDriveSide(conflict)
+                    dao.upsertSealedConflict(conflict.copy(mergingByHand = true))
+                }
             }
         }
         return true

@@ -18,6 +18,7 @@ import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.notee.NoteeBlock
 import com.melanoxy.noteelus.notee.NoteeNoteLink
 import com.melanoxy.noteelus.notee.isNoteeNoteLink
+import com.melanoxy.noteelus.notee.noteeBoardNoteCardUuidsOf
 import com.melanoxy.noteelus.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.notee.readNoteeNoteLink
 import kotlin.math.PI
@@ -880,24 +881,31 @@ class NotesMapEngine(
     }
 
     private fun collectNoteLinkUuids(content: String): List<String> {
-        if (!content.contains("::note")) return emptyList()
-        val blocks = parseNoteeBlocks(content)
+        val hasDirective = content.contains("::note")
+        val hasBoard = "```board" in content.lowercase()
+        if (!hasDirective && !hasBoard) return emptyList()
         val out = LinkedHashSet<String>()
-        val stack = ArrayDeque<Iterator<NoteeBlock>>()
-        stack.addLast(blocks.iterator())
-        while (stack.isNotEmpty()) {
-            val it = stack.last()
-            if (!it.hasNext()) {
-                stack.removeLast()
-                continue
-            }
-            when (val block = it.next()) {
-                is NoteeBlock.Container -> stack.addLast(block.blocks.iterator())
-                is NoteeBlock.Directive -> if (isNoteeNoteLink(block)) {
-                    (readNoteeNoteLink(block) as? NoteeNoteLink)?.let { link -> out += link.uuid }
+        if (hasDirective) {
+            val blocks = parseNoteeBlocks(content)
+            val stack = ArrayDeque<Iterator<NoteeBlock>>()
+            stack.addLast(blocks.iterator())
+            while (stack.isNotEmpty()) {
+                val it = stack.last()
+                if (!it.hasNext()) {
+                    stack.removeLast()
+                    continue
                 }
-                else -> Unit
+                when (val block = it.next()) {
+                    is NoteeBlock.Container -> stack.addLast(block.blocks.iterator())
+                    is NoteeBlock.Directive -> if (isNoteeNoteLink(block)) {
+                        (readNoteeNoteLink(block) as? NoteeNoteLink)?.let { link -> out += link.uuid }
+                    }
+                    else -> Unit
+                }
             }
+        }
+        if (hasBoard) {
+            out += noteeBoardNoteCardUuidsOf(content)
         }
         return out.toList()
     }

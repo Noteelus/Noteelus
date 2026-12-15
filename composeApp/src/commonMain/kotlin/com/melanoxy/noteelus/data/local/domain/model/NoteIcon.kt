@@ -140,6 +140,7 @@ enum class NoteIcon(val wireValue: String, val category: NoteIconCategory) {
     Language("language", NoteIconCategory.Creative),
     Brush("design", NoteIconCategory.Creative),
     Palette("palette", NoteIconCategory.Creative),
+    Whiteboard("whiteboard", NoteIconCategory.Creative),
     Feather("feather", NoteIconCategory.Creative),
     Camera("camera", NoteIconCategory.Creative),
     Movie("movie", NoteIconCategory.Creative),

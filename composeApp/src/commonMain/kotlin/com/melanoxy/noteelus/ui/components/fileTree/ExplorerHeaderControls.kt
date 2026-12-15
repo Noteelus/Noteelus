@@ -68,6 +68,7 @@ import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.components.space.spaceMenuEntries
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
+import com.melanoxy.noteelus.ui.icons.WhiteboardIcons
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Bookmark
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.BookmarkFilled
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.BoxPlus
@@ -97,6 +98,7 @@ import noteelus.composeapp.generated.resources.explorer_tool_new_container
 import noteelus.composeapp.generated.resources.explorer_tool_new_folder
 import noteelus.composeapp.generated.resources.explorer_tool_show_open_note
 import noteelus.composeapp.generated.resources.searchbar_search_hint
+import noteelus.composeapp.generated.resources.whiteboard_insert_inline
 import org.jetbrains.compose.resources.stringResource
 
 // Slim Studio C header: active Space pill (with dot + name + optional secondary Drive email) on
@@ -211,6 +213,11 @@ fun ExplorerStudioHeader(
                             label = stringResource(Res.string.action_item_new_note),
                             icon = NoteeIconPack.FilePlus2,
                             onClick = { onAction(ActionBarAction.CreateNewNote) },
+                        ),
+                        NoteeMenuEntry.Action(
+                            label = stringResource(Res.string.whiteboard_insert_inline),
+                            icon = WhiteboardIcons.Whiteboard,
+                            onClick = { onAction(ActionBarAction.CreateNewWhiteboard) },
                         ),
                         NoteeMenuEntry.Action(
                             label = stringResource(Res.string.explorer_tool_new_folder),

@@ -33,6 +33,8 @@ import com.melanoxy.noteelus.notee.format.toggleDetailsSection
 import com.melanoxy.noteelus.notee.format.toggleQuote
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
+import com.melanoxy.noteelus.ui.icons.WhiteboardIcons
+import noteelus.composeapp.generated.resources.whiteboard_insert_inline
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Blockquote
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.ChartDots
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Checkbox
@@ -139,6 +141,7 @@ enum class PaneInsertKind(
     Table(Res.string.toolbar_table, ToolbarIconPack.TableRow, listOf(Res.string.toolbar_word_column_1, Res.string.toolbar_word_column_2)),
     Graph(Res.string.toolbar_graph, ToolbarIconPack.ChartDots, listOf(Res.string.toolbar_word_title)),
     Map(Res.string.toolbar_map, ToolbarIconPack.World, listOf(Res.string.toolbar_word_title)),
+    Whiteboard(Res.string.whiteboard_insert_inline, WhiteboardIcons.Whiteboard, listOf(Res.string.toolbar_word_title)),
     Field(Res.string.toolbar_field, ToolbarIconPack.Variable, listOf(Res.string.toolbar_word_label, Res.string.toolbar_word_field_name)),
     Picture(Res.string.toolbar_media, ToolbarIconPack.Polaroid),
     File(Res.string.toolbar_join_file, ToolbarIconPack.Paperclip),
@@ -186,7 +189,7 @@ internal fun PaneInsertKind.toolbarWrite(words: kotlin.collections.List<String>)
     PaneInsertKind.Field -> { line -> line.insertField(words[0], words[1]) }
     PaneInsertKind.Section -> { line -> line.toggleDetailsSection(words[0]) }
     PaneInsertKind.Divider -> { line -> line.marked("---") }
-    PaneInsertKind.Picture, PaneInsertKind.File, PaneInsertKind.NoteLink -> null
+    PaneInsertKind.Picture, PaneInsertKind.File, PaneInsertKind.NoteLink, PaneInsertKind.Whiteboard -> null
 }
 
 // The words of « Insérer », of each kind and of each family, read once for the whole pane in the

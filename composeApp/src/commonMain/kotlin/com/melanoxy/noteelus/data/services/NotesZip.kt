@@ -7,7 +7,9 @@ import com.melanoxy.noteelus.data.local.domain.model.FolderBranch
 import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import com.melanoxy.noteelus.notee.isNoteeSpace
 import com.melanoxy.noteelus.notee.noteeEmbedSpansOf
+import com.melanoxy.noteelus.notee.noteeBoardKindOf
 import com.melanoxy.noteelus.notee.noteeMapKindOf
+import com.melanoxy.noteelus.notee.rewriteBoardFenceLineStoredNames
 import com.melanoxy.noteelus.notee.trimNoteeSpaces
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
@@ -104,9 +106,10 @@ private sealed interface CollectionZipItem {
  * `{attributes}`, and both plain embed lines and ```map / ```map-2d / ```map-3d widget blocks.
  */
 internal fun rewriteNoteEmbedDestinations(content: String, rewrites: Map<String, String>): String {
-    if (rewrites.isEmpty() || "![" !in content) return content
+    if (rewrites.isEmpty() || ("![" !in content && "```board" !in content.lowercase())) return content
     val out = StringBuilder(content.length + rewrites.size * 16)
     var inMapFence = false
+    var inBoardFence = false
     var fenceTicks = 0
     var pos = 0
     while (pos <= content.length) {
@@ -121,32 +124,57 @@ internal fun rewriteNoteEmbedDestinations(content: String, rewrites: Map<String,
         }
         val line = content.substring(pos, lineEnd)
         val trimmed = line.trimStart { it.isNoteeSpace() }
-        val rewrittenLine = if (!inMapFence) {
-            if (trimmed.startsWith("```")) {
-                var ticks = 0
-                while (ticks < trimmed.length && trimmed[ticks] == '`') ticks++
-                val rest = trimmed.substring(ticks).trimStart { it.isNoteeSpace() }
-                val lang = rest.takeWhile { !it.isNoteeSpace() }
-                if (noteeMapKindOf(lang) != null) {
-                    inMapFence = true
-                    fenceTicks = ticks
+        val rewrittenLine = when {
+            !inMapFence && !inBoardFence -> {
+                if (trimmed.startsWith("```")) {
+                    var ticks = 0
+                    while (ticks < trimmed.length && trimmed[ticks] == '`') ticks++
+                    val rest = trimmed.substring(ticks).trimStart { it.isNoteeSpace() }
+                    val lang = rest.takeWhile { !it.isNoteeSpace() }
+                    when {
+                        noteeMapKindOf(lang) != null -> {
+                            inMapFence = true
+                            fenceTicks = ticks
+                            line
+                        }
+                        noteeBoardKindOf(lang) != null -> {
+                            inBoardFence = true
+                            fenceTicks = ticks
+                            rewriteBoardFenceLineStoredNames(line, rewrites)
+                        }
+                        else -> line
+                    }
+                } else {
+                    rewritePlainEmbedLine(line, rewrites)
                 }
-                line
-            } else {
-                rewritePlainEmbedLine(line, rewrites)
             }
-        } else {
-            if (trimmed.startsWith("```")) {
-                var ticks = 0
-                while (ticks < trimmed.length && trimmed[ticks] == '`') ticks++
-                if (ticks >= fenceTicks && trimmed.substring(ticks).trimNoteeSpaces().isEmpty()) {
-                    inMapFence = false
-                    line
+            inBoardFence -> {
+                if (trimmed.startsWith("```")) {
+                    var ticks = 0
+                    while (ticks < trimmed.length && trimmed[ticks] == '`') ticks++
+                    if (ticks >= fenceTicks && trimmed.substring(ticks).trimNoteeSpaces().isEmpty()) {
+                        inBoardFence = false
+                        line
+                    } else {
+                        rewriteBoardFenceLineStoredNames(line, rewrites)
+                    }
+                } else {
+                    rewriteBoardFenceLineStoredNames(line, rewrites)
+                }
+            }
+            else -> {
+                if (trimmed.startsWith("```")) {
+                    var ticks = 0
+                    while (ticks < trimmed.length && trimmed[ticks] == '`') ticks++
+                    if (ticks >= fenceTicks && trimmed.substring(ticks).trimNoteeSpaces().isEmpty()) {
+                        inMapFence = false
+                        line
+                    } else {
+                        rewriteMapEmbedLine(line, rewrites)
+                    }
                 } else {
                     rewriteMapEmbedLine(line, rewrites)
                 }
-            } else {
-                rewriteMapEmbedLine(line, rewrites)
             }
         }
         out.append(rewrittenLine)
