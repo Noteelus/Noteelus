@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.217] - 2026-12-15
+- Added native **Whiteboard** (`Tableau blanc`) support for standalone canvas-first whiteboards (`board-canvas`), inline note whiteboards (`board {file=...}`), and live-embedded boards (`board {note=<uuid>}`), stored as `.noteeboard` files via `NoteFiles` with encrypted container sealing, Google Drive sync, ZIP backup, and PDF/JPG export support.
+- Built an infinite pan/zoom canvas with shapes (rectangle, ellipse, diamond), smart connectors, freehand drawing, text, sticky notes, frames, images, interactive Note Cards with Side Peek, floating desktop chrome with a bottom-right minimap, and a mobile dock.
+- Integrated visible board element text and Note Card links into Deep Search, Semantic chunking, and Notes Map, added safe Google Drive conflict preservation (`(conflit)` duplicate without merge markers), and exposed local MCP whiteboard tools (`read_whiteboard`, `create_whiteboard`, `update_whiteboard`).
+
 ## [1.0.216] - 2026-12-15
 - Fixed **Google Calendar** sync missing events outside the initial date window by widening the fetch range (-90 days to +180 days), tracking each calendar's synced date bounds for automatic range backfills when navigating across months, isolating per-calendar failures, resetting invalid `syncToken` responses (HTTP 400/410), and matching localized month names in the event link picker.
 - Added bidirectional **Google Tasks** (`tasks/v1`) synchronization for **Agenda** board/day tasks and scheduled subtasks, with Room schema v27 (`MIGRATION_26_27`), incremental OAuth scope requests, and a reconnect action for existing connected accounts.
