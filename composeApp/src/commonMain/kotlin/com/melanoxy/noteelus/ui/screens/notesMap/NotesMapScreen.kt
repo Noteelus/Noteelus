@@ -1,17 +1,20 @@
 package com.melanoxy.noteelus.ui.screens.notesMap
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.melanoxy.noteelus.data.local.dao.SemanticVectorDao
 import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.SpacesTree
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
 import com.melanoxy.noteelus.data.search.DeepSearchCorpus
 import com.melanoxy.noteelus.data.semantic.NotesMapEngine
 import com.melanoxy.noteelus.data.semantic.NotesMapGraph
@@ -102,7 +105,10 @@ fun NotesMapScreen(
 
     val untitledLabel = stringResource(Res.string.file_name_untitled)
 
-    var filterState by remember { mutableStateOf(NotesMapFilterState()) }
+    val deviceSettings = remember(koin) { koin.getOrNull<DeviceSettings>() }
+    val filterPrefs = remember(deviceSettings) { deviceSettings?.let(::NotesMapFilterPreferences) }
+    var filterState by remember(filterPrefs) { mutableStateOf(filterPrefs?.load() ?: NotesMapFilterState()) }
+    val latestFilterState by rememberUpdatedState(filterState)
     var selectedNodeId by remember { mutableStateOf<String?>(null) }
     var graph by remember { mutableStateOf(NotesMapGraph()) }
 
@@ -116,6 +122,34 @@ fun NotesMapScreen(
                     accentColor = branch.space.accentColor,
                 )
             }
+    }
+
+    LaunchedEffect(spaceOptions, filterState.selectedSpaceId) {
+        val selectedId = filterState.selectedSpaceId ?: return@LaunchedEffect
+        if (spaceOptions.isNotEmpty() && spaceOptions.none { it.id == selectedId }) {
+            filterState = filterState.copy(selectedSpaceId = null)
+        }
+    }
+
+    LaunchedEffect(
+        filterPrefs,
+        filterState.viewMode,
+        filterState.selectedSpaceId,
+        filterState.similarityThreshold,
+        filterState.showSemanticEdges,
+        filterState.showExplicitLinks,
+        filterState.showMediaNodes,
+        filterState.showUnindexedNotes,
+    ) {
+        if (filterPrefs == null) return@LaunchedEffect
+        delay(150)
+        filterPrefs.save(filterState)
+    }
+
+    DisposableEffect(filterPrefs) {
+        onDispose {
+            filterPrefs?.save(latestFilterState)
+        }
     }
 
     LaunchedEffect(
