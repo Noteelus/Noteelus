@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.208",
+  "version": "1.0.210",
   "publishedAt": "2026-12-15",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.208",
-  "summary": "- Persisted **Notes Map** display filters (view mode, selected space, similarity threshold, and visibility toggles) locally across sessions and app restarts via `DeviceSettings`, with an accent indicator dot on the **Filters** button when custom filters are active. - Reduced desktop **Semantic Search** RAM footprint by unloading Vision and Audio ONNX encoders immediately after indexing batches (with a 20 s media idle timeout and 2 min text idle timeout) and disabling persistent CPU memory arenas on media encoders while keeping interactive text search fast. - Auto-played swiped media in the large media viewer once playback has been started by the user.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.210",
+  "summary": "- Made **Agenda** event linked notes visible and accessible in one click across **Columns** view, **List** view, **Focus** view, and all-day/short events (with interactive note chips, compact icon badges with tooltips, and an **Open** button inside the Edit Event dialog), and fixed `calendarId`/offline-sync persistence for linked notes on local and offline-created events. - Added a first-class **PDF** attachment card with built-in viewer and gallery thumbnails, and displayed file extensions on attachment chips and rows. - Improved **Google Drive** sharing with a dedicated submenu, live progress loader, shared indicators, and universal Drive folder / `.ntls` sharing modes. - Fixed the **Windows** system tray popover to open on left/right click and stay hidden from the taskbar.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.208-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.208/Noteelus-1.0.208-mac-apple-silicon.pkg",
-      "size": null,
-      "sha256": null
+      "name": "Noteelus-1.0.210-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.210/Noteelus-1.0.210-mac-apple-silicon.pkg",
+      "size": 147645710,
+      "sha256": "b95ca09077337402760b0b2c99b88c69ce3380dbc0baae7450f0d0e9b685c834"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.208-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.208/Noteelus-1.0.208-mac-intel.pkg",
-      "size": null,
-      "sha256": null
+      "name": "Noteelus-1.0.210-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.210/Noteelus-1.0.210-mac-intel.pkg",
+      "size": 160941404,
+      "sha256": "9b4ee2c97282f409813dfad3103fe30dc663805dacbce4b5f7b7324bbebc5f97"
     },
     "windows": {
-      "name": "Noteelus-1.0.208-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.208/Noteelus-1.0.208-windows.exe",
-      "size": null,
-      "sha256": null
+      "name": "Noteelus-1.0.210-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.210/Noteelus-1.0.210-windows.exe",
+      "size": 110759690,
+      "sha256": "6abce9c657af1778e6adf689ff95266a31f41049379d7694cca2bdf232ce5678"
     },
     "android": {
-      "name": "Noteelus-1.0.208-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.208/Noteelus-1.0.208-android.apk",
-      "size": null,
-      "sha256": null
+      "name": "Noteelus-1.0.210-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.210/Noteelus-1.0.210-android.apk",
+      "size": 16319294,
+      "sha256": "9a5961773650cfd5792c29a2c57eaadfd5ed0b26ac014210b20d3c9763ca3a95"
     }
   }
 }
