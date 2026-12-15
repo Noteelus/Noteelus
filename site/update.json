@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.222",
+  "version": "1.0.223",
   "publishedAt": "2026-12-15",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.222",
-  "summary": "- Updated **Agenda** navigation so clicking linked events, linked tasks, or scheduled dates jumps directly to and highlights the target item in the calendar, while explicit pencil controls open the task/subtask/event editors. - Added non-interactive hover info cards across compact and truncated **Agenda** items (events, day tasks, scheduled subtasks, day notes, magnets, and board tasks) so full details stay readable on hover without overlapping inner badge tooltips. - Configured default **Google Calendar** day-before and same-day notification + email alerts for newly created events and scheduled tasks/subtasks (synced as transparent task reminders without duplicating events in Noteelus). - Added native **Noteelus** day-before and same-day Agenda reminders across Desktop (floating clickable card + system notifications), Android (WorkManager + notification channel), and iOS (`UNUserNotificationCenter`), with Settings toggles and AppLock privacy support. - Updated the **Desktop** clipboard tray popover and palette so clicking a row copies to the clipboard while the orange `+` button inserts directly at the cursor in any active application (including Noteelus itself).",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.223",
+  "summary": "- Added multi-day date range creation and editing (`From` \u2192 `To`) in **Agenda** events with an inline cross-month calendar picker, automatic all-day switching when spanning multiple days, full **Google Calendar** and offline sync preservation, per-day span indicators (`1/N`), and full-range hover cards. - Updated the **Agenda** day task zone header to show `Subtask` / `Subtasks` (`Sous-t\u00e2che` / `Sous-t\u00e2ches`) when a day only contains scheduled subtasks, and made hover info cards dismiss immediately on click.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.222-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.222/Noteelus-1.0.222-mac-apple-silicon.pkg",
-      "size": 150198877,
-      "sha256": "63a6e9994105c4b62ef16aee9082ab2f8e0a548e1d2e9fe7d56e86678a8aa20b"
+      "name": "Noteelus-1.0.223-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.223/Noteelus-1.0.223-mac-apple-silicon.pkg",
+      "size": 150231984,
+      "sha256": "684de6851c8b36c01237b09cda47d8a87645c095498a5a2a50f32338d3643595"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.222-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.222/Noteelus-1.0.222-mac-intel.pkg",
-      "size": 163484123,
-      "sha256": "ae6225304c870ec5224d7e3ec69e388c0c569296b32d5c6df81041532afff2b9"
+      "name": "Noteelus-1.0.223-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.223/Noteelus-1.0.223-mac-intel.pkg",
+      "size": 163519071,
+      "sha256": "877435263d1a64c1159c8d2ce6c7b6c1b471382d5bb4e92d2ad67a4165776eca"
     },
     "windows": {
-      "name": "Noteelus-1.0.222-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.222/Noteelus-1.0.222-windows.exe",
-      "size": 113282947,
-      "sha256": "1baefc978c7c3fbdd3290d7dc63d5e245a2e1178b5909fce39488d74f0a8afe8"
+      "name": "Noteelus-1.0.223-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.223/Noteelus-1.0.223-windows.exe",
+      "size": 113320824,
+      "sha256": "e011d0ad763f187375542149537f02b2ede47ec498c0f392a791dd1b591c0b30"
     },
     "android": {
-      "name": "Noteelus-1.0.222-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.222/Noteelus-1.0.222-android.apk",
-      "size": 16762502,
-      "sha256": "f3fd11c417f4cc5a7a6679809d715a128d9a763ad3b164ce7d608d1c00a167f9"
+      "name": "Noteelus-1.0.223-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.223/Noteelus-1.0.223-android.apk",
+      "size": 16779482,
+      "sha256": "7508aa812b21a8a43ef7af7883ecff9eabce78ac3150440f590512034c3aa412"
     }
   }
 }
