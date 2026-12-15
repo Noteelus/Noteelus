@@ -79,6 +79,11 @@ data class AgendaSubtask(
     val linkedNoteUuid: String? = null,
     val linkedAttachmentName: String? = null,
     val linkedAttachmentLabel: String? = null,
+    val linkedEventCalendarId: String? = null,
+    val linkedEventId: String? = null,
+    val linkedEventTitle: String? = null,
+    val linkedTaskUuid: String? = null,
+    val linkedTaskTitle: String? = null,
 )
 
 object AgendaSubtaskCodec {
@@ -101,6 +106,13 @@ object AgendaSubtaskCodec {
                 null
             } else {
                 val cleanAttachmentName = item.linkedAttachmentName?.trim()?.takeIf { it.isNotEmpty() }
+                val cleanEventId = item.linkedEventId?.trim()?.takeIf { it.isNotEmpty() }
+                val cleanEventCalendarId = if (cleanEventId != null) {
+                    item.linkedEventCalendarId?.trim()?.takeIf { it.isNotEmpty() }
+                } else {
+                    null
+                }
+                val cleanTaskUuid = item.linkedTaskUuid?.trim()?.takeIf { it.isNotEmpty() }
                 item.copy(
                     title = trimmed,
                     dueDateIso = item.dueDateIso?.trim()?.takeIf { it.isNotEmpty() },
@@ -108,6 +120,19 @@ object AgendaSubtaskCodec {
                     linkedAttachmentName = cleanAttachmentName,
                     linkedAttachmentLabel = if (cleanAttachmentName != null) {
                         item.linkedAttachmentLabel?.trim()?.takeIf { it.isNotEmpty() }
+                    } else {
+                        null
+                    },
+                    linkedEventCalendarId = cleanEventCalendarId,
+                    linkedEventId = cleanEventId,
+                    linkedEventTitle = if (cleanEventId != null) {
+                        item.linkedEventTitle?.trim()?.takeIf { it.isNotEmpty() }
+                    } else {
+                        null
+                    },
+                    linkedTaskUuid = cleanTaskUuid,
+                    linkedTaskTitle = if (cleanTaskUuid != null) {
+                        item.linkedTaskTitle?.trim()?.takeIf { it.isNotEmpty() }
                     } else {
                         null
                     },
@@ -176,6 +201,9 @@ data class AgendaTaskEntity(
     val priority: Boolean = false,
     val linkedNoteUuid: String? = null,
     val linkedAttachmentName: String? = null,
+    val linkedEventCalendarId: String? = null,
+    val linkedEventId: String? = null,
+    val linkedTaskUuid: String? = null,
     @ColumnInfo(defaultValue = "0")
     val position: Int = 0,
     val updatedAt: Long = 0L,

@@ -1907,7 +1907,7 @@
     <string name="agenda_board_due_none">无截止日</string>
     <string name="agenda_board_due_expired_label">截止 %1$s</string>
     <string name="agenda_board_add_due">+ 截止日</string>
-    <string name="agenda_board_add_note">+ 笔记</string>
+    <string name="agenda_board_add_note">+ 关联</string>
     <string name="agenda_board_rescue_today">今天</string>
     <string name="agenda_board_rescue_clear">无日期</string>
     <string name="agenda_board_reopen">重新打开</string>
@@ -1925,8 +1925,10 @@
     <string name="agenda_board_subtask_edit_a11y">编辑子步骤</string>
     <string name="agenda_board_subtask_delete_a11y">删除子步骤</string>
     <string name="agenda_board_subtask_toggle_expand">显示或隐藏子步骤</string>
-    <string name="agenda_board_subtask_link_note_a11y">关联笔记或附件</string>
+    <string name="agenda_board_subtask_link_note_a11y">关联笔记、附件或日程/任务</string>
     <string name="agenda_board_subtask_unlink_attachment_a11y">取消关联附件</string>
+    <string name="agenda_board_subtask_unlink_event_a11y">取消关联日程</string>
+    <string name="agenda_board_subtask_unlink_task_a11y">取消关联任务</string>
     <string name="agenda_board_subtask_unlink_note_a11y">取消关联笔记</string>
     <string name="agenda_board_subtask_clear_date_a11y">清除日期</string>
     <string name="agenda_board_subtask_remove_from_day">从此日移除</string>
@@ -1944,8 +1946,10 @@
     <string name="agenda_menu_repeat_weekly">每周重复</string>
     <string name="agenda_menu_promote_event">转为 Google 日历事件</string>
     <string name="agenda_menu_remove_magnet">移除磁贴</string>
-    <string name="agenda_menu_link_note">关联笔记或附件…</string>
+    <string name="agenda_menu_link_note">关联笔记、文件或日程/任务…</string>
     <string name="agenda_menu_unlink_attachment">取消关联附件</string>
+    <string name="agenda_menu_unlink_event">取消关联日程</string>
+    <string name="agenda_menu_unlink_task">取消关联任务</string>
     <string name="agenda_menu_unlink_note">取消关联</string>
     <string name="agenda_menu_toggle_priority">切换优先级</string>
     <string name="agenda_menu_delete_task">删除任务</string>
@@ -2058,6 +2062,13 @@
     <string name="agenda_note_picker_attachment_target_label">将附件保存到</string>
     <string name="agenda_note_picker_back">返回</string>
     <string name="agenda_note_picker_change_file">更换</string>
+    <string name="agenda_link_picker_title">关联笔记、附件或日程/任务</string>
+    <string name="agenda_note_picker_tab_events_tasks">日程与任务</string>
+    <string name="agenda_note_picker_search_events_tasks">筛选日程或任务…</string>
+    <string name="agenda_note_picker_events_tasks_empty">这些 Space 中没有可用的日程或任务。</string>
+    <string name="agenda_note_picker_events_section">日程</string>
+    <string name="agenda_note_picker_tasks_section">任务</string>
+    <string name="agenda_note_picker_create_event">+ 新建日程…</string>
     <string name="agenda_menu_detach_day_note">从此日移除</string>
     <string name="agenda_a11y_magnet_options">磁贴选项</string>
     <string name="agenda_a11y_task_options">任务选项</string>

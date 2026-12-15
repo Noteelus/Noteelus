@@ -85,6 +85,8 @@ import com.melanoxy.noteelus.data.agenda.AgendaDesktopViewMode
 import com.melanoxy.noteelus.data.agenda.AgendaMagnetInstanceView
 import com.melanoxy.noteelus.data.agenda.AgendaPinnedNoteView
 import com.melanoxy.noteelus.data.agenda.AgendaResolvedAttachmentInfo
+import com.melanoxy.noteelus.data.agenda.AgendaResolvedEventInfo
+import com.melanoxy.noteelus.data.agenda.AgendaResolvedTaskInfo
 import com.melanoxy.noteelus.data.agenda.AgendaScheduledSubtaskView
 import com.melanoxy.noteelus.data.agenda.AgendaTaskView
 import com.melanoxy.noteelus.data.agenda.AgendaWeekSnapshot
@@ -151,7 +153,9 @@ import noteelus.composeapp.generated.resources.agenda_menu_remove_magnet
 import noteelus.composeapp.generated.resources.agenda_menu_repeat_weekly
 import noteelus.composeapp.generated.resources.agenda_menu_toggle_priority
 import noteelus.composeapp.generated.resources.agenda_menu_unlink_attachment
+import noteelus.composeapp.generated.resources.agenda_menu_unlink_event
 import noteelus.composeapp.generated.resources.agenda_menu_unlink_note
+import noteelus.composeapp.generated.resources.agenda_menu_unlink_task
 import noteelus.composeapp.generated.resources.agenda_menu_unpin_note
 import noteelus.composeapp.generated.resources.agenda_new_event
 import noteelus.composeapp.generated.resources.agenda_new_event_short
@@ -226,7 +230,13 @@ data class AgendaUiCallbacks(
     val onUnlinkNoteFromSubtask: (taskUuid: String, subtaskId: String) -> Unit = { _, _ -> },
     val onUnlinkAttachmentFromTask: (String) -> Unit = {},
     val onUnlinkAttachmentFromSubtask: (taskUuid: String, subtaskId: String) -> Unit = { _, _ -> },
+    val onUnlinkEventFromTask: (String) -> Unit = {},
+    val onUnlinkTaskFromTask: (String) -> Unit = {},
+    val onUnlinkEventFromSubtask: (taskUuid: String, subtaskId: String) -> Unit = { _, _ -> },
+    val onUnlinkTaskFromSubtask: (taskUuid: String, subtaskId: String) -> Unit = { _, _ -> },
     val onOpenAttachment: (AgendaResolvedAttachmentInfo) -> Unit = {},
+    val onOpenLinkedEvent: (AgendaResolvedEventInfo) -> Unit = {},
+    val onOpenLinkedTask: (AgendaResolvedTaskInfo) -> Unit = {},
 )
 
 private data class ExpandedTasksSnapshot(
@@ -1290,10 +1300,14 @@ private fun AgendaDayColumnCard(
                                 onLinkNote = { callbacks.onLinkNoteToTask(taskView.task.uuid) },
                                 onUnlinkNote = { callbacks.onUnlinkNoteFromTask(taskView.task.uuid) },
                                 onUnlinkAttachment = { callbacks.onUnlinkAttachmentFromTask(taskView.task.uuid) },
+                                onUnlinkEvent = { callbacks.onUnlinkEventFromTask(taskView.task.uuid) },
+                                onUnlinkTask = { callbacks.onUnlinkTaskFromTask(taskView.task.uuid) },
                                 onDelete = { callbacks.onDeleteTask(taskView.task.uuid) },
                                 onOpenNote = { taskView.linkedNoteId?.let(callbacks.onOpenNote) },
                                 onOpenNoteId = callbacks.onOpenNote,
                                 onOpenAttachment = callbacks.onOpenAttachment,
+                                onOpenEvent = callbacks.onOpenLinkedEvent,
+                                onOpenTask = callbacks.onOpenLinkedTask,
                                 onJumpToDate = callbacks.onJumpToDate,
                                 onToggleSubtask = { subId -> callbacks.onToggleBoardSubtask(taskView.task.uuid, subId) },
                                 onRenameSubtask = { subId, newTitle -> callbacks.onRenameBoardSubtask(taskView.task.uuid, subId, newTitle) },
@@ -1301,6 +1315,8 @@ private fun AgendaDayColumnCard(
                                 onLinkSubtaskNote = { subId -> callbacks.onLinkNoteToSubtask(taskView.task.uuid, subId) },
                                 onUnlinkSubtaskNote = { subId -> callbacks.onUnlinkNoteFromSubtask(taskView.task.uuid, subId) },
                                 onUnlinkSubtaskAttachment = { subId -> callbacks.onUnlinkAttachmentFromSubtask(taskView.task.uuid, subId) },
+                                onUnlinkSubtaskEvent = { subId -> callbacks.onUnlinkEventFromSubtask(taskView.task.uuid, subId) },
+                                onUnlinkSubtaskTask = { subId -> callbacks.onUnlinkTaskFromSubtask(taskView.task.uuid, subId) },
                                 onClearSubtaskDate = { subId -> callbacks.onSetSubtaskDueDate(taskView.task.uuid, subId, null) },
                                 expanded = taskView.task.uuid in expandedDayTaskUuids,
                                 onToggleExpanded = { onToggleDayTaskExpanded(taskView.task.uuid) },
@@ -1315,9 +1331,13 @@ private fun AgendaDayColumnCard(
                                 onToggleDone = { callbacks.onToggleBoardSubtask(item.parentTaskUuid, item.subtaskView.subtask.id) },
                                 onOpenNote = callbacks.onOpenNote,
                                 onOpenAttachment = callbacks.onOpenAttachment,
+                                onOpenEvent = callbacks.onOpenLinkedEvent,
+                                onOpenTask = callbacks.onOpenLinkedTask,
                                 onLinkNote = { callbacks.onLinkNoteToSubtask(item.parentTaskUuid, item.subtaskView.subtask.id) },
                                 onUnlinkNote = { callbacks.onUnlinkNoteFromSubtask(item.parentTaskUuid, item.subtaskView.subtask.id) },
                                 onUnlinkAttachment = { callbacks.onUnlinkAttachmentFromSubtask(item.parentTaskUuid, item.subtaskView.subtask.id) },
+                                onUnlinkEvent = { callbacks.onUnlinkEventFromSubtask(item.parentTaskUuid, item.subtaskView.subtask.id) },
+                                onUnlinkTask = { callbacks.onUnlinkTaskFromSubtask(item.parentTaskUuid, item.subtaskView.subtask.id) },
                                 onClearDate = { callbacks.onSetSubtaskDueDate(item.parentTaskUuid, item.subtaskView.subtask.id, null) },
                                 onDeleteSubtask = { callbacks.onDeleteBoardSubtask(item.parentTaskUuid, item.subtaskView.subtask.id) },
                                 dragEnabled = true,
@@ -1751,10 +1771,14 @@ private fun AgendaFocusDayPanel(
                         onLinkNote = { callbacks.onLinkNoteToTask(tv.task.uuid) },
                         onUnlinkNote = { callbacks.onUnlinkNoteFromTask(tv.task.uuid) },
                         onUnlinkAttachment = { callbacks.onUnlinkAttachmentFromTask(tv.task.uuid) },
+                        onUnlinkEvent = { callbacks.onUnlinkEventFromTask(tv.task.uuid) },
+                        onUnlinkTask = { callbacks.onUnlinkTaskFromTask(tv.task.uuid) },
                         onDelete = { callbacks.onDeleteTask(tv.task.uuid) },
                         onOpenNote = { tv.linkedNoteId?.let(callbacks.onOpenNote) },
                         onOpenNoteId = callbacks.onOpenNote,
                         onOpenAttachment = callbacks.onOpenAttachment,
+                        onOpenEvent = callbacks.onOpenLinkedEvent,
+                        onOpenTask = callbacks.onOpenLinkedTask,
                         onJumpToDate = callbacks.onJumpToDate,
                         onToggleSubtask = { subId -> callbacks.onToggleBoardSubtask(tv.task.uuid, subId) },
                         onRenameSubtask = { subId, newTitle -> callbacks.onRenameBoardSubtask(tv.task.uuid, subId, newTitle) },
@@ -1762,6 +1786,8 @@ private fun AgendaFocusDayPanel(
                         onLinkSubtaskNote = { subId -> callbacks.onLinkNoteToSubtask(tv.task.uuid, subId) },
                         onUnlinkSubtaskNote = { subId -> callbacks.onUnlinkNoteFromSubtask(tv.task.uuid, subId) },
                         onUnlinkSubtaskAttachment = { subId -> callbacks.onUnlinkAttachmentFromSubtask(tv.task.uuid, subId) },
+                        onUnlinkSubtaskEvent = { subId -> callbacks.onUnlinkEventFromSubtask(tv.task.uuid, subId) },
+                        onUnlinkSubtaskTask = { subId -> callbacks.onUnlinkTaskFromSubtask(tv.task.uuid, subId) },
                         onClearSubtaskDate = { subId -> callbacks.onSetSubtaskDueDate(tv.task.uuid, subId, null) },
                         expanded = tv.task.uuid in expandedDayTaskUuids,
                         onToggleExpanded = { onToggleDayTaskExpanded(tv.task.uuid) },
@@ -1776,9 +1802,13 @@ private fun AgendaFocusDayPanel(
                         onToggleDone = { callbacks.onToggleBoardSubtask(item.parentTaskUuid, item.subtaskView.subtask.id) },
                         onOpenNote = callbacks.onOpenNote,
                         onOpenAttachment = callbacks.onOpenAttachment,
+                        onOpenEvent = callbacks.onOpenLinkedEvent,
+                        onOpenTask = callbacks.onOpenLinkedTask,
                         onLinkNote = { callbacks.onLinkNoteToSubtask(item.parentTaskUuid, item.subtaskView.subtask.id) },
                         onUnlinkNote = { callbacks.onUnlinkNoteFromSubtask(item.parentTaskUuid, item.subtaskView.subtask.id) },
                         onUnlinkAttachment = { callbacks.onUnlinkAttachmentFromSubtask(item.parentTaskUuid, item.subtaskView.subtask.id) },
+                        onUnlinkEvent = { callbacks.onUnlinkEventFromSubtask(item.parentTaskUuid, item.subtaskView.subtask.id) },
+                        onUnlinkTask = { callbacks.onUnlinkTaskFromSubtask(item.parentTaskUuid, item.subtaskView.subtask.id) },
                         onClearDate = { callbacks.onSetSubtaskDueDate(item.parentTaskUuid, item.subtaskView.subtask.id, null) },
                         onDeleteSubtask = { callbacks.onDeleteBoardSubtask(item.parentTaskUuid, item.subtaskView.subtask.id) },
                     )
@@ -1991,11 +2021,15 @@ fun AgendaTaskRow(
     onLinkNote: () -> Unit,
     onUnlinkNote: () -> Unit,
     onUnlinkAttachment: () -> Unit = {},
+    onUnlinkEvent: () -> Unit = {},
+    onUnlinkTask: () -> Unit = {},
     onDelete: () -> Unit,
     onOpenNote: () -> Unit,
     today: AgendaDate? = null,
     onOpenNoteId: (Long) -> Unit = {},
     onOpenAttachment: (AgendaResolvedAttachmentInfo) -> Unit = {},
+    onOpenEvent: (AgendaResolvedEventInfo) -> Unit = {},
+    onOpenTask: (AgendaResolvedTaskInfo) -> Unit = {},
     onJumpToDate: (AgendaDate) -> Unit = {},
     onToggleSubtask: (String) -> Unit = {},
     onRenameSubtask: (String, String) -> Unit = { _, _ -> },
@@ -2003,6 +2037,8 @@ fun AgendaTaskRow(
     onLinkSubtaskNote: ((String) -> Unit)? = null,
     onUnlinkSubtaskNote: ((String) -> Unit)? = null,
     onUnlinkSubtaskAttachment: ((String) -> Unit)? = null,
+    onUnlinkSubtaskEvent: ((String) -> Unit)? = null,
+    onUnlinkSubtaskTask: ((String) -> Unit)? = null,
     onClearSubtaskDate: ((String) -> Unit)? = null,
     expanded: Boolean? = null,
     onToggleExpanded: (() -> Unit)? = null,
@@ -2014,6 +2050,8 @@ fun AgendaTaskRow(
     val subtasks = taskView.subtasks
     val subtaskPercent = taskView.subtaskCompletionPercent
     val allNotes = taskView.allLinkedNotes
+    val allEvents = taskView.allLinkedEvents
+    val allTasks = taskView.allLinkedTasks
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     var menuOpen by remember { mutableStateOf(false) }
@@ -2205,8 +2243,12 @@ fun AgendaTaskRow(
                                     onLinkNote = onLinkSubtaskNote?.let { cb -> { cb(st.id) } },
                                     onUnlinkNote = onUnlinkSubtaskNote?.let { cb -> { cb(st.id) } },
                                     onUnlinkAttachment = onUnlinkSubtaskAttachment?.let { cb -> { cb(st.id) } },
+                                    onUnlinkEvent = onUnlinkSubtaskEvent?.let { cb -> { cb(st.id) } },
+                                    onUnlinkTask = onUnlinkSubtaskTask?.let { cb -> { cb(st.id) } },
                                     onOpenNote = onOpenNoteId,
                                     onOpenAttachment = onOpenAttachment,
+                                    onOpenEvent = onOpenEvent,
+                                    onOpenTask = onOpenTask,
                                     onJumpToDate = onJumpToDate,
                                     onClearDate = onClearSubtaskDate?.let { cb -> { cb(st.id) } },
                                     rowTagPrefix = "agenda_day_subtask",
@@ -2224,7 +2266,7 @@ fun AgendaTaskRow(
                     }
                 }
                 val directAttachment = taskView.linkedAttachment
-                if (allNotes.isNotEmpty() || directAttachment != null) {
+                if (allNotes.isNotEmpty() || directAttachment != null || allEvents.isNotEmpty() || allTasks.isNotEmpty()) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -2264,6 +2306,57 @@ fun AgendaTaskRow(
                                 )
                             }
                         }
+                        allEvents.forEach { evRef ->
+                            val ev = evRef.event
+                            val evTint = parseHexColorOrNull(ev.colorHex) ?: Notee.colors.accent
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                modifier = Modifier
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .clickable { onOpenEvent(ev) },
+                            ) {
+                                Icon(
+                                    imageVector = AgendaIconCalendar,
+                                    contentDescription = null,
+                                    tint = evTint,
+                                    modifier = Modifier.size(10.dp),
+                                )
+                                Text(
+                                    text = ev.title,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = NoteeStyle().copy(fontSize = 11.sp, color = evTint),
+                                )
+                            }
+                        }
+                        allTasks.forEach { taskRef ->
+                            val linkedT = taskRef.task
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                modifier = Modifier
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .clickable { onOpenTask(linkedT) },
+                            ) {
+                                Icon(
+                                    imageVector = AgendaIconTaskLink,
+                                    contentDescription = null,
+                                    tint = Notee.colors.accent,
+                                    modifier = Modifier.size(10.dp),
+                                )
+                                Text(
+                                    text = linkedT.title,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = NoteeStyle().copy(
+                                        fontSize = 11.sp,
+                                        textDecoration = if (linkedT.done) TextDecoration.LineThrough else TextDecoration.None,
+                                        color = Notee.colors.accent,
+                                    ),
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -2297,7 +2390,7 @@ fun AgendaTaskRow(
                             ),
                             NoteeMenuEntry.Action(
                                 label = stringResource(Res.string.agenda_menu_link_note),
-                                icon = ActionbarIconPack.FileDescription,
+                                icon = AgendaIconLink,
                                 onClick = { menuOpen = false; onLinkNote() },
                             ),
                             if (task.linkedNoteUuid != null) {
@@ -2310,6 +2403,18 @@ fun AgendaTaskRow(
                                 NoteeMenuEntry.Action(
                                     label = stringResource(Res.string.agenda_menu_unlink_attachment),
                                     onClick = { menuOpen = false; onUnlinkAttachment() },
+                                )
+                            } else null,
+                            if (task.linkedEventId != null) {
+                                NoteeMenuEntry.Action(
+                                    label = stringResource(Res.string.agenda_menu_unlink_event),
+                                    onClick = { menuOpen = false; onUnlinkEvent() },
+                                )
+                            } else null,
+                            if (task.linkedTaskUuid != null) {
+                                NoteeMenuEntry.Action(
+                                    label = stringResource(Res.string.agenda_menu_unlink_task),
+                                    onClick = { menuOpen = false; onUnlinkTask() },
                                 )
                             } else null,
                             NoteeMenuEntry.Divider,
@@ -2333,9 +2438,13 @@ fun AgendaScheduledSubtaskRow(
     onToggleDone: () -> Unit,
     onOpenNote: (Long) -> Unit,
     onOpenAttachment: (AgendaResolvedAttachmentInfo) -> Unit = {},
+    onOpenEvent: (AgendaResolvedEventInfo) -> Unit = {},
+    onOpenTask: (AgendaResolvedTaskInfo) -> Unit = {},
     onLinkNote: () -> Unit,
     onUnlinkNote: () -> Unit,
     onUnlinkAttachment: () -> Unit = {},
+    onUnlinkEvent: () -> Unit = {},
+    onUnlinkTask: () -> Unit = {},
     onClearDate: () -> Unit,
     onDeleteSubtask: () -> Unit,
     dragEnabled: Boolean = false,
@@ -2473,6 +2582,57 @@ fun AgendaScheduledSubtaskRow(
                         )
                     }
                 }
+                val scheduledEv = sv.linkedEvent
+                if (scheduledEv != null) {
+                    val evTint = parseHexColorOrNull(scheduledEv.colorHex) ?: Notee.colors.accent
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        modifier = Modifier
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .clickable { onOpenEvent(scheduledEv) },
+                    ) {
+                        Icon(
+                            imageVector = AgendaIconCalendar,
+                            contentDescription = null,
+                            tint = evTint,
+                            modifier = Modifier.size(10.dp),
+                        )
+                        Text(
+                            text = scheduledEv.title,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = NoteeStyle().copy(fontSize = 11.sp, color = evTint),
+                        )
+                    }
+                }
+                val scheduledTask = sv.linkedTask
+                if (scheduledTask != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        modifier = Modifier
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .clickable { onOpenTask(scheduledTask) },
+                    ) {
+                        Icon(
+                            imageVector = AgendaIconTaskLink,
+                            contentDescription = null,
+                            tint = Notee.colors.accent,
+                            modifier = Modifier.size(10.dp),
+                        )
+                        Text(
+                            text = scheduledTask.title,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = NoteeStyle().copy(
+                                fontSize = 11.sp,
+                                textDecoration = if (scheduledTask.done) TextDecoration.LineThrough else TextDecoration.None,
+                                color = Notee.colors.accent,
+                            ),
+                        )
+                    }
+                }
             }
         }
         if (hovered || menuOpen || alwaysShowActions) {
@@ -2499,7 +2659,7 @@ fun AgendaScheduledSubtaskRow(
                         entries = listOfNotNull(
                             NoteeMenuEntry.Action(
                                 label = stringResource(Res.string.agenda_menu_link_note),
-                                icon = ActionbarIconPack.FileDescription,
+                                icon = AgendaIconLink,
                                 onClick = { menuOpen = false; onLinkNote() },
                             ),
                             if (st.linkedNoteUuid != null) {
@@ -2512,6 +2672,18 @@ fun AgendaScheduledSubtaskRow(
                                 NoteeMenuEntry.Action(
                                     label = stringResource(Res.string.agenda_menu_unlink_attachment),
                                     onClick = { menuOpen = false; onUnlinkAttachment() },
+                                )
+                            } else null,
+                            if (st.linkedEventId != null) {
+                                NoteeMenuEntry.Action(
+                                    label = stringResource(Res.string.agenda_menu_unlink_event),
+                                    onClick = { menuOpen = false; onUnlinkEvent() },
+                                )
+                            } else null,
+                            if (st.linkedTaskUuid != null) {
+                                NoteeMenuEntry.Action(
+                                    label = stringResource(Res.string.agenda_menu_unlink_task),
+                                    onClick = { menuOpen = false; onUnlinkTask() },
                                 )
                             } else null,
                             NoteeMenuEntry.Action(

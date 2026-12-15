@@ -150,4 +150,51 @@ class AgendaDriveSyncTest {
         assertEquals(attName, decoded.single().linkedAttachmentName)
         assertEquals("facture-edf.pdf", decoded.single().linkedAttachmentLabel)
     }
+
+    @Test
+    fun eventAndTaskLinksRoundTripAcrossCodecAndDriveSync() {
+        val encoded = com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec.encode(
+            listOf(
+                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask(
+                    id = "s1",
+                    title = "RDV plombier",
+                    done = false,
+                    linkedEventCalendarId = "perso@example.com",
+                    linkedEventId = "gcal-123",
+                    linkedEventTitle = "Plombier",
+                    linkedTaskUuid = "task-sub-target",
+                    linkedTaskTitle = "Préparer devis",
+                )
+            )
+        )
+        assertNotNull(encoded)
+        val merged = mergeAgendaPayloads(
+            local = AgendaDrivePayload(
+                tasks = listOf(
+                    AgendaTaskDto(
+                        uuid = "t-links",
+                        title = "Dossier fuite",
+                        linkedEventCalendarId = "perso@example.com",
+                        linkedEventId = "gcal-123",
+                        linkedTaskUuid = "task-parent-target",
+                        subtasksJson = encoded,
+                        updatedAt = 700L,
+                    )
+                ),
+            ),
+            remote = AgendaDrivePayload(
+                tasks = listOf(AgendaTaskDto("t-links", title = "Dossier fuite", updatedAt = 100L)),
+            ),
+        )
+        val dto = merged.tasks.single()
+        assertEquals("perso@example.com", dto.linkedEventCalendarId)
+        assertEquals("gcal-123", dto.linkedEventId)
+        assertEquals("task-parent-target", dto.linkedTaskUuid)
+        val decoded = com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec.decode(dto.subtasksJson)
+        assertEquals("perso@example.com", decoded.single().linkedEventCalendarId)
+        assertEquals("gcal-123", decoded.single().linkedEventId)
+        assertEquals("Plombier", decoded.single().linkedEventTitle)
+        assertEquals("task-sub-target", decoded.single().linkedTaskUuid)
+        assertEquals("Préparer devis", decoded.single().linkedTaskTitle)
+    }
 }

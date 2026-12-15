@@ -4,6 +4,7 @@ import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import com.melanoxy.noteelus.data.local.database.MIGRATION_24_25
+import com.melanoxy.noteelus.data.local.database.MIGRATION_25_26
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
@@ -671,6 +672,138 @@ class AgendaRepositoryTest {
                     assertEquals("legacy-t1", st.getText(0))
                     assertEquals("Tâche existante", st.getText(1))
                     assertTrue(st.isNull(2))
+                }
+            } finally {
+                conn.close()
+            }
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun linkingEventsAndTasksResolvesAggregatesDeduplicatesAndMigrates25To26() = runTest {
+        val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        val folderId = db.folderDao().insertLast(FolderEntity(name = "Dossier", spaceId = spaceId))
+        val noteId = db.noteDao().insertLast(NoteEntity(folderId = folderId, title = "Dégats des eaux", content = ""))
+        val note = db.noteDao().getNoteById(noteId).first()!!
+
+        val day = AgendaDate(2026, 12, 15)
+        val viewedWeek = day.weekStartMonday()
+        val evStart = day.toLocalEpochMillis(9, 0)
+        val evEnd = day.toLocalEpochMillis(11, 0)
+        // Insert duplicate cached rows: "local" + "primary" + real email calendar ID
+        db.agendaDao().upsertCalendarEvents(
+            listOf(
+                AgendaCalendarEventCacheEntity(
+                    accountEmail = "",
+                    calendarId = "local",
+                    eventId = "local:old-1",
+                    spaceId = spaceId,
+                    title = "Plombier",
+                    startEpochMs = evStart,
+                    endEpochMs = evEnd,
+                    colorHex = null,
+                    updatedAt = 100L,
+                ),
+                AgendaCalendarEventCacheEntity(
+                    accountEmail = "perso@example.com",
+                    calendarId = "primary",
+                    eventId = "gcal-plombier",
+                    spaceId = spaceId,
+                    title = "Plombier",
+                    startEpochMs = evStart,
+                    endEpochMs = evEnd,
+                    colorHex = null,
+                    updatedAt = 200L,
+                ),
+                AgendaCalendarEventCacheEntity(
+                    accountEmail = "perso@example.com",
+                    calendarId = "perso@example.com",
+                    eventId = "gcal-plombier",
+                    spaceId = spaceId,
+                    title = "Plombier",
+                    startEpochMs = evStart,
+                    endEpochMs = evEnd,
+                    colorHex = "#6ab04c",
+                    updatedAt = 300L,
+                ),
+            )
+        )
+        // Note link was attached to the legacy local event ID
+        repo.linkNoteToCalendarEvent(spaceId, "local", "local:old-1", note.uuid)
+
+        val otherTaskUuid = repo.addBoardTask(spaceId, "Appeler assurance", dueDateIso = "2026-12-16")
+        val parentTaskUuid = repo.addBoardTask(
+            spaceId = spaceId,
+            title = "Gérer fuite",
+            subtasks = listOf(
+                AgendaSubtask(id = "s1", title = "Intervention"),
+                AgendaSubtask(id = "s2", title = "Suivi"),
+            ),
+        )
+        repo.linkEventToSubtask(parentTaskUuid, "s1", "perso@example.com", "gcal-plombier", "Plombier")
+        repo.linkTaskToSubtask(parentTaskUuid, "s2", otherTaskUuid, "Appeler assurance")
+        repo.linkEventToTask(parentTaskUuid, "perso@example.com", "gcal-plombier") // deduplicated with s1
+        repo.linkTaskToTask(parentTaskUuid, otherTaskUuid) // deduplicated with s2
+
+        val snap = repo.observeWeekSnapshot(listOf(spaceId), spaceId, viewedWeek, day).first()
+        // Calendar display deduplicated to the single real-calendar Plombier with preserved note link
+        val dayEvents = snap.eventsByDay[day.toIso()].orEmpty()
+        assertEquals(1, dayEvents.size)
+        assertEquals("#6ab04c", dayEvents.single().event.colorHex)
+        assertEquals(noteId, dayEvents.single().linkedNoteId)
+
+        val tv = snap.boardTodoTasks.single { it.task.uuid == parentTaskUuid }
+        assertEquals("Plombier", tv.linkedEvent?.title)
+        assertEquals("Appeler assurance", tv.linkedTask?.title)
+        assertEquals(listOf("Plombier"), tv.allLinkedEvents.map { it.event.title })
+        assertEquals(listOf("Appeler assurance"), tv.allLinkedTasks.map { it.task.title })
+        assertEquals("Plombier", tv.subtaskViews[0].linkedEvent?.title)
+        assertEquals("Appeler assurance", tv.subtaskViews[1].linkedTask?.title)
+
+        val linkableEvents = repo.observeLinkableEvents(listOf(spaceId)).first()
+        assertEquals(1, linkableEvents.size)
+        val linkableTasks = repo.observeLinkableTasks(listOf(spaceId)).first()
+        assertTrue(linkableTasks.any { it.uuid == otherTaskUuid })
+
+        // Unlink checks
+        repo.linkEventToTask(parentTaskUuid, null, null)
+        repo.linkTaskToTask(parentTaskUuid, null)
+        repo.linkEventToSubtask(parentTaskUuid, "s1", null, null)
+        repo.linkTaskToSubtask(parentTaskUuid, "s2", null)
+        val snapAfter = repo.observeWeekSnapshot(listOf(spaceId), spaceId, viewedWeek, day).first()
+        val tvAfter = snapAfter.boardTodoTasks.single { it.task.uuid == parentTaskUuid }
+        assertEquals(emptyList(), tvAfter.allLinkedEvents)
+        assertEquals(emptyList(), tvAfter.allLinkedTasks)
+
+        // Verify MIGRATION_25_26 upgrades v25 schema cleanly without losing rows
+        val dir = Files.createTempDirectory("noteelus-mig26")
+        val dbFile = dir.resolve("v25.db").toFile()
+        try {
+            val conn = BundledSQLiteDriver().open(dbFile.absolutePath)
+            try {
+                conn.execSQL("PRAGMA user_version = 25")
+                conn.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `agenda_task` (" +
+                        "`uuid` TEXT NOT NULL PRIMARY KEY, `spaceId` INTEGER NOT NULL, " +
+                        "`dateIso` TEXT, `weekIso` TEXT, `title` TEXT NOT NULL, " +
+                        "`done` INTEGER NOT NULL DEFAULT 0, `priority` INTEGER NOT NULL DEFAULT 0, " +
+                        "`linkedNoteUuid` TEXT, `linkedAttachmentName` TEXT, `position` INTEGER NOT NULL DEFAULT 0, " +
+                        "`updatedAt` INTEGER NOT NULL DEFAULT 0, `deletedAt` INTEGER, " +
+                        "`boardStatus` TEXT, `dueDateIso` TEXT, `completedAt` INTEGER, `subtasksJson` TEXT)"
+                )
+                conn.execSQL("INSERT INTO `agenda_task` (`uuid`, `spaceId`, `title`) VALUES ('v25-t1', 1, 'Tâche v25')")
+                MIGRATION_25_26.migrate(conn)
+                conn.prepare(
+                    "SELECT `uuid`, `title`, `linkedEventCalendarId`, `linkedEventId`, `linkedTaskUuid` FROM `agenda_task` WHERE `uuid` = 'v25-t1'"
+                ).use { st ->
+                    assertTrue(st.step())
+                    assertEquals("v25-t1", st.getText(0))
+                    assertEquals("Tâche v25", st.getText(1))
+                    assertTrue(st.isNull(2))
+                    assertTrue(st.isNull(3))
+                    assertTrue(st.isNull(4))
                 }
             } finally {
                 conn.close()

@@ -410,3 +410,11 @@ val MIGRATION_24_25 = object : Migration(24, 25) {
         connection.execSQL("ALTER TABLE `agenda_task` ADD COLUMN `linkedAttachmentName` TEXT")
     }
 }
+
+val MIGRATION_25_26 = object : Migration(25, 26) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `agenda_task` ADD COLUMN `linkedEventCalendarId` TEXT")
+        connection.execSQL("ALTER TABLE `agenda_task` ADD COLUMN `linkedEventId` TEXT")
+        connection.execSQL("ALTER TABLE `agenda_task` ADD COLUMN `linkedTaskUuid` TEXT")
+    }
+}

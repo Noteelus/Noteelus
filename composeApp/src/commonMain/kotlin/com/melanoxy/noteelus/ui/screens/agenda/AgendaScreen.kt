@@ -21,6 +21,8 @@ import com.melanoxy.noteelus.data.agenda.AgendaMobileMode
 import com.melanoxy.noteelus.data.agenda.AgendaPreferences
 import com.melanoxy.noteelus.data.agenda.AgendaRepository
 import com.melanoxy.noteelus.data.agenda.AgendaResolvedAttachmentInfo
+import com.melanoxy.noteelus.data.agenda.AgendaResolvedEventInfo
+import com.melanoxy.noteelus.data.agenda.AgendaResolvedTaskInfo
 import com.melanoxy.noteelus.data.agenda.AgendaTaskView
 import com.melanoxy.noteelus.data.agenda.AgendaWeekSnapshot
 import com.melanoxy.noteelus.data.agenda.CalendarAccountState
@@ -162,6 +164,12 @@ fun AgendaScreen(
     }.collectAsState(emptyList())
     val linkableAttachments by remember(repository, allSpaceIds) {
         repository.observeLinkableAttachments(allSpaceIds)
+    }.collectAsState(emptyList())
+    val linkableEvents by remember(repository, allSpaceIds) {
+        repository.observeLinkableEvents(allSpaceIds)
+    }.collectAsState(emptyList())
+    val linkableTasks by remember(repository, allSpaceIds) {
+        repository.observeLinkableTasks(allSpaceIds)
     }.collectAsState(emptyList())
     val openAgendaAttachment: (AgendaResolvedAttachmentInfo) -> Unit = { attachment ->
         scope.launch {
@@ -339,6 +347,7 @@ fun AgendaScreen(
     var eventInitialStartHour by remember { mutableStateOf(9) }
     var editingEventView by remember { mutableStateOf<AgendaCalendarEventView?>(null) }
     var promotingMagnet by remember { mutableStateOf<AgendaMagnetInstanceView?>(null) }
+    var pendingLinkEventTarget by remember { mutableStateOf<Triple<String, String?, String>?>(null) }
 
     var showDayTaskDialogForDate by remember { mutableStateOf<String?>(null) }
     var showWeeklyTaskDialog by remember { mutableStateOf(false) }
@@ -351,6 +360,37 @@ fun AgendaScreen(
     var attachingNoteForDateIso by remember { mutableStateOf<String?>(null) }
     var linkingTaskUuid by remember { mutableStateOf<String?>(null) }
     var linkingSubtaskTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
+
+    val openLinkedEvent: (AgendaResolvedEventInfo) -> Unit = { ev ->
+        AgendaDate.parse(ev.dateIso)?.let { date ->
+            weekStart = date.weekStartMonday()
+            selectedDateIso = date.toIso()
+        }
+        ev.eventEntity?.let { entity ->
+            promotingMagnet = null
+            pendingLinkEventTarget = null
+            editingEventView = AgendaCalendarEventView(
+                event = entity,
+                linkedNoteId = ev.linkedNoteId,
+                linkedNoteTitle = ev.linkedNoteTitle,
+                linkedNoteUuid = ev.linkedNoteUuid,
+                linkedNoteIcon = ev.linkedNoteIcon,
+            )
+            eventInitialDateIso = ev.dateIso.ifBlank { selectedDateIso }
+            showEventDialog = true
+        }
+    }
+    val openLinkedTask: (AgendaResolvedTaskInfo) -> Unit = { linkedT ->
+        val foundView = findTaskViewByUuid(linkedT.taskUuid)
+        val dateStr = foundView?.task?.dueDateIso ?: foundView?.task?.dateIso ?: linkedT.dueDateIso ?: linkedT.dateIso
+        dateStr?.let { AgendaDate.parse(it) }?.let { date ->
+            weekStart = date.weekStartMonday()
+            selectedDateIso = date.toIso()
+        }
+        if (foundView != null && (foundView.task.boardStatus != null || foundView.task.dateIso == null)) {
+            editingBoardTask = foundView
+        }
+    }
 
     val callbacks = remember(
         weekStart,
@@ -484,7 +524,21 @@ fun AgendaScreen(
             onUnlinkAttachmentFromSubtask = { taskUuid, subtaskId ->
                 scope.launch { repository.linkAttachmentToSubtask(taskUuid, subtaskId, null) }
             },
+            onUnlinkEventFromTask = { taskUuid ->
+                scope.launch { repository.linkEventToTask(taskUuid, null, null) }
+            },
+            onUnlinkTaskFromTask = { taskUuid ->
+                scope.launch { repository.linkTaskToTask(taskUuid, null) }
+            },
+            onUnlinkEventFromSubtask = { taskUuid, subtaskId ->
+                scope.launch { repository.linkEventToSubtask(taskUuid, subtaskId, null, null) }
+            },
+            onUnlinkTaskFromSubtask = { taskUuid, subtaskId ->
+                scope.launch { repository.linkTaskToSubtask(taskUuid, subtaskId, null) }
+            },
             onOpenAttachment = openAgendaAttachment,
+            onOpenLinkedEvent = openLinkedEvent,
+            onOpenLinkedTask = openLinkedTask,
         )
     }
 
@@ -527,7 +581,7 @@ fun AgendaScreen(
         val promotedTitle = promotingMagnet?.let { m ->
             val base = m.template?.label ?: "Magnet"
             if (m.instance.detail.isNotBlank()) "$base (${m.instance.detail})" else base
-        }.orEmpty()
+        } ?: pendingLinkEventTarget?.third.orEmpty()
         AgendaEventDialog(
             weekDays = weekStart.weekDays(),
             initialDateIso = eventInitialDateIso,
@@ -543,11 +597,13 @@ fun AgendaScreen(
                 showEventDialog = false
                 editingEventView = null
                 promotingMagnet = null
+                pendingLinkEventTarget = null
             },
             onOpenNote = { noteId ->
                 showEventDialog = false
                 editingEventView = null
                 promotingMagnet = null
+                pendingLinkEventTarget = null
                 onOpenNote(noteId)
             },
             onSave = { draft, linkedNoteUuid, selectedCalendar ->
@@ -556,9 +612,11 @@ fun AgendaScreen(
                 } ?: dialogTargetSpace
                 val existing = editingEventView?.event
                 val promoted = promotingMagnet
+                val pendingLink = pendingLinkEventTarget
                 showEventDialog = false
                 editingEventView = null
                 promotingMagnet = null
+                pendingLinkEventTarget = null
                 scope.launch {
                     val saved = calendarSync.createOrUpdateEvent(
                         space = targetSpace,
@@ -574,6 +632,24 @@ fun AgendaScreen(
                     }
                     if (promoted != null) {
                         repository.markMagnetPromoted(promoted.instance.uuid, saved.eventId)
+                    }
+                    if (pendingLink != null) {
+                        val (targetTaskUuid, targetSubId, _) = pendingLink
+                        if (targetSubId != null) {
+                            repository.linkEventToSubtask(
+                                taskUuid = targetTaskUuid,
+                                subtaskId = targetSubId,
+                                calendarId = saved.calendarId,
+                                eventId = saved.eventId,
+                                fallbackTitle = draft.title,
+                            )
+                        } else {
+                            repository.linkEventToTask(
+                                taskUuid = targetTaskUuid,
+                                calendarId = saved.calendarId,
+                                eventId = saved.eventId,
+                            )
+                        }
                     }
                 }
             },
@@ -591,6 +667,8 @@ fun AgendaScreen(
         AgendaTaskDialog(
             linkableNotes = linkableNotes,
             linkableAttachments = linkableAttachments,
+            linkableEvents = linkableEvents,
+            linkableTasks = linkableTasks,
             spaces = liveSpaces,
             destinations = noteDestinations,
             initialSpaceId = createNoteSpaceId,
@@ -599,6 +677,8 @@ fun AgendaScreen(
             defaultAccent = defaultAccent,
             onOpenNote = onOpenNote,
             onOpenAttachment = openAgendaAttachment,
+            onOpenEvent = openLinkedEvent,
+            onOpenTask = openLinkedTask,
             onCreateNoteForSubtask = { noteTitle, destination ->
                 createAgendaNoteForTask(noteTitle, destination, openCreatedNote = false)
             },
@@ -625,6 +705,8 @@ fun AgendaScreen(
         AgendaTaskDialog(
             linkableNotes = linkableNotes,
             linkableAttachments = linkableAttachments,
+            linkableEvents = linkableEvents,
+            linkableTasks = linkableTasks,
             spaces = liveSpaces,
             destinations = noteDestinations,
             initialSpaceId = createNoteSpaceId,
@@ -633,6 +715,8 @@ fun AgendaScreen(
             defaultAccent = defaultAccent,
             onOpenNote = onOpenNote,
             onOpenAttachment = openAgendaAttachment,
+            onOpenEvent = openLinkedEvent,
+            onOpenTask = openLinkedTask,
             onCreateNoteForSubtask = { noteTitle, destination ->
                 createAgendaNoteForTask(noteTitle, destination, openCreatedNote = false)
             },
@@ -662,6 +746,8 @@ fun AgendaScreen(
             initialStatus = initialStatus,
             linkableNotes = linkableNotes,
             linkableAttachments = linkableAttachments,
+            linkableEvents = linkableEvents,
+            linkableTasks = linkableTasks,
             spaces = liveSpaces,
             destinations = noteDestinations,
             initialSpaceId = createNoteSpaceId,
@@ -670,6 +756,8 @@ fun AgendaScreen(
             defaultAccent = defaultAccent,
             onOpenNote = onOpenNote,
             onOpenAttachment = openAgendaAttachment,
+            onOpenEvent = openLinkedEvent,
+            onOpenTask = openLinkedTask,
             onCreateNoteForSubtask = { noteTitle, destination ->
                 createAgendaNoteForTask(noteTitle, destination, openCreatedNote = false)
             },
@@ -708,6 +796,9 @@ fun AgendaScreen(
             initialSubtasks = tv.subtasks,
             linkableNotes = linkableNotes,
             linkableAttachments = linkableAttachments,
+            linkableEvents = linkableEvents,
+            linkableTasks = linkableTasks,
+            excludeTaskUuid = task.uuid,
             spaces = liveSpaces,
             destinations = noteDestinations,
             initialSpaceId = createNoteSpaceId,
@@ -716,6 +807,8 @@ fun AgendaScreen(
             defaultAccent = defaultAccent,
             onOpenNote = onOpenNote,
             onOpenAttachment = openAgendaAttachment,
+            onOpenEvent = openLinkedEvent,
+            onOpenTask = openLinkedTask,
             onCreateNoteForSubtask = { noteTitle, destination ->
                 createAgendaNoteForTask(noteTitle, destination, openCreatedNote = false)
             },
@@ -828,6 +921,9 @@ fun AgendaScreen(
         AgendaNotePickerDialog(
             notes = linkableNotes,
             attachments = linkableAttachments,
+            events = linkableEvents,
+            tasks = linkableTasks,
+            excludeTaskUuid = taskUuid,
             spaces = liveSpaces,
             destinations = noteDestinations,
             initialSpaceId = createNoteSpaceId,
@@ -843,6 +939,14 @@ fun AgendaScreen(
             onPickAttachment = { att ->
                 linkingTaskUuid = null
                 scope.launch { repository.linkAttachmentToTask(taskUuid, att.storedName) }
+            },
+            onPickEvent = { ev ->
+                linkingTaskUuid = null
+                scope.launch { repository.linkEventToTask(taskUuid, ev.calendarId, ev.eventId) }
+            },
+            onPickTask = { targetTask ->
+                linkingTaskUuid = null
+                scope.launch { repository.linkTaskToTask(taskUuid, targetTask.uuid) }
             },
             onImportAttachment = { file, target ->
                 linkingTaskUuid = null
@@ -861,16 +965,30 @@ fun AgendaScreen(
                     }
                 }
             },
+            onCreateEvent = { initialQuery ->
+                val defaultTitle = initialQuery.ifBlank { taskView?.task?.title.orEmpty() }
+                val targetIso = taskView?.task?.dueDateIso ?: taskView?.task?.dateIso ?: selectedDateIso
+                linkingTaskUuid = null
+                editingEventView = null
+                promotingMagnet = null
+                pendingLinkEventTarget = Triple(taskUuid, null, defaultTitle)
+                eventInitialDateIso = targetIso
+                eventInitialStartHour = 9
+                showEventDialog = true
+            },
         )
     }
 
     linkingSubtaskTarget?.let { (taskUuid, subtaskId) ->
         val parentView = findTaskViewByUuid(taskUuid)
-        val preferredHostUuid = parentView?.subtasks?.firstOrNull { it.id == subtaskId }?.linkedNoteUuid
-            ?: parentView?.task?.linkedNoteUuid
+        val currentSub = parentView?.subtasks?.firstOrNull { it.id == subtaskId }
+        val preferredHostUuid = currentSub?.linkedNoteUuid ?: parentView?.task?.linkedNoteUuid
         AgendaNotePickerDialog(
             notes = linkableNotes,
             attachments = linkableAttachments,
+            events = linkableEvents,
+            tasks = linkableTasks,
+            excludeTaskUuid = taskUuid,
             spaces = liveSpaces,
             destinations = noteDestinations,
             initialSpaceId = createNoteSpaceId,
@@ -886,6 +1004,18 @@ fun AgendaScreen(
             onPickAttachment = { att ->
                 linkingSubtaskTarget = null
                 scope.launch { repository.linkAttachmentToSubtask(taskUuid, subtaskId, att.storedName, att.displayName) }
+            },
+            onPickEvent = { ev ->
+                linkingSubtaskTarget = null
+                scope.launch {
+                    repository.linkEventToSubtask(taskUuid, subtaskId, ev.calendarId, ev.eventId, ev.title)
+                }
+            },
+            onPickTask = { targetTask ->
+                linkingSubtaskTarget = null
+                scope.launch {
+                    repository.linkTaskToSubtask(taskUuid, subtaskId, targetTask.uuid, targetTask.title)
+                }
             },
             onImportAttachment = { file, target ->
                 linkingSubtaskTarget = null
@@ -903,6 +1033,20 @@ fun AgendaScreen(
                         repository.linkNoteToSubtask(taskUuid, subtaskId, createdUuid)
                     }
                 }
+            },
+            onCreateEvent = { initialQuery ->
+                val defaultTitle = initialQuery.ifBlank { currentSub?.title.orEmpty() }
+                val targetIso = currentSub?.dueDateIso
+                    ?: parentView?.task?.dueDateIso
+                    ?: parentView?.task?.dateIso
+                    ?: selectedDateIso
+                linkingSubtaskTarget = null
+                editingEventView = null
+                promotingMagnet = null
+                pendingLinkEventTarget = Triple(taskUuid, subtaskId, defaultTitle)
+                eventInitialDateIso = targetIso
+                eventInitialStartHour = 9
+                showEventDialog = true
             },
         )
     }

@@ -5,6 +5,7 @@ import com.melanoxy.noteelus.data.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveException
 import com.melanoxy.noteelus.data.local.dao.AgendaDao
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
 import com.melanoxy.noteelus.data.services.localTimeZoneId
@@ -105,14 +106,41 @@ class AgendaCalendarSyncService(
 
         try {
             for ((email, defaultSpaceId) in accountsToSync.values) {
-                flushDirtyEvents(email)
                 val calendars = api.listCalendars(email)
                 calendarsByAccountFlow.value = calendarsByAccountFlow.value + (email.lowercase() to calendars)
+                val primaryCal = calendars.firstOrNull { it.primary }
+                if (primaryCal != null && primaryCal.id != "primary") {
+                    val legacyPrimaryRows = agendaDao.calendarEventsForCalendar(email, "primary")
+                    for (row in legacyPrimaryRows) {
+                        agendaDao.deleteCalendarEventByKey(email, "primary", row.eventId)
+                        val existingReal = agendaDao.calendarEventByKey(email, primaryCal.id, row.eventId)
+                        if (existingReal == null || row.dirtyOp != null) {
+                            agendaDao.upsertCalendarEvent(
+                                row.copy(
+                                    calendarId = primaryCal.id,
+                                    colorHex = primaryCal.colorHex ?: row.colorHex,
+                                )
+                            )
+                        }
+                        migrateEventReferences(row.spaceId, "primary", row.eventId, primaryCal.id, row.eventId)
+                    }
+                }
+
+                flushDirtyEvents(email)
+
                 val selectedIds = preferences.selectedCalendarIds(email)
                 val visibleCalendars = if (selectedIds == null) {
                     calendars
                 } else {
                     calendars.filter { it.id in selectedIds }
+                }
+                val visibleIds = visibleCalendars.map { it.id }.toSet()
+                val cachedCalendarIds = agendaDao.calendarEventsForAccount(email).map { it.calendarId }.distinct()
+                for (cachedCalId in cachedCalendarIds) {
+                    if (cachedCalId !in visibleIds) {
+                        agendaDao.deleteCleanCalendarEventsForCalendar(email, cachedCalId)
+                        preferences.setCalendarSyncToken(email, cachedCalId, null)
+                    }
                 }
 
                 for (cal in visibleCalendars) {
@@ -165,13 +193,13 @@ class AgendaCalendarSyncService(
                     )
                     if (created.id != row.eventId) {
                         agendaDao.deleteCalendarEventByKey(accountEmail, row.calendarId, row.eventId)
-                        val links = agendaDao.activeEventNoteLinksByEventId(row.spaceId, row.eventId)
-                        if (links.isNotEmpty()) {
-                            val now = clock.now().toEpochMilliseconds()
-                            agendaDao.upsertEventNoteLinks(
-                                links.map { it.copy(calendarId = row.calendarId, eventId = created.id, updatedAt = now) }
-                            )
-                        }
+                        migrateEventReferences(
+                            spaceId = row.spaceId,
+                            oldCalendarId = row.calendarId,
+                            oldEventId = row.eventId,
+                            newCalendarId = row.calendarId,
+                            newEventId = created.id,
+                        )
                     }
                     agendaDao.upsertCalendarEvent(
                         row.copy(
@@ -186,13 +214,81 @@ class AgendaCalendarSyncService(
         }
     }
 
+    private suspend fun migrateEventReferences(
+        spaceId: Long,
+        oldCalendarId: String,
+        oldEventId: String,
+        newCalendarId: String,
+        newEventId: String,
+    ) {
+        if (oldCalendarId == newCalendarId && oldEventId == newEventId) return
+        val now = clock.now().toEpochMilliseconds()
+        val oldLinks = agendaDao.activeEventNoteLinksByEventId(spaceId, oldEventId)
+        if (oldLinks.isNotEmpty()) {
+            val existingNew = if (oldEventId != newEventId) {
+                agendaDao.activeEventNoteLinksByEventId(spaceId, newEventId)
+            } else {
+                emptyList()
+            }
+            val updatedLinks = if (existingNew.isEmpty()) {
+                oldLinks.map { it.copy(calendarId = newCalendarId, eventId = newEventId, updatedAt = now) }
+            } else {
+                oldLinks.map { it.copy(deletedAt = now, updatedAt = now) }
+            }
+            agendaDao.upsertEventNoteLinks(updatedLinks)
+        }
+        val tasks = agendaDao.allActiveTasksForSpace(spaceId)
+        val updatedTasks = mutableListOf<com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaTaskEntity>()
+        for (task in tasks) {
+            var changed = false
+            var nextCalId = task.linkedEventCalendarId
+            var nextEvId = task.linkedEventId
+            if (task.linkedEventId == oldEventId &&
+                (task.linkedEventCalendarId == null ||
+                    task.linkedEventCalendarId == oldCalendarId ||
+                    oldCalendarId == LOCAL_CALENDAR_ID ||
+                    oldCalendarId == "primary")
+            ) {
+                nextCalId = newCalendarId
+                nextEvId = newEventId
+                changed = true
+            }
+            val subtasks = AgendaSubtaskCodec.decode(task.subtasksJson)
+            var subChanged = false
+            val nextSubtasks = subtasks.map { st ->
+                if (st.linkedEventId == oldEventId &&
+                    (st.linkedEventCalendarId == null ||
+                        st.linkedEventCalendarId == oldCalendarId ||
+                        oldCalendarId == LOCAL_CALENDAR_ID ||
+                        oldCalendarId == "primary")
+                ) {
+                    subChanged = true
+                    st.copy(linkedEventCalendarId = newCalendarId, linkedEventId = newEventId)
+                } else {
+                    st
+                }
+            }
+            if (changed || subChanged) {
+                updatedTasks += task.copy(
+                    linkedEventCalendarId = nextCalId,
+                    linkedEventId = nextEvId,
+                    subtasksJson = if (subChanged) AgendaSubtaskCodec.encode(nextSubtasks) else task.subtasksJson,
+                    updatedAt = now,
+                )
+            }
+        }
+        if (updatedTasks.isNotEmpty()) {
+            agendaDao.upsertTasks(updatedTasks)
+        }
+    }
+
     private suspend fun pullCalendar(
         accountEmail: String,
         calendar: GoogleCalendarInfo,
         targetSpaceId: Long,
         timeMinMs: Long,
         timeMaxMs: Long,
-    ) {
+    ): List<GoogleCalendarEvent> {
         var token = preferences.calendarSyncToken(accountEmail, calendar.id)
         val page = try {
             api.listEvents(
@@ -245,6 +341,7 @@ class AgendaCalendarSyncService(
             agendaDao.upsertCalendarEvents(upserts)
         }
         page.nextSyncToken?.let { preferences.setCalendarSyncToken(accountEmail, calendar.id, it) }
+        return page.events
     }
 
     suspend fun createOrUpdateEvent(
@@ -299,9 +396,13 @@ class AgendaCalendarSyncService(
             return SavedCalendarEventRef(calendarId = calId, eventId = eventId)
         }
 
-        val calendars = calendarsByAccountFlow.value[email.lowercase()].orEmpty()
+        var calendars = calendarsByAccountFlow.value[email.lowercase()].orEmpty()
+        if (calendars.isEmpty()) {
+            calendars = refreshCalendarsForAccount(email)
+        }
+        val oldKey = existingEvent?.let { Triple(it.accountEmail, it.calendarId, it.eventId) }
         val chosenCalId = calendarIdOverride
-            ?: existingEvent?.calendarId?.takeUnless { it == LOCAL_CALENDAR_ID }
+            ?: existingEvent?.calendarId?.takeUnless { it == LOCAL_CALENDAR_ID || (it == "primary" && calendars.any { cal -> cal.primary }) }
             ?: calendars.firstOrNull { it.primary && it.writable }?.id
             ?: calendars.firstOrNull { it.writable }?.id
             ?: "primary"
@@ -326,6 +427,9 @@ class AgendaCalendarSyncService(
             updatedAt = now,
             recurrenceRule = draft.recurrence.rrule,
         )
+        if (oldKey != null && oldKey != Triple(email, chosenCalId, provisionalId)) {
+            agendaDao.deleteCalendarEventByKey(oldKey.first, oldKey.second, oldKey.third)
+        }
         agendaDao.upsertCalendarEvent(optimistic)
 
         return try {
@@ -347,6 +451,24 @@ class AgendaCalendarSyncService(
                     recurrenceRule = remote.recurrenceRule ?: draft.recurrence.rrule,
                 )
             )
+            if (oldKey != null) {
+                migrateEventReferences(
+                    spaceId = existingEvent.spaceId,
+                    oldCalendarId = oldKey.second,
+                    oldEventId = oldKey.third,
+                    newCalendarId = chosenCalId,
+                    newEventId = remote.id,
+                )
+            } else if (provisionalId != remote.id) {
+                migrateEventReferences(
+                    spaceId = space.id,
+                    oldCalendarId = chosenCalId,
+                    oldEventId = provisionalId,
+                    newCalendarId = chosenCalId,
+                    newEventId = remote.id,
+                )
+            }
+            var finalEventId = remote.id
             if (draft.recurrence != AgendaEventRecurrence.None) {
                 val targetCal = chosenCal ?: GoogleCalendarInfo(
                     id = chosenCalId,
@@ -355,7 +477,7 @@ class AgendaCalendarSyncService(
                     writable = true,
                 )
                 preferences.setCalendarSyncToken(email, chosenCalId, null)
-                runCatching {
+                val pulled = runCatching {
                     pullCalendar(
                         accountEmail = email,
                         calendar = targetCal,
@@ -363,9 +485,23 @@ class AgendaCalendarSyncService(
                         timeMinMs = date.minusDays(28).toLocalEpochMillis(0, 0),
                         timeMaxMs = date.plusDays(84).toLocalEpochMillis(23, 59),
                     )
+                }.getOrDefault(emptyList())
+                val expandedInstances = pulled.filter { !it.cancelled && it.id.startsWith("${remote.id}_") }
+                if (expandedInstances.isNotEmpty()) {
+                    agendaDao.deleteCalendarEventByKey(email, chosenCalId, remote.id)
+                    val preferredInstance = expandedInstances.minByOrNull { kotlin.math.abs(it.startEpochMs - startMs) }
+                        ?: expandedInstances.first()
+                    finalEventId = preferredInstance.id
+                    migrateEventReferences(
+                        spaceId = existingEvent?.spaceId ?: space.id,
+                        oldCalendarId = chosenCalId,
+                        oldEventId = remote.id,
+                        newCalendarId = chosenCalId,
+                        newEventId = finalEventId,
+                    )
                 }
             }
-            SavedCalendarEventRef(calendarId = chosenCalId, eventId = remote.id)
+            SavedCalendarEventRef(calendarId = chosenCalId, eventId = finalEventId)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {

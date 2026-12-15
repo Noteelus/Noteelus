@@ -129,6 +129,16 @@ interface AgendaDao {
     @Query("SELECT * FROM $AGENDA_TASK_TABLE WHERE spaceId = :spaceId")
     suspend fun allTasksForSpace(spaceId: Long): List<AgendaTaskEntity>
 
+    @Query("SELECT * FROM $AGENDA_TASK_TABLE WHERE spaceId = :spaceId AND deletedAt IS NULL")
+    suspend fun allActiveTasksForSpace(spaceId: Long): List<AgendaTaskEntity>
+
+    @Query(
+        "SELECT * FROM $AGENDA_TASK_TABLE " +
+            "WHERE spaceId IN (:spaceIds) AND deletedAt IS NULL " +
+            "ORDER BY done, priority DESC, updatedAt DESC"
+    )
+    fun observeAllActiveTasks(spaceIds: List<Long>): Flow<List<AgendaTaskEntity>>
+
     @Query("SELECT * FROM $AGENDA_TASK_TABLE WHERE uuid = :uuid")
     suspend fun taskByUuid(uuid: String): AgendaTaskEntity?
 
@@ -205,6 +215,19 @@ interface AgendaDao {
     )
     fun observeCalendarEventsInRange(spaceIds: List<Long>, startMs: Long, endMs: Long): Flow<List<AgendaCalendarEventCacheEntity>>
 
+    @Query("SELECT * FROM $AGENDA_CALENDAR_EVENT_CACHE_TABLE WHERE accountEmail = :accountEmail")
+    suspend fun calendarEventsForAccount(accountEmail: String): List<AgendaCalendarEventCacheEntity>
+
+    @Query("SELECT * FROM $AGENDA_CALENDAR_EVENT_CACHE_TABLE WHERE accountEmail = :accountEmail AND calendarId = :calendarId")
+    suspend fun calendarEventsForCalendar(accountEmail: String, calendarId: String): List<AgendaCalendarEventCacheEntity>
+
+    @Query(
+        "SELECT * FROM $AGENDA_CALENDAR_EVENT_CACHE_TABLE " +
+            "WHERE spaceId IN (:spaceIds) AND (dirtyOp IS NULL OR dirtyOp != 'DELETE') " +
+            "ORDER BY startEpochMs, title"
+    )
+    fun observeAllCalendarEvents(spaceIds: List<Long>): Flow<List<AgendaCalendarEventCacheEntity>>
+
     @Query("SELECT * FROM $AGENDA_CALENDAR_EVENT_CACHE_TABLE WHERE accountEmail = :accountEmail AND dirtyOp IS NOT NULL")
     suspend fun dirtyCalendarEventsForAccount(accountEmail: String): List<AgendaCalendarEventCacheEntity>
 
@@ -219,6 +242,12 @@ interface AgendaDao {
 
     @Query("DELETE FROM $AGENDA_CALENDAR_EVENT_CACHE_TABLE WHERE accountEmail = :accountEmail AND calendarId = :calendarId AND eventId = :eventId")
     suspend fun deleteCalendarEventByKey(accountEmail: String, calendarId: String, eventId: String)
+
+    @Query("DELETE FROM $AGENDA_CALENDAR_EVENT_CACHE_TABLE WHERE accountEmail = :accountEmail AND calendarId = :calendarId")
+    suspend fun deleteCalendarEventsForCalendar(accountEmail: String, calendarId: String)
+
+    @Query("DELETE FROM $AGENDA_CALENDAR_EVENT_CACHE_TABLE WHERE accountEmail = :accountEmail AND calendarId = :calendarId AND dirtyOp IS NULL")
+    suspend fun deleteCleanCalendarEventsForCalendar(accountEmail: String, calendarId: String)
 
     @Query("DELETE FROM $AGENDA_CALENDAR_EVENT_CACHE_TABLE WHERE accountEmail = :accountEmail")
     suspend fun deleteAllCalendarEventsForAccount(accountEmail: String)
