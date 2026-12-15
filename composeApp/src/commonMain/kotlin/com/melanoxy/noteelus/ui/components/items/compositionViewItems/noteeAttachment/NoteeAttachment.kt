@@ -359,15 +359,10 @@ private fun NoteeFileAttachmentChip(file: NoteeAttachedFile, uiState: NoteeAttac
 
     Row(
         modifier = Modifier.fillMaxWidth()
-            .attachmentCardSurface(chrome, cornerRadius = 12.dp, isDark = colors.isDark)
+            .attachmentCardSurface(chrome, cornerRadius = 12.dp)
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(role = Role.Button) { uiState.onOpen(file) }
-            .padding(
-                start = if (chrome.accent != null) 15.dp else 12.dp,
-                top = 10.dp,
-                end = 12.dp,
-                bottom = 10.dp,
-            ),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -486,13 +481,8 @@ private fun NoteeOnlineOnlyAttachment(file: NoteeAttachedFile, uiState: NoteeAtt
     }
     Row(
         modifier = Modifier.fillMaxWidth()
-            .attachmentCardSurface(chrome, cornerRadius = 12.dp, isDark = colors.isDark)
-            .padding(
-                start = if (chrome.accent != null) 15.dp else 12.dp,
-                top = 10.dp,
-                end = 12.dp,
-                bottom = 10.dp,
-            ),
+            .attachmentCardSurface(chrome, cornerRadius = 12.dp)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(MediumPadding + 4.dp),
     ) {

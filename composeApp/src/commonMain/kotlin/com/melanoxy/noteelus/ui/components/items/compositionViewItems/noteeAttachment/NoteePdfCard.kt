@@ -29,8 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
@@ -133,7 +131,7 @@ internal fun NoteePdfCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .attachmentCardSurface(chrome, cornerRadius = PDF_CARD_CORNER, isDark = colors.isDark)
+            .attachmentCardSurface(chrome, cornerRadius = PDF_CARD_CORNER)
             .then(
                 when {
                     forExport -> Modifier
@@ -147,27 +145,12 @@ internal fun NoteePdfCard(
                         .clickable(role = Role.Button, onClick = primaryOpen)
                 }
             )
-            .padding(
-                start = if (chrome.accent != null) 15.dp else 12.dp,
-                top = 12.dp,
-                end = 12.dp,
-                bottom = 12.dp,
-            ),
+            .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        val thumbBg = if (firstPage != null) {
-            Color.White
-        } else if (colors.isDark) {
-            pdfAccent.copy(alpha = 0.12f).compositeOver(colors.cardBg)
-        } else {
-            Color.White
-        }
-        val thumbBorder = lerp(
-            colors.cardBorder,
-            pdfAccent,
-            if (firstPage != null) (if (colors.isDark) 0.20f else 0.16f) else 0.28f,
-        )
+        val thumbBg = if (firstPage != null || !colors.isDark) Color.White else colors.cardBg
+        val thumbBorder = colors.cardBorder
         Box(
             modifier = Modifier
                 .width(PDF_THUMB_WIDTH)

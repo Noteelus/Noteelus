@@ -1,7 +1,11 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
 
+import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.melanoxy.noteelus.ui.theme.darkNoteeColors
+import com.melanoxy.noteelus.ui.theme.lightNoteeColors
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -225,6 +229,33 @@ class FileAttachmentExtensionTest {
             val texts = renderedTexts(uiState)
             assertTrue(attachmentLabelWithExtension(alt, stored) in texts)
             assertTrue(expectedBadge in texts, "Expected badge $expectedBadge in $texts")
+        }
+    }
+
+    @Test
+    fun attachmentCardChromeKeepsSurfaceNeutralAndExposesAccentOnlyForRecognizedExtensions() {
+        val themes = listOf(
+            lightNoteeColors(AccentColor.Coral),
+            darkNoteeColors(DarkBackground.Graphite, AccentColor.Coral),
+        )
+        val recognizedFiles = listOf("facture.pdf", "budget.xlsx", "contrat.docx", "archive.zip")
+        for (colors in themes) {
+            val genericChrome = attachmentCardChrome(colors, attachmentExtensionStyleOf("blob.dat"))
+            assertNull(genericChrome.accent)
+
+            for (fileName in recognizedFiles) {
+                val style = attachmentExtensionStyleOf(fileName)
+                val chrome = attachmentCardChrome(colors, style)
+                assertEquals(genericChrome.background, chrome.background)
+                assertEquals(genericChrome.border, chrome.border)
+                assertNotNull(chrome.accent)
+                assertEquals(style.accent(colors.isDark), chrome.accent)
+
+                val mutedChrome = attachmentCardChrome(colors, style, emphasized = false)
+                assertEquals(genericChrome.background, mutedChrome.background)
+                assertEquals(genericChrome.border, mutedChrome.border)
+                assertNull(mutedChrome.accent)
+            }
         }
     }
 

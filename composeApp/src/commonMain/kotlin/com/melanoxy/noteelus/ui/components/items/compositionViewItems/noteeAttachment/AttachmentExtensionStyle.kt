@@ -10,11 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -136,22 +132,9 @@ internal fun attachmentCardChrome(
 ): AttachmentCardChrome {
     val baseBg = if (colors.isDark) colors.insetBg else Color(0xFFF5F6F8)
     val accent = if (emphasized) style.accent(colors.isDark) else null
-    if (accent == null) {
-        return AttachmentCardChrome(
-            background = baseBg,
-            border = colors.cardBorder,
-            accent = null,
-        )
-    }
-    val background = if (colors.isDark) {
-        accent.copy(alpha = 0.06f).compositeOver(baseBg)
-    } else {
-        lerp(baseBg, accent, 0.035f)
-    }
-    val border = lerp(colors.cardBorder, accent, if (colors.isDark) 0.28f else 0.22f)
     return AttachmentCardChrome(
-        background = background,
-        border = border,
+        background = baseBg,
+        border = colors.cardBorder,
         accent = accent,
     )
 }
@@ -159,25 +142,11 @@ internal fun attachmentCardChrome(
 internal fun Modifier.attachmentCardSurface(
     chrome: AttachmentCardChrome,
     cornerRadius: Dp = 12.dp,
-    isDark: Boolean,
 ): Modifier {
     val shape = RoundedCornerShape(cornerRadius)
-    val accent = chrome.accent
     return this
         .clip(shape)
         .background(chrome.background)
-        .then(
-            if (accent != null) {
-                Modifier.drawBehind {
-                    drawRect(
-                        color = accent.copy(alpha = if (isDark) 0.78f else 0.85f),
-                        size = Size(3.5.dp.toPx(), size.height),
-                    )
-                }
-            } else {
-                Modifier
-            }
-        )
         .border(1.dp, chrome.border, shape)
 }
 
