@@ -1,31 +1,31 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.205",
+  "version": "1.0.206",
   "publishedAt": "2026-12-15",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.205",
-  "summary": "- Added anisotropy-corrected semantic similarity (`u_mu` mean-direction removal) to **Notes Map** (default threshold `0.62`, cluster threshold `0.64`) and lightened raw code/syntax-example fences (` ```notee `, ` ```markdown `, ` ```md `, and capped code blocks) in **Semantic Search** so graph links reflect true topic similarity rather than shared document cone or syntax boilerplate. - Made **Semantic Search** media indexing Drive-friendly: automatically triggers incremental indexing when **Google Drive** or **LAN** downloads attachments (`localMediaVersion`), falls back to locally cached video posters (`video-posters/` and sealed posters) for `ONLINE_ONLY` videos, and removes the 50 MB RAM limit for plain local videos and audio files via streaming disk fingerprinting and `ffmpeg`.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.206",
+  "summary": "- Hardened Android ICU regex compatibility across shared syntax highlighting and semantic preprocessing (`LangCosmeticNotee`, `NotesMapEngine`, `SemanticTextChunker`) with a codebase-wide regression guard, and updated crash report formatting to attribute crashes to the version recorded in the crash log when reported after an upgrade. - Simplified **NoteeGraph** and **PaneGraph** into a cleaner minimalist layout without card or pill frames, and moved the **Align** submenu below **Insert** in the media controls menu.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.205-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.205/Noteelus-1.0.205-mac-apple-silicon.pkg",
+      "name": "Noteelus-1.0.206-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.206/Noteelus-1.0.206-mac-apple-silicon.pkg",
       "size": null,
       "sha256": null
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.205-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.205/Noteelus-1.0.205-mac-intel.pkg",
+      "name": "Noteelus-1.0.206-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.206/Noteelus-1.0.206-mac-intel.pkg",
       "size": null,
       "sha256": null
     },
     "windows": {
-      "name": "Noteelus-1.0.205-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.205/Noteelus-1.0.205-windows.exe",
+      "name": "Noteelus-1.0.206-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.206/Noteelus-1.0.206-windows.exe",
       "size": null,
       "sha256": null
     },
     "android": {
-      "name": "Noteelus-1.0.205-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.205/Noteelus-1.0.205-android.apk",
+      "name": "Noteelus-1.0.206-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.206/Noteelus-1.0.206-android.apk",
       "size": null,
       "sha256": null
     }
