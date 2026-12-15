@@ -91,7 +91,7 @@ import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.LanWifi
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Palette
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
@@ -247,7 +247,7 @@ fun spaceMenuEntries(
                 onSelect = onSetLinkBrowser,
             )?.let { add(it) }
         }
-        add(NoteeMenuEntry.Action(stringResource(Res.string.space_download_zip), ActionbarIconPack.FileDownload, onClick = onDownloadZip))
+        add(NoteeMenuEntry.Action(stringResource(Res.string.space_download_zip), ActionbarIconPack.Download, onClick = onDownloadZip))
         add(NoteeMenuEntry.Divider)
         add(
             NoteeMenuEntry.Action(

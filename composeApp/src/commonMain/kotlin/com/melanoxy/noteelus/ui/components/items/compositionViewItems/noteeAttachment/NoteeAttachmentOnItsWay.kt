@@ -36,7 +36,7 @@ import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonLook
 import com.melanoxy.noteelus.ui.components.items.iconButtonBackground
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlertTriangle
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
@@ -77,7 +77,7 @@ internal fun NoteeAttachmentOnItsWay(
             Icon(ActionbarIconPack.AlertTriangle, contentDescription = null, tint = Notee.colors.textMuted, modifier = Modifier.size(18.dp))
         } else if (notOnDriveYet) {
             Icon(
-                ActionbarIconPack.FileDownload, contentDescription = null, tint = Notee.colors.textMuted,
+                ActionbarIconPack.Download, contentDescription = null, tint = Notee.colors.textMuted,
                 modifier = Modifier.size(18.dp).graphicsLayer { alpha = RestingAlpha },
             )
         } else {
@@ -87,7 +87,7 @@ internal fun NoteeAttachmentOnItsWay(
                 animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse),
             )
             Icon(
-                ActionbarIconPack.FileDownload, contentDescription = null, tint = Notee.colors.textMuted,
+                ActionbarIconPack.Download, contentDescription = null, tint = Notee.colors.textMuted,
                 modifier = Modifier.size(18.dp).graphicsLayer { this.alpha = alpha.value },
             )
         }

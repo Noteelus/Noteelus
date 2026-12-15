@@ -80,7 +80,7 @@ import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlertTriangle
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cloud
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.CloudDownload
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Repeat
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.Pause
 import com.melanoxy.noteelus.ui.screens.composition.LocalPictureLoads
@@ -413,7 +413,7 @@ internal fun NoteeAudioPlayer(
 
                 if (!forExport && uiState.onSaveCopy != null) {
                     NoteeIconButton(
-                        icon = ActionbarIconPack.FileDownload,
+                        icon = ActionbarIconPack.Download,
                         onClick = { uiState.onSaveCopy.invoke(file) },
                         tooltip = Res.string.note_details_action_save_copy,
                         size = 26.dp,

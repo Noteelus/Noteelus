@@ -122,7 +122,7 @@ import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ChevronLeft
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ChevronRight
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ExternalLink
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Maximize
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Minimize
@@ -1556,7 +1556,7 @@ private fun LargePdfBarContent(
         }
         if (entry.uiState.onSaveCopy != null) {
             BarIcon(
-                icon = ActionbarIconPack.FileDownload,
+                icon = ActionbarIconPack.Download,
                 label = stringResource(Res.string.note_details_action_save_copy),
                 tint = tint,
                 litColor = litColor,
@@ -1675,7 +1675,7 @@ private fun LargeVideoPicture(
             val tint = if (isFullScreen) Color.White else colors.icon
             when {
                 isLoading -> Icon(
-                    ActionbarIconPack.FileDownload,
+                    ActionbarIconPack.Download,
                     contentDescription = null,
                     tint = colors.accent,
                     modifier = Modifier.size(30.dp).noteeQuietWait(),

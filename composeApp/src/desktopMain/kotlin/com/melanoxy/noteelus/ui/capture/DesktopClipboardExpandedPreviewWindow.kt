@@ -81,7 +81,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPref
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ExternalLink
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Files
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pin
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.PinFilled
@@ -341,7 +341,7 @@ internal fun DesktopClipboardExpandedPreviewWindow(
                             }
                             if (entry.kind == ClipboardItemKind.IMAGE && imageFile != null) {
                                 ExpandedIconButton(
-                                    icon = ActionbarIconPack.FileDownload,
+                                    icon = ActionbarIconPack.Download,
                                     tint = Notee.colors.textMuted,
                                     onClick = {
                                         scope.launch { onSaveImageToFile(entry, hostWindow) }

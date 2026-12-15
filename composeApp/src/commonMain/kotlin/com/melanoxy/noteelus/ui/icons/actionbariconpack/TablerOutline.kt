@@ -290,7 +290,7 @@ val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.History: ImageVector
 
 private var history: ImageVector? = null
 
-// Tabler's « download », for downloading media from context menus
+// Tabler's « download », the classic download icon used everywhere outside note downloads
 val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.Download: ImageVector
     get() = download ?: tablerOutline(
         "Download",

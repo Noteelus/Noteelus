@@ -62,7 +62,7 @@ import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlertTriangle
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Box
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Folder
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
 import com.melanoxy.noteelus.ui.theme.Notee
@@ -152,7 +152,7 @@ internal fun TinyIntegrateDialog(
     val importingLabel = if (isImporting) stringResource(Res.string.external_import_importing) else null
 
     NoteeDialogBox(
-        topCenterImageVector = ActionbarIconPack.FileDownload,
+        topCenterImageVector = ActionbarIconPack.Download,
         dialogTitleResourceId = if (tabsToIntegrate.size == 1) {
             Res.string.tiny_integrate_title_single
         } else {

@@ -48,7 +48,7 @@ import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Box
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Folder
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
@@ -252,7 +252,7 @@ internal fun ExternalFileImportHost(
     val importingLabel = if (isImporting) stringResource(Res.string.external_import_importing) else null
 
     NoteeDialogBox(
-        topCenterImageVector = ActionbarIconPack.FileDownload,
+        topCenterImageVector = ActionbarIconPack.Download,
         dialogTitleResourceId = if (batch.size == 1) {
             Res.string.external_import_title_single
         } else {

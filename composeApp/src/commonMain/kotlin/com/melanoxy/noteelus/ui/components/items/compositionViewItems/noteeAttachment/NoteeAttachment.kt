@@ -80,7 +80,7 @@ import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlertTriangle
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cloud
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.CloudDownload
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Maximize
 import com.melanoxy.noteelus.ui.screens.composition.FileType
@@ -353,7 +353,7 @@ private fun NoteeFileAttachmentChip(file: NoteeAttachedFile, uiState: NoteeAttac
         val onSaveCopy = uiState.onSaveCopy
         if (onSaveCopy != null) {
             NoteeIconButton(
-                icon = ActionbarIconPack.FileDownload,
+                icon = ActionbarIconPack.Download,
                 onClick = { onSaveCopy(file) },
                 tooltip = Res.string.note_details_action_save_copy,
                 size = 26.dp,
@@ -429,7 +429,7 @@ private fun NoteeOnlineOnlyAttachment(file: NoteeAttachedFile, uiState: NoteeAtt
                 modifier = Modifier.size(18.dp),
             )
             AttachmentTransfer.Coming -> Icon(
-                ActionbarIconPack.FileDownload,
+                ActionbarIconPack.Download,
                 contentDescription = null,
                 tint = Notee.colors.accent,
                 modifier = Modifier.size(18.dp).noteeQuietWait(),
@@ -510,7 +510,7 @@ private fun NoteeOnlineOnlyAttachment(file: NoteeAttachedFile, uiState: NoteeAtt
             }
             if (uiState.onSaveCopy != null) {
                 NoteeIconButton(
-                    icon = ActionbarIconPack.FileDownload,
+                    icon = ActionbarIconPack.Download,
                     onClick = { uiState.onSaveCopy.invoke(file) },
                     tooltip = Res.string.note_details_action_save_copy,
                     size = 26.dp,
@@ -687,7 +687,7 @@ private fun NoteeOnlineOnlyVideoCard(
                 ) {
                     when {
                         isBusy -> Icon(
-                            imageVector = ActionbarIconPack.FileDownload,
+                            imageVector = ActionbarIconPack.Download,
                             contentDescription = null,
                             tint = colors.accent,
                             modifier = Modifier.size(IconSize).noteeQuietWait(),
