@@ -77,4 +77,41 @@ class CrashReportFormatterTest {
         assertFalse("OLD_START" in endKeptUrl)
         assertContains(endKeptUrl, "truncated")
     }
+
+    @Test
+    fun extractCrashTitleAndMarkdownPreferLoggedVersionWhenReportedAfterUpgrade() {
+        val report = """
+            2026-12-15T01:18:45.650873Z
+            Noteelus 1.0.203 — Android 17 (API 37, arm64-v8a)
+            java.lang.ExceptionInInitializerError
+                at com.melanoxy.noteelus.data.semantic.NotesMapEngineKt.<clinit>(NotesMapEngine.kt:1)
+        """.trimIndent()
+
+        assertEquals(
+            "Crash (1.0.203): ExceptionInInitializerError",
+            extractCrashTitle(report, version = "1.0.204"),
+        )
+        val markdown = formatCrashReportMarkdown(report, version = "1.0.204", system = "Android 17 (API 37)")
+        assertContains(markdown, "- **Noteelus**: 1.0.203 (reported from 1.0.204)")
+    }
+
+    @Test
+    fun extractCrashTitleUsesNewestEntryWhenKeepEndIsTrue() {
+        val report = """
+            2026-12-15T01:18:45.650873Z
+            Noteelus 1.0.203 — Android 17 (API 37, arm64-v8a)
+            java.lang.ExceptionInInitializerError
+                at com.melanoxy.noteelus.data.semantic.NotesMapEngineKt.<clinit>(NotesMapEngine.kt:1)
+
+            2026-12-15T02:10:00Z
+            Noteelus 1.0.205 — Android 17 (API 37, arm64-v8a)
+            java.lang.IllegalArgumentException: bad input
+                at com.melanoxy.noteelus.AppKt.App(App.kt:42)
+        """.trimIndent()
+
+        assertEquals(
+            "Crash (1.0.205): IllegalArgumentException",
+            extractCrashTitle(report, version = "1.0.205", keepEnd = true),
+        )
+    }
 }

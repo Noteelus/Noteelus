@@ -32,7 +32,7 @@ object SemanticTextChunker {
     private const val CODE_FENCE_MAX_LINES = 12
     private const val CODE_FENCE_MAX_CHARS = 600
 
-    private val INLINE_EMBED_RE = Regex("""!\[([^\]]*)\]\(([^)\s]+)\)(?:\{[^}]*\})?""")
+    private val INLINE_EMBED_RE = Regex("""!\[([^\]]*)\]\(([^)\s]+)\)(?:\{[^\}]*\})?""")
     private val BARE_URL_RE = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
     private val MULTI_SPACE_RE = Regex(""" {2,}""")
     private val QUOTED_STR_RE = Regex(""""([^"]+)"""")

@@ -9,15 +9,58 @@ private const val TRUNCATED_SUFFIX = "\n… (truncated)"
 private const val TRUNCATED_PREFIX = "… (truncated)\n"
 
 private val ISO_TIMESTAMP_LINE = Regex("^\\d{4}-\\d{2}-\\d{2}T\\S+.*")
+private val NOTEELUS_VERSION_LINE = Regex("^Noteelus\\s+([^\\s—]+)")
 private val EXCEPTION_CLASS_LINE = Regex("^([A-Za-z_][\\w$]*(?:\\.[A-Za-z_][\\w$]*)*)(?::.*)?$")
 
 /**
- * Extracts a privacy-safe issue title containing only the app version and simple exception class
+ * Returns the app version recorded in the crash log entry (`Noteelus <version> ...`), preferring
+ * the newest entry when [keepEnd] is true.
+ */
+internal fun extractCrashLogVersion(report: String, keepEnd: Boolean = false): String? {
+    val slice = relevantCrashSlice(report, keepEnd)
+    val matchInSlice = slice.lineSequence()
+        .map { it.trim() }
+        .mapNotNull { NOTEELUS_VERSION_LINE.find(it)?.groupValues?.getOrNull(1)?.trim() }
+        .firstOrNull { it.isNotEmpty() }
+    if (matchInSlice != null) return matchInSlice
+
+    val matches = report.lineSequence()
+        .map { it.trim() }
+        .mapNotNull { NOTEELUS_VERSION_LINE.find(it)?.groupValues?.getOrNull(1)?.trim() }
+        .filter { it.isNotEmpty() }
+        .toList()
+    return if (keepEnd) matches.lastOrNull() else matches.firstOrNull()
+}
+
+private fun relevantCrashSlice(report: String, keepEnd: Boolean): String {
+    if (!keepEnd) return report
+    val lines = report.lines()
+    val lastTimestampIdx = lines.indexOfLast { ISO_TIMESTAMP_LINE.matches(it.trim()) }
+    if (lastTimestampIdx <= 0) return report
+    return lines.subList(lastTimestampIdx, lines.size).joinToString("\n")
+}
+
+private fun resolveVersionDisplay(report: String, currentVersion: String, keepEnd: Boolean): String {
+    val cleanCurrent = currentVersion.trim().ifEmpty { "?" }
+    val loggedVersion = extractCrashLogVersion(report, keepEnd)
+    return if (loggedVersion != null && loggedVersion != cleanCurrent) {
+        "$loggedVersion (reported from $cleanCurrent)"
+    } else {
+        cleanCurrent
+    }
+}
+
+/**
+ * Extracts a privacy-safe issue title containing only the crash version and simple exception class
  * name (never the exception message).
  */
-fun extractCrashTitle(report: String, version: String): String {
-    val cleanVersion = version.trim().ifEmpty { "?" }
-    for (rawLine in report.lineSequence()) {
+fun extractCrashTitle(report: String, version: String, keepEnd: Boolean = false): String {
+    val fallbackVersion = version.trim().ifEmpty { "?" }
+    val slice = relevantCrashSlice(report, keepEnd)
+    val effectiveVersion = extractCrashLogVersion(slice, keepEnd)
+        ?: extractCrashLogVersion(report, keepEnd)
+        ?: fallbackVersion
+    for (rawLine in slice.lineSequence()) {
         val line = rawLine.trim()
         if (line.isEmpty()) continue
         if (ISO_TIMESTAMP_LINE.matches(line)) continue
@@ -34,10 +77,10 @@ fun extractCrashTitle(report: String, version: String): String {
 
         val simpleName = className.substringAfterLast('.')
         if (simpleName.isNotEmpty()) {
-            return "Crash ($cleanVersion): $simpleName"
+            return "Crash ($effectiveVersion): $simpleName"
         }
     }
-    return "Crash ($cleanVersion)"
+    return "Crash ($effectiveVersion)"
 }
 
 /**
@@ -47,11 +90,21 @@ fun formatCrashReportMarkdown(
     report: String,
     version: String = getAppVersion(),
     system: String = crashSystemSummary(),
+    keepEnd: Boolean = false,
+): String {
+    val versionDisplay = resolveVersionDisplay(report, version, keepEnd)
+    return formatCrashReportMarkdownResolved(report, versionDisplay, system)
+}
+
+private fun formatCrashReportMarkdownResolved(
+    report: String,
+    versionDisplay: String,
+    system: String,
 ): String {
     val safeReport = report.trim().replace("```", "'''")
     return buildString {
         append("### Environment\n")
-        append("- **Noteelus**: ").append(version.trim().ifEmpty { "?" }).append('\n')
+        append("- **Noteelus**: ").append(versionDisplay).append('\n')
         append("- **System**: ").append(system.trim().ifEmpty { "?" }).append("\n\n")
         append("### Steps to reproduce (optional)\n")
         append("<!-- Describe what you were doing right before the crash -->\n\n")
@@ -73,10 +126,11 @@ fun buildGitHubCrashIssueUrl(
     system: String = crashSystemSummary(),
     keepEnd: Boolean = false,
 ): String {
-    val title = extractCrashTitle(report, version)
+    val title = extractCrashTitle(report, version, keepEnd = keepEnd)
+    val versionDisplay = resolveVersionDisplay(report, version, keepEnd)
 
     fun urlFor(reportText: String): String {
-        val body = formatCrashReportMarkdown(reportText, version, system)
+        val body = formatCrashReportMarkdownResolved(reportText, versionDisplay, system)
         return buildString {
             append(CRASH_REPORT_GITHUB_ISSUES_NEW_URL)
             append("?labels=").append(percentEncodeRfc3986(CRASH_REPORT_GITHUB_LABEL))

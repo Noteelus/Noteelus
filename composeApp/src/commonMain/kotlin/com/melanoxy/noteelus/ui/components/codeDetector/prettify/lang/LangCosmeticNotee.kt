@@ -30,19 +30,19 @@ class LangCosmeticNotee : Lang() {
         //symbols. A + is no mark: it starts no item of a list
         fallthroughStylePatterns.new(
             Prettify.PR_TAG,
-            Regex("^([~*|{}]|->)")
+            Regex("^([~*|\\{\\}]|->)")
         )
 
         //variables
         fallthroughStylePatterns.new(
             Prettify.PR_DECLARATION,
-            Regex("\\$\\{[^}]*\\}|\\$[a-zA-Z0-9_]+")
+            Regex("\\$\\{[^\\}]*\\}|\\$[a-zA-Z0-9_]+")
          )
 
         // directive: ::var[…]{…}, :red[…], :::details[…], its colons, its name and the bracket after it
         fallthroughStylePatterns.new(
             Prettify.PR_TYPE,
-            Regex("^:{1,3}[a-zA-Z][\\w-]*[\\[{]")
+            Regex("^:{1,3}[a-zA-Z][\\w-]*[\\[\\{]")
         )
 
         // A uuid, as the one of the note a ::note line links to: greyed, so that its label reads
