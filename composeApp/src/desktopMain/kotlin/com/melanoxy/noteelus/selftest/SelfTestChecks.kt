@@ -75,6 +75,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
 import java.util.UUID
+import java.util.jar.JarFile
 import kotlin.io.encoding.Base64
 import kotlin.io.path.createTempDirectory
 import java.util.zip.ZipInputStream
@@ -94,6 +95,7 @@ internal class Check(val name: String, val run: suspend () -> String?)
 // the first time: when it cannot start, each of them says why, and the others still run
 internal fun selfTestChecks(app: () -> SelfTestApp): List<Check> = listOf(
     Check("java runtime") { javaRuntime() },
+    Check("bytecode verification") { bytecodeVerification() },
     Check("data folder and database") { app().dataFolderAndDatabase() },
     Check("Notee 1 note, undo and redo") { app().noteeReferenceNote() },
     Check("rendered pane in English") { app().renderedPane(AppLanguage.English, ThemeMode.Light) },
@@ -130,6 +132,50 @@ internal fun selfTestChecks(app: () -> SelfTestApp): List<Check> = listOf(
     Check("demo content") { app().demoContent() },
     Check("files of the notes") { app().noteFiles() },
 )
+
+private fun bytecodeVerification(): String {
+    val loader = Check::class.java.classLoader
+    val location = Check::class.java.protectionDomain?.codeSource?.location?.toURI()?.let(::File)
+        ?: return "skipped (no code source)"
+    val classNames = mutableListOf<String>()
+    if (location.isFile && location.name.endsWith(".jar", ignoreCase = true)) {
+        JarFile(location).use { jar ->
+            val entries = jar.entries()
+            while (entries.hasMoreElements()) {
+                val name = entries.nextElement().name
+                if (name.startsWith("com/melanoxy/noteelus/") && name.endsWith(".class")) {
+                    classNames += name.removeSuffix(".class").replace('/', '.')
+                }
+            }
+        }
+    } else if (location.isDirectory) {
+        location.walkTopDown()
+            .filter { it.isFile && it.extension == "class" }
+            .forEach { file ->
+                val rel = file.relativeTo(location).invariantSeparatorsPath
+                if (rel.startsWith("com/melanoxy/noteelus/")) {
+                    classNames += rel.removeSuffix(".class").replace('/', '.')
+                }
+            }
+    }
+    check(classNames.isNotEmpty()) { "no com.melanoxy.noteelus classes found in $location" }
+    val failures = mutableListOf<String>()
+    for (cls in classNames) {
+        try {
+            Class.forName(cls, false, loader).declaredMethods
+        } catch (e: VerifyError) {
+            failures += "$cls: VerifyError: ${e.message?.lineSequence()?.firstOrNull()}"
+        } catch (e: ClassFormatError) {
+            failures += "$cls: ClassFormatError: ${e.message?.lineSequence()?.firstOrNull()}"
+        } catch (_: LinkageError) {
+            // Optional platform-specific class not present on this OS
+        }
+    }
+    check(failures.isEmpty()) {
+        "${failures.size} class(es) failed JVM verification: " + failures.take(5).joinToString("; ")
+    }
+    return "${classNames.size} classes verified"
+}
 
 // The demonstration notes made in the self-test's data, as Réglages makes them: their files read
 // from the shrunk build's resources, their attachments in the data folder, and the reference note

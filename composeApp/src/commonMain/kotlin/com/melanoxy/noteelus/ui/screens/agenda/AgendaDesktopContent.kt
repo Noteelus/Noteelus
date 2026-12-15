@@ -2255,27 +2255,12 @@ fun AgendaTaskRow(
         }
     }
 
-    val taskCardBaseBg = if (Notee.colors.isDark) {
-        Color.White.copy(alpha = if (task.done) 0.03f else 0.055f).compositeOver(Notee.colors.cardBg)
-    } else {
-        if (task.done) Notee.colors.cardBg.copy(alpha = 0.78f) else Notee.colors.cardBg
-    }
-    val taskCardBg = if (hovered || menuOpen) {
-        if (Notee.colors.isDark) {
-            Color.White.copy(alpha = 0.085f).compositeOver(Notee.colors.cardBg)
-        } else {
-            Notee.colors.insetBgSoft.compositeOver(Notee.colors.cardBg)
-        }
-    } else {
-        taskCardBaseBg
-    }
-    val taskCardBorder = when {
-        task.priority && !task.done -> Notee.colors.accent.copy(alpha = 0.55f)
-        substepsOpen || hovered || menuOpen -> Notee.colors.accent.copy(alpha = 0.42f)
-        task.done -> Notee.colors.divider
-        else -> if (Notee.colors.isDark) Notee.colors.divider else Notee.colors.cardBorder
-    }
-    val railColor = if (task.done) Notee.colors.textHint else Notee.colors.accent
+    val cardStyle = resolveAgendaTaskCardStyle(
+        done = task.done,
+        priority = task.priority,
+        highlighted = substepsOpen || hovered || menuOpen,
+        hoveredOrMenu = hovered || menuOpen,
+    )
 
     Box(
         modifier = Modifier
@@ -2288,13 +2273,13 @@ fun AgendaTaskRow(
             }
             .alpha(if (task.done) 0.72f else 1f)
             .clip(RoundedCornerShape(7.dp))
-            .background(taskCardBg)
+            .background(cardStyle.bg)
             .border(
                 width = if ((task.priority && !task.done) || substepsOpen || hovered || menuOpen) 1.dp else 0.75.dp,
-                color = taskCardBorder,
+                color = cardStyle.border,
                 shape = RoundedCornerShape(7.dp),
             )
-            .agendaTaskLeftRail(color = railColor, dashed = false)
+            .agendaTaskLeftRail(color = cardStyle.railColor, dashed = false)
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(interactionSource = interaction, indication = null, onClick = onToggleDone)
             .padding(start = 8.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
@@ -2395,7 +2380,7 @@ fun AgendaTaskRow(
                     }
                 }
                 if (substepsOpen && subtaskViews.isNotEmpty()) {
-                    val taskRowBg = taskCardBg.compositeOver(Notee.colors.cardBg)
+                    val taskRowBg = cardStyle.compositeBg
                     Column(
                         verticalArrangement = Arrangement.spacedBy(3.dp),
                         modifier = Modifier.fillMaxWidth().padding(top = 1.dp),
@@ -2551,7 +2536,7 @@ fun AgendaTaskRow(
                     .align(Alignment.TopEnd)
                     .size(18.dp)
                     .clip(RoundedCornerShape(5.dp))
-                    .background(taskCardBg.compositeOver(Notee.colors.cardBg)),
+                    .background(cardStyle.compositeBg),
                 contentAlignment = Alignment.Center,
             ) {
                 NoteeIconButton(
@@ -2649,26 +2634,12 @@ fun AgendaScheduledSubtaskRow(
     val currentOnDragEnd by rememberUpdatedState(onDragEnd)
     val currentOnDragCancel by rememberUpdatedState(onDragCancel)
 
-    val subCardBaseBg = if (Notee.colors.isDark) {
-        Color.White.copy(alpha = if (st.done) 0.03f else 0.055f).compositeOver(Notee.colors.cardBg)
-    } else {
-        if (st.done) Notee.colors.cardBg.copy(alpha = 0.78f) else Notee.colors.cardBg
-    }
-    val subCardBg = if (hovered || menuOpen) {
-        if (Notee.colors.isDark) {
-            Color.White.copy(alpha = 0.085f).compositeOver(Notee.colors.cardBg)
-        } else {
-            Notee.colors.insetBgSoft.compositeOver(Notee.colors.cardBg)
-        }
-    } else {
-        subCardBaseBg
-    }
-    val subCardBorder = when {
-        hovered || menuOpen -> Notee.colors.accent.copy(alpha = 0.42f)
-        st.done -> Notee.colors.divider
-        else -> if (Notee.colors.isDark) Notee.colors.divider else Notee.colors.cardBorder
-    }
-    val railColor = if (st.done) Notee.colors.textHint else Notee.colors.accent
+    val cardStyle = resolveAgendaTaskCardStyle(
+        done = st.done,
+        priority = false,
+        highlighted = hovered || menuOpen,
+        hoveredOrMenu = hovered || menuOpen,
+    )
 
     Box(
         modifier = Modifier
@@ -2676,13 +2647,13 @@ fun AgendaScheduledSubtaskRow(
             .onGloballyPositioned { rowCoords = it }
             .alpha(if (st.done) 0.72f else 1f)
             .clip(RoundedCornerShape(7.dp))
-            .background(subCardBg)
+            .background(cardStyle.bg)
             .border(
                 width = if (hovered || menuOpen) 1.dp else 0.75.dp,
-                color = subCardBorder,
+                color = cardStyle.border,
                 shape = RoundedCornerShape(7.dp),
             )
-            .agendaTaskLeftRail(color = railColor, dashed = true)
+            .agendaTaskLeftRail(color = cardStyle.railColor, dashed = true)
             .testTag("agenda_day_scheduled_subtask_${st.id}")
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(interactionSource = interaction, indication = null, onClick = onToggleDone)
@@ -2855,7 +2826,7 @@ fun AgendaScheduledSubtaskRow(
                     .align(Alignment.TopEnd)
                     .size(18.dp)
                     .clip(RoundedCornerShape(5.dp))
-                    .background(subCardBg.compositeOver(Notee.colors.cardBg)),
+                    .background(cardStyle.compositeBg),
                 contentAlignment = Alignment.Center,
             ) {
                 NoteeIconButton(
@@ -3188,6 +3159,45 @@ fun AgendaPinnedNoteChip(
             )
         }
     }
+}
+
+private class AgendaTaskCardStyle(
+    val bg: Color,
+    val border: Color,
+    val railColor: Color,
+    val compositeBg: Color,
+)
+
+@Composable
+private fun resolveAgendaTaskCardStyle(
+    done: Boolean,
+    priority: Boolean,
+    highlighted: Boolean,
+    hoveredOrMenu: Boolean,
+): AgendaTaskCardStyle {
+    val isDark = Notee.colors.isDark
+    val cardBg = Notee.colors.cardBg
+    val bg = when {
+        hoveredOrMenu && isDark -> Color.White.copy(alpha = 0.085f).compositeOver(cardBg)
+        hoveredOrMenu -> Notee.colors.insetBgSoft.compositeOver(cardBg)
+        isDark -> Color.White.copy(alpha = if (done) 0.03f else 0.055f).compositeOver(cardBg)
+        done -> cardBg.copy(alpha = 0.78f)
+        else -> cardBg
+    }
+    val border = when {
+        priority && !done -> Notee.colors.accent.copy(alpha = 0.55f)
+        highlighted -> Notee.colors.accent.copy(alpha = 0.42f)
+        done -> Notee.colors.divider
+        isDark -> Notee.colors.divider
+        else -> Notee.colors.cardBorder
+    }
+    val railColor = if (done) Notee.colors.textHint else Notee.colors.accent
+    return AgendaTaskCardStyle(
+        bg = bg,
+        border = border,
+        railColor = railColor,
+        compositeBg = bg.compositeOver(cardBg),
+    )
 }
 
 private fun Modifier.agendaTaskLeftRail(
