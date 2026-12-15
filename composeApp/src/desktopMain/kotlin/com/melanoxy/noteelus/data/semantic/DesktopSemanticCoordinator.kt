@@ -2,6 +2,8 @@ package com.melanoxy.noteelus.data.semantic
 
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardEntry
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardHistoryStore
+import com.melanoxy.noteelus.data.drive.DriveSync
+import com.melanoxy.noteelus.data.lan.LanSpaceService
 import com.melanoxy.noteelus.data.local.dao.DocumentFileDao
 import com.melanoxy.noteelus.data.local.dao.SemanticIndexStats
 import com.melanoxy.noteelus.data.local.dao.SemanticVectorDao
@@ -50,6 +52,8 @@ class DesktopSemanticCoordinator(
     private val appLock: AppLock? = koin.getOrNull()
     private val mediaEditorEngine: MediaEditorEngine? = koin.getOrNull()
     private val driveSyncService: SemanticDriveSyncService? = koin.getOrNullIfOpen()
+    private val driveSync: DriveSync? = koin.getOrNullIfOpen()
+    private val lanSpaceService: LanSpaceService? = koin.getOrNullIfOpen()
 
     private val modelManager = SemanticModelManager(
         modelsRootDir = File(appDataDirectory(), "semantic-models"),
@@ -84,6 +88,8 @@ class DesktopSemanticCoordinator(
         modelManager = modelManager,
         engine = engine,
         driveSyncService = driveSyncService,
+        driveLocalMediaVersion = driveSync?.localMediaVersion,
+        lanLocalMediaVersion = lanSpaceService?.localMediaVersionFlow,
         scope = scope,
     )
 

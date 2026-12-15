@@ -125,7 +125,10 @@ class NotesMapEngine(
         const val MIN_STORED_SIMILARITY = 0.45f
         const val MAX_SEMANTIC_NEIGHBORS = 6
         private const val FINGERPRINT_BUCKETS = 64
-        private const val CLUSTER_LINK_THRESHOLD = 0.66f
+        private const val CLUSTER_LINK_THRESHOLD = 0.64f
+        private const val ANISOTROPY_MIN_NODES = 5
+        private const val ANISOTROPY_MIN_MEAN_NORM = 0.25f
+        private const val ANISOTROPY_MIN_RAW_COSINE = 0.40f
         private const val MAX_CHUNKS_PER_NODE = 12
         private const val MAX_CONCEPTS_PER_NODE = 5
         private const val PCA_POWER_ITERATIONS = 25
@@ -435,6 +438,7 @@ class NotesMapEngine(
         if (indexedIds.size >= 2) {
             val topNeighborsById = Array(indexedIds.size) { mutableListOf<Pair<Int, Float>>() }
             val vectors = Array(indexedIds.size) { centroidsByNodeId.getValue(indexedIds[it]) }
+            val projected = computeAnisotropyRemovedVectors(indexedIds, vectors)
 
             for (i in indexedIds.indices) {
                 val vi = vectors[i]
@@ -443,7 +447,17 @@ class NotesMapEngine(
                     val idB = indexedIds[j]
                     val pair = idA to idB
                     if (pair in attachmentPairSet) continue
-                    val sim = dotProduct(vi, vectors[j])
+                    val sim = if (projected != null) {
+                        val rawSim = dotProduct(vi, vectors[j])
+                        if (rawSim < ANISOTROPY_MIN_RAW_COSINE) {
+                            0f
+                        } else {
+                            val centered = dotProduct(projected[i], projected[j])
+                            (0.5f + 0.5f * centered).coerceIn(0f, 1f)
+                        }
+                    } else {
+                        dotProduct(vi, vectors[j])
+                    }
                     if (sim >= MIN_STORED_SIMILARITY) {
                         topNeighborsById[i] += j to sim
                         topNeighborsById[j] += i to sim
@@ -888,6 +902,48 @@ class NotesMapEngine(
         return out.toList()
     }
 
+    private fun computeAnisotropyRemovedVectors(
+        indexedIds: List<String>,
+        vectors: Array<FloatArray>,
+    ): Array<FloatArray>? {
+        if (indexedIds.size < ANISOTROPY_MIN_NODES) return null
+        val dims = vectors[0].size
+        if (dims == 0) return null
+
+        val noteIndices = indexedIds.indices.filter { indexedIds[it].startsWith("note:") }
+        val basisIndices = if (noteIndices.size >= ANISOTROPY_MIN_NODES) noteIndices else indexedIds.indices.toList()
+        val mu = FloatArray(dims)
+        for (idx in basisIndices) {
+            val v = vectors[idx]
+            if (v.size != dims) return null
+            for (d in 0 until dims) mu[d] += v[d]
+        }
+        val invN = 1f / basisIndices.size.toFloat()
+        var meanSq = 0f
+        for (d in 0 until dims) {
+            mu[d] *= invN
+            meanSq += mu[d] * mu[d]
+        }
+        val meanNorm = sqrt(meanSq)
+        if (meanNorm < ANISOTROPY_MIN_MEAN_NORM) return null
+
+        val uMu = FloatArray(dims) { d -> mu[d] / meanNorm }
+        return Array(vectors.size) { i ->
+            val vi = vectors[i]
+            val proj = dotProduct(vi, uMu)
+            val diff = FloatArray(dims) { d -> vi[d] - proj * uMu[d] }
+            var sumSq = 0f
+            for (d in 0 until dims) sumSq += diff[d] * diff[d]
+            val norm = sqrt(sumSq)
+            if (norm > 1e-5f) {
+                for (d in 0 until dims) diff[d] /= norm
+            } else {
+                diff.fill(0f)
+            }
+            diff
+        }
+    }
+
     private fun dotProduct(a: FloatArray, b: FloatArray): Float {
         if (a.size != b.size) return 0f
         var acc = 0f
@@ -1138,7 +1194,7 @@ fun filterLocalNeighborhood(
     graph: NotesMapGraph,
     centerNodeId: String,
     hops: Int = 1,
-    minSemanticSimilarity: Float = 0.65f,
+    minSemanticSimilarity: Float = 0.62f,
     includeExplicit: Boolean = true,
     includeSemantic: Boolean = true,
     includeMedia: Boolean = true,

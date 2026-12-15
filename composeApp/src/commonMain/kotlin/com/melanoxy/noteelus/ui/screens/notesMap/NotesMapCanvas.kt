@@ -137,7 +137,7 @@ data class NotesMapSpaceOption(
 data class NotesMapFilterState(
     val viewMode: NotesMapViewMode = NotesMapViewMode.GLOBAL,
     val selectedSpaceId: Long? = null,
-    val similarityThreshold: Float = 0.65f,
+    val similarityThreshold: Float = 0.62f,
     val showSemanticEdges: Boolean = true,
     val showExplicitLinks: Boolean = true,
     val showMediaNodes: Boolean = true,

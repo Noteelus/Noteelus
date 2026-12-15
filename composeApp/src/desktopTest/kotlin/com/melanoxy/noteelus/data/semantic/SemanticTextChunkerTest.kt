@@ -108,4 +108,33 @@ class SemanticTextChunkerTest {
             assertFalse(noise in joined, "Did not expect '$noise' in cleaned output:\n$joined")
         }
     }
+
+    @Test
+    fun cleanNoteeTextSkipsSyntaxExampleFencesAndCapsLargeCodeBlocks() {
+        val codeLines = (1..25).joinToString("\n") { i -> "val item$i = computeValue($i)" }
+        val raw = """
+            ```notee Aide mémoire syntaxe
+            ::var[Exemple]{min=0 max=100}
+            :::details[Section]{open}
+            :::
+            ```
+            ```markdown Aperçu formatage
+            **gras** et :red[rouge]
+            ```
+            ```kotlin Calcul principal
+            __CODE_LINES__
+            ```
+        """.trimIndent().replace("__CODE_LINES__", codeLines)
+
+        val cleaned = SemanticTextChunker.cleanNoteeText(raw)
+        val joined = cleaned.joinToString("\n") { it.second }
+
+        assertTrue("Aide mémoire syntaxe" in joined)
+        assertTrue("Aperçu formatage" in joined)
+        assertTrue("Calcul principal" in joined)
+        assertFalse("::var[Exemple]" in joined)
+        assertFalse(":red[rouge]" in joined)
+        assertTrue("item1" in joined)
+        assertFalse("item20" in joined, "Large code fences should be capped cleanly")
+    }
 }

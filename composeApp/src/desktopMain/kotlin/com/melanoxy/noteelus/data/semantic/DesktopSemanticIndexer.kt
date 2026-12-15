@@ -43,7 +43,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.RandomAccessFile
 import kotlin.time.Clock
 
 private const val MAX_ATTACHMENT_BYTES = 50L * 1024 * 1024
@@ -85,6 +87,8 @@ class DesktopSemanticIndexer(
     private val modelManager: SemanticModelManager,
     private val engine: OnnxEmbeddingGemmaEngine,
     private val driveSyncService: SemanticDriveSyncService?,
+    private val driveLocalMediaVersion: StateFlow<Long>? = null,
+    private val lanLocalMediaVersion: StateFlow<Long>? = null,
     private val scope: CoroutineScope,
     private val clock: Clock = Clock.System,
 ) {
@@ -100,6 +104,8 @@ class DesktopSemanticIndexer(
         observerJob = scope.launch {
             val lockFlow = appLock?.state ?: MutableStateFlow(null)
             val vaultFlow = vault?.state ?: MutableStateFlow(null)
+            val driveMediaFlow = driveLocalMediaVersion ?: MutableStateFlow(0L)
+            val lanMediaFlow = lanLocalMediaVersion ?: MutableStateFlow(0L)
             combine(
                 noteRepository.getSpacesTreeFlow(),
                 settingsStore.configFlow,
@@ -107,6 +113,7 @@ class DesktopSemanticIndexer(
                 vaultFlow,
                 lockFlow,
             ) { _, _, _, _, _ -> Unit }
+                .combine(combine(driveMediaFlow, lanMediaFlow) { d, l -> d to l }) { _, _ -> Unit }
                 .collectLatest {
                     scheduleIndex()
                 }
@@ -187,7 +194,7 @@ class DesktopSemanticIndexer(
                 } else {
                     noteRepository.withTheirTexts(listOf(target.note)).firstOrNull() ?: continue
                 }
-                val contentHash = sha256Hex("${modelVersion}|n2|${resolvedNote.title}|${resolvedNote.content}")
+                val contentHash = sha256Hex("${modelVersion}|n3|${resolvedNote.title}|${resolvedNote.content}")
                 val currentRows = existingByOwner[ownerKind to resolvedNote.uuid].orEmpty()
                 if (!forceRebuild && currentRows.isNotEmpty() && currentRows.all { it.contentHash == contentHash && it.modelVersion == modelVersion }) {
                     continue
@@ -267,14 +274,79 @@ class DesktopSemanticIndexer(
                     continue
                 }
 
-                val bytes = readAttachmentBytes(att.storedName, att.containerUuid) ?: continue
+                val plainSourceFile = if (!att.isEncrypted) {
+                    File("${storage.getStoragePath()}/${att.storedName}").takeIf { it.isFile && it.length() > 0L }
+                } else {
+                    null
+                }
                 val modalitySignature = when (kind) {
                     GalleryKind.Picture, GalleryKind.Gif -> "v=$visionReady"
                     GalleryKind.Video -> "v=$visionReady:a=$audioReady"
                     GalleryKind.Sound -> "a=$audioReady"
                     GalleryKind.Other -> "t=true"
                 }
-                val contentHash = sha256Hex("${modelVersion}|m2|${modalitySignature}|${att.displayName}|${att.legend.orEmpty()}|${bytes.size}|${md5Hex(bytes)}")
+
+                var resolvedBytes: ByteArray? = null
+                var plainPosterBytes: ByteArray? = null
+                val fingerprint: String = when (kind) {
+                    GalleryKind.Video -> {
+                        if (!att.isEncrypted) {
+                            if (plainSourceFile != null) {
+                                val fp = withContext(Dispatchers.IO) { fastFileFingerprint(plainSourceFile) }
+                                if (audioReady && plainSourceFile.length() <= MAX_ATTACHMENT_BYTES) {
+                                    resolvedBytes = storage.readFile(plainSourceFile.absolutePath)
+                                }
+                                "full|$fp"
+                            } else if (visionReady && runCatching { storage.posterFileExists(att.storedName) }.getOrDefault(false)) {
+                                val poster = runCatching { storage.readFile(storage.posterPathOf(att.storedName)) }.getOrNull()
+                                if (poster == null || poster.isEmpty()) continue
+                                plainPosterBytes = poster
+                                "poster|${poster.size}|${md5Hex(poster)}"
+                            } else {
+                                continue
+                            }
+                        } else {
+                            val poster = if (visionReady) {
+                                val v = vault
+                                v?.shownPosterPathOf(att.containerUuid!!, att.storedName)?.let { v.openPicture(it) }
+                            } else {
+                                null
+                            }
+                            val fullSealed = if (audioReady) {
+                                readAttachmentBytes(att.storedName, att.containerUuid)
+                            } else {
+                                null
+                            }
+                            if (poster == null && fullSealed == null) continue
+                            plainPosterBytes = poster
+                            resolvedBytes = fullSealed
+                            buildString {
+                                if (poster != null) append("sealed-poster:${poster.size}:${md5Hex(poster)}")
+                                if (fullSealed != null) {
+                                    if (isNotEmpty()) append('|')
+                                    append("sealed-full:${fullSealed.size}:${md5Hex(fullSealed)}")
+                                }
+                            }
+                        }
+                    }
+                    GalleryKind.Sound -> {
+                        if (!att.isEncrypted && plainSourceFile != null && plainSourceFile.length() > MAX_ATTACHMENT_BYTES) {
+                            resolvedBytes = ByteArray(0)
+                            "full|" + withContext(Dispatchers.IO) { fastFileFingerprint(plainSourceFile) }
+                        } else {
+                            val b = readAttachmentBytes(att.storedName, att.containerUuid) ?: continue
+                            resolvedBytes = b
+                            "${b.size}|${md5Hex(b)}"
+                        }
+                    }
+                    GalleryKind.Picture, GalleryKind.Gif, GalleryKind.Other -> {
+                        val b = readAttachmentBytes(att.storedName, att.containerUuid) ?: continue
+                        resolvedBytes = b
+                        "${b.size}|${md5Hex(b)}"
+                    }
+                }
+
+                val contentHash = sha256Hex("${modelVersion}|m3|${modalitySignature}|${att.displayName}|${att.legend.orEmpty()}|${fingerprint}")
                 if (!forceRebuild && currentRows.isNotEmpty() && currentRows.all { it.contentHash == contentHash && it.modelVersion == modelVersion }) {
                     continue
                 }
@@ -286,15 +358,11 @@ class DesktopSemanticIndexer(
                     currentLabel = att.displayName,
                 )
 
-                val plainSourceFile = if (!att.isEncrypted) {
-                    File("${storage.getStoragePath()}/${att.storedName}").takeIf { it.isFile }
-                } else {
-                    null
-                }
                 val newEntities = mutableListOf<SemanticVectorEntity>()
                 when (kind) {
                     GalleryKind.Picture, GalleryKind.Gif -> {
-                        val vec = runMediaCatching(att.storedName, "image") { engine.embedImage(bytes) } ?: continue
+                        val imgBytes = resolvedBytes ?: continue
+                        val vec = runMediaCatching(att.storedName, "image") { engine.embedImage(imgBytes) } ?: continue
                         val quantized = SemanticVectorCodec.quantizeInt8(vec)
                         val itemKey = fileItemKey(att, 0)
                         buildEntity(
@@ -314,7 +382,20 @@ class DesktopSemanticIndexer(
                     }
                     GalleryKind.Video -> {
                         if (visionReady) {
-                            val frames = extractVideoKeyframes(att.storedName, att.containerUuid)
+                            val frames = if (plainSourceFile != null) {
+                                extractVideoKeyframes(att.storedName, null)
+                            } else {
+                                val poster = plainPosterBytes
+                                if (poster != null) {
+                                    val maxPatches = Gemma4ImagePreprocessor.DEFAULT_VIDEO_MAX_SOFT_TOKENS *
+                                        Gemma4ImagePreprocessor.POOLING_KERNEL_SIZE *
+                                        Gemma4ImagePreprocessor.POOLING_KERNEL_SIZE
+                                    runCatching { listOf(Gemma4ImagePreprocessor.decodeAndResizeRgb(poster, maxPatches)) }
+                                        .getOrDefault(emptyList())
+                                } else {
+                                    emptyList()
+                                }
+                            }
                             if (frames.isNotEmpty()) {
                                 val vec = runMediaCatching(att.storedName, "video") { engine.embedVideoFrames(frames) }
                                 if (vec != null) {
@@ -336,13 +417,13 @@ class DesktopSemanticIndexer(
                                 }
                             }
                         }
-                        if (audioReady) {
+                        if (audioReady && (plainSourceFile != null || (att.isEncrypted && resolvedBytes != null))) {
                             emitAudioWindowEntities(
                                 att = att,
                                 ownerKind = ownerKind,
                                 modelVersion = modelVersion,
                                 contentHash = contentHash,
-                                bytes = bytes,
+                                bytes = resolvedBytes ?: ByteArray(0),
                                 ext = ext,
                                 plainSourceFile = plainSourceFile,
                                 stage = "video-audio",
@@ -358,7 +439,7 @@ class DesktopSemanticIndexer(
                             ownerKind = ownerKind,
                             modelVersion = modelVersion,
                             contentHash = contentHash,
-                            bytes = bytes,
+                            bytes = resolvedBytes ?: ByteArray(0),
                             ext = ext,
                             plainSourceFile = plainSourceFile,
                             stage = "audio",
@@ -368,7 +449,8 @@ class DesktopSemanticIndexer(
                         )
                     }
                     GalleryKind.Other -> {
-                        val extracted = extractAttachmentTextFromBytes(bytes, att.displayName, ext) ?: continue
+                        val docBytes = resolvedBytes ?: continue
+                        val extracted = extractAttachmentTextFromBytes(docBytes, att.displayName, ext) ?: continue
                         val chunks = SemanticTextChunker.chunkNote(att.displayName, extracted, maxChunks = 12)
                         for (chunk in chunks) {
                             val vec = runMediaCatching(att.storedName, "document") {
@@ -453,6 +535,28 @@ class DesktopSemanticIndexer(
                 nowMillis = nowMillis,
             )?.let { out += it }
         }
+    }
+
+    private fun fastFileFingerprint(file: File): String {
+        val len = file.length()
+        val headSize = minOf(65_536L, len).toInt()
+        val tailStart = (len - 65_536L).coerceAtLeast(headSize.toLong())
+        val tailSize = (len - tailStart).toInt().coerceAtLeast(0)
+        val baos = ByteArrayOutputStream(headSize + tailSize)
+        RandomAccessFile(file, "r").use { raf ->
+            if (headSize > 0) {
+                val head = ByteArray(headSize)
+                raf.readFully(head)
+                baos.write(head)
+            }
+            if (tailSize > 0) {
+                raf.seek(tailStart)
+                val tail = ByteArray(tailSize)
+                raf.readFully(tail)
+                baos.write(tail)
+            }
+        }
+        return "$len:${md5Hex(baos.toByteArray())}"
     }
 
     private fun fileItemKey(att: IndexTargetAttachment, idx: Int): String =

@@ -29,11 +29,15 @@ object SemanticTextChunker {
     const val DEFAULT_OVERLAP_CHARS = 250
     const val MAX_CHUNKS_PER_NOTE = 24
     private const val MAX_SNIPPET_CHARS = 140
+    private const val CODE_FENCE_MAX_LINES = 12
+    private const val CODE_FENCE_MAX_CHARS = 600
 
     private val INLINE_EMBED_RE = Regex("""!\[([^\]]*)\]\(([^)\s]+)\)(?:\{[^}]*\})?""")
     private val BARE_URL_RE = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
     private val MULTI_SPACE_RE = Regex(""" {2,}""")
     private val QUOTED_STR_RE = Regex(""""([^"]+)"""")
+    private val TABLE_SEP_RE = Regex("""^[\s|:\-]+$""")
+    private val SYNTAX_EXAMPLE_LANGS = setOf("notee", "markdown", "md")
     private val MAP_COORDS_RE = Regex("""^\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*$""")
     private val MAP_ISO_COUNTRY_RE = Regex("""^[A-Z]{2}$""")
     private val MAP_ISO_DATE_RE = Regex("""^\d{4}-\d{2}-\d{2}$""")
@@ -275,11 +279,26 @@ object SemanticTextChunker {
         if (fenceTitle.isNotEmpty()) {
             out += baseLine to fenceTitle
         }
-        block.code.lineSequence().forEachIndexed { idx, line ->
-            val trimmed = line.trimEnd()
-            if (trimmed.isNotBlank()) {
-                out += (baseLine + 1 + idx) to trimmed
+        if (lang in SYNTAX_EXAMPLE_LANGS) return
+
+        var emittedLines = 0
+        var emittedChars = 0
+        val lines = block.code.lines()
+        for (idx in lines.indices) {
+            val trimmed = lines[idx].trimEnd()
+            val stripped = trimmed.trim()
+            if (stripped.isEmpty()) continue
+            if (stripped.startsWith("::") || TABLE_SEP_RE.matches(stripped)) continue
+            if (!stripped.any { it.isLetterOrDigit() }) continue
+            val remaining = CODE_FENCE_MAX_CHARS - emittedChars
+            if (remaining <= 0) break
+            val capped = if (trimmed.length > remaining) trimmed.take(remaining).trimEnd() else trimmed
+            if (capped.isNotBlank()) {
+                out += (baseLine + 1 + idx) to capped
+                emittedLines++
+                emittedChars += capped.length
             }
+            if (emittedLines >= CODE_FENCE_MAX_LINES || emittedChars >= CODE_FENCE_MAX_CHARS) break
         }
     }
 
