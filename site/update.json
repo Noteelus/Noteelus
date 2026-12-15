@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.217",
+  "version": "1.0.218",
   "publishedAt": "2026-12-15",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.217",
-  "summary": "- Added native **Whiteboard** (`Tableau blanc`) support for standalone canvas-first whiteboards (`board-canvas`), inline note whiteboards (`board {file=...}`), and live-embedded boards (`board {note=<uuid>}`), stored as `.noteeboard` files via `NoteFiles` with encrypted container sealing, Google Drive sync, ZIP backup, and PDF/JPG export support. - Built an infinite pan/zoom canvas with shapes (rectangle, ellipse, diamond), smart connectors, freehand drawing, text, sticky notes, frames, images, interactive Note Cards with Side Peek, floating desktop chrome with a bottom-right minimap, and a mobile dock. - Integrated visible board element text and Note Card links into Deep Search, Semantic chunking, and Notes Map, added safe Google Drive conflict preservation (`(conflit)` duplicate without merge markers), and exposed local MCP whiteboard tools (`read_whiteboard`, `create_whiteboard`, `update_whiteboard`).",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.218",
+  "summary": "- Improved **Google Tasks** OAuth reconnect on Desktop by requesting offline consent (`access_type=offline`, `prompt=consent`) and keeping the fallback refresh token when reconnecting an existing account. - Distinguished missing OAuth scopes from API-disabled HTTP `403` errors in **Google Tasks** sync and surfaced task sync errors directly in **Settings > Agenda**.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.217-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.217/Noteelus-1.0.217-mac-apple-silicon.pkg",
-      "size": 149748872,
-      "sha256": "2bc6c6f5ebe62049a585d8ed73585bfa76307785e715261f838307d4b48e7c8b"
+      "name": "Noteelus-1.0.218-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.218/Noteelus-1.0.218-mac-apple-silicon.pkg",
+      "size": 149765695,
+      "sha256": "cdd553f16adf6ba5945e39b67827766f381aa1fa470db503e43547a9b2e964b4"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.217-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.217/Noteelus-1.0.217-mac-intel.pkg",
-      "size": 163032170,
-      "sha256": "1b6054626a9f781b17ee7eb18260f1384047abbb382fd4226086e719ca030af8"
+      "name": "Noteelus-1.0.218-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.218/Noteelus-1.0.218-mac-intel.pkg",
+      "size": 163055221,
+      "sha256": "e40cf7697fbc979a47f066188b53f96655e1e3bbf963580c4abe40ec6d549193"
     },
     "windows": {
-      "name": "Noteelus-1.0.217-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.217/Noteelus-1.0.217-windows.exe",
-      "size": 112830857,
-      "sha256": "5e13dc0b34f080a72655e87264c12b9cae9bf0b676156b6de2893c13e91dd9ea"
+      "name": "Noteelus-1.0.218-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.218/Noteelus-1.0.218-windows.exe",
+      "size": 112847510,
+      "sha256": "98adfd2641504061a160ddf0502a76e8cdd11fc9cfb28dca8c061a7209555bda"
     },
     "android": {
-      "name": "Noteelus-1.0.217-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.217/Noteelus-1.0.217-android.apk",
+      "name": "Noteelus-1.0.218-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.218/Noteelus-1.0.218-android.apk",
       "size": 16693682,
-      "sha256": "bb5a7900d8fcd6690bc0b0a4e37f885b55a566d7419f8ef6662225041c28a515"
+      "sha256": "b5a9717cee09e18cb7b6582d1eae09ab55a3b627b0b67d315ac3d887d43e2ca9"
     }
   }
 }
