@@ -133,6 +133,23 @@ class DesktopDriveAuthTest {
         )
         val again = URI(authorizationUrl(CLIENT_ID, "http://127.0.0.1:5555", "challenge", "the-state", loginHint = EMAIL))
         assertEquals(EMAIL, queryOf(again.rawQuery)["login_hint"])
+        assertNull(queryOf(again.rawQuery)["prompt"])
+
+        val reconnect = URI(
+            authorizationUrl(
+                clientId = CLIENT_ID,
+                redirectUri = "http://127.0.0.1:5555",
+                challenge = "challenge",
+                state = "the-state",
+                loginHint = EMAIL,
+                includeGrantedScopes = true,
+                forceConsent = true,
+            )
+        )
+        val reconnectParams = queryOf(reconnect.rawQuery)
+        assertEquals("offline", reconnectParams["access_type"])
+        assertEquals("consent", reconnectParams["prompt"])
+        assertEquals("true", reconnectParams["include_granted_scopes"])
     }
 
     @Test

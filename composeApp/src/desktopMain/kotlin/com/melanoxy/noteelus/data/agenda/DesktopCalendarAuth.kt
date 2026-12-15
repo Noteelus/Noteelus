@@ -187,6 +187,7 @@ class DesktopCalendarAuth(
                 selectAccount = selectAccount,
                 scopes = listOf(CALENDAR_EVENTS_SCOPE, CALENDAR_LIST_READONLY_SCOPE, GOOGLE_TASKS_SCOPE),
                 includeGrantedScopes = expectedEmail != null,
+                forceConsent = expectedEmail != null,
             )
             if (!openBrowser(url)) return@withContext null
             val redirect = withTimeoutOrNull(timeout) { receiver.await() }
@@ -257,8 +258,13 @@ class DesktopCalendarAuth(
             "grant_type" to "authorization_code",
         )
         val granted = answer as? CalTokenAnswer.Granted ?: return null
-        val refresh = granted.refreshToken ?: return null
-        if (CALENDAR_EVENTS_SCOPE !in granted.scopes) return null
+        val fallbackRefresh = expectedEmail?.lowercase()?.let { key ->
+            slots[key]?.refreshToken ?: store.keyOf("$KEY_PREFIX$key")?.secret?.takeIf { it.isNotEmpty() }
+        }
+        val refresh = granted.refreshToken ?: fallbackRefresh ?: return null
+        val hasRequiredScope = CALENDAR_EVENTS_SCOPE in granted.scopes ||
+            (expectedEmail != null && GOOGLE_TASKS_SCOPE in granted.scopes)
+        if (!hasRequiredScope) return null
         val resolvedEmail = calendarAccountEmail(http, granted.accessToken)
             ?: runCatching { driveAccountEmail(http, granted.accessToken) }.getOrNull()
         if (expectedEmail != null && resolvedEmail != null && !resolvedEmail.equals(expectedEmail, ignoreCase = true)) {

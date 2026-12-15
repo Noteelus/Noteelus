@@ -5,6 +5,13 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.melanoxy.noteelus.data.drive.DriveAccount
 import com.melanoxy.noteelus.data.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveException
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import kotlin.test.assertFailsWith
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
@@ -248,5 +255,38 @@ class AgendaGoogleTasksSyncTest {
         syncService.syncForSpaces(listOf(space))
         assertTrue(syncService.needsReconnectEmails.value.isEmpty())
         assertTrue(syncService.syncState.value is AgendaGoogleTasksSyncStatus.Synced)
+    }
+
+    @Test
+    fun http403DistinguishesMissingScopeFromDisabledApi() = runTest {
+        val disabledClient = GoogleTasksClient(
+            http = HttpClient(MockEngine {
+                respond(
+                    content = """{"error":{"code":403,"message":"Google Tasks API has not been used in project 242726323767 before or it is disabled.","errors":[{"reason":"accessNotConfigured"}]}}""",
+                    status = HttpStatusCode.Forbidden,
+                    headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                )
+            }),
+            auth = calAuth,
+        )
+        val disabledErr = assertFailsWith<DriveException.Http> {
+            disabledClient.listTasks("perso@example.com")
+        }
+        assertEquals(403, disabledErr.status)
+        assertTrue(disabledErr.reason?.contains("accessNotConfigured") == true)
+
+        val scopeClient = GoogleTasksClient(
+            http = HttpClient(MockEngine {
+                respond(
+                    content = """{"error":{"code":403,"message":"Request had insufficient authentication scopes.","errors":[{"reason":"insufficientPermissions"}]}}""",
+                    status = HttpStatusCode.Forbidden,
+                    headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                )
+            }),
+            auth = calAuth,
+        )
+        assertFailsWith<TasksScopeMissingException> {
+            scopeClient.listTasks("perso@example.com")
+        }
     }
 }

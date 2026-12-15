@@ -91,18 +91,19 @@
       Data travels directly between the user's device and Google; it never goes through a server of the developer. Sign-in tokens stay locally on the device.
     </p>
 
-    <h2>Optional Google Calendar sync</h2>
+    <h2>Optional Google Calendar &amp; Tasks sync</h2>
     <p>
-      If the user also chooses to connect Google Calendar from <strong>Settings → Agenda &amp; Google Calendar</strong>, Noteelus requests incremental OAuth permission for two additional scopes:
+      If the user also chooses to connect Google Calendar &amp; Tasks from <strong>Settings → Agenda &amp; Google Calendar</strong>, Noteelus requests incremental OAuth permission for three additional scopes:
     </p>
     <ul>
       <li><code>https://www.googleapis.com/auth/calendar.calendarlist.readonly</code> — to list the user's calendars so they can select which calendars appear in the Weekly Agenda.</li>
       <li><code>https://www.googleapis.com/auth/calendar.events</code> — to display, create, update, and delete calendar events directly from Noteelus's Weekly Agenda.</li>
+      <li><code>https://www.googleapis.com/auth/tasks</code> — to synchronize Agenda tasks and scheduled subtasks bidirectionally with the user's Google Tasks list.</li>
     </ul>
     <p>
-      Calendar synchronization is strictly optional: initial Drive sign-in never requests Calendar scopes, and local Agenda magnets, tasks, and pinned notes work without connecting Google Calendar.
-      Calendar data and credentials travel directly between the user's device and Google's APIs, are cached locally on the device for offline access, and are never sent to the developer, shared with third parties, sold, used for advertising, or used to train AI/ML models.
-      Disconnecting Google Calendar in Settings immediately removes the Calendar OAuth token and clears cached calendar events on that device.
+      Calendar and Tasks synchronization are strictly optional: initial Drive sign-in never requests Calendar or Tasks scopes, and local Agenda magnets, tasks, and pinned notes work without connecting Google Calendar or Google Tasks.
+      Calendar and Tasks data and credentials travel directly between the user's device and Google's APIs, are cached locally on the device for offline access, and are never sent to the developer, shared with third parties, sold, used for advertising, or used to train AI/ML models.
+      Disconnecting Google Calendar in Settings immediately removes the OAuth token and clears cached calendar events and Google Tasks sync mappings on that device.
     </p>
 
     <h2>Revoking access and Google API Limited Use</h2>
