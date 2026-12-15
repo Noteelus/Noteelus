@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.220",
+  "version": "1.0.221",
   "publishedAt": "2026-12-15",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.220",
-  "summary": "- Fixed a Desktop release crash (`VerifyError` in `AgendaTaskRow` caused by ProGuard stackmap preverification on local inline `Color` slots) and added full JVM bytecode verification of all packaged classes to the release self-test.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.221",
+  "summary": "- Polished **Agenda** day task and scheduled subtask cards with balanced inset spacing around the rounded accent rail, symmetrical equal-length rounded dashes on subtasks, centered line-1 checkbox alignment, and cleaner trailing layout. - Removed the redundant `All day \u00b7` / `Journ\u00e9e \u00b7` prefix from **Agenda** timeline all-day event pills so full event titles remain readable across day columns. - Replaced all vanilla Material 3 text inputs and priority checkboxes across **Agenda** dialogs (tasks, details, weekly goal, link picker search, new note, and magnet manager) with Noteelus's Swiss Sheet `NoteeDialogTextField` (readable top labels, focus accent halo, search icons, clear button, and multi-line wrapping for long task titles).",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.220-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.220/Noteelus-1.0.220-mac-apple-silicon.pkg",
-      "size": 149796375,
-      "sha256": "5443a5ec5e4fedf58d43cae7f707972b7009b8a176b4ded9571bab2c24cc1638"
+      "name": "Noteelus-1.0.221-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.221/Noteelus-1.0.221-mac-apple-silicon.pkg",
+      "size": 149795178,
+      "sha256": "b99a15af8ac9377c2d9a9fe56a27078dc2aba21b5f58dad71ce37569be6b75e7"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.220-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.220/Noteelus-1.0.220-mac-intel.pkg",
-      "size": 163088228,
-      "sha256": "648799b6810c89ffc0cfd4ad82f24f206fb67e517457ee747cbf05ae25bbc5ac"
+      "name": "Noteelus-1.0.221-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.221/Noteelus-1.0.221-mac-intel.pkg",
+      "size": 163086941,
+      "sha256": "048b34a2670f11d319cca931b7dfcdd54661bf5c3b15973c8b7bdb329910b322"
     },
     "windows": {
-      "name": "Noteelus-1.0.220-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.220/Noteelus-1.0.220-windows.exe",
-      "size": 112889554,
-      "sha256": "dff8b8373cf2b0264d692aa6f4ba45b39141f97c9ed12e8ce776a1fc55865c42"
+      "name": "Noteelus-1.0.221-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.221/Noteelus-1.0.221-windows.exe",
+      "size": 112891734,
+      "sha256": "3b40c240cc30a255ecc59fd208644bd6f1e700af93478dad6715636395d29b25"
     },
     "android": {
-      "name": "Noteelus-1.0.220-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.220/Noteelus-1.0.220-android.apk",
+      "name": "Noteelus-1.0.221-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.221/Noteelus-1.0.221-android.apk",
       "size": 16693682,
-      "sha256": "4675f32e5ed9e7abc3e0c05992fc12de2cfed5f094568de8af46da903bae6b7b"
+      "sha256": "d512969e18a99d920ab05ae075731b3fa289e2945934c73faece54a67aa34ba8"
     }
   }
 }
