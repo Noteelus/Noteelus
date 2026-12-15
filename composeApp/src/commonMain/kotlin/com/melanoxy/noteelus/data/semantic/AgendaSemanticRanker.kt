@@ -135,3 +135,71 @@ fun <T> orderAgendaPickerItems(
 
     return AgendaPickerOrderedList(suggested = emptyList(), regular = regularItems)
 }
+
+sealed interface AgendaCrossTabSuggestion {
+    val id: String
+    val score: Float
+
+    data class Note(val noteUuid: String, override val score: Float) : AgendaCrossTabSuggestion {
+        override val id: String get() = "note:$noteUuid"
+    }
+
+    data class Attachment(
+        val storedName: String,
+        val modality: SemanticModality,
+        override val score: Float,
+    ) : AgendaCrossTabSuggestion {
+        override val id: String get() = "att:$storedName"
+    }
+
+    data class Event(val eventKey: String, override val score: Float) : AgendaCrossTabSuggestion {
+        override val id: String get() = "ev:$eventKey"
+    }
+
+    data class Task(val taskUuid: String, override val score: Float) : AgendaCrossTabSuggestion {
+        override val id: String get() = "task:$taskUuid"
+    }
+}
+
+fun buildCrossTabSuggestions(
+    scores: AgendaSemanticScores,
+    validNoteUuids: Set<String>,
+    validAttachmentStoredNames: Set<String>,
+    validEventKeys: Set<String>,
+    validTaskUuids: Set<String>,
+    maxItems: Int = 3,
+): List<AgendaCrossTabSuggestion> {
+    if (maxItems <= 0 || scores.isEmpty) return emptyList()
+
+    val candidates = ArrayList<Pair<Int, AgendaCrossTabSuggestion>>()
+    for ((uuid, score) in scores.noteScores) {
+        if (uuid in validNoteUuids) {
+            candidates += 0 to AgendaCrossTabSuggestion.Note(uuid, score)
+        }
+    }
+    for ((storedName, pair) in scores.attachmentScores) {
+        if (storedName in validAttachmentStoredNames) {
+            candidates += 1 to AgendaCrossTabSuggestion.Attachment(storedName, pair.second, pair.first)
+        }
+    }
+    for ((eventKey, score) in scores.eventScores) {
+        if (eventKey in validEventKeys) {
+            candidates += 2 to AgendaCrossTabSuggestion.Event(eventKey, score)
+        }
+    }
+    for ((taskUuid, score) in scores.taskScores) {
+        if (taskUuid in validTaskUuids) {
+            candidates += 3 to AgendaCrossTabSuggestion.Task(taskUuid, score)
+        }
+    }
+
+    if (candidates.isEmpty()) return emptyList()
+    return candidates
+        .sortedWith(
+            compareByDescending<Pair<Int, AgendaCrossTabSuggestion>> { it.second.score }
+                .thenBy { it.first }
+                .thenBy { it.second.id }
+        )
+        .take(maxItems)
+        .map { it.second }
+}

@@ -255,4 +255,53 @@ class AgendaSemanticRankerTest {
             db.close()
         }
     }
+
+    @Test
+    fun buildCrossTabSuggestionsMergesAllKindsByScoreAndRespectsValidityAndCap() {
+        val scores = AgendaSemanticScores(
+            noteScores = mapOf(
+                "n1" to 0.85f,
+                "n-invalid" to 0.99f,
+            ),
+            attachmentScores = mapOf(
+                "a1.pdf" to (0.91f to SemanticModality.TEXT),
+                "a-invalid.jpg" to (0.98f to SemanticModality.IMAGE),
+            ),
+            eventScores = mapOf(
+                "cal:ev1" to 0.85f,
+                "cal:ev2" to 0.78f,
+                "cal:ev-invalid" to 0.97f,
+            ),
+            taskScores = mapOf(
+                "t1" to 0.88f,
+                "t-invalid" to 0.96f,
+            ),
+        )
+        val result = buildCrossTabSuggestions(
+            scores = scores,
+            validNoteUuids = setOf("n1"),
+            validAttachmentStoredNames = setOf("a1.pdf"),
+            validEventKeys = setOf("cal:ev1", "cal:ev2"),
+            validTaskUuids = setOf("t1"),
+            maxItems = 3,
+        )
+        // Expected order: a1.pdf (0.91), t1 (0.88), n1 (0.85 beats ev1 0.85 by kind priority Note < Event)
+        assertEquals(
+            listOf(
+                AgendaCrossTabSuggestion.Attachment("a1.pdf", SemanticModality.TEXT, 0.91f),
+                AgendaCrossTabSuggestion.Task("t1", 0.88f),
+                AgendaCrossTabSuggestion.Note("n1", 0.85f),
+            ),
+            result,
+        )
+        assertTrue(
+            buildCrossTabSuggestions(
+                scores = AgendaSemanticScores(),
+                validNoteUuids = setOf("n1"),
+                validAttachmentStoredNames = emptySet(),
+                validEventKeys = emptySet(),
+                validTaskUuids = emptySet(),
+            ).isEmpty(),
+        )
+    }
 }
