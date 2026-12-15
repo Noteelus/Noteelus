@@ -359,6 +359,7 @@ data class AgendaLinkableEvent(
     val allDay: Boolean,
     val colorHex: String? = null,
     val dateIso: String,
+    val eventEntity: AgendaCalendarEventCacheEntity? = null,
 )
 
 data class AgendaLinkableTask(
@@ -797,6 +798,7 @@ class AgendaRepository(
                     allDay = ev.allDay,
                     colorHex = ev.colorHex,
                     dateIso = dateIso,
+                    eventEntity = ev,
                 )
             }.sortedWith(
                 compareBy<AgendaLinkableEvent>(
@@ -1243,6 +1245,29 @@ class AgendaRepository(
                 dueDateIso = dueDateIso,
                 boardStatus = nextBoardStatus,
                 updatedAt = now,
+            )
+        )
+        onMutated()
+    }
+
+    suspend fun getTaskEntityByUuid(taskUuid: String): AgendaTaskEntity? =
+        agendaDao.taskByUuid(taskUuid)?.takeIf { it.deletedAt == null }
+
+    suspend fun updateDayTask(
+        taskUuid: String,
+        title: String,
+        priority: Boolean,
+        subtasks: List<AgendaSubtask>? = null,
+    ) {
+        val current = agendaDao.taskByUuid(taskUuid) ?: return
+        val cleanTitle = title.trim()
+        if (cleanTitle.isEmpty()) return
+        agendaDao.upsertTask(
+            current.copy(
+                title = cleanTitle,
+                priority = priority,
+                subtasksJson = if (subtasks != null) AgendaSubtaskCodec.encode(subtasks) else current.subtasksJson,
+                updatedAt = nowMs(),
             )
         )
         onMutated()

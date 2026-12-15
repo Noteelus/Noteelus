@@ -101,6 +101,7 @@ fun AgendaMobileContent(
     activeSpace: SpaceEntity?,
     defaultAccent: AccentColor,
     callbacks: AgendaUiCallbacks,
+    focusTarget: AgendaCalendarFocusTarget? = null,
     tasksNeedsReconnect: Boolean = false,
     nowMillis: Long? = null,
     initialDatePickerOpen: Boolean = false,
@@ -425,6 +426,7 @@ fun AgendaMobileContent(
                         onOpenNote = callbacks.onOpenNote,
                         onHourClick = { hour -> callbacks.onOpenNewEventAt(selectedIso, hour) },
                         nowMillis = effectiveNowMillis,
+                        focusTarget = focusTarget,
                     )
                 }
 
@@ -499,8 +501,18 @@ fun AgendaMobileContent(
                                     onOpenNoteId = callbacks.onOpenNote,
                                     onOpenAttachment = callbacks.onOpenAttachment,
                                     onOpenEvent = callbacks.onOpenLinkedEvent,
+                                    onEditEvent = callbacks.onEditLinkedEvent,
                                     onOpenTask = callbacks.onOpenLinkedTask,
+                                    onEditTask = callbacks.onEditLinkedTask,
+                                    onEdit = { callbacks.onEditBoardTask(tv) },
                                     onJumpToDate = callbacks.onJumpToDate,
+                                    onFocusSubtaskInCalendar = { subId, subDate ->
+                                        callbacks.onFocusTaskInCalendar(tv.task.uuid, subDate.toIso(), subId)
+                                    },
+                                    isFocused = focusTarget?.dateIso == selectedIso &&
+                                        focusTarget.taskUuid == tv.task.uuid &&
+                                        focusTarget.subtaskId == null,
+                                    focusNonce = focusTarget?.nonce ?: 0L,
                                     onToggleSubtask = { subId -> callbacks.onToggleBoardSubtask(tv.task.uuid, subId) },
                                     onRenameSubtask = { subId, newTitle -> callbacks.onRenameBoardSubtask(tv.task.uuid, subId, newTitle) },
                                     onDeleteSubtask = { subId -> callbacks.onDeleteBoardSubtask(tv.task.uuid, subId) },
@@ -534,7 +546,12 @@ fun AgendaMobileContent(
                                     onOpenNote = callbacks.onOpenNote,
                                     onOpenAttachment = callbacks.onOpenAttachment,
                                     onOpenEvent = callbacks.onOpenLinkedEvent,
+                                    onEditEvent = callbacks.onEditLinkedEvent,
                                     onOpenTask = callbacks.onOpenLinkedTask,
+                                    onEditTask = callbacks.onEditLinkedTask,
+                                    onRenameSubtask = { newTitle ->
+                                        callbacks.onRenameBoardSubtask(item.parentTaskUuid, item.subtaskView.subtask.id, newTitle)
+                                    },
                                     onLinkNote = { callbacks.onLinkNoteToSubtask(item.parentTaskUuid, item.subtaskView.subtask.id) },
                                     onUnlinkNote = { callbacks.onUnlinkNoteFromSubtask(item.parentTaskUuid, item.subtaskView.subtask.id) },
                                     onUnlinkAttachment = { callbacks.onUnlinkAttachmentFromSubtask(item.parentTaskUuid, item.subtaskView.subtask.id) },
@@ -542,6 +559,10 @@ fun AgendaMobileContent(
                                     onUnlinkTask = { callbacks.onUnlinkTaskFromSubtask(item.parentTaskUuid, item.subtaskView.subtask.id) },
                                     onClearDate = { callbacks.onSetSubtaskDueDate(item.parentTaskUuid, item.subtaskView.subtask.id, null) },
                                     onDeleteSubtask = { callbacks.onDeleteBoardSubtask(item.parentTaskUuid, item.subtaskView.subtask.id) },
+                                    isFocused = focusTarget?.dateIso == selectedIso &&
+                                        focusTarget.taskUuid == item.parentTaskUuid &&
+                                        focusTarget.subtaskId == item.subtaskView.subtask.id,
+                                    focusNonce = focusTarget?.nonce ?: 0L,
                                     alwaysShowActions = true,
                                 )
                             }
@@ -743,6 +764,7 @@ fun AgendaMobileContent(
                     snapshot = snapshot,
                     today = today,
                     callbacks = callbacks,
+                    focusTarget = focusTarget,
                 )
 
                 Column(
