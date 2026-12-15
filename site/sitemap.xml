@@ -29,6 +29,22 @@
     <priority>0.85</priority>
   </url>
   <url>
+    <loc>https://noteelus.github.io/compare/offline-travel-planner-app/</loc>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/compare/password-protected-notes-app/</loc>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/fr/alternative-notion/</loc>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/fr/application-notes-hors-ligne/</loc>
+    <priority>0.85</priority>
+  </url>
+  <url>
     <loc>https://noteelus.github.io/release-notes/</loc>
     <priority>0.8</priority>
   </url>
