@@ -258,7 +258,7 @@ fun NoteeAttachment(
             }
 
             NoteeAttachmentKind.Importing -> uiState.files.forEach { file ->
-                NoteeImportingAttachment(label = file.alt.ifEmpty { file.name })
+                NoteeImportingAttachment(label = attachmentLabelWithExtension(file.alt, file.name))
             }
 
             NoteeAttachmentKind.OnlineOnly -> uiState.files.forEachIndexed { index, file ->
@@ -322,7 +322,7 @@ fun NoteeAttachment(
 
 }
 
-// A file chip: its alt text, or its name when it has none. A tap opens the file; a trailing button saves a copy
+// A file chip: its alt text (with its extension), or its name when it has none. A tap opens the file; a trailing button saves a copy
 @Composable
 private fun NoteeFileAttachmentChip(file: NoteeAttachedFile, uiState: NoteeAttachmentUiState) {
     Row(
@@ -336,7 +336,7 @@ private fun NoteeFileAttachmentChip(file: NoteeAttachedFile, uiState: NoteeAttac
     ) {
         Text(
             modifier = Modifier.weight(1f),
-            text = file.alt.ifEmpty { file.name },
+            text = attachmentLabelWithExtension(file.alt, file.name),
             color = Notee.colors.text,
             style = NoteeStyle().copy(fontWeight = FontWeight.Normal),
         )
@@ -364,7 +364,7 @@ private fun NoteeMissingAttachment(file: NoteeAttachedFile, uiState: NoteeAttach
         when (val transfer = tempTransfers[file.name]) {
             null -> NoteeAbsentAttachment(file)
             else -> NoteeAttachmentOnItsWay(
-                label = file.alt.ifEmpty { file.name },
+                label = attachmentLabelWithExtension(file.alt, file.name),
                 failed = transfer == AttachmentTransfer.Failed,
                 notOnDriveYet = transfer == AttachmentTransfer.NotOnDrive,
                 onRetry = { uiState.onFetchTemp?.invoke(file) },
@@ -378,7 +378,7 @@ private fun NoteeMissingAttachment(file: NoteeAttachedFile, uiState: NoteeAttach
     when (val transfer = transfers[file.name]) {
         null -> NoteeAbsentAttachment(file)
         else -> NoteeAttachmentOnItsWay(
-            label = file.alt.ifEmpty { file.name },
+            label = attachmentLabelWithExtension(file.alt, file.name),
             failed = transfer == AttachmentTransfer.Failed,
             notOnDriveYet = transfer == AttachmentTransfer.NotOnDrive,
             isLanSpace = uiState.isLanSpace,
@@ -437,6 +437,7 @@ private fun NoteeOnlineOnlyAttachment(file: NoteeAttachedFile, uiState: NoteeAtt
                 onRename = uiState.onRenameCaption,
                 modifier = Modifier.fillMaxWidth(),
                 maxLines = 1,
+                showExtension = true,
             )
             Text(
                 text = subtitle,
@@ -906,7 +907,7 @@ private fun NoteeOnlineOnlyVideoCard(
 private fun NoteeAbsentAttachment(file: NoteeAttachedFile) {
     Column {
         Text(
-            text = file.alt.ifEmpty { file.name },
+            text = attachmentLabelWithExtension(file.alt, file.name),
             style = NoteeStyle().copy(fontWeight = FontWeight.Normal)
         )
         Text(
@@ -923,6 +924,24 @@ private fun NoteeAbsentAttachment(file: NoteeAttachedFile) {
 
 internal const val ATTACHMENT_NAME_FIELD_TEST_TAG = "attachment_name_rename_field"
 
+internal fun attachmentExtensionOf(storedName: String): String {
+    val leaf = storedName.substringAfterLast('/').substringAfterLast('\\')
+    val dot = leaf.lastIndexOf('.')
+    if (dot <= 0 || dot == leaf.lastIndex) return ""
+    val ext = leaf.substring(dot + 1)
+    return if (ext.any { it.isWhitespace() }) "" else ext
+}
+
+internal fun attachmentLabelWithExtension(
+    alt: String,
+    storedName: String,
+    fallbackExtension: String = "",
+): String {
+    val base = alt.trim().ifEmpty { storedName }
+    val ext = attachmentExtensionOf(storedName).ifEmpty { fallbackExtension.trim().trimStart('.') }.lowercase()
+    return if (ext.isEmpty() || base.endsWith(".$ext", ignoreCase = true)) base else "$base.$ext"
+}
+
 /**
  * Displays an attachment's caption (or stored filename when empty) and lets the user double-click
  * to edit the embed alt text inline when [onRename] is provided outside exports.
@@ -934,16 +953,18 @@ internal fun NoteeAttachmentEditableName(
     modifier: Modifier = Modifier,
     maxLines: Int = 1,
     style: TextStyle = NoteeStyle().copy(fontWeight = FontWeight.Normal),
+    showExtension: Boolean = false,
 ) {
     val colors = Notee.colors
-    val displayName = file.alt.ifEmpty { file.name }
+    val editableName = file.alt.ifEmpty { file.name }
+    val displayName = if (showExtension) attachmentLabelWithExtension(file.alt, file.name) else editableName
     val canRename = onRename != null && LocalPictureLoads.current == null
     val sessionKey = file.playbackKey
     var isEditing by remember(sessionKey) { mutableStateOf(false) }
-    var draft by remember(sessionKey) { mutableStateOf(TextFieldValue(displayName)) }
+    var draft by remember(sessionKey) { mutableStateOf(TextFieldValue(editableName)) }
     val currentFile by rememberUpdatedState(file)
     val currentOnRename by rememberUpdatedState(onRename)
-    val currentDisplayName by rememberUpdatedState(displayName)
+    val currentEditableName by rememberUpdatedState(editableName)
 
     LaunchedEffect(canRename) {
         if (!canRename) isEditing = false
@@ -963,7 +984,7 @@ internal fun NoteeAttachmentEditableName(
             finished = true
             isEditing = false
             val trimmed = draft.text.replace('\r', ' ').replace('\n', ' ').trim()
-            if (trimmed.isNotEmpty() && trimmed != currentDisplayName) {
+            if (trimmed.isNotEmpty() && trimmed != currentEditableName) {
                 currentOnRename?.invoke(currentFile, trimmed)
             }
         }
@@ -1030,7 +1051,7 @@ internal fun NoteeAttachmentEditableName(
                         indication = null,
                         onClick = {},
                         onDoubleClick = {
-                            draft = TextFieldValue(currentDisplayName, TextRange(0, currentDisplayName.length))
+                            draft = TextFieldValue(currentEditableName, TextRange(0, currentEditableName.length))
                             isEditing = true
                         },
                     )

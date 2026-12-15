@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
 import com.melanoxy.noteelus.data.services.NoteSnapshotReason
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.attachmentLabelWithExtension
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
@@ -499,7 +500,7 @@ private fun AttachmentDetailRow(
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = item.displayName,
+                text = attachmentLabelWithExtension(item.displayName, item.storedName, fallbackExtension = item.extension),
                 style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
