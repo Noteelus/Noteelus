@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.213] - 2026-12-15
+- Streamlined the **Agenda** link picker to **Notes** and **Attachments** tabs, allowing inline note creation directly from **Notes** and inline disk attachment import (into an existing or new host note) directly from **Attachments**.
+- Added **Agenda** side-note navigation tabs aggregating pinned, day, and task-linked notes in the split view.
+- Personalized file and PDF attachment cards with extension-specific styling.
+
 ## [1.0.212] - 2026-12-15
 - Allowed linking either notes or attachments (PJ) to **Agenda** tasks and subtasks via a tabbed picker, displaying clickable attachment chips and automatically reporting the host notes where linked attachments live onto the parent task.
 - Eliminated vertical hover layout shifts across **Agenda** subtasks, day tasks, and scheduled subtask rows.
