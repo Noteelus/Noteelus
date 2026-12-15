@@ -74,8 +74,9 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictu
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.PictureLoad
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.ExternalLink
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.FullWindow
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Maximize
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.Pause
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.VolumeDown
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.VolumeOff
@@ -95,6 +96,7 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_audio_pause
 import noteelus.composeapp.generated.resources.composition_audio_play
 import noteelus.composeapp.generated.resources.composition_audio_plays_outside
+import noteelus.composeapp.generated.resources.composition_large_fullscreen
 import noteelus.composeapp.generated.resources.composition_video_full_window
 import noteelus.composeapp.generated.resources.composition_video_mute
 import noteelus.composeapp.generated.resources.composition_video_seek
@@ -169,6 +171,7 @@ internal fun NoteeVideoPlayer(
     // pane a quick tap toggles the video's overlay controls (or « Agrandir » where there are no
     // selection controls), and onOpenLargeForScreenReaders still opens it
     onOpenLarge: (() -> Unit)? = null,
+    onOpenFullScreen: (() -> Unit)? = null,
     onTouchTap: (() -> Unit)? = null,
     showsHoldCue: () -> Boolean = { true },
     onOpenLargeForScreenReaders: (() -> Unit)? = onOpenLarge,
@@ -382,12 +385,31 @@ internal fun NoteeVideoPlayer(
                         )
                     }
                     NoteeTooltip(labelResourceId = Res.string.composition_video_full_window) {
-                        IconButton(onClick = { uiState.onFullWindow(file) }) {
+                        IconButton(
+                            onClick = { uiState.onFullWindow(file) },
+                            modifier = if (onOpenFullScreen != null) Modifier.size(36.dp) else Modifier,
+                        ) {
                             Icon(
-                                imageVector = NoteeIconPack.FullWindow,
+                                imageVector = ActionbarIconPack.ExternalLink,
                                 contentDescription = stringResource(Res.string.composition_video_full_window),
-                                tint = colors.icon
+                                tint = colors.icon,
+                                modifier = if (onOpenFullScreen != null) Modifier.size(18.dp) else Modifier,
                             )
+                        }
+                    }
+                    if (onOpenFullScreen != null) {
+                        NoteeTooltip(labelResourceId = Res.string.composition_large_fullscreen) {
+                            IconButton(
+                                onClick = onOpenFullScreen,
+                                modifier = Modifier.size(36.dp),
+                            ) {
+                                Icon(
+                                    imageVector = ActionbarIconPack.Maximize,
+                                    contentDescription = stringResource(Res.string.composition_large_fullscreen),
+                                    tint = colors.icon,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
                         }
                     }
                 }

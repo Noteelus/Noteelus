@@ -7,4 +7,10 @@ import androidx.compose.runtime.Composable
 // Back closes it. It is part of the composition that shows it: taken out with it, as at the app lock.
 // On a phone it is a window of its own, kept secure as the app's is
 @Composable
-internal expect fun NoteeFullWindow(onClose: () -> Unit, content: @Composable () -> Unit)
+internal expect fun NoteeFullWindow(
+    onClose: () -> Unit,
+    isFullScreen: Boolean = false,
+    preferredOrientation: MediaFullScreenOrientation = MediaFullScreenOrientation.Unspecified,
+    keepScreenOn: Boolean = false,
+    content: @Composable () -> Unit,
+)

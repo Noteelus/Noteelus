@@ -88,6 +88,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.ColumnInsertRight
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Crop
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Download
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Maximize
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.RotateClockwise
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.VideoFrame
@@ -117,6 +118,7 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictu
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import kotlinx.coroutines.delay
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_large_fullscreen
 import noteelus.composeapp.generated.resources.composition_menu_choose_preview
 import noteelus.composeapp.generated.resources.composition_menu_crop
 import noteelus.composeapp.generated.resources.composition_menu_download
@@ -440,23 +442,51 @@ internal fun NoteePictureTile(
     modifier: Modifier,
     // What opens it in the large view. A video's card takes it on its picture only
     onOpen: (() -> Unit)? = null,
+    // What opens it directly in full screen mode
+    onOpenFullScreen: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val isVideo = controls?.uiState?.isVideoCard == true
     if (controls == null) {
         // Nothing selects here (a note that cannot change, or an export): on a finger's pane a tap
-        // shows the « Agrandir » button for a moment and a double-tap opens it large; with a mouse
-        // a long press opens it large
-        val tap = if (onOpen != null && noteePaneIsTouch()) rememberNoteeTapShown() else null
+        // shows « Agrandir » and « Plein écran » for a moment and a double-tap opens it large; with a
+        // mouse hover shows « Plein écran » and a long press opens it large
+        val isTouch = noteePaneIsTouch()
+        val tap = if ((onOpen != null || onOpenFullScreen != null) && isTouch) rememberNoteeTapShown() else null
+        var isHovered by remember { mutableStateOf(false) }
+        val hover = if (!isTouch && onOpenFullScreen != null) {
+            Modifier.pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val isMouse = event.changes.firstOrNull()?.type != PointerType.Touch
+                        when (event.type) {
+                            PointerEventType.Enter, PointerEventType.Move -> if (isMouse) isHovered = true
+                            PointerEventType.Exit -> isHovered = false
+                        }
+                    }
+                }
+            }
+        } else Modifier
         val longPress = Modifier.noteeLongPress(
             key = tap ?: (onOpen != null),
             onLongPress = onOpen?.let { open -> { _ -> open() } },
             onTap = tap?.let { shown -> { _ -> shown.taps++ } },
             onTouchDoubleTap = onOpen?.let { open -> { _ -> open() } },
         )
-        Box(modifier.then(longPress).noteeOpensLargeForAccessibility(onOpen)) {
+        Box(modifier.then(hover).then(longPress).noteeOpensLargeForAccessibility(onOpen)) {
             content()
             if (tap != null && onOpen != null) NoteePictureOpenButton(null, index, tap, isNoteeGifName(file.path), onOpen)
+            if (onOpenFullScreen != null) NoteePictureFullScreenButton(
+                controls = null,
+                index = index,
+                tap = tap,
+                isHovered = isHovered,
+                isTouch = isTouch,
+                isGif = isNoteeGifName(file.path),
+                isGripLeft = file.look.align == NoteePictureAlign.Right,
+                onOpenFullScreen = onOpenFullScreen,
+            )
         }
         return
     }
@@ -488,6 +518,16 @@ internal fun NoteePictureTile(
         Box {
             content()
             if (controls.isTouch && onOpen != null && !isVideo) NoteePictureOpenButton(controls, index, null, isNoteeGifName(file.path), onOpen)
+            if (!isVideo && onOpenFullScreen != null) NoteePictureFullScreenButton(
+                controls = controls,
+                index = index,
+                tap = null,
+                isHovered = false,
+                isTouch = controls.isTouch,
+                isGif = isNoteeGifName(file.path),
+                isGripLeft = (controls.sized ?: file).look.align == NoteePictureAlign.Right,
+                onOpenFullScreen = onOpenFullScreen,
+            )
         }
     }
 }
@@ -608,6 +648,94 @@ internal fun BoxScope.NoteePictureOpenButton(controls: NoteePictureControls?, in
     ) {
         NoteeRoundControl(size = round, isLit = isPressed, label = stringResource(Res.string.composition_picture_open_large)) { tint ->
             Icon(ActionbarIconPack.ArrowsDiagonal, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+// Where « Plein écran » sits on a picture's box: on the top row left of any « ··· » / « Agrandir »
+// buttons, falling back to the bottom row opposite the grip on narrow tiles without overlapping
+// the GIF play button or « Agrandir ».
+internal fun noteeFullScreenButtonRect(
+    box: Rect,
+    hasTopLeftButton: Boolean,
+    hasRightButtonsCount: Int,
+    isGripLeft: Boolean,
+    control: Float,
+    padding: Float,
+    step: Float,
+    gap: Float,
+): Rect {
+    val left = box.right - padding - control - step * hasRightButtonsCount
+    val clear = if (hasTopLeftButton) box.left + padding + control + gap else box.left + padding
+    if (left >= clear) return Rect(left, box.top + padding, left + control, box.top + padding + control)
+    val openRect = if (hasRightButtonsCount >= 2) {
+        noteeOpenButtonRect(box, hasTopLeftButton, control, padding, step, gap)
+    } else null
+    val candidateLeft = if (isGripLeft) box.right - padding - control else box.left + padding
+    val candidate = Rect(candidateLeft, box.bottom - padding - control, candidateLeft + control, box.bottom - padding)
+    if (openRect == null || !candidate.overlaps(openRect)) return candidate
+    val shiftedLeft = if (isGripLeft) openRect.left - step else openRect.right + (step - control)
+    val minLeft = box.left + padding
+    val maxLeft = (box.right - padding - control).coerceAtLeast(minLeft)
+    val clampedLeft = shiftedLeft.coerceIn(minLeft, maxLeft)
+    return Rect(clampedLeft, box.bottom - padding - control, clampedLeft + control, box.bottom - padding)
+}
+
+// Dedicated « Plein écran » round control on a picture or gif tile (both desktop and mobile,
+// editable and read-only).
+@Composable
+internal fun BoxScope.NoteePictureFullScreenButton(
+    controls: NoteePictureControls?,
+    index: Int,
+    tap: NoteeTapShown?,
+    isHovered: Boolean,
+    isTouch: Boolean,
+    isGif: Boolean,
+    isGripLeft: Boolean,
+    onOpenFullScreen: () -> Unit,
+) {
+    val shows = when {
+        controls != null -> controls.showsOn(index)
+        isTouch -> tap?.isShown == true
+        else -> isHovered
+    }
+    val alpha by animateFloatAsState(if (shows) 1f else 0f)
+    if (!shows && alpha == 0f) return
+    val round = if (isTouch) 32.dp else 24.dp
+    val target = if (isTouch) NoteeTouchTarget else round
+    val step = if (isTouch) NoteeTouchTarget else 28.dp
+    val rightButtonsCount = when {
+        isTouch -> 2
+        controls != null -> 1
+        else -> 0
+    }
+    val interactions = remember { MutableInteractionSource() }
+    val isPressed by interactions.collectIsPressedAsState()
+    val density = LocalDensity.current
+    val place = remember(isGif, rightButtonsCount, isGripLeft, isTouch, density) {
+        Alignment { size, space, _ ->
+            val disc = with(density) {
+                noteeFullScreenButtonRect(
+                    box = Rect(0f, 0f, space.width.toFloat(), space.height.toFloat()),
+                    hasTopLeftButton = isGif,
+                    hasRightButtonsCount = rightButtonsCount,
+                    isGripLeft = isGripLeft,
+                    control = round.toPx(),
+                    padding = MediumPadding.toPx(),
+                    step = step.toPx(),
+                    gap = DefaultPadding.toPx(),
+                )
+            }
+            IntOffset((disc.left - (size.width - disc.width) / 2).roundToInt(), (disc.top - (size.height - disc.height) / 2).roundToInt())
+        }
+    }
+    Box(
+        Modifier.align(place).alpha(alpha).size(target)
+            .clickable(interactionSource = interactions, indication = null, role = Role.Button) { onOpenFullScreen() },
+        contentAlignment = Alignment.Center,
+    ) {
+        NoteeRoundControl(size = round, isLit = isPressed, label = stringResource(Res.string.composition_large_fullscreen)) { tint ->
+            Icon(ActionbarIconPack.Maximize, contentDescription = null, tint = tint, modifier = Modifier.size(if (isTouch) 20.dp else 15.dp))
         }
     }
 }
@@ -745,6 +873,12 @@ internal fun NoteePictureControls.pillInput(density: Density, pill: Size, frameW
             if (isGif) add(Rect(tile.left + padding, tile.top + padding, tile.left + padding + control, tile.top + padding + control))
             // « Agrandir », left of the « ··· », on a finger's pane
             if (isTouch) add(noteeOpenButtonRect(tile, isGif, control, padding, NoteeTouchTarget.toPx(), DefaultPadding.toPx()))
+            // « Plein écran » on non-video tiles
+            if (video == null) {
+                val fsStep = (if (isTouch) NoteeTouchTarget else 28.dp).toPx()
+                val fsRightCount = if (isTouch) 2 else 1
+                add(noteeFullScreenButtonRect(tile, isGif, fsRightCount, isLeft, control, padding, fsStep, DefaultPadding.toPx()))
+            }
         }
         if (video != null) {
             val mark = BigIconSize.toPx()

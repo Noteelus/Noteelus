@@ -118,6 +118,9 @@ internal fun DesktopTinyNoteelusHost(
 
         val isFullScreen = windowState.placement == WindowPlacement.Fullscreen
         val macInset = if (isMac() && !isFullScreen) 74.dp else 0.dp
+        val fullScreenController = remember(windowState) {
+            com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.DesktopWindowFullScreenController(windowState)
+        }
 
         AppLanguageEnvironment(appearance.language) {
             NoteeTheme(
@@ -126,7 +129,10 @@ internal fun DesktopTinyNoteelusHost(
                 accent = appearance.accentColor,
             ) {
                 ProvideNoteeContextMenus {
-                    Box(Modifier.fillMaxSize()) {
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.LocalDesktopWindowFullScreenController provides fullScreenController,
+                    ) {
+                        Box(Modifier.fillMaxSize()) {
                         TinyNoteelusScreen(
                             session = session,
                             noteRepository = remember(koin) { koin.getOrNull<NoteRepository>() },
@@ -156,6 +162,7 @@ internal fun DesktopTinyNoteelusHost(
                                 },
                                 onCancel = { confirmCloseUnsaved = false },
                             )
+                        }
                         }
                     }
                 }

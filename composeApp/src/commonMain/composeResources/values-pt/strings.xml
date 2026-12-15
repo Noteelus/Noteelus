@@ -293,6 +293,8 @@
     <string name="composition_large_close">Fechar</string>
     <string name="composition_large_previous">Anterior</string>
     <string name="composition_large_next">Próxima</string>
+    <string name="composition_large_fullscreen">Tela cheia</string>
+    <string name="composition_large_exit_fullscreen">Sair da tela cheia</string>
     <string name="composition_hint_inline_directive">%1$s é escrito dentro de uma linha: :%1$s[…]</string>
     <string name="composition_hint_unknown_inline_directive">:%1$s desconhecido (versão mais recente?)</string>
     <string name="composition_error_container_never_closed">%1$s não fechado</string>

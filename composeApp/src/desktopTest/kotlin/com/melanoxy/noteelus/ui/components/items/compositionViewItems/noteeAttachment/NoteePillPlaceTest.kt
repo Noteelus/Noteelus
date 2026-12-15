@@ -41,13 +41,17 @@ class NoteePillPlaceTest {
         else Rect(picture.right - inset - gripSide, picture.bottom - inset - gripSide, picture.right - inset, picture.bottom - inset)
         val control = if (isTouch) 32f else 24f
         val padding = 8f
-        // « Agrandir » of a finger's pane, where the app puts it: the same function as the pane's
+        // « Agrandir » of a finger's pane, and « Plein écran », where the app puts them
         val tileRects = tiles?.tiles?.map { it.translate(picture.topLeft) } ?: listOf(picture)
         val avoid = tileRects.flatMap { tile ->
+            val hasTopLeft = random.nextInt(3) == 0
+            val fsStep = if (isTouch) 44f else 28f
+            val fsRightCount = if (isTouch) 2 else 1
             listOf(
                 Rect(tile.right - padding - control, tile.top + padding, tile.right - padding, tile.top + padding + control),
                 Rect(tile.left + padding, tile.top + padding, tile.left + padding + control, tile.top + padding + control),
-            ) + if (isTouch) listOf(noteeOpenButtonRect(tile, hasTopLeftButton = random.nextInt(3) == 0, control, padding, step = 44f, gap = 4f)) else emptyList()
+            ) + (if (isTouch) listOf(noteeOpenButtonRect(tile, hasTopLeftButton = hasTopLeft, control, padding, step = 44f, gap = 4f)) else emptyList()) +
+                if (!isVideo) listOf(noteeFullScreenButtonRect(tile, hasTopLeftButton = hasTopLeft, hasRightButtonsCount = fsRightCount, isGripLeft = isLeft, control = control, padding = padding, step = fsStep, gap = 4f)) else emptyList()
         } + if (isVideo) listOf(Rect(picture.center.x - 26f, picture.center.y - 26f, picture.center.x + 26f, picture.center.y + 26f)) else emptyList()
         // The window: somewhere over the picture, the grip in it most of the time
         val windowHeight = if (isTouch) random.nextInt(560, 900).toFloat() else random.nextInt(420, 1100).toFloat()
