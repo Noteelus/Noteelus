@@ -85,3 +85,26 @@ val AgendaIconCalendar: ImageVector by lazy {
         lineTo(21f, 10f)
     }
 }
+
+val AgendaIconGrip: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "AgendaGrip",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        val xs = listOf(9f, 15f)
+        val ys = listOf(6f, 12f, 18f)
+        for (x in xs) {
+            for (y in ys) {
+                path(fill = SolidColor(Color.Black)) {
+                    moveTo(x + 1.35f, y)
+                    arcTo(1.35f, 1.35f, 0f, isMoreThanHalf = true, isPositiveArc = true, x - 1.35f, y)
+                    arcTo(1.35f, 1.35f, 0f, isMoreThanHalf = true, isPositiveArc = true, x + 1.35f, y)
+                    close()
+                }
+            }
+        }
+    }.build()
+}

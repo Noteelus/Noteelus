@@ -215,6 +215,30 @@ fun AgendaScreen(
         }
     }
 
+    suspend fun createAgendaNoteForTask(
+        title: String,
+        destination: AgendaNoteDestination,
+        linkAction: suspend (String) -> Unit,
+    ) {
+        val resolvedPlace: NotePlace = when (destination) {
+            is AgendaNoteDestination.ExistingPlace -> destination.place
+            is AgendaNoteDestination.CreateAgendaFolder -> {
+                val folderId = noteRepository.createFolder(FolderEntity(name = "Agenda", spaceId = destination.spaceId))
+                NotePlace.Folder(folderId)
+            }
+        }
+        preferences.setLastNoteDestination(destination.spaceId, resolvedPlace)
+        val noteId = noteRepository.createNewNote(resolvedPlace)
+        if (noteId > 0L) {
+            if (title.isNotBlank()) noteRepository.renameNote(noteId, title)
+            val createdUuid = noteRepository.getNoteById(noteId).first()?.uuid
+            if (createdUuid != null) {
+                linkAction(createdUuid)
+            }
+            onOpenNote(noteId)
+        }
+    }
+
     // Modal state
     var showEventDialog by remember { mutableStateOf(false) }
     var eventInitialDateIso by remember { mutableStateOf(selectedDateIso) }
@@ -232,6 +256,7 @@ fun AgendaScreen(
     var showPinNotePicker by remember { mutableStateOf(false) }
     var attachingNoteForDateIso by remember { mutableStateOf<String?>(null) }
     var linkingTaskUuid by remember { mutableStateOf<String?>(null) }
+    var linkingSubtaskTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     val callbacks = remember(
         weekStart,
@@ -347,6 +372,18 @@ fun AgendaScreen(
             onDeleteBoardSubtask = { taskUuid, subtaskId ->
                 scope.launch { repository.deleteTaskSubtask(taskUuid, subtaskId) }
             },
+            onReorderBoardSubtasks = { taskUuid, orderedSubtaskIds ->
+                scope.launch { repository.reorderTaskSubtasks(taskUuid, orderedSubtaskIds) }
+            },
+            onSetSubtaskDueDate = { taskUuid, subtaskId, dueDateIso ->
+                scope.launch { repository.setTaskSubtaskDueDate(taskUuid, subtaskId, dueDateIso) }
+            },
+            onLinkNoteToSubtask = { taskUuid, subtaskId ->
+                linkingSubtaskTarget = taskUuid to subtaskId
+            },
+            onUnlinkNoteFromSubtask = { taskUuid, subtaskId ->
+                scope.launch { repository.linkNoteToSubtask(taskUuid, subtaskId, null) }
+            },
         )
     }
 
@@ -451,6 +488,10 @@ fun AgendaScreen(
 
     showDayTaskDialogForDate?.let { targetDateIso ->
         AgendaTaskDialog(
+            linkableNotes = linkableNotes,
+            spaces = liveSpaces,
+            defaultAccent = defaultAccent,
+            onOpenNote = onOpenNote,
             onDismiss = { showDayTaskDialogForDate = null },
             onSave = { title, priority, subtasks ->
                 showDayTaskDialogForDate = null
@@ -471,6 +512,10 @@ fun AgendaScreen(
 
     if (showWeeklyTaskDialog) {
         AgendaTaskDialog(
+            linkableNotes = linkableNotes,
+            spaces = liveSpaces,
+            defaultAccent = defaultAccent,
+            onOpenNote = onOpenNote,
             onDismiss = { showWeeklyTaskDialog = false },
             onSave = { title, _, subtasks ->
                 showWeeklyTaskDialog = false
@@ -494,6 +539,10 @@ fun AgendaScreen(
             today = today,
             weekDays = weekStart.weekDays(),
             initialStatus = initialStatus,
+            linkableNotes = linkableNotes,
+            spaces = liveSpaces,
+            defaultAccent = defaultAccent,
+            onOpenNote = onOpenNote,
             onDismiss = { addBoardTaskStatus = null },
             onSave = { title, priority, status, dueDateIso, subtasks ->
                 addBoardTaskStatus = null
@@ -526,6 +575,10 @@ fun AgendaScreen(
             initialStatus = initialStatus,
             initialDueDateIso = task.dueDateIso,
             initialSubtasks = tv.subtasks,
+            linkableNotes = linkableNotes,
+            spaces = liveSpaces,
+            defaultAccent = defaultAccent,
+            onOpenNote = onOpenNote,
             onDismiss = { editingBoardTask = null },
             onSave = { title, priority, status, dueDateIso, subtasks ->
                 editingBoardTask = null
@@ -633,11 +686,48 @@ fun AgendaScreen(
         AgendaNotePickerDialog(
             notes = linkableNotes,
             spaces = liveSpaces,
+            destinations = noteDestinations,
+            initialSpaceId = createNoteSpaceId,
+            lastSpaceId = preferences.lastNoteSpaceId(),
+            lastPlace = preferences.lastNotePlace(),
             defaultAccent = defaultAccent,
             onDismiss = { linkingTaskUuid = null },
             onPick = { note ->
                 linkingTaskUuid = null
                 scope.launch { repository.linkNoteToTask(taskUuid, note.noteUuid) }
+            },
+            onCreateNewNote = { initialTitle, destination ->
+                linkingTaskUuid = null
+                scope.launch {
+                    createAgendaNoteForTask(initialTitle, destination) { createdUuid ->
+                        repository.linkNoteToTask(taskUuid, createdUuid)
+                    }
+                }
+            },
+        )
+    }
+
+    linkingSubtaskTarget?.let { (taskUuid, subtaskId) ->
+        AgendaNotePickerDialog(
+            notes = linkableNotes,
+            spaces = liveSpaces,
+            destinations = noteDestinations,
+            initialSpaceId = createNoteSpaceId,
+            lastSpaceId = preferences.lastNoteSpaceId(),
+            lastPlace = preferences.lastNotePlace(),
+            defaultAccent = defaultAccent,
+            onDismiss = { linkingSubtaskTarget = null },
+            onPick = { note ->
+                linkingSubtaskTarget = null
+                scope.launch { repository.linkNoteToSubtask(taskUuid, subtaskId, note.noteUuid) }
+            },
+            onCreateNewNote = { initialTitle, destination ->
+                linkingSubtaskTarget = null
+                scope.launch {
+                    createAgendaNoteForTask(initialTitle, destination) { createdUuid ->
+                        repository.linkNoteToSubtask(taskUuid, subtaskId, createdUuid)
+                    }
+                }
             },
         )
     }

@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -41,6 +42,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -110,6 +113,9 @@ fun AgendaMobileContent(
     }
     val selectedIso = selectedDate.toIso()
     var datePickerOpen by remember { mutableStateOf(initialDatePickerOpen) }
+    var mobileRootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var expandedDayTaskUuids by remember { mutableStateOf(emptySet<String>()) }
+    val expandedCardCoordsMap = remember { mutableStateMapOf<String, LayoutCoordinates>() }
     val weekLabel = stringResource(Res.string.agenda_week_short, snapshot.weekStart.weekNumber())
     val monthLabel = monthShortLabel(selectedDate.month).replaceFirstChar { it.uppercase() }
     val monthYearLabel = if (selectedDate.year != today.year) {
@@ -121,7 +127,14 @@ fun AgendaMobileContent(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Notee.colors.windowBg),
+            .background(Notee.colors.windowBg)
+            .onGloballyPositioned { mobileRootCoords = it }
+            .collapseExpandedOnOutsideClick(
+                containerCoordsProvider = { mobileRootCoords },
+                expandedCoordsMap = expandedCardCoordsMap,
+                captureExpandedAtDown = { expandedDayTaskUuids.takeIf { it.isNotEmpty() } },
+                onCollapseAtRelease = { atDown -> expandedDayTaskUuids = expandedDayTaskUuids - atDown },
+            ),
     ) {
         // Mobile Header
         Row(
@@ -327,6 +340,7 @@ fun AgendaMobileContent(
             // Scrollable day cards
             val dayEvents = snapshot.eventsByDay[selectedIso].orEmpty()
             val dayTasks = snapshot.dayTasksByDay[selectedIso].orEmpty()
+            val dayScheduledSubtasks = snapshot.daySubtasksByDay[selectedIso].orEmpty()
             val dayNotes = snapshot.dayNotesByDay[selectedIso].orEmpty()
             val dayMagnets = snapshot.magnetInstancesByDay[selectedIso].orEmpty()
 
@@ -413,7 +427,7 @@ fun AgendaMobileContent(
                             modifier = Modifier.clickable { callbacks.onOpenAddDayTask(selectedIso) },
                         )
                     }
-                    if (dayTasks.isEmpty()) {
+                    if (dayTasks.isEmpty() && dayScheduledSubtasks.isEmpty()) {
                         Text(
                             text = stringResource(Res.string.agenda_day_tasks_empty),
                             style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
@@ -423,6 +437,7 @@ fun AgendaMobileContent(
                             key(tv.task.uuid) {
                                 AgendaTaskRow(
                                     taskView = tv,
+                                    today = today,
                                     spaceDotColor = null,
                                     onToggleDone = { callbacks.onToggleTaskDone(tv.task.uuid) },
                                     onTogglePriority = { callbacks.onToggleTaskPriority(tv.task.uuid) },
@@ -430,10 +445,41 @@ fun AgendaMobileContent(
                                     onUnlinkNote = { callbacks.onUnlinkNoteFromTask(tv.task.uuid) },
                                     onDelete = { callbacks.onDeleteTask(tv.task.uuid) },
                                     onOpenNote = { tv.linkedNoteId?.let(callbacks.onOpenNote) },
+                                    onOpenNoteId = callbacks.onOpenNote,
+                                    onJumpToDate = callbacks.onJumpToDate,
                                     onToggleSubtask = { subId -> callbacks.onToggleBoardSubtask(tv.task.uuid, subId) },
                                     onRenameSubtask = { subId, newTitle -> callbacks.onRenameBoardSubtask(tv.task.uuid, subId, newTitle) },
                                     onDeleteSubtask = { subId -> callbacks.onDeleteBoardSubtask(tv.task.uuid, subId) },
+                                    onLinkSubtaskNote = { subId -> callbacks.onLinkNoteToSubtask(tv.task.uuid, subId) },
+                                    onUnlinkSubtaskNote = { subId -> callbacks.onUnlinkNoteFromSubtask(tv.task.uuid, subId) },
+                                    onClearSubtaskDate = { subId -> callbacks.onSetSubtaskDueDate(tv.task.uuid, subId, null) },
+                                    expanded = tv.task.uuid in expandedDayTaskUuids,
+                                    onToggleExpanded = {
+                                        expandedDayTaskUuids = if (tv.task.uuid in expandedDayTaskUuids) {
+                                            expandedDayTaskUuids - tv.task.uuid
+                                        } else {
+                                            setOf(tv.task.uuid)
+                                        }
+                                    },
+                                    onExpandedCoordinatesKnown = { coords ->
+                                        if (coords == null) expandedCardCoordsMap.remove(tv.task.uuid)
+                                        else expandedCardCoordsMap[tv.task.uuid] = coords
+                                    },
                                     alwaysShowSubtaskActions = true,
+                                )
+                            }
+                        }
+                        dayScheduledSubtasks.forEach { item ->
+                            key("${item.parentTaskUuid}:${item.subtaskView.subtask.id}") {
+                                AgendaScheduledSubtaskRow(
+                                    item = item,
+                                    onToggleDone = { callbacks.onToggleBoardSubtask(item.parentTaskUuid, item.subtaskView.subtask.id) },
+                                    onOpenNote = callbacks.onOpenNote,
+                                    onLinkNote = { callbacks.onLinkNoteToSubtask(item.parentTaskUuid, item.subtaskView.subtask.id) },
+                                    onUnlinkNote = { callbacks.onUnlinkNoteFromSubtask(item.parentTaskUuid, item.subtaskView.subtask.id) },
+                                    onClearDate = { callbacks.onSetSubtaskDueDate(item.parentTaskUuid, item.subtaskView.subtask.id, null) },
+                                    onDeleteSubtask = { callbacks.onDeleteBoardSubtask(item.parentTaskUuid, item.subtaskView.subtask.id) },
+                                    alwaysShowActions = true,
                                 )
                             }
                         }
@@ -663,7 +709,8 @@ fun AgendaMobileContent(
                     weekDays.forEach { day ->
                         val iso = day.toIso()
                         val evCount = snapshot.eventsByDay[iso].orEmpty().size
-                        val taskCount = snapshot.dayTasksByDay[iso].orEmpty().count { !it.task.done }
+                        val taskCount = snapshot.dayTasksByDay[iso].orEmpty().count { !it.task.done } +
+                            snapshot.daySubtasksByDay[iso].orEmpty().count { !it.subtaskView.subtask.done }
                         val magCount = snapshot.magnetInstancesByDay[iso].orEmpty().size
                         Row(
                             modifier = Modifier

@@ -452,4 +452,85 @@ class AgendaRepositoryTest {
         assertEquals(emptyList(), afterClear.subtasks)
         assertEquals(null, afterClear.subtaskCompletionPercent)
     }
+
+    @Test
+    fun reordersSubtasksSchedulesIntoDaysAndAggregatesNotesOnParentTask() = runTest {
+        val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        val folderId = db.folderDao().insertLast(FolderEntity(name = "Papiers", spaceId = spaceId))
+        val parentNoteUuid = "note-parent"
+        val subNote1Uuid = "note-sub-1"
+        val subNote2Uuid = "note-sub-2"
+        db.noteDao().insertLast(NoteEntity(folderId = folderId, title = "Dossier global", content = "main", uuid = parentNoteUuid))
+        db.noteDao().insertLast(NoteEntity(folderId = folderId, title = "Justificatif", content = "doc", uuid = subNote1Uuid))
+        db.noteDao().insertLast(NoteEntity(folderId = folderId, title = "Formulaire ANTS", content = "form", uuid = subNote2Uuid))
+
+        val today = AgendaDate(2026, 12, 15)
+        val viewedWeek = AgendaDate(2026, 12, 14) // Dec 14..20
+
+        val taskUuid = repo.addBoardTask(
+            spaceId = spaceId,
+            title = "Carte d'identité",
+            status = AgendaBoardStatus.TODO,
+            linkedNoteUuid = parentNoteUuid,
+            subtasks = listOf(
+                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask("s1", "Pré-inscription", done = false),
+                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask("s2", "RDV mairie", done = false),
+                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask("s3", "Photos d'identité", done = false),
+            ),
+        )
+
+        // 1) Reorder subtasks (move s3 to index 0)
+        repo.reorderTaskSubtasks(taskUuid, listOf("s3", "s1", "s2"))
+        val afterReorder = repo.observeWeekSnapshot(listOf(spaceId), spaceId, viewedWeek, today)
+            .first().boardTodoTasks.single { it.task.uuid == taskUuid }
+        assertEquals(listOf("s3", "s1", "s2"), afterReorder.subtasks.map { it.id })
+
+        // 2) Schedule individual subtasks onto calendar days (including a past day -> parent must NOT expire!)
+        repo.setTaskSubtaskDueDate(taskUuid, "s3", "2026-12-14") // past relative to Dec 15
+        repo.setTaskSubtaskDueDate(taskUuid, "s2", "2026-12-17")
+        repo.setTaskSubtaskDueDate(taskUuid, "s1", "2026-12-16")
+
+        // 3) Attach notes to subtasks (including a duplicate of parentNoteUuid to verify deduplication)
+        repo.linkNoteToSubtask(taskUuid, "s1", subNote1Uuid)
+        repo.linkNoteToSubtask(taskUuid, "s2", subNote2Uuid)
+        repo.linkNoteToSubtask(taskUuid, "s3", parentNoteUuid)
+
+        val snap = repo.observeWeekSnapshot(listOf(spaceId), spaceId, viewedWeek, today).first()
+        // Parent remains in TODO (not expired)
+        assertEquals(emptyList(), snap.boardExpiredTasks)
+        val parentView = snap.boardTodoTasks.single { it.task.uuid == taskUuid }
+
+        // Aggregated notes on parent (deduplicated: parentNoteUuid, subNote1Uuid, subNote2Uuid)
+        assertEquals(
+            listOf("Dossier global", "Justificatif", "Formulaire ANTS"),
+            parentView.allLinkedNotes.map { it.title },
+        )
+        assertEquals(
+            listOf(null, "s1", "s2"),
+            parentView.allLinkedNotes.map { it.fromSubtaskId },
+        )
+
+        // Aggregated scheduled dates on parent
+        assertEquals(listOf("2026-12-14", "2026-12-16", "2026-12-17"), parentView.scheduledSubtasks.map { it.subtask.dueDateIso })
+        assertEquals("2026-12-14", parentView.nextSubtaskDueDateIso)
+        assertEquals("2026-12-17", parentView.latestSubtaskDueDateIso)
+
+        // Day column snapshot contains scheduled subtasks with parent title and resolved note
+        val dec17Subs = snap.daySubtasksByDay["2026-12-17"].orEmpty()
+        assertEquals(1, dec17Subs.size)
+        assertEquals("s2", dec17Subs.single().subtaskView.subtask.id)
+        assertEquals("Carte d'identité", dec17Subs.single().parentTaskTitle)
+        assertEquals("Formulaire ANTS", dec17Subs.single().subtaskView.linkedNoteTitle)
+
+        // Completing s3 shifts nextSubtaskDueDateIso to earliest open scheduled subtask (2026-12-16)
+        repo.toggleTaskSubtask(taskUuid, "s3")
+        val afterDoneS3 = repo.observeWeekSnapshot(listOf(spaceId), spaceId, viewedWeek, today)
+            .first().boardTodoTasks.single { it.task.uuid == taskUuid }
+        assertEquals("2026-12-16", afterDoneS3.nextSubtaskDueDateIso)
+
+        // Clearing s2's scheduled date removes it from Dec 17
+        repo.setTaskSubtaskDueDate(taskUuid, "s2", null)
+        val afterClearDate = repo.observeWeekSnapshot(listOf(spaceId), spaceId, viewedWeek, today).first()
+        assertEquals(emptyList(), afterClearDate.daySubtasksByDay["2026-12-17"].orEmpty())
+    }
 }

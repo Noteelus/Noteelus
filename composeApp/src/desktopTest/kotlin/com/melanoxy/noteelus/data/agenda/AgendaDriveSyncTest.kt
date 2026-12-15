@@ -74,4 +74,41 @@ class AgendaDriveSyncTest {
 
         assertEquals("Updated goal", merged.weekMetas.single().goalText)
     }
+
+    @Test
+    fun subtaskDueDateAndLinkedNoteRoundTripAcrossCodecAndMerge() {
+        val encoded = com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec.encode(
+            listOf(
+                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask(
+                    id = "s1",
+                    title = "RDV mairie",
+                    done = false,
+                    dueDateIso = "2026-12-17",
+                    linkedNoteUuid = "note-rdv",
+                ),
+                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask(
+                    id = "s2",
+                    title = "Photos",
+                    done = true,
+                ),
+            )
+        )
+        assertNotNull(encoded)
+        val merged = mergeAgendaPayloads(
+            local = AgendaDrivePayload(
+                tasks = listOf(AgendaTaskDto("t1", title = "Papiers", subtasksJson = encoded, updatedAt = 500L)),
+            ),
+            remote = AgendaDrivePayload(
+                tasks = listOf(AgendaTaskDto("t1", title = "Old", subtasksJson = null, updatedAt = 200L)),
+            ),
+        )
+        val decoded = com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec.decode(
+            merged.tasks.single().subtasksJson
+        )
+        assertEquals(2, decoded.size)
+        assertEquals("2026-12-17", decoded[0].dueDateIso)
+        assertEquals("note-rdv", decoded[0].linkedNoteUuid)
+        assertEquals(null, decoded[1].dueDateIso)
+        assertEquals(null, decoded[1].linkedNoteUuid)
+    }
 }

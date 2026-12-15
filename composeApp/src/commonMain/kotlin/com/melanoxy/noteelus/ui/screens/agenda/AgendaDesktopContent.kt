@@ -37,6 +37,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -53,6 +54,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
@@ -81,11 +83,15 @@ import com.melanoxy.noteelus.data.agenda.AgendaDate
 import com.melanoxy.noteelus.data.agenda.AgendaDesktopViewMode
 import com.melanoxy.noteelus.data.agenda.AgendaMagnetInstanceView
 import com.melanoxy.noteelus.data.agenda.AgendaPinnedNoteView
+import com.melanoxy.noteelus.data.agenda.AgendaScheduledSubtaskView
 import com.melanoxy.noteelus.data.agenda.AgendaTaskView
 import com.melanoxy.noteelus.data.agenda.AgendaWeekSnapshot
 import com.melanoxy.noteelus.data.agenda.DEFAULT_AGENDA_BOARD_HEIGHT_DP
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetTemplateEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaTaskEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
@@ -110,6 +116,8 @@ import noteelus.composeapp.generated.resources.agenda_a11y_prev_week
 import noteelus.composeapp.generated.resources.agenda_a11y_task_options
 import noteelus.composeapp.generated.resources.agenda_add_weekly_task
 import noteelus.composeapp.generated.resources.agenda_all_day
+import noteelus.composeapp.generated.resources.agenda_board_subtask_delete_a11y
+import noteelus.composeapp.generated.resources.agenda_board_subtask_remove_from_day
 import noteelus.composeapp.generated.resources.agenda_board_tab_label
 import noteelus.composeapp.generated.resources.agenda_collapse
 import noteelus.composeapp.generated.resources.agenda_day_free
@@ -209,6 +217,15 @@ data class AgendaUiCallbacks(
     val onAddBoardSubtask: (taskUuid: String, title: String) -> Unit = { _, _ -> },
     val onRenameBoardSubtask: (taskUuid: String, subtaskId: String, newTitle: String) -> Unit = { _, _, _ -> },
     val onDeleteBoardSubtask: (taskUuid: String, subtaskId: String) -> Unit = { _, _ -> },
+    val onReorderBoardSubtasks: (taskUuid: String, orderedSubtaskIds: List<String>) -> Unit = { _, _ -> },
+    val onSetSubtaskDueDate: (taskUuid: String, subtaskId: String, dueDateIso: String?) -> Unit = { _, _, _ -> },
+    val onLinkNoteToSubtask: (taskUuid: String, subtaskId: String) -> Unit = { _, _ -> },
+    val onUnlinkNoteFromSubtask: (taskUuid: String, subtaskId: String) -> Unit = { _, _ -> },
+)
+
+private data class ExpandedTasksSnapshot(
+    val boardUuids: Set<String>,
+    val dayUuids: Set<String>,
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -238,17 +255,40 @@ fun AgendaDesktopContent(
     var armedTemplate by remember { mutableStateOf<AgendaMagnetTemplateEntity?>(null) }
     var listRightTabIsWeek by remember { mutableStateOf(false) }
 
+    // Expanded task cards (click-outside collapses them)
+    var expandedBoardTaskUuids by remember { mutableStateOf(emptySet<String>()) }
+    var expandedDayTaskUuids by remember { mutableStateOf(emptySet<String>()) }
+    val expandedCardCoordsMap = remember { mutableStateMapOf<String, LayoutCoordinates>() }
+
     // Pointer drag-and-drop state relative to the outer Agenda BoxWithConstraints coordinates
     var rootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var draggingTemplate by remember { mutableStateOf<AgendaMagnetTemplateEntity?>(null) }
     var draggingBoardTask by remember { mutableStateOf<AgendaTaskView?>(null) }
+    var draggingSubtask by remember { mutableStateOf<Pair<AgendaTaskView, AgendaSubtask>?>(null) }
     var dragPointerLocal by remember { mutableStateOf(Offset.Zero) }
+    val subtaskListCoordsMap = remember { mutableStateMapOf<String, LayoutCoordinates>() }
+    val subtaskRowCoordsMap = remember { mutableStateMapOf<String, MutableMap<String, LayoutCoordinates>>() }
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(Notee.colors.windowBg)
-            .onGloballyPositioned { rootCoords = it },
+            .onGloballyPositioned { rootCoords = it }
+            .collapseExpandedOnOutsideClick(
+                containerCoordsProvider = { rootCoords },
+                expandedCoordsMap = expandedCardCoordsMap,
+                captureExpandedAtDown = {
+                    if (expandedBoardTaskUuids.isEmpty() && expandedDayTaskUuids.isEmpty()) {
+                        null
+                    } else {
+                        ExpandedTasksSnapshot(expandedBoardTaskUuids, expandedDayTaskUuids)
+                    }
+                },
+                onCollapseAtRelease = { snap ->
+                    expandedBoardTaskUuids = expandedBoardTaskUuids - snap.boardUuids
+                    expandedDayTaskUuids = expandedDayTaskUuids - snap.dayUuids
+                },
+            ),
     ) {
         val effectiveViewMode = if (maxWidth < 840.dp && viewMode != AgendaDesktopViewMode.List) {
             AgendaDesktopViewMode.List
@@ -277,7 +317,29 @@ fun AgendaDesktopContent(
                     root.localBoundingBoxOf(coords, clipBounds = false).contains(posLocal)
             }?.key
         }
-        val hoveredDropDateIso = if (draggingTemplate != null || draggingBoardTask != null) {
+        fun findSubtaskReorderTarget(posLocal: Offset): Pair<String, Int>? {
+            val active = draggingSubtask ?: return null
+            val parentUuid = active.first.task.uuid
+            val root = rootCoords?.takeIf { it.isAttached } ?: return null
+            val listCoords = subtaskListCoordsMap[parentUuid]?.takeIf { it.isAttached } ?: return null
+            val listBox = root.localBoundingBoxOf(listCoords, clipBounds = false)
+            val expandedBox = Rect(
+                left = listBox.left - 32f,
+                top = listBox.top - 24f,
+                right = listBox.right + 32f,
+                bottom = listBox.bottom + 24f,
+            )
+            if (!expandedBox.contains(posLocal)) return null
+            val rowMap = subtaskRowCoordsMap[parentUuid].orEmpty()
+            var slot = 0
+            for (st in active.first.subtasks) {
+                val row = rowMap[st.id]?.takeIf { it.isAttached } ?: continue
+                val rowCenterY = root.localBoundingBoxOf(row, clipBounds = false).center.y
+                if (posLocal.y > rowCenterY) slot++
+            }
+            return parentUuid to slot
+        }
+        val hoveredDropDateIso = if (draggingTemplate != null || draggingBoardTask != null || draggingSubtask != null) {
             findDropTarget(dragPointerLocal)
         } else {
             null
@@ -286,6 +348,60 @@ fun AgendaDesktopContent(
             findBoardDropTarget(dragPointerLocal)
         } else {
             null
+        }
+        val hoveredSubtaskReorderTarget = if (draggingSubtask != null && hoveredDropDateIso == null) {
+            findSubtaskReorderTarget(dragPointerLocal)
+        } else {
+            null
+        }
+        val draggingSubtaskKey = draggingSubtask?.let { (parent, sub) -> parent.task.uuid to sub.id }
+        val onSubtaskListCoordinatesKnown: (String, LayoutCoordinates?) -> Unit = { taskUuid, coords ->
+            if (coords == null) {
+                subtaskListCoordsMap.remove(taskUuid)
+            } else {
+                subtaskListCoordsMap[taskUuid] = coords
+            }
+        }
+        val onSubtaskRowCoordinatesKnown: (String, String, LayoutCoordinates?) -> Unit = { taskUuid, subId, coords ->
+            if (coords == null) {
+                subtaskRowCoordsMap[taskUuid]?.remove(subId)
+            } else {
+                subtaskRowCoordsMap.getOrPut(taskUuid) { mutableStateMapOf() }[subId] = coords
+            }
+        }
+        val onSubtaskDragStart: (AgendaTaskView, AgendaSubtask, LayoutCoordinates, Offset) -> Unit = { parent, sub, source, localOffset ->
+            armedTemplate = null
+            draggingSubtask = parent to sub
+            toAgendaLocal(source, localOffset)?.let { dragPointerLocal = it }
+        }
+        val onSubtaskDragMove: (LayoutCoordinates, Offset) -> Unit = { source, localOffset ->
+            toAgendaLocal(source, localOffset)?.let { dragPointerLocal = it }
+        }
+        val onSubtaskDragEnd: () -> Unit = {
+            val active = draggingSubtask
+            if (active != null) {
+                val (parent, sub) = active
+                val targetDay = findDropTarget(dragPointerLocal)
+                val reorderTarget = if (targetDay == null) findSubtaskReorderTarget(dragPointerLocal) else null
+                when {
+                    targetDay != null -> callbacks.onSetSubtaskDueDate(parent.task.uuid, sub.id, targetDay)
+                    reorderTarget != null && reorderTarget.first == parent.task.uuid -> {
+                        val reordered = AgendaSubtaskCodec.reorderByInsertionSlot(parent.subtasks, sub.id, reorderTarget.second)
+                        if (reordered != parent.subtasks) {
+                            callbacks.onReorderBoardSubtasks(parent.task.uuid, reordered.map { it.id })
+                        }
+                    }
+                }
+            }
+            draggingSubtask = null
+        }
+        val onSubtaskDragCancel: () -> Unit = { draggingSubtask = null }
+        val onExpandedCardCoordinatesKnown: (String, LayoutCoordinates?) -> Unit = { key, coords ->
+            if (coords == null) {
+                expandedCardCoordsMap.remove(key)
+            } else {
+                expandedCardCoordsMap[key] = coords
+            }
         }
         fun applyTemplateOnDay(tmpl: AgendaMagnetTemplateEntity, dateIso: String) {
             if (tmpl.uuid == AGENDA_NOTE_MAGNET_UUID) {
@@ -348,6 +464,7 @@ fun AgendaDesktopContent(
                         weekDays.forEach { day ->
                             AgendaDayColumnCard(
                                 date = day,
+                                today = today,
                                 isToday = day == today,
                                 nowMillis = effectiveNowMillis,
                                 todayClockLabel = if (day == today) todayClockLabel else null,
@@ -356,6 +473,15 @@ fun AgendaDesktopContent(
                                 snapshot = snapshot,
                                 spaceById = spaceById,
                                 defaultAccent = defaultAccent,
+                                expandedDayTaskUuids = expandedDayTaskUuids,
+                                onToggleDayTaskExpanded = { uuid ->
+                                    expandedDayTaskUuids = if (uuid in expandedDayTaskUuids) {
+                                        expandedDayTaskUuids - uuid
+                                    } else {
+                                        setOf(uuid)
+                                    }
+                                },
+                                onExpandedCardCoordinatesKnown = onExpandedCardCoordinatesKnown,
                                 onCoordinatesKnown = { dayCoordsMap[day.toIso()] = it },
                                 onDayClick = {
                                     val armed = armedTemplate
@@ -366,6 +492,23 @@ fun AgendaDesktopContent(
                                         callbacks.onSelectDay(day.toIso())
                                     }
                                 },
+                                onScheduledSubtaskDragStart = { item, source, offset ->
+                                    val syntheticParent = AgendaTaskView(
+                                        task = AgendaTaskEntity(
+                                            uuid = item.parentTaskUuid,
+                                            spaceId = 0L,
+                                            title = item.parentTaskTitle,
+                                            priority = item.parentTaskPriority,
+                                            boardStatus = item.parentTaskBoardStatus,
+                                        ),
+                                        linkedNoteId = null,
+                                        linkedNoteTitle = null,
+                                    )
+                                    onSubtaskDragStart(syntheticParent, item.subtaskView.subtask, source, offset)
+                                },
+                                onScheduledSubtaskDragMove = onSubtaskDragMove,
+                                onScheduledSubtaskDragEnd = onSubtaskDragEnd,
+                                onScheduledSubtaskDragCancel = onSubtaskDragCancel,
                                 callbacks = callbacks,
                                 modifier = Modifier.weight(1f).fillMaxHeight(),
                             )
@@ -402,6 +545,17 @@ fun AgendaDesktopContent(
                         },
                         onTaskDragCancel = { draggingBoardTask = null },
                         callbacks = callbacks,
+                        expandedSubtaskUuids = expandedBoardTaskUuids,
+                        onExpandedSubtaskUuidsChange = { expandedBoardTaskUuids = it },
+                        onExpandedCardCoordinatesKnown = { uuid, coords -> onExpandedCardCoordinatesKnown("board:$uuid", coords) },
+                        hoveredSubtaskReorderTarget = hoveredSubtaskReorderTarget,
+                        draggingSubtaskKey = draggingSubtaskKey,
+                        onSubtaskListCoordinatesKnown = onSubtaskListCoordinatesKnown,
+                        onSubtaskRowCoordinatesKnown = onSubtaskRowCoordinatesKnown,
+                        onSubtaskDragStart = onSubtaskDragStart,
+                        onSubtaskDragMove = onSubtaskDragMove,
+                        onSubtaskDragEnd = onSubtaskDragEnd,
+                        onSubtaskDragCancel = onSubtaskDragCancel,
                     )
                 }
 
@@ -437,6 +591,7 @@ fun AgendaDesktopContent(
                                     isDropTarget = hoveredDropDateIso == iso,
                                     events = snapshot.eventsByDay[iso].orEmpty(),
                                     tasks = snapshot.dayTasksByDay[iso].orEmpty(),
+                                    daySubtasks = snapshot.daySubtasksByDay[iso].orEmpty(),
                                     dayNotes = snapshot.dayNotesByDay[iso].orEmpty(),
                                     magnets = snapshot.magnetInstancesByDay[iso].orEmpty(),
                                     spaceById = spaceById,
@@ -503,11 +658,21 @@ fun AgendaDesktopContent(
                                     if (!listRightTabIsWeek) {
                                         AgendaFocusDayPanel(
                                             date = selectedDate,
+                                            today = today,
                                             isToday = selectedDate == today,
                                             nowMillis = effectiveNowMillis,
                                             snapshot = snapshot,
                                             spaceById = spaceById,
                                             defaultAccent = defaultAccent,
+                                            expandedDayTaskUuids = expandedDayTaskUuids,
+                                            onToggleDayTaskExpanded = { uuid ->
+                                                expandedDayTaskUuids = if (uuid in expandedDayTaskUuids) {
+                                                    expandedDayTaskUuids - uuid
+                                                } else {
+                                                    setOf(uuid)
+                                                }
+                                            },
+                                            onExpandedCardCoordinatesKnown = onExpandedCardCoordinatesKnown,
                                             callbacks = callbacks,
                                         )
                                     } else {
@@ -515,6 +680,17 @@ fun AgendaDesktopContent(
                                             snapshot = snapshot,
                                             today = today,
                                             callbacks = callbacks,
+                                            expandedSubtaskUuids = expandedBoardTaskUuids,
+                                            onExpandedSubtaskUuidsChange = { expandedBoardTaskUuids = it },
+                                            onExpandedCardCoordinatesKnown = { uuid, coords -> onExpandedCardCoordinatesKnown("board:$uuid", coords) },
+                                            hoveredSubtaskReorderTarget = hoveredSubtaskReorderTarget,
+                                            draggingSubtaskKey = draggingSubtaskKey,
+                                            onSubtaskListCoordinatesKnown = onSubtaskListCoordinatesKnown,
+                                            onSubtaskRowCoordinatesKnown = onSubtaskRowCoordinatesKnown,
+                                            onSubtaskDragStart = onSubtaskDragStart,
+                                            onSubtaskDragMove = onSubtaskDragMove,
+                                            onSubtaskDragEnd = onSubtaskDragEnd,
+                                            onSubtaskDragCancel = onSubtaskDragCancel,
                                         )
                                     }
                                 }
@@ -553,6 +729,17 @@ fun AgendaDesktopContent(
                             },
                             onTaskDragCancel = { draggingBoardTask = null },
                             callbacks = callbacks,
+                            expandedSubtaskUuids = expandedBoardTaskUuids,
+                            onExpandedSubtaskUuidsChange = { expandedBoardTaskUuids = it },
+                            onExpandedCardCoordinatesKnown = { uuid, coords -> onExpandedCardCoordinatesKnown("board:$uuid", coords) },
+                            hoveredSubtaskReorderTarget = hoveredSubtaskReorderTarget,
+                            draggingSubtaskKey = draggingSubtaskKey,
+                            onSubtaskListCoordinatesKnown = onSubtaskListCoordinatesKnown,
+                            onSubtaskRowCoordinatesKnown = onSubtaskRowCoordinatesKnown,
+                            onSubtaskDragStart = onSubtaskDragStart,
+                            onSubtaskDragMove = onSubtaskDragMove,
+                            onSubtaskDragEnd = onSubtaskDragEnd,
+                            onSubtaskDragCancel = onSubtaskDragCancel,
                         )
                     }
                 }
@@ -596,6 +783,17 @@ fun AgendaDesktopContent(
         draggingBoardTask?.let { tv ->
             AgendaBoardTaskDragGhost(
                 taskView = tv,
+                pointerLocal = dragPointerLocal,
+            )
+        }
+
+        // Floating drag ghost for individual Subtask
+        draggingSubtask?.let { (parent, sub) ->
+            AgendaSubtaskDragGhost(
+                parentTaskTitle = parent.task.title,
+                subtask = sub,
+                targetDateIso = hoveredDropDateIso,
+                today = today,
                 pointerLocal = dragPointerLocal,
             )
         }
@@ -933,6 +1131,7 @@ private fun AgendaDesktopMagnetDock(
 @Composable
 private fun AgendaDayColumnCard(
     date: AgendaDate,
+    today: AgendaDate,
     isToday: Boolean,
     nowMillis: Long,
     todayClockLabel: String?,
@@ -941,14 +1140,22 @@ private fun AgendaDayColumnCard(
     snapshot: AgendaWeekSnapshot,
     spaceById: Map<Long, SpaceEntity>,
     defaultAccent: AccentColor,
+    expandedDayTaskUuids: Set<String> = emptySet(),
+    onToggleDayTaskExpanded: (String) -> Unit = {},
+    onExpandedCardCoordinatesKnown: (String, LayoutCoordinates?) -> Unit = { _, _ -> },
     onCoordinatesKnown: (LayoutCoordinates) -> Unit,
     onDayClick: () -> Unit,
+    onScheduledSubtaskDragStart: (AgendaScheduledSubtaskView, LayoutCoordinates, Offset) -> Unit = { _, _, _ -> },
+    onScheduledSubtaskDragMove: (LayoutCoordinates, Offset) -> Unit = { _, _ -> },
+    onScheduledSubtaskDragEnd: () -> Unit = {},
+    onScheduledSubtaskDragCancel: () -> Unit = {},
     callbacks: AgendaUiCallbacks,
     modifier: Modifier = Modifier,
 ) {
     val iso = date.toIso()
     val events = snapshot.eventsByDay[iso].orEmpty()
     val tasks = snapshot.dayTasksByDay[iso].orEmpty()
+    val scheduledSubtasks = snapshot.daySubtasksByDay[iso].orEmpty()
     val dayNotes = snapshot.dayNotesByDay[iso].orEmpty()
     val magnets = snapshot.magnetInstancesByDay[iso].orEmpty()
 
@@ -1064,12 +1271,13 @@ private fun AgendaDayColumnCard(
             modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            if (tasks.isNotEmpty()) {
+            if (tasks.isNotEmpty() || scheduledSubtasks.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     tasks.forEach { taskView ->
                         key(taskView.task.uuid) {
                             AgendaTaskRow(
                                 taskView = taskView,
+                                today = today,
                                 spaceDotColor = null,
                                 onToggleDone = { callbacks.onToggleTaskDone(taskView.task.uuid) },
                                 onTogglePriority = { callbacks.onToggleTaskPriority(taskView.task.uuid) },
@@ -1077,9 +1285,35 @@ private fun AgendaDayColumnCard(
                                 onUnlinkNote = { callbacks.onUnlinkNoteFromTask(taskView.task.uuid) },
                                 onDelete = { callbacks.onDeleteTask(taskView.task.uuid) },
                                 onOpenNote = { taskView.linkedNoteId?.let(callbacks.onOpenNote) },
+                                onOpenNoteId = callbacks.onOpenNote,
+                                onJumpToDate = callbacks.onJumpToDate,
                                 onToggleSubtask = { subId -> callbacks.onToggleBoardSubtask(taskView.task.uuid, subId) },
                                 onRenameSubtask = { subId, newTitle -> callbacks.onRenameBoardSubtask(taskView.task.uuid, subId, newTitle) },
                                 onDeleteSubtask = { subId -> callbacks.onDeleteBoardSubtask(taskView.task.uuid, subId) },
+                                onLinkSubtaskNote = { subId -> callbacks.onLinkNoteToSubtask(taskView.task.uuid, subId) },
+                                onUnlinkSubtaskNote = { subId -> callbacks.onUnlinkNoteFromSubtask(taskView.task.uuid, subId) },
+                                onClearSubtaskDate = { subId -> callbacks.onSetSubtaskDueDate(taskView.task.uuid, subId, null) },
+                                expanded = taskView.task.uuid in expandedDayTaskUuids,
+                                onToggleExpanded = { onToggleDayTaskExpanded(taskView.task.uuid) },
+                                onExpandedCoordinatesKnown = { coords -> onExpandedCardCoordinatesKnown("day:${taskView.task.uuid}", coords) },
+                            )
+                        }
+                    }
+                    scheduledSubtasks.forEach { item ->
+                        key("${item.parentTaskUuid}:${item.subtaskView.subtask.id}") {
+                            AgendaScheduledSubtaskRow(
+                                item = item,
+                                onToggleDone = { callbacks.onToggleBoardSubtask(item.parentTaskUuid, item.subtaskView.subtask.id) },
+                                onOpenNote = callbacks.onOpenNote,
+                                onLinkNote = { callbacks.onLinkNoteToSubtask(item.parentTaskUuid, item.subtaskView.subtask.id) },
+                                onUnlinkNote = { callbacks.onUnlinkNoteFromSubtask(item.parentTaskUuid, item.subtaskView.subtask.id) },
+                                onClearDate = { callbacks.onSetSubtaskDueDate(item.parentTaskUuid, item.subtaskView.subtask.id, null) },
+                                onDeleteSubtask = { callbacks.onDeleteBoardSubtask(item.parentTaskUuid, item.subtaskView.subtask.id) },
+                                dragEnabled = true,
+                                onDragStart = { coords, offset -> onScheduledSubtaskDragStart(item, coords, offset) },
+                                onDragMove = onScheduledSubtaskDragMove,
+                                onDragEnd = onScheduledSubtaskDragEnd,
+                                onDragCancel = onScheduledSubtaskDragCancel,
                             )
                         }
                     }
@@ -1149,6 +1383,7 @@ private fun AgendaListDayRow(
     isDropTarget: Boolean,
     events: List<AgendaCalendarEventView>,
     tasks: List<AgendaTaskView>,
+    daySubtasks: List<AgendaScheduledSubtaskView> = emptyList(),
     dayNotes: List<AgendaPinnedNoteView>,
     magnets: List<AgendaMagnetInstanceView>,
     spaceById: Map<Long, SpaceEntity>,
@@ -1226,12 +1461,12 @@ private fun AgendaListDayRow(
                         color = if (isToday) Notee.colors.accent else Notee.colors.text,
                     ),
                 )
-                val openCount = tasks.count { !it.task.done }
+                val openCount = tasks.count { !it.task.done } + daySubtasks.count { !it.subtaskView.subtask.done }
                 Text(
                     text = when {
                         showAddHover -> stringResource(Res.string.agenda_magnet_add_hover)
                         openCount > 0 -> stringResource(Res.string.agenda_tasks_count_short, openCount)
-                        events.isEmpty() && magnets.isEmpty() && dayNotes.isEmpty() -> stringResource(Res.string.agenda_day_free)
+                        events.isEmpty() && magnets.isEmpty() && dayNotes.isEmpty() && daySubtasks.isEmpty() -> stringResource(Res.string.agenda_day_free)
                         else -> ""
                     },
                     maxLines = 1,
@@ -1312,6 +1547,29 @@ private fun AgendaListDayRow(
                     )
                 }
             }
+            daySubtasks.take(2).forEach { item ->
+                val sub = item.subtaskView.subtask
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(7.dp))
+                        .clickable { callbacks.onToggleBoardSubtask(item.parentTaskUuid, sub.id) }
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                ) {
+                    AgendaSubtaskCheckbox(checked = sub.done, size = 12.dp, cornerRadius = 3.dp)
+                    Text(
+                        text = sub.title,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = NoteeStyle().copy(
+                            fontSize = 12.sp,
+                            textDecoration = if (sub.done) TextDecoration.LineThrough else TextDecoration.None,
+                            color = if (sub.done) Notee.colors.textMuted else Notee.colors.text,
+                        ),
+                    )
+                }
+            }
             dayNotes.take(2).forEach { nv ->
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1368,16 +1626,21 @@ private fun AgendaListDayRow(
 @Composable
 private fun AgendaFocusDayPanel(
     date: AgendaDate,
+    today: AgendaDate = date,
     isToday: Boolean,
     nowMillis: Long,
     snapshot: AgendaWeekSnapshot,
     spaceById: Map<Long, SpaceEntity>,
     defaultAccent: AccentColor,
+    expandedDayTaskUuids: Set<String> = emptySet(),
+    onToggleDayTaskExpanded: (String) -> Unit = {},
+    onExpandedCardCoordinatesKnown: (String, LayoutCoordinates?) -> Unit = { _, _ -> },
     callbacks: AgendaUiCallbacks,
 ) {
     val iso = date.toIso()
     val events = snapshot.eventsByDay[iso].orEmpty()
     val tasks = snapshot.dayTasksByDay[iso].orEmpty()
+    val scheduledSubtasks = snapshot.daySubtasksByDay[iso].orEmpty()
     val dayNotes = snapshot.dayNotesByDay[iso].orEmpty()
     val magnets = snapshot.magnetInstancesByDay[iso].orEmpty()
 
@@ -1460,7 +1723,7 @@ private fun AgendaFocusDayPanel(
                 modifier = Modifier.pointerHoverIcon(PointerIcon.Hand).clickable { callbacks.onOpenAddDayTask(iso) }.padding(horizontal = 4.dp),
             )
         }
-        if (tasks.isEmpty()) {
+        if (tasks.isEmpty() && scheduledSubtasks.isEmpty()) {
             Text(
                 text = stringResource(Res.string.agenda_day_tasks_empty),
                 style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
@@ -1470,6 +1733,7 @@ private fun AgendaFocusDayPanel(
                 key(tv.task.uuid) {
                     AgendaTaskRow(
                         taskView = tv,
+                        today = today,
                         spaceDotColor = null,
                         onToggleDone = { callbacks.onToggleTaskDone(tv.task.uuid) },
                         onTogglePriority = { callbacks.onToggleTaskPriority(tv.task.uuid) },
@@ -1477,9 +1741,30 @@ private fun AgendaFocusDayPanel(
                         onUnlinkNote = { callbacks.onUnlinkNoteFromTask(tv.task.uuid) },
                         onDelete = { callbacks.onDeleteTask(tv.task.uuid) },
                         onOpenNote = { tv.linkedNoteId?.let(callbacks.onOpenNote) },
+                        onOpenNoteId = callbacks.onOpenNote,
+                        onJumpToDate = callbacks.onJumpToDate,
                         onToggleSubtask = { subId -> callbacks.onToggleBoardSubtask(tv.task.uuid, subId) },
                         onRenameSubtask = { subId, newTitle -> callbacks.onRenameBoardSubtask(tv.task.uuid, subId, newTitle) },
                         onDeleteSubtask = { subId -> callbacks.onDeleteBoardSubtask(tv.task.uuid, subId) },
+                        onLinkSubtaskNote = { subId -> callbacks.onLinkNoteToSubtask(tv.task.uuid, subId) },
+                        onUnlinkSubtaskNote = { subId -> callbacks.onUnlinkNoteFromSubtask(tv.task.uuid, subId) },
+                        onClearSubtaskDate = { subId -> callbacks.onSetSubtaskDueDate(tv.task.uuid, subId, null) },
+                        expanded = tv.task.uuid in expandedDayTaskUuids,
+                        onToggleExpanded = { onToggleDayTaskExpanded(tv.task.uuid) },
+                        onExpandedCoordinatesKnown = { coords -> onExpandedCardCoordinatesKnown("day:${tv.task.uuid}", coords) },
+                    )
+                }
+            }
+            scheduledSubtasks.forEach { item ->
+                key("${item.parentTaskUuid}:${item.subtaskView.subtask.id}") {
+                    AgendaScheduledSubtaskRow(
+                        item = item,
+                        onToggleDone = { callbacks.onToggleBoardSubtask(item.parentTaskUuid, item.subtaskView.subtask.id) },
+                        onOpenNote = callbacks.onOpenNote,
+                        onLinkNote = { callbacks.onLinkNoteToSubtask(item.parentTaskUuid, item.subtaskView.subtask.id) },
+                        onUnlinkNote = { callbacks.onUnlinkNoteFromSubtask(item.parentTaskUuid, item.subtaskView.subtask.id) },
+                        onClearDate = { callbacks.onSetSubtaskDueDate(item.parentTaskUuid, item.subtaskView.subtask.id, null) },
+                        onDeleteSubtask = { callbacks.onDeleteBoardSubtask(item.parentTaskUuid, item.subtaskView.subtask.id) },
                     )
                 }
             }
@@ -1680,6 +1965,7 @@ fun AgendaEventRow(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AgendaTaskRow(
     taskView: AgendaTaskView,
@@ -1690,21 +1976,43 @@ fun AgendaTaskRow(
     onUnlinkNote: () -> Unit,
     onDelete: () -> Unit,
     onOpenNote: () -> Unit,
+    today: AgendaDate? = null,
+    onOpenNoteId: (Long) -> Unit = {},
+    onJumpToDate: (AgendaDate) -> Unit = {},
     onToggleSubtask: (String) -> Unit = {},
     onRenameSubtask: (String, String) -> Unit = { _, _ -> },
     onDeleteSubtask: (String) -> Unit = {},
+    onLinkSubtaskNote: ((String) -> Unit)? = null,
+    onUnlinkSubtaskNote: ((String) -> Unit)? = null,
+    onClearSubtaskDate: ((String) -> Unit)? = null,
+    expanded: Boolean? = null,
+    onToggleExpanded: (() -> Unit)? = null,
+    onExpandedCoordinatesKnown: (LayoutCoordinates?) -> Unit = {},
     alwaysShowSubtaskActions: Boolean = false,
 ) {
     val task = taskView.task
+    val subtaskViews = taskView.subtaskViews
     val subtasks = taskView.subtasks
     val subtaskPercent = taskView.subtaskCompletionPercent
+    val allNotes = taskView.allLinkedNotes
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     var menuOpen by remember { mutableStateOf(false) }
-    var substepsOpen by remember(task.uuid) { mutableStateOf(false) }
+    var localSubstepsOpen by remember(task.uuid) { mutableStateOf(false) }
+    val substepsOpen = expanded ?: localSubstepsOpen
     var editingSubtaskId by remember(task.uuid) { mutableStateOf<String?>(null) }
     var editingSubtaskDraft by remember(task.uuid) { mutableStateOf(TextFieldValue("")) }
+    var rowCoords by remember(task.uuid) { mutableStateOf<LayoutCoordinates?>(null) }
+    val currentSubstepsOpen by rememberUpdatedState(substepsOpen)
     val showTrailingBadges = spaceDotColor != null || task.boardStatus != null || (task.priority && !task.done)
+
+    val toggleSubsteps = {
+        if (onToggleExpanded != null) {
+            onToggleExpanded()
+        } else {
+            localSubstepsOpen = !localSubstepsOpen
+        }
+    }
 
     val commitEditingSubtask = {
         val activeId = editingSubtaskId
@@ -1720,13 +2028,31 @@ fun AgendaTaskRow(
 
     LaunchedEffect(substepsOpen) {
         if (!substepsOpen) {
+            commitEditingSubtask()
             editingSubtaskId = null
+        }
+    }
+
+    DisposableEffect(task.uuid, substepsOpen) {
+        if (!substepsOpen) {
+            onExpandedCoordinatesKnown(null)
+        } else {
+            rowCoords?.takeIf { it.isAttached }?.let(onExpandedCoordinatesKnown)
+        }
+        onDispose {
+            onExpandedCoordinatesKnown(null)
         }
     }
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .onGloballyPositioned { coords ->
+                rowCoords = coords
+                if (currentSubstepsOpen) {
+                    onExpandedCoordinatesKnown(coords)
+                }
+            }
             .clip(RoundedCornerShape(6.dp))
             .background(if (hovered || menuOpen) Notee.colors.insetBgSoft else Color.Transparent)
             .clickable(interactionSource = interaction, indication = null, onClick = onToggleDone)
@@ -1804,7 +2130,8 @@ fun AgendaTaskRow(
                             .clickable(
                                 interactionSource = subtaskRowInteraction,
                                 indication = null,
-                            ) { substepsOpen = !substepsOpen },
+                                onClick = toggleSubsteps,
+                            ),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
@@ -1816,11 +2143,11 @@ fun AgendaTaskRow(
                         AgendaSubtaskPercentPill(
                             percent = subtaskPercent,
                             expanded = substepsOpen,
-                            onClick = { substepsOpen = !substepsOpen },
+                            onClick = toggleSubsteps,
                         )
                     }
                 }
-                if (substepsOpen && subtasks.isNotEmpty()) {
+                if (substepsOpen && subtaskViews.isNotEmpty()) {
                     val taskRowBg = if (hovered || menuOpen) {
                         Notee.colors.insetBgSoft.compositeOver(Notee.colors.cardBg)
                     } else {
@@ -1830,10 +2157,12 @@ fun AgendaTaskRow(
                         verticalArrangement = Arrangement.spacedBy(3.dp),
                         modifier = Modifier.fillMaxWidth().padding(top = 1.dp),
                     ) {
-                        subtasks.forEach { st ->
+                        subtaskViews.forEach { sv ->
+                            val st = sv.subtask
                             key(st.id) {
                                 AgendaInlineSubtaskRow(
-                                    subtask = st,
+                                    subtaskView = sv,
+                                    today = today,
                                     isEditing = editingSubtaskId == st.id,
                                     editDraft = editingSubtaskDraft,
                                     onEditDraftChange = { editingSubtaskDraft = it },
@@ -1852,6 +2181,11 @@ fun AgendaTaskRow(
                                         if (editingSubtaskId == st.id) editingSubtaskId = null
                                         onDeleteSubtask(st.id)
                                     },
+                                    onLinkNote = onLinkSubtaskNote?.let { cb -> { cb(st.id) } },
+                                    onUnlinkNote = onUnlinkSubtaskNote?.let { cb -> { cb(st.id) } },
+                                    onOpenNote = onOpenNoteId,
+                                    onJumpToDate = onJumpToDate,
+                                    onClearDate = onClearSubtaskDate?.let { cb -> { cb(st.id) } },
                                     rowTagPrefix = "agenda_day_subtask",
                                     rowBaseBg = taskRowBg,
                                     alwaysShowActions = alwaysShowSubtaskActions,
@@ -1866,14 +2200,25 @@ fun AgendaTaskRow(
                         }
                     }
                 }
-                if (taskView.linkedNoteTitle != null) {
-                    Text(
-                        text = "↗ ${taskView.linkedNoteTitle}",
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.accent),
-                        modifier = Modifier.clickable(onClick = onOpenNote),
-                    )
+                if (allNotes.isNotEmpty()) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        allNotes.forEach { ref ->
+                            Text(
+                                text = "↗ ${ref.title}",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.accent),
+                                modifier = Modifier
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .clickable {
+                                        if (ref.noteId != null) onOpenNoteId(ref.noteId) else onOpenNote()
+                                    },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -1921,6 +2266,180 @@ fun AgendaTaskRow(
                                 icon = ActionbarIconPack.Trash,
                                 isDestructive = true,
                                 onClick = { menuOpen = false; onDelete() },
+                            ),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AgendaScheduledSubtaskRow(
+    item: AgendaScheduledSubtaskView,
+    onToggleDone: () -> Unit,
+    onOpenNote: (Long) -> Unit,
+    onLinkNote: () -> Unit,
+    onUnlinkNote: () -> Unit,
+    onClearDate: () -> Unit,
+    onDeleteSubtask: () -> Unit,
+    dragEnabled: Boolean = false,
+    onDragStart: ((LayoutCoordinates, Offset) -> Unit)? = null,
+    onDragMove: ((LayoutCoordinates, Offset) -> Unit)? = null,
+    onDragEnd: (() -> Unit)? = null,
+    onDragCancel: (() -> Unit)? = null,
+    alwaysShowActions: Boolean = false,
+) {
+    val sv = item.subtaskView
+    val st = sv.subtask
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    var menuOpen by remember { mutableStateOf(false) }
+    var rowCoords by remember(st.id) { mutableStateOf<LayoutCoordinates?>(null) }
+    val currentOnDragStart by rememberUpdatedState(onDragStart)
+    val currentOnDragMove by rememberUpdatedState(onDragMove)
+    val currentOnDragEnd by rememberUpdatedState(onDragEnd)
+    val currentOnDragCancel by rememberUpdatedState(onDragCancel)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .onGloballyPositioned { rowCoords = it }
+            .clip(RoundedCornerShape(6.dp))
+            .background(if (hovered || menuOpen) Notee.colors.insetBgSoft else Color.Transparent)
+            .testTag("agenda_day_scheduled_subtask_${st.id}")
+            .clickable(interactionSource = interaction, indication = null, onClick = onToggleDone)
+            .then(
+                if (dragEnabled && onDragStart != null && onDragMove != null && onDragEnd != null && onDragCancel != null) {
+                    Modifier.pointerInput(item.parentTaskUuid, st.id) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            if (down.type != PointerType.Touch && !currentEvent.buttons.isPrimaryPressed) {
+                                return@awaitEachGesture
+                            }
+                            if (down.type == PointerType.Touch) return@awaitEachGesture
+                            var dragged = false
+                            var finished = false
+                            try {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (!change.pressed) {
+                                        if (dragged) {
+                                            change.consume()
+                                            finished = true
+                                            currentOnDragEnd?.invoke()
+                                        }
+                                        break
+                                    }
+                                    if (!dragged && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                                        dragged = true
+                                        rowCoords?.let { currentOnDragStart?.invoke(it, change.position) }
+                                    }
+                                    if (dragged) {
+                                        change.consume()
+                                        rowCoords?.let { currentOnDragMove?.invoke(it, change.position) }
+                                    }
+                                }
+                            } finally {
+                                if (dragged && !finished) {
+                                    currentOnDragCancel?.invoke()
+                                }
+                            }
+                        }
+                    }
+                } else Modifier
+            )
+            .padding(vertical = 3.dp, horizontal = 4.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(end = if (hovered || menuOpen || alwaysShowActions) 20.dp else 0.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Box(modifier = Modifier.height(16.dp), contentAlignment = Alignment.Center) {
+                AgendaSubtaskCheckbox(checked = st.done, size = 13.dp, cornerRadius = 3.5.dp)
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.5.dp)) {
+                Text(
+                    text = st.title,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    style = NoteeStyle().copy(
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        textDecoration = if (st.done) TextDecoration.LineThrough else TextDecoration.None,
+                        color = if (st.done) Notee.colors.textMuted else Notee.colors.text,
+                    ),
+                )
+                Text(
+                    text = "↳ ${item.parentTaskTitle}",
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = NoteeStyle().copy(
+                        fontSize = 10.5.sp,
+                        color = Notee.colors.textMuted,
+                    ),
+                )
+                if (sv.linkedNoteTitle != null) {
+                    Text(
+                        text = "↗ ${sv.linkedNoteTitle}",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.accent),
+                        modifier = Modifier
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .clickable { sv.linkedNoteId?.let(onOpenNote) },
+                    )
+                }
+            }
+        }
+        if (hovered || menuOpen || alwaysShowActions) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .size(18.dp)
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(Notee.colors.insetBgSoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                NoteeIconButton(
+                    icon = ActionbarIconPack.Dots,
+                    onClick = { menuOpen = true },
+                    tooltip = Res.string.agenda_a11y_task_options,
+                    size = 18.dp,
+                    iconSize = 13.dp,
+                    tint = Notee.colors.textMuted,
+                )
+                if (menuOpen) {
+                    NoteeMenu(
+                        expanded = true,
+                        onDismissRequest = { menuOpen = false },
+                        entries = listOfNotNull(
+                            NoteeMenuEntry.Action(
+                                label = stringResource(Res.string.agenda_menu_link_note),
+                                icon = ActionbarIconPack.FileDescription,
+                                onClick = { menuOpen = false; onLinkNote() },
+                            ),
+                            if (st.linkedNoteUuid != null) {
+                                NoteeMenuEntry.Action(
+                                    label = stringResource(Res.string.agenda_menu_unlink_note),
+                                    onClick = { menuOpen = false; onUnlinkNote() },
+                                )
+                            } else null,
+                            NoteeMenuEntry.Action(
+                                label = stringResource(Res.string.agenda_board_subtask_remove_from_day),
+                                onClick = { menuOpen = false; onClearDate() },
+                            ),
+                            NoteeMenuEntry.Divider,
+                            NoteeMenuEntry.Action(
+                                label = stringResource(Res.string.agenda_board_subtask_delete_a11y),
+                                icon = ActionbarIconPack.Trash,
+                                isDestructive = true,
+                                onClick = { menuOpen = false; onDeleteSubtask() },
                             ),
                         ),
                     )

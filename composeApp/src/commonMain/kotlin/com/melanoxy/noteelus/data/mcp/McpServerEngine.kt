@@ -1265,14 +1265,18 @@ class McpServerEngine(
         tv.task.dueDateIso?.let { put("due_date", it) }
         tv.task.linkedNoteUuid?.let { put("linked_note_uuid", it) }
         tv.linkedNoteTitle?.let { put("linked_note_title", it) }
-        if (tv.subtasks.isNotEmpty()) {
+        if (tv.subtaskViews.isNotEmpty()) {
             tv.subtaskCompletionPercent?.let { put("completion_percent", it) }
             put("subtasks", buildJsonArray {
-                tv.subtasks.forEach { st ->
+                tv.subtaskViews.forEach { sv ->
+                    val st = sv.subtask
                     add(buildJsonObject {
                         put("id", st.id)
                         put("title", st.title)
                         put("done", st.done)
+                        st.dueDateIso?.let { put("due_date", it) }
+                        st.linkedNoteUuid?.let { put("linked_note_uuid", it) }
+                        sv.linkedNoteTitle?.let { put("linked_note_title", it) }
                     })
                 }
             })
