@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.212] - 2026-12-15
+- Allowed linking either notes or attachments (PJ) to **Agenda** tasks and subtasks via a tabbed picker, displaying clickable attachment chips and automatically reporting the host notes where linked attachments live onto the parent task.
+- Eliminated vertical hover layout shifts across **Agenda** subtasks, day tasks, and scheduled subtask rows.
+- Made the **Agenda** subtask drag preview smaller, translucent, and offset from the cursor with a zero-shift insertion line so drop targets remain clearly visible.
+
 ## [1.0.211] - 2026-12-15
 - Added **Agenda** subtask reordering via drag-and-drop inside board task cards (with up/down controls in task dialogs), individual drag-and-drop of subtasks directly onto calendar days (and between days in **Columns** view), and per-subtask note attachment and creation.
 - Aggregated subtask-linked notes and scheduled subtask date ranges onto parent **Agenda** task cards (with quick note count and next-due badges when collapsed, and clickable note chips and schedule jumps when expanded).
