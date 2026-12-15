@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.205] - 2026-12-15
+- Added anisotropy-corrected semantic similarity (`u_mu` mean-direction removal) to **Notes Map** (default threshold `0.62`, cluster threshold `0.64`) and lightened raw code/syntax-example fences (` ```notee `, ` ```markdown `, ` ```md `, and capped code blocks) in **Semantic Search** so graph links reflect true topic similarity rather than shared document cone or syntax boilerplate.
+- Made **Semantic Search** media indexing Drive-friendly: automatically triggers incremental indexing when **Google Drive** or **LAN** downloads attachments (`localMediaVersion`), falls back to locally cached video posters (`video-posters/` and sealed posters) for `ONLINE_ONLY` videos, and removes the 50 MB RAM limit for plain local videos and audio files via streaming disk fingerprinting and `ffmpeg`.
+
 ## [1.0.204] - 2026-12-15
 - Stripped Notee 1 and Markdown syntax boilerplate (`::var`, `::note` UUIDs, `:::details`, ` ```graph`/`map`/`api` internals, table pipes and `=formula` cells, inline `:color[...]` / `$var` / `${...}` / URLs) from **Semantic Search** embeddings and **Notes Map** concept extraction via the AST parser, raised default **Notes Map** similarity thresholds (`0.65`, cluster threshold `0.66`), and triggered automatic note re-indexing so similarity reflects note meaning rather than shared syntax.
 - Fixed an Android ICU `PatternSyntaxException` in **Notes Map** directive cleanup and avoided noisy `open_reader_missing` logs on online-only sealed attachments.
