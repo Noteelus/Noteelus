@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.216",
+  "version": "1.0.217",
   "publishedAt": "2026-12-15",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.216",
-  "summary": "- Fixed **Google Calendar** sync missing events outside the initial date window by widening the fetch range (-90 days to +180 days), tracking each calendar's synced date bounds for automatic range backfills when navigating across months, isolating per-calendar failures, resetting invalid `syncToken` responses (HTTP 400/410), and matching localized month names in the event link picker. - Added bidirectional **Google Tasks** (`tasks/v1`) synchronization for **Agenda** board/day tasks and scheduled subtasks, with Room schema v27 (`MIGRATION_26_27`), incremental OAuth scope requests, and a reconnect action for existing connected accounts.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.217",
+  "summary": "- Added native **Whiteboard** (`Tableau blanc`) support for standalone canvas-first whiteboards (`board-canvas`), inline note whiteboards (`board {file=...}`), and live-embedded boards (`board {note=<uuid>}`), stored as `.noteeboard` files via `NoteFiles` with encrypted container sealing, Google Drive sync, ZIP backup, and PDF/JPG export support. - Built an infinite pan/zoom canvas with shapes (rectangle, ellipse, diamond), smart connectors, freehand drawing, text, sticky notes, frames, images, interactive Note Cards with Side Peek, floating desktop chrome with a bottom-right minimap, and a mobile dock. - Integrated visible board element text and Note Card links into Deep Search, Semantic chunking, and Notes Map, added safe Google Drive conflict preservation (`(conflit)` duplicate without merge markers), and exposed local MCP whiteboard tools (`read_whiteboard`, `create_whiteboard`, `update_whiteboard`).",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.216-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.216/Noteelus-1.0.216-mac-apple-silicon.pkg",
-      "size": 148636545,
-      "sha256": "d22e9716a92b6e6c6b77c81374b9f589689f3a6168960452a3c57aa33b3a1936"
+      "name": "Noteelus-1.0.217-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.217/Noteelus-1.0.217-mac-apple-silicon.pkg",
+      "size": 149748872,
+      "sha256": "2bc6c6f5ebe62049a585d8ed73585bfa76307785e715261f838307d4b48e7c8b"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.216-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.216/Noteelus-1.0.216-mac-intel.pkg",
-      "size": 161928157,
-      "sha256": "cda518f2e0afa1e4667ab8ede864d2492c4a0f4e25fc2ab94a77a854a630cefc"
+      "name": "Noteelus-1.0.217-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.217/Noteelus-1.0.217-mac-intel.pkg",
+      "size": 163032170,
+      "sha256": "1b6054626a9f781b17ee7eb18260f1384047abbb382fd4226086e719ca030af8"
     },
     "windows": {
-      "name": "Noteelus-1.0.216-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.216/Noteelus-1.0.216-windows.exe",
-      "size": 111730719,
-      "sha256": "80107a4bd9ad1ec41dbab9f7031422708d1c4f87152c293283cdf74ddfa98166"
+      "name": "Noteelus-1.0.217-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.217/Noteelus-1.0.217-windows.exe",
+      "size": 112830857,
+      "sha256": "5e13dc0b34f080a72655e87264c12b9cae9bf0b676156b6de2893c13e91dd9ea"
     },
     "android": {
-      "name": "Noteelus-1.0.216-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.216/Noteelus-1.0.216-android.apk",
-      "size": 16486814,
-      "sha256": "7bfba077349b81783b7d05ba68093e94e9660e329161a2eb5e18aa68b443d5bf"
+      "name": "Noteelus-1.0.217-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.217/Noteelus-1.0.217-android.apk",
+      "size": 16693682,
+      "sha256": "bb5a7900d8fcd6690bc0b0a4e37f885b55a566d7419f8ef6662225041c28a515"
     }
   }
 }
