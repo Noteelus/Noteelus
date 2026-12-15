@@ -23,6 +23,7 @@ import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_audio_play
 import noteelus.composeapp.generated.resources.composition_large_close
 import noteelus.composeapp.generated.resources.composition_large_exit_fullscreen
 import noteelus.composeapp.generated.resources.composition_large_fullscreen
@@ -65,6 +66,7 @@ class PictureFullScreenTest {
             app.fileStorageManager.files["${folder.path}/$name"] = file.readBytes()
         }
         app.fileStorageManager.files["${folder.path}/v.mp4"] = byteArrayOf(1)
+        app.fileStorageManager.files["${folder.path}/v2.mp4"] = byteArrayOf(2)
     }
 
     private val handler = object : UriHandler {
@@ -289,12 +291,95 @@ class PictureFullScreenTest {
         screen.waitClosed()
     }
 
+    @Test
+    fun navigatingBetweenVideosDoesNotAutoPlayBeforeUserPlaysOnce() = runBlocking {
+        val screen = scene(width = 400, isTouch = true)
+        openNote("![v1](v.mp4)\n\n![p](land.png)\n\n![v2](v2.mp4)")
+        screen.tapOn(assertNotNull(screen.boundsOf(described(FULLSCREEN))))
+        screen.waitLarge()
+        assertTrue(app.videoPlayer.loaded.none { it.isPlaying }, "opening video does not auto-play")
+
+        // Swipe left to photo then to second video: still no auto-play
+        screen.touch(listOf(Offset(330f, 300f), Offset(60f, 300f)), steps = 12)
+        app.waitUntil("swiped to photo") { screen.renderFrame(); screen.boundsOf(text("2 / 3")) != null }
+        screen.touch(listOf(Offset(330f, 300f), Offset(60f, 300f)), steps = 12)
+        app.waitUntil("swiped to second video") {
+            screen.renderFrame()
+            screen.boundsOf(text("2 / 3")) == null && screen.boundsOf(described(PLAY)) != null
+        }
+        repeat(4) { screen.clockMillis += 100; screen.renderFrame() }
+        assertTrue(app.videoPlayer.loaded.none { it.isPlaying }, "navigating without initial play never auto-plays")
+        screen.back()
+        screen.waitClosed()
+    }
+
+    @Test
+    fun playingOnceEnablesAutoPlayWhenSwipingAcrossMediaAndResetsOnClose() = runBlocking {
+        val screen = scene(width = 400, isTouch = true)
+        openNote("![v1](v.mp4)\n\n![p](land.png)\n\n![v2](v2.mp4)")
+        screen.tapOn(assertNotNull(screen.boundsOf(described(FULLSCREEN))))
+        screen.waitLarge()
+        repeat(6) { screen.clockMillis += 100; screen.renderFrame() }
+
+        // User plays the first video once via the Play control inside the full screen viewer
+        screen.tapOn(screen.allBoundsOf(described(PLAY)).last())
+        app.waitUntil("first video plays") {
+            app.videoPlayer.loaded.any { it.path.endsWith("/v.mp4") && it.isPlaying }
+        }
+
+        // Swipe past intermediate photo to the second video: v.mp4 pauses and v2.mp4 auto-plays
+        screen.touch(listOf(Offset(330f, 300f), Offset(60f, 300f)), steps = 12)
+        app.waitUntil("swiped to photo") { screen.renderFrame(); screen.boundsOf(text("2 / 3")) != null }
+        app.waitUntil("first video paused when swiped away") {
+            app.videoPlayer.loaded.none { it.isPlaying }
+        }
+
+        screen.touch(listOf(Offset(330f, 300f), Offset(60f, 300f)), steps = 12)
+        app.waitUntil("second video auto-plays after swipe") {
+            screen.renderFrame()
+            app.videoPlayer.loaded.any { it.path.endsWith("/v2.mp4") && it.isPlaying }
+        }
+
+        // Swipe back across photo to the first video: v2.mp4 pauses and v.mp4 auto-plays too
+        screen.touch(listOf(Offset(60f, 300f), Offset(330f, 300f)), steps = 12)
+        app.waitUntil("swiped back to photo") { screen.renderFrame(); screen.boundsOf(text("2 / 3")) != null }
+        screen.touch(listOf(Offset(60f, 300f), Offset(330f, 300f)), steps = 12)
+        app.waitUntil("first video auto-plays when swiped back") {
+            screen.renderFrame()
+            app.videoPlayer.loaded.any { it.path.endsWith("/v.mp4") && it.isPlaying } &&
+                app.videoPlayer.loaded.none { it.path.endsWith("/v2.mp4") && it.isPlaying }
+        }
+
+        // Closing and reopening resets the session auto-play flag
+        screen.back()
+        screen.waitClosed()
+        app.waitUntil("playback stops on close") { app.videoPlayer.loaded.none { it.isPlaying } }
+
+        screen.tapOn(assertNotNull(screen.boundsOf(described(FULLSCREEN))))
+        screen.waitLarge()
+        screen.touch(listOf(Offset(330f, 300f), Offset(60f, 300f)), steps = 12)
+        app.waitUntil("swiped to photo in new session") { screen.renderFrame(); screen.boundsOf(text("2 / 3")) != null }
+        screen.touch(listOf(Offset(330f, 300f), Offset(60f, 300f)), steps = 12)
+        app.waitUntil("swiped to second video in new session") {
+            screen.renderFrame()
+            screen.boundsOf(text("2 / 3")) == null && screen.boundsOf(described(PLAY)) != null
+        }
+        repeat(4) { screen.clockMillis += 100; screen.renderFrame() }
+        assertTrue(app.videoPlayer.loaded.none { it.isPlaying }, "new viewer session does not auto-play until user plays once")
+        screen.back()
+        screen.waitClosed()
+    }
+
     private suspend fun openNote(text: String) {
         val (explorerFolder, notes) = app.folder("Folder", "Note" to text)
         app.ui { app.clickNote(explorerFolder, notes[0]) }
         app.waitForEditorText(text)
         app.waitUntil("the attachments are read") { app.renderedItems.any { it is CompositionItem.Attachment } }
         repeat(3) { app.settle(); scene?.renderFrame(); Thread.sleep(80) }
+    }
+
+    private fun text(value: String): (SemanticsNode) -> Boolean = { node ->
+        node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == value } == true
     }
 
     private fun described(value: String): (SemanticsNode) -> Boolean = { node ->
@@ -320,6 +405,7 @@ class PictureFullScreenTest {
         }
     }
 
+    private val PLAY = words(Res.string.composition_audio_play)
     private val LARGE = words(Res.string.composition_large_view)
     private val CLOSE = words(Res.string.composition_large_close)
     private val NEXT = words(Res.string.composition_large_next)
