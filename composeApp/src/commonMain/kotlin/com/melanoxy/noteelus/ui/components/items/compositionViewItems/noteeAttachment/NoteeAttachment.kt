@@ -39,6 +39,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -54,8 +55,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
@@ -84,6 +87,8 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Maximize
 import com.melanoxy.noteelus.ui.screens.composition.FileType
+import com.melanoxy.noteelus.ui.screens.composition.LocalPaneSelection
+import com.melanoxy.noteelus.ui.screens.composition.suppressPaneBlockClick
 import com.melanoxy.noteelus.ui.screens.settings.driveSizeText
 import com.melanoxy.noteelus.ui.theme.BigIconSize
 import com.melanoxy.noteelus.ui.theme.IconSize
@@ -964,8 +969,10 @@ internal fun NoteeAttachmentEditableName(
     maxLines: Int = 1,
     style: TextStyle = NoteeStyle().copy(fontWeight = FontWeight.Normal),
     showExtension: Boolean = false,
+    onEditingChange: ((Boolean) -> Unit)? = null,
 ) {
     val colors = Notee.colors
+    val paneSelection = LocalPaneSelection.current
     val editableName = file.alt.ifEmpty { file.name }
     val displayName = if (showExtension) attachmentLabelWithExtension(file.alt, file.name) else editableName
     val canRename = onRename != null && LocalPictureLoads.current == null
@@ -975,9 +982,21 @@ internal fun NoteeAttachmentEditableName(
     val currentFile by rememberUpdatedState(file)
     val currentOnRename by rememberUpdatedState(onRename)
     val currentEditableName by rememberUpdatedState(editableName)
+    val currentOnEditingChange by rememberUpdatedState(onEditingChange)
+
+    fun setEditing(editing: Boolean) {
+        if (isEditing != editing) {
+            isEditing = editing
+            currentOnEditingChange?.invoke(editing)
+        }
+    }
 
     LaunchedEffect(canRename) {
-        if (!canRename) isEditing = false
+        if (!canRename) setEditing(false)
+    }
+
+    DisposableEffect(sessionKey) {
+        onDispose { currentOnEditingChange?.invoke(false) }
     }
 
     if (isEditing && canRename) {
@@ -992,7 +1011,7 @@ internal fun NoteeAttachmentEditableName(
         fun commit() {
             if (finished) return
             finished = true
-            isEditing = false
+            setEditing(false)
             val trimmed = draft.text.replace('\r', ' ').replace('\n', ' ').trim()
             if (trimmed.isNotEmpty() && trimmed != currentEditableName) {
                 currentOnRename?.invoke(currentFile, trimmed)
@@ -1001,7 +1020,7 @@ internal fun NoteeAttachmentEditableName(
         fun cancel() {
             if (finished) return
             finished = true
-            isEditing = false
+            setEditing(false)
         }
         BasicTextField(
             value = draft,
@@ -1024,47 +1043,62 @@ internal fun NoteeAttachmentEditableName(
             cursorBrush = SolidColor(colors.accent),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { commit() }),
+            decorationBox = { innerTextField ->
+                Box(
+                    modifier = Modifier
+                        .background(colors.cardBg, RoundedCornerShape(4.dp))
+                        .border(1.dp, colors.accent.copy(alpha = 0.65f), RoundedCornerShape(4.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                ) {
+                    innerTextField()
+                }
+            },
             modifier = modifier
-                .background(colors.cardBg, RoundedCornerShape(4.dp))
-                .border(1.dp, colors.accent.copy(alpha = 0.65f), RoundedCornerShape(4.dp))
-                .padding(horizontal = 6.dp, vertical = 2.dp)
+                .suppressPaneBlockClick(paneSelection)
                 .focusRequester(focusRequester)
                 .semantics { testTag = ATTACHMENT_NAME_FIELD_TEST_TAG }
                 .onFocusChanged { state ->
                     if (state.isFocused) {
+                        paneSelection?.clearSingleBlock()
                         hadFocus = true
                     } else if (hadFocus && !finished) {
                         commit()
                     }
                 }
                 .onPreviewKeyEvent { event ->
-                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                    when (event.key) {
-                        Key.Enter, Key.NumPadEnter -> {
-                            commit()
-                            true
-                        }
-                        Key.Escape -> {
-                            cancel()
-                            true
-                        }
-                        else -> false
+                    val isEnter = event.key == Key.Enter || event.key == Key.NumPadEnter ||
+                        (event.type == KeyEventType.Unknown && (event.utf16CodePoint == '\n'.code || event.utf16CodePoint == '\r'.code))
+                    val isEscape = event.key == Key.Escape
+                    if (!isEnter && !isEscape) return@onPreviewKeyEvent false
+                    if (event.type == KeyEventType.KeyDown) {
+                        if (isEnter) commit() else cancel()
                     }
+                    true
+                }
+                .onKeyEvent { event ->
+                    event.key == Key.Spacebar ||
+                        event.key == Key.Enter ||
+                        event.key == Key.NumPadEnter ||
+                        event.key == Key.Escape ||
+                        event.key == Key.DirectionCenter
                 },
         )
     } else {
         Text(
             modifier = modifier.then(
                 if (canRename) {
-                    Modifier.combinedClickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {},
-                        onDoubleClick = {
-                            draft = TextFieldValue(currentEditableName, TextRange(0, currentEditableName.length))
-                            isEditing = true
-                        },
-                    )
+                    Modifier
+                        .suppressPaneBlockClick(paneSelection)
+                        .combinedClickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {},
+                            onDoubleClick = {
+                                paneSelection?.clear()
+                                draft = TextFieldValue(currentEditableName, TextRange(0, currentEditableName.length))
+                                setEditing(true)
+                            },
+                        )
                 } else {
                     Modifier
                 }
