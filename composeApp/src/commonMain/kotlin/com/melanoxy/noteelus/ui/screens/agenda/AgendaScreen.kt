@@ -22,6 +22,7 @@ import com.melanoxy.noteelus.data.agenda.AgendaPreferences
 import com.melanoxy.noteelus.data.agenda.AgendaRepository
 import com.melanoxy.noteelus.data.agenda.AgendaResolvedAttachmentInfo
 import com.melanoxy.noteelus.data.agenda.AgendaTaskView
+import com.melanoxy.noteelus.data.agenda.AgendaWeekSnapshot
 import com.melanoxy.noteelus.data.agenda.CalendarAccountState
 import com.melanoxy.noteelus.data.agenda.CalendarAuth
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
@@ -59,6 +60,7 @@ fun AgendaScreen(
     fileOpener: FileOpener? = currentKoinScope().getOrNull(),
     vault: ContainerVault? = currentKoinScope().getOrNull(),
     isDesktop: Boolean = platformIsDesktop(),
+    onSnapshotChanged: (AgendaWeekSnapshot) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val today = remember { AgendaDate.today() }
@@ -146,6 +148,10 @@ fun AgendaScreen(
             eventsByDay = emptyMap(),
         )
     )
+
+    LaunchedEffect(snapshot) {
+        onSnapshotChanged(snapshot)
+    }
 
     val linkableNotes by remember(repository, allSpaceIds) {
         repository.observeLinkableNotes(allSpaceIds)
