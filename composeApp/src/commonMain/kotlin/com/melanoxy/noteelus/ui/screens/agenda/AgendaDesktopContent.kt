@@ -112,7 +112,6 @@ import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.accentColorOf
 import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.agenda_a11y_add_task
 import noteelus.composeapp.generated.resources.agenda_a11y_close
 import noteelus.composeapp.generated.resources.agenda_a11y_magnet_options
 import noteelus.composeapp.generated.resources.agenda_a11y_next_week
@@ -127,8 +126,8 @@ import noteelus.composeapp.generated.resources.agenda_collapse
 import noteelus.composeapp.generated.resources.agenda_day_free
 import noteelus.composeapp.generated.resources.agenda_day_notes_empty
 import noteelus.composeapp.generated.resources.agenda_day_notes_title
-import noteelus.composeapp.generated.resources.agenda_day_tasks_empty
 import noteelus.composeapp.generated.resources.agenda_day_tasks_title
+import noteelus.composeapp.generated.resources.agenda_event_dialog_new
 import noteelus.composeapp.generated.resources.agenda_expand
 import noteelus.composeapp.generated.resources.agenda_focus_day_tab
 import noteelus.composeapp.generated.resources.agenda_focus_detail_subtitle
@@ -192,7 +191,7 @@ data class AgendaUiCallbacks(
     val onOpenNewEvent: (String) -> Unit,
     val onOpenNewEventAt: (dateIso: String, startHour: Int) -> Unit = { _, _ -> },
     val onEditEvent: (AgendaCalendarEventView) -> Unit,
-    val onOpenAddDayTask: (String) -> Unit,
+    val onOpenAddDayTask: (String) -> Unit = {},
     val onOpenAddWeeklyTask: () -> Unit,
     val onToggleTaskDone: (String) -> Unit,
     val onToggleTaskPriority: (String) -> Unit,
@@ -1271,11 +1270,12 @@ private fun AgendaDayColumnCard(
                 } else {
                     NoteeIconButton(
                         icon = ActionbarIconPack.Plus,
-                        onClick = { callbacks.onOpenAddDayTask(iso) },
-                        tooltip = Res.string.agenda_a11y_add_task,
+                        onClick = { callbacks.onOpenNewEvent(iso) },
+                        tooltip = Res.string.agenda_event_dialog_new,
                         size = 24.dp,
                         iconSize = 13.dp,
                         tint = Notee.colors.textMuted,
+                        modifier = Modifier.testTag("agenda_day_add_event_$iso"),
                     )
                 }
             }
@@ -1730,36 +1730,20 @@ private fun AgendaFocusDayPanel(
         )
     }
 
-    // Day tasks
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(Notee.colors.insetBg)
-            .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+    // Day tasks (only shown when scheduled board tasks/subtasks or existing day tasks are on this date)
+    if (tasks.isNotEmpty() || scheduledSubtasks.isNotEmpty()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(Notee.colors.insetBg)
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
                 text = stringResource(Res.string.agenda_day_tasks_title),
                 style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
             )
-            Text(
-                text = "+",
-                style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.accent),
-                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand).clickable { callbacks.onOpenAddDayTask(iso) }.padding(horizontal = 4.dp),
-            )
-        }
-        if (tasks.isEmpty() && scheduledSubtasks.isEmpty()) {
-            Text(
-                text = stringResource(Res.string.agenda_day_tasks_empty),
-                style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
-            )
-        } else {
             tasks.forEach { tv ->
                 key(tv.task.uuid) {
                     AgendaTaskRow(

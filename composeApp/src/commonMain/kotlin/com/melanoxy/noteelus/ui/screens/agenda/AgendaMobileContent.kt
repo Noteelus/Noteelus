@@ -65,11 +65,9 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.agenda_a11y_next_week
 import noteelus.composeapp.generated.resources.agenda_a11y_prev_week
 import noteelus.composeapp.generated.resources.agenda_add_note_short
-import noteelus.composeapp.generated.resources.agenda_add_task_short
 import noteelus.composeapp.generated.resources.agenda_day_notes_empty
 import noteelus.composeapp.generated.resources.agenda_day_notes_title
 import noteelus.composeapp.generated.resources.agenda_day_summary_counts
-import noteelus.composeapp.generated.resources.agenda_day_tasks_empty
 import noteelus.composeapp.generated.resources.agenda_day_tasks_title
 import noteelus.composeapp.generated.resources.agenda_google_calendar_none
 import noteelus.composeapp.generated.resources.agenda_google_calendar_title
@@ -397,42 +395,23 @@ fun AgendaMobileContent(
                     )
                 }
 
-                // Card 2: Day Tasks
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Notee.colors.cardBg)
-                        .border(1.dp, Notee.colors.cardBorder, RoundedCornerShape(12.dp))
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                // Card 2: Day Tasks (only shown when scheduled board tasks/subtasks or existing day tasks are on this date)
+                if (dayTasks.isNotEmpty() || dayScheduledSubtasks.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Notee.colors.cardBg)
+                            .border(1.dp, Notee.colors.cardBorder, RoundedCornerShape(12.dp))
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
                             text = stringResource(Res.string.agenda_day_tasks_title),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
                             style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
                         )
-                        Text(
-                            text = stringResource(Res.string.agenda_add_task_short),
-                            maxLines = 1,
-                            softWrap = false,
-                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.accent),
-                            modifier = Modifier.clickable { callbacks.onOpenAddDayTask(selectedIso) },
-                        )
-                    }
-                    if (dayTasks.isEmpty() && dayScheduledSubtasks.isEmpty()) {
-                        Text(
-                            text = stringResource(Res.string.agenda_day_tasks_empty),
-                            style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
-                        )
-                    } else {
                         dayTasks.forEach { tv ->
                             key(tv.task.uuid) {
                                 AgendaTaskRow(
