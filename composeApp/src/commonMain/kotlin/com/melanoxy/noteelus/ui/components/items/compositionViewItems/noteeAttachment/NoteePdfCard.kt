@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,8 +31,10 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,7 +48,9 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.ExternalLink
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Maximize
+import com.melanoxy.noteelus.ui.screens.composition.LocalPaneSelection
 import com.melanoxy.noteelus.ui.screens.composition.LocalPictureLoads
+import com.melanoxy.noteelus.ui.screens.composition.suppressPaneBlockClick
 import com.melanoxy.noteelus.ui.screens.settings.driveSizeText
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
@@ -117,6 +122,9 @@ internal fun NoteePdfCard(
 
     val cardBg = if (colors.isDark) colors.insetBg else Color(0xFFF5F6F8)
     val thumbShape = RoundedCornerShape(PDF_THUMB_CORNER)
+    var isEditingName by remember(file.playbackKey) { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    val paneSelection = LocalPaneSelection.current
 
     Row(
         modifier = Modifier
@@ -125,11 +133,17 @@ internal fun NoteePdfCard(
             .background(cardBg)
             .border(1.dp, colors.cardBorder, RoundedCornerShape(PDF_CARD_CORNER))
             .then(
-                if (!forExport) {
-                    Modifier
+                when {
+                    forExport -> Modifier
+                    isEditingName -> Modifier
+                        .suppressPaneBlockClick(paneSelection)
+                        .pointerInput(focusManager) {
+                            detectTapGestures { focusManager.clearFocus() }
+                        }
+                    else -> Modifier
                         .pointerHoverIcon(PointerIcon.Hand)
                         .clickable(role = Role.Button, onClick = primaryOpen)
-                } else Modifier
+                }
             )
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -183,6 +197,7 @@ internal fun NoteePdfCard(
                 maxLines = 2,
                 style = NoteeStyle().copy(fontWeight = FontWeight.Medium),
                 showExtension = true,
+                onEditingChange = { isEditingName = it },
             )
             Text(
                 text = metaText,

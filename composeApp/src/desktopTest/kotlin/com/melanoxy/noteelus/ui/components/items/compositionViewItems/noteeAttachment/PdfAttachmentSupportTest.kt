@@ -1,6 +1,9 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
@@ -8,6 +11,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.TextRange
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.services.DesktopPdfDocumentRenderer
 import com.melanoxy.noteelus.data.services.FakePdfDocumentRenderer
@@ -36,6 +40,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -260,6 +265,110 @@ class PdfAttachmentSupportTest {
             }
             scene.clickOn(hasText(externalLabel))
             assertEquals(listOf(file, file), openedExternally)
+        }
+    }
+
+    @Test
+    fun pdfCardInlineRenameHandlesSpaceEnterAndCardClicksWithoutOpeningViewer() = runBlocking {
+        val fakeRenderer = FakePdfDocumentRenderer()
+        val renamedTo = mutableListOf<String>()
+        var currentFile by mutableStateOf(
+            NoteeAttachedFile(
+                alt = "Justificatif",
+                name = "doc.pdf",
+                path = "/tmp/doc.pdf",
+                hasIgnoredAttributes = false,
+                sizeBytes = 2048L,
+            )
+        )
+        val viewer = NoteeLargeViewer()
+        val renameFieldMatcher: (SemanticsNode) -> Boolean = { node ->
+            node.config.getOrNull(SemanticsProperties.TestTag) == ATTACHMENT_NAME_FIELD_TEST_TAG
+        }
+
+        TestScene(640, 260) {
+            val state = NoteeAttachmentUiState(
+                kind = NoteeAttachmentKind.Pdf,
+                files = listOf(currentFile),
+                onRenameCaption = { f, caption ->
+                    renamedTo += caption
+                    currentFile = f.copy(alt = caption)
+                },
+                pdfInfoOf = { fakeRenderer.infoOf(it.path) },
+                pdfPageOf = { f, page, width -> fakeRenderer.renderPage(f.path, page, width) },
+                viewsPdfItself = true,
+            )
+            viewer.update(noteeLargeEntriesOf(listOf("pdf-1" to state)))
+            NoteeTheme {
+                CompositionLocalProvider(LocalNoteeLargeViewer provides viewer) {
+                    NoteeAttachment(uiState = state, itemKey = "pdf-1")
+                }
+            }
+        }.use { scene ->
+            scene.renderFrame()
+            waitUntil("PDF card renders title and metadata") {
+                scene.boundsOf(hasText("Justificatif.pdf")) != null &&
+                    scene.texts.any { "PDF" in it.first }
+            }
+
+            val titleBounds = checkNotNull(scene.boundsOf(hasText("Justificatif.pdf")))
+            scene.clickAt(titleBounds.center.x, titleBounds.center.y)
+            Thread.sleep(80)
+            scene.clickAt(titleBounds.center.x, titleBounds.center.y)
+
+            waitUntil("inline rename field opens with full selection") {
+                scene.boundsOf(renameFieldMatcher) != null &&
+                    scene.focusedFieldSelection == TextRange(0, "Justificatif".length)
+            }
+            assertFalse(viewer.isOpen, "double-clicking PDF name must not open viewer")
+
+            scene.typeText("Justificatif")
+            scene.pressKey(Key.Spacebar)
+            scene.typeText(" ")
+            scene.typeText("domicile")
+            waitUntil("draft contains space without closing or opening viewer") {
+                scene.focusedFieldStyledText?.text == "Justificatif domicile" &&
+                    scene.boundsOf(renameFieldMatcher) != null
+            }
+            assertFalse(viewer.isOpen, "pressing Spacebar while renaming PDF must not open viewer")
+
+            val fieldBounds = checkNotNull(scene.boundsOf(renameFieldMatcher))
+            scene.clickAt(fieldBounds.center.x, fieldBounds.center.y)
+            scene.renderFrame()
+            assertNotNull(scene.boundsOf(renameFieldMatcher), "clicking inside rename field must keep editing active")
+            assertFalse(viewer.isOpen, "clicking inside rename field must not open viewer")
+
+            scene.pressKey(Key.Enter)
+            waitUntil("Enter commits rename and closes field without opening viewer") {
+                renamedTo == listOf("Justificatif domicile") &&
+                    scene.boundsOf(renameFieldMatcher) == null &&
+                    scene.boundsOf(hasText("Justificatif domicile.pdf")) != null
+            }
+            assertFalse(viewer.isOpen, "pressing Enter to commit PDF rename must not open viewer")
+
+            val updatedBounds = checkNotNull(scene.boundsOf(hasText("Justificatif domicile.pdf")))
+            scene.clickAt(updatedBounds.center.x, updatedBounds.center.y)
+            Thread.sleep(80)
+            scene.clickAt(updatedBounds.center.x, updatedBounds.center.y)
+            waitUntil("inline rename field re-opens") { scene.boundsOf(renameFieldMatcher) != null }
+            scene.typeText("Autre")
+            waitUntil("second draft updated") { scene.focusedFieldStyledText?.text == "Autre" }
+
+            val metaBounds = checkNotNull(scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { "PDF" in it.text } == true
+            })
+            scene.clickAt(metaBounds.center.x, metaBounds.center.y)
+            waitUntil("clicking card outside field commits rename and closes field") {
+                renamedTo == listOf("Justificatif domicile", "Autre") &&
+                    scene.boundsOf(renameFieldMatcher) == null
+            }
+            assertFalse(viewer.isOpen, "clicking PDF card while renaming must commit rather than open viewer")
+
+            val metaBoundsAfter = checkNotNull(scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { "PDF" in it.text } == true
+            })
+            scene.clickAt(metaBoundsAfter.center.x, metaBoundsAfter.center.y)
+            waitUntil("clicking PDF card after rename opens viewer") { viewer.isOpen }
         }
     }
 }
