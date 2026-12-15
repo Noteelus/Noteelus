@@ -202,4 +202,73 @@ class NotesMapEngineTest {
             .trim()
         assertEquals("Alpha beta gamma", stripped)
     }
+
+    @Test
+    fun anisotropyCenteringSeparatesTrueMatchesFromSharedConeNoise() = runTest {
+        val db = inMemoryNoteeDatabase()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val folder = FolderEntity(id = 1L, name = "Inbox")
+            val notes = List(10) { idx ->
+                NoteEntity(id = (idx + 1).toLong(), folderId = 1L, title = "Note $idx", content = "")
+            }
+            // Every note shares a dominant cone vector on axis 0 (raw cosine > 0.70 across all pairs),
+            // while Topic A (0,1) shares axis 10, Topic B (2,3) shares axis 20, and 4..9 have distinct axes.
+            val vectors = notes.mapIndexed { idx, note ->
+                val vec = when (idx) {
+                    0, 1 -> qVec(0 to 10f, 10 to 4.5f)
+                    2, 3 -> qVec(0 to 10f, 20 to 4.5f)
+                    else -> qVec(0 to 10f, (30 + idx) to 4.5f)
+                }
+                SemanticVectorEntity(
+                    itemKey = "note:${note.uuid}:0",
+                    ownerKind = SEMANTIC_OWNER_NOTE,
+                    ownerUuid = note.uuid,
+                    containerUuid = null,
+                    spaceUuid = "s1",
+                    modality = "TEXT",
+                    modelId = SEMANTIC_MODEL_ID,
+                    modelVersion = "v1",
+                    dims = SEMANTIC_DEFAULT_DIMS,
+                    contentHash = "h$idx",
+                    vectorBytes = vec,
+                    snippet = "Note $idx",
+                    lineNumber = 1,
+                    sealedPayload = null,
+                    updatedAt = 1L,
+                    deletedAt = null,
+                )
+            }
+            db.semanticVectorDao().upsertAll(vectors)
+
+            val tree = SpacesTree(
+                spaces = listOf(
+                    SpaceBranch(
+                        space = SpaceEntity(id = 1L, uuid = "s1", name = "Perso", accentColor = AccentColor.Blue),
+                        tree = NotesTree(folders = listOf(FolderBranch(folder, notes)), containers = emptyList()),
+                    )
+                ),
+                activeSpaceId = 1L,
+            )
+            val corpus = DeepSearchCorpus(
+                documents = notes.map { n ->
+                    DeepSearchDocument(1L, "Perso", false, true, AccentColor.Blue, n.id, n.title, null, "Inbox", "", false, emptyList())
+                },
+                lockedContainerCountAll = 0,
+                lockedContainerCountActive = 0,
+            )
+
+            val graph = NotesMapEngine(db.semanticVectorDao()).buildGraph(tree, corpus, includeMedia = false)
+            val strongSemantic = graph.edges.filter { it.kind == NotesMapEdgeKind.SEMANTIC && it.weight >= 0.62f }
+            val pairs = strongSemantic.map { edge -> setOf(edge.sourceId, edge.targetId) }.toSet()
+
+            val pairA = setOf(NotesMapEngine.noteNodeId(notes[0].uuid), NotesMapEngine.noteNodeId(notes[1].uuid))
+            val pairB = setOf(NotesMapEngine.noteNodeId(notes[2].uuid), NotesMapEngine.noteNodeId(notes[3].uuid))
+            assertEquals(setOf(pairA, pairB), pairs)
+            assertTrue(strongSemantic.all { it.weight >= 0.65f })
+        } finally {
+            scope.cancel()
+            db.close()
+        }
+    }
 }
