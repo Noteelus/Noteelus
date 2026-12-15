@@ -1277,6 +1277,16 @@ private fun AgendaListDayRow(
                         overflow = TextOverflow.Ellipsis,
                         style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
                     )
+                    if (ev.linkedNoteTitle != null) {
+                        AgendaEventLinkedNoteIconBadge(
+                            title = ev.linkedNoteTitle,
+                            iconKey = ev.linkedNoteIcon,
+                            enabled = ev.linkedNoteId != null,
+                            accentBorderColor = stripe,
+                            onClick = { ev.linkedNoteId?.let(callbacks.onOpenNote) },
+                            modifier = Modifier.testTag("agenda_list_event_note_link_${ev.event.eventId}"),
+                        )
+                    }
                 }
             }
             tasks.take(2).forEach { tv ->

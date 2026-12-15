@@ -2144,6 +2144,7 @@
     <string name="agenda_event_title_placeholder">Название события…</string>
     <string name="agenda_event_location_placeholder">Добавить место…</string>
     <string name="agenda_event_link_note_placeholder">Привязать заметку…</string>
+    <string name="agenda_event_open_note">Открыть</string>
     <string name="agenda_settings_reconnect">Переподключить</string>
     <string name="agenda_settings_disconnect">Отключить</string>
     <string name="agenda_settings_sync_now">Синхронизировать</string>

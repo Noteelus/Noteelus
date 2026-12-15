@@ -233,6 +233,9 @@ interface AgendaDao {
     @Query("SELECT * FROM $AGENDA_EVENT_NOTE_LINK_TABLE WHERE spaceId = :spaceId AND calendarId = :calendarId AND eventId = :eventId AND deletedAt IS NULL")
     suspend fun activeEventNoteLink(spaceId: Long, calendarId: String, eventId: String): AgendaEventNoteLinkEntity?
 
+    @Query("SELECT * FROM $AGENDA_EVENT_NOTE_LINK_TABLE WHERE spaceId = :spaceId AND eventId = :eventId AND deletedAt IS NULL")
+    suspend fun activeEventNoteLinksByEventId(spaceId: Long, eventId: String): List<AgendaEventNoteLinkEntity>
+
     @Upsert
     suspend fun upsertEventNoteLink(link: AgendaEventNoteLinkEntity)
 

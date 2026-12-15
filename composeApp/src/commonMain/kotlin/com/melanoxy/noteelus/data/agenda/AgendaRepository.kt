@@ -64,6 +64,7 @@ data class AgendaCalendarEventView(
     val linkedNoteId: Long?,
     val linkedNoteTitle: String?,
     val linkedNoteUuid: String? = null,
+    val linkedNoteIcon: String? = null,
 )
 
 data class AgendaLinkableNote(
@@ -327,9 +328,11 @@ class AgendaRepository(
                 .groupBy { it.pinned.dateIso.orEmpty() }
 
             val linksByEventKey = raw.eventNoteLinks.associateBy { "${it.spaceId}|${it.calendarId}|${it.eventId}" }
+            val linksBySpaceAndEventId = raw.eventNoteLinks.associateBy { "${it.spaceId}|${it.eventId}" }
             val eventsByDay = linkedMapOf<String, MutableList<AgendaCalendarEventView>>()
             for (ev in raw.calendarEvents) {
                 val link = linksByEventKey["${ev.spaceId}|${ev.calendarId}|${ev.eventId}"]
+                    ?: linksBySpaceAndEventId["${ev.spaceId}|${ev.eventId}"]
                 val resolved = link?.noteUuid?.let { notesLookup.resolve(it) }
                 for (day in weekDays) {
                     val dayEvent = eventOccurrenceOnDay(ev, day) ?: continue
@@ -337,7 +340,8 @@ class AgendaRepository(
                         event = dayEvent,
                         linkedNoteId = resolved?.noteId,
                         linkedNoteTitle = resolved?.title,
-                        linkedNoteUuid = if (resolved != null) link?.noteUuid else null,
+                        linkedNoteUuid = if (resolved != null) link.noteUuid else null,
+                        linkedNoteIcon = resolved?.icon,
                     )
                     eventsByDay.getOrPut(day.toIso()) { mutableListOf() }.add(view)
                 }
@@ -1097,29 +1101,38 @@ class AgendaRepository(
         eventId: String,
         noteUuid: String?,
     ) {
-        val existing = agendaDao.activeEventNoteLink(spaceId, calendarId, eventId)
+        val existingLinks = agendaDao.activeEventNoteLinksByEventId(spaceId, eventId)
         val now = nowMs()
         if (noteUuid == null) {
-            if (existing != null) {
-                agendaDao.upsertEventNoteLink(existing.copy(deletedAt = now, updatedAt = now))
+            if (existingLinks.isNotEmpty()) {
+                agendaDao.upsertEventNoteLinks(
+                    existingLinks.map { it.copy(deletedAt = now, updatedAt = now) }
+                )
                 onMutated()
             }
             return
         }
-        if (existing != null) {
-            agendaDao.upsertEventNoteLink(existing.copy(noteUuid = noteUuid, updatedAt = now))
-        } else {
-            agendaDao.upsertEventNoteLink(
-                AgendaEventNoteLinkEntity(
-                    uuid = Uuid.random().toString(),
-                    spaceId = spaceId,
-                    calendarId = calendarId,
-                    eventId = eventId,
-                    noteUuid = noteUuid,
-                    updatedAt = now,
+        val primary = existingLinks.firstOrNull { it.calendarId == calendarId } ?: existingLinks.firstOrNull()
+        val updatedLinks = buildList {
+            if (primary != null) {
+                add(primary.copy(calendarId = calendarId, noteUuid = noteUuid, updatedAt = now))
+            } else {
+                add(
+                    AgendaEventNoteLinkEntity(
+                        uuid = Uuid.random().toString(),
+                        spaceId = spaceId,
+                        calendarId = calendarId,
+                        eventId = eventId,
+                        noteUuid = noteUuid,
+                        updatedAt = now,
+                    )
                 )
-            )
+            }
+            existingLinks.filter { it.uuid != primary?.uuid }.forEach { duplicate ->
+                add(duplicate.copy(deletedAt = now, updatedAt = now))
+            }
         }
+        agendaDao.upsertEventNoteLinks(updatedLinks)
         onMutated()
     }
 

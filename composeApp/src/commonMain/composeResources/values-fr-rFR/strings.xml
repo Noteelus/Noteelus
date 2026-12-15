@@ -2083,6 +2083,7 @@
     <string name="agenda_event_title_placeholder">Titre du rendez-vous…</string>
     <string name="agenda_event_location_placeholder">Ajouter un lieu…</string>
     <string name="agenda_event_link_note_placeholder">Lier une note…</string>
+    <string name="agenda_event_open_note">Ouvrir</string>
     <string name="agenda_settings_reconnect">Reconnecter</string>
     <string name="agenda_settings_disconnect">Déconnecter</string>
     <string name="agenda_settings_sync_now">Synchroniser</string>
