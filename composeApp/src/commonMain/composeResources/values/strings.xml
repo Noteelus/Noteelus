@@ -2081,6 +2081,11 @@
     <string name="agenda_note_picker_tab_attachments">Attachments</string>
     <string name="agenda_note_picker_search_attachments">Filter attachments or notes…</string>
     <string name="agenda_note_picker_attachments_empty">No attachments available in these Spaces.</string>
+    <string name="agenda_note_picker_add_attachment">+ Add an attachment…</string>
+    <string name="agenda_note_picker_add_attachment_confirm">Add and link</string>
+    <string name="agenda_note_picker_attachment_target_label">Save attachment in</string>
+    <string name="agenda_note_picker_back">Back</string>
+    <string name="agenda_note_picker_change_file">Change</string>
     <string name="agenda_menu_detach_day_note">Remove from day</string>
     <string name="agenda_a11y_magnet_options">Magnet options</string>
     <string name="agenda_a11y_task_options">Task options</string>

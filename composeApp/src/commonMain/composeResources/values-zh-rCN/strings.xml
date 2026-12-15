@@ -2053,6 +2053,11 @@
     <string name="agenda_note_picker_tab_attachments">附件</string>
     <string name="agenda_note_picker_search_attachments">筛选附件或笔记…</string>
     <string name="agenda_note_picker_attachments_empty">这些 Space 中暂无可用附件。</string>
+    <string name="agenda_note_picker_add_attachment">+ 添加附件…</string>
+    <string name="agenda_note_picker_add_attachment_confirm">添加并关联</string>
+    <string name="agenda_note_picker_attachment_target_label">将附件保存到</string>
+    <string name="agenda_note_picker_back">返回</string>
+    <string name="agenda_note_picker_change_file">更换</string>
     <string name="agenda_menu_detach_day_note">从此日移除</string>
     <string name="agenda_a11y_magnet_options">磁贴选项</string>
     <string name="agenda_a11y_task_options">任务选项</string>
