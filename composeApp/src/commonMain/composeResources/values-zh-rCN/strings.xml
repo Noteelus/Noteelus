@@ -2428,4 +2428,19 @@
     <string name="whiteboard_settings_align">对齐方式</string>
     <string name="whiteboard_settings_promote">转换为独立白板</string>
     <string name="whiteboard_color_name">颜色</string>
+    <string name="agenda_reminder_stage_tomorrow">明天</string>
+    <string name="agenda_reminder_stage_today">今天</string>
+    <string name="agenda_reminder_title_tomorrow">提醒 · 明天</string>
+    <string name="agenda_reminder_title_today">提醒 · 今天</string>
+    <string name="agenda_reminder_batch_title">Noteelus · %1$d 条提醒</string>
+    <string name="agenda_reminder_more_count">还有 %1$d 项</string>
+    <string name="agenda_reminder_open_action">打开</string>
+    <string name="agenda_reminder_dismiss_a11y">关闭提醒</string>
+    <string name="agenda_event_reminders_toggle">Google 日历提醒（提前一天和当天：通知 + 邮件）</string>
+    <string name="agenda_settings_app_reminders_title">Noteelus 日程提醒</string>
+    <string name="agenda_settings_app_reminders_desc">针对已安排的任务和日程，提前 1 天和当天发送提醒</string>
+    <string name="agenda_settings_google_reminders_title">默认 Google 日历提醒（通知 + 邮件）</string>
+    <string name="agenda_settings_google_reminders_desc">自动为新日程和已安排任务添加提前一天与当天的通知和邮件提醒</string>
+    <string name="agenda_reminder_channel_name">日程提醒</string>
+    <string name="agenda_reminder_channel_desc">Noteelus 任务与日程的提前一天和当天通知</string>
 </resources>

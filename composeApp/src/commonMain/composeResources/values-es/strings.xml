@@ -2457,4 +2457,19 @@
     <string name="whiteboard_settings_align">Alineación</string>
     <string name="whiteboard_settings_promote">Convertir en pizarra independiente</string>
     <string name="whiteboard_color_name">Color</string>
+    <string name="agenda_reminder_stage_tomorrow">Mañana</string>
+    <string name="agenda_reminder_stage_today">Hoy</string>
+    <string name="agenda_reminder_title_tomorrow">Recordatorio · Mañana</string>
+    <string name="agenda_reminder_title_today">Recordatorio · Hoy</string>
+    <string name="agenda_reminder_batch_title">Noteelus · %1$d recordatorios</string>
+    <string name="agenda_reminder_more_count">+%1$d más</string>
+    <string name="agenda_reminder_open_action">Abrir</string>
+    <string name="agenda_reminder_dismiss_a11y">Descartar recordatorio</string>
+    <string name="agenda_event_reminders_toggle">Alertas de Google Calendar (víspera y mismo día: notif + correo)</string>
+    <string name="agenda_settings_app_reminders_title">Recordatorios de agenda en Noteelus</string>
+    <string name="agenda_settings_app_reminders_desc">Avisar 1 día antes y el mismo día para tareas y eventos programados</string>
+    <string name="agenda_settings_google_reminders_title">Alertas de Google Calendar por defecto (notif + correo)</string>
+    <string name="agenda_settings_google_reminders_desc">Añade automáticamente notificación y correo (víspera y mismo día) a nuevos eventos y tareas programadas</string>
+    <string name="agenda_reminder_channel_name">Recordatorios de agenda</string>
+    <string name="agenda_reminder_channel_desc">Notificaciones el día anterior y el mismo día para tareas y eventos de Noteelus</string>
 </resources>

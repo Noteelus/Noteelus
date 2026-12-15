@@ -44,6 +44,11 @@ private const val KEY_CALENDAR_SYNCED_WINDOW_PREFIX = "agenda.calendar_synced_wi
 private const val KEY_LAST_NOTE_SPACE_ID = "agenda.note.last_space_id"
 private const val KEY_LAST_NOTE_PLACE_KIND = "agenda.note.last_place_kind"
 private const val KEY_LAST_NOTE_PLACE_ID = "agenda.note.last_place_id"
+private const val KEY_GOOGLE_REMINDERS_DEFAULT = "agenda.reminders.google_default"
+private const val KEY_APP_REMINDERS_ENABLED = "agenda.reminders.app_enabled"
+private const val KEY_FIRED_REMINDER_KEYS = "agenda.reminders.fired_keys"
+private const val KEY_ANDROID_NOTIF_PERMISSION_ASKED = "agenda.reminders.android_perm_asked"
+private const val FIRED_REMINDER_RETENTION_DAYS = 3L
 
 class AgendaPreferences(private val settings: DeviceSettings) {
 
@@ -81,6 +86,16 @@ class AgendaPreferences(private val settings: DeviceSettings) {
 
     private val selectedCalendarsRevision = MutableStateFlow(0)
     val selectedCalendarsRevisionFlow: StateFlow<Int> = selectedCalendarsRevision.asStateFlow()
+
+    private val googleRemindersEnabledState = MutableStateFlow(
+        settings.boolean(KEY_GOOGLE_REMINDERS_DEFAULT) ?: true
+    )
+    val googleRemindersEnabledFlow: StateFlow<Boolean> = googleRemindersEnabledState.asStateFlow()
+
+    private val appRemindersEnabledState = MutableStateFlow(
+        settings.boolean(KEY_APP_REMINDERS_ENABLED) ?: true
+    )
+    val appRemindersEnabledFlow: StateFlow<Boolean> = appRemindersEnabledState.asStateFlow()
 
     fun setDesktopViewMode(mode: AgendaDesktopViewMode) {
         settings.setString(KEY_DESKTOP_VIEW_MODE, mode.wire)
@@ -190,6 +205,50 @@ class AgendaPreferences(private val settings: DeviceSettings) {
                 settings.setLong(KEY_LAST_NOTE_PLACE_ID, place.containerId)
             }
         }
+    }
+
+    fun setGoogleRemindersEnabled(enabled: Boolean) {
+        settings.setBoolean(KEY_GOOGLE_REMINDERS_DEFAULT, enabled)
+        googleRemindersEnabledState.value = enabled
+    }
+
+    fun setAppRemindersEnabled(enabled: Boolean) {
+        settings.setBoolean(KEY_APP_REMINDERS_ENABLED, enabled)
+        appRemindersEnabledState.value = enabled
+    }
+
+    fun firedReminderKeys(todayEpochDay: Long): Set<String> =
+        readFiredReminderEntries(todayEpochDay).keys
+
+    fun markReminderKeysFired(keys: Collection<String>, todayEpochDay: Long) {
+        if (keys.isEmpty()) return
+        val entries = readFiredReminderEntries(todayEpochDay).toMutableMap()
+        for (key in keys) {
+            if (key.isNotBlank()) entries[key] = todayEpochDay
+        }
+        val encoded = entries.entries.joinToString("\n") { "${it.key}\t${it.value}" }
+        settings.setString(KEY_FIRED_REMINDER_KEYS, encoded)
+    }
+
+    fun wasAndroidNotificationPermissionAsked(): Boolean =
+        settings.boolean(KEY_ANDROID_NOTIF_PERMISSION_ASKED) ?: false
+
+    fun markAndroidNotificationPermissionAsked() {
+        settings.setBoolean(KEY_ANDROID_NOTIF_PERMISSION_ASKED, true)
+    }
+
+    private fun readFiredReminderEntries(todayEpochDay: Long): Map<String, Long> {
+        val raw = settings.string(KEY_FIRED_REMINDER_KEYS)?.takeIf { it.isNotEmpty() } ?: return emptyMap()
+        val minDay = todayEpochDay - FIRED_REMINDER_RETENTION_DAYS
+        val out = linkedMapOf<String, Long>()
+        for (line in raw.lineSequence()) {
+            val sep = line.lastIndexOf('\t')
+            if (sep <= 0 || sep >= line.lastIndex) continue
+            val key = line.substring(0, sep)
+            val day = line.substring(sep + 1).toLongOrNull() ?: continue
+            if (day >= minDay) out[key] = day
+        }
+        return out
     }
 
     private fun selectedKey(email: String) = "$KEY_SELECTED_CALENDARS_PREFIX${email.lowercase()}"

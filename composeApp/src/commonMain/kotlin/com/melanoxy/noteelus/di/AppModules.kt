@@ -263,6 +263,7 @@ val repositoryModule = module {
             onAfterSync = {
                 koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.drive.SharedDriveService>()?.refreshAllSharedOutManifests()
                 koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaDriveSyncService>()?.syncAllAccounts()
+                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaReminderService>()?.notifyDataChanged()
                 koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.semantic.SemanticDriveSyncService>()?.syncAllAccounts()
             },
             backgroundSync = getOrNull() ?: com.melanoxy.noteelus.data.drive.NoOpDriveBackgroundSync,
@@ -372,16 +373,24 @@ val repositoryModule = module {
             onMutated = {
                 koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaDriveSyncService>()?.scheduleSync()
                 koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaGoogleTasksSyncService>()?.scheduleSync()
+                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaCalendarSyncService>()?.scheduleTaskReminderSync()
+                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaReminderService>()?.notifyDataChanged()
             },
         )
     }
     single {
+        val koinScope = this
         com.melanoxy.noteelus.data.agenda.AgendaCalendarSyncService(
             calendarAuth = getOrNull() ?: com.melanoxy.noteelus.data.agenda.UnavailableCalendarAuth(),
             driveAuth = get(),
             api = get(),
             agendaDao = get(),
             preferences = get(),
+            spaceDao = get(),
+            scope = get(),
+            onLocalEventsChanged = {
+                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaReminderService>()?.notifyDataChanged()
+            },
         )
     }
     single {
@@ -393,8 +402,29 @@ val repositoryModule = module {
             agendaDao = get(),
             spaceDao = get(),
             scope = get(),
-            onLocalUpdated = { koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaDriveSyncService>()?.scheduleSync() },
+            onLocalUpdated = {
+                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaDriveSyncService>()?.scheduleSync()
+                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaCalendarSyncService>()?.scheduleTaskReminderSync()
+                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaReminderService>()?.notifyDataChanged()
+            },
         )
+    }
+    single {
+        val koinScope = this
+        com.melanoxy.noteelus.data.agenda.AgendaReminderService(
+            agendaDao = get(),
+            spaceDao = get(),
+            preferences = get(),
+            notifier = getOrNull() ?: com.melanoxy.noteelus.data.agenda.NoOpAgendaReminderNotifier,
+            scope = get(),
+            isLocked = { koinScope.getOrNullIfOpen<AppLock>()?.state?.value?.isLocked == true },
+        ).also { reminderService ->
+            get<CoroutineScope>().launch {
+                koinScope.getOrNullIfOpen<AppLock>()?.state?.map { it.isLocked }?.distinctUntilChanged()?.collectLatest { isLocked ->
+                    if (!isLocked) reminderService.triggerCheckNow()
+                }
+            }
+        }
     }
     single {
         com.melanoxy.noteelus.data.semantic.SemanticSettingsStore(getOrNull<DeviceSettings>() ?: InMemoryDeviceSettings())
@@ -457,6 +487,7 @@ fun initKoin(
     }
     if (!com.melanoxy.noteelus.utils.platformIsDesktop()) {
         koin.getOrNullIfOpen<com.melanoxy.noteelus.data.semantic.SyncedSemanticSearchService>()?.start()
+        koin.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaReminderService>()?.start()
     }
 }
 

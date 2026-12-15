@@ -2457,4 +2457,19 @@
     <string name="whiteboard_settings_align">Alinhamento</string>
     <string name="whiteboard_settings_promote">Converter em quadro independente</string>
     <string name="whiteboard_color_name">Cor</string>
+    <string name="agenda_reminder_stage_tomorrow">Amanhã</string>
+    <string name="agenda_reminder_stage_today">Hoje</string>
+    <string name="agenda_reminder_title_tomorrow">Lembrete · Amanhã</string>
+    <string name="agenda_reminder_title_today">Lembrete · Hoje</string>
+    <string name="agenda_reminder_batch_title">Noteelus · %1$d lembretes</string>
+    <string name="agenda_reminder_more_count">+%1$d mais</string>
+    <string name="agenda_reminder_open_action">Abrir</string>
+    <string name="agenda_reminder_dismiss_a11y">Dispensar lembrete</string>
+    <string name="agenda_event_reminders_toggle">Alertas do Google Agenda (véspera e mesmo dia: notif + e-mail)</string>
+    <string name="agenda_settings_app_reminders_title">Lembretes da agenda no Noteelus</string>
+    <string name="agenda_settings_app_reminders_desc">Avisar 1 dia antes e no próprio dia para tarefas e eventos agendados</string>
+    <string name="agenda_settings_google_reminders_title">Alertas padrão do Google Agenda (notif + e-mail)</string>
+    <string name="agenda_settings_google_reminders_desc">Adiciona automaticamente notificação e e-mail (véspera e mesmo dia) a novos eventos e tarefas agendadas</string>
+    <string name="agenda_reminder_channel_name">Lembretes da agenda</string>
+    <string name="agenda_reminder_channel_desc">Notificações na véspera e no mesmo dia para tarefas e eventos do Noteelus</string>
 </resources>

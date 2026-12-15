@@ -73,6 +73,9 @@ actual fun platformModule() = module {
     single<com.melanoxy.noteelus.data.agenda.GoogleTasksApiClient> {
         com.melanoxy.noteelus.data.agenda.GoogleTasksClient(driveHttpClient(Darwin), get())
     }
+    single<com.melanoxy.noteelus.data.agenda.AgendaReminderNotifier> {
+        com.melanoxy.noteelus.data.agenda.IosAgendaReminderNotifier()
+    }
     single { AppLock(KeychainNoteeKeyStore(service = LOCK_KEYCHAIN_SERVICE), get(), get()) }
     single {
         AppUpdater(

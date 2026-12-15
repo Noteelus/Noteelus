@@ -884,7 +884,7 @@ fun SettingsScreen(
                                 coroutineScope.launch { userPreferencesRepository.setDefaultNoteMediaStorage(mode) }
                             },
                             calendarSettings = calendarSettings,
-                        ))
+                        ), *agendaReminderSettingsRows(showGoogleRemindersToggle = calendarSettings != null))
                     }
                     }
                 }

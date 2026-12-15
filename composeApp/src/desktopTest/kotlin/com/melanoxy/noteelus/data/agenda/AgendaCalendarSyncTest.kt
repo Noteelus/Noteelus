@@ -6,6 +6,7 @@ import com.melanoxy.noteelus.data.drive.DriveAccount
 import com.melanoxy.noteelus.data.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveException
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
@@ -16,10 +17,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
@@ -59,9 +67,12 @@ class AgendaCalendarSyncTest {
 
     private inner class FakeCalendarApi : CalendarApiClient {
         val remoteEvents = linkedMapOf<String, GoogleCalendarEvent>()
+        val taskReminderEvents = linkedMapOf<String, GoogleCalendarTaskReminderEvent>()
         val syncedAccounts = mutableListOf<String>()
         val lastDraftById = linkedMapOf<String, GoogleCalendarEventDraft>()
+        val deletedIds = mutableListOf<String>()
         var nextId = 1
+        var nextReminderId = 1
         var calendarsOverride: ((String) -> List<GoogleCalendarInfo>)? = null
         var expandRecurringOnPull = false
         var filterByTimeWindowWhenNoSyncToken = false
@@ -144,25 +155,50 @@ class AgendaCalendarSyncTest {
             draft: GoogleCalendarEventDraft,
         ): GoogleCalendarEvent {
             if (offline) throw DriveException.Offline()
-            val id = existingEventId ?: "gcal-${nextId++}"
+            val isTaskReminder = draft.privateExtendedProperties[NOTEELUS_EXT_KIND_KEY] == NOTEELUS_EXT_KIND_TASK_REMINDER
+            val id = existingEventId ?: if (isTaskReminder) "grem-${nextReminderId++}" else "gcal-${nextId++}"
             lastDraftById[id] = draft
             val d = AgendaDate.parse(draft.dateIso)!!
             val ev = GoogleCalendarEvent(
                 id = id,
                 calendarId = calendarId,
                 title = draft.title,
-                startEpochMs = d.toLocalEpochMillis(draft.startHour, draft.startMinute),
-                endEpochMs = d.toLocalEpochMillis(draft.endHour, draft.endMinute),
+                startEpochMs = if (draft.allDay) d.toEpochDay() * 86_400_000L else d.toLocalEpochMillis(draft.startHour, draft.startMinute),
+                endEpochMs = if (draft.allDay) d.plusDays(1).toEpochDay() * 86_400_000L else d.toLocalEpochMillis(draft.endHour, draft.endMinute),
                 allDay = draft.allDay,
                 recurrenceRule = draft.recurrence.rrule,
             )
-            remoteEvents[id] = ev
+            if (isTaskReminder) {
+                val taskKey = draft.privateExtendedProperties[NOTEELUS_EXT_TASK_KEY].orEmpty()
+                val expected = defaultGoogleCalendarReminders(allDay = true).toSet()
+                val hasDefaults = draft.reminders != null && expected.all { it in draft.reminders }
+                taskReminderEvents[id] = GoogleCalendarTaskReminderEvent(
+                    eventId = id,
+                    calendarId = calendarId,
+                    taskKey = taskKey,
+                    title = draft.title,
+                    dateIso = draft.dateIso,
+                    hasDefaultReminders = hasDefaults,
+                )
+            } else {
+                remoteEvents[id] = ev
+            }
             return ev
         }
 
         override suspend fun deleteEvent(accountEmail: String, calendarId: String, eventId: String) {
             if (offline) throw DriveException.Offline()
+            deletedIds += eventId
             remoteEvents.remove(eventId)
+            taskReminderEvents.remove(eventId)
+        }
+
+        override suspend fun listTaskReminderEvents(
+            accountEmail: String,
+            calendarId: String,
+        ): List<GoogleCalendarTaskReminderEvent> {
+            if (offline) throw DriveException.Offline()
+            return taskReminderEvents.values.filter { it.calendarId == calendarId || it.calendarId == "primary" }
         }
     }
 
@@ -560,5 +596,206 @@ class AgendaCalendarSyncTest {
 
         syncService.syncForSpaces(listOf(space), targetDate, forceFullRefresh = true)
         assertEquals(listOf<Pair<String, String?>>("primary" to null), fakeApi.listCalls)
+    }
+
+    @Test
+    fun newEventsAttachDefaultDayBeforeAndSameDayPopupAndEmailReminders() = runTest {
+        val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        val space = db.spaceDao().spaceById(spaceId)!!
+        val targetDate = AgendaDate(2026, 12, 18)
+
+        // Timed event at 14:00 -> J-1 (1440) + Jour J (60) for both popup & email
+        val timedRef = syncService.createOrUpdateEvent(
+            space = space,
+            existingEvent = null,
+            draft = GoogleCalendarEventDraft("Dentiste", targetDate.toIso(), 14, 0, 15, 0, allDay = false),
+        )
+        assertEquals(
+            listOf(
+                GoogleCalendarReminder(GoogleCalendarReminderMethod.Popup, 1440),
+                GoogleCalendarReminder(GoogleCalendarReminderMethod.Email, 1440),
+                GoogleCalendarReminder(GoogleCalendarReminderMethod.Popup, 60),
+                GoogleCalendarReminder(GoogleCalendarReminderMethod.Email, 60),
+            ),
+            fakeApi.lastDraftById[timedRef.eventId]?.reminders,
+        )
+
+        // Early timed event at 00:30 -> same-day reminder clamped to 30 min (stays on same day)
+        val earlyRef = syncService.createOrUpdateEvent(
+            space = space,
+            existingEvent = null,
+            draft = GoogleCalendarEventDraft("Vol", targetDate.toIso(), 0, 30, 2, 0, allDay = false),
+        )
+        assertEquals(
+            listOf(
+                GoogleCalendarReminder(GoogleCalendarReminderMethod.Popup, 1440),
+                GoogleCalendarReminder(GoogleCalendarReminderMethod.Email, 1440),
+                GoogleCalendarReminder(GoogleCalendarReminderMethod.Popup, 30),
+                GoogleCalendarReminder(GoogleCalendarReminderMethod.Email, 30),
+            ),
+            fakeApi.lastDraftById[earlyRef.eventId]?.reminders,
+        )
+
+        // All-day event -> J-1 09:00 (900) + Jour J 00:00 (0) for both popup & email
+        val allDayRef = syncService.createOrUpdateEvent(
+            space = space,
+            existingEvent = null,
+            draft = GoogleCalendarEventDraft("Anniversaire", targetDate.toIso(), allDay = true),
+        )
+        assertEquals(
+            listOf(
+                GoogleCalendarReminder(GoogleCalendarReminderMethod.Popup, 900),
+                GoogleCalendarReminder(GoogleCalendarReminderMethod.Email, 900),
+                GoogleCalendarReminder(GoogleCalendarReminderMethod.Popup, 0),
+                GoogleCalendarReminder(GoogleCalendarReminderMethod.Email, 0),
+            ),
+            fakeApi.lastDraftById[allDayRef.eventId]?.reminders,
+        )
+
+        // Editing an existing remote event without explicit reminders leaves reminders null (preserves existing)
+        val existingRow = db.agendaDao().calendarEventByKey("perso@example.com", timedRef.calendarId, timedRef.eventId)!!
+        syncService.createOrUpdateEvent(
+            space = space,
+            existingEvent = existingRow,
+            draft = GoogleCalendarEventDraft("Dentiste (déplacé)", targetDate.toIso(), 16, 0, 17, 0, allDay = false),
+        )
+        assertNull(fakeApi.lastDraftById[timedRef.eventId]?.reminders)
+
+        // Offline-created event flushed on reconnect still gets default popup + email reminders
+        offline = true
+        val offlineRef = syncService.createOrUpdateEvent(
+            space = space,
+            existingEvent = null,
+            draft = GoogleCalendarEventDraft("Notaire", targetDate.toIso(), 11, 0, 12, 0, allDay = false),
+        )
+        assertTrue(offlineRef.eventId.startsWith("local:"))
+        offline = false
+        syncService.syncForSpaces(listOf(space), targetDate)
+        val flushedId = fakeApi.remoteEvents.entries.first { it.value.title == "Notaire" }.key
+        assertEquals(4, fakeApi.lastDraftById[flushedId]?.reminders?.size)
+
+        // Disabling default Google reminders omits reminders on newly created events
+        prefs.setGoogleRemindersEnabled(false)
+        val quietRef = syncService.createOrUpdateEvent(
+            space = space,
+            existingEvent = null,
+            draft = GoogleCalendarEventDraft("Sans alerte", targetDate.toIso(), 10, 0, 11, 0, allDay = false),
+        )
+        assertNull(fakeApi.lastDraftById[quietRef.eventId]?.reminders)
+    }
+
+    @Test
+    fun eventPayloadJsonEncodesRemindersAndFiltersTaskReminderShadowEvents() {
+        val draft = GoogleCalendarEventDraft(
+            title = "☑ Renouveler carte d'identité",
+            dateIso = "2026-12-18",
+            allDay = true,
+            reminders = defaultGoogleCalendarReminders(allDay = true),
+            transparent = true,
+            privateExtendedProperties = mapOf(
+                NOTEELUS_EXT_KIND_KEY to NOTEELUS_EXT_KIND_TASK_REMINDER,
+                NOTEELUS_EXT_TASK_KEY to "task:abc",
+            ),
+        )
+        val jsonObj = Json.parseToJsonElement(buildEventPayloadJson(draft)).jsonObject
+        assertEquals("transparent", jsonObj["transparency"]?.jsonPrimitive?.content)
+        val remindersObj = jsonObj["reminders"]!!.jsonObject
+        assertFalse(remindersObj["useDefault"]!!.jsonPrimitive.boolean)
+        val overrides = remindersObj["overrides"]!!.jsonArray.map {
+            val o = it.jsonObject
+            o["method"]!!.jsonPrimitive.content to o["minutes"]!!.jsonPrimitive.int
+        }
+        assertEquals(
+            listOf("popup" to 900, "email" to 900, "popup" to 0, "email" to 0),
+            overrides,
+        )
+        val extPriv = jsonObj["extendedProperties"]!!.jsonObject["private"]!!.jsonObject
+        assertEquals(NOTEELUS_EXT_KIND_TASK_REMINDER, extPriv[NOTEELUS_EXT_KIND_KEY]?.jsonPrimitive?.content)
+        assertEquals("task:abc", extPriv[NOTEELUS_EXT_TASK_KEY]?.jsonPrimitive?.content)
+
+        // parseEventsListResponse must ignore shadow task-reminder events while keeping real RDVs
+        val responseBody = """
+            {
+              "items": [
+                {
+                  "id": "shadow-1",
+                  "summary": "☑ Impôts",
+                  "start": { "date": "2026-12-18" },
+                  "end": { "date": "2026-12-19" },
+                  "extendedProperties": { "private": { "noteelusKind": "task_reminder", "noteelusTaskKey": "task:1" } }
+                },
+                {
+                  "id": "real-1",
+                  "summary": "Dentiste",
+                  "start": { "date": "2026-12-18" },
+                  "end": { "date": "2026-12-19" }
+                }
+              ]
+            }
+        """.trimIndent()
+        val parsed = parseEventsListResponse("primary", responseBody)
+        assertEquals(listOf("real-1"), parsed.events.map { it.id })
+    }
+
+    @Test
+    fun syncTaskRemindersCreatesUpdatesAndDeletesShadowGoogleAgendaReminders() = runTest {
+        val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        val space = db.spaceDao().spaceById(spaceId)!!
+        val repo = AgendaRepository(db.agendaDao(), db.noteDao(), db.folderDao(), db.containerDao())
+
+        val futureTaskDate = AgendaDate(2026, 12, 18)
+        val futureSubDate = AgendaDate(2026, 12, 20)
+        val taskUuid = repo.addBoardTask(
+            spaceId = spaceId,
+            title = "Carte d'identité",
+            dueDateIso = futureTaskDate.toIso(),
+            subtasks = listOf(
+                AgendaSubtask(id = "sub-1", title = "Photo d'identité", dueDateIso = futureSubDate.toIso()),
+                AgendaSubtask(id = "sub-2", title = "Sans date", dueDateIso = null),
+            ),
+        )
+        // Unscheduled task should not create a Google Calendar shadow reminder
+        repo.addBoardTask(spaceId = spaceId, title = "Idée sans date", dueDateIso = null)
+        // Completed task should not create a shadow reminder
+        val doneUuid = repo.addBoardTask(spaceId = spaceId, title = "Déjà fait", dueDateIso = futureTaskDate.toIso())
+        repo.toggleTaskDone(doneUuid)
+
+        syncService.syncForSpaces(listOf(space), futureTaskDate)
+
+        // Exactly 2 shadow reminders: main task + scheduled subtask
+        assertEquals(2, fakeApi.taskReminderEvents.size)
+        val taskShadow = fakeApi.taskReminderEvents.values.single { it.taskKey == "task:$taskUuid" }
+        val subShadow = fakeApi.taskReminderEvents.values.single { it.taskKey == "sub:$taskUuid:sub-1" }
+        assertEquals("☑ Carte d'identité", taskShadow.title)
+        assertEquals(futureTaskDate.toIso(), taskShadow.dateIso)
+        assertTrue(taskShadow.hasDefaultReminders)
+        assertEquals("☑ Photo d'identité (Carte d'identité)", subShadow.title)
+        assertEquals(futureSubDate.toIso(), subShadow.dateIso)
+        assertTrue(subShadow.hasDefaultReminders)
+        // Shadow reminders must not pollute cached RDV events
+        assertEquals(0, db.agendaDao().calendarEventsForAccount("perso@example.com").size)
+
+        // Updating title/date patches the existing shadow event ID without duplicating
+        val newDate = AgendaDate(2026, 12, 22)
+        repo.updateBoardTask(
+            taskUuid = taskUuid,
+            title = "Passeport",
+            status = com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus.TODO,
+            priority = false,
+            dueDateIso = newDate.toIso(),
+            subtasks = listOf(AgendaSubtask(id = "sub-1", title = "Photo d'identité", done = true, dueDateIso = futureSubDate.toIso())),
+        )
+        syncService.syncTaskRemindersForSpaces(listOf(space))
+        assertEquals(1, fakeApi.taskReminderEvents.size)
+        val updatedShadow = fakeApi.taskReminderEvents[taskShadow.eventId]!!
+        assertEquals("☑ Passeport", updatedShadow.title)
+        assertEquals(newDate.toIso(), updatedShadow.dateIso)
+        assertTrue(subShadow.eventId in fakeApi.deletedIds)
+
+        // Completing the main task deletes its shadow reminder too
+        repo.toggleTaskDone(taskUuid)
+        syncService.syncTaskRemindersForSpaces(listOf(space))
+        assertEquals(0, fakeApi.taskReminderEvents.size)
+        assertTrue(taskShadow.eventId in fakeApi.deletedIds)
     }
 }

@@ -159,6 +159,13 @@ actual fun platformModule() = module {
     single<com.melanoxy.noteelus.data.agenda.GoogleTasksApiClient> {
         com.melanoxy.noteelus.data.agenda.GoogleTasksClient(driveHttpClient(Java), get())
     }
+    single<com.melanoxy.noteelus.data.agenda.AgendaReminderNotifier> {
+        if (System.getProperty(NOTIFICATIONS_SWITCH) == "off" || System.getProperty(UPDATE_SWITCH) == "off") {
+            com.melanoxy.noteelus.data.agenda.NoOpAgendaReminderNotifier
+        } else {
+            com.melanoxy.noteelus.data.agenda.DesktopAgendaReminderNotifier()
+        }
+    }
     // The lock's own keychain service. The self-test and the tests say noteelus.lock=memory: a lock
     // the owner set on this machine never meets them, and theirs never reaches his keychain
     single<SystemUnlock> {
@@ -225,6 +232,9 @@ const val LAN_SWITCH = "noteelus.lan"
 
 // The system property that disables update checks for tests, self-test, demo, and perf runs
 const val UPDATE_SWITCH = "noteelus.update"
+
+// The system property that disables native desktop notifications for tests, self-test, demo, and perf runs
+const val NOTIFICATIONS_SWITCH = "noteelus.notifications"
 
 // The system property that keeps every key of this process in memory: "memory" for the self-test,
 // the tests and every app a test starts in a JVM of its own. Without it the api keys, the Drive

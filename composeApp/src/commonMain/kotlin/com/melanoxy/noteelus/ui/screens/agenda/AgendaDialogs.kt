@@ -73,6 +73,7 @@ import com.melanoxy.noteelus.data.agenda.AgendaResolvedAttachmentInfo
 import com.melanoxy.noteelus.data.agenda.AgendaResolvedEventInfo
 import com.melanoxy.noteelus.data.agenda.AgendaResolvedTaskInfo
 import com.melanoxy.noteelus.data.agenda.GoogleCalendarEventDraft
+import com.melanoxy.noteelus.data.agenda.defaultGoogleCalendarReminders
 import com.melanoxy.noteelus.data.agenda.toggleDayBit
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
@@ -168,6 +169,7 @@ import noteelus.composeapp.generated.resources.agenda_event_recurrence_none
 import noteelus.composeapp.generated.resources.agenda_event_recurrence_weekdays
 import noteelus.composeapp.generated.resources.agenda_event_recurrence_weekly
 import noteelus.composeapp.generated.resources.agenda_event_recurrence_yearly
+import noteelus.composeapp.generated.resources.agenda_event_reminders_toggle
 import noteelus.composeapp.generated.resources.agenda_event_title_placeholder
 import noteelus.composeapp.generated.resources.agenda_goal_label
 import noteelus.composeapp.generated.resources.agenda_goal_placeholder
@@ -240,6 +242,7 @@ fun AgendaEventDialog(
     writableCalendars: List<AgendaWritableCalendarOption> = emptyList(),
     spaces: List<SpaceEntity> = emptyList(),
     defaultAccent: AccentColor = AccentColor.Coral,
+    defaultGoogleRemindersEnabled: Boolean = true,
     onDismiss: () -> Unit,
     onSave: (draft: GoogleCalendarEventDraft, linkedNoteUuid: String?, selectedCalendar: AgendaWritableCalendarOption?) -> Unit,
     onDelete: (() -> Unit)? = null,
@@ -275,6 +278,9 @@ fun AgendaEventDialog(
     var location by remember { mutableStateOf(existingEvent?.location.orEmpty()) }
     var selectedNoteUuid by remember { mutableStateOf(initialNoteUuid) }
     var selectedCalendar by remember { mutableStateOf(writableCalendars.firstOrNull()) }
+    var enableDefaultGoogleReminders by remember(existingEvent?.eventId, defaultGoogleRemindersEnabled) {
+        mutableStateOf(defaultGoogleRemindersEnabled)
+    }
     var showNotePicker by remember { mutableStateOf(false) }
 
     val spaceById = remember(spaces) { spaces.associateBy { it.id } }
@@ -310,6 +316,15 @@ fun AgendaEventDialog(
                     allDay = allDay,
                     location = location.trim().takeIf { it.isNotEmpty() },
                     recurrence = recurrence,
+                    reminders = if (existingEvent == null) {
+                        if (enableDefaultGoogleReminders) {
+                            defaultGoogleCalendarReminders(allDay = allDay, startHour = sh, startMinute = sm)
+                        } else {
+                            emptyList()
+                        }
+                    } else {
+                        null
+                    },
                 ),
                 selectedNoteUuid,
                 if (existingEvent == null) selectedCalendar else null,
@@ -560,6 +575,50 @@ fun AgendaEventDialog(
                                 textStyle = NoteeStyle().copy(fontSize = 13.sp, color = Notee.colors.text),
                                 modifier = Modifier.fillMaxWidth(),
                             )
+                        }
+                    }
+
+                    if (existingEvent == null) {
+                        HorizontalDivider(thickness = 0.5.dp, color = Notee.colors.divider)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .clickable { enableDefaultGoogleReminders = !enableDefaultGoogleReminders }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                        ) {
+                            Icon(
+                                imageVector = noteIconVector(NoteIcon.Bell),
+                                contentDescription = null,
+                                tint = if (enableDefaultGoogleReminders) Notee.colors.accent else Notee.colors.textMuted,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = stringResource(Res.string.agenda_event_reminders_toggle),
+                                modifier = Modifier.weight(1f),
+                                style = NoteeStyle().copy(
+                                    fontSize = 12.sp,
+                                    color = if (enableDefaultGoogleReminders) Notee.colors.text else Notee.colors.textMuted,
+                                ),
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .width(32.dp)
+                                    .height(18.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(if (enableDefaultGoogleReminders) Notee.colors.accent else Notee.colors.cardBorder)
+                                    .padding(2.dp),
+                                contentAlignment = if (enableDefaultGoogleReminders) Alignment.CenterEnd else Alignment.CenterStart,
+                            ) {
+                                Box(
+                                    Modifier
+                                        .size(14.dp)
+                                        .clip(CircleShape)
+                                        .background(if (enableDefaultGoogleReminders) Notee.colors.onAccent else Notee.colors.cardBg),
+                                )
+                            }
                         }
                     }
 

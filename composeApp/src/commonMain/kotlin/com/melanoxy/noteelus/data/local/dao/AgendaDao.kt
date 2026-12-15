@@ -230,6 +230,13 @@ interface AgendaDao {
     )
     fun observeAllCalendarEvents(spaceIds: List<Long>): Flow<List<AgendaCalendarEventCacheEntity>>
 
+    @Query(
+        "SELECT * FROM $AGENDA_CALENDAR_EVENT_CACHE_TABLE " +
+            "WHERE spaceId IN (:spaceIds) AND (dirtyOp IS NULL OR dirtyOp != 'DELETE') " +
+            "ORDER BY startEpochMs, title"
+    )
+    suspend fun activeCalendarEventsForSpaces(spaceIds: List<Long>): List<AgendaCalendarEventCacheEntity>
+
     @Query("SELECT * FROM $AGENDA_CALENDAR_EVENT_CACHE_TABLE WHERE accountEmail = :accountEmail AND dirtyOp IS NOT NULL")
     suspend fun dirtyCalendarEventsForAccount(accountEmail: String): List<AgendaCalendarEventCacheEntity>
 
