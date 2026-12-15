@@ -1106,7 +1106,7 @@ class NotesMapEngine(
 }
 
 private val URL_RE = Regex("""https?://\S+""")
-private val NOTEE_DIRECTIVE_RE = Regex("""::[a-zA-Z0-9_-]+(?:\[[^\]]*])?(?:\{[^}]*})?""")
+internal val NOTEE_DIRECTIVE_RE = Regex("""::[a-zA-Z0-9_-]+(?:\[[^\]]*\])?(?:\{[^}]*\})?""")
 private val FILE_EXT_RE = Regex("""\b[\w-]+\.(?:png|jpe?g|webp|gif|mp4|mov|webm|m4a|mp3|wav|pdf|docx)\b""", RegexOption.IGNORE_CASE)
 private val TOKEN_RE = Regex("""[\p{L}\p{N}_-]+""")
 

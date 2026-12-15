@@ -190,4 +190,16 @@ class NotesMapEngineTest {
             db.close()
         }
     }
+
+    @Test
+    fun noteeDirectiveRegexEscapesDelimitersForAndroidIcuAndStripsDirectives() {
+        val pattern = NOTEE_DIRECTIVE_RE.pattern
+        assertTrue("""\]""" in pattern, "Expected escaped closing bracket in $pattern")
+        assertTrue("""\}""" in pattern, "Expected escaped closing brace in $pattern")
+        val stripped = "Alpha ::callout[Info]{color=blue} beta ::toc gamma"
+            .replace(NOTEE_DIRECTIVE_RE, " ")
+            .replace(Regex("""\s+"""), " ")
+            .trim()
+        assertEquals("Alpha beta gamma", stripped)
+    }
 }
