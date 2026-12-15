@@ -69,6 +69,8 @@ import com.melanoxy.noteelus.data.services.AudioWaveform
 import com.melanoxy.noteelus.data.services.GalleryFile
 import com.melanoxy.noteelus.data.services.GalleryKind
 import com.melanoxy.noteelus.data.services.GalleryNote
+import com.melanoxy.noteelus.data.services.PdfDocumentInfo
+import com.melanoxy.noteelus.data.services.PdfPageImage
 import com.melanoxy.noteelus.data.services.VideoPoster
 import com.melanoxy.noteelus.data.vault.VaultState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -159,6 +161,9 @@ class GalleryMediaActions(
     val onFullWindow: (NoteeAttachedFile) -> Unit,
     val onOpenFile: (NoteeAttachedFile) -> Unit,
     val onStop: () -> Unit,
+    val viewsPdfItself: Boolean = false,
+    val pdfInfoOf: suspend (NoteeAttachedFile) -> PdfDocumentInfo? = { null },
+    val pdfPageOf: suspend (NoteeAttachedFile, Int, Int) -> PdfPageImage? = { _, _, _ -> null },
 )
 
 // The library on screen: the gallery's dialog with what the library adds. It goes when an encrypted
@@ -521,7 +526,7 @@ internal fun galleryAttachedFileOf(file: GalleryFile): NoteeAttachedFile = Notee
 internal fun opensLarge(file: GalleryFile, media: GalleryMediaActions? = null): Boolean = when (file.kind) {
     GalleryKind.Picture, GalleryKind.Gif -> true
     GalleryKind.Video, GalleryKind.Sound -> media != null
-    GalleryKind.Other -> false
+    GalleryKind.Other -> file.extension.equals("pdf", ignoreCase = true) && media?.viewsPdfItself == true
 }
 
 // Whether a file can be opened directly from the gallery/library (large viewer or system FileOpener)
@@ -534,14 +539,15 @@ internal fun libraryLargeEntries(
     media: GalleryMediaActions? = null,
 ): List<NoteeLargeEntry> = files.mapIndexed { index, galleryFile ->
     val attached = galleryAttachedFileOf(galleryFile)
-    val kind = when (galleryFile.kind) {
-        GalleryKind.Gif -> NoteeLargeKind.Gif
-        GalleryKind.Video -> NoteeLargeKind.Video
-        GalleryKind.Sound -> NoteeLargeKind.Audio
+    val kind = when {
+        galleryFile.kind == GalleryKind.Gif -> NoteeLargeKind.Gif
+        galleryFile.kind == GalleryKind.Video -> NoteeLargeKind.Video
+        galleryFile.kind == GalleryKind.Sound -> NoteeLargeKind.Audio
+        galleryFile.extension.equals("pdf", ignoreCase = true) -> NoteeLargeKind.Pdf
         else -> NoteeLargeKind.Picture
     }
-    val uiState = when (galleryFile.kind) {
-        GalleryKind.Video -> NoteeAttachmentUiState(
+    val uiState = when {
+        galleryFile.kind == GalleryKind.Video -> NoteeAttachmentUiState(
             kind = NoteeAttachmentKind.Video,
             files = listOf(attached),
             playback = media?.playback ?: MutableStateFlow(null),
@@ -556,7 +562,7 @@ internal fun libraryLargeEntries(
             onPauseIfPlaying = { f -> media?.onPauseIfPlaying?.invoke(f) },
             onFullWindow = { f -> media?.onFullWindow?.invoke(f) },
         )
-        GalleryKind.Sound -> NoteeAttachmentUiState(
+        galleryFile.kind == GalleryKind.Sound -> NoteeAttachmentUiState(
             kind = NoteeAttachmentKind.Audio,
             files = listOf(attached),
             playback = media?.playback ?: MutableStateFlow(null),
@@ -570,6 +576,14 @@ internal fun libraryLargeEntries(
             onToggleLoop = { media?.onToggleLoop?.invoke() },
             waveformOf = { f -> media?.waveformOf?.invoke(f) },
             onPauseIfPlaying = { f -> media?.onPauseIfPlaying?.invoke(f) },
+        )
+        galleryFile.extension.equals("pdf", ignoreCase = true) -> NoteeAttachmentUiState(
+            kind = NoteeAttachmentKind.Pdf,
+            files = listOf(attached),
+            onOpen = { f -> media?.onOpenFile?.invoke(f) },
+            pdfInfoOf = { f -> media?.pdfInfoOf?.invoke(f) },
+            pdfPageOf = { f, page, width -> media?.pdfPageOf?.invoke(f, page, width) },
+            viewsPdfItself = media?.viewsPdfItself == true,
         )
         else -> NoteeAttachmentUiState(
             kind = NoteeAttachmentKind.Gallery,

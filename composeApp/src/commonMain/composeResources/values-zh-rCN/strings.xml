@@ -2264,4 +2264,14 @@
     <string name="settings_search_placeholder">搜索设置…</string>
     <string name="settings_search_clear_a11y">清除设置搜索</string>
     <string name="settings_search_empty">未找到与「%1$s」匹配的设置。</string>
+    <plurals name="composition_pdf_pages">
+        <item quantity="other">%1$d 页</item>
+    </plurals>
+    <string name="composition_pdf_open_external">在外部应用中打开</string>
+    <string name="composition_pdf_previous_page">上一页</string>
+    <string name="composition_pdf_next_page">下一页</string>
+    <string name="composition_pdf_zoom_in">放大</string>
+    <string name="composition_pdf_zoom_out">缩小</string>
+    <string name="composition_pdf_zoom_reset">重置缩放</string>
+    <string name="composition_pdf_preview_unavailable">此 PDF 无法预览</string>
 </resources>

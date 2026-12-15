@@ -26,9 +26,12 @@ import com.melanoxy.noteelus.data.vault.SealedFileOpener
 import com.melanoxy.noteelus.data.vault.SealedSoundPlayer
 import com.melanoxy.noteelus.data.vault.SealedVideoPlayer
 import com.melanoxy.noteelus.data.vault.SystemClipboard
+import com.melanoxy.noteelus.data.services.DesktopPdfDocumentRenderer
 import com.melanoxy.noteelus.data.services.FileOpener
 import com.melanoxy.noteelus.data.services.JavaFxSoundPlayer
 import com.melanoxy.noteelus.data.services.MacAvSoundPlayer
+import com.melanoxy.noteelus.data.services.PdfDocumentRenderer
+import com.melanoxy.noteelus.data.services.SealedPdfDocumentRenderer
 import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.data.services.MediaEditorEngine
@@ -109,6 +112,10 @@ actual fun platformModule() = module {
             JavaFxVideoPlayer()
         }
         SealedVideoPlayer(inner) { koinScope.getOrNullIfOpen<ContainerVault>() }
+    }
+    single<PdfDocumentRenderer> {
+        val koinScope = this
+        SealedPdfDocumentRenderer(DesktopPdfDocumentRenderer()) { koinScope.getOrNullIfOpen<ContainerVault>() }
     }
     single<MediaEditorEngine> { DesktopMediaEditorEngine() }
     single<ClipboardAttachments> { AwtClipboardAttachments() }

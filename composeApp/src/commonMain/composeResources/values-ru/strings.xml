@@ -2348,4 +2348,17 @@
     <string name="settings_search_placeholder">Поиск настроек…</string>
     <string name="settings_search_clear_a11y">Очистить поиск настроек</string>
     <string name="settings_search_empty">По запросу «%1$s» ничего не найдено.</string>
+    <plurals name="composition_pdf_pages">
+        <item quantity="one">%1$d страница</item>
+        <item quantity="few">%1$d страницы</item>
+        <item quantity="many">%1$d страниц</item>
+        <item quantity="other">%1$d страниц</item>
+    </plurals>
+    <string name="composition_pdf_open_external">Открыть во внешнем приложении</string>
+    <string name="composition_pdf_previous_page">Предыдущая страница</string>
+    <string name="composition_pdf_next_page">Следующая страница</string>
+    <string name="composition_pdf_zoom_in">Увеличить</string>
+    <string name="composition_pdf_zoom_out">Уменьшить</string>
+    <string name="composition_pdf_zoom_reset">Сбросить масштаб</string>
+    <string name="composition_pdf_preview_unavailable">Предпросмотр недоступен для этого PDF</string>
 </resources>

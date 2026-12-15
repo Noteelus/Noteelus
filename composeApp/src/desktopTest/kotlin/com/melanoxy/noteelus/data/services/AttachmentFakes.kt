@@ -206,3 +206,57 @@ class FakeVideoPlayer : VideoPlayer {
         }
     }
 }
+
+class FakePdfDocumentRenderer : PdfDocumentRenderer {
+    @Volatile var supported: Boolean = true
+    override val isSupported: Boolean get() = supported
+    override val supportsBytes: Boolean = true
+
+    val pageCountByPath = mutableMapOf<String, Int>()
+    val failPaths = mutableSetOf<String>()
+    val infoCalls = CopyOnWriteArrayList<String>()
+    val renderCalls = CopyOnWriteArrayList<Triple<String, Int, Int>>()
+
+    override suspend fun infoOf(path: String): PdfDocumentInfo? {
+        infoCalls += path
+        if (!supported || path in failPaths) return null
+        val pages = pageCountByPath[path] ?: 3
+        return PdfDocumentInfo(pageCount = pages, firstPageAspectRatio = 0.73f)
+    }
+
+    override suspend fun renderPage(path: String, pageIndex: Int, maxWidthPx: Int): PdfPageImage? {
+        renderCalls += Triple(path, pageIndex, maxWidthPx)
+        if (!supported || path in failPaths) return null
+        val pages = pageCountByPath[path] ?: 3
+        if (pageIndex !in 0 until pages) return null
+        val color = PAGE_COLORS[pageIndex % PAGE_COLORS.size]
+        val w = maxWidthPx.coerceIn(64, 480)
+        val h = (w / 0.73f).toInt().coerceAtLeast(64)
+        val bitmap = ImageBitmap(w, h)
+        androidx.compose.ui.graphics.Canvas(bitmap).drawRect(
+            0f, 0f, w.toFloat(), h.toFloat(), androidx.compose.ui.graphics.Paint().apply { this.color = color }
+        )
+        return PdfPageImage(bitmap, w, h)
+    }
+
+    override suspend fun infoOfBytes(bytes: ByteArray): PdfDocumentInfo? {
+        if (!supported || bytes.isEmpty()) return null
+        return PdfDocumentInfo(pageCount = 2, firstPageAspectRatio = 0.73f)
+    }
+
+    override suspend fun renderPageBytes(bytes: ByteArray, pageIndex: Int, maxWidthPx: Int): PdfPageImage? {
+        if (!supported || bytes.isEmpty() || pageIndex !in 0 until 2) return null
+        val color = PAGE_COLORS[pageIndex % PAGE_COLORS.size]
+        val w = maxWidthPx.coerceIn(64, 480)
+        val h = (w / 0.73f).toInt().coerceAtLeast(64)
+        val bitmap = ImageBitmap(w, h)
+        androidx.compose.ui.graphics.Canvas(bitmap).drawRect(
+            0f, 0f, w.toFloat(), h.toFloat(), androidx.compose.ui.graphics.Paint().apply { this.color = color }
+        )
+        return PdfPageImage(bitmap, w, h)
+    }
+
+    companion object {
+        val PAGE_COLORS = listOf(Color(0xFF1E88E5), Color(0xFF43A047), Color(0xFFF4511E))
+    }
+}

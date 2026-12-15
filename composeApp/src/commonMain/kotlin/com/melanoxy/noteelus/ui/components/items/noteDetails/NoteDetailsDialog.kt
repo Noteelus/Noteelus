@@ -469,7 +469,8 @@ private fun AttachmentDetailRow(
 ) {
     val fileIcon = when (FileType.fromExtension(item.extension)) {
         FileType.PICTURE -> ActionbarIconPack.FileTypeJpg
-        else -> if (item.extension.equals("pdf", ignoreCase = true)) ActionbarIconPack.FileTypePdf else ActionbarIconPack.FileDescription
+        FileType.PDF -> ActionbarIconPack.FileTypePdf
+        else -> ActionbarIconPack.FileDescription
     }
     val statusLabel = when (item.status) {
         NoteAttachmentLocalStatus.LOCAL -> stringResource(Res.string.note_details_status_local)

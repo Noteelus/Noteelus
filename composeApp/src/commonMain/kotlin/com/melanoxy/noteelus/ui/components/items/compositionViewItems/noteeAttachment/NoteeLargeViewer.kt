@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
 // the pane, under the lock: the app lock takes it out with the screens, and the pane closes it at
 // the lock of a container and when another note opens. It writes nothing into the note
 
-enum class NoteeLargeKind { Picture, Gif, Video, Audio }
+enum class NoteeLargeKind { Picture, Gif, Video, Audio, Pdf }
 
 internal enum class MediaFullScreenOrientation {
     Unspecified,
@@ -185,6 +185,11 @@ fun noteeLargeEntriesOf(attachments: List<Pair<String, NoteeAttachmentUiState>>)
                 NoteeLargeEntry(key, index, file, if (isNoteeGifName(file.path)) NoteeLargeKind.Gif else NoteeLargeKind.Picture, uiState)
             }
             NoteeAttachmentKind.Video -> uiState.files.mapIndexed { index, file -> NoteeLargeEntry(key, index, file, NoteeLargeKind.Video, uiState) }
+            NoteeAttachmentKind.Pdf -> if (uiState.viewsPdfItself) {
+                uiState.files.mapIndexed { index, file -> NoteeLargeEntry(key, index, file, NoteeLargeKind.Pdf, uiState) }
+            } else {
+                emptyList()
+            }
             NoteeAttachmentKind.OnlineOnly -> uiState.files.mapIndexedNotNull { index, file ->
                 if (FileType.fromExtension(file.name.substringAfterLast('.', "")) == FileType.VIDEO) {
                     NoteeLargeEntry(key, index, file, NoteeLargeKind.Video, uiState)

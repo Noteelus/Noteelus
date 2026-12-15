@@ -107,11 +107,12 @@ class PicturePaneTest {
     fun aSoundAFileAndAMissingPictureShowAsWithoutTheirGroup() {
         storage.files["${folder.path}/s.mp3"] = byteArrayOf(1)
         storage.files["${folder.path}/t.pdf"] = byteArrayOf(1)
-        val items = itemsOf("![son](s.mp3){w=50%}\n![t](t.pdf){rot=90}\n![a](absent.jpg){w=50%}\n![b](absent.jpg){w=2%}")
+        storage.files["${folder.path}/z.zip"] = byteArrayOf(1)
+        val items = itemsOf("![son](s.mp3){w=50%}\n![t](t.pdf){rot=90}\n![z](z.zip){w=40%}\n![a](absent.jpg){w=50%}\n![b](absent.jpg){w=2%}")
             .map { (it as CompositionItem.Attachment).uiState }
-        assertEquals(listOf(NoteeAttachmentKind.Audio, NoteeAttachmentKind.File, NoteeAttachmentKind.Missing, NoteeAttachmentKind.Missing), items.map { it.kind })
-        assertEquals(listOf(true, true, false, true), items.map { it.files.single().hasIgnoredAttributes })
-        assertEquals(listOf(NoteePictureLook(), NoteePictureLook()), items.take(2).map { it.files.single().look })
+        assertEquals(listOf(NoteeAttachmentKind.Audio, NoteeAttachmentKind.Pdf, NoteeAttachmentKind.File, NoteeAttachmentKind.Missing, NoteeAttachmentKind.Missing), items.map { it.kind })
+        assertEquals(listOf(true, true, true, false, true), items.map { it.files.single().hasIgnoredAttributes })
+        assertEquals(listOf(NoteePictureLook(), NoteePictureLook(), NoteePictureLook()), items.take(3).map { it.files.single().look })
     }
 
     // ---- WHAT THE PANE DRAWS ----

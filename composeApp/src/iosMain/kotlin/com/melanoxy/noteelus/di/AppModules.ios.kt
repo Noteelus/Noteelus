@@ -17,9 +17,13 @@ import com.melanoxy.noteelus.data.services.AvSoundPlayer
 import com.melanoxy.noteelus.data.services.BrowserOpener
 import com.melanoxy.noteelus.data.services.FileOpener
 import com.melanoxy.noteelus.data.services.IosBrowserOpener
+import com.melanoxy.noteelus.data.services.IosPdfDocumentRenderer
+import com.melanoxy.noteelus.data.services.PdfDocumentRenderer
 import com.melanoxy.noteelus.data.services.QuickLookFileOpener
+import com.melanoxy.noteelus.data.services.SealedPdfDocumentRenderer
 import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.data.services.VideoPlayer
+import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.services.MediaEditorEngine
 import com.melanoxy.noteelus.data.services.IosMediaEditorEngine
 import com.melanoxy.noteelus.data.services.OutsideVideoPlayer
@@ -51,6 +55,10 @@ actual fun platformModule() = module {
     single<BrowserOpener> { IosBrowserOpener() }
     single<SoundPlayer> { AvSoundPlayer() }
     single<VideoPlayer> { OutsideVideoPlayer }
+    single<PdfDocumentRenderer> {
+        val koinScope = this
+        SealedPdfDocumentRenderer(IosPdfDocumentRenderer()) { koinScope.getOrNullIfOpen<ContainerVault>() }
+    }
     single<MediaEditorEngine> { IosMediaEditorEngine() }
     single<DeviceSettings> { IosDeviceSettings() }
     // Until the sign-in of this platform is built: Drive is not set up, and sync stays off

@@ -1,0 +1,232 @@
+package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.data.services.PdfDocumentInfo
+import com.melanoxy.noteelus.data.services.PdfPageImage
+import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.PictureLoad
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.ExternalLink
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Maximize
+import com.melanoxy.noteelus.ui.screens.composition.LocalPictureLoads
+import com.melanoxy.noteelus.ui.screens.settings.driveSizeText
+import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.ui.theme.SmallTextSize
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_large_fullscreen
+import noteelus.composeapp.generated.resources.composition_pdf_open_external
+import noteelus.composeapp.generated.resources.composition_pdf_pages
+import noteelus.composeapp.generated.resources.note_details_action_save_copy
+import org.jetbrains.compose.resources.pluralStringResource
+
+private val PDF_CARD_CORNER = 12.dp
+private val PDF_THUMB_WIDTH = 76.dp
+private val PDF_THUMB_CORNER = 6.dp
+private const val DEFAULT_PDF_ASPECT_RATIO = 0.73f
+
+@Composable
+internal fun NoteePdfCard(
+    file: NoteeAttachedFile,
+    uiState: NoteeAttachmentUiState,
+    onOpenViewer: (() -> Unit)? = null,
+    onOpenFullScreen: (() -> Unit)? = null,
+) {
+    val colors = Notee.colors
+    val forExport = LocalPictureLoads.current != null
+    val density = LocalDensity.current
+    val previewWidthPx = remember(density.density) { with(density) { 240.dp.roundToPx() } }
+
+    var pdfInfo by remember(file.playbackKey, file.path) { mutableStateOf<PdfDocumentInfo?>(null) }
+    var firstPage by remember(file.playbackKey, file.path) { mutableStateOf<PdfPageImage?>(null) }
+    var isLoadingPreview by remember(file.playbackKey, file.path, uiState.viewsPdfItself) {
+        mutableStateOf(uiState.viewsPdfItself && file.path.isNotEmpty())
+    }
+
+    LaunchedEffect(file.playbackKey, file.path, uiState.viewsPdfItself, previewWidthPx) {
+        if (!uiState.viewsPdfItself || file.path.isEmpty()) {
+            isLoadingPreview = false
+            return@LaunchedEffect
+        }
+        isLoadingPreview = true
+        try {
+            pdfInfo = uiState.pdfInfoOf(file)
+            firstPage = uiState.pdfPageOf(file, 0, previewWidthPx)
+        } finally {
+            isLoadingPreview = false
+        }
+    }
+    PictureLoad(isLoading = isLoadingPreview)
+
+    val aspectRatio = (
+        firstPage?.takeIf { it.width > 0 && it.height > 0 }?.let { it.width / it.height.toFloat() }
+            ?: pdfInfo?.firstPageAspectRatio
+            ?: DEFAULT_PDF_ASPECT_RATIO
+        ).coerceIn(0.62f, 1.45f)
+
+    val pageCountText = pdfInfo?.pageCount?.takeIf { it > 0 }?.let { count ->
+        pluralStringResource(Res.plurals.composition_pdf_pages, count, count)
+    }
+    val sizeText = file.sizeBytes?.let { driveSizeText(it) }
+    val metaText = listOfNotNull("PDF", pageCountText, sizeText).joinToString(" · ")
+
+    val primaryOpen: () -> Unit = {
+        if (onOpenViewer != null && uiState.viewsPdfItself) {
+            onOpenViewer()
+        } else {
+            uiState.onOpen(file)
+        }
+    }
+
+    val cardBg = if (colors.isDark) colors.insetBg else Color(0xFFF5F6F8)
+    val thumbShape = RoundedCornerShape(PDF_THUMB_CORNER)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(PDF_CARD_CORNER))
+            .background(cardBg)
+            .border(1.dp, colors.cardBorder, RoundedCornerShape(PDF_CARD_CORNER))
+            .then(
+                if (!forExport) {
+                    Modifier
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .clickable(role = Role.Button, onClick = primaryOpen)
+                } else Modifier
+            )
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .width(PDF_THUMB_WIDTH)
+                .aspectRatio(aspectRatio)
+                .then(
+                    if (!colors.isDark) {
+                        Modifier.shadow(
+                            elevation = 2.dp,
+                            shape = thumbShape,
+                            ambientColor = Color.Black.copy(alpha = 0.2f),
+                            spotColor = Color.Black.copy(alpha = 0.2f),
+                        )
+                    } else Modifier
+                )
+                .clip(thumbShape)
+                .background(Color.White)
+                .border(1.dp, colors.cardBorder, thumbShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            val rendered = firstPage
+            if (rendered != null) {
+                Image(
+                    bitmap = rendered.picture,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                )
+            } else {
+                Icon(
+                    imageVector = ActionbarIconPack.FileTypePdf,
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(28.dp),
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            NoteeAttachmentEditableName(
+                file = file,
+                onRename = uiState.onRenameCaption,
+                modifier = Modifier.fillMaxWidth(),
+                maxLines = 2,
+                style = NoteeStyle().copy(fontWeight = FontWeight.Medium),
+                showExtension = true,
+            )
+            Text(
+                text = metaText,
+                color = colors.textMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Normal),
+            )
+        }
+
+        if (!forExport) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                NoteeIconButton(
+                    icon = ActionbarIconPack.ExternalLink,
+                    onClick = { uiState.onOpen(file) },
+                    tooltip = Res.string.composition_pdf_open_external,
+                    size = 28.dp,
+                    iconSize = 15.dp,
+                    tint = colors.textMuted,
+                )
+                if (uiState.onSaveCopy != null) {
+                    NoteeIconButton(
+                        icon = ActionbarIconPack.FileDownload,
+                        onClick = { uiState.onSaveCopy.invoke(file) },
+                        tooltip = Res.string.note_details_action_save_copy,
+                        size = 28.dp,
+                        iconSize = 15.dp,
+                        tint = colors.textMuted,
+                    )
+                }
+                if (onOpenFullScreen != null && uiState.viewsPdfItself) {
+                    NoteeIconButton(
+                        icon = ActionbarIconPack.Maximize,
+                        onClick = onOpenFullScreen,
+                        tooltip = Res.string.composition_large_fullscreen,
+                        size = 28.dp,
+                        iconSize = 15.dp,
+                        tint = colors.icon,
+                    )
+                }
+            }
+        }
+    }
+}

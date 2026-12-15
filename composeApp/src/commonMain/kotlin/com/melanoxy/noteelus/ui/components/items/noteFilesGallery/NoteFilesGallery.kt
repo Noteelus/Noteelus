@@ -112,6 +112,7 @@ import com.melanoxy.noteelus.data.semantic.SemanticSearchBridge
 import com.melanoxy.noteelus.data.services.GalleryFile
 import com.melanoxy.noteelus.data.services.GalleryKind
 import com.melanoxy.noteelus.data.services.GallerySide
+import com.melanoxy.noteelus.data.services.PdfPageImage
 import com.melanoxy.noteelus.data.services.VideoPoster
 import com.melanoxy.noteelus.notee.NoteePictureLook
 import com.melanoxy.noteelus.ui.components.fileDrop.filesDropTarget
@@ -257,6 +258,7 @@ class NoteFilesGalleryState(
     // A plain video's first picture, as the pane reads it; never asked for a sealed one, whose
     // reading would write a copy in clear
     private val poster: suspend (path: String, width: Int) -> VideoPoster? = { _, _ -> null },
+    internal val pdfPreview: (suspend (path: String, width: Int) -> PdfPageImage?)? = null,
 ) {
     var side by mutableStateOf<GallerySide?>(null)
         private set
@@ -346,6 +348,8 @@ class NoteFilesGalleryState(
     // each. Only touched on the main thread
     private val posters = LinkedHashMap<String, VideoPoster?>()
     private val posterTurns = Semaphore(2)
+    private val pdfPreviews = LinkedHashMap<String, PdfPageImage?>()
+    private val pdfTurns = Semaphore(2)
 
     suspend fun posterOf(file: GalleryFile, widthPx: Int): VideoPoster? {
         val width = ((widthPx + POSTER_STEP - 1) / POSTER_STEP * POSTER_STEP).coerceIn(POSTER_STEP, POSTER_STEP * 3)
@@ -365,11 +369,31 @@ class NoteFilesGalleryState(
         return read
     }
 
+    suspend fun pdfPreviewOf(file: GalleryFile, widthPx: Int): PdfPageImage? {
+        val loader = pdfPreview ?: return null
+        val width = ((widthPx + POSTER_STEP - 1) / POSTER_STEP * POSTER_STEP).coerceIn(POSTER_STEP, POSTER_STEP * 3)
+        val key = "${file.path}@$width"
+        if (key in pdfPreviews) return pdfPreviews.remove(key).also { pdfPreviews[key] = it }
+        val read = pdfTurns.withPermit {
+            try {
+                loader(file.path, width)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                null
+            }
+        }
+        pdfPreviews[key] = read
+        if (pdfPreviews.size > POSTERS_KEPT) pdfPreviews.remove(pdfPreviews.keys.first())
+        return read
+    }
+
     // The dialog went: nothing of what it listed stays
     fun forget() {
         side = null
         chosen.clear()
         posters.clear()
+        pdfPreviews.clear()
         ratios.clear()
         query = ""
         tags = emptySet()
@@ -1177,10 +1201,24 @@ private fun MosaicTile(
                 )
                 .pointerHoverIcon(PointerIcon.Hand),
         ) {
+            val isPdfThumb = file.extension.equals("pdf", ignoreCase = true) && state.pdfPreview != null
             Box(Modifier.fillMaxSize().padding(inset).clip(RoundedCornerShape(if (inset > 0.dp) 2.dp else 0.dp))) {
                 when (file.kind) {
                     GalleryKind.Picture, GalleryKind.Gif -> PictureThumbnail(file)
                     GalleryKind.Video -> VideoThumbnail(file, state, showsPlay = !saysItsWords || height >= 120.dp)
+                    GalleryKind.Other -> if (isPdfThumb) {
+                        PdfThumbnail(
+                            file = file,
+                            state = state,
+                            isNarrow = isNarrow,
+                            isLit = isHovered && !isChosen,
+                            showsWords = saysItsWords,
+                            withFacts = isPointedAt && width - inset * 2 >= 150.dp,
+                            isOnANarrowFile = width - inset * 2 < 116.dp,
+                        )
+                    } else {
+                        FileCard(file, isNarrow = isNarrow, isLit = isHovered && !isChosen)
+                    }
                     else -> FileCard(file, isNarrow = isNarrow, isLit = isHovered && !isChosen)
                 }
                 if (saysItsWords && !isACard) MosaicWords(file, withFacts = isPointedAt && width - inset * 2 >= 150.dp, isOnANarrowFile = width - inset * 2 < 116.dp)
@@ -1399,6 +1437,42 @@ private fun VideoThumbnail(file: GalleryFile, state: NoteFilesGalleryState, show
             Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
         }
         Badge(poster?.durationMillis?.takeIf { it > 0 }?.let { noteeTimeOf(it) }, Modifier.align(Alignment.TopStart), icon = if (showsPlay) null else Icons.Filled.PlayArrow)
+    }
+}
+
+@Composable
+private fun PdfThumbnail(
+    file: GalleryFile,
+    state: NoteFilesGalleryState,
+    isNarrow: Boolean,
+    isLit: Boolean,
+    showsWords: Boolean,
+    withFacts: Boolean,
+    isOnANarrowFile: Boolean,
+) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val widthPx = constraints.maxWidth
+        var page by remember(file.path) { mutableStateOf<PdfPageImage?>(null) }
+        LaunchedEffect(file.path, widthPx) {
+            if (widthPx > 0) page = state.pdfPreviewOf(file, widthPx)
+        }
+        val rendered = page
+        if (rendered != null) {
+            Box(Modifier.fillMaxSize().background(Color.White)) {
+                Image(
+                    bitmap = rendered.picture,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                Badge("PDF", Modifier.align(Alignment.TopStart))
+                if (showsWords) {
+                    MosaicWords(file, withFacts = withFacts, isOnANarrowFile = isOnANarrowFile)
+                }
+            }
+        } else {
+            FileCard(file, isNarrow = isNarrow, isLit = isLit)
+        }
     }
 }
 

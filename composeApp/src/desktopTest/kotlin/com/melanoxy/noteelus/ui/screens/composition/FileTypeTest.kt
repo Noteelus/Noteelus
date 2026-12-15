@@ -36,8 +36,14 @@ class FileTypeTest {
     }
 
     @Test
+    fun pdfsAreKnownByTheirExtension() {
+        assertEquals(FileType.PDF, FileType.fromExtension("pdf"))
+        assertEquals(FileType.PDF, FileType.fromExtension("PDF"))
+    }
+
+    @Test
     fun anythingElseIsAFile() {
-        listOf("pdf", "txt", "", "jpg.exe", " jpg").forEach {
+        listOf("zip", "txt", "", "jpg.exe", " jpg").forEach {
             assertEquals(FileType.RAW, FileType.fromExtension(it), "'$it'")
         }
     }

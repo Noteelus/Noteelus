@@ -24,11 +24,14 @@ import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepositoryImp
+import com.melanoxy.noteelus.data.services.FakePdfDocumentRenderer
 import com.melanoxy.noteelus.data.services.FakeSoundPlayer
 import com.melanoxy.noteelus.data.services.FakeVideoPlayer
 import com.melanoxy.noteelus.data.services.FileOpener
 import com.melanoxy.noteelus.data.services.FilePicker
+import com.melanoxy.noteelus.data.services.PdfDocumentRenderer
 import com.melanoxy.noteelus.data.services.RecordingFileOpener
+import com.melanoxy.noteelus.data.services.SealedPdfDocumentRenderer
 import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.data.services.FileSaver
@@ -90,6 +93,7 @@ class RecordingNoteeManager(
 
     val dialogs = CopyOnWriteArrayList<NoteeDialogBoxStateItem>()
     val snackbars = CopyOnWriteArrayList<NativeText>()
+    val busySnackbars = CopyOnWriteArrayList<NativeText>()
 
     // App listens to the events once it is composed and started. The channel keeps none for it, so
     // one sent before is lost: a test that shows one waits for this first. It is set on the main
@@ -110,6 +114,11 @@ class RecordingNoteeManager(
     override fun triggerNoteeSnackBar(messageNativeText: NativeText) {
         snackbars += messageNativeText
         noteeManager.triggerNoteeSnackBar(messageNativeText)
+    }
+
+    override fun setBusySnackBar(messageNativeText: NativeText?) {
+        if (messageNativeText != null) busySnackbars += messageNativeText
+        noteeManager.setBusySnackBar(messageNativeText)
     }
 
     override fun triggerNoteeSuccessSnackBar(messageNativeText: NativeText) {
@@ -311,6 +320,7 @@ class EditorTestApp(
     val fileOpener = RecordingFileOpener() // and for the app that opens a file
     val soundPlayer = FakeSoundPlayer() // sounds that play silently
     val videoPlayer = FakeVideoPlayer() // and videos
+    val pdfRenderer = FakePdfDocumentRenderer() // and PDFs
     val noteSnapshotter = NoteSnapshotter() // drawn by a NoteSnapshotHost a test composes
     private val documentFileRepository = DocumentFileRepositoryImp(database.documentFileDao())
     // The files of the notes as the app keeps them: once, and while a note names them
@@ -362,6 +372,9 @@ class EditorTestApp(
                 single<SoundPlayer> { soundPlayer }
                 single<VideoPlayer> {
                     if (vault != null) com.melanoxy.noteelus.data.vault.SealedVideoPlayer(videoPlayer) { vault } else videoPlayer
+                }
+                single<PdfDocumentRenderer> {
+                    if (vault != null) SealedPdfDocumentRenderer(pdfRenderer) { vault } else pdfRenderer
                 }
                 single<com.melanoxy.noteelus.data.services.MediaEditorEngine> { mediaEditorEngine }
                 single { noteSnapshotter }

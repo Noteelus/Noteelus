@@ -383,6 +383,7 @@ private fun estimateItemHeightDp(
                 else -> 56f
             }
             NoteeAttachmentKind.Audio -> 148f
+            NoteeAttachmentKind.Pdf -> 156f
             NoteeAttachmentKind.File, NoteeAttachmentKind.Missing, NoteeAttachmentKind.Importing -> 56f
         }
         is CompositionItem.Details -> {

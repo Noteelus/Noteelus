@@ -175,7 +175,11 @@ internal suspend fun renderTinyNoteeItems(
                                 )
                             } else {
                                 flushGallery()
-                                val kind = if (resolved == null) NoteeAttachmentKind.Missing else NoteeAttachmentKind.File
+                                val kind = when {
+                                    resolved == null -> NoteeAttachmentKind.Missing
+                                    fileType == FileType.PDF -> NoteeAttachmentKind.Pdf
+                                    else -> NoteeAttachmentKind.File
+                                }
                                 items += CompositionItem.Attachment(
                                     subKey(),
                                     NoteeAttachmentUiState(

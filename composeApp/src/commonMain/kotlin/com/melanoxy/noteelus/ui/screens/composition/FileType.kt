@@ -6,6 +6,7 @@ enum class FileType {
     PICTURE,
     AUDIO,
     VIDEO,
+    PDF,
     RAW;
 
     companion object {
@@ -15,6 +16,7 @@ enum class FileType {
             "jpg", "jpeg", "png", "heic", "webp", "gif" -> PICTURE
             "mp3", "wav", "m4a", "aac", "flac", "aif", "aiff", "ogg" -> AUDIO
             "mp4", "m4v", "mov", "webm", "mkv", "avi" -> VIDEO
+            "pdf" -> PDF
             else -> RAW
         }
 

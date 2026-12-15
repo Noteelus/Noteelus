@@ -81,6 +81,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlertTriangle
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cloud
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.CloudDownload
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Maximize
 import com.melanoxy.noteelus.ui.screens.composition.FileType
 import com.melanoxy.noteelus.ui.screens.settings.driveSizeText
@@ -246,6 +247,15 @@ fun NoteeAttachment(
                     }
                     if (!isPickingPoster) NoteePicturePill(shown)
                 }
+            }
+
+            NoteeAttachmentKind.Pdf -> uiState.files.forEachIndexed { index, file ->
+                NoteePdfCard(
+                    file = file,
+                    uiState = uiState,
+                    onOpenViewer = opens?.let { open -> { open(index) } },
+                    onOpenFullScreen = opensFullScreen?.let { openFs -> { openFs(index) } },
+                )
             }
 
             // A file chip: its alt text, or its name when it has none. A tap opens the file; trailing download button saves a copy
@@ -425,7 +435,7 @@ private fun NoteeOnlineOnlyAttachment(file: NoteeAttachedFile, uiState: NoteeAtt
                 modifier = Modifier.size(18.dp).noteeQuietWait(),
             )
             else -> Icon(
-                ActionbarIconPack.Cloud,
+                if (fileType == FileType.PDF) ActionbarIconPack.FileTypePdf else ActionbarIconPack.Cloud,
                 contentDescription = null,
                 tint = Notee.colors.textMuted,
                 modifier = Modifier.size(18.dp),

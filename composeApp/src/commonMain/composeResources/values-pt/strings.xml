@@ -2292,4 +2292,15 @@
     <string name="settings_search_placeholder">Buscar configurações…</string>
     <string name="settings_search_clear_a11y">Limpar busca de configurações</string>
     <string name="settings_search_empty">Nenhuma configuração encontrada para &quot;%1$s&quot;.</string>
+    <plurals name="composition_pdf_pages">
+        <item quantity="one">%1$d página</item>
+        <item quantity="other">%1$d páginas</item>
+    </plurals>
+    <string name="composition_pdf_open_external">Abrir em app externo</string>
+    <string name="composition_pdf_previous_page">Página anterior</string>
+    <string name="composition_pdf_next_page">Próxima página</string>
+    <string name="composition_pdf_zoom_in">Aumentar zoom</string>
+    <string name="composition_pdf_zoom_out">Diminuir zoom</string>
+    <string name="composition_pdf_zoom_reset">Redefinir zoom</string>
+    <string name="composition_pdf_preview_unavailable">Pré-visualização indisponível para este PDF</string>
 </resources>

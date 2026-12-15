@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -110,14 +111,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.melanoxy.noteelus.data.services.PdfDocumentInfo
+import com.melanoxy.noteelus.data.services.PdfPageImage
 import com.melanoxy.noteelus.data.services.VideoPoster
 import com.melanoxy.noteelus.notee.NoteePictureLook
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePicture
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureRatios
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.ChevronLeft
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.ChevronRight
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ExternalLink
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Maximize
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Minimize
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.Pause
@@ -140,11 +146,19 @@ import noteelus.composeapp.generated.resources.composition_large_fullscreen
 import noteelus.composeapp.generated.resources.composition_large_next
 import noteelus.composeapp.generated.resources.composition_large_previous
 import noteelus.composeapp.generated.resources.composition_large_view
+import noteelus.composeapp.generated.resources.composition_pdf_next_page
+import noteelus.composeapp.generated.resources.composition_pdf_open_external
+import noteelus.composeapp.generated.resources.composition_pdf_preview_unavailable
+import noteelus.composeapp.generated.resources.composition_pdf_previous_page
+import noteelus.composeapp.generated.resources.composition_pdf_zoom_in
+import noteelus.composeapp.generated.resources.composition_pdf_zoom_out
+import noteelus.composeapp.generated.resources.composition_pdf_zoom_reset
 import noteelus.composeapp.generated.resources.composition_video_full_window
 import noteelus.composeapp.generated.resources.composition_video_mute
 import noteelus.composeapp.generated.resources.composition_video_seek
 import noteelus.composeapp.generated.resources.composition_video_unmute
 import noteelus.composeapp.generated.resources.composition_video_volume
+import noteelus.composeapp.generated.resources.note_details_action_save_copy
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.exp
@@ -222,10 +236,10 @@ internal fun NoteeLargeView(viewer: NoteeLargeViewer, isTouch: Boolean) {
     val isVideoPlaying = entry.kind == NoteeLargeKind.Video && ownPlayback?.isPlaying == true
     val stableKey = viewer.shownStableKey ?: (entry.file.name to 0)
     val initialKnownRatio = remember(stableKey, entry.file.path, entry.file.look.rotation, entry.kind) {
-        if (entry.kind == NoteeLargeKind.Video) {
-            ownPlayback?.video?.takeIf { it.width > 0 && it.height > 0 }?.let { it.width / it.height.toFloat() }
-        } else {
-            NoteePictureRatios[entry.file.path]?.let {
+        when (entry.kind) {
+            NoteeLargeKind.Video -> ownPlayback?.video?.takeIf { it.width > 0 && it.height > 0 }?.let { it.width / it.height.toFloat() }
+            NoteeLargeKind.Pdf -> 0.73f
+            else -> NoteePictureRatios[entry.file.path]?.let {
                 if (entry.file.look.rotation % 180 == 0) it else 1f / it
             }
         }
@@ -489,6 +503,51 @@ private fun NoteeLargeContent(
         }
     }
     val counter = if (count > 1) "${at + 1} / $count" else null
+    val isPdf = entry.kind == NoteeLargeKind.Pdf
+    var pdfInfo by remember(shownStable) { mutableStateOf<PdfDocumentInfo?>(null) }
+    var pdfPageIndex by remember(shownStable) { mutableIntStateOf(0) }
+    var pdfPageImage by remember(shownStable) { mutableStateOf<PdfPageImage?>(null) }
+    var pdfLoadFinished by remember(shownStable) { mutableStateOf(false) }
+    var pdfLoadFailed by remember(shownStable) { mutableStateOf(false) }
+    val pdfDensity = LocalDensity.current
+    LaunchedEffect(shownStable, isPdf) {
+        if (!isPdf) return@LaunchedEffect
+        val info = entry.uiState.pdfInfoOf(entry.file)
+        pdfInfo = info
+        if (info != null && pdfPageIndex >= info.pageCount) {
+            pdfPageIndex = (info.pageCount - 1).coerceAtLeast(0)
+        }
+    }
+    val pdfTargetWidthPx = remember(zoom.scale, zoom.box.width, pdfDensity.density) {
+        val basePx = max(zoom.box.width, with(pdfDensity) { 960.dp.toPx() })
+        val desired = (basePx * max(1f, zoom.scale)).roundToInt()
+        ((desired + 319) / 320 * 320).coerceIn(960, 2240)
+    }
+    LaunchedEffect(shownStable, isPdf, pdfPageIndex, pdfTargetWidthPx) {
+        if (!isPdf) return@LaunchedEffect
+        pdfLoadFailed = false
+        val rendered = entry.uiState.pdfPageOf(entry.file, pdfPageIndex, pdfTargetWidthPx)
+        if (rendered != null) {
+            pdfPageImage = rendered
+            pdfLoadFailed = false
+        } else {
+            pdfPageImage = null
+            pdfLoadFailed = true
+        }
+        pdfLoadFinished = true
+    }
+    val pdfPageCount = pdfInfo?.pageCount ?: if (pdfPageImage != null) 1 else 0
+    val goPdfPage: (Int) -> Unit = { delta ->
+        if (isPdf && pdfPageCount > 0) {
+            val next = (pdfPageIndex + delta).coerceIn(0, pdfPageCount - 1)
+            if (next != pdfPageIndex) {
+                pdfPageIndex = next
+                zoom.fit()
+                forceHide = false
+                awake++
+            }
+        }
+    }
     val toggleTouchControls: () -> Unit = {
         if (isAtRest) {
             forceHide = false
@@ -518,7 +577,8 @@ private fun NoteeLargeContent(
                 val isOurs = event.key == Key.Escape ||
                     (canFullScreen && !hasCommandMod && event.key == Key.F) ||
                     (!hasCommandMod && (event.key == Key.DirectionLeft || event.key == Key.DirectionRight || event.key == Key.PageUp || event.key == Key.PageDown)) ||
-                    (isPlayable && !hasCommandMod && event.key == Key.Spacebar) ||
+                    ((isPlayable || isPdf) && !hasCommandMod && event.key == Key.Spacebar) ||
+                    (isPdf && !hasCommandMod && (event.key == Key.MoveHome || event.key == Key.MoveEnd || event.key == Key.Plus || event.key == Key.Equals || event.key == Key.Minus || event.key == Key.Zero)) ||
                     (canControlPlayable && !hasCommandMod && (event.key == Key.DirectionUp || event.key == Key.DirectionDown || event.key == Key.M))
                 if (event.type != KeyEventType.KeyDown) {
                     if (isOurs) keyed = 0
@@ -537,12 +597,23 @@ private fun NoteeLargeContent(
                         if (entry.uiState.playback.value?.takeIf { it.matches(entry.file) }?.isLoading != true) {
                             entry.playOrPauseMedia()
                         }
+                    } else if (isPdf && !hasCommandMod) {
+                        if (pdfPageCount > 1 && pdfPageIndex < pdfPageCount - 1) {
+                            goPdfPage(1)
+                        } else if (count > 1) {
+                            keyed = 1
+                            forceHide = false
+                            awake++
+                            go(1)
+                        }
                     } else return@onPreviewKeyEvent false
                     Key.DirectionLeft -> if (!hasCommandMod) {
                         if (canControlVideo && !event.isShiftPressed) {
                             forceHide = false
                             awake++
                             seekVideoBy(-VIDEO_KEY_SEEK_STEP_MILLIS)
+                        } else if (isPdf && pdfPageIndex > 0) {
+                            goPdfPage(-1)
                         } else {
                             keyed = -1
                             forceHide = false
@@ -555,6 +626,8 @@ private fun NoteeLargeContent(
                             forceHide = false
                             awake++
                             seekVideoBy(VIDEO_KEY_SEEK_STEP_MILLIS)
+                        } else if (isPdf && pdfPageCount > 1 && pdfPageIndex < pdfPageCount - 1) {
+                            goPdfPage(1)
                         } else {
                             keyed = 1
                             forceHide = false
@@ -563,16 +636,45 @@ private fun NoteeLargeContent(
                         }
                     } else return@onPreviewKeyEvent false
                     Key.PageUp -> if (!hasCommandMod) {
-                        keyed = -1
-                        forceHide = false
-                        awake++
-                        go(-1)
+                        if (isPdf && pdfPageIndex > 0) {
+                            goPdfPage(-1)
+                        } else {
+                            keyed = -1
+                            forceHide = false
+                            awake++
+                            go(-1)
+                        }
                     } else return@onPreviewKeyEvent false
                     Key.PageDown -> if (!hasCommandMod) {
-                        keyed = 1
+                        if (isPdf && pdfPageCount > 1 && pdfPageIndex < pdfPageCount - 1) {
+                            goPdfPage(1)
+                        } else {
+                            keyed = 1
+                            forceHide = false
+                            awake++
+                            go(1)
+                        }
+                    } else return@onPreviewKeyEvent false
+                    Key.MoveHome -> if (isPdf && !hasCommandMod) {
+                        if (pdfPageIndex > 0) goPdfPage(-pdfPageIndex)
+                    } else return@onPreviewKeyEvent false
+                    Key.MoveEnd -> if (isPdf && !hasCommandMod) {
+                        if (pdfPageCount > 0 && pdfPageIndex < pdfPageCount - 1) goPdfPage(pdfPageCount - 1 - pdfPageIndex)
+                    } else return@onPreviewKeyEvent false
+                    Key.Plus, Key.Equals -> if (isPdf && !hasCommandMod) {
+                        zoom.zoomTo(zoom.scale * 1.25f, zoom.box.center)
                         forceHide = false
                         awake++
-                        go(1)
+                    } else return@onPreviewKeyEvent false
+                    Key.Minus -> if (isPdf && !hasCommandMod) {
+                        zoom.zoomTo(zoom.scale / 1.25f, zoom.box.center)
+                        forceHide = false
+                        awake++
+                    } else return@onPreviewKeyEvent false
+                    Key.Zero -> if (isPdf && !hasCommandMod) {
+                        zoom.fit()
+                        forceHide = false
+                        awake++
                     } else return@onPreviewKeyEvent false
                     Key.DirectionUp -> if (canControlPlayable && !hasCommandMod) {
                         forceHide = false
@@ -652,6 +754,28 @@ private fun NoteeLargeContent(
                         forceHide = false
                         awake++
                     },
+                    pdfInfo = pdfInfo,
+                    pdfPageIndex = pdfPageIndex,
+                    pdfPageCount = pdfPageCount,
+                    pdfPageImage = pdfPageImage,
+                    pdfLoadFinished = pdfLoadFinished,
+                    pdfLoadFailed = pdfLoadFailed,
+                    onPdfPage = goPdfPage,
+                    onZoomIn = {
+                        zoom.zoomTo(zoom.scale * 1.25f, zoom.box.center)
+                        forceHide = false
+                        awake++
+                    },
+                    onZoomOut = {
+                        zoom.zoomTo(zoom.scale / 1.25f, zoom.box.center)
+                        forceHide = false
+                        awake++
+                    },
+                    onZoomReset = {
+                        zoom.fit()
+                        forceHide = false
+                        awake++
+                    },
                 )
             }
         }
@@ -718,6 +842,35 @@ private fun NoteeLargeContent(
                         onExitFullScreen = { viewer.exitFullScreen() },
                         modifier = Modifier.align(Alignment.BottomCenter),
                     )
+                } else if (isPdf) {
+                    LargePdfFullScreenBar(
+                        entry = entry,
+                        pageIndex = pdfPageIndex,
+                        pageCount = pdfPageCount,
+                        zoomScale = zoom.scale,
+                        controlsAlpha = controlsAlpha,
+                        enabled = controlsInteractive,
+                        onOver = onOver,
+                        onPrevPage = { goPdfPage(-1) },
+                        onNextPage = { goPdfPage(1) },
+                        onZoomOut = {
+                            zoom.zoomTo(zoom.scale / 1.25f, zoom.box.center)
+                            forceHide = false
+                            awake++
+                        },
+                        onZoomReset = {
+                            zoom.fit()
+                            forceHide = false
+                            awake++
+                        },
+                        onZoomIn = {
+                            zoom.zoomTo(zoom.scale * 1.25f, zoom.box.center)
+                            forceHide = false
+                            awake++
+                        },
+                        onExitFullScreen = { viewer.exitFullScreen() },
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
                 } else if (zoom.scale <= 1.01f && (entry.file.alt.isNotBlank() || counter != null)) {
                     LargeFullScreenCaptionOverlay(
                         alt = entry.file.alt,
@@ -755,11 +908,22 @@ private fun NoteeLargeStage(
     onKnownRatio: (Float?) -> Unit,
     onToggleControls: () -> Unit,
     onWakeControls: () -> Unit,
+    pdfInfo: PdfDocumentInfo? = null,
+    pdfPageIndex: Int = 0,
+    pdfPageCount: Int = 0,
+    pdfPageImage: PdfPageImage? = null,
+    pdfLoadFinished: Boolean = false,
+    pdfLoadFailed: Boolean = false,
+    onPdfPage: (Int) -> Unit = {},
+    onZoomIn: () -> Unit = {},
+    onZoomOut: () -> Unit = {},
+    onZoomReset: () -> Unit = {},
 ) {
     val colors = Notee.colors
     val file = entry.file
     val isVideo = entry.kind == NoteeLargeKind.Video
     val isAudio = entry.kind == NoteeLargeKind.Audio
+    val isPdf = entry.kind == NoteeLargeKind.Pdf
     val isPlayable = isVideo || isAudio
     // The whole file, turned as the note says, never cropped
     val whole = remember(file.look.rotation) { NoteePictureLook(rotation = file.look.rotation) }
@@ -793,17 +957,22 @@ private fun NoteeLargeStage(
     }
     val playback by entry.uiState.playback.collectAsStateWithLifecycle()
     val own = playback?.takeIf { it.matches(file) }
-    val actualKnownRatio = if (isVideo) {
-        poster?.takeIf { it.width > 0 && it.height > 0 }?.let { it.width / it.height.toFloat() }
+    val actualKnownRatio = when {
+        isVideo -> poster?.takeIf { it.width > 0 && it.height > 0 }?.let { it.width / it.height.toFloat() }
             ?: own?.video?.takeIf { it.width > 0 && it.height > 0 }?.let { it.width / it.height.toFloat() }
             ?: onlinePosterRatio
-    } else {
-        pictureRatio?.let { if (file.look.rotation % 180 == 0) it else 1f / it }
+        isPdf -> pdfPageImage?.takeIf { it.width > 0 && it.height > 0 }?.let { it.width / it.height.toFloat() }
+            ?: pdfInfo?.firstPageAspectRatio
+            ?: 0.73f
+        else -> pictureRatio?.let { if (file.look.rotation % 180 == 0) it else 1f / it }
     }
     LaunchedEffect(actualKnownRatio) { onKnownRatio(actualKnownRatio) }
     val ratio = actualKnownRatio ?: if (isVideo) (16 / 9f) else (4 / 3f)
     val swipeReach = with(density) { SwipeReach.toPx() }
     val currentSwipe by rememberUpdatedState(onSwipe)
+    val currentPdfPage by rememberUpdatedState(onPdfPage)
+    val currentPdfPageIndex by rememberUpdatedState(pdfPageIndex)
+    val currentPdfPageCount by rememberUpdatedState(pdfPageCount)
     val currentClose by rememberUpdatedState(onClose)
     val currentToggleControls by rememberUpdatedState(onToggleControls)
     val currentWakeControls by rememberUpdatedState(onWakeControls)
@@ -881,7 +1050,15 @@ private fun NoteeLargeStage(
                         val swipe = zoom.swipe
                         zoom.swipe = Offset.Zero
                         when {
-                            abs(swipe.x) > swipeReach && abs(swipe.x) > abs(swipe.y) -> currentSwipe(if (swipe.x < 0) 1 else -1)
+                            abs(swipe.x) > swipeReach && abs(swipe.x) > abs(swipe.y) -> {
+                                if (isPdf && swipe.x < 0 && currentPdfPageCount > 1 && currentPdfPageIndex < currentPdfPageCount - 1) {
+                                    currentPdfPage(1)
+                                } else if (isPdf && swipe.x > 0 && currentPdfPageIndex > 0) {
+                                    currentPdfPage(-1)
+                                } else {
+                                    currentSwipe(if (swipe.x < 0) 1 else -1)
+                                }
+                            }
                             swipe.y > swipeReach && swipe.y > abs(swipe.x) -> currentClose()
                         }
                     }
@@ -936,9 +1113,11 @@ private fun NoteeLargeStage(
                 }
             } else {
                 val edge = colors.menuBorder
-                val isKnown = if (isVideo) {
-                    poster != null || onlinePosterRatio != null || own?.video?.let { it.width > 0 && it.height > 0 } == true
-                } else pictureRatio != null
+                val isKnown = when {
+                    isVideo -> poster != null || onlinePosterRatio != null || own?.video?.let { it.width > 0 && it.height > 0 } == true
+                    isPdf -> pdfPageImage != null || pdfLoadFinished
+                    else -> pictureRatio != null
+                }
                 val frameCornerPx = if (isFullScreen) 0f else with(density) { FrameRadius.toPx() }
                 Box(
                     Modifier.graphicsLayer {
@@ -975,6 +1154,11 @@ private fun NoteeLargeStage(
                         isTouch = isTouch,
                         controlsAlpha = controlsAlpha,
                         onOnlinePosterRatio = { onlinePosterRatio = it },
+                    ) else if (isPdf) LargePdfPage(
+                        file = file,
+                        uiState = entry.uiState,
+                        pageImage = pdfPageImage,
+                        loadFailed = pdfLoadFailed,
                     ) else NoteePicture(
                         path = file.path,
                         look = whole,
@@ -990,14 +1174,30 @@ private fun NoteeLargeStage(
                     )
                 }
             }
-            // A video's bar, as wide as its picture
+            // A video's or PDF's bar, as wide as its content
             Box(Modifier.graphicsLayer { alpha = underAlpha * arriving.value }) {
-                if (isVideo && !isFullScreen) LargeVideoBar(entry, own, poster, onEnterFullScreen = onEnterFullScreen)
+                if (isVideo && !isFullScreen) {
+                    LargeVideoBar(entry, own, poster, onEnterFullScreen = onEnterFullScreen)
+                } else if (isPdf && !isFullScreen) {
+                    LargePdfBar(
+                        entry = entry,
+                        pageIndex = pdfPageIndex,
+                        pageCount = pdfPageCount,
+                        zoomScale = zoom.scale,
+                        onPrevPage = { onPdfPage(-1) },
+                        onNextPage = { onPdfPage(1) },
+                        onZoomOut = onZoomOut,
+                        onZoomReset = onZoomReset,
+                        onZoomIn = onZoomIn,
+                        onEnterFullScreen = onEnterFullScreen,
+                    )
+                }
             }
             // Under it: the legend, and where it is among the note's. The stage lays them out
             Box(Modifier.graphicsLayer { alpha = underAlpha * arriving.value }) {
-                if (!isFullScreen && !isAudio && file.alt.isNotBlank()) Text(
-                    text = file.alt,
+                val captionText = if (isPdf) attachmentLabelWithExtension(file.alt, file.name) else file.alt
+                if (!isFullScreen && !isAudio && captionText.isNotBlank()) Text(
+                    text = captionText,
                     color = colors.text,
                     textAlign = TextAlign.Center,
                     maxLines = 3,
@@ -1029,7 +1229,8 @@ private fun NoteeLargeStage(
         val linesGap = if (hasBoth && !isOneLine) LinesGap.roundToPx() else 0
         val lineHeight = if (isFullScreen) 0 else if (isOneLine) max(legendLine.height, counterLine.height) else legendLine.height + linesGap + counterLine.height
         val underHeight = if (!isFullScreen && lineHeight > 0) LineTop.roundToPx() + lineHeight else 0
-        val barRoom = if (isVideo && !isFullScreen) VideoBarGap.roundToPx() + VideoBarHeight.roundToPx() else 0
+        val hasBar = (isVideo || isPdf) && !isFullScreen
+        val barRoom = if (hasBar) VideoBarGap.roundToPx() + VideoBarHeight.roundToPx() else 0
         val room = Size(across.toFloat(), (stageHeight - top - bottom - barRoom - underHeight).coerceAtLeast(1).toFloat())
         val (picture, width, height) = if (isAudio) {
             val cardWidth = min(across, 560.dp.roundToPx()).coerceAtLeast(1)
@@ -1039,15 +1240,15 @@ private fun NoteeLargeStage(
         } else {
             // As large as fits, at its own proportions; a small picture no larger than reads well
             var fitWidth = min(room.width, room.height * ratio)
-            if (!isFullScreen && !isVideo && zoom.sourceWidth > 0f) {
+            if (!isFullScreen && !isVideo && !isPdf && zoom.sourceWidth > 0f) {
                 fitWidth = min(fitWidth, zoom.sourceWidth * MAX_FIT_DP_PER_PIXEL * density.density)
             }
             val w = fitWidth.roundToInt().coerceAtLeast(1)
             val h = (fitWidth / ratio).roundToInt().coerceAtLeast(1)
             Triple(measurables[0].measure(Constraints.fixed(w, h)), w, h)
         }
-        val barWidth = width.coerceIn(min(across, 260.dp.roundToPx()), min(across, 640.dp.roundToPx()).coerceAtLeast(1))
-        val bar = measurables[1].measure(if (isVideo && !isFullScreen) Constraints.fixed(barWidth, VideoBarHeight.roundToPx()) else Constraints())
+        val barWidth = width.coerceIn(min(across, if (isPdf) 360.dp.roundToPx() else 260.dp.roundToPx()), min(across, 640.dp.roundToPx()).coerceAtLeast(1))
+        val bar = measurables[1].measure(if (hasBar) Constraints.fixed(barWidth, VideoBarHeight.roundToPx()) else Constraints())
         // The picture and what is under it, as one, in the middle of the window; between the top
         // margin and the bottom one when they are too tall for that
         val tall = height + barRoom + underHeight
@@ -1058,7 +1259,7 @@ private fun NoteeLargeStage(
         place.centreY = y + height / 2f
         layout(stageWidth, stageHeight) {
             picture.place(x, y)
-            if (isVideo && !isFullScreen) bar.place((stageWidth - bar.width) / 2, y + height + VideoBarGap.roundToPx())
+            if (hasBar) bar.place((stageWidth - bar.width) / 2, y + height + VideoBarGap.roundToPx())
             if (!isFullScreen) {
                 val lineY = y + height + barRoom + LineTop.roundToPx()
                 if (isOneLine) {
@@ -1091,6 +1292,334 @@ private fun LargeCounter(text: String) {
 }
 
 // A video's picture: playing, its pictures; else its first one, with the pane's round play mark
+@Composable
+private fun LargePdfPage(
+    file: NoteeAttachedFile,
+    uiState: NoteeAttachmentUiState,
+    pageImage: PdfPageImage?,
+    loadFailed: Boolean,
+) {
+    val colors = Notee.colors
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(if (loadFailed) colors.cardBg else Color.White),
+        contentAlignment = Alignment.Center,
+    ) {
+        when {
+            pageImage != null -> Image(
+                bitmap = pageImage.picture,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Fit,
+            )
+            loadFailed -> Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(
+                    imageVector = ActionbarIconPack.FileTypePdf,
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(44.dp),
+                )
+                Text(
+                    text = stringResource(Res.string.composition_pdf_preview_unavailable),
+                    color = colors.textMuted,
+                    textAlign = TextAlign.Center,
+                    style = NoteeStyle().copy(fontWeight = FontWeight.Normal),
+                )
+                if (file.path.isNotEmpty()) {
+                    Text(
+                        text = stringResource(Res.string.composition_pdf_open_external),
+                        color = colors.accent,
+                        style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.SemiBold),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(colors.insetBg)
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .clickable(role = Role.Button) { uiState.onOpen(file) }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LargePdfBar(
+    entry: NoteeLargeEntry,
+    pageIndex: Int,
+    pageCount: Int,
+    zoomScale: Float,
+    onPrevPage: () -> Unit,
+    onNextPage: () -> Unit,
+    onZoomOut: () -> Unit,
+    onZoomReset: () -> Unit,
+    onZoomIn: () -> Unit,
+    onEnterFullScreen: () -> Unit,
+) {
+    val colors = Notee.colors
+    val shape = RoundedCornerShape(VideoBarHeight / 2)
+    BoxWithConstraints(
+        Modifier.fillMaxSize().background(colors.cardBg, shape).border(1.dp, colors.borderSoft, shape).pointerInput(Unit) {
+            awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
+        }
+    ) {
+        LargePdfBarContent(
+            entry = entry,
+            pageIndex = pageIndex,
+            pageCount = pageCount,
+            zoomScale = zoomScale,
+            showZoomControls = maxWidth >= 340.dp,
+            isFullScreen = false,
+            enabled = true,
+            tint = colors.icon,
+            mutedTint = colors.textMuted,
+            litColor = colors.menuLit,
+            onPrevPage = onPrevPage,
+            onNextPage = onNextPage,
+            onZoomOut = onZoomOut,
+            onZoomReset = onZoomReset,
+            onZoomIn = onZoomIn,
+            onToggleFullScreen = onEnterFullScreen,
+        )
+    }
+}
+
+@Composable
+private fun LargePdfFullScreenBar(
+    entry: NoteeLargeEntry,
+    pageIndex: Int,
+    pageCount: Int,
+    zoomScale: Float,
+    controlsAlpha: Float,
+    enabled: Boolean,
+    onOver: (Int) -> Unit,
+    onPrevPage: () -> Unit,
+    onNextPage: () -> Unit,
+    onZoomOut: () -> Unit,
+    onZoomReset: () -> Unit,
+    onZoomIn: () -> Unit,
+    onExitFullScreen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val barInteractions = remember { MutableInteractionSource() }
+    val isBarHovered by barInteractions.collectIsHoveredAsState()
+    val over by rememberUpdatedState(onOver)
+    val countHover = isBarHovered && enabled
+    DisposableEffect(countHover) {
+        if (countHover) over(1)
+        onDispose { if (countHover) over(-1) }
+    }
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer { alpha = controlsAlpha }
+            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f))))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        BoxWithConstraints(
+            Modifier
+                .width(680.dp)
+                .height(VideoBarHeight)
+                .background(Color(0xB3141418), RoundedCornerShape(VideoBarHeight / 2))
+                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(VideoBarHeight / 2))
+                .then(if (enabled) Modifier.hoverable(barInteractions) else Modifier)
+                .pointerInput(enabled) {
+                    if (!enabled) return@pointerInput
+                    awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
+                }
+        ) {
+            LargePdfBarContent(
+                entry = entry,
+                pageIndex = pageIndex,
+                pageCount = pageCount,
+                zoomScale = zoomScale,
+                showZoomControls = maxWidth >= 340.dp,
+                isFullScreen = true,
+                enabled = enabled,
+                tint = Color.White,
+                mutedTint = Color.White.copy(alpha = 0.72f),
+                litColor = Color.White.copy(alpha = 0.18f),
+                onPrevPage = onPrevPage,
+                onNextPage = onNextPage,
+                onZoomOut = onZoomOut,
+                onZoomReset = onZoomReset,
+                onZoomIn = onZoomIn,
+                onToggleFullScreen = onExitFullScreen,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LargePdfBarContent(
+    entry: NoteeLargeEntry,
+    pageIndex: Int,
+    pageCount: Int,
+    zoomScale: Float,
+    showZoomControls: Boolean,
+    isFullScreen: Boolean,
+    enabled: Boolean,
+    tint: Color,
+    mutedTint: Color,
+    litColor: Color,
+    onPrevPage: () -> Unit,
+    onNextPage: () -> Unit,
+    onZoomOut: () -> Unit,
+    onZoomReset: () -> Unit,
+    onZoomIn: () -> Unit,
+    onToggleFullScreen: () -> Unit,
+) {
+    val times = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum")
+    val zoomResetLabel = stringResource(Res.string.composition_pdf_zoom_reset)
+    Row(
+        Modifier.fillMaxSize().padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (pageCount > 1) {
+            BarIcon(
+                icon = ActionbarIconPack.ChevronLeft,
+                label = stringResource(Res.string.composition_pdf_previous_page),
+                tint = if (pageIndex > 0) tint else mutedTint.copy(alpha = 0.4f),
+                litColor = litColor,
+                enabled = enabled && pageIndex > 0,
+                onClick = onPrevPage,
+            )
+            Text(
+                text = "${pageIndex + 1} / $pageCount",
+                modifier = Modifier.padding(horizontal = 4.dp),
+                color = tint,
+                maxLines = 1,
+                softWrap = false,
+                style = times,
+            )
+            BarIcon(
+                icon = ActionbarIconPack.ChevronRight,
+                label = stringResource(Res.string.composition_pdf_next_page),
+                tint = if (pageIndex < pageCount - 1) tint else mutedTint.copy(alpha = 0.4f),
+                litColor = litColor,
+                enabled = enabled && pageIndex < pageCount - 1,
+                onClick = onNextPage,
+            )
+        } else {
+            Text(
+                text = "PDF",
+                modifier = Modifier.padding(horizontal = 10.dp),
+                color = mutedTint,
+                maxLines = 1,
+                softWrap = false,
+                style = times,
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        if (showZoomControls) {
+            BarTextButton(
+                text = "−",
+                label = stringResource(Res.string.composition_pdf_zoom_out),
+                tint = tint,
+                litColor = litColor,
+                enabled = enabled,
+                onClick = onZoomOut,
+            )
+            Text(
+                text = "${(zoomScale * 100f).roundToInt()}%",
+                color = mutedTint,
+                maxLines = 1,
+                softWrap = false,
+                style = times,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .focusProperties { canFocus = false }
+                    .then(
+                        if (enabled) {
+                            Modifier
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .clickable(role = Role.Button, onClick = onZoomReset)
+                        } else Modifier
+                    )
+                    .semantics { contentDescription = zoomResetLabel }
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+            )
+            BarTextButton(
+                text = "+",
+                label = stringResource(Res.string.composition_pdf_zoom_in),
+                tint = tint,
+                litColor = litColor,
+                enabled = enabled,
+                onClick = onZoomIn,
+            )
+        }
+        if (entry.uiState.onSaveCopy != null) {
+            BarIcon(
+                icon = ActionbarIconPack.FileDownload,
+                label = stringResource(Res.string.note_details_action_save_copy),
+                tint = tint,
+                litColor = litColor,
+                enabled = enabled,
+            ) { entry.uiState.onSaveCopy.invoke(entry.file) }
+        }
+        if (entry.file.path.isNotEmpty()) {
+            BarIcon(
+                icon = ActionbarIconPack.ExternalLink,
+                label = stringResource(Res.string.composition_pdf_open_external),
+                tint = tint,
+                litColor = litColor,
+                enabled = enabled,
+            ) { entry.uiState.onOpen(entry.file) }
+        }
+        BarIcon(
+            icon = if (isFullScreen) ActionbarIconPack.Minimize else ActionbarIconPack.Maximize,
+            label = stringResource(if (isFullScreen) Res.string.composition_large_exit_fullscreen else Res.string.composition_large_fullscreen),
+            tint = tint,
+            litColor = litColor,
+            enabled = enabled,
+            onClick = onToggleFullScreen,
+        )
+    }
+}
+
+@Composable
+private fun BarTextButton(
+    text: String,
+    label: String,
+    tint: Color,
+    litColor: Color,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val interactions = remember { MutableInteractionSource() }
+    val isHovered by interactions.collectIsHoveredAsState()
+    val isPressed by interactions.collectIsPressedAsState()
+    val disc by animateColorAsState(
+        if (isPressed) litColor.copy(alpha = (litColor.alpha * 2f).coerceAtMost(1f))
+        else if (isHovered) litColor else Color.Transparent,
+        tween(100),
+    )
+    Box(
+        Modifier.size(VideoBarHeight - 4.dp)
+            .focusProperties { canFocus = false }
+            .then(
+                if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand)
+                    .clickable(interactionSource = interactions, indication = null, role = Role.Button, onClick = onClick)
+                else Modifier
+            )
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(30.dp).background(disc, CircleShape))
+        Text(
+            text = text,
+            color = tint,
+            style = NoteeStyle().copy(fontSize = SmallTextSize * 1.25f, fontWeight = FontWeight.Medium),
+        )
+    }
+}
+
 @Composable
 private fun LargeVideoPicture(
     entry: NoteeLargeEntry,
@@ -1189,6 +1718,7 @@ private fun LargeVideoBar(
     val muteLabel = stringResource(if (isMuted) Res.string.composition_video_unmute else Res.string.composition_video_mute)
     val shape = RoundedCornerShape(VideoBarHeight / 2)
     val times = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum")
+    val zoomResetLabel = stringResource(Res.string.composition_pdf_zoom_reset)
     BoxWithConstraints(
         // A press on the bar is the bar's: beside its buttons it does nothing, and closes nothing
         Modifier.fillMaxSize().background(colors.cardBg, shape).border(1.dp, colors.borderSoft, shape).pointerInput(Unit) {
@@ -1259,6 +1789,7 @@ private fun LargeVideoFullScreenBar(
     val isMuted = audio.isMuted || audio.effectiveVolume <= 0f
     val muteLabel = stringResource(if (isMuted) Res.string.composition_video_unmute else Res.string.composition_video_mute)
     val times = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum")
+    val zoomResetLabel = stringResource(Res.string.composition_pdf_zoom_reset)
     val barInteractions = remember { MutableInteractionSource() }
     val isBarHovered by barInteractions.collectIsHoveredAsState()
     val over by rememberUpdatedState(onOver)
@@ -1413,6 +1944,7 @@ private fun BarIcon(
     val disc by animateColorAsState(if (isPressed) litColor.copy(alpha = (litColor.alpha * 2f).coerceAtMost(1f)) else if (isHovered) litColor else Color.Transparent, tween(100))
     Box(
         Modifier.size(VideoBarHeight - 4.dp)
+            .focusProperties { canFocus = false }
             .then(
                 if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand)
                     .clickable(interactionSource = interactions, indication = null, role = Role.Button, onClick = onClick)
