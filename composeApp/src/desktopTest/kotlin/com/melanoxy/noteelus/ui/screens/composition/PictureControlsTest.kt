@@ -26,6 +26,8 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_attachment_caption_title
 import noteelus.composeapp.generated.resources.composition_menu_delete
 import noteelus.composeapp.generated.resources.composition_menu_edit_caption
+import noteelus.composeapp.generated.resources.composition_menu_edit_in_editor
+import noteelus.composeapp.generated.resources.composition_menu_insert
 import noteelus.composeapp.generated.resources.composition_menu_move_down
 import noteelus.composeapp.generated.resources.composition_menu_download
 import noteelus.composeapp.generated.resources.composition_move_block
@@ -406,6 +408,17 @@ class PictureControlsTest {
         clickText(ROTATE)
         look("![a](q.png){rot=90}")
         undo("![a](q.png)")
+    }
+
+    @Test
+    fun alignerSitsBelowInsererAndAboveEditInEditor() = runBlocking {
+        openNote("![a](q.png)")
+        openMenu()
+        val insertBounds = assertNotNull(scene.boundsOf(text(INSERT)))
+        val alignBounds = assertNotNull(scene.boundsOf(text(ALIGN)))
+        val editInEditorBounds = assertNotNull(scene.boundsOf(text(EDIT_IN_EDITOR)))
+        assertTrue(alignBounds.top > insertBounds.bottom, "Align should appear below Insert")
+        assertTrue(alignBounds.bottom < editInEditorBounds.top, "Align should appear above Edit in editor")
     }
 
     // Supprimer takes the picture's line out, and Modifier la légende opens the app's dialog
@@ -797,6 +810,8 @@ class PictureControlsTest {
     private val ROTATE = words(Res.string.composition_menu_rotate)
     private val RESET = words(Res.string.composition_menu_reset)
     private val MOVE_DOWN = words(Res.string.composition_menu_move_down)
+    private val INSERT = words(Res.string.composition_menu_insert)
+    private val EDIT_IN_EDITOR = words(Res.string.composition_menu_edit_in_editor)
     private val EDIT_CAPTION = words(Res.string.composition_menu_edit_caption)
     private val DOWNLOAD = words(Res.string.composition_menu_download)
     private val DELETE = words(Res.string.composition_menu_delete)
