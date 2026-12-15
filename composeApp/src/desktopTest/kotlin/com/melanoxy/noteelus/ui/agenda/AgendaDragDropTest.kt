@@ -2440,4 +2440,85 @@ class AgendaDragDropTest {
             Locale.setDefault(prevLocale)
         }
     }
+
+    @Test
+    fun dayColumnPlusButtonCreatesEventInsteadOfDayTask() {
+        val today = AgendaDate(2026, 12, 15)
+        val weekStart = today.weekStartMonday()
+        val snapshot = AgendaWeekSnapshot(
+            weekStart = weekStart,
+            weekIso = today.isoWeekKey(),
+            templates = emptyList(),
+            magnetInstancesByDay = emptyMap(),
+            dayTasksByDay = emptyMap(),
+            weeklyTasks = emptyList(),
+            rolloverOpenTasks = emptyList(),
+            rolloverDismissed = false,
+            weeklyGoal = "",
+            pinnedNotes = emptyList(),
+            eventsByDay = emptyMap(),
+        )
+        val spaces = listOf(SpaceEntity(id = 1L, name = "Perso", accentColor = AccentColor.Coral))
+        val openedNewEventDates = mutableListOf<String>()
+        val openedDayTaskDates = mutableListOf<String>()
+
+        TestScene(width = 1600, height = 960, density = 1f) {
+            NoteeTheme(themeMode = ThemeMode.Light, accent = AccentColor.Coral) {
+                AgendaDesktopContent(
+                    snapshot = snapshot,
+                    today = today,
+                    selectedDateIso = today.toIso(),
+                    viewMode = AgendaDesktopViewMode.Columns,
+                    stripOpen = true,
+                    spaces = spaces,
+                    activeSpace = spaces.first(),
+                    defaultAccent = AccentColor.Coral,
+                    syncStatus = AgendaCalendarSyncStatus.Synced(0L),
+                    isCalendarConnected = false,
+                    boardHeightDp = DEFAULT_AGENDA_BOARD_HEIGHT_DP,
+                    callbacks = AgendaUiCallbacks(
+                        onClose = {},
+                        onShiftWeek = {},
+                        onResetToday = {},
+                        onSelectDay = {},
+                        onSetDesktopViewMode = {},
+                        onToggleStripOpen = {},
+                        onSyncCalendar = {},
+                        onOpenCalendarSettings = {},
+                        onOpenNewEvent = { openedNewEventDates += it },
+                        onEditEvent = {},
+                        onOpenAddDayTask = { openedDayTaskDates += it },
+                        onOpenAddWeeklyTask = {},
+                        onToggleTaskDone = {},
+                        onToggleTaskPriority = {},
+                        onLinkNoteToTask = {},
+                        onUnlinkNoteFromTask = {},
+                        onDeleteTask = {},
+                        onPlaceMagnet = { _, _ -> },
+                        onToggleMagnetDone = {},
+                        onEditMagnetDetail = {},
+                        onToggleMagnetRepeat = {},
+                        onPromoteMagnetToEvent = {},
+                        onDeleteMagnetInstance = {},
+                        onOpenMagnetManager = {},
+                        onEditWeeklyGoal = {},
+                        onRolloverPreviousWeek = {},
+                        onDismissRollover = {},
+                        onOpenPinNotePicker = {},
+                        onUnpinNote = {},
+                        onOpenNote = {},
+                    ),
+                )
+            }
+        }.use { scene ->
+            scene.renderFrame()
+            val addEventBtn = assertNotNull(
+                scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_day_add_event_${today.toIso()}" },
+            )
+            scene.clickAt(addEventBtn.center.x, addEventBtn.center.y)
+            scene.renderFrame()
+            assertEquals(listOf(today.toIso()), openedNewEventDates)
+            assertEquals(emptyList(), openedDayTaskDates)
+        }
+    }
 }
