@@ -96,6 +96,12 @@ data class DesktopCaptureUiState(
     val silentToast: SilentCaptureToast? = null,
 )
 
+internal fun shouldSuppressTrayReopenAfterFocusDismiss(
+    nowMs: Long,
+    lastFocusDismissAtMs: Long,
+    guardWindowMs: Long = 350L,
+): Boolean = lastFocusDismissAtMs > 0L && (nowMs - lastFocusDismissAtMs) in 0L..guardWindowMs
+
 class DesktopCaptureCoordinator(
     private val koin: Koin,
     private val scope: CoroutineScope,
@@ -174,6 +180,8 @@ class DesktopCaptureCoordinator(
     private var stopNativeSelectorEsc: (() -> Unit)? = null
     @Volatile
     private var toastHovered: Boolean = false
+    @Volatile
+    private var lastPopoverFocusDismissAtMs: Long = 0L
     @Volatile
     var clipboardSemanticSearch: (suspend (String, List<ClipboardEntry>) -> Map<String, Float>)? = null
 
@@ -255,7 +263,8 @@ class DesktopCaptureCoordinator(
         onOpenMainWindow()
     }
 
-    private fun dismissPopover() {
+    private fun dismissPopover(fromFocusLoss: Boolean = false) {
+        lastPopoverFocusDismissAtMs = if (fromFocusLoss && !isMacOs) System.currentTimeMillis() else 0L
         _uiState.update { it.copy(popoverVisible = false) }
         backgroundSession.onPopoverDismissed(hasActiveBackgroundOverlay())
     }
@@ -410,8 +419,12 @@ class DesktopCaptureCoordinator(
     private fun togglePopover(tab: Int = 0) {
         val cur = _uiState.value
         if (cur.popoverVisible) {
-            dismissPopover()
+            dismissPopover(fromFocusLoss = false)
+        } else if (!isMacOs && shouldSuppressTrayReopenAfterFocusDismiss(System.currentTimeMillis(), lastPopoverFocusDismissAtMs)) {
+            lastPopoverFocusDismissAtMs = 0L
+            return
         } else {
+            lastPopoverFocusDismissAtMs = 0L
             backgroundSession.onPopoverOpening()
             DesktopAutoType.capturePreviousTarget()
             _uiState.update {
@@ -1419,7 +1432,8 @@ class DesktopCaptureCoordinator(
             settingsSnapshot = settingsSnapshot,
             clipboardStore = clipboardStore,
             appearance = appearance,
-            onDismiss = ::dismissPopover,
+            onDismiss = { dismissPopover(fromFocusLoss = false) },
+            onFocusLostDismiss = { dismissPopover(fromFocusLoss = true) },
             onOpenMainWindow = ::openMainWindowCleanly,
             onOpenSettings = {
                 openMainWindowCleanly()

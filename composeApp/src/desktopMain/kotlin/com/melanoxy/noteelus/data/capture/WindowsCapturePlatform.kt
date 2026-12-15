@@ -12,9 +12,7 @@ import com.sun.jna.ptr.IntByReference
 import com.sun.jna.win32.StdCallLibrary
 import com.sun.jna.win32.W32APIOptions
 import java.awt.GraphicsEnvironment
-import java.awt.MenuItem
 import java.awt.MouseInfo
-import java.awt.PopupMenu
 import java.awt.Rectangle
 import java.awt.Robot
 import java.awt.SystemTray
@@ -30,6 +28,22 @@ import java.util.concurrent.atomic.AtomicLong
 import javax.imageio.ImageIO
 import javax.swing.SwingUtilities
 
+private const val WIN_GWL_EXSTYLE = -20
+private const val WIN_WS_EX_TOOLWINDOW = 0x00000080
+private const val WIN_WS_EX_APPWINDOW = 0x00040000
+private const val WIN_SWP_NOSIZE = 0x0001
+private const val WIN_SWP_NOMOVE = 0x0002
+private const val WIN_SWP_NOZORDER = 0x0004
+private const val WIN_SWP_NOACTIVATE = 0x0010
+private const val WIN_SWP_FRAMECHANGED = 0x0020
+private const val TRAY_POPOVER_WINDOW_TITLE = "Noteelus Tray"
+
+internal fun isWindowsTrayPopoverTrigger(button: Int, isPopupTrigger: Boolean): Boolean =
+    button == MouseEvent.BUTTON1 || button == MouseEvent.BUTTON3 || isPopupTrigger
+
+internal fun computeWindowsToolWindowExStyle(currentExStyle: Int): Int =
+    (currentExStyle or WIN_WS_EX_TOOLWINDOW) and WIN_WS_EX_APPWINDOW.inv()
+
 class WindowsCapturePlatform : DesktopCapturePlatform {
     override val isSupported: Boolean = true
 
@@ -41,6 +55,8 @@ class WindowsCapturePlatform : DesktopCapturePlatform {
     private var recTrayImg: java.awt.Image? = null
     @Volatile
     private var lastAnchor: TrayAnchorRect? = null
+    private val foregroundedTrayWindows =
+        java.util.Collections.newSetFromMap(java.util.WeakHashMap<java.awt.Window, Boolean>())
 
     private val ffmpegPath: String? by lazy { resolveWindowsBinary("ffmpeg") }
     private val activeRecordings = ConcurrentHashMap<Long, WindowsRecordingProcess>()
@@ -65,24 +81,11 @@ class WindowsCapturePlatform : DesktopCapturePlatform {
             normalTrayImg = normal
             recTrayImg = rec
 
-            val popup = PopupMenu().apply {
-                add(MenuItem(openLabel).apply {
-                    addActionListener { SwingUtilities.invokeLater { onAction(TrayEventAction.OPEN_APP) } }
-                })
-                add(MenuItem(settingsLabel).apply {
-                    addActionListener { SwingUtilities.invokeLater { onAction(TrayEventAction.OPEN_SETTINGS) } }
-                })
-                addSeparator()
-                add(MenuItem(quitLabel).apply {
-                    addActionListener { SwingUtilities.invokeLater { onAction(TrayEventAction.QUIT_APP) } }
-                })
-            }
-
-            val icon = TrayIcon(normal, "Noteelus", popup).apply {
+            val icon = TrayIcon(normal, "Noteelus", null).apply {
                 isImageAutoSize = true
                 addMouseListener(object : MouseAdapter() {
                     override fun mouseReleased(e: MouseEvent) {
-                        if (e.button == MouseEvent.BUTTON1 && !e.isPopupTrigger) {
+                        if (isWindowsTrayPopoverTrigger(e.button, e.isPopupTrigger)) {
                             val pt = runCatching { MouseInfo.getPointerInfo()?.location }.getOrNull()
                             if (pt != null) {
                                 lastAnchor = TrayAnchorRect(pt.x.toDouble(), pt.y.toDouble(), dim.width.toDouble(), dim.height.toDouble())
@@ -124,6 +127,49 @@ class WindowsCapturePlatform : DesktopCapturePlatform {
         val existing = trayIcon ?: return
         trayIcon = null
         runCatching { SystemTray.getSystemTray().remove(existing) }
+    }
+
+    override fun configureOverlayWindow(windowTitle: String, isScreenOverlay: Boolean) {
+        val apply = {
+            runCatching {
+                val win = java.awt.Window.getWindows().firstOrNull { w ->
+                    w.isDisplayable && (
+                        (w as? java.awt.Frame)?.title == windowTitle ||
+                            (w as? java.awt.Dialog)?.title == windowTitle
+                        )
+                } ?: return@runCatching
+                val hwnd = Native.getComponentPointer(win)?.let { WinDef.HWND(it) } ?: return@runCatching
+                val exStyle = User32.INSTANCE.GetWindowLong(hwnd, WIN_GWL_EXSTYLE)
+                val desired = computeWindowsToolWindowExStyle(exStyle)
+                if (desired != exStyle) {
+                    User32.INSTANCE.SetWindowLong(hwnd, WIN_GWL_EXSTYLE, desired)
+                    User32.INSTANCE.SetWindowPos(
+                        hwnd,
+                        null,
+                        0,
+                        0,
+                        0,
+                        0,
+                        WIN_SWP_NOMOVE or WIN_SWP_NOSIZE or WIN_SWP_NOZORDER or WIN_SWP_NOACTIVATE or WIN_SWP_FRAMECHANGED,
+                    )
+                }
+                if (!isScreenOverlay &&
+                    windowTitle == TRAY_POPOVER_WINDOW_TITLE &&
+                    win.isShowing &&
+                    win.isFocusableWindow &&
+                    foregroundedTrayWindows.add(win)
+                ) {
+                    win.toFront()
+                    win.requestFocus()
+                    runCatching { User32.INSTANCE.SetForegroundWindow(hwnd) }
+                }
+            }
+        }
+        if (SwingUtilities.isEventDispatchThread()) {
+            apply()
+        } else {
+            SwingUtilities.invokeLater { apply() }
+        }
     }
 
     override fun getClipboardSequenceNumber(): Long =
