@@ -1,0 +1,292 @@
+package com.melanoxy.noteelus.ui.components
+
+import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
+import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_NOTE
+import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_READ_ONLY
+import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_READ_WRITE
+import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_UNIVERSAL
+import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity
+import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.ui.components.fileTree.ContainerElement
+import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
+import com.melanoxy.noteelus.ui.components.fileTree.explorerMenuEntries
+import com.melanoxy.noteelus.ui.components.fileTree.sharedOutKey
+import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
+import com.melanoxy.noteelus.ui.components.items.drive.explorerShareSubMenu
+import com.melanoxy.noteelus.ui.components.items.drive.shareButtonMenuEntries
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import kotlinx.coroutines.runBlocking
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.action_item_share_note
+import noteelus.composeapp.generated.resources.share_connect_link
+import noteelus.composeapp.generated.resources.share_drive_add_collaborator
+import noteelus.composeapp.generated.resources.share_drive_copy_link
+import noteelus.composeapp.generated.resources.share_drive_enable_write
+import noteelus.composeapp.generated.resources.share_drive_public_link
+import noteelus.composeapp.generated.resources.share_drive_stop
+import noteelus.composeapp.generated.resources.share_drive_submenu
+import noteelus.composeapp.generated.resources.share_drive_switch_noteelus_ro
+import noteelus.composeapp.generated.resources.share_drive_switch_noteelus_rw
+import noteelus.composeapp.generated.resources.share_drive_switch_read_only
+import noteelus.composeapp.generated.resources.share_drive_switch_universal
+import noteelus.composeapp.generated.resources.share_drive_universal_link
+import noteelus.composeapp.generated.resources.share_drive_write_link
+import org.jetbrains.compose.resources.getString
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class ShareMenusTest {
+
+    private fun sampleNoteElement(): NoteElement {
+        val folder = FolderEntity(id = 1L, name = "Dossier")
+        return NoteElement(
+            id = 42L,
+            name = "Ma note",
+            folderEntity = folder,
+            noteEntity = NoteEntity(id = 42L, folderId = 1L, title = "Ma note", content = "bonjour", uuid = "note-uuid-42"),
+        )
+    }
+
+    private fun sampleSharedOut(mode: String): SharedOutEntity = SharedOutEntity(
+        accountKey = "acc",
+        itemKind = SHARED_KIND_NOTE,
+        itemUuid = "note-uuid-42",
+        driveFileId = "drive-file-1",
+        manifestFileId = "manifest-1",
+        shareUrl = "https://drive.google.com/file/d/manifest-1/view",
+        sharedAtMillis = 1_700_000_000_000L,
+        accessMode = mode,
+    )
+
+    @Test
+    fun explorerShareSubMenuIsEmptyWhenDisconnectedOrEncrypted() = runBlocking {
+        val note = sampleNoteElement()
+        val encrypted = ContainerElement(
+            id = 7L,
+            name = "Coffre",
+            children = emptyList(),
+            containerEntity = ContainerEntity(id = 7L, name = "Coffre", isEncrypted = true),
+        )
+        var disconnectedEntries: List<NoteeMenuEntry> = listOf(NoteeMenuEntry.Divider)
+        var encryptedEntries: List<NoteeMenuEntry> = listOf(NoteeMenuEntry.Divider)
+
+        val scene = TestScene(400, 200) {
+            disconnectedEntries = explorerShareSubMenu(
+                element = note,
+                isDriveConnected = false,
+                sharedOutMap = emptyMap(),
+                onAction = {},
+            )
+            encryptedEntries = explorerShareSubMenu(
+                element = encrypted,
+                isDriveConnected = true,
+                sharedOutMap = emptyMap(),
+                onAction = {},
+            )
+        }
+        try {
+            scene.renderFrame()
+            assertEquals(emptyList(), disconnectedEntries)
+            assertEquals(emptyList(), encryptedEntries)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun explorerShareSubMenuWrapsThreeShareModesWhenUnshared() = runBlocking {
+        val note = sampleNoteElement()
+        val shareLabel = getString(Res.string.action_item_share_note)
+        val universalLabel = getString(Res.string.share_drive_universal_link)
+        val roLabel = getString(Res.string.share_drive_public_link)
+        val rwLabel = getString(Res.string.share_drive_write_link)
+
+        var entries: List<NoteeMenuEntry> = emptyList()
+        val actions = mutableListOf<ActionBarAction>()
+
+        val scene = TestScene(400, 200) {
+            entries = explorerShareSubMenu(
+                element = note,
+                isDriveConnected = true,
+                sharedOutMap = emptyMap(),
+                onAction = { actions += it },
+            )
+        }
+        try {
+            scene.renderFrame()
+            assertEquals(2, entries.size)
+            assertEquals(NoteeMenuEntry.Divider, entries[0])
+            val subMenu = entries[1] as NoteeMenuEntry.SubMenu
+            assertEquals(shareLabel, subMenu.label)
+            val subActions = subMenu.entries.filterIsInstance<NoteeMenuEntry.Action>()
+            assertEquals(listOf(universalLabel, roLabel, rwLabel), subActions.map { it.label })
+
+            subActions.forEach { it.onClick() }
+            assertEquals(
+                listOf<ActionBarAction>(
+                    ActionBarAction.ShareExplorerElementPublicly(note, SHARED_MODE_UNIVERSAL),
+                    ActionBarAction.ShareExplorerElementPublicly(note, SHARED_MODE_READ_ONLY),
+                    ActionBarAction.ShareExplorerElementPublicly(note, SHARED_MODE_READ_WRITE),
+                ),
+                actions,
+            )
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun explorerShareSubMenuWrapsActiveShareManagementForAllModes() = runBlocking {
+        val note = sampleNoteElement()
+        val key = note.sharedOutKey()
+        val shareLabel = getString(Res.string.action_item_share_note)
+        val copyLabel = getString(Res.string.share_drive_copy_link)
+        val switchRoLabel = getString(Res.string.share_drive_switch_noteelus_ro)
+        val switchRwLabel = getString(Res.string.share_drive_switch_noteelus_rw)
+        val addCollaboratorLabel = getString(Res.string.share_drive_add_collaborator)
+        val readOnlyLabel = getString(Res.string.share_drive_switch_read_only)
+        val switchUniversalLabel = getString(Res.string.share_drive_switch_universal)
+        val enableWriteLabel = getString(Res.string.share_drive_enable_write)
+        val stopLabel = getString(Res.string.share_drive_stop)
+
+        val universalShare = sampleSharedOut(SHARED_MODE_UNIVERSAL)
+        val rwShare = sampleSharedOut(SHARED_MODE_READ_WRITE)
+        val roShare = sampleSharedOut(SHARED_MODE_READ_ONLY)
+
+        var universalEntries: List<NoteeMenuEntry> = emptyList()
+        var rwEntries: List<NoteeMenuEntry> = emptyList()
+        var roEntries: List<NoteeMenuEntry> = emptyList()
+
+        val scene = TestScene(400, 200) {
+            universalEntries = explorerShareSubMenu(note, isDriveConnected = true, sharedOutMap = mapOf(key to universalShare), onAction = {})
+            rwEntries = explorerShareSubMenu(note, isDriveConnected = true, sharedOutMap = mapOf(key to rwShare), onAction = {})
+            roEntries = explorerShareSubMenu(note, isDriveConnected = true, sharedOutMap = mapOf(key to roShare), onAction = {})
+        }
+        try {
+            scene.renderFrame()
+
+            fun checkSubMenu(entries: List<NoteeMenuEntry>, expectedLabels: List<String>) {
+                val subMenu = entries[1] as NoteeMenuEntry.SubMenu
+                assertEquals(shareLabel, subMenu.label)
+                assertEquals(NoteeMenuEntry.Divider, subMenu.entries[subMenu.entries.size - 2])
+                val stopAction = subMenu.entries.last() as NoteeMenuEntry.Action
+                assertEquals(stopLabel, stopAction.label)
+                assertTrue(stopAction.isDestructive)
+                assertEquals(expectedLabels, subMenu.entries.filterIsInstance<NoteeMenuEntry.Action>().map { it.label })
+            }
+
+            checkSubMenu(universalEntries, listOf(copyLabel, switchRoLabel, switchRwLabel, stopLabel))
+            checkSubMenu(rwEntries, listOf(copyLabel, addCollaboratorLabel, readOnlyLabel, switchUniversalLabel, stopLabel))
+            checkSubMenu(roEntries, listOf(copyLabel, enableWriteLabel, switchUniversalLabel, stopLabel))
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun shareButtonMenuEntriesGroupsDriveActionsInSubmenuAndKeepsConnectLink() = runBlocking {
+        val localShareLabel = getString(Res.string.action_item_share_note)
+        val driveSubMenuLabel = getString(Res.string.share_drive_submenu)
+        val connectLinkLabel = getString(Res.string.share_connect_link)
+        val universalLabel = getString(Res.string.share_drive_universal_link)
+        val roLabel = getString(Res.string.share_drive_public_link)
+        val rwLabel = getString(Res.string.share_drive_write_link)
+        val activeShare = sampleSharedOut(SHARED_MODE_READ_ONLY)
+
+        var unsharedEntries: List<NoteeMenuEntry> = emptyList()
+        var sharedEntries: List<NoteeMenuEntry> = emptyList()
+        var disconnectedEntries: List<NoteeMenuEntry> = emptyList()
+        val actions = mutableListOf<ActionBarAction>()
+
+        val scene = TestScene(400, 200) {
+            unsharedEntries = shareButtonMenuEntries(
+                isDriveConnected = true,
+                canShareCurrentNote = true,
+                currentNoteOutShare = null,
+                onAction = { actions += it },
+            )
+            sharedEntries = shareButtonMenuEntries(
+                isDriveConnected = true,
+                canShareCurrentNote = true,
+                currentNoteOutShare = activeShare,
+                onAction = {},
+            )
+            disconnectedEntries = shareButtonMenuEntries(
+                isDriveConnected = false,
+                canShareCurrentNote = true,
+                currentNoteOutShare = null,
+                onAction = {},
+            )
+        }
+        try {
+            scene.renderFrame()
+
+            assertEquals(4, unsharedEntries.size)
+            assertEquals(localShareLabel, (unsharedEntries[0] as NoteeMenuEntry.Action).label)
+            assertEquals(NoteeMenuEntry.Divider, unsharedEntries[1])
+            val driveSubMenu = unsharedEntries[2] as NoteeMenuEntry.SubMenu
+            assertEquals(driveSubMenuLabel, driveSubMenu.label)
+            assertEquals(connectLinkLabel, (unsharedEntries[3] as NoteeMenuEntry.Action).label)
+
+            val driveActions = driveSubMenu.entries.filterIsInstance<NoteeMenuEntry.Action>()
+            assertEquals(listOf(universalLabel, roLabel, rwLabel), driveActions.map { it.label })
+            driveActions.forEach { it.onClick() }
+            assertEquals(
+                listOf<ActionBarAction>(
+                    ActionBarAction.ShareNotePublicly(SHARED_MODE_UNIVERSAL),
+                    ActionBarAction.ShareNotePublicly(SHARED_MODE_READ_ONLY),
+                    ActionBarAction.ShareNotePublicly(SHARED_MODE_READ_WRITE),
+                ),
+                actions,
+            )
+
+            val sharedSubMenu = sharedEntries.filterIsInstance<NoteeMenuEntry.SubMenu>().singleOrNull { it.label == driveSubMenuLabel }
+            assertNotNull(sharedSubMenu)
+            assertTrue(sharedSubMenu.entries.filterIsInstance<NoteeMenuEntry.Action>().any { it.label == getString(Res.string.share_drive_stop) })
+
+            assertEquals(3, disconnectedEntries.size)
+            assertNull(disconnectedEntries.filterIsInstance<NoteeMenuEntry.SubMenu>().firstOrNull())
+            assertEquals(NoteeMenuEntry.Divider, disconnectedEntries[1])
+            assertEquals(connectLinkLabel, (disconnectedEntries[2] as NoteeMenuEntry.Action).label)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun explorerMenuEntriesContainsSingleShareSubmenuAndNoFlatDriveShareActions() = runBlocking {
+        val note = sampleNoteElement()
+        val shareLabel = getString(Res.string.action_item_share_note)
+        val universalLabel = getString(Res.string.share_drive_universal_link)
+        val roLabel = getString(Res.string.share_drive_public_link)
+        val rwLabel = getString(Res.string.share_drive_write_link)
+
+        var connectedEntries: List<NoteeMenuEntry> = emptyList()
+        val scene = TestScene(400, 200) {
+            connectedEntries = explorerMenuEntries(
+                element = note,
+                hasSomethingToPaste = false,
+                onAction = {},
+                isDriveConnected = true,
+            )
+        }
+        try {
+            scene.renderFrame()
+            val topActions = connectedEntries.filterIsInstance<NoteeMenuEntry.Action>().map { it.label }
+            assertTrue(universalLabel !in topActions)
+            assertTrue(roLabel !in topActions)
+            assertTrue(rwLabel !in topActions)
+
+            val shareSubMenu = connectedEntries.filterIsInstance<NoteeMenuEntry.SubMenu>().singleOrNull { it.label == shareLabel }
+            assertNotNull(shareSubMenu)
+            assertEquals(listOf(universalLabel, roLabel, rwLabel), shareSubMenu.entries.filterIsInstance<NoteeMenuEntry.Action>().map { it.label })
+        } finally {
+            scene.close()
+        }
+    }
+}

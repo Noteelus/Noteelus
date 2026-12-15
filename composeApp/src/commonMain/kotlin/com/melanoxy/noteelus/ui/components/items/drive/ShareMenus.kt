@@ -25,6 +25,7 @@ import noteelus.composeapp.generated.resources.share_drive_copy_link
 import noteelus.composeapp.generated.resources.share_drive_enable_write
 import noteelus.composeapp.generated.resources.share_drive_public_link
 import noteelus.composeapp.generated.resources.share_drive_stop
+import noteelus.composeapp.generated.resources.share_drive_submenu
 import noteelus.composeapp.generated.resources.share_drive_switch_noteelus_ro
 import noteelus.composeapp.generated.resources.share_drive_switch_noteelus_rw
 import noteelus.composeapp.generated.resources.share_drive_switch_read_only
@@ -33,10 +34,115 @@ import noteelus.composeapp.generated.resources.share_drive_universal_link
 import noteelus.composeapp.generated.resources.share_drive_write_link
 import org.jetbrains.compose.resources.stringResource
 
+@Composable
+private fun driveShareEntries(
+    existing: SharedOutEntity?,
+    onCreateShare: (String) -> Unit,
+    onAction: (ActionBarAction) -> Unit,
+): List<NoteeMenuEntry> = buildList {
+    if (existing == null) {
+        add(
+            NoteeMenuEntry.Action(
+                label = stringResource(Res.string.share_drive_universal_link),
+                icon = ActionbarIconPack.World,
+                onClick = { onCreateShare(SHARED_MODE_UNIVERSAL) },
+            )
+        )
+        add(
+            NoteeMenuEntry.Action(
+                label = stringResource(Res.string.share_drive_public_link),
+                icon = ActionbarIconPack.Link,
+                onClick = { onCreateShare(SHARED_MODE_READ_ONLY) },
+            )
+        )
+        add(
+            NoteeMenuEntry.Action(
+                label = stringResource(Res.string.share_drive_write_link),
+                icon = ActionbarIconPack.Pencil,
+                onClick = { onCreateShare(SHARED_MODE_READ_WRITE) },
+            )
+        )
+    } else {
+        add(
+            NoteeMenuEntry.Action(
+                label = stringResource(Res.string.share_drive_copy_link),
+                icon = ActionbarIconPack.Link,
+                onClick = { onAction(ActionBarAction.CopyPublicShareUrl(existing.shareUrl)) },
+            )
+        )
+        when (existing.accessMode) {
+            SHARED_MODE_UNIVERSAL -> {
+                add(
+                    NoteeMenuEntry.Action(
+                        label = stringResource(Res.string.share_drive_switch_noteelus_ro),
+                        icon = ActionbarIconPack.Link,
+                        onClick = { onAction(ActionBarAction.SetPublicShareMode(existing, SHARED_MODE_READ_ONLY)) },
+                    )
+                )
+                add(
+                    NoteeMenuEntry.Action(
+                        label = stringResource(Res.string.share_drive_switch_noteelus_rw),
+                        icon = ActionbarIconPack.Pencil,
+                        onClick = { onAction(ActionBarAction.SetPublicShareMode(existing, SHARED_MODE_READ_WRITE)) },
+                    )
+                )
+            }
+            SHARED_MODE_READ_WRITE -> {
+                add(
+                    NoteeMenuEntry.Action(
+                        label = stringResource(Res.string.share_drive_add_collaborator),
+                        icon = ActionbarIconPack.LinkPlus,
+                        onClick = { onAction(ActionBarAction.OpenAddCollaboratorDialog(existing)) },
+                    )
+                )
+                add(
+                    NoteeMenuEntry.Action(
+                        label = stringResource(Res.string.share_drive_switch_read_only),
+                        icon = ActionbarIconPack.Link,
+                        onClick = { onAction(ActionBarAction.SetPublicShareMode(existing, SHARED_MODE_READ_ONLY)) },
+                    )
+                )
+                add(
+                    NoteeMenuEntry.Action(
+                        label = stringResource(Res.string.share_drive_switch_universal),
+                        icon = ActionbarIconPack.World,
+                        onClick = { onAction(ActionBarAction.SetPublicShareMode(existing, SHARED_MODE_UNIVERSAL)) },
+                    )
+                )
+            }
+            else -> {
+                add(
+                    NoteeMenuEntry.Action(
+                        label = stringResource(Res.string.share_drive_enable_write),
+                        icon = ActionbarIconPack.Pencil,
+                        onClick = { onAction(ActionBarAction.SetPublicShareMode(existing, SHARED_MODE_READ_WRITE)) },
+                    )
+                )
+                add(
+                    NoteeMenuEntry.Action(
+                        label = stringResource(Res.string.share_drive_switch_universal),
+                        icon = ActionbarIconPack.World,
+                        onClick = { onAction(ActionBarAction.SetPublicShareMode(existing, SHARED_MODE_UNIVERSAL)) },
+                    )
+                )
+            }
+        }
+        add(NoteeMenuEntry.Divider)
+        add(
+            NoteeMenuEntry.Action(
+                label = stringResource(Res.string.share_drive_stop),
+                icon = ActionbarIconPack.Unlink,
+                isDestructive = true,
+                onClick = { onAction(ActionBarAction.StopPublicSharing(existing)) },
+            )
+        )
+    }
+}
+
 /**
  * Entries for the Share button menu in DesktopActionBar and Mobile ActionPanel:
  * - Always offers local share / copy text (`ActionBarAction.ShareCurrentNote`)
- * - When signed in to Google Drive & note is shareable (plain, not read-only), offers read-only & collaborative write link actions
+ * - When signed in to Google Drive & note is shareable (plain, not read-only), groups Drive share actions in a dedicated submenu
  * - Always offers connecting an incoming public Drive link (works even without Google sign-in for read-only)
  */
 @Composable
@@ -53,106 +159,20 @@ fun shareButtonMenuEntries(
             onClick = { onAction(ActionBarAction.ShareCurrentNote) },
         )
     )
-    if (isDriveConnected && canShareCurrentNote) {
-        add(NoteeMenuEntry.Divider)
-        if (currentNoteOutShare == null) {
-            add(
-                NoteeMenuEntry.Action(
-                    label = stringResource(Res.string.share_drive_universal_link),
-                    icon = ActionbarIconPack.World,
-                    onClick = { onAction(ActionBarAction.ShareNotePublicly(SHARED_MODE_UNIVERSAL)) },
-                )
-            )
-            add(
-                NoteeMenuEntry.Action(
-                    label = stringResource(Res.string.share_drive_public_link),
-                    icon = ActionbarIconPack.Link,
-                    onClick = { onAction(ActionBarAction.ShareNotePublicly(SHARED_MODE_READ_ONLY)) },
-                )
-            )
-            add(
-                NoteeMenuEntry.Action(
-                    label = stringResource(Res.string.share_drive_write_link),
-                    icon = ActionbarIconPack.Pencil,
-                    onClick = { onAction(ActionBarAction.ShareNotePublicly(SHARED_MODE_READ_WRITE)) },
-                )
-            )
-        } else {
-            add(
-                NoteeMenuEntry.Action(
-                    label = stringResource(Res.string.share_drive_copy_link),
-                    icon = ActionbarIconPack.Link,
-                    onClick = { onAction(ActionBarAction.CopyPublicShareUrl(currentNoteOutShare.shareUrl)) },
-                )
-            )
-            when (currentNoteOutShare.accessMode) {
-                SHARED_MODE_UNIVERSAL -> {
-                    add(
-                        NoteeMenuEntry.Action(
-                            label = stringResource(Res.string.share_drive_switch_noteelus_ro),
-                            icon = ActionbarIconPack.Link,
-                            onClick = { onAction(ActionBarAction.SetPublicShareMode(currentNoteOutShare, SHARED_MODE_READ_ONLY)) },
-                        )
-                    )
-                    add(
-                        NoteeMenuEntry.Action(
-                            label = stringResource(Res.string.share_drive_switch_noteelus_rw),
-                            icon = ActionbarIconPack.Pencil,
-                            onClick = { onAction(ActionBarAction.SetPublicShareMode(currentNoteOutShare, SHARED_MODE_READ_WRITE)) },
-                        )
-                    )
-                }
-                SHARED_MODE_READ_WRITE -> {
-                    add(
-                        NoteeMenuEntry.Action(
-                            label = stringResource(Res.string.share_drive_add_collaborator),
-                            icon = ActionbarIconPack.LinkPlus,
-                            onClick = { onAction(ActionBarAction.OpenAddCollaboratorDialog(currentNoteOutShare)) },
-                        )
-                    )
-                    add(
-                        NoteeMenuEntry.Action(
-                            label = stringResource(Res.string.share_drive_switch_read_only),
-                            icon = ActionbarIconPack.Link,
-                            onClick = { onAction(ActionBarAction.SetPublicShareMode(currentNoteOutShare, SHARED_MODE_READ_ONLY)) },
-                        )
-                    )
-                    add(
-                        NoteeMenuEntry.Action(
-                            label = stringResource(Res.string.share_drive_switch_universal),
-                            icon = ActionbarIconPack.World,
-                            onClick = { onAction(ActionBarAction.SetPublicShareMode(currentNoteOutShare, SHARED_MODE_UNIVERSAL)) },
-                        )
-                    )
-                }
-                else -> {
-                    add(
-                        NoteeMenuEntry.Action(
-                            label = stringResource(Res.string.share_drive_enable_write),
-                            icon = ActionbarIconPack.Pencil,
-                            onClick = { onAction(ActionBarAction.SetPublicShareMode(currentNoteOutShare, SHARED_MODE_READ_WRITE)) },
-                        )
-                    )
-                    add(
-                        NoteeMenuEntry.Action(
-                            label = stringResource(Res.string.share_drive_switch_universal),
-                            icon = ActionbarIconPack.World,
-                            onClick = { onAction(ActionBarAction.SetPublicShareMode(currentNoteOutShare, SHARED_MODE_UNIVERSAL)) },
-                        )
-                    )
-                }
-            }
-            add(
-                NoteeMenuEntry.Action(
-                    label = stringResource(Res.string.share_drive_stop),
-                    icon = ActionbarIconPack.Unlink,
-                    isDestructive = true,
-                    onClick = { onAction(ActionBarAction.StopPublicSharing(currentNoteOutShare)) },
-                )
-            )
-        }
-    }
     add(NoteeMenuEntry.Divider)
+    if (isDriveConnected && canShareCurrentNote) {
+        add(
+            NoteeMenuEntry.SubMenu(
+                label = stringResource(Res.string.share_drive_submenu),
+                icon = ActionbarIconPack.World,
+                entries = driveShareEntries(
+                    existing = currentNoteOutShare,
+                    onCreateShare = { mode -> onAction(ActionBarAction.ShareNotePublicly(mode)) },
+                    onAction = onAction,
+                ),
+            )
+        )
+    }
     add(
         NoteeMenuEntry.Action(
             label = stringResource(Res.string.share_connect_link),
@@ -163,7 +183,7 @@ fun shareButtonMenuEntries(
 }
 
 /**
- * Explorer row public Drive share entries. Returns emptyList() when Drive is not connected
+ * Explorer row public Drive share submenu. Returns emptyList() when Drive is not connected
  * (so offline/unauthenticated Explorer context menus remain clean and preserve existing test expectations).
  */
 @Composable
@@ -177,103 +197,16 @@ fun explorerShareSubMenu(
     if (element is ContainerElement && element.isEncrypted) return emptyList()
     val key = element.sharedOutKey()
     val existing = sharedOutMap[key]
-    return buildList {
-        add(NoteeMenuEntry.Divider)
-        if (existing == null) {
-            add(
-                NoteeMenuEntry.Action(
-                    label = stringResource(Res.string.share_drive_universal_link),
-                    icon = ActionbarIconPack.World,
-                    onClick = { onAction(ActionBarAction.ShareExplorerElementPublicly(element, SHARED_MODE_UNIVERSAL)) },
-                )
-            )
-            add(
-                NoteeMenuEntry.Action(
-                    label = stringResource(Res.string.share_drive_public_link),
-                    icon = ActionbarIconPack.Link,
-                    onClick = { onAction(ActionBarAction.ShareExplorerElementPublicly(element, SHARED_MODE_READ_ONLY)) },
-                )
-            )
-            add(
-                NoteeMenuEntry.Action(
-                    label = stringResource(Res.string.share_drive_write_link),
-                    icon = ActionbarIconPack.Pencil,
-                    onClick = { onAction(ActionBarAction.ShareExplorerElementPublicly(element, SHARED_MODE_READ_WRITE)) },
-                )
-            )
-        } else {
-            add(
-                NoteeMenuEntry.Action(
-                    label = stringResource(Res.string.share_drive_copy_link),
-                    icon = ActionbarIconPack.Link,
-                    onClick = { onAction(ActionBarAction.CopyPublicShareUrl(existing.shareUrl)) },
-                )
-            )
-            when (existing.accessMode) {
-                SHARED_MODE_UNIVERSAL -> {
-                    add(
-                        NoteeMenuEntry.Action(
-                            label = stringResource(Res.string.share_drive_switch_noteelus_ro),
-                            icon = ActionbarIconPack.Link,
-                            onClick = { onAction(ActionBarAction.SetPublicShareMode(existing, SHARED_MODE_READ_ONLY)) },
-                        )
-                    )
-                    add(
-                        NoteeMenuEntry.Action(
-                            label = stringResource(Res.string.share_drive_switch_noteelus_rw),
-                            icon = ActionbarIconPack.Pencil,
-                            onClick = { onAction(ActionBarAction.SetPublicShareMode(existing, SHARED_MODE_READ_WRITE)) },
-                        )
-                    )
-                }
-                SHARED_MODE_READ_WRITE -> {
-                    add(
-                        NoteeMenuEntry.Action(
-                            label = stringResource(Res.string.share_drive_add_collaborator),
-                            icon = ActionbarIconPack.LinkPlus,
-                            onClick = { onAction(ActionBarAction.OpenAddCollaboratorDialog(existing)) },
-                        )
-                    )
-                    add(
-                        NoteeMenuEntry.Action(
-                            label = stringResource(Res.string.share_drive_switch_read_only),
-                            icon = ActionbarIconPack.Link,
-                            onClick = { onAction(ActionBarAction.SetPublicShareMode(existing, SHARED_MODE_READ_ONLY)) },
-                        )
-                    )
-                    add(
-                        NoteeMenuEntry.Action(
-                            label = stringResource(Res.string.share_drive_switch_universal),
-                            icon = ActionbarIconPack.World,
-                            onClick = { onAction(ActionBarAction.SetPublicShareMode(existing, SHARED_MODE_UNIVERSAL)) },
-                        )
-                    )
-                }
-                else -> {
-                    add(
-                        NoteeMenuEntry.Action(
-                            label = stringResource(Res.string.share_drive_enable_write),
-                            icon = ActionbarIconPack.Pencil,
-                            onClick = { onAction(ActionBarAction.SetPublicShareMode(existing, SHARED_MODE_READ_WRITE)) },
-                        )
-                    )
-                    add(
-                        NoteeMenuEntry.Action(
-                            label = stringResource(Res.string.share_drive_switch_universal),
-                            icon = ActionbarIconPack.World,
-                            onClick = { onAction(ActionBarAction.SetPublicShareMode(existing, SHARED_MODE_UNIVERSAL)) },
-                        )
-                    )
-                }
-            }
-            add(
-                NoteeMenuEntry.Action(
-                    label = stringResource(Res.string.share_drive_stop),
-                    icon = ActionbarIconPack.Unlink,
-                    isDestructive = true,
-                    onClick = { onAction(ActionBarAction.StopPublicSharing(existing)) },
-                )
-            )
-        }
-    }
+    return listOf(
+        NoteeMenuEntry.Divider,
+        NoteeMenuEntry.SubMenu(
+            label = stringResource(Res.string.action_item_share_note),
+            icon = ActionbarIconPack.Share,
+            entries = driveShareEntries(
+                existing = existing,
+                onCreateShare = { mode -> onAction(ActionBarAction.ShareExplorerElementPublicly(element, mode)) },
+                onAction = onAction,
+            ),
+        ),
+    )
 }
