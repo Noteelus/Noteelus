@@ -2,6 +2,12 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.210] - 2026-12-15
+- Made **Agenda** event linked notes visible and accessible in one click across **Columns** view, **List** view, **Focus** view, and all-day/short events (with interactive note chips, compact icon badges with tooltips, and an **Open** button inside the Edit Event dialog), and fixed `calendarId`/offline-sync persistence for linked notes on local and offline-created events.
+- Added a first-class **PDF** attachment card with built-in viewer and gallery thumbnails, and displayed file extensions on attachment chips and rows.
+- Improved **Google Drive** sharing with a dedicated submenu, live progress loader, shared indicators, and universal Drive folder / `.ntls` sharing modes.
+- Fixed the **Windows** system tray popover to open on left/right click and stay hidden from the taskbar.
+
 ## [1.0.208] - 2026-12-15
 - Persisted **Notes Map** display filters (view mode, selected space, similarity threshold, and visibility toggles) locally across sessions and app restarts via `DeviceSettings`, with an accent indicator dot on the **Filters** button when custom filters are active.
 - Reduced desktop **Semantic Search** RAM footprint by unloading Vision and Audio ONNX encoders immediately after indexing batches (with a 20 s media idle timeout and 2 min text idle timeout) and disabling persistent CPU memory arenas on media encoders while keeping interactive text search fast.
