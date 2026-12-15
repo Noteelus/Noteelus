@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -49,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -86,6 +88,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.melanoxy.noteelus.data.agenda.AgendaDate
 import com.melanoxy.noteelus.data.agenda.AgendaLinkedNoteRef
+import com.melanoxy.noteelus.data.agenda.AgendaResolvedAttachmentInfo
 import com.melanoxy.noteelus.data.agenda.AgendaSubtaskView
 import com.melanoxy.noteelus.data.agenda.AgendaTaskView
 import com.melanoxy.noteelus.data.agenda.AgendaWeekSnapshot
@@ -101,12 +104,14 @@ import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
+import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.ui.icons.noteIconVector
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Paperclip
 import com.melanoxy.noteelus.ui.theme.AmberGoldColor
 import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.Notee
@@ -149,6 +154,7 @@ import noteelus.composeapp.generated.resources.agenda_board_subtask_edit_a11y
 import noteelus.composeapp.generated.resources.agenda_board_subtask_link_note_a11y
 import noteelus.composeapp.generated.resources.agenda_board_subtask_placeholder
 import noteelus.composeapp.generated.resources.agenda_board_subtask_toggle_expand
+import noteelus.composeapp.generated.resources.agenda_board_subtask_unlink_attachment_a11y
 import noteelus.composeapp.generated.resources.agenda_board_subtask_unlink_note_a11y
 import noteelus.composeapp.generated.resources.agenda_board_title
 import noteelus.composeapp.generated.resources.agenda_collapse
@@ -157,6 +163,7 @@ import noteelus.composeapp.generated.resources.agenda_expand
 import noteelus.composeapp.generated.resources.agenda_menu_delete_task
 import noteelus.composeapp.generated.resources.agenda_menu_link_note
 import noteelus.composeapp.generated.resources.agenda_menu_toggle_priority
+import noteelus.composeapp.generated.resources.agenda_menu_unlink_attachment
 import noteelus.composeapp.generated.resources.agenda_menu_unlink_note
 import noteelus.composeapp.generated.resources.agenda_notes_count_short
 import noteelus.composeapp.generated.resources.agenda_pin_note_button
@@ -802,9 +809,11 @@ private fun AgendaBoardTaskColumn(
                             onEdit = { callbacks.onEditBoardTask(tv) },
                             onLinkNote = { callbacks.onLinkNoteToTask(tv.task.uuid) },
                             onUnlinkNote = { callbacks.onUnlinkNoteFromTask(tv.task.uuid) },
+                            onUnlinkAttachment = { callbacks.onUnlinkAttachmentFromTask(tv.task.uuid) },
                             onDelete = { callbacks.onDeleteTask(tv.task.uuid) },
                             onOpenNote = { tv.linkedNoteId?.let(callbacks.onOpenNote) },
                             onOpenNoteId = callbacks.onOpenNote,
+                            onOpenAttachment = callbacks.onOpenAttachment,
                             onJumpToDate = callbacks.onJumpToDate,
                             onToggleSubtask = { subId -> callbacks.onToggleBoardSubtask(tv.task.uuid, subId) },
                             onAddSubtask = { title -> callbacks.onAddBoardSubtask(tv.task.uuid, title) },
@@ -813,6 +822,7 @@ private fun AgendaBoardTaskColumn(
                             onReorderSubtasks = { orderedIds -> callbacks.onReorderBoardSubtasks(tv.task.uuid, orderedIds) },
                             onLinkSubtaskNote = { subId -> callbacks.onLinkNoteToSubtask(tv.task.uuid, subId) },
                             onUnlinkSubtaskNote = { subId -> callbacks.onUnlinkNoteFromSubtask(tv.task.uuid, subId) },
+                            onUnlinkSubtaskAttachment = { subId -> callbacks.onUnlinkAttachmentFromSubtask(tv.task.uuid, subId) },
                             onClearSubtaskDate = { subId -> callbacks.onSetSubtaskDueDate(tv.task.uuid, subId, null) },
                             expanded = tv.task.uuid in expandedSubtaskUuids,
                             onToggleExpanded = { onToggleCardExpanded(tv.task.uuid) },
@@ -989,32 +999,6 @@ internal fun AgendaSubtaskProgressBar(
     }
 }
 
-@Composable
-internal fun AgendaSubtaskDropIndicator(
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(5.dp)
-                .clip(RoundedCornerShape(999.dp))
-                .background(Notee.colors.accent),
-        )
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .height(2.dp)
-                .clip(RoundedCornerShape(999.dp))
-                .background(Notee.colors.accent),
-        )
-    }
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AgendaInlineSubtaskRow(
@@ -1030,7 +1014,9 @@ internal fun AgendaInlineSubtaskRow(
     onDelete: () -> Unit,
     onLinkNote: (() -> Unit)? = null,
     onUnlinkNote: (() -> Unit)? = null,
+    onUnlinkAttachment: (() -> Unit)? = null,
     onOpenNote: ((Long) -> Unit)? = null,
+    onOpenAttachment: ((AgendaResolvedAttachmentInfo) -> Unit)? = null,
     onJumpToDate: ((AgendaDate) -> Unit)? = null,
     onClearDate: (() -> Unit)? = null,
     dragEnabled: Boolean = false,
@@ -1178,7 +1164,7 @@ internal fun AgendaInlineSubtaskRow(
     val dueIso = subtask.dueDateIso
     val parsedDueDate = dueIso?.let { AgendaDate.parse(it) }
     val dueLabel = dueIso?.let { iso -> today?.let { formatBoardDueDate(iso, it).first } ?: iso }
-    val hasMeta = dueLabel != null || subtaskView.linkedNoteTitle != null
+    val hasMeta = dueLabel != null || subtaskView.linkedNoteTitle != null || subtaskView.linkedAttachment != null
     val actionCount = (if (onLinkNote != null) 1 else 0) + 2
     val reservedEndPadding = if (alwaysShowActions) (actionCount * 19).dp else 0.dp
 
@@ -1255,13 +1241,14 @@ internal fun AgendaInlineSubtaskRow(
             horizontalArrangement = Arrangement.spacedBy(5.dp),
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 18.dp)
                 .padding(end = reservedEndPadding),
         ) {
             if (dragEnabled) {
                 Box(
                     modifier = Modifier
                         .onGloballyPositioned { gripCoords = it }
-                        .size(width = 10.dp, height = checkboxContainerHeight ?: 15.dp)
+                        .size(width = 10.dp, height = checkboxContainerHeight?.coerceAtLeast(18.dp) ?: 18.dp)
                         .testTag("${rowTagPrefix}_grip_${subtask.id}"),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -1274,7 +1261,7 @@ internal fun AgendaInlineSubtaskRow(
                 }
             }
             if (checkboxContainerHeight != null) {
-                Box(modifier = Modifier.height(checkboxContainerHeight), contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.height(checkboxContainerHeight.coerceAtLeast(18.dp)), contentAlignment = Alignment.Center) {
                     AgendaSubtaskCheckbox(
                         checked = subtask.done,
                         size = checkboxSize,
@@ -1313,6 +1300,7 @@ internal fun AgendaInlineSubtaskRow(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                                 modifier = Modifier
+                                    .heightIn(min = 15.dp)
                                     .clip(RoundedCornerShape(4.dp))
                                     .background(Notee.colors.insetBg)
                                     .border(0.5.dp, Notee.colors.cardBorder, RoundedCornerShape(4.dp))
@@ -1338,14 +1326,14 @@ internal fun AgendaInlineSubtaskRow(
                                     softWrap = false,
                                     style = NoteeStyle().copy(fontSize = 10.sp, color = Notee.colors.textMuted),
                                 )
-                                if (onClearDate != null && showActions) {
+                                if (onClearDate != null) {
                                     NoteeIconButton(
                                         icon = NoteeIconPack.X,
                                         onClick = onClearDate,
                                         tooltip = Res.string.agenda_board_subtask_clear_date_a11y,
                                         size = 12.dp,
                                         iconSize = 8.dp,
-                                        tint = Notee.colors.textMuted,
+                                        tint = Notee.colors.textMuted.copy(alpha = if (showActions) 0.95f else 0.42f),
                                         canFocus = false,
                                         modifier = Modifier.testTag("${rowTagPrefix}_clear_date_${subtask.id}"),
                                     )
@@ -1359,6 +1347,7 @@ internal fun AgendaInlineSubtaskRow(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                                 modifier = Modifier
+                                    .heightIn(min = 15.dp)
                                     .clip(RoundedCornerShape(4.dp))
                                     .background(Notee.colors.accent.copy(alpha = 0.10f))
                                     .border(0.5.dp, Notee.colors.accent.copy(alpha = 0.30f), RoundedCornerShape(4.dp))
@@ -1385,16 +1374,63 @@ internal fun AgendaInlineSubtaskRow(
                                     style = NoteeStyle().copy(fontSize = 10.sp, color = Notee.colors.accent),
                                     modifier = Modifier.weight(1f, fill = false),
                                 )
-                                if (onUnlinkNote != null && showActions) {
+                                if (onUnlinkNote != null) {
                                     NoteeIconButton(
                                         icon = NoteeIconPack.X,
                                         onClick = onUnlinkNote,
                                         tooltip = Res.string.agenda_board_subtask_unlink_note_a11y,
                                         size = 12.dp,
                                         iconSize = 8.dp,
-                                        tint = Notee.colors.accent,
+                                        tint = Notee.colors.accent.copy(alpha = if (showActions) 0.95f else 0.42f),
                                         canFocus = false,
                                         modifier = Modifier.testTag("${rowTagPrefix}_unlink_note_${subtask.id}"),
+                                    )
+                                }
+                            }
+                        }
+                        val att = subtaskView.linkedAttachment
+                        if (att != null) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 15.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(Notee.colors.accent.copy(alpha = 0.10f))
+                                    .border(0.5.dp, Notee.colors.accent.copy(alpha = 0.30f), RoundedCornerShape(4.dp))
+                                    .testTag("${rowTagPrefix}_attachment_chip_${subtask.id}")
+                                    .then(
+                                        if (onOpenAttachment != null) {
+                                            Modifier
+                                                .pointerHoverIcon(PointerIcon.Hand)
+                                                .clickable { onOpenAttachment(att) }
+                                        } else Modifier
+                                    )
+                                    .padding(horizontal = 4.dp, vertical = 1.dp),
+                            ) {
+                                Icon(
+                                    imageVector = agendaAttachmentIcon(att.extension),
+                                    contentDescription = null,
+                                    tint = Notee.colors.accent,
+                                    modifier = Modifier.size(9.5.dp),
+                                )
+                                Text(
+                                    text = att.displayName,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = NoteeStyle().copy(fontSize = 10.sp, color = Notee.colors.accent),
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                if (onUnlinkAttachment != null) {
+                                    NoteeIconButton(
+                                        icon = NoteeIconPack.X,
+                                        onClick = onUnlinkAttachment,
+                                        tooltip = Res.string.agenda_board_subtask_unlink_attachment_a11y,
+                                        size = 12.dp,
+                                        iconSize = 8.dp,
+                                        tint = Notee.colors.accent.copy(alpha = if (showActions) 0.95f else 0.42f),
+                                        canFocus = false,
+                                        modifier = Modifier.testTag("${rowTagPrefix}_unlink_attachment_${subtask.id}"),
                                     )
                                 }
                             }
@@ -1415,12 +1451,20 @@ internal fun AgendaInlineSubtaskRow(
             ) {
                 if (onLinkNote != null) {
                     NoteeIconButton(
-                        icon = ActionbarIconPack.FileDescription,
+                        icon = if (subtask.linkedAttachmentName != null && subtask.linkedNoteUuid == null) {
+                            ToolbarIconPack.Paperclip
+                        } else {
+                            ActionbarIconPack.FileDescription
+                        },
                         onClick = onLinkNote,
                         tooltip = Res.string.agenda_board_subtask_link_note_a11y,
                         size = 18.dp,
                         iconSize = 10.5.dp,
-                        tint = if (subtask.linkedNoteUuid != null) Notee.colors.accent else Notee.colors.textMuted,
+                        tint = if (subtask.linkedNoteUuid != null || subtask.linkedAttachmentName != null) {
+                            Notee.colors.accent
+                        } else {
+                            Notee.colors.textMuted
+                        },
                         canFocus = false,
                         modifier = Modifier.testTag("${rowTagPrefix}_link_note_${subtask.id}"),
                     )
@@ -1466,9 +1510,11 @@ fun AgendaBoardTaskChip(
     onEdit: () -> Unit,
     onLinkNote: () -> Unit,
     onUnlinkNote: () -> Unit,
+    onUnlinkAttachment: () -> Unit = {},
     onDelete: () -> Unit,
     onOpenNote: () -> Unit,
     onOpenNoteId: (Long) -> Unit = {},
+    onOpenAttachment: (AgendaResolvedAttachmentInfo) -> Unit = {},
     onJumpToDate: (AgendaDate) -> Unit = {},
     onToggleSubtask: (String) -> Unit = {},
     onAddSubtask: (String) -> Unit = {},
@@ -1477,6 +1523,7 @@ fun AgendaBoardTaskChip(
     onReorderSubtasks: (List<String>) -> Unit = {},
     onLinkSubtaskNote: (String) -> Unit = {},
     onUnlinkSubtaskNote: (String) -> Unit = {},
+    onUnlinkSubtaskAttachment: (String) -> Unit = {},
     onClearSubtaskDate: (String) -> Unit = {},
     initialSubstepsExpanded: Boolean = false,
     expanded: Boolean? = null,
@@ -1769,6 +1816,46 @@ fun AgendaBoardTaskChip(
                             }
                         }
                     }
+                } else if (taskView.allLinkedAttachments.isNotEmpty()) {
+                    val linkedAtts = taskView.allLinkedAttachments
+                    NoteeTooltip(
+                        labelResourceId = null,
+                        label = linkedAtts.joinToString(" · ") { it.displayName },
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .testTag("agenda_board_attachments_badge_${task.uuid}")
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .clickable {
+                                    if (linkedAtts.size == 1) {
+                                        onOpenAttachment(linkedAtts.first())
+                                    } else {
+                                        toggleExpanded()
+                                    }
+                                }
+                                .padding(horizontal = 2.dp, vertical = 1.dp),
+                        ) {
+                            Icon(
+                                imageVector = ToolbarIconPack.Paperclip,
+                                contentDescription = null,
+                                tint = Notee.colors.accent.copy(alpha = 0.85f),
+                                modifier = Modifier.size(12.dp),
+                            )
+                            if (linkedAtts.size > 1) {
+                                Text(
+                                    text = linkedAtts.size.toString(),
+                                    style = NoteeStyle().copy(
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Notee.colors.accent,
+                                    ),
+                                )
+                            }
+                        }
+                    }
                 }
                 if (effectiveHeaderDueInfo != null && !showHoverActions) {
                     val (label, isToday) = effectiveHeaderDueInfo
@@ -1851,6 +1938,12 @@ fun AgendaBoardTaskChip(
                                             NoteeMenuEntry.Action(
                                                 label = stringResource(Res.string.agenda_menu_unlink_note),
                                                 onClick = { menuOpen = false; onUnlinkNote() },
+                                            )
+                                        } else null,
+                                        if (task.linkedAttachmentName != null) {
+                                            NoteeMenuEntry.Action(
+                                                label = stringResource(Res.string.agenda_menu_unlink_attachment),
+                                                onClick = { menuOpen = false; onUnlinkAttachment() },
                                             )
                                         } else null,
                                         NoteeMenuEntry.Divider,
@@ -1998,8 +2091,11 @@ fun AgendaBoardTaskChip(
                         }
                     }
 
-                    val showSingleDirectNoteInline = allNotes.size == 1 && allNotes.first().fromSubtaskId == null
-                    if (allNotes.isEmpty()) {
+                    val showSingleDirectNoteInline = allNotes.size == 1 &&
+                        allNotes.first().fromSubtaskId == null &&
+                        allNotes.first().fromAttachmentName == null
+                    val directAtt = taskView.linkedAttachment
+                    if (allNotes.isEmpty() && directAtt == null) {
                         Text(
                             text = stringResource(Res.string.agenda_board_add_note),
                             style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textHint),
@@ -2037,9 +2133,48 @@ fun AgendaBoardTaskChip(
                             )
                         }
                     }
+                    if (directAtt != null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(Notee.colors.accent.copy(alpha = 0.10f))
+                                .border(0.5.dp, Notee.colors.accent.copy(alpha = 0.30f), RoundedCornerShape(5.dp))
+                                .testTag("agenda_board_task_attachment_${task.uuid}")
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .clickable { onOpenAttachment(directAtt) }
+                                .padding(horizontal = 5.dp, vertical = 1.5.dp),
+                        ) {
+                            Icon(
+                                imageVector = agendaAttachmentIcon(directAtt.extension),
+                                contentDescription = null,
+                                tint = Notee.colors.accent,
+                                modifier = Modifier.size(10.dp),
+                            )
+                            Text(
+                                text = directAtt.displayName,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.accent),
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            NoteeIconButton(
+                                icon = NoteeIconPack.X,
+                                onClick = onUnlinkAttachment,
+                                tooltip = Res.string.agenda_board_subtask_unlink_attachment_a11y,
+                                size = 12.dp,
+                                iconSize = 8.dp,
+                                tint = Notee.colors.accent,
+                                canFocus = false,
+                                modifier = Modifier.testTag("agenda_board_task_unlink_attachment_${task.uuid}"),
+                            )
+                        }
+                    }
                 }
 
-                val showAggregatedNotesFlow = allNotes.size > 1 || allNotes.any { it.fromSubtaskId != null }
+                val showAggregatedNotesFlow = allNotes.size > 1 ||
+                    allNotes.any { it.fromSubtaskId != null || it.fromAttachmentName != null }
                 if (showAggregatedNotesFlow) {
                     FlowRow(
                         modifier = Modifier.fillMaxWidth().testTag("agenda_board_aggregated_notes_${task.uuid}"),
@@ -2047,11 +2182,11 @@ fun AgendaBoardTaskChip(
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         allNotes.forEach { ref ->
-                            val tooltipLabel = if (ref.fromSubtaskTitle != null) {
-                                "${ref.title} · ${ref.fromSubtaskTitle}"
-                            } else {
-                                ref.title
-                            }
+                            val tooltipLabel = listOfNotNull(
+                                ref.title,
+                                ref.fromAttachmentLabel,
+                                ref.fromSubtaskTitle,
+                            ).joinToString(" · ")
                             NoteeTooltip(
                                 labelResourceId = null,
                                 label = tooltipLabel,
@@ -2109,6 +2244,11 @@ fun AgendaBoardTaskChip(
 
             val effectiveHoveredSlot = hoveredReorderSlot ?: localHoveredSlot
             val effectiveDraggingSubtaskId = draggingSubtaskId ?: localDraggingSubtaskId
+            val draggingIdx = subtasks.indexOfFirst { it.id == effectiveDraggingSubtaskId }
+            val visibleDropSlot = effectiveHoveredSlot?.takeIf {
+                draggingIdx < 0 || (it != draggingIdx && it != draggingIdx + 1)
+            }
+            val accentColor = Notee.colors.accent
             val useExternalSubtaskDrag =
                 onSubtaskDragStart != null && onSubtaskDragMove != null && onSubtaskDragEnd != null && onSubtaskDragCancel != null
 
@@ -2130,90 +2270,118 @@ fun AgendaBoardTaskChip(
                                 onSubtaskRowCoordinatesKnown(st.id, null)
                             }
                         }
-                        if (effectiveHoveredSlot == idx) {
-                            AgendaSubtaskDropIndicator()
-                        }
-                        AgendaInlineSubtaskRow(
-                            subtaskView = sv,
-                            today = today,
-                            isEditing = editingSubtaskId == st.id,
-                            editDraft = editingSubtaskDraft,
-                            onEditDraftChange = { editingSubtaskDraft = it },
-                            onStartEdit = { startEditingSubtask(st) },
-                            onCommitEdit = commitEditingSubtask,
-                            onCancelEdit = { editingSubtaskId = null },
-                            onToggle = { onToggleSubtask(st.id) },
-                            onDelete = {
-                                if (editingSubtaskId == st.id) editingSubtaskId = null
-                                onDeleteSubtask(st.id)
-                            },
-                            onLinkNote = { onLinkSubtaskNote(st.id) },
-                            onUnlinkNote = { onUnlinkSubtaskNote(st.id) },
-                            onOpenNote = onOpenNoteId,
-                            onJumpToDate = onJumpToDate,
-                            onClearDate = { onClearSubtaskDate(st.id) },
-                            dragEnabled = subtaskDragEnabled,
-                            isDragging = effectiveDraggingSubtaskId == st.id,
-                            onRowPositioned = { coords ->
-                                localSubtaskRowCoords[st.id] = coords
-                                onSubtaskRowCoordinatesKnown(st.id, coords)
-                            },
-                            onDragStart = if (useExternalSubtaskDrag) {
-                                { coords, off -> onSubtaskDragStart.invoke(st, coords, off) }
-                            } else {
-                                { coords, off ->
-                                    localDraggingSubtaskId = st.id
-                                    val listCoords = localSubtasksListCoords
-                                    if (listCoords != null && listCoords.isAttached && coords.isAttached) {
-                                        val inList = listCoords.localPositionOf(coords, off)
-                                        localHoveredSlot = computeLocalInsertionSlot(listCoords, inList.y)
+                        val drawDropAbove = visibleDropSlot == idx
+                        val drawDropBelow = idx == subtaskViews.lastIndex && visibleDropSlot != null && visibleDropSlot >= subtaskViews.size
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .drawWithContent {
+                                    drawContent()
+                                    val dotR = 2.5.dp.toPx()
+                                    val strokeW = 2.dp.toPx()
+                                    if (drawDropAbove) {
+                                        val y = -1.5.dp.toPx()
+                                        drawCircle(color = accentColor, radius = dotR, center = Offset(dotR, y))
+                                        drawLine(
+                                            color = accentColor,
+                                            start = Offset(dotR * 2f, y),
+                                            end = Offset(size.width, y),
+                                            strokeWidth = strokeW,
+                                        )
                                     }
-                                }
-                            },
-                            onDragMove = if (useExternalSubtaskDrag) {
-                                onSubtaskDragMove
-                            } else {
-                                { coords, off ->
-                                    val listCoords = localSubtasksListCoords
-                                    if (listCoords != null && listCoords.isAttached && coords.isAttached) {
-                                        val inList = listCoords.localPositionOf(coords, off)
-                                        localHoveredSlot = computeLocalInsertionSlot(listCoords, inList.y)
+                                    if (drawDropBelow) {
+                                        val y = size.height + 1.5.dp.toPx()
+                                        drawCircle(color = accentColor, radius = dotR, center = Offset(dotR, y))
+                                        drawLine(
+                                            color = accentColor,
+                                            start = Offset(dotR * 2f, y),
+                                            end = Offset(size.width, y),
+                                            strokeWidth = strokeW,
+                                        )
                                     }
-                                }
-                            },
-                            onDragEnd = if (useExternalSubtaskDrag) {
-                                onSubtaskDragEnd
-                            } else {
-                                {
-                                    val dragId = localDraggingSubtaskId
-                                    val slot = localHoveredSlot
-                                    if (dragId != null && slot != null) {
-                                        val reordered = AgendaSubtaskCodec.reorderByInsertionSlot(subtasks, dragId, slot)
-                                        if (reordered != subtasks) {
-                                            currentOnReorderSubtasks(reordered.map { it.id })
+                                },
+                        ) {
+                            AgendaInlineSubtaskRow(
+                                subtaskView = sv,
+                                today = today,
+                                isEditing = editingSubtaskId == st.id,
+                                editDraft = editingSubtaskDraft,
+                                onEditDraftChange = { editingSubtaskDraft = it },
+                                onStartEdit = { startEditingSubtask(st) },
+                                onCommitEdit = commitEditingSubtask,
+                                onCancelEdit = { editingSubtaskId = null },
+                                onToggle = { onToggleSubtask(st.id) },
+                                onDelete = {
+                                    if (editingSubtaskId == st.id) editingSubtaskId = null
+                                    onDeleteSubtask(st.id)
+                                },
+                                onLinkNote = { onLinkSubtaskNote(st.id) },
+                                onUnlinkNote = { onUnlinkSubtaskNote(st.id) },
+                                onUnlinkAttachment = { onUnlinkSubtaskAttachment(st.id) },
+                                onOpenNote = onOpenNoteId,
+                                onOpenAttachment = onOpenAttachment,
+                                onJumpToDate = onJumpToDate,
+                                onClearDate = { onClearSubtaskDate(st.id) },
+                                dragEnabled = subtaskDragEnabled,
+                                isDragging = effectiveDraggingSubtaskId == st.id,
+                                onRowPositioned = { coords ->
+                                    localSubtaskRowCoords[st.id] = coords
+                                    onSubtaskRowCoordinatesKnown(st.id, coords)
+                                },
+                                onDragStart = if (useExternalSubtaskDrag) {
+                                    { coords, off -> onSubtaskDragStart.invoke(st, coords, off) }
+                                } else {
+                                    { coords, off ->
+                                        localDraggingSubtaskId = st.id
+                                        val listCoords = localSubtasksListCoords
+                                        if (listCoords != null && listCoords.isAttached && coords.isAttached) {
+                                            val inList = listCoords.localPositionOf(coords, off)
+                                            localHoveredSlot = computeLocalInsertionSlot(listCoords, inList.y)
                                         }
                                     }
-                                    localDraggingSubtaskId = null
-                                    localHoveredSlot = null
-                                }
-                            },
-                            onDragCancel = if (useExternalSubtaskDrag) {
-                                onSubtaskDragCancel
-                            } else {
-                                {
-                                    localDraggingSubtaskId = null
-                                    localHoveredSlot = null
-                                }
-                            },
-                            rowTagPrefix = "agenda_board_subtask",
-                            rowBaseBg = Notee.colors.cardBg,
-                            alwaysShowActions = !dragEnabled,
-                            onEditInputPositioned = { editInputBoxCoords = it },
-                        )
+                                },
+                                onDragMove = if (useExternalSubtaskDrag) {
+                                    onSubtaskDragMove
+                                } else {
+                                    { coords, off ->
+                                        val listCoords = localSubtasksListCoords
+                                        if (listCoords != null && listCoords.isAttached && coords.isAttached) {
+                                            val inList = listCoords.localPositionOf(coords, off)
+                                            localHoveredSlot = computeLocalInsertionSlot(listCoords, inList.y)
+                                        }
+                                    }
+                                },
+                                onDragEnd = if (useExternalSubtaskDrag) {
+                                    onSubtaskDragEnd
+                                } else {
+                                    {
+                                        val dragId = localDraggingSubtaskId
+                                        val slot = localHoveredSlot
+                                        if (dragId != null && slot != null) {
+                                            val reordered = AgendaSubtaskCodec.reorderByInsertionSlot(subtasks, dragId, slot)
+                                            if (reordered != subtasks) {
+                                                currentOnReorderSubtasks(reordered.map { it.id })
+                                            }
+                                        }
+                                        localDraggingSubtaskId = null
+                                        localHoveredSlot = null
+                                    }
+                                },
+                                onDragCancel = if (useExternalSubtaskDrag) {
+                                    onSubtaskDragCancel
+                                } else {
+                                    {
+                                        localDraggingSubtaskId = null
+                                        localHoveredSlot = null
+                                    }
+                                },
+                                rowTagPrefix = "agenda_board_subtask",
+                                rowBaseBg = Notee.colors.cardBg,
+                                alwaysShowActions = !dragEnabled,
+                                onEditInputPositioned = { editInputBoxCoords = it },
+                            )
+                        }
                     }
-                }
-                if (effectiveHoveredSlot != null && effectiveHoveredSlot >= subtaskViews.size) {
-                    AgendaSubtaskDropIndicator()
                 }
 
                 if (inlineSubtaskAdding) {
@@ -2338,10 +2506,11 @@ fun AgendaBoardTaskDragGhost(
             .zIndex(50f)
             .offset {
                 IntOffset(
-                    (pointerLocal.x - 48f).roundToInt(),
-                    (pointerLocal.y - 16f).roundToInt(),
+                    (pointerLocal.x + 14f).roundToInt(),
+                    (pointerLocal.y + 12f).roundToInt(),
                 )
             }
+            .alpha(0.90f)
             .clip(RoundedCornerShape(9.dp))
             .background(Notee.colors.cardBg)
             .border(1.5.dp, Notee.colors.accent, RoundedCornerShape(9.dp))
@@ -2366,7 +2535,7 @@ fun AgendaBoardTaskDragGhost(
 
 @Composable
 fun AgendaSubtaskDragGhost(
-    parentTaskTitle: String,
+    @Suppress("UNUSED_PARAMETER") parentTaskTitle: String,
     subtask: AgendaSubtask,
     targetDateIso: String?,
     today: AgendaDate,
@@ -2374,32 +2543,29 @@ fun AgendaSubtaskDragGhost(
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
         modifier = Modifier
             .zIndex(50f)
             .offset {
                 IntOffset(
-                    (pointerLocal.x - 42f).roundToInt(),
-                    (pointerLocal.y - 16f).roundToInt(),
+                    (pointerLocal.x + 14f).roundToInt(),
+                    (pointerLocal.y + 12f).roundToInt(),
                 )
             }
-            .clip(RoundedCornerShape(9.dp))
+            .alpha(0.88f)
+            .widthIn(max = 180.dp)
+            .clip(RoundedCornerShape(7.dp))
             .background(Notee.colors.cardBg)
-            .border(1.5.dp, Notee.colors.accent, RoundedCornerShape(9.dp))
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .border(1.dp, Notee.colors.accent, RoundedCornerShape(7.dp))
+            .padding(horizontal = 7.dp, vertical = 3.dp),
     ) {
-        AgendaSubtaskCheckbox(checked = subtask.done, size = 12.dp, cornerRadius = 3.dp)
+        AgendaSubtaskCheckbox(checked = subtask.done, size = 10.dp, cornerRadius = 2.5.dp)
         Text(
             text = subtask.title,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
-        )
-        Text(
-            text = "· $parentTaskTitle",
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
+            style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
+            modifier = Modifier.weight(1f, fill = false),
         )
         if (targetDateIso != null) {
             val targetLabel = formatBoardDueDate(targetDateIso, today).first
@@ -2407,21 +2573,21 @@ fun AgendaSubtaskDragGhost(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                 modifier = Modifier
-                    .clip(RoundedCornerShape(5.dp))
+                    .clip(RoundedCornerShape(4.dp))
                     .background(Notee.colors.accent.copy(alpha = 0.14f))
-                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                    .padding(horizontal = 4.dp, vertical = 1.dp),
             ) {
                 Icon(
                     imageVector = AgendaIconCalendar,
                     contentDescription = null,
                     tint = Notee.colors.accent,
-                    modifier = Modifier.size(10.dp),
+                    modifier = Modifier.size(9.5.dp),
                 )
                 Text(
                     text = targetLabel,
                     maxLines = 1,
                     softWrap = false,
-                    style = NoteeStyle().copy(fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.accent),
+                    style = NoteeStyle().copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.accent),
                 )
             }
         }
@@ -2770,9 +2936,11 @@ fun AgendaBoardCompactPanel(
                             onEdit = { callbacks.onEditBoardTask(tv) },
                             onLinkNote = { callbacks.onLinkNoteToTask(tv.task.uuid) },
                             onUnlinkNote = { callbacks.onUnlinkNoteFromTask(tv.task.uuid) },
+                            onUnlinkAttachment = { callbacks.onUnlinkAttachmentFromTask(tv.task.uuid) },
                             onDelete = { callbacks.onDeleteTask(tv.task.uuid) },
                             onOpenNote = { tv.linkedNoteId?.let(callbacks.onOpenNote) },
                             onOpenNoteId = callbacks.onOpenNote,
+                            onOpenAttachment = callbacks.onOpenAttachment,
                             onJumpToDate = callbacks.onJumpToDate,
                             onToggleSubtask = { subId -> callbacks.onToggleBoardSubtask(tv.task.uuid, subId) },
                             onAddSubtask = { title -> callbacks.onAddBoardSubtask(tv.task.uuid, title) },
@@ -2781,6 +2949,7 @@ fun AgendaBoardCompactPanel(
                             onReorderSubtasks = { orderedIds -> callbacks.onReorderBoardSubtasks(tv.task.uuid, orderedIds) },
                             onLinkSubtaskNote = { subId -> callbacks.onLinkNoteToSubtask(tv.task.uuid, subId) },
                             onUnlinkSubtaskNote = { subId -> callbacks.onUnlinkNoteFromSubtask(tv.task.uuid, subId) },
+                            onUnlinkSubtaskAttachment = { subId -> callbacks.onUnlinkAttachmentFromSubtask(tv.task.uuid, subId) },
                             onClearSubtaskDate = { subId -> callbacks.onSetSubtaskDueDate(tv.task.uuid, subId, null) },
                             expanded = tv.task.uuid in activeExpandedUuids,
                             onToggleExpanded = {

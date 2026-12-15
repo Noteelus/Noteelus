@@ -20,6 +20,7 @@ import com.melanoxy.noteelus.data.agenda.AgendaMagnetInstanceView
 import com.melanoxy.noteelus.data.agenda.AgendaMobileMode
 import com.melanoxy.noteelus.data.agenda.AgendaPreferences
 import com.melanoxy.noteelus.data.agenda.AgendaRepository
+import com.melanoxy.noteelus.data.agenda.AgendaResolvedAttachmentInfo
 import com.melanoxy.noteelus.data.agenda.AgendaTaskView
 import com.melanoxy.noteelus.data.agenda.CalendarAccountState
 import com.melanoxy.noteelus.data.agenda.CalendarAuth
@@ -30,6 +31,10 @@ import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.services.FileOpener
+import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.vault.uuidPartOf
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -50,6 +55,9 @@ fun AgendaScreen(
     calendarSync: AgendaCalendarSyncService = currentKoinScope().get(),
     calendarAuth: CalendarAuth? = currentKoinScope().getOrNull(),
     noteRepository: NoteRepository = currentKoinScope().get(),
+    fileStorage: FileStorageManager? = currentKoinScope().getOrNull(),
+    fileOpener: FileOpener? = currentKoinScope().getOrNull(),
+    vault: ContainerVault? = currentKoinScope().getOrNull(),
     isDesktop: Boolean = platformIsDesktop(),
 ) {
     val scope = rememberCoroutineScope()
@@ -142,6 +150,35 @@ fun AgendaScreen(
     val linkableNotes by remember(repository, allSpaceIds) {
         repository.observeLinkableNotes(allSpaceIds)
     }.collectAsState(emptyList())
+    val linkableAttachments by remember(repository, allSpaceIds) {
+        repository.observeLinkableAttachments(allSpaceIds)
+    }.collectAsState(emptyList())
+    val openAgendaAttachment: (AgendaResolvedAttachmentInfo) -> Unit = { attachment ->
+        scope.launch {
+            val containerUuid = attachment.containerUuid
+            val targetPath = if (attachment.isSealed) {
+                if (vault != null && containerUuid != null && vault.isOpen(containerUuid)) {
+                    val uuid = uuidPartOf(attachment.storedName)
+                    if (uuid != null && uuid in vault.sealedFilesHere(containerUuid)) {
+                        vault.shownPathOf(containerUuid, attachment.storedName)
+                    } else null
+                } else null
+            } else {
+                fileStorage?.let { store ->
+                    val candidate = "${store.getStoragePath()}/${attachment.storedName}"
+                    if (runCatching { store.fileExists(candidate) }.getOrDefault(false)) candidate else null
+                }
+            }
+            val opened = if (targetPath != null && fileOpener != null) {
+                runCatching { fileOpener.open(targetPath) }.isSuccess
+            } else {
+                false
+            }
+            if (!opened) {
+                attachment.hostNotes.firstOrNull { it.noteId != null }?.noteId?.let(onOpenNote)
+            }
+        }
+    }
     val spacesTree by remember(noteRepository) { noteRepository.getSpacesTreeFlow() }.collectAsState(initial = null)
     val noteDestinations = remember(spacesTree, liveSpaces) {
         buildList<AgendaNoteDestination> {
@@ -384,6 +421,13 @@ fun AgendaScreen(
             onUnlinkNoteFromSubtask = { taskUuid, subtaskId ->
                 scope.launch { repository.linkNoteToSubtask(taskUuid, subtaskId, null) }
             },
+            onUnlinkAttachmentFromTask = { taskUuid ->
+                scope.launch { repository.linkAttachmentToTask(taskUuid, null) }
+            },
+            onUnlinkAttachmentFromSubtask = { taskUuid, subtaskId ->
+                scope.launch { repository.linkAttachmentToSubtask(taskUuid, subtaskId, null) }
+            },
+            onOpenAttachment = openAgendaAttachment,
         )
     }
 
@@ -489,9 +533,11 @@ fun AgendaScreen(
     showDayTaskDialogForDate?.let { targetDateIso ->
         AgendaTaskDialog(
             linkableNotes = linkableNotes,
+            linkableAttachments = linkableAttachments,
             spaces = liveSpaces,
             defaultAccent = defaultAccent,
             onOpenNote = onOpenNote,
+            onOpenAttachment = openAgendaAttachment,
             onDismiss = { showDayTaskDialogForDate = null },
             onSave = { title, priority, subtasks ->
                 showDayTaskDialogForDate = null
@@ -513,9 +559,11 @@ fun AgendaScreen(
     if (showWeeklyTaskDialog) {
         AgendaTaskDialog(
             linkableNotes = linkableNotes,
+            linkableAttachments = linkableAttachments,
             spaces = liveSpaces,
             defaultAccent = defaultAccent,
             onOpenNote = onOpenNote,
+            onOpenAttachment = openAgendaAttachment,
             onDismiss = { showWeeklyTaskDialog = false },
             onSave = { title, _, subtasks ->
                 showWeeklyTaskDialog = false
@@ -540,9 +588,11 @@ fun AgendaScreen(
             weekDays = weekStart.weekDays(),
             initialStatus = initialStatus,
             linkableNotes = linkableNotes,
+            linkableAttachments = linkableAttachments,
             spaces = liveSpaces,
             defaultAccent = defaultAccent,
             onOpenNote = onOpenNote,
+            onOpenAttachment = openAgendaAttachment,
             onDismiss = { addBoardTaskStatus = null },
             onSave = { title, priority, status, dueDateIso, subtasks ->
                 addBoardTaskStatus = null
@@ -576,9 +626,11 @@ fun AgendaScreen(
             initialDueDateIso = task.dueDateIso,
             initialSubtasks = tv.subtasks,
             linkableNotes = linkableNotes,
+            linkableAttachments = linkableAttachments,
             spaces = liveSpaces,
             defaultAccent = defaultAccent,
             onOpenNote = onOpenNote,
+            onOpenAttachment = openAgendaAttachment,
             onDismiss = { editingBoardTask = null },
             onSave = { title, priority, status, dueDateIso, subtasks ->
                 editingBoardTask = null
@@ -685,6 +737,7 @@ fun AgendaScreen(
     linkingTaskUuid?.let { taskUuid ->
         AgendaNotePickerDialog(
             notes = linkableNotes,
+            attachments = linkableAttachments,
             spaces = liveSpaces,
             destinations = noteDestinations,
             initialSpaceId = createNoteSpaceId,
@@ -695,6 +748,10 @@ fun AgendaScreen(
             onPick = { note ->
                 linkingTaskUuid = null
                 scope.launch { repository.linkNoteToTask(taskUuid, note.noteUuid) }
+            },
+            onPickAttachment = { att ->
+                linkingTaskUuid = null
+                scope.launch { repository.linkAttachmentToTask(taskUuid, att.storedName) }
             },
             onCreateNewNote = { initialTitle, destination ->
                 linkingTaskUuid = null
@@ -710,6 +767,7 @@ fun AgendaScreen(
     linkingSubtaskTarget?.let { (taskUuid, subtaskId) ->
         AgendaNotePickerDialog(
             notes = linkableNotes,
+            attachments = linkableAttachments,
             spaces = liveSpaces,
             destinations = noteDestinations,
             initialSpaceId = createNoteSpaceId,
@@ -720,6 +778,10 @@ fun AgendaScreen(
             onPick = { note ->
                 linkingSubtaskTarget = null
                 scope.launch { repository.linkNoteToSubtask(taskUuid, subtaskId, note.noteUuid) }
+            },
+            onPickAttachment = { att ->
+                linkingSubtaskTarget = null
+                scope.launch { repository.linkAttachmentToSubtask(taskUuid, subtaskId, att.storedName, att.displayName) }
             },
             onCreateNewNote = { initialTitle, destination ->
                 linkingSubtaskTarget = null

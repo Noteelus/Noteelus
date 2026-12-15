@@ -77,6 +77,8 @@ data class AgendaSubtask(
     val done: Boolean = false,
     val dueDateIso: String? = null,
     val linkedNoteUuid: String? = null,
+    val linkedAttachmentName: String? = null,
+    val linkedAttachmentLabel: String? = null,
 )
 
 object AgendaSubtaskCodec {
@@ -98,10 +100,17 @@ object AgendaSubtaskCodec {
             if (trimmed.isEmpty()) {
                 null
             } else {
+                val cleanAttachmentName = item.linkedAttachmentName?.trim()?.takeIf { it.isNotEmpty() }
                 item.copy(
                     title = trimmed,
                     dueDateIso = item.dueDateIso?.trim()?.takeIf { it.isNotEmpty() },
                     linkedNoteUuid = item.linkedNoteUuid?.trim()?.takeIf { it.isNotEmpty() },
+                    linkedAttachmentName = cleanAttachmentName,
+                    linkedAttachmentLabel = if (cleanAttachmentName != null) {
+                        item.linkedAttachmentLabel?.trim()?.takeIf { it.isNotEmpty() }
+                    } else {
+                        null
+                    },
                 )
             }
         }
@@ -166,6 +175,7 @@ data class AgendaTaskEntity(
     @ColumnInfo(defaultValue = "0")
     val priority: Boolean = false,
     val linkedNoteUuid: String? = null,
+    val linkedAttachmentName: String? = null,
     @ColumnInfo(defaultValue = "0")
     val position: Int = 0,
     val updatedAt: Long = 0L,

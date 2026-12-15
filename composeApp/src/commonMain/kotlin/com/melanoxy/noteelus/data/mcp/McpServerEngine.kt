@@ -1265,6 +1265,8 @@ class McpServerEngine(
         tv.task.dueDateIso?.let { put("due_date", it) }
         tv.task.linkedNoteUuid?.let { put("linked_note_uuid", it) }
         tv.linkedNoteTitle?.let { put("linked_note_title", it) }
+        tv.task.linkedAttachmentName?.let { put("linked_attachment_name", it) }
+        tv.linkedAttachment?.displayName?.let { put("linked_attachment_label", it) }
         if (tv.subtaskViews.isNotEmpty()) {
             tv.subtaskCompletionPercent?.let { put("completion_percent", it) }
             put("subtasks", buildJsonArray {
@@ -1277,6 +1279,8 @@ class McpServerEngine(
                         st.dueDateIso?.let { put("due_date", it) }
                         st.linkedNoteUuid?.let { put("linked_note_uuid", it) }
                         sv.linkedNoteTitle?.let { put("linked_note_title", it) }
+                        st.linkedAttachmentName?.let { put("linked_attachment_name", it) }
+                        sv.linkedAttachment?.displayName?.let { put("linked_attachment_label", it) }
                     })
                 }
             })

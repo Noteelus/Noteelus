@@ -404,3 +404,9 @@ val MIGRATION_23_24 = object : Migration(23, 24) {
         connection.execSQL("CREATE INDEX IF NOT EXISTS `index_semantic_vector_modelId_modelVersion` ON `semantic_vector` (`modelId`, `modelVersion`)")
     }
 }
+
+val MIGRATION_24_25 = object : Migration(24, 25) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `agenda_task` ADD COLUMN `linkedAttachmentName` TEXT")
+    }
+}

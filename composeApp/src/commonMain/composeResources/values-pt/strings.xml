@@ -1953,7 +1953,8 @@
     <string name="agenda_board_subtask_edit_a11y">Editar subetapa</string>
     <string name="agenda_board_subtask_delete_a11y">Remover subetapa</string>
     <string name="agenda_board_subtask_toggle_expand">Mostrar ou ocultar subetapas</string>
-    <string name="agenda_board_subtask_link_note_a11y">Vincular nota</string>
+    <string name="agenda_board_subtask_link_note_a11y">Vincular nota ou anexo</string>
+    <string name="agenda_board_subtask_unlink_attachment_a11y">Desvincular anexo</string>
     <string name="agenda_board_subtask_unlink_note_a11y">Desvincular nota</string>
     <string name="agenda_board_subtask_clear_date_a11y">Remover data</string>
     <string name="agenda_board_subtask_remove_from_day">Remover deste dia</string>
@@ -1971,7 +1972,8 @@
     <string name="agenda_menu_repeat_weekly">Repetir todas as semanas</string>
     <string name="agenda_menu_promote_event">Promover a evento Google Calendar</string>
     <string name="agenda_menu_remove_magnet">Remover ímã</string>
-    <string name="agenda_menu_link_note">Associar nota…</string>
+    <string name="agenda_menu_link_note">Vincular nota ou anexo…</string>
+    <string name="agenda_menu_unlink_attachment">Desvincular anexo</string>
     <string name="agenda_menu_unlink_note">Desassociar nota</string>
     <string name="agenda_menu_toggle_priority">Alternar prioridade</string>
     <string name="agenda_menu_delete_task">Eliminar tarefa</string>
@@ -2074,6 +2076,11 @@
     <string name="agenda_note_picker_create_agenda_folder">+ Criar pasta «Agenda»</string>
     <string name="agenda_note_picker_create_confirm">Criar e associar</string>
     <string name="agenda_note_picker_switch_to_create">Criar «%1$s»…</string>
+    <string name="agenda_note_or_attachment_picker_title">Vincular nota ou anexo</string>
+    <string name="agenda_note_picker_tab_notes">Notas</string>
+    <string name="agenda_note_picker_tab_attachments">Anexos</string>
+    <string name="agenda_note_picker_search_attachments">Filtrar anexos ou notas…</string>
+    <string name="agenda_note_picker_attachments_empty">Nenhum anexo disponível nestes Spaces.</string>
     <string name="agenda_menu_detach_day_note">Remover do dia</string>
     <string name="agenda_a11y_magnet_options">Opções do ímã</string>
     <string name="agenda_a11y_task_options">Opções da tarefa</string>

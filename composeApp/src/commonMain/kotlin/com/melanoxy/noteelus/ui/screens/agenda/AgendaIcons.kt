@@ -10,7 +10,13 @@ import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
 import com.melanoxy.noteelus.data.local.domain.model.noteIconOf
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
 import com.melanoxy.noteelus.ui.icons.noteIconVector
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Paperclip
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Polaroid
+import com.melanoxy.noteelus.ui.screens.composition.FileType
 
 private fun lineIcon(name: String, draw: PathBuilder.() -> Unit): ImageVector =
     ImageVector.Builder(
@@ -38,6 +44,15 @@ fun agendaNoteIconFor(key: String): NoteIcon =
     }
 
 fun agendaIconFor(key: String): ImageVector = noteIconVector(agendaNoteIconFor(key))
+
+internal fun agendaAttachmentIcon(extension: String): ImageVector {
+    val ext = extension.trim().lowercase()
+    return when {
+        ext == "pdf" -> ActionbarIconPack.FileTypePdf
+        FileType.fromExtension(ext) == FileType.PICTURE -> ToolbarIconPack.Polaroid
+        else -> ToolbarIconPack.Paperclip
+    }
+}
 
 val AgendaIconCheck: ImageVector by lazy {
     lineIcon("AgendaCheck") {

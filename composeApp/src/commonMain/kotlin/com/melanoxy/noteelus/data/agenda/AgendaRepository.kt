@@ -2,8 +2,10 @@ package com.melanoxy.noteelus.data.agenda
 
 import com.melanoxy.noteelus.data.local.dao.AgendaDao
 import com.melanoxy.noteelus.data.local.dao.ContainerDao
+import com.melanoxy.noteelus.data.local.dao.DocumentFileDao
 import com.melanoxy.noteelus.data.local.dao.FolderDao
 import com.melanoxy.noteelus.data.local.dao.NoteDao
+import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaEventNoteLinkEntity
@@ -19,9 +21,13 @@ import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.vault.isAStoredName
+import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
+import com.melanoxy.noteelus.notee.readNoteeEmbeds
 import com.melanoxy.noteelus.utils.getString
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.agenda_default_magnet_chores
@@ -48,11 +54,21 @@ data class AgendaResolvedNoteInfo(
     val icon: String? = null,
 )
 
+data class AgendaResolvedAttachmentInfo(
+    val storedName: String,
+    val displayName: String,
+    val extension: String,
+    val isSealed: Boolean = false,
+    val containerUuid: String? = null,
+    val hostNotes: List<AgendaLinkedNoteRef> = emptyList(),
+)
+
 data class AgendaSubtaskView(
     val subtask: AgendaSubtask,
     val linkedNoteId: Long?,
     val linkedNoteTitle: String?,
     val linkedNoteIcon: String? = null,
+    val linkedAttachment: AgendaResolvedAttachmentInfo? = null,
 )
 
 data class AgendaLinkedNoteRef(
@@ -62,6 +78,8 @@ data class AgendaLinkedNoteRef(
     val icon: String? = null,
     val fromSubtaskId: String? = null,
     val fromSubtaskTitle: String? = null,
+    val fromAttachmentName: String? = null,
+    val fromAttachmentLabel: String? = null,
 )
 
 data class AgendaScheduledSubtaskView(
@@ -78,15 +96,27 @@ data class AgendaTaskView(
     val linkedNoteTitle: String?,
     val linkedNoteIcon: String? = null,
     val resolvedSubtaskNotesByUuid: Map<String, AgendaResolvedNoteInfo> = emptyMap(),
+    val linkedAttachment: AgendaResolvedAttachmentInfo? = null,
+    val resolvedSubtaskAttachmentsByName: Map<String, AgendaResolvedAttachmentInfo> = emptyMap(),
 ) {
     val subtasks: List<AgendaSubtask> = AgendaSubtaskCodec.decode(task.subtasksJson)
     val subtaskViews: List<AgendaSubtaskView> = subtasks.map { subtask ->
         val resolved = subtask.linkedNoteUuid?.let { resolvedSubtaskNotesByUuid[it] }
+        val rawAttName = subtask.linkedAttachmentName?.trim()?.takeIf { it.isNotEmpty() }
+        val resolvedAtt = rawAttName?.let { stored ->
+            resolvedSubtaskAttachmentsByName[stored.lowercase()]
+                ?: AgendaResolvedAttachmentInfo(
+                    storedName = stored,
+                    displayName = subtask.linkedAttachmentLabel?.takeIf { it.isNotBlank() } ?: stored,
+                    extension = stored.substringAfterLast('.', "").lowercase(),
+                )
+        }
         AgendaSubtaskView(
             subtask = subtask,
             linkedNoteId = resolved?.noteId,
             linkedNoteTitle = resolved?.title,
             linkedNoteIcon = resolved?.icon,
+            linkedAttachment = resolvedAtt,
         )
     }
     val subtaskCompletionPercent: Int? = AgendaSubtaskCodec.completionPercent(subtasks)
@@ -105,6 +135,19 @@ data class AgendaTaskView(
                 )
             )
         }
+        val directAtt = linkedAttachment
+        if (directAtt != null) {
+            for (host in directAtt.hostNotes) {
+                if (seenUuids.add(host.noteUuid)) {
+                    add(
+                        host.copy(
+                            fromAttachmentName = directAtt.storedName,
+                            fromAttachmentLabel = directAtt.displayName,
+                        )
+                    )
+                }
+            }
+        }
         for (sv in subtaskViews) {
             val subNoteUuid = sv.subtask.linkedNoteUuid
             val subNoteTitle = sv.linkedNoteTitle
@@ -120,6 +163,32 @@ data class AgendaTaskView(
                     )
                 )
             }
+            val subAtt = sv.linkedAttachment
+            if (subAtt != null) {
+                for (host in subAtt.hostNotes) {
+                    if (seenUuids.add(host.noteUuid)) {
+                        add(
+                            host.copy(
+                                fromSubtaskId = sv.subtask.id,
+                                fromSubtaskTitle = sv.subtask.title,
+                                fromAttachmentName = subAtt.storedName,
+                                fromAttachmentLabel = subAtt.displayName,
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    val allLinkedAttachments: List<AgendaResolvedAttachmentInfo> = buildList {
+        val seenNames = hashSetOf<String>()
+        linkedAttachment?.let { att ->
+            if (seenNames.add(att.storedName.lowercase())) add(att)
+        }
+        for (sv in subtaskViews) {
+            val att = sv.linkedAttachment ?: continue
+            if (seenNames.add(att.storedName.lowercase())) add(att)
         }
     }
 
@@ -156,6 +225,17 @@ data class AgendaLinkableNote(
     val noteUuid: String,
     val spaceId: Long,
     val title: String,
+)
+
+data class AgendaLinkableAttachment(
+    val storedName: String,
+    val displayName: String,
+    val extension: String,
+    val spaceId: Long,
+    val isSealed: Boolean = false,
+    val containerUuid: String? = null,
+    val legends: List<String> = emptyList(),
+    val hostNotes: List<AgendaLinkableNote> = emptyList(),
 )
 
 internal const val BOARD_DONE_ARCHIVE_AFTER_MS = 7L * 24 * 60 * 60 * 1000L
@@ -208,6 +288,7 @@ class AgendaRepository(
     private val vault: ContainerVault? = null,
     private val clock: Clock = Clock.System,
     private val onMutated: () -> Unit = {},
+    private val documentFileDao: DocumentFileDao? = null,
 ) {
 
     private fun nowMs(): Long = clock.now().toEpochMilliseconds()
@@ -287,7 +368,9 @@ class AgendaRepository(
         val endMs = weekDays.last().plusDays(1).toLocalEpochMillis(23, 59) + 86_400_000L
 
         val vaultStateFlow: Flow<Set<String>> =
-            vault?.state?.map { it.open } ?: kotlinx.coroutines.flow.flowOf(emptySet())
+            vault?.state?.map { it.open } ?: flowOf(emptySet())
+        val documentFilesFlow: Flow<List<DocumentFileEntity>> =
+            documentFileDao?.getAllDocumentFilesFlow() ?: flowOf(emptyList())
 
         val agendaDataFlow = combine(
             agendaDao.observeTemplates(safeIds),
@@ -321,14 +404,13 @@ class AgendaRepository(
             containerDao.liveNotesFlow(),
             folderDao.getAllFoldersFlow(),
             containerDao.getAllContainersFlow(),
+            documentFilesFlow,
             vaultStateFlow,
-        ) { notes, folders, containers, openUuids ->
-            val placeholder = runCatching { getString(Res.string.agenda_encrypted_note_placeholder) }
-                .getOrDefault("Note chiffrée")
-            NotesLookup(notes, folders, containers, openUuids, placeholder)
+        ) { notes, folders, containers, docFiles, openUuids ->
+            buildNotesGraph(notes, folders, containers, docFiles, openUuids)
         }
 
-        return combine(agendaDataFlow, notesGraphFlow) { raw, notesLookup ->
+        return combine(agendaDataFlow, notesGraphFlow) { raw, graph ->
             val templateMap = raw.templates.associateBy { it.uuid }
             val instancesByDay = raw.instances
                 .map { AgendaMagnetInstanceView(it, templateMap[it.templateUuid]) }
@@ -367,7 +449,7 @@ class AgendaRepository(
             for (dayTask in raw.dayTasks) {
                 val iso = dayTask.dateIso.orEmpty()
                 seenDayTaskUuids += dayTask.uuid
-                val view = toTaskView(dayTask, notesLookup)
+                val view = toTaskView(dayTask, graph)
                 mergedDayTasks.getOrPut(iso) { mutableListOf() }.add(view)
                 collectScheduledSubtasks(view)
             }
@@ -376,7 +458,7 @@ class AgendaRepository(
                 val status = AgendaBoardStatus.fromWire(task.boardStatus)
                     ?: if (task.done) AgendaBoardStatus.DONE else AgendaBoardStatus.TODO
                 val isDone = task.done || status == AgendaBoardStatus.DONE
-                val view = toTaskView(task, notesLookup)
+                val view = toTaskView(task, graph)
                 val archived = if (isDone) {
                     val doneAt = task.completedAt ?: task.updatedAt
                     doneAt > 0L && (now - doneAt) > BOARD_DONE_ARCHIVE_AFTER_MS
@@ -431,16 +513,16 @@ class AgendaRepository(
                 .thenBy { !it.task.priority }
                 .thenByDescending { it.task.updatedAt }
 
-            val weeklyTasks = raw.weeklyTasks.map { toTaskView(it, notesLookup) }
-            val rolloverTasks = raw.rolloverOpenTasks.map { toTaskView(it, notesLookup) }
+            val weeklyTasks = raw.weeklyTasks.map { toTaskView(it, graph) }
+            val rolloverTasks = raw.rolloverOpenTasks.map { toTaskView(it, graph) }
 
             val primaryMeta = raw.weekMetas.firstOrNull { it.spaceId == primarySpaceId }
                 ?: raw.weekMetas.firstOrNull()
             val allDismissed = raw.weekMetas.isNotEmpty() && raw.weekMetas.all { it.rolloverDismissed }
 
-            val pinnedViews = raw.pinnedNotes.map { toPinnedView(it, notesLookup) }
+            val pinnedViews = raw.pinnedNotes.map { toPinnedView(it, graph) }
             val dayNotesByDay = raw.dayNotes
-                .map { toPinnedView(it, notesLookup) }
+                .map { toPinnedView(it, graph) }
                 .groupBy { it.pinned.dateIso.orEmpty() }
 
             val linksByEventKey = raw.eventNoteLinks.associateBy { "${it.spaceId}|${it.calendarId}|${it.eventId}" }
@@ -449,7 +531,7 @@ class AgendaRepository(
             for (ev in raw.calendarEvents) {
                 val link = linksByEventKey["${ev.spaceId}|${ev.calendarId}|${ev.eventId}"]
                     ?: linksBySpaceAndEventId["${ev.spaceId}|${ev.eventId}"]
-                val resolved = link?.noteUuid?.let { notesLookup.resolve(it) }
+                val resolved = link?.noteUuid?.let { graph.resolveNote(it) }
                 for (day in weekDays) {
                     val dayEvent = eventOccurrenceOnDay(ev, day) ?: continue
                     val view = AgendaCalendarEventView(
@@ -489,13 +571,14 @@ class AgendaRepository(
     fun observeLinkableNotes(spaceIds: List<Long>): Flow<List<AgendaLinkableNote>> {
         val allowed = spaceIds.toSet()
         val vaultStateFlow: Flow<Set<String>> =
-            vault?.state?.map { it.open } ?: kotlinx.coroutines.flow.flowOf(emptySet())
+            vault?.state?.map { it.open } ?: flowOf(emptySet())
         return combine(
             containerDao.liveNotesFlow(),
             folderDao.getAllFoldersFlow(),
             containerDao.getAllContainersFlow(),
             vaultStateFlow,
         ) { notes, folders, containers, openContainerUuids ->
+            val unlockedNotesById = collectUnlockedSealedNotes(containers, openContainerUuids)
             val containerById = containers.associateBy { it.id }
             val folderById = folders.associateBy { it.id }
             notes.mapNotNull { note ->
@@ -508,8 +591,7 @@ class AgendaRepository(
                 if (isSealed && container?.uuid !in openContainerUuids) return@mapNotNull null
                 val spaceId = container?.spaceId ?: folder?.spaceId ?: return@mapNotNull null
                 if (spaceId !in allowed) return@mapNotNull null
-                val title = note.title.ifBlank { note.content.lineSequence().firstOrNull()?.trim().orEmpty() }
-                if (title.isBlank()) return@mapNotNull null
+                val title = resolveClearNoteTitle(note, isSealed, unlockedNotesById) ?: return@mapNotNull null
                 AgendaLinkableNote(
                     noteId = note.id,
                     noteUuid = note.uuid,
@@ -517,6 +599,24 @@ class AgendaRepository(
                     title = title,
                 )
             }.sortedBy { it.title.lowercase() }
+        }
+    }
+
+    fun observeLinkableAttachments(spaceIds: List<Long>): Flow<List<AgendaLinkableAttachment>> {
+        val allowed = spaceIds.toSet()
+        val vaultStateFlow: Flow<Set<String>> =
+            vault?.state?.map { it.open } ?: flowOf(emptySet())
+        val documentFilesFlow: Flow<List<DocumentFileEntity>> =
+            documentFileDao?.getAllDocumentFilesFlow() ?: flowOf(emptyList())
+        return combine(
+            containerDao.liveNotesFlow(),
+            folderDao.getAllFoldersFlow(),
+            containerDao.getAllContainersFlow(),
+            documentFilesFlow,
+            vaultStateFlow,
+        ) { notes, folders, containers, docFiles, openContainerUuids ->
+            val graph = buildNotesGraph(notes, folders, containers, docFiles, openContainerUuids)
+            graph.linkableAttachments(allowed)
         }
     }
 
@@ -1070,6 +1170,34 @@ class AgendaRepository(
         onMutated()
     }
 
+    suspend fun linkAttachmentToSubtask(
+        taskUuid: String,
+        subtaskId: String,
+        storedName: String?,
+        label: String? = null,
+    ) {
+        val current = agendaDao.taskByUuid(taskUuid) ?: return
+        val existing = AgendaSubtaskCodec.decode(current.subtasksJson)
+        val cleanName = storedName?.trim()?.takeIf { it.isNotEmpty() }
+        val cleanLabel = if (cleanName != null) label?.trim()?.takeIf { it.isNotEmpty() } else null
+        val target = existing.firstOrNull { it.id == subtaskId } ?: return
+        if (target.linkedAttachmentName == cleanName && target.linkedAttachmentLabel == cleanLabel) return
+        val updated = existing.map { item ->
+            if (item.id == subtaskId) {
+                item.copy(linkedAttachmentName = cleanName, linkedAttachmentLabel = cleanLabel)
+            } else {
+                item
+            }
+        }
+        agendaDao.upsertTask(
+            current.copy(
+                subtasksJson = AgendaSubtaskCodec.encode(updated),
+                updatedAt = nowMs(),
+            )
+        )
+        onMutated()
+    }
+
     suspend fun archiveAllDoneBoardTasks(spaceIds: List<Long>): Int {
         if (spaceIds.isEmpty()) return 0
         val doneTasks = agendaDao.activeDoneBoardTasks(spaceIds)
@@ -1149,6 +1277,14 @@ class AgendaRepository(
     suspend fun linkNoteToTask(taskUuid: String, noteUuid: String?) {
         val current = agendaDao.taskByUuid(taskUuid) ?: return
         agendaDao.upsertTask(current.copy(linkedNoteUuid = noteUuid, updatedAt = nowMs()))
+        onMutated()
+    }
+
+    suspend fun linkAttachmentToTask(taskUuid: String, storedName: String?) {
+        val current = agendaDao.taskByUuid(taskUuid) ?: return
+        val cleanName = storedName?.trim()?.takeIf { it.isNotEmpty() }
+        if (current.linkedAttachmentName == cleanName) return
+        agendaDao.upsertTask(current.copy(linkedAttachmentName = cleanName, updatedAt = nowMs()))
         onMutated()
     }
 
@@ -1303,13 +1439,14 @@ class AgendaRepository(
         onMutated()
     }
 
-    private fun toTaskView(task: AgendaTaskEntity, lookup: NotesLookup): AgendaTaskView {
-        val resolved = task.linkedNoteUuid?.let { lookup.resolve(it) }
+    private fun toTaskView(task: AgendaTaskEntity, graph: NotesAndAttachmentsGraph): AgendaTaskView {
+        val resolved = task.linkedNoteUuid?.let { graph.resolveNote(it) }
+        val subtasks = AgendaSubtaskCodec.decode(task.subtasksJson)
         val resolvedSubtaskNotesByUuid = buildMap {
-            for (subtask in AgendaSubtaskCodec.decode(task.subtasksJson)) {
+            for (subtask in subtasks) {
                 val noteUuid = subtask.linkedNoteUuid ?: continue
                 if (noteUuid in this) continue
-                val subResolved = lookup.resolve(noteUuid) ?: continue
+                val subResolved = graph.resolveNote(noteUuid) ?: continue
                 put(
                     noteUuid,
                     AgendaResolvedNoteInfo(
@@ -1320,22 +1457,36 @@ class AgendaRepository(
                 )
             }
         }
+        val resolvedTaskAttachment = task.linkedAttachmentName
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { graph.resolveAttachment(it) }
+        val resolvedSubtaskAttachmentsByName = buildMap {
+            for (subtask in subtasks) {
+                val attName = subtask.linkedAttachmentName?.trim()?.takeIf { it.isNotEmpty() } ?: continue
+                val key = attName.lowercase()
+                if (key in this) continue
+                put(key, graph.resolveAttachment(attName, fallbackLabel = subtask.linkedAttachmentLabel))
+            }
+        }
         return AgendaTaskView(
             task = task,
             linkedNoteId = resolved?.noteId,
             linkedNoteTitle = resolved?.title,
             linkedNoteIcon = resolved?.icon,
             resolvedSubtaskNotesByUuid = resolvedSubtaskNotesByUuid,
+            linkedAttachment = resolvedTaskAttachment,
+            resolvedSubtaskAttachmentsByName = resolvedSubtaskAttachmentsByName,
         )
     }
 
-    private fun toPinnedView(pinned: AgendaPinnedNoteEntity, lookup: NotesLookup): AgendaPinnedNoteView {
-        val resolved = lookup.resolve(pinned.noteUuid)
+    private fun toPinnedView(pinned: AgendaPinnedNoteEntity, graph: NotesAndAttachmentsGraph): AgendaPinnedNoteView {
+        val resolved = graph.resolveNote(pinned.noteUuid)
         return if (resolved == null) {
             AgendaPinnedNoteView(
                 pinned = pinned,
                 noteId = null,
-                title = lookup.encryptedPlaceholder,
+                title = graph.encryptedPlaceholder,
                 isLockedOrMissing = true,
                 noteIcon = null,
             )
@@ -1348,6 +1499,119 @@ class AgendaRepository(
                 noteIcon = resolved.icon,
             )
         }
+    }
+
+    private suspend fun collectUnlockedSealedNotes(
+        containers: List<ContainerEntity>,
+        openContainerUuids: Set<String>,
+    ): Map<Long, Pair<String, String>> {
+        val targetVault = vault ?: return emptyMap()
+        if (openContainerUuids.isEmpty()) return emptyMap()
+        val result = mutableMapOf<Long, Pair<String, String>>()
+        for (container in containers) {
+            if (container.deletedAt != null || container.isKeychain || !container.isEncrypted) continue
+            if (container.uuid !in openContainerUuids) continue
+            targetVault.liveNotesOf(container)?.forEach { (id, title, content) ->
+                result[id] = title to content
+            }
+        }
+        return result
+    }
+
+    private fun resolveClearNoteTitle(
+        note: NoteEntity,
+        isSealed: Boolean,
+        unlockedNotesById: Map<Long, Pair<String, String>>,
+    ): String? {
+        val unlocked = if (isSealed) unlockedNotesById[note.id] else null
+        val titleSource = unlocked?.first ?: note.title
+        val contentSource = unlocked?.second ?: note.content
+        return titleSource.ifBlank { contentSource.lineSequence().firstOrNull()?.trim().orEmpty() }
+            .takeIf { it.isNotBlank() }
+    }
+
+    private suspend fun buildNotesGraph(
+        notes: List<NoteEntity>,
+        folders: List<FolderEntity>,
+        containers: List<ContainerEntity>,
+        docFiles: List<DocumentFileEntity>,
+        openContainerUuids: Set<String>,
+    ): NotesAndAttachmentsGraph {
+        val placeholder = runCatching { getString(Res.string.agenda_encrypted_note_placeholder) }
+            .getOrDefault("Note chiffrée")
+        val unlockedNotesById = collectUnlockedSealedNotes(containers, openContainerUuids)
+        val containerById = containers.associateBy { it.id }
+        val folderById = folders.associateBy { it.id }
+        val docsByLowerName = docFiles.associateBy {
+            it.filePath.substringAfterLast('/').substringAfterLast('\\').lowercase()
+        }
+
+        val liveNotesByUuid = mutableMapOf<String, NoteEntity>()
+        val attachmentsByKey = linkedMapOf<String, IndexedAttachment>()
+
+        for (note in notes) {
+            if (note.deletedAt != null) continue
+            liveNotesByUuid[note.uuid] = note
+            val folder = note.folderId?.let { folderById[it] }
+            val containerId = folder?.containerId ?: note.containerId
+            val container = containerId?.let { containerById[it] }
+            if (container?.isKeychain == true) continue
+            val isSealed = note.sealedHead != null || container?.isEncrypted == true
+            if (isSealed && container?.uuid !in openContainerUuids) continue
+            val spaceId = container?.spaceId ?: folder?.spaceId ?: continue
+            val unlocked = if (isSealed) unlockedNotesById[note.id] else null
+            val content = unlocked?.second ?: if (isSealed) continue else note.content
+            if ("![" !in content) continue
+            val title = (unlocked?.first ?: note.title).ifBlank {
+                content.lineSequence().firstOrNull()?.trim().orEmpty().ifBlank { "Note" }
+            }
+            val hostRecord = HostNoteRecord(
+                noteUuid = note.uuid,
+                noteId = note.id,
+                spaceId = spaceId,
+                title = title,
+                icon = note.icon,
+            )
+            extractStoredEmbeds(content).forEach { (storedDest, alt) ->
+                val key = storedDest.lowercase()
+                val acc = attachmentsByKey.getOrPut(key) {
+                    IndexedAttachment(
+                        storedName = storedDest,
+                        extension = storedDest.substringAfterLast('.', "").lowercase(),
+                        isSealed = isSealed,
+                        containerUuid = container?.uuid?.takeIf { isSealed },
+                    )
+                }
+                val cleanAlt = alt.trim()
+                if (cleanAlt.isNotEmpty()) acc.legends += cleanAlt
+                acc.hostsByUuid.putIfAbsent(note.uuid, hostRecord)
+            }
+        }
+
+        return NotesAndAttachmentsGraph(
+            byUuid = liveNotesByUuid,
+            folderById = folderById,
+            containerById = containerById,
+            unlockedNotesById = unlockedNotesById,
+            docsByLowerName = docsByLowerName,
+            attachmentsByKey = attachmentsByKey,
+            openContainerUuids = openContainerUuids,
+            encryptedPlaceholder = placeholder,
+        )
+    }
+
+    private fun extractStoredEmbeds(content: String): List<Pair<String, String>> {
+        val found = mutableListOf<Pair<String, String>>()
+        for (line in content.lineSequence()) {
+            if ("![" !in line) continue
+            readNoteeEmbeds(line.removeSuffix("\r"))?.forEach { embed ->
+                if (isAStoredName(embed.dest)) found += embed.dest to embed.alt
+            }
+        }
+        noteeMapEmbedsIn(content).forEach { embed ->
+            if (isAStoredName(embed.dest)) found += embed.dest to embed.alt
+        }
+        return found
     }
 
     private fun eventOccurrenceOnDay(
@@ -1393,18 +1657,35 @@ class AgendaRepository(
         val icon: String? = null,
     )
 
-    private class NotesLookup(
-        notes: List<NoteEntity>,
-        folders: List<FolderEntity>,
-        containers: List<ContainerEntity>,
+    private class HostNoteRecord(
+        val noteUuid: String,
+        val noteId: Long,
+        val spaceId: Long,
+        val title: String,
+        val icon: String?,
+    )
+
+    private class IndexedAttachment(
+        val storedName: String,
+        val extension: String,
+        val isSealed: Boolean,
+        val containerUuid: String?,
+    ) {
+        val legends = LinkedHashSet<String>()
+        val hostsByUuid = LinkedHashMap<String, HostNoteRecord>()
+    }
+
+    private class NotesAndAttachmentsGraph(
+        private val byUuid: Map<String, NoteEntity>,
+        private val folderById: Map<Long, FolderEntity>,
+        private val containerById: Map<Long, ContainerEntity>,
+        private val unlockedNotesById: Map<Long, Pair<String, String>>,
+        private val docsByLowerName: Map<String, DocumentFileEntity>,
+        private val attachmentsByKey: Map<String, IndexedAttachment>,
         private val openContainerUuids: Set<String>,
         val encryptedPlaceholder: String,
     ) {
-        private val byUuid = notes.filter { it.deletedAt == null }.associateBy { it.uuid }
-        private val folderById = folders.associateBy { it.id }
-        private val containerById = containers.associateBy { it.id }
-
-        fun resolve(uuid: String): ResolvedNote? {
+        fun resolveNote(uuid: String): ResolvedNote? {
             val note = byUuid[uuid] ?: return null
             val folder = note.folderId?.let { folderById[it] }
             val containerId = folder?.containerId ?: note.containerId
@@ -1415,10 +1696,68 @@ class AgendaRepository(
             if (isLocked) {
                 return ResolvedNote(noteId = null, title = encryptedPlaceholder, isLocked = true, icon = null)
             }
-            val title = note.title.ifBlank {
-                note.content.lineSequence().firstOrNull()?.trim().orEmpty().ifBlank { "Note" }
+            val unlocked = if (isSealed) unlockedNotesById[note.id] else null
+            val titleSource = unlocked?.first ?: note.title
+            val contentSource = unlocked?.second ?: note.content
+            val title = titleSource.ifBlank {
+                contentSource.lineSequence().firstOrNull()?.trim().orEmpty().ifBlank { "Note" }
             }
             return ResolvedNote(noteId = note.id, title = title, isLocked = false, icon = note.icon)
+        }
+
+        fun resolveAttachment(storedName: String, fallbackLabel: String? = null): AgendaResolvedAttachmentInfo {
+            val key = storedName.lowercase()
+            val entry = attachmentsByKey[key]
+            val docRow = docsByLowerName[key]
+            val displayName = docRow?.fileName?.takeIf { it.isNotBlank() }
+                ?: entry?.legends?.firstOrNull { it.isNotBlank() }
+                ?: fallbackLabel?.takeIf { it.isNotBlank() }
+                ?: entry?.storedName
+                ?: storedName
+            val hosts = entry?.hostsByUuid?.values?.map { host ->
+                AgendaLinkedNoteRef(
+                    noteUuid = host.noteUuid,
+                    noteId = host.noteId,
+                    title = host.title,
+                    icon = host.icon,
+                )
+            }.orEmpty()
+            return AgendaResolvedAttachmentInfo(
+                storedName = entry?.storedName ?: storedName,
+                displayName = displayName,
+                extension = entry?.extension ?: storedName.substringAfterLast('.', "").lowercase(),
+                isSealed = entry?.isSealed ?: false,
+                containerUuid = entry?.containerUuid,
+                hostNotes = hosts,
+            )
+        }
+
+        fun linkableAttachments(allowedSpaceIds: Set<Long>): List<AgendaLinkableAttachment> {
+            return attachmentsByKey.entries.mapNotNull { (key, entry) ->
+                val filteredHosts = entry.hostsByUuid.values.filter { it.spaceId in allowedSpaceIds }
+                if (filteredHosts.isEmpty()) return@mapNotNull null
+                val docRow = docsByLowerName[key]
+                val displayName = docRow?.fileName?.takeIf { it.isNotBlank() }
+                    ?: entry.legends.firstOrNull { it.isNotBlank() }
+                    ?: entry.storedName
+                AgendaLinkableAttachment(
+                    storedName = entry.storedName,
+                    displayName = displayName,
+                    extension = entry.extension,
+                    spaceId = filteredHosts.first().spaceId,
+                    isSealed = entry.isSealed,
+                    containerUuid = entry.containerUuid,
+                    legends = entry.legends.toList(),
+                    hostNotes = filteredHosts.map { host ->
+                        AgendaLinkableNote(
+                            noteId = host.noteId,
+                            noteUuid = host.noteUuid,
+                            spaceId = host.spaceId,
+                            title = host.title,
+                        )
+                    },
+                )
+            }.sortedBy { it.displayName.lowercase() }
         }
     }
 }

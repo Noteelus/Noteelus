@@ -92,7 +92,8 @@ import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPref
     // 22: Continuous GTD agenda board fields (`agenda_task.boardStatus`, `dueDateIso`, `completedAt`), migrated via MIGRATION_21_22.
     // 23: Task substeps checklist (`agenda_task.subtasksJson`), migrated via MIGRATION_22_23.
     // 24: Local & synced semantic search vectors (`semantic_vector`), migrated via MIGRATION_23_24.
-    version = 24,
+    // 25: Task linked attachment (`agenda_task.linkedAttachmentName`), migrated via MIGRATION_24_25.
+    version = 25,
 )
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class NoteeDatabase : RoomDatabase() {
