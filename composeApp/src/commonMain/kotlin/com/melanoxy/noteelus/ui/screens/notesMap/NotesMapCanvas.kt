@@ -613,7 +613,7 @@ fun NotesMapContent(
 
                         InlineCapsuleAction(
                             label = labels.filtersButton,
-                            dotColor = null,
+                            dotColor = if (filterState.hasNonDefaultDisplayFilters()) accentColor else null,
                             isActive = filterState.showFiltersPopover,
                             onClick = {
                                 onFilterChange(
