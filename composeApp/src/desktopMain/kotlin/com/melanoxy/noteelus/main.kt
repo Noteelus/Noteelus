@@ -90,7 +90,9 @@ import androidx.compose.ui.window.ApplicationScope
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.melanoxy.noteelus.data.agenda.AgendaReminderService
 import com.melanoxy.noteelus.data.drive.DriveSync
+import com.melanoxy.noteelus.ui.agenda.DesktopAgendaReminderToastWindow
 import com.melanoxy.noteelus.data.capture.DesktopCaptureCoordinator
 import com.melanoxy.noteelus.data.semantic.DesktopSemanticCoordinator
 import com.melanoxy.noteelus.data.mcp.BACKGROUND_ARGUMENT
@@ -363,6 +365,31 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
                 }
             }
             mcpCoordinator.HostOverlays(appearance)
+        }
+        val agendaReminderService = remember(perfRun) {
+            if (perfRun != null) null else koin.getOrNull<AgendaReminderService>()
+        }
+        if (agendaReminderService != null) {
+            DisposableEffect(agendaReminderService) {
+                agendaReminderService.onRequestFocusWindow = {
+                    captureCoordinator?.setDockVisible(true)
+                    isMainWindowVisible = true
+                    reopenRequestSeq += 1
+                }
+                agendaReminderService.start()
+                onDispose {
+                    agendaReminderService.onRequestFocusWindow = null
+                    agendaReminderService.stop()
+                }
+            }
+            val activeReminderBanner by agendaReminderService.activeBanner.collectAsState()
+            DesktopAgendaReminderToastWindow(
+                batch = activeReminderBanner,
+                appearance = appearance,
+                onOpenItem = agendaReminderService::requestOpenFromReminder,
+                onOpenBatch = agendaReminderService::requestOpenFromBatch,
+                onDismiss = agendaReminderService::dismissBanner,
+            )
         }
         val semanticCoordinator = remember(perfRun) {
             if (perfRun != null) null

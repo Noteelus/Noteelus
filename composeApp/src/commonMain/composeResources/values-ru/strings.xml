@@ -2515,4 +2515,19 @@
     <string name="whiteboard_settings_align">Выравнивание</string>
     <string name="whiteboard_settings_promote">Преобразовать в отдельную доску</string>
     <string name="whiteboard_color_name">Цвет</string>
+    <string name="agenda_reminder_stage_tomorrow">Завтра</string>
+    <string name="agenda_reminder_stage_today">Сегодня</string>
+    <string name="agenda_reminder_title_tomorrow">Напоминание · Завтра</string>
+    <string name="agenda_reminder_title_today">Напоминание · Сегодня</string>
+    <string name="agenda_reminder_batch_title">Noteelus · %1$d напоминаний</string>
+    <string name="agenda_reminder_more_count">ещё +%1$d</string>
+    <string name="agenda_reminder_open_action">Открыть</string>
+    <string name="agenda_reminder_dismiss_a11y">Закрыть напоминание</string>
+    <string name="agenda_event_reminders_toggle">Оповещения Google Календаря (за день и в день события: уведомление + эл. почта)</string>
+    <string name="agenda_settings_app_reminders_title">Напоминания расписания в Noteelus</string>
+    <string name="agenda_settings_app_reminders_desc">Уведомлять за 1 день и в день запланированных задач и событий</string>
+    <string name="agenda_settings_google_reminders_title">Оповещения Google Календаря по умолчанию (уведомление + эл. почта)</string>
+    <string name="agenda_settings_google_reminders_desc">Автоматически добавлять уведомление и письмо (за день и в тот же день) для новых событий и запланированных задач</string>
+    <string name="agenda_reminder_channel_name">Напоминания расписания</string>
+    <string name="agenda_reminder_channel_desc">Уведомления за день и в день задач и событий Noteelus</string>
 </resources>

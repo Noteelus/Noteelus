@@ -62,11 +62,15 @@ import kotlinx.coroutines.launch
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.a11y_drive_account_menu
 import noteelus.composeapp.generated.resources.agenda_google_calendar_title
+import noteelus.composeapp.generated.resources.agenda_settings_app_reminders_desc
+import noteelus.composeapp.generated.resources.agenda_settings_app_reminders_title
 import noteelus.composeapp.generated.resources.agenda_settings_calendars_header
 import noteelus.composeapp.generated.resources.agenda_settings_connect
 import noteelus.composeapp.generated.resources.agenda_settings_connected_badge
 import noteelus.composeapp.generated.resources.agenda_settings_disconnect_calendar
 import noteelus.composeapp.generated.resources.agenda_settings_disconnected_badge
+import noteelus.composeapp.generated.resources.agenda_settings_google_reminders_desc
+import noteelus.composeapp.generated.resources.agenda_settings_google_reminders_title
 import noteelus.composeapp.generated.resources.agenda_settings_no_calendars
 import noteelus.composeapp.generated.resources.agenda_settings_reconnect
 import noteelus.composeapp.generated.resources.agenda_settings_sync_now
@@ -479,6 +483,40 @@ fun StandaloneCalendarAccountBlock(
         )
         AccountCalendarSubSection(email = email, state = state)
     }
+}
+
+@Composable
+fun agendaReminderSettingsRows(
+    showGoogleRemindersToggle: Boolean,
+    preferences: AgendaPreferences? = currentKoinScope().getOrNull(),
+    calendarSync: AgendaCalendarSyncService? = currentKoinScope().getOrNull(),
+): Array<@Composable () -> Unit> {
+    val prefs = preferences ?: return emptyArray()
+    val appRemindersEnabled by prefs.appRemindersEnabledFlow.collectAsState()
+    val googleRemindersEnabled by prefs.googleRemindersEnabledFlow.collectAsState()
+    val rows = mutableListOf<@Composable () -> Unit>()
+    rows.add {
+        SettingsSwitchRow(
+            label = stringResource(Res.string.agenda_settings_app_reminders_title),
+            description = stringResource(Res.string.agenda_settings_app_reminders_desc),
+            checked = appRemindersEnabled,
+            onCheckedChange = { prefs.setAppRemindersEnabled(it) },
+        )
+    }
+    if (showGoogleRemindersToggle) {
+        rows.add {
+            SettingsSwitchRow(
+                label = stringResource(Res.string.agenda_settings_google_reminders_title),
+                description = stringResource(Res.string.agenda_settings_google_reminders_desc),
+                checked = googleRemindersEnabled,
+                onCheckedChange = { enabled ->
+                    prefs.setGoogleRemindersEnabled(enabled)
+                    if (enabled) calendarSync?.scheduleTaskReminderSync()
+                },
+            )
+        }
+    }
+    return rows.toTypedArray()
 }
 
 private fun parseCalendarHex(hex: String?): Color? {

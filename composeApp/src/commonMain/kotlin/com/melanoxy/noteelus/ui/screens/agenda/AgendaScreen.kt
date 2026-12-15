@@ -20,6 +20,7 @@ import com.melanoxy.noteelus.data.agenda.AgendaGoogleTasksSyncService
 import com.melanoxy.noteelus.data.agenda.AgendaMagnetInstanceView
 import com.melanoxy.noteelus.data.agenda.AgendaMobileMode
 import com.melanoxy.noteelus.data.agenda.AgendaPreferences
+import com.melanoxy.noteelus.data.agenda.AgendaReminderService
 import com.melanoxy.noteelus.data.agenda.AgendaRepository
 import com.melanoxy.noteelus.data.agenda.AgendaResolvedAttachmentInfo
 import com.melanoxy.noteelus.data.agenda.AgendaResolvedEventInfo
@@ -64,6 +65,7 @@ fun AgendaScreen(
     calendarSync: AgendaCalendarSyncService = currentKoinScope().get(),
     calendarAuth: CalendarAuth? = currentKoinScope().getOrNull(),
     tasksSync: AgendaGoogleTasksSyncService? = currentKoinScope().getOrNull(),
+    reminderService: AgendaReminderService? = currentKoinScope().getOrNull(),
     noteRepository: NoteRepository = currentKoinScope().get(),
     fileStorage: FileStorageManager? = currentKoinScope().getOrNull(),
     fileOpener: FileOpener? = currentKoinScope().getOrNull(),
@@ -87,6 +89,10 @@ fun AgendaScreen(
     val calAccounts by (calendarAuth?.accounts ?: MutableStateFlow(emptyMap())).collectAsState()
     val calendarsByAccount by calendarSync.calendarsByAccount.collectAsState()
     val selectionRevision by preferences.selectedCalendarsRevisionFlow.collectAsState()
+    val defaultGoogleRemindersEnabled by preferences.googleRemindersEnabledFlow.collectAsState()
+    val pendingReminderNav by remember(reminderService) {
+        reminderService?.pendingNavigation ?: MutableStateFlow(null)
+    }.collectAsState()
 
     val liveSpaces = remember(spaces) { spaces.filterNot { it.isLanSpace } }
     val activeSpace = remember(liveSpaces, activeSpaceId) {
@@ -415,6 +421,19 @@ fun AgendaScreen(
             boardTaskUuid = boardTaskUuid,
             nonce = focusNonce,
         )
+    }
+
+    LaunchedEffect(pendingReminderNav?.id) {
+        val req = pendingReminderNav ?: return@LaunchedEffect
+        val targetDate = AgendaDate.parse(req.dateIso)
+        triggerCalendarFocus(
+            date = targetDate,
+            eventId = req.eventId,
+            calendarId = req.calendarId,
+            taskUuid = req.taskUuid,
+            subtaskId = req.subtaskId,
+        )
+        reminderService?.consumeNavigation(req.id)
     }
 
     fun openTaskEditor(tv: AgendaTaskView) {
@@ -946,6 +965,7 @@ fun AgendaScreen(
             writableCalendars = writableCalendars,
             spaces = liveSpaces,
             defaultAccent = defaultAccent,
+            defaultGoogleRemindersEnabled = defaultGoogleRemindersEnabled,
             onDismiss = {
                 showEventDialog = false
                 editingEventView = null

@@ -122,8 +122,10 @@ import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.keychain.KeychainRepository
 import com.melanoxy.noteelus.data.keychain.SecureClipboardController
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
+import com.melanoxy.noteelus.data.agenda.AgendaReminderService
 import com.melanoxy.noteelus.data.agenda.AgendaWeekSnapshot
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaNoteSplitPane
+import com.melanoxy.noteelus.ui.screens.agenda.AgendaReminderInAppBanner
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaScreen
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaSideNotePanel
 import com.melanoxy.noteelus.ui.screens.agenda.buildAgendaNoteTabItems
@@ -308,6 +310,19 @@ fun NoteeMainScreen(
     val containerVault = currentKoinScope().getOrNull<ContainerVault>()
     val containerDialogs = currentKoinScope().getOrNull<ContainerDialogs>()
     val secureClipboardController = currentKoinScope().getOrNull<SecureClipboardController>()
+    val agendaReminderService = currentKoinScope().getOrNull<AgendaReminderService>()
+    val pendingAgendaReminderNav by remember(agendaReminderService) {
+        agendaReminderService?.pendingNavigation ?: MutableStateFlow(null)
+    }.collectAsStateWithLifecycle()
+    val activeAgendaReminderBanner by remember(agendaReminderService) {
+        agendaReminderService?.activeBanner ?: MutableStateFlow(null)
+    }.collectAsStateWithLifecycle()
+
+    LaunchedEffect(pendingAgendaReminderNav?.id) {
+        if (pendingAgendaReminderNav != null && !isAgendaOpen) {
+            sharedComponentViewModel.openAgenda()
+        }
+    }
 
     val keychainSinglePane: (@Composable () -> Unit)? = activeKeychain?.let { state ->
         if (keychainRepository != null && containerVault != null) {
@@ -1026,6 +1041,17 @@ fun NoteeMainScreen(
                 onClose = { sharedComponentViewModel.closeSettings() },
                 sharedComponentViewModel = sharedComponentViewModel
             )
+        }
+
+        if (!platformIsDesktop()) {
+            activeAgendaReminderBanner?.let { reminderBatch ->
+                AgendaReminderInAppBanner(
+                    batch = reminderBatch,
+                    onOpen = { agendaReminderService?.requestOpenFromBatch(reminderBatch) },
+                    onDismiss = { agendaReminderService?.dismissBanner() },
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+            }
         }
 
     }

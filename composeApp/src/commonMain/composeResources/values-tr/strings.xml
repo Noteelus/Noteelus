@@ -2457,4 +2457,19 @@
     <string name="whiteboard_settings_align">Hizalama</string>
     <string name="whiteboard_settings_promote">Bağımsız beyaz tahtaya dönüştür</string>
     <string name="whiteboard_color_name">Renk</string>
+    <string name="agenda_reminder_stage_tomorrow">Yarın</string>
+    <string name="agenda_reminder_stage_today">Bugün</string>
+    <string name="agenda_reminder_title_tomorrow">Hatırlatıcı · Yarın</string>
+    <string name="agenda_reminder_title_today">Hatırlatıcı · Bugün</string>
+    <string name="agenda_reminder_batch_title">Noteelus · %1$d hatırlatıcı</string>
+    <string name="agenda_reminder_more_count">+%1$d daha</string>
+    <string name="agenda_reminder_open_action">Aç</string>
+    <string name="agenda_reminder_dismiss_a11y">Hatırlatıcıyı kapat</string>
+    <string name="agenda_event_reminders_toggle">Google Takvim uyarıları (bir gün önce ve aynı gün: bildirim + e-posta)</string>
+    <string name="agenda_settings_app_reminders_title">Noteelus ajanda hatırlatıcıları</string>
+    <string name="agenda_settings_app_reminders_desc">Planlanan görev ve etkinlikler için 1 gün önce ve aynı gün bildir</string>
+    <string name="agenda_settings_google_reminders_title">Varsayılan Google Takvim uyarıları (bildirim + e-posta)</string>
+    <string name="agenda_settings_google_reminders_desc">Yeni etkinlik ve planlanan görevlere otomatik olarak bir gün önce ve aynı gün bildirim ile e-posta ekler</string>
+    <string name="agenda_reminder_channel_name">Ajanda hatırlatıcıları</string>
+    <string name="agenda_reminder_channel_desc">Noteelus görev ve etkinlikleri için bir gün önce ve aynı gün bildirimleri</string>
 </resources>

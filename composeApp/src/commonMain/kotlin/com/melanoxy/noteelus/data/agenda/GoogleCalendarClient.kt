@@ -23,6 +23,58 @@ import kotlinx.serialization.json.put
 
 private const val CALENDAR_BASE_URL = "https://www.googleapis.com/calendar/v3"
 
+internal const val NOTEELUS_EXT_KIND_KEY = "noteelusKind"
+internal const val NOTEELUS_EXT_KIND_TASK_REMINDER = "task_reminder"
+internal const val NOTEELUS_EXT_TASK_KEY = "noteelusTaskKey"
+private const val GOOGLE_CALENDAR_MAX_REMINDER_MINUTES = 40_320
+private const val GOOGLE_CALENDAR_MAX_REMINDER_OVERRIDES = 5
+private const val ALL_DAY_BEFORE_0900_MINUTES = 900 // 15h before 00:00 of start.date (= J-1 at 09:00)
+private const val DAY_BEFORE_MINUTES = 1_440 // 24h before timed event start
+
+enum class GoogleCalendarReminderMethod(val wire: String) {
+    Popup("popup"),
+    Email("email"),
+}
+
+data class GoogleCalendarReminder(
+    val method: GoogleCalendarReminderMethod,
+    val minutes: Int,
+)
+
+/**
+ * Default Google Calendar reminder overrides (notification + email, 1 day before and same day).
+ * - All-day events: Google Calendar counts minutes backwards from 00:00 of start.date (non-negative only):
+ *   900 min = 09:00 the day before (J-1), 0 min = 00:00 the same day (Jour J).
+ * - Timed events: 1440 min (24h before) and min(60, minutesSinceMidnight) (1h before, clamped on same day).
+ */
+fun defaultGoogleCalendarReminders(
+    allDay: Boolean,
+    startHour: Int = 9,
+    startMinute: Int = 0,
+): List<GoogleCalendarReminder> {
+    val (dayBeforeMin, sameDayMin) = if (allDay) {
+        ALL_DAY_BEFORE_0900_MINUTES to 0
+    } else {
+        val minutesSinceMidnight = (startHour.coerceIn(0, 23) * 60 + startMinute.coerceIn(0, 59)).coerceAtLeast(0)
+        DAY_BEFORE_MINUTES to minOf(60, minutesSinceMidnight)
+    }
+    return listOf(
+        GoogleCalendarReminder(GoogleCalendarReminderMethod.Popup, dayBeforeMin),
+        GoogleCalendarReminder(GoogleCalendarReminderMethod.Email, dayBeforeMin),
+        GoogleCalendarReminder(GoogleCalendarReminderMethod.Popup, sameDayMin),
+        GoogleCalendarReminder(GoogleCalendarReminderMethod.Email, sameDayMin),
+    ).distinctBy { it.method to it.minutes }
+}
+
+data class GoogleCalendarTaskReminderEvent(
+    val eventId: String,
+    val calendarId: String,
+    val taskKey: String,
+    val title: String,
+    val dateIso: String,
+    val hasDefaultReminders: Boolean = false,
+)
+
 data class GoogleCalendarInfo(
     val id: String,
     val summary: String,
@@ -78,6 +130,17 @@ data class GoogleCalendarEventDraft(
     val allDay: Boolean = false,
     val location: String? = null,
     val recurrence: AgendaEventRecurrence = AgendaEventRecurrence.None,
+    /**
+     * Explicit Google Calendar reminder overrides.
+     * - `null`: omit `reminders` on PATCH (preserve existing event reminders), or let sync service attach defaults on create.
+     * - non-empty: sets `reminders = { useDefault: false, overrides: [...] }`.
+     * - empty list: explicitly disables reminders (`useDefault: false, overrides: []`).
+     */
+    val reminders: List<GoogleCalendarReminder>? = null,
+    /** Marks event as "Free" (`transparency = "transparent"`) so shadow task reminders never block availability. */
+    val transparent: Boolean = false,
+    /** Private metadata written to `extendedProperties.private` (used to tag shadow task-reminder events). */
+    val privateExtendedProperties: Map<String, String> = emptyMap(),
 )
 
 data class CalendarEventsPage(
@@ -110,6 +173,11 @@ interface CalendarApiClient {
         calendarId: String,
         eventId: String,
     )
+
+    suspend fun listTaskReminderEvents(
+        accountEmail: String,
+        calendarId: String,
+    ): List<GoogleCalendarTaskReminderEvent> = emptyList()
 }
 
 class GoogleCalendarClient(
@@ -174,6 +242,31 @@ class GoogleCalendarClient(
         return CalendarEventsPage(events = events, nextSyncToken = nextSyncToken)
     }
 
+    override suspend fun listTaskReminderEvents(
+        accountEmail: String,
+        calendarId: String,
+    ): List<GoogleCalendarTaskReminderEvent> {
+        val encodedCal = calendarId.encodeURLPathPart()
+        val url = "$CALENDAR_BASE_URL/calendars/$encodedCal/events"
+        val result = mutableListOf<GoogleCalendarTaskReminderEvent>()
+        var pageToken: String? = null
+        do {
+            val body = authorizedCall(accountEmail, HttpMethod.Get, url) {
+                parameter("privateExtendedProperty", "$NOTEELUS_EXT_KIND_KEY=$NOTEELUS_EXT_KIND_TASK_REMINDER")
+                parameter("showDeleted", "false")
+                parameter("singleEvents", "false")
+                parameter("maxResults", "250")
+                if (pageToken != null) parameter("pageToken", pageToken)
+            }
+            val parsed = calJson.decodeFromString<EventsListResponse>(body)
+            parsed.items.forEach { item ->
+                parseTaskReminderItem(calendarId, item)?.let(result::add)
+            }
+            pageToken = parsed.nextPageToken
+        } while (pageToken != null)
+        return result
+    }
+
     override suspend fun upsertEvent(
         accountEmail: String,
         calendarId: String,
@@ -182,44 +275,21 @@ class GoogleCalendarClient(
     ): GoogleCalendarEvent {
         val encodedCal = calendarId.encodeURLPathPart()
         val date = AgendaDate.parse(draft.dateIso) ?: error("Invalid dateIso: ${draft.dateIso}")
-        val payload = buildJsonObject {
-            put("summary", draft.title.trim())
-            if (!draft.location.isNullOrBlank()) put("location", draft.location.trim())
-            if (draft.allDay) {
-                put("start", buildJsonObject { put("date", date.toIso()) })
-                put("end", buildJsonObject { put("date", date.plusDays(1).toIso()) })
-            } else {
-                val startMs = date.toLocalEpochMillis(draft.startHour, draft.startMinute)
-                var endMs = date.toLocalEpochMillis(draft.endHour, draft.endMinute)
-                if (endMs <= startMs) endMs = startMs + 3_600_000L
-                val tz = localTimeZoneId()
-                put("start", buildJsonObject {
-                    put("dateTime", AgendaDate.formatRfc3339Utc(startMs))
-                    put("timeZone", tz)
-                })
-                put("end", buildJsonObject {
-                    put("dateTime", AgendaDate.formatRfc3339Utc(endMs))
-                    put("timeZone", tz)
-                })
-            }
-            draft.recurrence.rrule?.let { rule ->
-                put("recurrence", buildJsonArray { add(JsonPrimitive(rule)) })
-            }
-        }
+        val payload = buildEventPayloadJson(draft)
         val (method, url) = if (existingEventId != null && !existingEventId.startsWith("local:")) {
             HttpMethod.Patch to "$CALENDAR_BASE_URL/calendars/$encodedCal/events/${existingEventId.encodeURLPathPart()}"
         } else {
             HttpMethod.Post to "$CALENDAR_BASE_URL/calendars/$encodedCal/events"
         }
-        val body = authorizedCall(accountEmail, method, url, payload.toString())
+        val body = authorizedCall(accountEmail, method, url, payload)
         val parsed = calJson.decodeFromString<EventItem>(body)
         return parseEventItem(calendarId, parsed)
             ?: GoogleCalendarEvent(
                 id = parsed.id,
                 calendarId = calendarId,
                 title = draft.title,
-                startEpochMs = date.toLocalEpochMillis(draft.startHour, draft.startMinute),
-                endEpochMs = date.toLocalEpochMillis(draft.endHour, draft.endMinute),
+                startEpochMs = if (draft.allDay) date.toEpochDay() * 86_400_000L else date.toLocalEpochMillis(draft.startHour, draft.startMinute),
+                endEpochMs = if (draft.allDay) date.plusDays(1).toEpochDay() * 86_400_000L else date.toLocalEpochMillis(draft.endHour, draft.endMinute),
                 allDay = draft.allDay,
             )
     }
@@ -271,47 +341,160 @@ class GoogleCalendarClient(
         throw DriveException.Http(401, "calendar_unauthorized")
     }
 
-    private fun parseEventItem(calendarId: String, item: EventItem): GoogleCalendarEvent? {
-        if (item.id.isBlank()) return null
-        if (item.status == "cancelled") {
-            return GoogleCalendarEvent(
-                id = item.id,
-                calendarId = calendarId,
-                title = item.summary.orEmpty(),
-                startEpochMs = 0L,
-                endEpochMs = 0L,
-                allDay = false,
-                cancelled = true,
+    private fun parseEventItem(calendarId: String, item: EventItem): GoogleCalendarEvent? =
+        parseGoogleCalendarEventItem(calendarId, item)
+}
+
+internal fun buildEventPayloadJson(draft: GoogleCalendarEventDraft): String {
+    val date = AgendaDate.parse(draft.dateIso) ?: error("Invalid dateIso: ${draft.dateIso}")
+    val payload = buildJsonObject {
+        put("summary", draft.title.trim())
+        if (!draft.location.isNullOrBlank()) put("location", draft.location.trim())
+        if (draft.allDay) {
+            put("start", buildJsonObject { put("date", date.toIso()) })
+            put("end", buildJsonObject { put("date", date.plusDays(1).toIso()) })
+        } else {
+            val startMs = date.toLocalEpochMillis(draft.startHour, draft.startMinute)
+            var endMs = date.toLocalEpochMillis(draft.endHour, draft.endMinute)
+            if (endMs <= startMs) endMs = startMs + 3_600_000L
+            val tz = localTimeZoneId()
+            put("start", buildJsonObject {
+                put("dateTime", AgendaDate.formatRfc3339Utc(startMs))
+                put("timeZone", tz)
+            })
+            put("end", buildJsonObject {
+                put("dateTime", AgendaDate.formatRfc3339Utc(endMs))
+                put("timeZone", tz)
+            })
+        }
+        draft.recurrence.rrule?.let { rule ->
+            put("recurrence", buildJsonArray { add(JsonPrimitive(rule)) })
+        }
+        if (draft.transparent) {
+            put("transparency", "transparent")
+        }
+        if (draft.reminders != null) {
+            val sanitized = draft.reminders
+                .map { it.copy(minutes = it.minutes.coerceIn(0, GOOGLE_CALENDAR_MAX_REMINDER_MINUTES)) }
+                .distinctBy { it.method to it.minutes }
+                .take(GOOGLE_CALENDAR_MAX_REMINDER_OVERRIDES)
+            put(
+                "reminders",
+                buildJsonObject {
+                    put("useDefault", false)
+                    put(
+                        "overrides",
+                        buildJsonArray {
+                            sanitized.forEach { reminder ->
+                                add(
+                                    buildJsonObject {
+                                        put("method", reminder.method.wire)
+                                        put("minutes", reminder.minutes)
+                                    }
+                                )
+                            }
+                        }
+                    )
+                }
             )
         }
-        val start = item.start ?: return null
-        val end = item.end ?: start
-        val allDay = start.date != null && start.dateTime == null
-        val startMs: Long
-        val endMs: Long
-        if (allDay) {
-            val sDate = AgendaDate.parse(start.date) ?: return null
-            val eDate = AgendaDate.parse(end.date) ?: sDate.plusDays(1)
-            startMs = sDate.toEpochDay() * 86_400_000L
-            endMs = eDate.toEpochDay() * 86_400_000L
-        } else {
-            startMs = start.dateTime?.let(AgendaDate::parseRfc3339EpochMillis) ?: return null
-            endMs = end.dateTime?.let(AgendaDate::parseRfc3339EpochMillis) ?: (startMs + 3_600_000L)
+        if (draft.privateExtendedProperties.isNotEmpty()) {
+            put(
+                "extendedProperties",
+                buildJsonObject {
+                    put(
+                        "private",
+                        buildJsonObject {
+                            draft.privateExtendedProperties.forEach { (k, v) -> put(k, v) }
+                        }
+                    )
+                }
+            )
         }
+    }
+    return payload.toString()
+}
+
+internal fun parseEventsListResponse(calendarId: String, body: String): CalendarEventsPage {
+    val parsed = calJson.decodeFromString<EventsListResponse>(body)
+    val events = parsed.items.mapNotNull { parseGoogleCalendarEventItem(calendarId, it) }
+    return CalendarEventsPage(events = events, nextSyncToken = parsed.nextSyncToken)
+}
+
+private fun parseGoogleCalendarEventItem(calendarId: String, item: EventItem): GoogleCalendarEvent? {
+    if (item.id.isBlank()) return null
+    if (item.extendedProperties?.private?.get(NOTEELUS_EXT_KIND_KEY) == NOTEELUS_EXT_KIND_TASK_REMINDER) {
+        return null
+    }
+    if (item.status == "cancelled") {
         return GoogleCalendarEvent(
             id = item.id,
             calendarId = calendarId,
-            title = item.summary.orEmpty().ifBlank { "(Sans titre)" },
-            startEpochMs = startMs,
-            endEpochMs = endMs,
-            allDay = allDay,
-            timeZone = start.timeZone ?: "UTC",
-            location = item.location,
-            etag = item.etag,
-            recurrenceRule = item.recurrence?.firstOrNull(),
-            cancelled = false,
+            title = item.summary.orEmpty(),
+            startEpochMs = 0L,
+            endEpochMs = 0L,
+            allDay = false,
+            cancelled = true,
         )
     }
+    val start = item.start ?: return null
+    val end = item.end ?: start
+    val allDay = start.date != null && start.dateTime == null
+    val startMs: Long
+    val endMs: Long
+    if (allDay) {
+        val sDate = AgendaDate.parse(start.date) ?: return null
+        val eDate = AgendaDate.parse(end.date) ?: sDate.plusDays(1)
+        startMs = sDate.toEpochDay() * 86_400_000L
+        endMs = eDate.toEpochDay() * 86_400_000L
+    } else {
+        startMs = start.dateTime?.let(AgendaDate::parseRfc3339EpochMillis) ?: return null
+        endMs = end.dateTime?.let(AgendaDate::parseRfc3339EpochMillis) ?: (startMs + 3_600_000L)
+    }
+    return GoogleCalendarEvent(
+        id = item.id,
+        calendarId = calendarId,
+        title = item.summary.orEmpty().ifBlank { "(Sans titre)" },
+        startEpochMs = startMs,
+        endEpochMs = endMs,
+        allDay = allDay,
+        timeZone = start.timeZone ?: "UTC",
+        location = item.location,
+        etag = item.etag,
+        recurrenceRule = item.recurrence?.firstOrNull(),
+        cancelled = false,
+    )
+}
+
+private fun parseTaskReminderItem(calendarId: String, item: EventItem): GoogleCalendarTaskReminderEvent? {
+    if (item.id.isBlank() || item.status == "cancelled") return null
+    val priv = item.extendedProperties?.private ?: return null
+    if (priv[NOTEELUS_EXT_KIND_KEY] != NOTEELUS_EXT_KIND_TASK_REMINDER) return null
+    val taskKey = priv[NOTEELUS_EXT_TASK_KEY]?.takeIf { it.isNotBlank() } ?: return null
+    val dateIso = item.start?.date?.takeIf { AgendaDate.parse(it) != null }
+        ?: item.start?.dateTime?.let(AgendaDate::parseRfc3339EpochMillis)?.let { AgendaDate.fromEpochMillisToLocalDateTime(it).date.toIso() }
+        ?: return null
+    val expected = defaultGoogleCalendarReminders(allDay = true)
+        .map { it.method.wire to it.minutes }
+        .toSet()
+    val actual = item.reminders
+        ?.takeIf { it.useDefault == false }
+        ?.overrides
+        .orEmpty()
+        .mapNotNull { ov ->
+            val m = ov.method ?: return@mapNotNull null
+            val min = ov.minutes ?: return@mapNotNull null
+            m to min
+        }
+        .toSet()
+    return GoogleCalendarTaskReminderEvent(
+        eventId = item.id,
+        calendarId = calendarId,
+        taskKey = taskKey,
+        title = item.summary.orEmpty(),
+        dateIso = dateIso,
+        hasDefaultReminders = expected.all { it in actual },
+    )
 }
 
 private val calJson = Json { ignoreUnknownKeys = true }
@@ -364,6 +547,25 @@ private class EventItem(
     val recurrence: List<String>? = null,
     val start: EventDateTime? = null,
     val end: EventDateTime? = null,
+    val extendedProperties: EventExtendedProperties? = null,
+    val reminders: EventReminders? = null,
+)
+
+@Serializable
+private class EventExtendedProperties(
+    val private: Map<String, String>? = null,
+)
+
+@Serializable
+private class EventReminders(
+    val useDefault: Boolean? = null,
+    val overrides: List<EventReminderOverride>? = null,
+)
+
+@Serializable
+private class EventReminderOverride(
+    val method: String? = null,
+    val minutes: Int? = null,
 )
 
 @Serializable

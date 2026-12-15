@@ -1,14 +1,24 @@
 package com.melanoxy.noteelus
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.WindowManager
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import com.melanoxy.noteelus.data.agenda.AgendaPreferences
+import com.melanoxy.noteelus.data.agenda.AgendaReminderService
+import com.melanoxy.noteelus.data.agenda.EXTRA_AGENDA_REMINDER_CALENDAR_ID
+import com.melanoxy.noteelus.data.agenda.EXTRA_AGENDA_REMINDER_DATE
+import com.melanoxy.noteelus.data.agenda.EXTRA_AGENDA_REMINDER_EVENT_ID
+import com.melanoxy.noteelus.data.agenda.EXTRA_AGENDA_REMINDER_SUBTASK_ID
+import com.melanoxy.noteelus.data.agenda.EXTRA_AGENDA_REMINDER_TASK_UUID
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.keepWindowSecure
 import com.melanoxy.noteelus.data.services.ExternalFileOpenQueue
@@ -81,6 +91,7 @@ class MainActivity : FragmentActivity() {
         if (savedInstanceState == null) {
             handleIncomingIntent(intent)
         }
+        maybeRequestAgendaNotificationPermission()
 
         setContent {
 
@@ -151,6 +162,20 @@ class MainActivity : FragmentActivity() {
 
     private fun handleIncomingIntent(intent: Intent?) {
         if (intent == null) return
+
+        val reminderDate = intent.getStringExtra(EXTRA_AGENDA_REMINDER_DATE)
+        if (!reminderDate.isNullOrBlank() && !intent.getBooleanExtra(EXTRA_HANDLED_AGENDA_REMINDER, false)) {
+            intent.putExtra(EXTRA_HANDLED_AGENDA_REMINDER, true)
+            KoinPlatform.getKoin().getOrNull<AgendaReminderService>()?.requestOpenFromExternal(
+                dateIso = reminderDate,
+                calendarId = intent.getStringExtra(EXTRA_AGENDA_REMINDER_CALENDAR_ID),
+                eventId = intent.getStringExtra(EXTRA_AGENDA_REMINDER_EVENT_ID),
+                taskUuid = intent.getStringExtra(EXTRA_AGENDA_REMINDER_TASK_UUID),
+                subtaskId = intent.getStringExtra(EXTRA_AGENDA_REMINDER_SUBTASK_ID),
+            )
+            return
+        }
+
         if (intent.getBooleanExtra(EXTRA_HANDLED_EXTERNAL_OPEN, false)) return
 
         val uris = extractIncomingUris(intent)
@@ -159,6 +184,20 @@ class MainActivity : FragmentActivity() {
         intent.putExtra(EXTRA_HANDLED_EXTERNAL_OPEN, true)
         val queue = KoinPlatform.getKoin().getOrNull<ExternalFileOpenQueue>() ?: return
         queue.enqueue(uris.map { uri -> PlatformFile(uri, applicationContext) })
+    }
+
+    private fun maybeRequestAgendaNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val prefs = KoinPlatform.getKoin().getOrNull<AgendaPreferences>() ?: return
+        if (!prefs.appRemindersEnabledFlow.value || prefs.wasAndroidNotificationPermissionAsked()) return
+        val granted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
+        prefs.markAndroidNotificationPermissionAsked()
+        if (!granted) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_POST_NOTIFICATIONS)
+        }
     }
 
     private fun extractIncomingUris(intent: Intent): List<Uri> {
@@ -199,5 +238,7 @@ class MainActivity : FragmentActivity() {
 
     private companion object {
         const val EXTRA_HANDLED_EXTERNAL_OPEN = "com.melanoxy.noteelus.HANDLED_EXTERNAL_OPEN"
+        const val EXTRA_HANDLED_AGENDA_REMINDER = "com.melanoxy.noteelus.HANDLED_AGENDA_REMINDER"
+        const val REQ_POST_NOTIFICATIONS = 4102
     }
 }

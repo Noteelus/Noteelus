@@ -2452,4 +2452,19 @@
     <string name="whiteboard_settings_align">Alignement</string>
     <string name="whiteboard_settings_promote">Convertir en tableau blanc autonome</string>
     <string name="whiteboard_color_name">Couleur</string>
+    <string name="agenda_reminder_stage_tomorrow">Demain</string>
+    <string name="agenda_reminder_stage_today">Aujourd’hui</string>
+    <string name="agenda_reminder_title_tomorrow">Rappel · Demain</string>
+    <string name="agenda_reminder_title_today">Rappel · Aujourd’hui</string>
+    <string name="agenda_reminder_batch_title">Noteelus · %1$d rappels</string>
+    <string name="agenda_reminder_more_count">+%1$d autres</string>
+    <string name="agenda_reminder_open_action">Ouvrir</string>
+    <string name="agenda_reminder_dismiss_a11y">Fermer le rappel</string>
+    <string name="agenda_event_reminders_toggle">Alertes Google Agenda (veille et jour J : notif + e-mail)</string>
+    <string name="agenda_settings_app_reminders_title">Rappels Noteelus de l’agenda</string>
+    <string name="agenda_settings_app_reminders_desc">Prévenir la veille et le jour même pour les tâches et rendez-vous</string>
+    <string name="agenda_settings_google_reminders_title">Alertes Google Agenda par défaut (notif + e-mail)</string>
+    <string name="agenda_settings_google_reminders_desc">Ajoute automatiquement une notification et un e-mail (veille et jour J) aux nouveaux rendez-vous et tâches planifiées</string>
+    <string name="agenda_reminder_channel_name">Rappels de l’agenda</string>
+    <string name="agenda_reminder_channel_desc">Notifications la veille et le jour même pour vos tâches et rendez-vous Noteelus</string>
 </resources>

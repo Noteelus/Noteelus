@@ -4,15 +4,21 @@ import com.melanoxy.noteelus.data.drive.DriveAccount
 import com.melanoxy.noteelus.data.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveException
 import com.melanoxy.noteelus.data.local.dao.AgendaDao
+import com.melanoxy.noteelus.data.local.dao.SpaceDao
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
 import com.melanoxy.noteelus.data.services.localTimeZoneId
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
@@ -35,6 +41,12 @@ private const val DIRTY_UPSERT = "UPSERT"
 private const val DIRTY_DELETE = "DELETE"
 private const val LOCAL_ACCOUNT_KEY = ""
 private const val LOCAL_CALENDAR_ID = "local"
+private const val MAX_TASK_REMINDER_TITLE_LEN = 160
+
+private data class DesiredTaskReminder(
+    val summary: String,
+    val dateIso: String,
+)
 
 class AgendaCalendarSyncService(
     private val calendarAuth: CalendarAuth,
@@ -43,13 +55,66 @@ class AgendaCalendarSyncService(
     private val agendaDao: AgendaDao,
     private val preferences: AgendaPreferences,
     private val clock: Clock = Clock.System,
+    private val spaceDao: SpaceDao? = null,
+    private val scope: CoroutineScope? = null,
+    private val onLocalEventsChanged: () -> Unit = {},
+    private val taskReminderDebounceMs: Long = 2_000L,
 ) {
     private val syncMutex = Mutex()
+    private var scheduledTaskReminderJob: Job? = null
     private val syncStateFlow = MutableStateFlow<AgendaCalendarSyncStatus>(AgendaCalendarSyncStatus.Idle)
     val syncState: StateFlow<AgendaCalendarSyncStatus> = syncStateFlow.asStateFlow()
 
     private val calendarsByAccountFlow = MutableStateFlow<Map<String, List<GoogleCalendarInfo>>>(emptyMap())
     val calendarsByAccount: StateFlow<Map<String, List<GoogleCalendarInfo>>> = calendarsByAccountFlow.asStateFlow()
+
+    fun scheduleTaskReminderSync() {
+        val coroutineScope = scope ?: return
+        val dao = spaceDao ?: return
+        if (!preferences.googleRemindersEnabledFlow.value) return
+        scheduledTaskReminderJob?.cancel()
+        scheduledTaskReminderJob = coroutineScope.launch {
+            delay(taskReminderDebounceMs)
+            try {
+                val spaces = dao.liveSpaces().filterNot { it.isLanSpace }
+                syncTaskRemindersForSpaces(spaces)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    suspend fun syncTaskRemindersForSpaces(spaces: List<SpaceEntity>) = syncMutex.withLock {
+        if (!preferences.googleRemindersEnabledFlow.value) return@withLock
+        val liveSpaces = spaces.filterNot { it.isLanSpace }
+        if (liveSpaces.isEmpty()) return@withLock
+        val spacesByAccount = resolveTaskReminderSpacesByAccount(liveSpaces)
+        if (spacesByAccount.isEmpty()) return@withLock
+        val today = AgendaDate.today(clock)
+        for ((emailKey, pair) in spacesByAccount) {
+            val (email, accountSpaces) = pair
+            try {
+                var calendars = calendarsByAccountFlow.value[emailKey].orEmpty()
+                if (calendars.isEmpty()) {
+                    calendars = api.listCalendars(email)
+                    calendarsByAccountFlow.value = calendarsByAccountFlow.value + (emailKey to calendars)
+                }
+                val writableCalId = calendars.firstOrNull { it.primary && it.writable }?.id
+                    ?: calendars.firstOrNull { it.writable }?.id
+                    ?: continue
+                syncTaskRemindersForAccountUnlocked(
+                    accountEmail = email,
+                    calendarId = writableCalId,
+                    accountSpaces = accountSpaces,
+                    today = today,
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+            }
+        }
+    }
 
     fun primaryDriveEmail(): String? = when (val acc = driveAuth.account.value) {
         is DriveAccount.SignedIn -> acc.email
@@ -105,6 +170,8 @@ class AgendaCalendarSyncService(
         var syncedCalendars = 0
         var totalCalendars = 0
         var lastCalendarError: Exception? = null
+        val taskReminderSpacesByAccount = resolveTaskReminderSpacesByAccount(liveSpaces)
+        val today = AgendaDate.today(clock)
 
         try {
             for ((email, defaultSpaceId) in accountsToSync.values) {
@@ -166,12 +233,33 @@ class AgendaCalendarSyncService(
                         lastCalendarError = e
                     }
                 }
+
+                if (preferences.googleRemindersEnabledFlow.value) {
+                    val accountSpaces = taskReminderSpacesByAccount[email.lowercase()]?.second.orEmpty()
+                    val writableCalId = calendars.firstOrNull { it.primary && it.writable }?.id
+                        ?: calendars.firstOrNull { it.writable }?.id
+                    if (accountSpaces.isNotEmpty() && writableCalId != null) {
+                        try {
+                            syncTaskRemindersForAccountUnlocked(
+                                accountEmail = email,
+                                calendarId = writableCalId,
+                                accountSpaces = accountSpaces,
+                                today = today,
+                            )
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            // Keep main calendar sync resilient if task-reminder sync fails transiently
+                        }
+                    }
+                }
             }
             if (totalCalendars > 0 && syncedCalendars == 0 && lastCalendarError != null) {
                 syncStateFlow.value = AgendaCalendarSyncStatus.Error(lastCalendarError.message ?: "Calendar sync error")
             } else {
                 syncStateFlow.value = AgendaCalendarSyncStatus.Synced(clock.now().toEpochMilliseconds())
             }
+            onLocalEventsChanged()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: DriveException.Offline) {
@@ -190,8 +278,17 @@ class AgendaCalendarSyncService(
                     agendaDao.deleteCalendarEventByKey(accountEmail, row.calendarId, row.eventId)
                 }
                 DIRTY_UPSERT -> {
-                    val startParts = AgendaDate.fromEpochMillisToLocalDateTime(row.startEpochMs)
-                    val endParts = AgendaDate.fromEpochMillisToLocalDateTime(row.endEpochMs)
+                    val startParts = if (row.allDay) {
+                        LocalDateTimeParts(AgendaDate.fromEpochDay(row.startEpochMs / 86_400_000L), 0, 0)
+                    } else {
+                        AgendaDate.fromEpochMillisToLocalDateTime(row.startEpochMs)
+                    }
+                    val endParts = if (row.allDay) {
+                        LocalDateTimeParts(AgendaDate.fromEpochDay(row.endEpochMs / 86_400_000L), 0, 0)
+                    } else {
+                        AgendaDate.fromEpochMillisToLocalDateTime(row.endEpochMs)
+                    }
+                    val isNewRemote = row.eventId.startsWith("local:")
                     val draft = GoogleCalendarEventDraft(
                         title = row.title,
                         dateIso = startParts.date.toIso(),
@@ -202,6 +299,11 @@ class AgendaCalendarSyncService(
                         allDay = row.allDay,
                         location = row.location,
                         recurrence = AgendaEventRecurrence.fromRrule(row.recurrenceRule),
+                        reminders = if (isNewRemote && preferences.googleRemindersEnabledFlow.value) {
+                            defaultGoogleCalendarReminders(row.allDay, startParts.hour, startParts.minute)
+                        } else {
+                            null
+                        },
                     )
                     val created = api.upsertEvent(
                         accountEmail = accountEmail,
@@ -485,6 +587,7 @@ class AgendaCalendarSyncService(
                     recurrenceRule = draft.recurrence.rrule,
                 )
             )
+            onLocalEventsChanged()
             return SavedCalendarEventRef(calendarId = calId, eventId = eventId)
         }
 
@@ -524,12 +627,25 @@ class AgendaCalendarSyncService(
         }
         agendaDao.upsertCalendarEvent(optimistic)
 
+        val isNewRemoteEvent = existingEvent == null || existingEvent.eventId.startsWith("local:")
+        val effectiveDraft = if (draft.reminders != null || !isNewRemoteEvent || !preferences.googleRemindersEnabledFlow.value) {
+            draft
+        } else {
+            draft.copy(
+                reminders = defaultGoogleCalendarReminders(
+                    allDay = draft.allDay,
+                    startHour = draft.startHour,
+                    startMinute = draft.startMinute,
+                )
+            )
+        }
+
         return try {
             val remote = api.upsertEvent(
                 accountEmail = email,
                 calendarId = chosenCalId,
                 existingEventId = existingEvent?.eventId?.takeUnless { it.startsWith("local:") },
-                draft = draft,
+                draft = effectiveDraft,
             )
             if (remote.id != provisionalId) {
                 agendaDao.deleteCalendarEventByKey(email, chosenCalId, provisionalId)
@@ -592,11 +708,13 @@ class AgendaCalendarSyncService(
                     )
                 }
             }
+            onLocalEventsChanged()
             SavedCalendarEventRef(calendarId = chosenCalId, eventId = finalEventId)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             // Kept with dirtyOp=UPSERT in cache for next sync
+            onLocalEventsChanged()
             SavedCalendarEventRef(calendarId = chosenCalId, eventId = provisionalId)
         }
     }
@@ -604,10 +722,12 @@ class AgendaCalendarSyncService(
     suspend fun deleteEvent(event: AgendaCalendarEventCacheEntity) {
         if (event.accountEmail.isEmpty() || event.eventId.startsWith("local:")) {
             agendaDao.deleteCalendarEventByKey(event.accountEmail, event.calendarId, event.eventId)
+            onLocalEventsChanged()
             return
         }
         if (calendarAuth.stateFor(event.accountEmail) !is CalendarAccountState.Connected) {
             agendaDao.deleteCalendarEventByKey(event.accountEmail, event.calendarId, event.eventId)
+            onLocalEventsChanged()
             return
         }
         agendaDao.upsertCalendarEvent(event.copy(dirtyOp = DIRTY_DELETE, updatedAt = clock.now().toEpochMilliseconds()))
@@ -618,6 +738,124 @@ class AgendaCalendarSyncService(
             throw cancelled
         } catch (_: Exception) {
             // Kept as DIRTY_DELETE to flush later
+        } finally {
+            onLocalEventsChanged()
+        }
+    }
+
+    private fun resolveTaskReminderSpacesByAccount(
+        liveSpaces: List<SpaceEntity>,
+    ): LinkedHashMap<String, Pair<String, MutableList<SpaceEntity>>> {
+        val homeSpace = liveSpaces.firstOrNull { it.driveAccountEmail.isNullOrBlank() }
+            ?: liveSpaces.minByOrNull { it.id }
+            ?: return linkedMapOf()
+        val result = linkedMapOf<String, Pair<String, MutableList<SpaceEntity>>>()
+        for (space in liveSpaces) {
+            val email = accountEmailForSpace(space) ?: continue
+            if (calendarAuth.stateFor(email) !is CalendarAccountState.Connected) continue
+            val key = email.lowercase()
+            val entry = result.getOrPut(key) { email to mutableListOf() }
+            entry.second.add(space)
+        }
+        if (result.isEmpty()) {
+            val standalone = calendarAuth.accounts.value.values
+                .filterIsInstance<CalendarAccountState.Connected>()
+                .firstOrNull()
+            if (standalone != null) {
+                result[standalone.email.lowercase()] = standalone.email to mutableListOf(homeSpace)
+            }
+        }
+        return result
+    }
+
+    private suspend fun syncTaskRemindersForAccountUnlocked(
+        accountEmail: String,
+        calendarId: String,
+        accountSpaces: List<SpaceEntity>,
+        today: AgendaDate,
+    ) {
+        val desired = linkedMapOf<String, DesiredTaskReminder>()
+        for (space in accountSpaces) {
+            val tasks = agendaDao.allActiveTasksForSpace(space.id)
+            for (task in tasks) {
+                if (task.deletedAt != null || task.done || task.boardStatus == AgendaBoardStatus.DONE.wire) continue
+                val taskTitle = task.title.trim()
+                val taskDateIso = task.dueDateIso?.takeIf { it.isNotBlank() }
+                    ?: task.dateIso?.takeIf { it.isNotBlank() }
+                val taskDate = AgendaDate.parse(taskDateIso)
+                if (taskDate != null && taskDate >= today && taskTitle.isNotEmpty()) {
+                    desired["task:${task.uuid}"] = DesiredTaskReminder(
+                        summary = "☑ $taskTitle".take(MAX_TASK_REMINDER_TITLE_LEN),
+                        dateIso = taskDate.toIso(),
+                    )
+                }
+                val subtasks = AgendaSubtaskCodec.decode(task.subtasksJson)
+                for (sub in subtasks) {
+                    if (sub.done) continue
+                    val subDate = AgendaDate.parse(sub.dueDateIso) ?: continue
+                    if (subDate < today) continue
+                    val subTitle = sub.title.trim()
+                    if (subTitle.isEmpty()) continue
+                    val summary = if (taskTitle.isNotEmpty()) {
+                        "☑ $subTitle ($taskTitle)"
+                    } else {
+                        "☑ $subTitle"
+                    }
+                    desired["sub:${task.uuid}:${sub.id}"] = DesiredTaskReminder(
+                        summary = summary.take(MAX_TASK_REMINDER_TITLE_LEN),
+                        dateIso = subDate.toIso(),
+                    )
+                }
+            }
+        }
+
+        val remoteItems = api.listTaskReminderEvents(accountEmail, calendarId)
+        if (desired.isEmpty() && remoteItems.isEmpty()) return
+
+        val remoteByKey = linkedMapOf<String, GoogleCalendarTaskReminderEvent>()
+        val duplicateIds = mutableListOf<String>()
+        for (remote in remoteItems) {
+            if (remoteByKey.containsKey(remote.taskKey)) {
+                duplicateIds += remote.eventId
+            } else {
+                remoteByKey[remote.taskKey] = remote
+            }
+        }
+
+        val defaultOverrides = defaultGoogleCalendarReminders(allDay = true)
+        for ((taskKey, want) in desired) {
+            val existing = remoteByKey[taskKey]
+            val needsUpsert = existing == null ||
+                existing.title != want.summary ||
+                existing.dateIso != want.dateIso ||
+                !existing.hasDefaultReminders
+            if (needsUpsert) {
+                api.upsertEvent(
+                    accountEmail = accountEmail,
+                    calendarId = calendarId,
+                    existingEventId = existing?.eventId,
+                    draft = GoogleCalendarEventDraft(
+                        title = want.summary,
+                        dateIso = want.dateIso,
+                        allDay = true,
+                        reminders = defaultOverrides,
+                        transparent = true,
+                        privateExtendedProperties = mapOf(
+                            NOTEELUS_EXT_KIND_KEY to NOTEELUS_EXT_KIND_TASK_REMINDER,
+                            NOTEELUS_EXT_TASK_KEY to taskKey,
+                        ),
+                    ),
+                )
+            }
+        }
+
+        for ((taskKey, remote) in remoteByKey) {
+            if (taskKey !in desired) {
+                api.deleteEvent(accountEmail, calendarId, remote.eventId)
+            }
+        }
+        for (dupId in duplicateIds) {
+            api.deleteEvent(accountEmail, calendarId, dupId)
         }
     }
 

@@ -2457,4 +2457,19 @@
     <string name="whiteboard_settings_align">Alignment</string>
     <string name="whiteboard_settings_promote">Convert to standalone whiteboard</string>
     <string name="whiteboard_color_name">Color</string>
+    <string name="agenda_reminder_stage_tomorrow">Tomorrow</string>
+    <string name="agenda_reminder_stage_today">Today</string>
+    <string name="agenda_reminder_title_tomorrow">Reminder · Tomorrow</string>
+    <string name="agenda_reminder_title_today">Reminder · Today</string>
+    <string name="agenda_reminder_batch_title">Noteelus · %1$d reminders</string>
+    <string name="agenda_reminder_more_count">+%1$d more</string>
+    <string name="agenda_reminder_open_action">Open</string>
+    <string name="agenda_reminder_dismiss_a11y">Dismiss reminder</string>
+    <string name="agenda_event_reminders_toggle">Google Calendar alerts (day before &amp; same day: notification + email)</string>
+    <string name="agenda_settings_app_reminders_title">Noteelus Agenda reminders</string>
+    <string name="agenda_settings_app_reminders_desc">Notify 1 day before and on the day for scheduled tasks and events</string>
+    <string name="agenda_settings_google_reminders_title">Default Google Calendar alerts (notification + email)</string>
+    <string name="agenda_settings_google_reminders_desc">Automatically add day-before and same-day notification &amp; email alerts to new events and scheduled tasks</string>
+    <string name="agenda_reminder_channel_name">Agenda reminders</string>
+    <string name="agenda_reminder_channel_desc">Day-before and same-day notifications for Noteelus tasks and events</string>
 </resources>
