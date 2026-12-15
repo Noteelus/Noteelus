@@ -126,9 +126,7 @@ internal class PreparedBar(
     val x: Double,
     val seriesIndex: Int,
     val barPath: Path,
-    val fillBrush: Brush,
-    val rimPath: Path?,
-    val rimBrush: Brush?,
+    val color: Color,
 )
 
 internal class PreparedBarsData(
@@ -137,7 +135,6 @@ internal class PreparedBarsData(
     val bandTop: Float,
     val bandHeight: Float,
     val bandCorner: CornerRadius,
-    val rimStroke: Stroke,
     val hoverCatTolerance: Double,
 )
 
@@ -200,7 +197,6 @@ internal class PreparedCartesianPlot(
     val lineStrokeNormal: Stroke,
     val lineStrokeEmphasized: Stroke,
     val nodeStroke: Stroke,
-    val restingHaloRadius: Float,
     val restingNodeRadius: Float,
     val hoverHaloRadius: Float,
     val hoverRingRadius: Float,
@@ -294,10 +290,6 @@ internal class PreparedDonutSlice(
     val liftOffset: Offset,
     val liftScale: Float,
     val slicePath: Path,
-    val rimPath: Path?,
-    val radialBrush: Brush,
-    val sheenBrush: Brush,
-    val rimBrush: Brush,
 )
 
 internal class PreparedDonutReadout(
@@ -319,17 +311,9 @@ internal class PreparedDonutPlot(
     val innerRadius: Float,
     val midRadius: Float,
     val hoverPopPx: Float,
-    val showInnerRing: Boolean,
-    val innerRingRadius: Float,
-    val innerRingStroke: Stroke,
-    val rimStroke: Stroke,
     val slices: List<PreparedDonutSlice>,
     val defaultTotalLayout: TextLayoutResult?,
     val defaultTotalPos: Offset,
-    val defaultAccentTopLeft: Offset,
-    val defaultAccentSize: Size,
-    val defaultAccentCorner: CornerRadius,
-    val defaultAccentColor: Color,
     val canShowCenterReadout: Boolean,
     val maxCenterTextWidth: Int,
     val palette: NoteeGraphPalette,
@@ -786,7 +770,6 @@ internal fun prepareCartesianPlot(
             seriesRaw = seriesRaw,
             geometry = geom,
             canvasHeight = canvasHeight,
-            palette = palette,
             density = density,
         )
     } else null
@@ -818,19 +801,18 @@ internal fun prepareCartesianPlot(
         tickLength = 4.dp.toPx(),
         gridDashEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()), 0f),
         crosshairDashEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()), 0f),
-        baselineStrokeWidth = 1.25.dp.toPx(),
-        gridStrokeWidth = 1.dp.toPx(),
+        baselineStrokeWidth = 1.dp.toPx(),
+        gridStrokeWidth = 0.75.dp.toPx(),
         xTolerance = xTolerance,
         xLabelsOverride = xLabelsOverride,
         sortedUniqueXs = sortedUniqueXs,
         seriesRaw = seriesRaw,
         preparedBars = preparedBars,
         preparedLines = preparedLines,
-        lineStrokeNormal = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
-        lineStrokeEmphasized = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
-        nodeStroke = Stroke(width = 2.1.dp.toPx()),
-        restingHaloRadius = 5.8.dp.toPx(),
-        restingNodeRadius = 3.6.dp.toPx(),
+        lineStrokeNormal = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+        lineStrokeEmphasized = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+        nodeStroke = Stroke(width = 1.75.dp.toPx()),
+        restingNodeRadius = 3.dp.toPx(),
         hoverHaloRadius = 10.dp.toPx(),
         hoverRingRadius = 5.8.dp.toPx(),
         hoverCoreRadius = 4.dp.toPx(),
@@ -843,7 +825,6 @@ private fun buildPreparedBars(
     seriesRaw: List<PreparedSeriesRaw>,
     geometry: CartesianPlotGeometry,
     canvasHeight: Float,
-    palette: NoteeGraphPalette,
     density: Density,
 ): PreparedBarsData = with(density) {
     val seriesCount = seriesRaw.size.coerceAtLeast(1)
@@ -861,21 +842,10 @@ private fun buildPreparedBars(
     val bandHeight = (canvasHeight - geometry.bottomPadding - geometry.topPadding + 4.dp.toPx()).coerceAtLeast(0f)
     val bandCorner = CornerRadius(8.dp.toPx())
 
-    val maxCorner = 7.dp.toPx()
-    val minRimDim = 10.dp.toPx()
-    val sheenPx = 15.dp.toPx()
-    val rimStrokeWidth = 1.dp.toPx()
-    val rimInset = rimStrokeWidth * 0.55f
-    val rimTopColor = Color.White.copy(alpha = if (palette.isDark) 0.30f else 0.42f)
-    val rimBottomColor = Color.Black.copy(alpha = if (palette.isDark) 0.10f else 0.04f)
+    val maxCorner = 5.dp.toPx()
 
     val bars = ArrayList<PreparedBar>()
     seriesRaw.forEachIndexed { rank, series ->
-        val leadTint = series.color.lighten(if (palette.isDark) 0.18f else 0.22f)
-        val upperTint = series.color.lighten(0.055f)
-        val midColor = series.color
-        val baseShade = series.color.darken(0.065f)
-
         for (i in series.xs.indices) {
             val x = series.xs[i]
             val y = series.ys[i]
@@ -908,68 +878,11 @@ private fun buildPreparedBars(
                 )
             }
 
-            // Sculpted 4-stop vertical gradient with top specular sheen folded right in (no clipPath needed!)
-            val sheenStop = minOf(0.26f, sheenPx / barHeight.coerceAtLeast(1f)).coerceIn(0.05f, 0.35f)
-            val fillBrush = if (isPositive) {
-                Brush.verticalGradient(
-                    colorStops = arrayOf(
-                        0f to leadTint,
-                        sheenStop to upperTint,
-                        0.52f to midColor,
-                        1f to baseShade,
-                    ),
-                    startY = barTop,
-                    endY = barBottom.coerceAtLeast(barTop + 1f),
-                )
-            } else {
-                Brush.verticalGradient(
-                    colorStops = arrayOf(
-                        0f to baseShade,
-                        0.48f to midColor,
-                        (1f - sheenStop) to upperTint,
-                        1f to leadTint,
-                    ),
-                    startY = barTop,
-                    endY = barBottom.coerceAtLeast(barTop + 1f),
-                )
-            }
-
-            // Inset bevel rim strictly inside the bar (zero clipPath!)
-            val hasRim = barHeight >= minRimDim && barWidth >= minRimDim
-            val rimPath = if (hasRim) {
-                val insetCorner = (corner - rimInset).coerceAtLeast(0f)
-                val insetTopC = if (isPositive) CornerRadius(insetCorner, insetCorner) else CornerRadius.Zero
-                val insetBotC = if (isPositive) CornerRadius.Zero else CornerRadius(insetCorner, insetCorner)
-                Path().apply {
-                    addRoundRect(
-                        RoundRect(
-                            left = barLeft + rimInset,
-                            top = barTop + rimInset,
-                            right = barRight - rimInset,
-                            bottom = barBottom - rimInset,
-                            topLeftCornerRadius = insetTopC,
-                            topRightCornerRadius = insetTopC,
-                            bottomRightCornerRadius = insetBotC,
-                            bottomLeftCornerRadius = insetBotC,
-                        )
-                    )
-                }
-            } else null
-            val rimBrush = if (hasRim) {
-                Brush.verticalGradient(
-                    colors = if (isPositive) listOf(rimTopColor, rimBottomColor) else listOf(rimBottomColor, rimTopColor),
-                    startY = barTop,
-                    endY = barBottom.coerceAtLeast(barTop + 1f),
-                )
-            } else null
-
             bars += PreparedBar(
                 x = x,
                 seriesIndex = rank,
                 barPath = barPath,
-                fillBrush = fillBrush,
-                rimPath = rimPath,
-                rimBrush = rimBrush,
+                color = series.color,
             )
         }
     }
@@ -980,7 +893,6 @@ private fun buildPreparedBars(
         bandTop = bandTop,
         bandHeight = bandHeight,
         bandCorner = bandCorner,
-        rimStroke = Stroke(width = rimStrokeWidth),
         hoverCatTolerance = geometry.xAxis.step * 0.25,
     )
 }
@@ -1020,10 +932,10 @@ private fun buildPreparedLines(
                 close()
             }
             val topAlpha = when {
-                multiSeries && palette.isDark -> 0.17f
-                multiSeries -> 0.12f
-                palette.isDark -> 0.28f
-                else -> 0.20f
+                multiSeries && palette.isDark -> 0.10f
+                multiSeries -> 0.07f
+                palette.isDark -> 0.16f
+                else -> 0.11f
             }
             val gradTop = minOf(minY, baselineY)
             val gradBottom = maxOf(maxY, baselineY).coerceAtLeast(gradTop + 1f)
@@ -1206,19 +1118,12 @@ private fun DrawScope.drawPreparedBars(
             }
         }
 
-        // 1. Sculpted 4-stop vertical gradient (with top specular sheen baked in)
-        drawPath(path = bar.barPath, brush = bar.fillBrush, alpha = alpha)
+        // Flat solid fill
+        drawPath(path = bar.barPath, color = bar.color, alpha = alpha)
 
-        // Subtle luminous lift on active hovered bar without reallocating its gradient
+        // Subtle luminous lift on active hovered bar
         if (isHoveredBar) {
-            drawPath(path = bar.barPath, color = Color.White, alpha = 0.08f * alpha)
-        }
-
-        // 2. Inset bevel contour (no clipPath!)
-        val rimPath = bar.rimPath
-        val rimBrush = bar.rimBrush
-        if (rimPath != null && rimBrush != null) {
-            drawPath(path = rimPath, brush = rimBrush, alpha = alpha, style = barsData.rimStroke)
+            drawPath(path = bar.barPath, color = Color.White, alpha = 0.06f * alpha)
         }
     }
 }
@@ -1241,7 +1146,7 @@ private fun DrawScope.drawPreparedLinesBase(
         drawPath(path = areaPath, brush = areaBrush, alpha = seriesAlpha)
     }
 
-    // Pass 2: Crisp curves + resting ringed jewel markers
+    // Pass 2: Crisp curves + clean resting markers
     prepared.preparedLines.forEach { series ->
         val isEmphasized = hoveredSeriesIndex == series.seriesIndex
         val seriesAlpha = when {
@@ -1257,10 +1162,8 @@ private fun DrawScope.drawPreparedLinesBase(
         }
 
         if (series.showRestingNodes) {
-            val haloColor = series.color.copy(alpha = 0.16f * seriesAlpha)
             val ringColor = series.color.copy(alpha = seriesAlpha)
             series.screenPoints.forEach { point ->
-                drawCircle(color = haloColor, radius = prepared.restingHaloRadius, center = point)
                 drawCircle(color = palette.nodeCenterBg, radius = prepared.restingNodeRadius, center = point)
                 drawCircle(color = ringColor, radius = prepared.restingNodeRadius, center = point, style = prepared.nodeStroke)
             }
@@ -1327,7 +1230,7 @@ internal fun buildDonutSlices(
     }
 }
 
-// Precomputes all donut slice Paths, Brushes, shadow geometry, and default center readout once in drawWithCache.
+// Precomputes all donut slice Paths and default center readout once in drawWithCache.
 internal fun prepareDonutPlot(
     canvasWidth: Float,
     canvasHeight: Float,
@@ -1340,48 +1243,20 @@ internal fun prepareDonutPlot(
     allowImmediateCache: Boolean = true,
 ): PreparedDonutPlot = with(density) {
     val total = arcs.sumOf { it.value }
-    val hoverPop = 6.dp.toPx()
+    val hoverPop = 4.5.dp.toPx()
     val outerRadius = (min(canvasWidth, canvasHeight) / 2f - hoverPop - 2.dp.toPx()).coerceAtLeast(12f)
     val innerRadius = outerRadius * DONUT_INNER_RATIO
-    val ringThickness = outerRadius - innerRadius
     val midRadius = (outerRadius + innerRadius) / 2f
     val center = Offset(canvasWidth / 2f, canvasHeight / 2f)
 
-    // 2. Precomputed annular sectors + brushes (zero clipPath!)
     val minSweep = arcs.minOfOrNull { it.sweepAngle } ?: 0f
     val gapAngle = if (arcs.size > 1) {
-        val targetDeg = (2.4.dp.toPx() / midRadius * (180.0 / PI)).toFloat()
-        minOf(targetDeg, 2.6f, minSweep * 0.28f)
+        val targetDeg = (1.8.dp.toPx() / midRadius * (180.0 / PI)).toFloat()
+        minOf(targetDeg, 2.0f, minSweep * 0.25f)
     } else 0f
 
-    val innerStop = (innerRadius / outerRadius).coerceIn(0.1f, 0.9f)
-    val midStop = (innerStop + 1f) / 2f
-    val radialRadius = (outerRadius + 2.dp.toPx()).coerceAtLeast(1f)
-    val rimStrokeWidth = 1.dp.toPx()
-    val rimInset = rimStrokeWidth * 0.5f
     val liftDist = hoverPop * 0.85f
     val liftScale = (outerRadius + 1.5.dp.toPx()) / outerRadius
-
-    val diagStart = Offset(center.x - outerRadius, center.y - outerRadius)
-    val diagEnd = Offset(center.x + outerRadius, center.y + outerRadius)
-    val sharedSheenBrush = Brush.linearGradient(
-        colorStops = arrayOf(
-            0f to Color.White.copy(alpha = if (palette.isDark) 0.11f else 0.075f),
-            0.45f to Color.Transparent,
-            1f to Color.Black.copy(alpha = if (palette.isDark) 0.10f else 0.045f),
-        ),
-        start = diagStart,
-        end = diagEnd,
-    )
-    val sharedRimBrush = Brush.linearGradient(
-        colorStops = arrayOf(
-            0f to Color.White.copy(alpha = if (palette.isDark) 0.30f else 0.44f),
-            0.55f to Color.Transparent,
-            1f to Color.Black.copy(alpha = if (palette.isDark) 0.08f else 0.05f),
-        ),
-        start = diagStart,
-        end = diagEnd,
-    )
 
     val preparedSlices = arcs.map { arc ->
         val midAngleRad = ((arc.startAngle + arc.sweepAngle / 2f) * PI / 180.0).toFloat()
@@ -1398,56 +1273,19 @@ internal fun prepareDonutPlot(
             isFullCircle = isFullCircle,
         )
 
-        // Inset bevel rim stays 100% strictly inside the slice without needing clipPath(slicePath)
-        val rimPath = if (ringThickness > 4.dp.toPx()) {
-            val insetAngle = if (isFullCircle) 0f else ((rimInset / midRadius) * (180.0 / PI)).toFloat()
-            val insetSweep = (sliceSweep - insetAngle * 2f).coerceAtLeast(0.4f)
-            buildAnnularSectorPath(
-                center = center,
-                innerRadius = innerRadius + rimInset,
-                outerRadius = outerRadius - rimInset,
-                startAngle = sliceStart + insetAngle,
-                sweepAngle = insetSweep,
-                isFullCircle = isFullCircle,
-            )
-        } else null
-
-        val innerShade = arc.color.darken(0.06f)
-        val coreColor = arc.color
-        val outerTint = arc.color.lighten(0.06f)
-        val radialBrush = Brush.radialGradient(
-            colorStops = arrayOf(
-                0f to innerShade,
-                innerStop to innerShade,
-                midStop to coreColor,
-                0.96f to outerTint,
-                1f to coreColor,
-            ),
-            center = center,
-            radius = radialRadius,
-        )
-
         PreparedDonutSlice(
             arc = arc,
             liftOffset = Offset(cos(midAngleRad) * liftDist, sin(midAngleRad) * liftDist),
             liftScale = liftScale,
             slicePath = slicePath,
-            rimPath = rimPath,
-            radialBrush = radialBrush,
-            sheenBrush = sharedSheenBrush,
-            rimBrush = sharedRimBrush,
         )
     }
 
-    // 3. Pre-measure resting center total readout
+    // Pre-measure resting center total readout
     val canShowCenter = innerRadius >= 34.dp.toPx() && arcs.isNotEmpty()
     val maxTextWidth = (innerRadius * 1.54f).toInt().coerceAtLeast(1)
     var defaultTotalLayout: TextLayoutResult? = null
     var defaultTotalPos = Offset.Zero
-    var defaultAccentTopLeft = Offset.Zero
-    var defaultAccentSize = Size.Zero
-    var defaultAccentCorner = CornerRadius.Zero
-    val defaultAccentColor = arcs.firstOrNull()?.color?.copy(alpha = 0.55f) ?: Color.Transparent
     if (canShowCenter) {
         val totalText = formatGraphNumber(total)
         val baseSize = when {
@@ -1469,16 +1307,8 @@ internal fun prepareDonutPlot(
             overflow = TextOverflow.Ellipsis,
             constraints = Constraints(maxWidth = maxTextWidth),
         )
-        val accentW = minOf(22.dp.toPx(), innerRadius * 0.45f)
-        val accentH = 2.5.dp.toPx()
-        val gap = 6.dp.toPx()
-        val totalH = layout.size.height + gap + accentH
-        val topY = center.y - totalH / 2f
         defaultTotalLayout = layout
-        defaultTotalPos = Offset(center.x - layout.size.width / 2f, topY)
-        defaultAccentTopLeft = Offset(center.x - accentW / 2f, topY + layout.size.height + gap)
-        defaultAccentSize = Size(accentW, accentH)
-        defaultAccentCorner = CornerRadius(accentH / 2f)
+        defaultTotalPos = Offset(center.x - layout.size.width / 2f, center.y - layout.size.height / 2f)
     }
 
     PreparedDonutPlot(
@@ -1490,17 +1320,9 @@ internal fun prepareDonutPlot(
         innerRadius = innerRadius,
         midRadius = midRadius,
         hoverPopPx = hoverPop,
-        showInnerRing = innerRadius > 16.dp.toPx(),
-        innerRingRadius = innerRadius - 4.5.dp.toPx(),
-        innerRingStroke = Stroke(width = 1.dp.toPx()),
-        rimStroke = Stroke(width = rimStrokeWidth),
         slices = preparedSlices,
         defaultTotalLayout = defaultTotalLayout,
         defaultTotalPos = defaultTotalPos,
-        defaultAccentTopLeft = defaultAccentTopLeft,
-        defaultAccentSize = defaultAccentSize,
-        defaultAccentCorner = defaultAccentCorner,
-        defaultAccentColor = defaultAccentColor,
         canShowCenterReadout = canShowCenter,
         maxCenterTextWidth = maxTextWidth,
         palette = palette,
@@ -1541,48 +1363,28 @@ private fun DrawScope.drawPreparedDonutVector(
     fontFeatures: String?,
 ) {
     val palette = prepared.palette
+    val restingAlpha = if (hoveredSliceIndex != null) 0.48f else 1f
 
-    val restingAlpha = if (hoveredSliceIndex != null) 0.62f else 1f
-
-    // 1. Subtle inner watch-bezel hairline inside the donut hole
-    if (prepared.showInnerRing) {
-        drawCircle(
-            color = palette.donutInnerRing,
-            radius = prepared.innerRingRadius,
-            center = prepared.center,
-            style = prepared.innerRingStroke,
-        )
-    }
-
-    // 2. Resting sculpted annular sectors (non-hovered)
+    // 1. Flat annular sectors (non-hovered)
     var hoveredSlice: PreparedDonutSlice? = null
     prepared.slices.forEach { slice ->
         if (hoveredSliceIndex == slice.arc.sourceIndex) {
             hoveredSlice = slice
         } else {
-            drawPath(path = slice.slicePath, brush = slice.radialBrush, alpha = restingAlpha)
-            drawPath(path = slice.slicePath, brush = slice.sheenBrush, alpha = restingAlpha)
-            slice.rimPath?.let { rp ->
-                drawPath(path = rp, brush = slice.rimBrush, alpha = restingAlpha, style = prepared.rimStroke)
-            }
+            drawPath(path = slice.slicePath, color = slice.arc.color, alpha = restingAlpha)
         }
     }
 
-    // 3. Hovered lifted slice drawn cleanly on top with subtle lift & brighten
+    // 2. Hovered lifted slice drawn cleanly on top
     hoveredSlice?.let { slice ->
         translate(left = slice.liftOffset.x, top = slice.liftOffset.y) {
             scale(scale = slice.liftScale, pivot = prepared.center) {
-                drawPath(path = slice.slicePath, brush = slice.radialBrush)
-                drawPath(path = slice.slicePath, color = Color.White, alpha = 0.05f)
-                drawPath(path = slice.slicePath, brush = slice.sheenBrush)
-                slice.rimPath?.let { rp ->
-                    drawPath(path = rp, brush = slice.rimBrush, style = prepared.rimStroke)
-                }
+                drawPath(path = slice.slicePath, color = slice.arc.color)
             }
         }
     }
 
-    // 4. Center summary readout inside the donut hole
+    // 3. Center summary readout inside the donut hole
     if (prepared.canShowCenterReadout) {
         val hoveredArc = hoveredSliceIndex?.let { idx -> prepared.arcs.firstOrNull { it.sourceIndex == idx } }
         if (hoveredArc != null && textMeasurer != null && fontFamily != null) {
@@ -1601,12 +1403,6 @@ private fun DrawScope.drawPreparedDonutVector(
         } else {
             prepared.defaultTotalLayout?.let { layout ->
                 drawText(textLayoutResult = layout, color = palette.tooltipValue, topLeft = prepared.defaultTotalPos)
-                drawRoundRect(
-                    color = prepared.defaultAccentColor,
-                    topLeft = prepared.defaultAccentTopLeft,
-                    size = prepared.defaultAccentSize,
-                    cornerRadius = prepared.defaultAccentCorner,
-                )
             }
         }
     }
@@ -1783,11 +1579,12 @@ private fun DrawScope.drawPreparedTooltip(
     val top = tooltip.cardTop
     val cardW = tooltip.cardWidth
     val cardH = tooltip.cardHeight
-    val radiusPx = 10.dp.toPx()
+    val radiusPx = 8.dp.toPx()
     val radius = CornerRadius(radiusPx)
     val dotSize = 7.dp.toPx()
+    val strokePx = 0.75.dp.toPx()
 
-    // Frosted card surface + crisp hairline border
+    // Crisp flat tooltip surface + hairline border
     drawRoundRect(
         color = palette.tooltipBg,
         topLeft = Offset(left, top),
@@ -1796,17 +1593,16 @@ private fun DrawScope.drawPreparedTooltip(
     )
     drawRoundRect(
         color = palette.tooltipBorder,
-        topLeft = Offset(left + 0.5.dp.toPx(), top + 0.5.dp.toPx()),
-        size = Size((cardW - 1.dp.toPx()).coerceAtLeast(0f), (cardH - 1.dp.toPx()).coerceAtLeast(0f)),
-        cornerRadius = CornerRadius(9.5.dp.toPx()),
-        style = Stroke(width = 1.dp.toPx()),
+        topLeft = Offset(left + strokePx / 2f, top + strokePx / 2f),
+        size = Size((cardW - strokePx).coerceAtLeast(0f), (cardH - strokePx).coerceAtLeast(0f)),
+        cornerRadius = CornerRadius((radiusPx - strokePx / 2f).coerceAtLeast(0f)),
+        style = Stroke(width = strokePx),
     )
 
     tooltip.headerLayout?.let { hdr ->
         drawText(textLayoutResult = hdr, color = palette.tooltipTitle, topLeft = tooltip.headerPos)
     }
     tooltip.rows.forEach { row ->
-        drawCircle(color = row.color.copy(alpha = 0.22f), radius = dotSize * 0.72f, center = row.dotCenter)
         drawCircle(color = row.color, radius = dotSize / 2f, center = row.dotCenter)
         row.nameLayout?.let { nm ->
             drawText(textLayoutResult = nm, color = palette.tooltipMuted, topLeft = row.namePos)
@@ -1865,7 +1661,7 @@ internal fun TextMeasurer.measureGraphXLabel(
     }
 }
 
-internal const val DONUT_INNER_RATIO = 0.54f
+internal const val DONUT_INNER_RATIO = 0.58f
 internal const val SLANT_DEGREES = 40f
 internal const val SLANTED_LABEL_LENGTH = 72
 internal val SLANT_SIN = sin(SLANT_DEGREES * PI.toFloat() / 180f)

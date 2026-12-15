@@ -250,13 +250,13 @@ class GraphBarPieDrawTest {
             height = 240,
         )
         val barState = NoteeGraphUiState(
-            title = "Budget mensuel",
+            title = "Prévu et dépensé (€)",
             graphType = "bar",
             graphItems = listOf(
-                NoteeGraphItem("Revenus", noteeGraphColorOf("blue")!!, "", "€", listOf(0.0, 1.0, 2.0, 3.0), listOf(2400.0, 2550.0, 2480.0, 2700.0)),
-                NoteeGraphItem("Dépenses", noteeGraphColorOf("orange")!!, "", "€", listOf(0.0, 1.0, 2.0, 3.0), listOf(1650.0, 1820.0, 1590.0, 1740.0)),
+                NoteeGraphItem("prévu", noteeGraphColorOf("blue")!!, "", "", listOf(0.0, 1.0, 2.0, 3.0, 4.0), listOf(780.0, 350.0, 75.0, 119.1, 42.0)),
+                NoteeGraphItem("dépensé", noteeGraphColorOf("orange")!!, "", "", listOf(0.0, 1.0, 2.0, 3.0, 4.0), listOf(780.0, 312.4, 75.0, 164.0, 42.0)),
             ),
-            xLabels = listOf("Jan", "Fév", "Mar", "Avr"),
+            xLabels = listOf("Loyer", "Courses", "Transports", "Loisirs", "Abonnements"),
             height = 190,
         )
         val lineState = NoteeGraphUiState(

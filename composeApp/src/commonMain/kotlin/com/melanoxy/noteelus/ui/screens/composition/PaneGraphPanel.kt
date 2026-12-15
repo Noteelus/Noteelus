@@ -73,13 +73,11 @@ internal fun PaneGraph(item: CompositionItem.Graph, onEditInEditor: ((String) ->
     val isOpen = panels.openKey == item.key
     val interaction = remember { MutableInteractionSource() }
     val isHovered by interaction.collectIsHoveredAsState()
-    val hoverRing = Notee.colors.accent.copy(alpha = if (Notee.colors.isDark) 0.34f else 0.28f)
+    val groundState = animateColorAsState(
+        if (isHovered || isOpen) Notee.colors.insetBgSoft else Color.Transparent,
+    )
     val ringState = animateColorAsState(
-        when {
-            isOpen -> Notee.colors.focus
-            isHovered -> hoverRing
-            else -> Color.Transparent
-        }
+        if (isOpen) Notee.colors.focus else Color.Transparent,
     )
 
     Box(
@@ -99,21 +97,40 @@ internal fun PaneGraph(item: CompositionItem.Graph, onEditInEditor: ((String) ->
                 },
             )
     ) {
+        // Soft borderless hover/open ground behind the graph without recomposing NoteeGraph
+        Spacer(
+            Modifier
+                .matchParentSize()
+                .drawBehind {
+                    val ground = groundState.value
+                    if (ground.alpha > 0f) {
+                        val outset = 4.dp.toPx()
+                        drawRoundRect(
+                            color = ground,
+                            topLeft = Offset(0f, -outset),
+                            size = Size(size.width, size.height + 2f * outset),
+                            cornerRadius = CornerRadius(GraphCardRadius.toPx()),
+                        )
+                    }
+                }
+        )
         NoteeGraph(noteeGraphUiState = item.uiState)
-        // Draws the hover/focus ring in a sibling draw-only overlay so animating ringState
-        // never recomposes PaneGraph or invalidates NoteeGraph's canvas
+        // Focus ring drawn only while the settings panel is open
         Spacer(
             Modifier
                 .matchParentSize()
                 .drawBehind {
                     val ring = ringState.value
                     if (ring.alpha > 0f) {
+                        val outset = 4.dp.toPx()
                         val radius = CornerRadius(GraphCardRadius.toPx())
-                        val stroke = (if (isOpen) DefaultBorderSize else 1.5.dp).toPx()
+                        val stroke = DefaultBorderSize.toPx()
+                        val top = -outset + stroke / 2f
+                        val h = (size.height + 2f * outset - stroke).coerceAtLeast(0f)
                         drawRoundRect(
                             color = ring,
-                            topLeft = Offset(stroke / 2f, stroke / 2f),
-                            size = Size((size.width - stroke).coerceAtLeast(0f), (size.height - stroke).coerceAtLeast(0f)),
+                            topLeft = Offset(stroke / 2f, top),
+                            size = Size((size.width - stroke).coerceAtLeast(0f), h),
                             cornerRadius = CornerRadius((radius.x - stroke / 2f).coerceAtLeast(0f)),
                             style = Stroke(stroke),
                         )

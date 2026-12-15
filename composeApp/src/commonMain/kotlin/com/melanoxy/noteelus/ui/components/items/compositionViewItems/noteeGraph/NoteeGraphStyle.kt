@@ -12,18 +12,11 @@ import kotlin.math.pow
 import kotlin.math.round
 import kotlin.math.roundToLong
 
-// Visual palette for a graph card and its canvas, derived from the active Noteelus theme (Light,
-// Graphite, Ink, Moka). Light mode keeps translucent surface/border tints so the card harmonises
-// over any paper surface (note pane, PDF export, transparent preview scenes) while giving tactile
-// top-lit depth.
+// Visual palette for a minimalist graph canvas, derived from the active Noteelus theme (Light,
+// Graphite, Ink, Moka).
 @Immutable
 internal data class NoteeGraphPalette(
     val isDark: Boolean,
-    val cardTopBg: Color,
-    val cardBottomBg: Color,
-    val cardBorderTop: Color,
-    val cardBorderBottom: Color,
-    val cardInnerHighlight: Color,
     val gridLine: Color,
     val baseline: Color,
     val tickMark: Color,
@@ -31,11 +24,7 @@ internal data class NoteeGraphPalette(
     val hoverBand: Color,
     val crosshair: Color,
     val nodeCenterBg: Color,
-    val sliceSeparator: Color,
-    val donutInnerRing: Color,
-    val legendPillBg: Color,
-    val legendPillBorder: Color,
-    val legendPillHoverBg: Color,
+    val legendHoverBg: Color,
     val tooltipBg: Color,
     val tooltipBorder: Color,
     val tooltipTitle: Color,
@@ -50,25 +39,16 @@ internal fun rememberGraphPalette(): NoteeGraphPalette {
         if (colors.isDark) {
             NoteeGraphPalette(
                 isDark = true,
-                cardTopBg = Color.White.copy(alpha = 0.052f),
-                cardBottomBg = Color.White.copy(alpha = 0.016f),
-                cardBorderTop = Color.White.copy(alpha = 0.14f),
-                cardBorderBottom = Color.White.copy(alpha = 0.055f),
-                cardInnerHighlight = Color.White.copy(alpha = 0.09f),
-                gridLine = Color.White.copy(alpha = 0.085f),
-                baseline = Color.White.copy(alpha = 0.22f),
-                tickMark = Color.White.copy(alpha = 0.20f),
+                gridLine = Color.White.copy(alpha = 0.06f),
+                baseline = Color.White.copy(alpha = 0.15f),
+                tickMark = Color.White.copy(alpha = 0.14f),
                 axisLabel = colors.textMuted,
-                hoverBand = Color.White.copy(alpha = 0.05f),
-                crosshair = Color.White.copy(alpha = 0.28f),
+                hoverBand = Color.White.copy(alpha = 0.04f),
+                crosshair = Color.White.copy(alpha = 0.22f),
                 nodeCenterBg = colors.cardBg,
-                sliceSeparator = colors.cardBg,
-                donutInnerRing = Color.White.copy(alpha = 0.09f),
-                legendPillBg = Color.White.copy(alpha = 0.055f),
-                legendPillBorder = Color.White.copy(alpha = 0.09f),
-                legendPillHoverBg = Color.White.copy(alpha = 0.11f),
+                legendHoverBg = Color.White.copy(alpha = 0.07f),
                 tooltipBg = colors.menuBg.copy(alpha = 0.96f),
-                tooltipBorder = Color.White.copy(alpha = 0.14f),
+                tooltipBorder = Color.White.copy(alpha = 0.09f),
                 tooltipTitle = colors.textMuted,
                 tooltipValue = colors.text,
                 tooltipMuted = colors.textMuted,
@@ -76,55 +56,23 @@ internal fun rememberGraphPalette(): NoteeGraphPalette {
         } else {
             NoteeGraphPalette(
                 isDark = false,
-                // Crisp airy alabaster surface wash over white paper (keeps light mode bright & pure)
-                cardTopBg = Color(0xFF64748B).copy(alpha = 0.006f),
-                cardBottomBg = Color(0xFF64748B).copy(alpha = 0.024f),
-                cardBorderTop = Color(0xFF0F172A).copy(alpha = 0.09f),
-                cardBorderBottom = Color(0xFF0F172A).copy(alpha = 0.13f),
-                cardInnerHighlight = Color.White.copy(alpha = 0.90f),
-                gridLine = Color(0xFF0F172A).copy(alpha = 0.075f),
-                baseline = Color(0xFF0F172A).copy(alpha = 0.18f),
-                tickMark = Color(0xFF0F172A).copy(alpha = 0.16f),
+                gridLine = Color(0xFF0F172A).copy(alpha = 0.055f),
+                baseline = Color(0xFF0F172A).copy(alpha = 0.14f),
+                tickMark = Color(0xFF0F172A).copy(alpha = 0.13f),
                 // Refined slate-charcoal (R=0.29, G=0.32, B=0.37) — softer than pure black, crisp contrast
                 axisLabel = Color(0xFF4B525E),
-                hoverBand = Color(0xFF0F172A).copy(alpha = 0.035f),
-                crosshair = Color(0xFF0F172A).copy(alpha = 0.24f),
+                hoverBand = Color(0xFF0F172A).copy(alpha = 0.03f),
+                crosshair = Color(0xFF0F172A).copy(alpha = 0.18f),
                 nodeCenterBg = Color.White,
-                sliceSeparator = Color.White,
-                donutInnerRing = Color(0xFF0F172A).copy(alpha = 0.065f),
-                legendPillBg = Color(0xFF0F172A).copy(alpha = 0.032f),
-                legendPillBorder = Color(0xFF0F172A).copy(alpha = 0.075f),
-                legendPillHoverBg = Color(0xFF0F172A).copy(alpha = 0.07f),
+                legendHoverBg = Color(0xFF0F172A).copy(alpha = 0.05f),
                 tooltipBg = Color.White.copy(alpha = 0.97f),
-                tooltipBorder = Color(0xFF0F172A).copy(alpha = 0.11f),
+                tooltipBorder = Color(0xFF0F172A).copy(alpha = 0.08f),
                 tooltipTitle = Color(0xFF64748B),
                 tooltipValue = Color(0xFF1E293B),
                 tooltipMuted = Color(0xFF64748B),
             )
         }
     }
-}
-
-// Mixes this colour toward white by [fraction] (0..1) while preserving alpha
-internal fun Color.lighten(fraction: Float): Color {
-    val t = fraction.coerceIn(0f, 1f)
-    return Color(
-        red = red + (1f - red) * t,
-        green = green + (1f - green) * t,
-        blue = blue + (1f - blue) * t,
-        alpha = alpha,
-    )
-}
-
-// Mixes this colour toward deep slate-black by [fraction] (0..1) while preserving alpha
-internal fun Color.darken(fraction: Float): Color {
-    val t = fraction.coerceIn(0f, 1f)
-    return Color(
-        red = red * (1f - t),
-        green = green * (1f - t),
-        blue = blue * (1f - t),
-        alpha = alpha,
-    )
 }
 
 // Clean human-friendly number formatting for tooltips and the donut center summary: drops trailing
