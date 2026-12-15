@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.211",
+  "version": "1.0.212",
   "publishedAt": "2026-12-15",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.211",
-  "summary": "- Added **Agenda** subtask reordering via drag-and-drop inside board task cards (with up/down controls in task dialogs), individual drag-and-drop of subtasks directly onto calendar days (and between days in **Columns** view), and per-subtask note attachment and creation. - Aggregated subtask-linked notes and scheduled subtask date ranges onto parent **Agenda** task cards (with quick note count and next-due badges when collapsed, and clickable note chips and schedule jumps when expanded). - Collapsed expanded **Agenda** task cards automatically when clicking outside or opening another task card.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.212",
+  "summary": "- Allowed linking either notes or attachments (PJ) to **Agenda** tasks and subtasks via a tabbed picker, displaying clickable attachment chips and automatically reporting the host notes where linked attachments live onto the parent task. - Eliminated vertical hover layout shifts across **Agenda** subtasks, day tasks, and scheduled subtask rows. - Made the **Agenda** subtask drag preview smaller, translucent, and offset from the cursor with a zero-shift insertion line so drop targets remain clearly visible.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.211-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.211/Noteelus-1.0.211-mac-apple-silicon.pkg",
-      "size": 147848639,
-      "sha256": "292d905a39dfdc6028a1789a29a3597b13cb77203b96f8ed04f29c7a332e3552"
+      "name": "Noteelus-1.0.212-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.212/Noteelus-1.0.212-mac-apple-silicon.pkg",
+      "size": 147979578,
+      "sha256": "17edfa0cbcc34161a05a13f808497de0138cb740d810dc38703b500991574363"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.211-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.211/Noteelus-1.0.211-mac-intel.pkg",
-      "size": 161145707,
-      "sha256": "a803a6d883fc3325be59fc85ee35f73af6dac631596b0af520454fdd8ea960cb"
+      "name": "Noteelus-1.0.212-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.212/Noteelus-1.0.212-mac-intel.pkg",
+      "size": 161276753,
+      "sha256": "e3011b8bcb766efd6bff4ebc8458ea282cb937d15b19aade811cedf7e2844356"
     },
     "windows": {
-      "name": "Noteelus-1.0.211-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.211/Noteelus-1.0.211-windows.exe",
-      "size": 110976191,
-      "sha256": "1db99e54949df1b42e970dae61fafc7287781adbb89d63467f8a5ac837f5ba27"
+      "name": "Noteelus-1.0.212-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.212/Noteelus-1.0.212-windows.exe",
+      "size": 111086685,
+      "sha256": "315cba0a2efa9f377ee74e19fcdeadcb3449ec29196835fa942131d8ab77b798"
     },
     "android": {
-      "name": "Noteelus-1.0.211-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.211/Noteelus-1.0.211-android.apk",
-      "size": 16352714,
-      "sha256": "f3af5ab2fe3d561591715e02e1cca14a03cf35ac87389c8ecd5557125d156576"
+      "name": "Noteelus-1.0.212-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.212/Noteelus-1.0.212-android.apk",
+      "size": 16369890,
+      "sha256": "4f13a2315743827fdda3f9a903ca751f1eb8bd94e723f0753439e8a4f489bb34"
     }
   }
 }
