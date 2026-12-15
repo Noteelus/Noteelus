@@ -345,6 +345,10 @@ private fun NoteeLargeContent(
     // rebuilding the pane, sibling galleries merging/shifting itemKeys, or OnlineOnly <-> Video
     // transitions keep its zoom, its gestures, and its video playing uninterrupted
     val shownStable = viewer.shownStableKey ?: (entry.file.name to 0)
+    val initialStableKey = remember { shownStable }
+    var hasNavigatedInViewer by remember { mutableStateOf(false) }
+    if (shownStable != initialStableKey) hasNavigatedInViewer = true
+    var autoPlayOnNavigate by remember { mutableStateOf(false) }
     val zoom = remember(shownStable) { NoteeLargeZoom() }
     LaunchedEffect(isFullScreen) { zoom.fit() }
     val place = remember { NoteeLargePlace() }
@@ -434,7 +438,7 @@ private fun NoteeLargeContent(
                     val late = withTimeoutOrNull(LEFT_PLAYING_MILLIS) {
                         left.uiState.playback.first { it?.matches(left.file) == true && it.isPlaying }
                     }
-                    if (late != null && viewer.shownStableKey != shownStable) pauseLeft()
+                    if (late != null && viewer.shownStableKey != shownStable && viewer.shownEntry?.file?.playbackKey != left.file.playbackKey) pauseLeft()
                 }
             }
         }
@@ -469,6 +473,21 @@ private fun NoteeLargeContent(
 
     val playback by entry.uiState.playback.collectAsStateWithLifecycle()
     val ownPlayback = playback?.takeIf { it.matches(entry.file) }
+    if ((entry.kind == NoteeLargeKind.Video || entry.kind == NoteeLargeKind.Audio) &&
+        (ownPlayback?.isPlaying == true || ownPlayback?.isLoading == true)
+    ) {
+        autoPlayOnNavigate = true
+    }
+    LaunchedEffect(shownStable) {
+        if (!hasNavigatedInViewer || !autoPlayOnNavigate) return@LaunchedEffect
+        if (entry.kind != NoteeLargeKind.Video && entry.kind != NoteeLargeKind.Audio) return@LaunchedEffect
+        if (!entry.uiState.playsItself) return@LaunchedEffect
+        if (entry.uiState.kind == NoteeAttachmentKind.OnlineOnly && entry.uiState.onPlayStream == null) return@LaunchedEffect
+        val current = entry.uiState.playback.value?.takeIf { it.matches(entry.file) }
+        if (current?.isPlaying != true && current?.isLoading != true) {
+            entry.playOrPauseMedia()
+        }
+    }
     val counter = if (count > 1) "${at + 1} / $count" else null
     val toggleTouchControls: () -> Unit = {
         if (isAtRest) {
