@@ -17,6 +17,18 @@
     <priority>0.9</priority>
   </url>
   <url>
+    <loc>https://noteelus.github.io/compare/notion-alternative/</loc>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/compare/obsidian-alternative/</loc>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/compare/math-charts-notes-app/</loc>
+    <priority>0.85</priority>
+  </url>
+  <url>
     <loc>https://noteelus.github.io/release-notes/</loc>
     <priority>0.8</priority>
   </url>
