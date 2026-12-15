@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.210",
+  "version": "1.0.211",
   "publishedAt": "2026-12-15",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.210",
-  "summary": "- Made **Agenda** event linked notes visible and accessible in one click across **Columns** view, **List** view, **Focus** view, and all-day/short events (with interactive note chips, compact icon badges with tooltips, and an **Open** button inside the Edit Event dialog), and fixed `calendarId`/offline-sync persistence for linked notes on local and offline-created events. - Added a first-class **PDF** attachment card with built-in viewer and gallery thumbnails, and displayed file extensions on attachment chips and rows. - Improved **Google Drive** sharing with a dedicated submenu, live progress loader, shared indicators, and universal Drive folder / `.ntls` sharing modes. - Fixed the **Windows** system tray popover to open on left/right click and stay hidden from the taskbar.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.211",
+  "summary": "- Added **Agenda** subtask reordering via drag-and-drop inside board task cards (with up/down controls in task dialogs), individual drag-and-drop of subtasks directly onto calendar days (and between days in **Columns** view), and per-subtask note attachment and creation. - Aggregated subtask-linked notes and scheduled subtask date ranges onto parent **Agenda** task cards (with quick note count and next-due badges when collapsed, and clickable note chips and schedule jumps when expanded). - Collapsed expanded **Agenda** task cards automatically when clicking outside or opening another task card.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.210-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.210/Noteelus-1.0.210-mac-apple-silicon.pkg",
-      "size": 147645710,
-      "sha256": "b95ca09077337402760b0b2c99b88c69ce3380dbc0baae7450f0d0e9b685c834"
+      "name": "Noteelus-1.0.211-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.211/Noteelus-1.0.211-mac-apple-silicon.pkg",
+      "size": 147848639,
+      "sha256": "292d905a39dfdc6028a1789a29a3597b13cb77203b96f8ed04f29c7a332e3552"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.210-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.210/Noteelus-1.0.210-mac-intel.pkg",
-      "size": 160941404,
-      "sha256": "9b4ee2c97282f409813dfad3103fe30dc663805dacbce4b5f7b7324bbebc5f97"
+      "name": "Noteelus-1.0.211-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.211/Noteelus-1.0.211-mac-intel.pkg",
+      "size": 161145707,
+      "sha256": "a803a6d883fc3325be59fc85ee35f73af6dac631596b0af520454fdd8ea960cb"
     },
     "windows": {
-      "name": "Noteelus-1.0.210-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.210/Noteelus-1.0.210-windows.exe",
-      "size": 110759690,
-      "sha256": "6abce9c657af1778e6adf689ff95266a31f41049379d7694cca2bdf232ce5678"
+      "name": "Noteelus-1.0.211-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.211/Noteelus-1.0.211-windows.exe",
+      "size": 110976191,
+      "sha256": "1db99e54949df1b42e970dae61fafc7287781adbb89d63467f8a5ac837f5ba27"
     },
     "android": {
-      "name": "Noteelus-1.0.210-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.210/Noteelus-1.0.210-android.apk",
-      "size": 16319294,
-      "sha256": "9a5961773650cfd5792c29a2c57eaadfd5ed0b26ac014210b20d3c9763ca3a95"
+      "name": "Noteelus-1.0.211-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.211/Noteelus-1.0.211-android.apk",
+      "size": 16352714,
+      "sha256": "f3af5ab2fe3d561591715e02e1cca14a03cf35ac87389c8ecd5557125d156576"
     }
   }
 }
