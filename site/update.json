@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.213",
+  "version": "1.0.215",
   "publishedAt": "2026-12-15",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.213",
-  "summary": "- Streamlined the **Agenda** link picker to **Notes** and **Attachments** tabs, allowing inline note creation directly from **Notes** and inline disk attachment import (into an existing or new host note) directly from **Attachments**. - Added **Agenda** side-note navigation tabs aggregating pinned, day, and task-linked notes in the split view. - Personalized file and PDF attachment cards with extension-specific styling.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.215",
+  "summary": "- Unified **Agenda** creation so calendar days create events directly (including the day column `+` button) while tasks live in **Tasks & Notes** and appear on days when scheduled. - Allowed linking **Google Calendar** events and **Agenda** tasks (in addition to notes and attachments) directly to tasks and subtasks, aggregating linked events and tasks onto parent board cards with one-click navigation. - Switched the **Agenda** link buttons and `+ Link` action from a note icon to a dedicated link chain icon. - Added **EmbeddingGemma** semantic suggestions and hybrid search in the **Agenda** association picker. - Kept attachment card surfaces neutral with the accent highlight on the badge and icon. - Fixed duplicate **Google Calendar** event entries caused by legacy `\"primary\"` fallback keys, unremoved local events after Google Calendar connection, recurring master+instance overlap, and deselected calendar caches.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.213-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.213/Noteelus-1.0.213-mac-apple-silicon.pkg",
-      "size": 148124520,
-      "sha256": "183a476d02cd79b88468ff32907bc0ab7f39c8800e1148d57b490989aa6d7fd7"
+      "name": "Noteelus-1.0.215-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.215/Noteelus-1.0.215-mac-apple-silicon.pkg",
+      "size": 148469150,
+      "sha256": "83cf06e3f39dbd10adea9f46b6805aed8cfa995d88b7d97c98d9cf3c58c931ee"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.213-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.213/Noteelus-1.0.213-mac-intel.pkg",
-      "size": 161411341,
-      "sha256": "deebeb734abbbf672b956d7bc4d1c51064c6908115c196ec2033030240faffd4"
+      "name": "Noteelus-1.0.215-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.215/Noteelus-1.0.215-mac-intel.pkg",
+      "size": 161761555,
+      "sha256": "f841b29f2c43ef197c95b09f11b65419d86b8eebb6c6565aa82a5f05734b7bd6"
     },
     "windows": {
-      "name": "Noteelus-1.0.213-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.213/Noteelus-1.0.213-windows.exe",
-      "size": 111226080,
-      "sha256": "5fa8a83ba2201522e8b19ea6cc6ecd872927e3117471bb96c8037fdf48758b32"
+      "name": "Noteelus-1.0.215-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.215/Noteelus-1.0.215-windows.exe",
+      "size": 111574217,
+      "sha256": "f4c1ff6df232d3fa0e5be3406b2b71590b077186d4ed4bb51bf6930de47ce9ee"
     },
     "android": {
-      "name": "Noteelus-1.0.213-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.213/Noteelus-1.0.213-android.apk",
-      "size": 16386758,
-      "sha256": "f55f15400f58d6d971f9a0e80e92d0e384efc81d627ef44c11619705ef07748b"
+      "name": "Noteelus-1.0.215-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.215/Noteelus-1.0.215-android.apk",
+      "size": 16453682,
+      "sha256": "741df4e7ba3543d932dcf4f1be192fd8948138b09676ed62cd779394ffc61047"
     }
   }
 }
