@@ -2446,4 +2446,9 @@
     <string name="agenda_day_zone_task_singular">任务</string>
     <string name="agenda_day_zone_subtask_singular">子任务</string>
     <string name="agenda_day_zone_subtasks_plural">子任务</string>
+    <string name="agenda_event_date_from">从</string>
+    <string name="agenda_event_date_to">至</string>
+    <string name="agenda_event_days_count">%1$d 天</string>
+    <string name="agenda_event_prev_month_a11y">上个月</string>
+    <string name="agenda_event_next_month_a11y">下个月</string>
 </resources>

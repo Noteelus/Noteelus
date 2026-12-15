@@ -278,13 +278,14 @@ class AgendaCalendarSyncService(
                     agendaDao.deleteCalendarEventByKey(accountEmail, row.calendarId, row.eventId)
                 }
                 DIRTY_UPSERT -> {
+                    val (spanStart, spanEnd) = row.inclusiveDateSpan()
                     val startParts = if (row.allDay) {
-                        LocalDateTimeParts(AgendaDate.fromEpochDay(row.startEpochMs / 86_400_000L), 0, 0)
+                        LocalDateTimeParts(spanStart, 0, 0)
                     } else {
                         AgendaDate.fromEpochMillisToLocalDateTime(row.startEpochMs)
                     }
                     val endParts = if (row.allDay) {
-                        LocalDateTimeParts(AgendaDate.fromEpochDay(row.endEpochMs / 86_400_000L), 0, 0)
+                        LocalDateTimeParts(spanEnd, 0, 0)
                     } else {
                         AgendaDate.fromEpochMillisToLocalDateTime(row.endEpochMs)
                     }
@@ -304,6 +305,7 @@ class AgendaCalendarSyncService(
                         } else {
                             null
                         },
+                        endDateIso = endParts.date.toIso(),
                     )
                     val created = api.upsertEvent(
                         accountEmail = accountEmail,
@@ -546,14 +548,15 @@ class AgendaCalendarSyncService(
         accountEmailOverride: String? = null,
     ): SavedCalendarEventRef {
         val date = AgendaDate.parse(draft.dateIso) ?: AgendaDate.today(clock)
+        val endDate = draft.resolvedEndDate(date)
         val startMs: Long
         val endMs: Long
         if (draft.allDay) {
             startMs = date.toEpochDay() * 86_400_000L
-            endMs = date.plusDays(1).toEpochDay() * 86_400_000L
+            endMs = endDate.plusDays(1).toEpochDay() * 86_400_000L
         } else {
             startMs = date.toLocalEpochMillis(draft.startHour, draft.startMinute)
-            val candidateEnd = date.toLocalEpochMillis(draft.endHour, draft.endMinute)
+            val candidateEnd = endDate.toLocalEpochMillis(draft.endHour, draft.endMinute)
             endMs = if (candidateEnd > startMs) candidateEnd else startMs + 3_600_000L
         }
 

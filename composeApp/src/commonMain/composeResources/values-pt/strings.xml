@@ -2475,4 +2475,9 @@
     <string name="agenda_day_zone_task_singular">Tarefa</string>
     <string name="agenda_day_zone_subtask_singular">Subtarefa</string>
     <string name="agenda_day_zone_subtasks_plural">Subtarefas</string>
+    <string name="agenda_event_date_from">De</string>
+    <string name="agenda_event_date_to">Até</string>
+    <string name="agenda_event_days_count">%1$d d</string>
+    <string name="agenda_event_prev_month_a11y">Mês anterior</string>
+    <string name="agenda_event_next_month_a11y">Mês seguinte</string>
 </resources>

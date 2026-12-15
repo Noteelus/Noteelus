@@ -55,6 +55,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.times
 import com.melanoxy.noteelus.data.agenda.AgendaCalendarEventView
 import com.melanoxy.noteelus.data.agenda.AgendaDate
+import com.melanoxy.noteelus.data.agenda.inclusiveDateSpan
+import com.melanoxy.noteelus.data.agenda.spanDayCount
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
@@ -255,7 +257,16 @@ fun AgendaDayHourlyTimeline(
                         }
                         var titleTruncated by remember(ev.eventId, ev.title) { mutableStateOf(false) }
                         var noteBadgeHovered by remember(ev.eventId) { mutableStateOf(false) }
-                        val showHoverCard = titleTruncated || !ev.location.isNullOrBlank() || (compact && evView.linkedNoteTitle != null)
+                        val (spanStart, spanEnd) = remember(ev.startEpochMs, ev.endEpochMs, ev.allDay) {
+                            ev.inclusiveDateSpan()
+                        }
+                        val spanDays = remember(spanStart, spanEnd) {
+                            (spanEnd.toEpochDay() - spanStart.toEpochDay() + 1L).toInt().coerceAtLeast(1)
+                        }
+                        val dayIndexInSpan = remember(date, spanStart, spanDays) {
+                            (date.toEpochDay() - spanStart.toEpochDay() + 1L).toInt().coerceIn(1, spanDays)
+                        }
+                        val showHoverCard = titleTruncated || spanDays > 1 || !ev.location.isNullOrBlank() || (compact && evView.linkedNoteTitle != null)
 
                         AgendaHoverInfoBox(
                             enabled = showHoverCard,
@@ -296,6 +307,18 @@ fun AgendaDayHourlyTimeline(
                                     style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
                                     modifier = Modifier.weight(1f),
                                 )
+                                if (spanDays > 1) {
+                                    Text(
+                                        text = "$dayIndexInSpan/$spanDays",
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        style = NoteeStyle().copy(
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Notee.colors.textMuted,
+                                        ),
+                                    )
+                                }
                                 if (evView.linkedNoteTitle != null) {
                                     if (compact) {
                                         AgendaEventLinkedNoteIconBadge(
@@ -477,7 +500,8 @@ fun AgendaDayHourlyTimeline(
                     }
                     var titleTruncated by remember(ev.eventId, ev.title, colWidth, blockHeightDp) { mutableStateOf(false) }
                     var noteBadgeHovered by remember(ev.eventId) { mutableStateOf(false) }
-                    val showHoverCard = titleTruncated || isSingleLine || compact || !ev.location.isNullOrBlank() || showCompactNoteBadge
+                    val timedSpanDays = remember(ev.startEpochMs, ev.endEpochMs, ev.allDay) { ev.spanDayCount() }
+                    val showHoverCard = titleTruncated || isSingleLine || compact || timedSpanDays > 1 || !ev.location.isNullOrBlank() || showCompactNoteBadge
 
                     val tintAlpha = if (Notee.colors.isDark) {
                         when {

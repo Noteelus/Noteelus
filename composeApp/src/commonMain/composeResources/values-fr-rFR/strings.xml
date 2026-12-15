@@ -2470,4 +2470,9 @@
     <string name="agenda_day_zone_task_singular">Tâche</string>
     <string name="agenda_day_zone_subtask_singular">Sous-tâche</string>
     <string name="agenda_day_zone_subtasks_plural">Sous-tâches</string>
+    <string name="agenda_event_date_from">Du</string>
+    <string name="agenda_event_date_to">Au</string>
+    <string name="agenda_event_days_count">%1$d j</string>
+    <string name="agenda_event_prev_month_a11y">Mois précédent</string>
+    <string name="agenda_event_next_month_a11y">Mois suivant</string>
 </resources>

@@ -22,6 +22,7 @@ import com.melanoxy.noteelus.data.agenda.AgendaScheduledSubtaskView
 import com.melanoxy.noteelus.data.agenda.AgendaSubtaskView
 import com.melanoxy.noteelus.data.agenda.AgendaTaskView
 import com.melanoxy.noteelus.data.agenda.AgendaWeekSnapshot
+import com.melanoxy.noteelus.data.agenda.GoogleCalendarEventDraft
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetInstanceEntity
@@ -37,6 +38,7 @@ import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaBoardTaskChip
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaCalendarFocusTarget
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaDesktopContent
+import com.melanoxy.noteelus.ui.screens.agenda.AgendaEventDialog
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaUiCallbacks
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.Notee
@@ -752,6 +754,186 @@ class AgendaNavigationAndHoverTest {
                 assertNotNull(
                     scene.boundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == "TÂCHE" } == true },
                     "Expected TÂCHE header for single task day",
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun eventDialogAllowsCrossMonthMultiDayRangeSelectionAndPreservesExistingSpan() {
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.FRANCE)
+        try {
+            val weekStart = AgendaDate(2026, 12, 14)
+            val weekDays = (0..6).map { weekStart.plusDays(it) }
+            val savedDrafts = mutableListOf<GoogleCalendarEventDraft>()
+
+            TestScene(width = 960, height = 840, density = 1f) {
+                NoteeTheme(themeMode = ThemeMode.Dark, darkBackground = DarkBackground.Graphite, accent = AccentColor.Coral) {
+                    AgendaEventDialog(
+                        weekDays = weekDays,
+                        initialDateIso = "2026-12-18",
+                        existingEvent = null,
+                        initialTitle = "Vacances de Noël",
+                        linkableNotes = emptyList(),
+                        onDismiss = {},
+                        onSave = { draft, _, _ -> savedDrafts += draft },
+                    )
+                }
+            }.use { scene ->
+                scene.renderFrame()
+
+                val endPill = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_event_end_date_pill" },
+                )
+                scene.clickAt(endPill.center.x, endPill.center.y)
+                scene.renderFrame()
+
+                val nextMonth = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_event_cal_next_month" },
+                )
+                scene.clickAt(nextMonth.center.x, nextMonth.center.y)
+                scene.renderFrame()
+
+                val jan3 = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_event_cal_day_2027-01-03" },
+                )
+                scene.clickAt(jan3.center.x, jan3.center.y)
+                scene.renderFrame()
+
+                val badgeNode = assertNotNull(findNodeByTag(scene, "agenda_event_days_badge"))
+                assertTrue(collectTextUnder(badgeNode).any { it == "17 j" }, "Expected 17 j duration badge")
+
+                val saveBtn = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == "Enregistrer" } == true },
+                )
+                scene.clickAt(saveBtn.center.x, saveBtn.center.y)
+                scene.renderFrame()
+            }
+
+            assertEquals(1, savedDrafts.size)
+            assertEquals("2026-12-18", savedDrafts.single().dateIso)
+            assertEquals("2027-01-03", savedDrafts.single().endDateIso)
+            assertTrue(savedDrafts.single().allDay, "Selecting a multi-day span on a new event should auto-enable all-day")
+
+            // Editing an existing multi-day event must preserve its full span
+            val existingMultiDay = AgendaCalendarEventCacheEntity(
+                accountEmail = "perso@example.com",
+                calendarId = "primary",
+                eventId = "ev-vacances",
+                spaceId = 1L,
+                title = "Vacances",
+                startEpochMs = AgendaDate(2026, 12, 20).toEpochDay() * 86_400_000L,
+                endEpochMs = AgendaDate(2026, 12, 29).toEpochDay() * 86_400_000L,
+                allDay = true,
+            )
+            val editedDrafts = mutableListOf<GoogleCalendarEventDraft>()
+            TestScene(width = 960, height = 840, density = 1f) {
+                NoteeTheme(themeMode = ThemeMode.Dark, darkBackground = DarkBackground.Graphite, accent = AccentColor.Coral) {
+                    AgendaEventDialog(
+                        weekDays = weekDays,
+                        initialDateIso = "2026-12-20",
+                        existingEvent = existingMultiDay,
+                        linkableNotes = emptyList(),
+                        onDismiss = {},
+                        onSave = { draft, _, _ -> editedDrafts += draft },
+                    )
+                }
+            }.use { scene ->
+                scene.renderFrame()
+                val badgeNode = assertNotNull(findNodeByTag(scene, "agenda_event_days_badge"))
+                assertTrue(collectTextUnder(badgeNode).any { it == "9 j" }, "Expected existing 9 j badge")
+
+                val saveBtn = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == "Enregistrer" } == true },
+                )
+                scene.clickAt(saveBtn.center.x, saveBtn.center.y)
+                scene.renderFrame()
+            }
+
+            assertEquals(1, editedDrafts.size)
+            assertEquals("2026-12-20", editedDrafts.single().dateIso)
+            assertEquals("2026-12-28", editedDrafts.single().endDateIso)
+            assertTrue(editedDrafts.single().allDay)
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun multiDayAllDayEventShowsDayCounterAndFullRangeOnHover() {
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.FRANCE)
+        try {
+            val weekStart = AgendaDate(2026, 12, 21) // Monday (day 2 of Dec 20..28)
+            val monIso = weekStart.toIso()
+            val multiDayEvent = AgendaCalendarEventView(
+                event = AgendaCalendarEventCacheEntity(
+                    accountEmail = "perso@example.com",
+                    calendarId = "primary",
+                    eventId = "ev-vacances",
+                    spaceId = 1L,
+                    title = "Vacances",
+                    startEpochMs = AgendaDate(2026, 12, 20).toEpochDay() * 86_400_000L,
+                    endEpochMs = AgendaDate(2026, 12, 29).toEpochDay() * 86_400_000L,
+                    allDay = true,
+                    colorHex = "#74D3AE",
+                ),
+                linkedNoteId = null,
+                linkedNoteTitle = null,
+            )
+
+            val snapshot = AgendaWeekSnapshot(
+                weekStart = weekStart,
+                weekIso = weekStart.isoWeekKey(),
+                templates = emptyList(),
+                magnetInstancesByDay = emptyMap(),
+                dayTasksByDay = emptyMap(),
+                weeklyTasks = emptyList(),
+                rolloverOpenTasks = emptyList(),
+                rolloverDismissed = true,
+                weeklyGoal = "",
+                pinnedNotes = emptyList(),
+                eventsByDay = mapOf(monIso to listOf(multiDayEvent)),
+            )
+
+            TestScene(width = 1120, height = 820, density = 1f) {
+                NoteeTheme(themeMode = ThemeMode.Dark, darkBackground = DarkBackground.Graphite, accent = AccentColor.Coral) {
+                    AgendaDesktopContent(
+                        snapshot = snapshot,
+                        today = weekStart,
+                        selectedDateIso = monIso,
+                        viewMode = AgendaDesktopViewMode.Columns,
+                        stripOpen = false,
+                        spaces = sampleSpaces(),
+                        activeSpace = sampleSpaces().first(),
+                        defaultAccent = AccentColor.Coral,
+                        syncStatus = AgendaCalendarSyncStatus.Idle,
+                        isCalendarConnected = true,
+                        hoverDelayMillis = 20L,
+                        callbacks = emptyCallbacks(),
+                    )
+                }
+            }.use { scene ->
+                scene.renderFrame()
+                val pillNode = assertNotNull(findNodeByTag(scene, "agenda_timeline_event_ev-vacances"))
+                val pillTexts = collectTextUnder(pillNode)
+                assertTrue(pillTexts.any { it == "2/9" }, "Expected 2/9 day counter in $pillTexts")
+
+                val pillBounds = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_timeline_event_ev-vacances" },
+                )
+                scene.hoverAt(pillBounds.center.x, pillBounds.center.y)
+                waitForCondition(scene, "multi-day event hover card") {
+                    findNodeByTag(scene, "agenda_event_hover_ev-vacances") != null
+                }
+                val hoverTexts = collectTextUnder(assertNotNull(findNodeByTag(scene, "agenda_event_hover_ev-vacances")))
+                assertTrue(hoverTexts.any { it.contains("Vacances") }, "Expected event title in $hoverTexts")
+                assertTrue(
+                    hoverTexts.any { it.contains("20 déc.") && it.contains("28 déc.") && it.contains("9 j") },
+                    "Expected full multi-day range in $hoverTexts",
                 )
             }
         } finally {
