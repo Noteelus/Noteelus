@@ -82,21 +82,28 @@ fun NoteeDialogTextField(
     isError: Boolean = false,
     isPassword: Boolean = false,
     singleLine: Boolean = true,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    minLines: Int = 1,
     textStyle: TextStyle? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     onEnter: (() -> Unit)? = null,
+    leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
+    val isHovered by interactionSource.collectIsHoveredAsState()
     var passwordVisible by remember { mutableStateOf(false) }
     LaunchedEffect(value.isEmpty()) {
         if (value.isEmpty()) passwordVisible = false
     }
 
-    val effectiveStyle = (textStyle ?: NoteeStyle().copy(fontSize = 14.sp, fontWeight = FontWeight.Normal))
-        .copy(color = if (enabled) Notee.colors.text else Notee.colors.textMuted)
+    val effectiveStyle = (textStyle ?: NoteeStyle().copy(
+        fontSize = 14.sp,
+        lineHeight = if (singleLine) 18.sp else 20.sp,
+        fontWeight = FontWeight.Normal,
+    )).copy(color = if (enabled) Notee.colors.text else Notee.colors.textMuted)
     val visualTransformation = if (isPassword && !passwordVisible) PasswordVisualTransformation() else VisualTransformation.None
 
     BasicTextField(
@@ -104,10 +111,13 @@ fun NoteeDialogTextField(
         onValueChange = onValueChange,
         modifier = modifier
             .fillMaxWidth()
+            .hoverable(interactionSource)
             .enterKeyModifier(onEnter),
         enabled = enabled,
         readOnly = readOnly,
         singleLine = singleLine,
+        maxLines = maxLines,
+        minLines = minLines,
         textStyle = effectiveStyle,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
@@ -121,10 +131,12 @@ fun NoteeDialogTextField(
                 isEmpty = value.isEmpty(),
                 enabled = enabled,
                 isFocused = isFocused,
+                isHovered = isHovered,
                 isError = isError,
                 isPassword = isPassword,
                 passwordVisible = passwordVisible,
                 onTogglePassword = { passwordVisible = !passwordVisible },
+                leadingIcon = leadingIcon,
                 trailingIcon = trailingIcon,
                 innerTextField = innerTextField,
             )
@@ -147,21 +159,28 @@ fun NoteeDialogTextField(
     isError: Boolean = false,
     isPassword: Boolean = false,
     singleLine: Boolean = true,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    minLines: Int = 1,
     textStyle: TextStyle? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     onEnter: (() -> Unit)? = null,
+    leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
+    val isHovered by interactionSource.collectIsHoveredAsState()
     var passwordVisible by remember { mutableStateOf(false) }
     LaunchedEffect(value.text.isEmpty()) {
         if (value.text.isEmpty()) passwordVisible = false
     }
 
-    val effectiveStyle = (textStyle ?: NoteeStyle().copy(fontSize = 14.sp, fontWeight = FontWeight.Normal))
-        .copy(color = if (enabled) Notee.colors.text else Notee.colors.textMuted)
+    val effectiveStyle = (textStyle ?: NoteeStyle().copy(
+        fontSize = 14.sp,
+        lineHeight = if (singleLine) 18.sp else 20.sp,
+        fontWeight = FontWeight.Normal,
+    )).copy(color = if (enabled) Notee.colors.text else Notee.colors.textMuted)
     val visualTransformation = if (isPassword && !passwordVisible) PasswordVisualTransformation() else VisualTransformation.None
 
     BasicTextField(
@@ -169,10 +188,13 @@ fun NoteeDialogTextField(
         onValueChange = onValueChange,
         modifier = modifier
             .fillMaxWidth()
+            .hoverable(interactionSource)
             .enterKeyModifier(onEnter),
         enabled = enabled,
         readOnly = readOnly,
         singleLine = singleLine,
+        maxLines = maxLines,
+        minLines = minLines,
         textStyle = effectiveStyle,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
@@ -186,10 +208,12 @@ fun NoteeDialogTextField(
                 isEmpty = value.text.isEmpty(),
                 enabled = enabled,
                 isFocused = isFocused,
+                isHovered = isHovered,
                 isError = isError,
                 isPassword = isPassword,
                 passwordVisible = passwordVisible,
                 onTogglePassword = { passwordVisible = !passwordVisible },
+                leadingIcon = leadingIcon,
                 trailingIcon = trailingIcon,
                 innerTextField = innerTextField,
             )
@@ -217,25 +241,33 @@ private fun DialogTextFieldFrame(
     isEmpty: Boolean,
     enabled: Boolean,
     isFocused: Boolean,
+    isHovered: Boolean,
     isError: Boolean,
     isPassword: Boolean,
     passwordVisible: Boolean,
     onTogglePassword: () -> Unit,
+    leadingIcon: (@Composable () -> Unit)?,
     trailingIcon: (@Composable () -> Unit)?,
     innerTextField: @Composable () -> Unit,
 ) {
     val labelColor = when {
         isError -> Notee.colors.error
+        isFocused -> Notee.colors.accent
         Notee.colors.isDark -> Notee.colors.text
         else -> Notee.colors.textSecondary
     }
     val borderColor = when {
         isError -> Notee.colors.error
         isFocused -> Notee.colors.accent
+        isHovered && enabled -> Notee.colors.textMuted.copy(alpha = 0.45f)
         else -> Notee.colors.border
     }
     val haloColor = if (isError) Notee.colors.error.copy(alpha = 0.22f) else Notee.colors.accent.copy(alpha = 0.22f)
-    val boxBackground = if (enabled) Notee.colors.dialogBg else Notee.colors.insetBg
+    val boxBackground = when {
+        !enabled -> Notee.colors.insetBg
+        isFocused -> Notee.colors.dialogBg
+        else -> Notee.colors.insetBgSoft
+    }
     val shape = RoundedCornerShape(8.dp)
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -273,9 +305,19 @@ private fun DialogTextFieldFrame(
                 .clip(shape)
                 .background(boxBackground)
                 .border(if (isFocused || isError) 1.5.dp else 1.dp, borderColor, shape)
-                .padding(start = 11.dp, end = if (isPassword || trailingIcon != null) 6.dp else 11.dp, top = 8.dp, bottom = 8.dp),
+                .padding(
+                    start = if (leadingIcon != null) 9.dp else 11.dp,
+                    end = if (isPassword || trailingIcon != null) 6.dp else 11.dp,
+                    top = 8.dp,
+                    bottom = 8.dp,
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (leadingIcon != null) {
+                Box(modifier = Modifier.padding(end = 7.dp)) {
+                    leadingIcon()
+                }
+            }
             Box(
                 modifier = Modifier.weight(1f),
                 contentAlignment = Alignment.CenterStart,
@@ -284,7 +326,7 @@ private fun DialogTextFieldFrame(
                     Text(
                         text = placeholder,
                         style = NoteeStyle().copy(
-                            fontSize = 14.sp,
+                            fontSize = 13.5.sp,
                             fontWeight = FontWeight.Normal,
                             color = Notee.colors.textHint,
                         ),
