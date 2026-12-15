@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.207] - 2026-12-15
+- Added a cinema **Full Screen** mode for images, GIFs, and videos inside the large media viewer (`NoteeLargeView`, toggleable via the top-right button, the video bar, or the `F` key on desktop) with a pure black edge-to-edge stage, auto-hiding controls, and a dedicated floating video control bar.
+- Added dedicated **Full Screen** shortcut icons directly on note media tiles (pictures and GIFs on hover/tap, editable and read-only) and video cards (local and online Drive streams), while switching the external system-player icon to `ExternalLink`.
+- Added YouTube-style **content-aware mobile auto-rotation** (`SCREEN_ORIENTATION_SENSOR_LANDSCAPE` / `PORTRAIT` on Android, `UIWindowScene` geometry updates on iOS 16+) that automatically picks the ideal orientation for wide or vertical media even when system rotation lock is enabled, hides system bars, keeps the screen awake during playback, and restores orientation cleanly on exit.
+
 ## [1.0.206] - 2026-12-15
 - Hardened Android ICU regex compatibility across shared syntax highlighting and semantic preprocessing (`LangCosmeticNotee`, `NotesMapEngine`, `SemanticTextChunker`) with a codebase-wide regression guard, and updated crash report formatting to attribute crashes to the version recorded in the crash log when reported after an upgrade.
 - Simplified **NoteeGraph** and **PaneGraph** into a cleaner minimalist layout without card or pill frames, and moved the **Align** submenu below **Insert** in the media controls menu.
