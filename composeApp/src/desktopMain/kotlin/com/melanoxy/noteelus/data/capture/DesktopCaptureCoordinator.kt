@@ -4,6 +4,7 @@ import com.melanoxy.noteelus.data.capture.clipboard.ClipboardEntry
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardHistoryMonitor
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardHistoryStore
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardItemKind
+import com.melanoxy.noteelus.data.capture.clipboard.ClipboardPasteResult
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.keychain.DesktopAutoType
 import com.melanoxy.noteelus.data.keychain.KeychainPlatformActions
@@ -1212,6 +1213,34 @@ class DesktopCaptureCoordinator(
         }
     }
 
+    private fun copyClipboardEntryOnly(entry: ClipboardEntry, plainTextOnly: Boolean = false) {
+        scope.launch(Dispatchers.IO) {
+            if (clipboardMonitor.restoreToClipboard(entry, plainTextOnly, pasteImmediately = false)) {
+                showToast(-1L, "Presse-papiers", "Copié dans le presse-papiers")
+            }
+        }
+    }
+
+    private fun insertClipboardEntryAtCursor(entry: ClipboardEntry, plainTextOnly: Boolean = false) {
+        scope.launch(Dispatchers.IO) {
+            when (clipboardMonitor.restoreAndPasteAtCursor(entry, plainTextOnly)) {
+                ClipboardPasteResult.Pasted -> Unit
+                ClipboardPasteResult.CopiedNeedsAccessibility -> {
+                    DesktopAutoType.requestMacAccessibilityPermission()
+                    showToast(
+                        -1L,
+                        "Presse-papiers",
+                        "Copié — autorisez Noteelus dans Accessibilité pour écrire au curseur",
+                    )
+                }
+                ClipboardPasteResult.CopiedOnly ->
+                    showToast(-1L, "Presse-papiers", "Copié dans le presse-papiers")
+                ClipboardPasteResult.Failed ->
+                    showToast(-1L, "Presse-papiers", "Impossible d’écrire cet élément")
+            }
+        }
+    }
+
     private fun sendClipboardEntryToNoteelus(entry: ClipboardEntry) {
         scope.launch {
             val dest = settings.currentDestination()
@@ -1448,10 +1477,8 @@ class DesktopCaptureCoordinator(
             onTriggerAction = ::triggerCapture,
             onTriggerOcr = ::triggerOcrCapture,
             onStopRecording = ::stopActiveVideoRecording,
-            onPasteClipboard = { entry, plain ->
-                scope.launch(Dispatchers.IO) { clipboardMonitor.restoreToClipboard(entry, plain, pasteImmediately = true) }
-            },
-            onSendClipboardToNoteelus = ::sendClipboardEntryToNoteelus,
+            onCopyClipboard = ::copyClipboardEntryOnly,
+            onInsertClipboardAtCursor = ::insertClipboardEntryAtCursor,
             onToggleClipboardPaused = { setClipboardPaused(!settings.clipboardPaused) },
             onOpenClipboardUrl = ::openClipboardUrl,
             onExpandClipboardEntry = ::openExpandedClipboardPreview,
@@ -1473,9 +1500,8 @@ class DesktopCaptureCoordinator(
                 _uiState.update { it.copy(clipboardPaletteVisible = false) }
                 endBackgroundCaptureIfIdle()
             },
-            onPasteEntry = { entry, plain ->
-                scope.launch(Dispatchers.IO) { clipboardMonitor.restoreToClipboard(entry, plain, pasteImmediately = true) }
-            },
+            onCopyEntry = ::copyClipboardEntryOnly,
+            onInsertAtCursor = ::insertClipboardEntryAtCursor,
             onSendToNoteelus = ::sendClipboardEntryToNoteelus,
             onTogglePaused = { setClipboardPaused(!settings.clipboardPaused) },
             onUnlockApp = ::openMainWindowCleanly,

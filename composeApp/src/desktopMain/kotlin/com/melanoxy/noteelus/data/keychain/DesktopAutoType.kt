@@ -9,22 +9,62 @@ import com.sun.jna.platform.win32.BaseTSD
 import com.sun.jna.platform.win32.User32
 import com.sun.jna.platform.win32.WinDef
 import com.sun.jna.platform.win32.WinUser
+import com.sun.jna.ptr.IntByReference
+import java.awt.Frame
 import java.awt.GraphicsEnvironment
+import java.awt.KeyboardFocusManager
+import java.awt.Toolkit
+import java.awt.Window
+import java.awt.event.InputEvent
+import java.awt.event.KeyEvent
+import java.lang.ref.WeakReference
+import java.util.concurrent.TimeUnit
+import javax.swing.SwingUtilities
+
+enum class AutoTypePasteResult {
+    Pasted,
+    NeedsMacAccessibility,
+    Failed,
+}
 
 /**
- * Captures the previously focused OS window/app before Quick-Fill opens, restores focus,
- * and types Unicode text / Tab / Enter directly via CGEvent (macOS) or SendInput (Windows).
+ * Captures the previously focused OS window/app before Quick-Fill or Clipboard Popover opens,
+ * restores focus (including back to Noteelus's own window when the cursor was inside Noteelus),
+ * and types Unicode text / Tab / Enter or pastes directly via CGEvent (macOS), SendInput (Windows),
+ * or synthetic AWT / xdotool (Linux).
  */
 object DesktopAutoType {
     private val os = System.getProperty("os.name").orEmpty().lowercase()
     private val isMac = "mac" in os
     private val isWindows = "win" in os
+    private val isLinux = !isMac && !isWindows
+
+    private val overlayWindowTitles = setOf(
+        "Noteelus Tray",
+        "Noteelus Presse-papiers",
+        "Aperçu presse-papiers",
+        "Aperçu presse-papiers étendu",
+        "Noteelus Capture",
+        "Noteelus Quick-Fill",
+    )
+    private val ignoredWindowsShellClasses = setOf(
+        "Shell_TrayWnd",
+        "Shell_SecondaryTrayWnd",
+        "NotifyIconOverflowWindow",
+        "TaskListThumbnailWnd",
+        "Progman",
+        "WorkerW",
+    )
 
     @Volatile private var previousMacPid: Int = -1
     @Volatile private var previousWinHwnd: WinDef.HWND? = null
+    @Volatile private var previousTargetIsSelf: Boolean = false
+    @Volatile private var previousSelfWindow: WeakReference<Window>? = null
 
     fun capturePreviousTarget() {
         if (GraphicsEnvironment.isHeadless() || System.getProperty("noteelus.keystore") == "memory") return
+        val selfPid = ProcessHandle.current().pid().toInt()
+        val activeSelfWin = findActiveNoteelusWindow()
         when {
             isMac -> runCatching {
                 NativeLibrary.getInstance("/System/Library/Frameworks/AppKit.framework/AppKit")
@@ -32,17 +72,96 @@ object DesktopAutoType {
                 val front = Foundation.invoke(ws, "frontmostApplication")
                 if (!Foundation.isNil(front)) {
                     val pid = Foundation.invoke(front, "processIdentifier").toInt()
-                    val selfPid = ProcessHandle.current().pid().toInt()
-                    if (pid > 0 && pid != selfPid) {
+                    if (pid == selfPid) {
+                        previousTargetIsSelf = true
+                        previousMacPid = selfPid
+                        previousSelfWindow = (activeSelfWin ?: findFallbackNoteelusFrame())?.let(::WeakReference)
+                    } else if (pid > 0) {
+                        previousTargetIsSelf = false
                         previousMacPid = pid
+                        previousSelfWindow = null
                     }
                 }
             }
             isWindows -> runCatching {
-                val hwnd = User32.INSTANCE.GetForegroundWindow()
-                if (hwnd != null) previousWinHwnd = hwnd
+                val hwnd = resolveWindowsTargetHwnd()
+                if (hwnd != null) {
+                    val pidRef = IntByReference()
+                    User32.INSTANCE.GetWindowThreadProcessId(hwnd, pidRef)
+                    if (pidRef.value == selfPid) {
+                        previousTargetIsSelf = true
+                        previousWinHwnd = hwnd
+                        previousSelfWindow = (activeSelfWin ?: findFallbackNoteelusFrame())?.let(::WeakReference)
+                    } else {
+                        previousTargetIsSelf = false
+                        previousWinHwnd = hwnd
+                        previousSelfWindow = null
+                    }
+                }
+            }
+            isLinux -> {
+                if (activeSelfWin != null) {
+                    previousTargetIsSelf = true
+                    previousSelfWindow = WeakReference(activeSelfWin)
+                } else {
+                    previousTargetIsSelf = false
+                    previousSelfWindow = null
+                }
             }
         }
+    }
+
+    private fun Window.isClipboardOverlayWindow(): Boolean {
+        val title = when (this) {
+            is Frame -> this.title
+            is java.awt.Dialog -> this.title
+            else -> null
+        }
+        return title != null && title in overlayWindowTitles
+    }
+
+    private fun findActiveNoteelusWindow(): Window? {
+        val kfm = KeyboardFocusManager.getCurrentKeyboardFocusManager()
+        val active = kfm.activeWindow ?: kfm.focusedWindow
+        if (active != null && active.isShowing && !active.isClipboardOverlayWindow()) return active
+        return Window.getWindows().firstOrNull { it.isShowing && it.isFocused && !it.isClipboardOverlayWindow() }
+    }
+
+    private fun findFallbackNoteelusFrame(): Window? =
+        Window.getWindows().firstOrNull { it is Frame && it.isShowing && !it.isClipboardOverlayWindow() }
+
+    private fun resolveWindowsTargetHwnd(): WinDef.HWND? {
+        val fg = User32.INSTANCE.GetForegroundWindow()
+        if (fg != null && !isIgnoredWindowsShellWindow(fg)) return fg
+        var found: WinDef.HWND? = null
+        User32.INSTANCE.EnumWindows(
+            WinUser.WNDENUMPROC { hwnd, _ ->
+                if (hwnd != null && User32.INSTANCE.IsWindowVisible(hwnd) && !isIgnoredWindowsShellWindow(hwnd)) {
+                    found = hwnd
+                    false
+                } else {
+                    true
+                }
+            },
+            null,
+        )
+        return found ?: fg
+    }
+
+    private fun isIgnoredWindowsShellWindow(hwnd: WinDef.HWND): Boolean {
+        val clsBuf = CharArray(128)
+        val clsLen = User32.INSTANCE.GetClassName(hwnd, clsBuf, clsBuf.size)
+        if (clsLen > 0) {
+            val cls = String(clsBuf, 0, clsLen)
+            if (cls in ignoredWindowsShellClasses) return true
+        }
+        val titleBuf = CharArray(128)
+        val titleLen = User32.INSTANCE.GetWindowText(hwnd, titleBuf, titleBuf.size)
+        if (titleLen > 0) {
+            val title = String(titleBuf, 0, titleLen)
+            if (title in overlayWindowTitles) return true
+        }
+        return false
     }
 
     fun isMacAccessibilityGranted(): Boolean {
@@ -110,14 +229,91 @@ object DesktopAutoType {
         }
     }
 
-    fun pasteIntoPreviousTarget(): Boolean {
-        if (GraphicsEnvironment.isHeadless() || System.getProperty("noteelus.keystore") == "memory") return false
+    fun pasteIntoPreviousTarget(): Boolean =
+        pasteIntoPreviousTargetDetailed() == AutoTypePasteResult.Pasted
+
+    fun pasteIntoPreviousTargetDetailed(): AutoTypePasteResult {
+        if (GraphicsEnvironment.isHeadless() || System.getProperty("noteelus.keystore") == "memory") {
+            return AutoTypePasteResult.Failed
+        }
+        // Let the closing tray popover / palette release focus cleanly before pasting
+        Thread.sleep(90)
+        if (previousTargetIsSelf) {
+            return pasteIntoSelfWindow()
+        }
         return when {
-            isMac -> typeMac { sendMacCommandCombo(K_VK_ANSI_V) }
-            isWindows -> typeWindows { sendWinCtrlCombo(VK_V) }
-            else -> false
+            isMac -> {
+                if (!isMacAccessibilityGranted()) AutoTypePasteResult.NeedsMacAccessibility
+                else if (typeMac { sendMacCommandCombo(K_VK_ANSI_V) }) AutoTypePasteResult.Pasted
+                else AutoTypePasteResult.Failed
+            }
+            isWindows -> {
+                if (typeWindows { sendWinCtrlCombo(VK_V) }) AutoTypePasteResult.Pasted
+                else AutoTypePasteResult.Failed
+            }
+            isLinux -> {
+                if (pasteLinuxExternal()) AutoTypePasteResult.Pasted
+                else AutoTypePasteResult.Failed
+            }
+            else -> AutoTypePasteResult.Failed
         }
     }
+
+    private fun pasteIntoSelfWindow(): AutoTypePasteResult {
+        val targetWin = previousSelfWindow?.get()?.takeIf { it.isShowing } ?: findFallbackNoteelusFrame()
+        if (targetWin != null) {
+            runCatching {
+                SwingUtilities.invokeAndWait {
+                    targetWin.toFront()
+                    targetWin.requestFocus()
+                }
+            }
+            Thread.sleep(110)
+        }
+        return when {
+            isMac -> {
+                if (isMacAccessibilityGranted() && typeMac { sendMacCommandCombo(K_VK_ANSI_V) }) {
+                    AutoTypePasteResult.Pasted
+                } else if (dispatchSyntheticAwtPaste(targetWin, isMacMeta = true)) {
+                    AutoTypePasteResult.Pasted
+                } else {
+                    AutoTypePasteResult.NeedsMacAccessibility
+                }
+            }
+            isWindows -> {
+                if (typeWindows { sendWinCtrlCombo(VK_V) }) AutoTypePasteResult.Pasted
+                else if (dispatchSyntheticAwtPaste(targetWin, isMacMeta = false)) AutoTypePasteResult.Pasted
+                else AutoTypePasteResult.Failed
+            }
+            else -> {
+                if (dispatchSyntheticAwtPaste(targetWin, isMacMeta = false)) AutoTypePasteResult.Pasted
+                else AutoTypePasteResult.Failed
+            }
+        }
+    }
+
+    private fun dispatchSyntheticAwtPaste(window: Window?, isMacMeta: Boolean): Boolean {
+        var dispatched = false
+        runCatching {
+            SwingUtilities.invokeAndWait {
+                val target = KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner ?: window ?: return@invokeAndWait
+                val mods = if (isMacMeta) InputEvent.META_DOWN_MASK else InputEvent.CTRL_DOWN_MASK
+                val now = System.currentTimeMillis()
+                val queue = Toolkit.getDefaultToolkit().systemEventQueue
+                queue.postEvent(KeyEvent(target, KeyEvent.KEY_PRESSED, now, mods, KeyEvent.VK_V, 'v'))
+                queue.postEvent(KeyEvent(target, KeyEvent.KEY_RELEASED, now + 10L, mods, KeyEvent.VK_V, 'v'))
+                dispatched = true
+            }
+        }
+        return dispatched
+    }
+
+    private fun pasteLinuxExternal(): Boolean = runCatching {
+        val proc = ProcessBuilder("xdotool", "key", "--clearmodifiers", "ctrl+v")
+            .redirectErrorStream(true)
+            .start()
+        proc.waitFor(3, TimeUnit.SECONDS) && proc.exitValue() == 0
+    }.getOrDefault(false)
 
     fun copySelectionFromPreviousTarget(): String? {
         if (GraphicsEnvironment.isHeadless() || System.getProperty("noteelus.keystore") == "memory") return null
