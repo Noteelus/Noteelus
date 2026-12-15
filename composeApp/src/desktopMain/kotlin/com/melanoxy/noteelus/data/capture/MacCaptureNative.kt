@@ -12,6 +12,8 @@ import kotlinx.serialization.json.Json
 import java.awt.Rectangle
 import java.io.File
 import java.security.MessageDigest
+import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import javax.swing.SwingUtilities
 
@@ -240,8 +242,8 @@ class MacCapturePlatform : DesktopCapturePlatform {
     @Volatile
     private var keepKeyboardLayoutCallback: NoteelusCaptureLib.VoidCallback? = null
 
-    @Volatile
-    private var keepSelectorCallback: NoteelusCaptureLib.SelectorResultCallback? = null
+    private val activeSelectorCallbacks: MutableSet<NoteelusCaptureLib.SelectorResultCallback> =
+        Collections.newSetFromMap(ConcurrentHashMap())
 
     @Volatile
     private var reusableBgraBuf = ByteArray(1920 * 1080 * 4)
@@ -451,9 +453,7 @@ class MacCapturePlatform : DesktopCapturePlatform {
         }
         lateinit var cb: NoteelusCaptureLib.SelectorResultCallback
         cb = NoteelusCaptureLib.SelectorResultCallback { status, x, y, w, h, windowId, videoFormat, audioSource, dispX, dispY, dispW, dispH, pngPtr, pngLen, imgW, imgH, ocrTextUtf8, errUtf8 ->
-            if (keepSelectorCallback === cb) {
-                keepSelectorCallback = null
-            }
+            activeSelectorCallbacks.remove(cb)
             val outcome = when (status) {
                 0 -> NativeSelectorOutcome.Cancelled
                 1 -> {
@@ -492,7 +492,7 @@ class MacCapturePlatform : DesktopCapturePlatform {
             }
             onResult(outcome)
         }
-        keepSelectorCallback = cb
+        activeSelectorCallbacks.add(cb)
         val started = native.ncap_selector_start(
             purposeCode,
             if (request.freezeScreen) 1 else 0,
@@ -503,9 +503,7 @@ class MacCapturePlatform : DesktopCapturePlatform {
             cb,
         ) == 1
         if (!started) {
-            if (keepSelectorCallback === cb) {
-                keepSelectorCallback = null
-            }
+            activeSelectorCallbacks.remove(cb)
         }
         return started
     }

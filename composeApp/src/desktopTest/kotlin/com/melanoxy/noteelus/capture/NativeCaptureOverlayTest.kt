@@ -342,6 +342,35 @@ class NativeCaptureOverlayTest {
     }
 
     @Test
+    fun rapidSupersedingNativeSelectorStartsIgnoreStaleCallbacks() = runBlocking {
+        val samplePng = makeSamplePngBytes()
+        coordinator.triggerCapture(CaptureShortcutAction.SCREENSHOT_AREA)
+        val firstCb = assertNotNull(fakePlatform.pendingCallback)
+
+        coordinator.triggerCapture(CaptureShortcutAction.SCREENSHOT_AREA)
+        val secondCb = assertNotNull(fakePlatform.pendingCallback)
+        assertEquals(2, fakePlatform.startedRequests.size)
+
+        // Stale cancellation/error from the superseded first launch must not disturb the second
+        firstCb(NativeSelectorOutcome.Cancelled)
+        firstCb(NativeSelectorOutcome.Error("Stale timeout"))
+        delay(50L)
+        assertNull(coordinator.uiState.value.silentToast)
+
+        secondCb(
+            NativeSelectorOutcome.Selected(
+                selection = RegionSelectionResult(40.0, 60.0, 200.0, 120.0, displayBounds = Rectangle(0, 0, 1440, 900)),
+                pngBytes = samplePng,
+                imageWidth = 640,
+                imageHeight = 96,
+            )
+        )
+        awaitCondition { coordinator.uiState.value.hudArtifact != null }
+        val artifact = assertIs<CapturedArtifact.Image>(coordinator.uiState.value.hudArtifact)
+        assertContentEquals(samplePng, artifact.pngBytes)
+    }
+
+    @Test
     fun fallsBackToComposeSelectorWhenNativeSelectorReturnsFalse() = runBlocking {
         fakePlatform.startShouldSucceed = false
         coordinator.triggerCapture(CaptureShortcutAction.SCREENSHOT_AREA)

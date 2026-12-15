@@ -683,6 +683,333 @@ int32_t ncap_list_windows(char *outJson, int32_t outCap) {
     return 1;
 }
 
+#if __has_include(<ScreenCaptureKit/ScreenCaptureKit.h>)
+
+@interface NcapSyncCaptureBox : NSObject
+@property (nonatomic, assign) BOOL cancelled;
+@property (nonatomic, assign) CGImageRef image;
+@property (nonatomic, strong) id content;
+@property (nonatomic, strong) NSError *error;
+@end
+
+@implementation NcapSyncCaptureBox
+- (void)dealloc {
+    if (_image) {
+        CGImageRelease(_image);
+        _image = NULL;
+    }
+}
+@end
+
+static NSArray *gCachedScDisplays = nil;
+static CFAbsoluteTime gCachedScDisplaysAt = 0.0;
+
+static NSObject *ncap_sc_cache_lock(void) {
+    static NSObject *lock = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        lock = [NSObject new];
+    });
+    return lock;
+}
+
+static void ncap_sc_invalidate_display_cache(void) {
+    @synchronized(ncap_sc_cache_lock()) {
+        gCachedScDisplays = nil;
+        gCachedScDisplaysAt = 0.0;
+    }
+}
+
+static BOOL ncap_sck_screenshot_available(void) {
+    if (@available(macOS 14.0, *)) {
+        return NSClassFromString(@"SCScreenshotManager") != nil &&
+               NSClassFromString(@"SCShareableContent") != nil;
+    }
+    return NO;
+}
+
+API_AVAILABLE(macos(14.0))
+static SCShareableContent *ncap_sck_fetch_content_sync(double timeoutSec, NSError **outErr) {
+    if ([NSThread isMainThread]) {
+        if (outErr) {
+            *outErr = [NSError errorWithDomain:@"com.melanoxy.noteelus.capture"
+                                          code:-20
+                                      userInfo:@{NSLocalizedDescriptionKey: @"Synchronous screen capture must not run on the main thread"}];
+        }
+        return nil;
+    }
+    dispatch_semaphore_t sem = dispatch_semaphore_create(0);
+    NcapSyncCaptureBox *box = [NcapSyncCaptureBox new];
+    [SCShareableContent getShareableContentExcludingDesktopWindows:NO
+                                               onScreenWindowsOnly:YES
+                                                 completionHandler:^(SCShareableContent *sc, NSError *err) {
+        @synchronized(box) {
+            if (!box.cancelled) {
+                box.content = sc;
+                box.error = err;
+            }
+        }
+        dispatch_semaphore_signal(sem);
+    }];
+    int64_t waitNs = (int64_t)(fmax(0.25, timeoutSec) * (double)NSEC_PER_SEC);
+    long timedOut = dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, waitNs));
+    SCShareableContent *result = nil;
+    NSError *capErr = nil;
+    @synchronized(box) {
+        if (timedOut != 0) {
+            box.cancelled = YES;
+            box.content = nil;
+            box.error = nil;
+        } else {
+            result = box.content;
+            capErr = box.error;
+        }
+    }
+    if (timedOut != 0) {
+        if (outErr) {
+            *outErr = [NSError errorWithDomain:@"com.melanoxy.noteelus.capture"
+                                          code:-21
+                                      userInfo:@{NSLocalizedDescriptionKey: @"ScreenCaptureKit content enumeration timed out"}];
+        }
+        return nil;
+    }
+    if (result && result.displays.count > 0) {
+        @synchronized(ncap_sc_cache_lock()) {
+            gCachedScDisplays = [result.displays copy];
+            gCachedScDisplaysAt = CFAbsoluteTimeGetCurrent();
+        }
+    }
+    if (outErr && capErr) *outErr = capErr;
+    return result;
+}
+
+API_AVAILABLE(macos(14.0))
+static CGImageRef ncap_sck_capture_filter_sync(
+    SCContentFilter *filter,
+    SCStreamConfiguration *cfg,
+    double timeoutSec,
+    NSError **outErr
+) {
+    if (!filter || !cfg) return NULL;
+    if ([NSThread isMainThread]) {
+        if (outErr) {
+            *outErr = [NSError errorWithDomain:@"com.melanoxy.noteelus.capture"
+                                          code:-20
+                                      userInfo:@{NSLocalizedDescriptionKey: @"Synchronous screen capture must not run on the main thread"}];
+        }
+        return NULL;
+    }
+    dispatch_semaphore_t sem = dispatch_semaphore_create(0);
+    NcapSyncCaptureBox *box = [NcapSyncCaptureBox new];
+    [SCScreenshotManager captureImageWithFilter:filter
+                                  configuration:cfg
+                              completionHandler:^(CGImageRef image, NSError *err) {
+        @synchronized(box) {
+            if (!box.cancelled) {
+                if (image) box.image = CGImageRetain(image);
+                box.error = err;
+            }
+        }
+        dispatch_semaphore_signal(sem);
+    }];
+    int64_t waitNs = (int64_t)(fmax(0.25, timeoutSec) * (double)NSEC_PER_SEC);
+    long timedOut = dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, waitNs));
+    CGImageRef outImg = NULL;
+    NSError *capErr = nil;
+    @synchronized(box) {
+        if (timedOut != 0) {
+            box.cancelled = YES;
+            if (box.image) {
+                CGImageRelease(box.image);
+                box.image = NULL;
+            }
+            box.error = nil;
+        } else {
+            outImg = box.image;
+            box.image = NULL;
+            capErr = box.error;
+        }
+    }
+    if (timedOut != 0) {
+        if (outErr) {
+            *outErr = [NSError errorWithDomain:@"com.melanoxy.noteelus.capture"
+                                          code:-22
+                                      userInfo:@{NSLocalizedDescriptionKey: @"ScreenCaptureKit screenshot timed out"}];
+        }
+        return NULL;
+    }
+    if (outErr && capErr) *outErr = capErr;
+    return outImg;
+}
+
+#endif
+
+static CGImageRef ncap_capture_window_cgimage_sync(uint32_t windowId, NSError **outErr) {
+    if (windowId == 0) return NULL;
+#if __has_include(<ScreenCaptureKit/ScreenCaptureKit.h>)
+    if (ncap_sck_screenshot_available()) {
+        if (@available(macOS 14.0, *)) {
+            NSError *scErr = nil;
+            SCShareableContent *sc = ncap_sck_fetch_content_sync(3.0, &scErr);
+            if (!sc) {
+                if (outErr) *outErr = scErr;
+                return NULL;
+            }
+            SCWindow *target = nil;
+            for (SCWindow *win in sc.windows) {
+                if (win.windowID == (CGWindowID)windowId) {
+                    target = win;
+                    break;
+                }
+            }
+            if (!target) {
+                if (outErr) {
+                    *outErr = [NSError errorWithDomain:@"com.melanoxy.noteelus.capture"
+                                                  code:-23
+                                              userInfo:@{NSLocalizedDescriptionKey: @"Target window not found"}];
+                }
+                return NULL;
+            }
+            SCContentFilter *filter = [[SCContentFilter alloc] initWithDesktopIndependentWindow:target];
+            if (!filter) return NULL;
+            CGRect frame = target.frame;
+            if (frame.size.width < 1.0 || frame.size.height < 1.0) {
+                frame = filter.contentRect;
+            }
+            double scale = (filter.pointPixelScale > 0.f) ? (double)filter.pointPixelScale : 2.0;
+            SCStreamConfiguration *cfg = [SCStreamConfiguration new];
+            cfg.width = (size_t)fmax(1.0, llround(frame.size.width * scale));
+            cfg.height = (size_t)fmax(1.0, llround(frame.size.height * scale));
+            cfg.showsCursor = NO;
+            cfg.ignoreShadowsSingleWindow = YES;
+            cfg.preservesAspectRatio = YES;
+            cfg.captureResolution = SCCaptureResolutionBest;
+            return ncap_sck_capture_filter_sync(filter, cfg, 3.0, outErr);
+        }
+    }
+#endif
+    return CGWindowListCreateImage(
+        CGRectNull,
+        kCGWindowListOptionIncludingWindow,
+        (CGWindowID)windowId,
+        kCGWindowImageBoundsIgnoreFraming | kCGWindowImageBestResolution
+    );
+}
+
+static CGImageRef ncap_capture_rect_cgimage_sync(
+    CGRect globalCgRect,
+    BOOL bestResolution,
+    NSSet<NSNumber *> *excludedWindowNumbers,
+    BOOL allowDisplayCache,
+    NSError **outErr
+) {
+    CGRect reqRect = CGRectMake(
+        globalCgRect.origin.x,
+        globalCgRect.origin.y,
+        fmax(1.0, globalCgRect.size.width),
+        fmax(1.0, globalCgRect.size.height)
+    );
+#if __has_include(<ScreenCaptureKit/ScreenCaptureKit.h>)
+    if (ncap_sck_screenshot_available()) {
+        if (@available(macOS 14.0, *)) {
+            for (int attempt = 0; attempt < 2; attempt++) {
+                NSArray<SCDisplay *> *displays = nil;
+                NSArray<SCWindow *> *allWindows = nil;
+                BOOL usedCache = NO;
+
+                if (attempt == 0 && allowDisplayCache && excludedWindowNumbers.count == 0) {
+                    @synchronized(ncap_sc_cache_lock()) {
+                        if (gCachedScDisplays.count > 0 &&
+                            (CFAbsoluteTimeGetCurrent() - gCachedScDisplaysAt) < 1.5) {
+                            displays = gCachedScDisplays;
+                            usedCache = YES;
+                        }
+                    }
+                }
+                if (!displays) {
+                    NSError *scErr = nil;
+                    SCShareableContent *sc = ncap_sck_fetch_content_sync(3.0, &scErr);
+                    if (!sc || sc.displays.count == 0) {
+                        if (outErr && scErr) *outErr = scErr;
+                        return NULL;
+                    }
+                    displays = sc.displays;
+                    allWindows = sc.windows;
+                }
+
+                SCDisplay *picked = nil;
+                double bestArea = -1.0;
+                for (SCDisplay *disp in displays) {
+                    CGRect inter = CGRectIntersection(disp.frame, reqRect);
+                    if (!CGRectIsEmpty(inter)) {
+                        double area = (double)inter.size.width * (double)inter.size.height;
+                        if (area > bestArea) {
+                            bestArea = area;
+                            picked = disp;
+                        }
+                    }
+                }
+                if (!picked) picked = displays.firstObject;
+                if (!picked) return NULL;
+
+                CGRect rel = CGRectMake(
+                    reqRect.origin.x - picked.frame.origin.x,
+                    reqRect.origin.y - picked.frame.origin.y,
+                    reqRect.size.width,
+                    reqRect.size.height
+                );
+                CGRect dispBounds = CGRectMake(0.0, 0.0, picked.frame.size.width, picked.frame.size.height);
+                CGRect clamped = CGRectIntersection(rel, dispBounds);
+                if (CGRectIsEmpty(clamped) || clamped.size.width < 1.0 || clamped.size.height < 1.0) {
+                    return NULL;
+                }
+
+                NSMutableArray<SCWindow *> *excluded = [NSMutableArray array];
+                if (excludedWindowNumbers.count > 0 && allWindows.count > 0) {
+                    for (SCWindow *win in allWindows) {
+                        if ([excludedWindowNumbers containsObject:@(win.windowID)]) {
+                            [excluded addObject:win];
+                        }
+                    }
+                }
+
+                SCContentFilter *filter = [[SCContentFilter alloc] initWithDisplay:picked excludingWindows:excluded];
+                if (!filter) return NULL;
+                double scale = bestResolution
+                    ? ((filter.pointPixelScale > 0.f) ? (double)filter.pointPixelScale : 2.0)
+                    : 1.0;
+
+                SCStreamConfiguration *cfg = [SCStreamConfiguration new];
+                cfg.sourceRect = clamped;
+                cfg.width = (size_t)fmax(1.0, llround(clamped.size.width * scale));
+                cfg.height = (size_t)fmax(1.0, llround(clamped.size.height * scale));
+                cfg.showsCursor = NO;
+                cfg.preservesAspectRatio = YES;
+                cfg.captureResolution = bestResolution ? SCCaptureResolutionBest : SCCaptureResolutionNominal;
+
+                NSError *shotErr = nil;
+                CGImageRef img = ncap_sck_capture_filter_sync(filter, cfg, 3.0, &shotErr);
+                if (img) return img;
+                if (usedCache) {
+                    ncap_sc_invalidate_display_cache();
+                    continue;
+                }
+                if (outErr && shotErr) *outErr = shotErr;
+                return NULL;
+            }
+            return NULL;
+        }
+    }
+#endif
+    CGWindowImageOption opts = bestResolution ? kCGWindowImageBestResolution : kCGWindowImageNominalResolution;
+    return CGWindowListCreateImage(
+        reqRect,
+        kCGWindowListOptionOnScreenOnly,
+        kCGNullWindowID,
+        opts
+    );
+}
+
 int32_t ncap_capture_rect_png(
     double x,
     double y,
@@ -696,24 +1023,15 @@ int32_t ncap_capture_rect_png(
     if (!outPngPath) return 0;
     NSString *path = [NSString stringWithUTF8String:outPngPath];
     CGImageRef cgImg = NULL;
+    NSError *capErr = nil;
     if (windowId > 0) {
-        cgImg = CGWindowListCreateImage(
-            CGRectNull,
-            kCGWindowListOptionIncludingWindow,
-            (CGWindowID)windowId,
-            kCGWindowImageBoundsIgnoreFraming | kCGWindowImageBestResolution
-        );
+        cgImg = ncap_capture_window_cgimage_sync(windowId, &capErr);
     } else {
         CGRect rect = CGRectMake(x, y, fmax(1.0, w), fmax(1.0, h));
-        cgImg = CGWindowListCreateImage(
-            rect,
-            kCGWindowListOptionOnScreenOnly,
-            kCGNullWindowID,
-            kCGWindowImageBestResolution
-        );
+        cgImg = ncap_capture_rect_cgimage_sync(rect, YES, nil, NO, &capErr);
     }
     if (!cgImg) {
-        ncap_write_err(nil, "Screen capture denied or returned null image", errBuf, errLen);
+        ncap_write_err(capErr, "Screen capture denied or returned null image", errBuf, errLen);
         return 0;
     }
     NSError *err = nil;
@@ -738,12 +1056,7 @@ int32_t ncap_capture_rect_bgra(
 ) {
     if (!outBgra || outCap <= 0) return 0;
     CGRect rect = CGRectMake(x, y, fmax(1.0, w), fmax(1.0, h));
-    CGImageRef cgImg = CGWindowListCreateImage(
-        rect,
-        kCGWindowListOptionOnScreenOnly,
-        kCGNullWindowID,
-        kCGWindowImageNominalResolution
-    );
+    CGImageRef cgImg = ncap_capture_rect_cgimage_sync(rect, NO, nil, YES, nil);
     if (!cgImg) return 0;
     int32_t iw = (int32_t)CGImageGetWidth(cgImg);
     int32_t ih = (int32_t)CGImageGetHeight(cgImg);
@@ -793,13 +1106,7 @@ void *ncap_capture_rect_bgra_alloc(
     if (outH) *outH = 0;
     if (outByteLen) *outByteLen = 0;
     CGRect rect = CGRectMake(x, y, fmax(1.0, w), fmax(1.0, h));
-    CGWindowImageOption opts = bestResolution ? kCGWindowImageBestResolution : kCGWindowImageNominalResolution;
-    CGImageRef cgImg = CGWindowListCreateImage(
-        rect,
-        kCGWindowListOptionOnScreenOnly,
-        kCGNullWindowID,
-        opts
-    );
+    CGImageRef cgImg = ncap_capture_rect_cgimage_sync(rect, bestResolution != 0, nil, NO, nil);
     if (!cgImg) return NULL;
     size_t iw = CGImageGetWidth(cgImg);
     size_t ih = CGImageGetHeight(cgImg);
@@ -1186,50 +1493,131 @@ static CGRect ncap_screen_to_cg_rect(NSScreen *screen) {
     return CGRectMake(sf.origin.x, cgY, sf.size.width, sf.size.height);
 }
 
-static CGImageRef ncap_capture_screen_cgimage(CGRect cgFrame, NSScreen *screen) {
-    CGImageRef img = CGWindowListCreateImage(
-        cgFrame,
-        kCGWindowListOptionOnScreenOnly,
-        kCGNullWindowID,
-        kCGWindowImageBestResolution
-    );
-    if (img) return img;
+static void ncap_capture_screens_async(
+    NSArray<NSDictionary *> *screenSpecs,
+    double timeoutSec,
+    void (^completionOnMain)(NSDictionary<NSNumber *, id> *frozenByDisplayId)
+) {
+    if (screenSpecs.count == 0) {
+        ncap_run_on_main_async(^{ completionOnMain(@{}); });
+        return;
+    }
+
+    __block BOOL finishedOnMain = NO;
+    void (^deliverOnMain)(NSDictionary<NSNumber *, id> *) = ^(NSDictionary<NSNumber *, id> *map) {
+        ncap_run_on_main_async(^{
+            if (finishedOnMain) return;
+            finishedOnMain = YES;
+            completionOnMain(map ?: @{});
+        });
+    };
+
+    int64_t timeoutNs = (int64_t)(fmax(0.3, timeoutSec) * (double)NSEC_PER_SEC);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, timeoutNs), dispatch_get_main_queue(), ^{
+        if (finishedOnMain) return;
+        finishedOnMain = YES;
+        completionOnMain(@{});
+    });
+
 #if __has_include(<ScreenCaptureKit/ScreenCaptureKit.h>)
-    if (@available(macOS 14.0, *)) {
-        __block CGImageRef scImg = NULL;
-        dispatch_semaphore_t sem = dispatch_semaphore_create(0);
-        [SCShareableContent getShareableContentExcludingDesktopWindows:NO onScreenWindowsOnly:YES completionHandler:^(SCShareableContent *sc, NSError *err) {
-            if (err || !sc) {
-                dispatch_semaphore_signal(sem);
+    if (ncap_sck_screenshot_available()) {
+        if (@available(macOS 14.0, *)) {
+            if (!CGPreflightScreenCaptureAccess()) {
+                deliverOnMain(@{});
                 return;
             }
-            NSNumber *screenNum = screen.deviceDescription[@"NSScreenNumber"];
-            CGDirectDisplayID targetId = screenNum ? (CGDirectDisplayID)screenNum.unsignedIntValue : CGMainDisplayID();
-            SCDisplay *picked = nil;
-            for (SCDisplay *d in sc.displays) {
-                if (d.displayID == targetId) { picked = d; break; }
-            }
-            if (!picked) picked = sc.displays.firstObject;
-            if (!picked) {
-                dispatch_semaphore_signal(sem);
-                return;
-            }
-            SCContentFilter *filter = [[SCContentFilter alloc] initWithDisplay:picked excludingWindows:@[]];
-            SCStreamConfiguration *cfg = [SCStreamConfiguration new];
-            CGFloat scale = screen ? screen.backingScaleFactor : 2.0;
-            cfg.width = (size_t)llround(picked.width * scale);
-            cfg.height = (size_t)llround(picked.height * scale);
-            cfg.showsCursor = NO;
-            [SCScreenshotManager captureImageWithFilter:filter configuration:cfg completionHandler:^(CGImageRef captured, NSError *serr) {
-                if (captured) scImg = CGImageRetain(captured);
-                dispatch_semaphore_signal(sem);
+            [SCShareableContent getShareableContentExcludingDesktopWindows:NO
+                                                       onScreenWindowsOnly:YES
+                                                         completionHandler:^(SCShareableContent *sc, NSError *err) {
+                if (err || !sc || sc.displays.count == 0) {
+                    deliverOnMain(@{});
+                    return;
+                }
+                @synchronized(ncap_sc_cache_lock()) {
+                    gCachedScDisplays = [sc.displays copy];
+                    gCachedScDisplaysAt = CFAbsoluteTimeGetCurrent();
+                }
+                NSMutableDictionary<NSNumber *, id> *results = [NSMutableDictionary dictionaryWithCapacity:screenSpecs.count];
+                dispatch_group_t grp = dispatch_group_create();
+                for (NSDictionary *spec in screenSpecs) {
+                    CGDirectDisplayID targetId = (CGDirectDisplayID)[spec[@"displayID"] unsignedIntValue];
+                    double specScale = [spec[@"scale"] doubleValue];
+                    SCDisplay *picked = nil;
+                    for (SCDisplay *d in sc.displays) {
+                        if (d.displayID == targetId) {
+                            picked = d;
+                            break;
+                        }
+                    }
+                    if (!picked && screenSpecs.count == 1) {
+                        picked = sc.displays.firstObject;
+                    }
+                    if (!picked) continue;
+
+                    SCContentFilter *filter = [[SCContentFilter alloc] initWithDisplay:picked excludingWindows:@[]];
+                    if (!filter) continue;
+                    double scale = (specScale > 0.0)
+                        ? specScale
+                        : ((filter.pointPixelScale > 0.f) ? (double)filter.pointPixelScale : 2.0);
+                    SCStreamConfiguration *cfg = [SCStreamConfiguration new];
+                    cfg.width = (size_t)fmax(1.0, llround((double)picked.width * scale));
+                    cfg.height = (size_t)fmax(1.0, llround((double)picked.height * scale));
+                    cfg.showsCursor = NO;
+                    cfg.preservesAspectRatio = YES;
+                    cfg.captureResolution = SCCaptureResolutionBest;
+
+                    NSNumber *key = @(targetId);
+                    dispatch_group_enter(grp);
+                    [SCScreenshotManager captureImageWithFilter:filter
+                                                  configuration:cfg
+                                              completionHandler:^(CGImageRef captured, NSError *serr) {
+                        if (captured) {
+                            id boxed = (__bridge_transfer id)CGImageRetain(captured);
+                            @synchronized(results) {
+                                results[key] = boxed;
+                            }
+                        }
+                        dispatch_group_leave(grp);
+                    }];
+                }
+                dispatch_group_notify(grp, dispatch_get_main_queue(), ^{
+                    NSDictionary<NSNumber *, id> *snapshot = nil;
+                    @synchronized(results) {
+                        snapshot = [results copy];
+                    }
+                    deliverOnMain(snapshot);
+                });
             }];
-        }];
-        dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC));
-        return scImg;
+            return;
+        }
     }
 #endif
-    return NULL;
+
+    // macOS 11-13 fallback: run off the main thread so AppKit/AWT can never hang
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        @autoreleasepool {
+            NSMutableDictionary<NSNumber *, id> *results = [NSMutableDictionary dictionaryWithCapacity:screenSpecs.count];
+            for (NSDictionary *spec in screenSpecs) {
+                NSNumber *key = spec[@"displayID"];
+                CGRect cgFrame = CGRectMake(
+                    [spec[@"x"] doubleValue],
+                    [spec[@"y"] doubleValue],
+                    [spec[@"w"] doubleValue],
+                    [spec[@"h"] doubleValue]
+                );
+                CGImageRef img = CGWindowListCreateImage(
+                    cgFrame,
+                    kCGWindowListOptionOnScreenOnly,
+                    kCGNullWindowID,
+                    kCGWindowImageBestResolution
+                );
+                if (img) {
+                    results[key] = (__bridge_transfer id)img;
+                }
+            }
+            deliverOnMain(results);
+        }
+    });
 }
 
 @implementation NcapSelectorToolbarView
@@ -1912,6 +2300,7 @@ static CGImageRef ncap_capture_screen_cgimage(CGRect cgFrame, NSScreen *screen) 
     );
 
     CGImageRef retainedFrozen = view.frozenImage ? CGImageRetain(view.frozenImage) : NULL;
+    NSSet<NSNumber *> *excludedWinNums = [self.excludedWindowNumbers copy];
     int32_t purpose = self.purpose;
     int32_t videoFormat = self.videoFormat;
     int32_t audioSource = self.audioSource;
@@ -1938,13 +2327,9 @@ static CGImageRef ncap_capture_screen_cgimage(CGRect cgFrame, NSScreen *screen) 
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         @autoreleasepool {
             CGImageRef cropped = NULL;
+            NSError *capErr = nil;
             if (windowId > 0) {
-                cropped = CGWindowListCreateImage(
-                    CGRectNull,
-                    kCGWindowListOptionIncludingWindow,
-                    (CGWindowID)windowId,
-                    kCGWindowImageBoundsIgnoreFraming | kCGWindowImageBestResolution
-                );
+                cropped = ncap_capture_window_cgimage_sync(windowId, &capErr);
             } else if (retainedFrozen) {
                 size_t imgW = CGImageGetWidth(retainedFrozen);
                 size_t imgH = CGImageGetHeight(retainedFrozen);
@@ -1967,12 +2352,7 @@ static CGImageRef ncap_capture_screen_cgimage(CGRect cgFrame, NSScreen *screen) 
                     cropped = CGImageCreateWithImageInRect(retainedFrozen, pxRect);
                 }
             } else {
-                cropped = CGWindowListCreateImage(
-                    globalCgRect,
-                    kCGWindowListOptionOnScreenOnly,
-                    kCGNullWindowID,
-                    kCGWindowImageBestResolution
-                );
+                cropped = ncap_capture_rect_cgimage_sync(globalCgRect, YES, excludedWinNums, NO, &capErr);
             }
 
             if (retainedFrozen) {
@@ -1981,11 +2361,14 @@ static CGImageRef ncap_capture_screen_cgimage(CGRect cgFrame, NSScreen *screen) 
 
             if (!cropped) {
                 if (cb) {
+                    const char *errMsg = (capErr && capErr.localizedDescription.length > 0 && capErr.localizedDescription.UTF8String)
+                        ? capErr.localizedDescription.UTF8String
+                        : "Screen capture returned null image";
                     cb(-1,
                        globalCgRect.origin.x, globalCgRect.origin.y, globalCgRect.size.width, globalCgRect.size.height,
                        windowId, videoFormat, audioSource,
                        screenCgFrame.origin.x, screenCgFrame.origin.y, screenCgFrame.size.width, screenCgFrame.size.height,
-                       NULL, 0, 0, 0, NULL, "Screen capture returned null image");
+                       NULL, 0, 0, 0, NULL, errMsg);
                 }
                 return;
             }
@@ -2099,14 +2482,20 @@ static CGImageRef ncap_capture_screen_cgimage(CGRect cgFrame, NSScreen *screen) 
 
 @end
 
-static void ncap_present_selector_on_main(
+static void ncap_show_selector_panels_on_main(
     uint64_t token,
     int32_t purpose,
-    int32_t freezeScreen,
     int32_t initialVideoFormat,
     int32_t initialAudioSource,
-    ncap_selector_result_cb cb
+    ncap_selector_result_cb cb,
+    NSDictionary<NSNumber *, id> *frozenByDisplayId
 ) {
+    if (gNextSelectorToken != token) {
+        return;
+    }
+    if (gPendingSelectorCb == cb) {
+        gPendingSelectorCb = NULL;
+    }
     if (gActiveSelectorSession) {
         [gActiveSelectorSession cancel];
     }
@@ -2127,28 +2516,6 @@ static void ncap_present_selector_on_main(
         if (NSPointInRect(mouse, screens[i].frame)) {
             activeIdx = i;
             break;
-        }
-    }
-
-    // Capture frozen frames in pointer-first order BEFORE creating any overlay panels
-    NSMutableArray *frozenImages = [NSMutableArray arrayWithCapacity:screens.count];
-    for (NSUInteger i = 0; i < screens.count; i++) {
-        [frozenImages addObject:[NSNull null]];
-    }
-    if (freezeScreen) {
-        NSMutableArray<NSNumber *> *order = [NSMutableArray arrayWithCapacity:screens.count];
-        [order addObject:@(activeIdx)];
-        for (NSUInteger i = 0; i < screens.count; i++) {
-            if (i != activeIdx) [order addObject:@(i)];
-        }
-        for (NSNumber *idxNum in order) {
-            NSUInteger idx = idxNum.unsignedIntegerValue;
-            NSScreen *scr = screens[idx];
-            CGRect cgFrame = ncap_screen_to_cg_rect(scr);
-            CGImageRef img = ncap_capture_screen_cgimage(cgFrame, scr);
-            if (img) {
-                frozenImages[idx] = (__bridge_transfer id)img;
-            }
         }
     }
 
@@ -2174,8 +2541,10 @@ static void ncap_present_selector_on_main(
         CGRect cgFrame = ncap_screen_to_cg_rect(scr);
         CGFloat menuInset = frame.size.height - (scr.visibleFrame.size.height + (scr.visibleFrame.origin.y - frame.origin.y));
         CGFloat topInset = fmax(menuInset + 12.0, 48.0);
-        id imgObj = frozenImages[i];
-        CGImageRef frozenImg = (imgObj != [NSNull null]) ? (__bridge CGImageRef)imgObj : NULL;
+        NSNumber *screenNum = scr.deviceDescription[@"NSScreenNumber"];
+        CGDirectDisplayID dispId = screenNum ? (CGDirectDisplayID)screenNum.unsignedIntValue : CGMainDisplayID();
+        id imgObj = frozenByDisplayId[@(dispId)];
+        CGImageRef frozenImg = (imgObj && imgObj != [NSNull null]) ? (__bridge CGImageRef)imgObj : NULL;
 
         NcapSelectorPanel *panel = [[NcapSelectorPanel alloc] initWithContentRect:frame
                                                                         styleMask:(NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel)
@@ -2245,6 +2614,81 @@ static void ncap_present_selector_on_main(
     }];
 }
 
+static void ncap_present_selector_on_main(
+    uint64_t token,
+    int32_t purpose,
+    int32_t freezeScreen,
+    int32_t initialVideoFormat,
+    int32_t initialAudioSource,
+    ncap_selector_result_cb cb
+) {
+    if (gNextSelectorToken != token) {
+        return;
+    }
+
+    NSArray<NSScreen *> *screens = [NSScreen screens];
+    if (screens.count == 0) {
+        if (gPendingSelectorCb == cb) {
+            gPendingSelectorCb = NULL;
+        }
+        if (cb) {
+            dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_HIGH, 0), ^{
+                cb(-1, 0, 0, 0, 0, 0, initialVideoFormat, initialAudioSource, 0, 0, 0, 0, NULL, 0, 0, 0, NULL, "No display available");
+            });
+        }
+        return;
+    }
+
+    if (!freezeScreen) {
+        ncap_show_selector_panels_on_main(token, purpose, initialVideoFormat, initialAudioSource, cb, @{});
+        return;
+    }
+
+    NSPoint mouse = [NSEvent mouseLocation];
+    NSUInteger activeIdx = 0;
+    for (NSUInteger i = 0; i < screens.count; i++) {
+        if (NSPointInRect(mouse, screens[i].frame)) {
+            activeIdx = i;
+            break;
+        }
+    }
+
+    // Build pointer-first screen specs on main thread, then capture asynchronously off-main
+    // so slow/stalled ScreenCaptureKit/replayd calls can never block AppKit or AWT.
+    NSMutableArray<NSNumber *> *order = [NSMutableArray arrayWithCapacity:screens.count];
+    [order addObject:@(activeIdx)];
+    for (NSUInteger i = 0; i < screens.count; i++) {
+        if (i != activeIdx) [order addObject:@(i)];
+    }
+    NSMutableArray<NSDictionary *> *screenSpecs = [NSMutableArray arrayWithCapacity:screens.count];
+    for (NSNumber *idxNum in order) {
+        NSScreen *scr = screens[idxNum.unsignedIntegerValue];
+        NSNumber *screenNum = scr.deviceDescription[@"NSScreenNumber"];
+        CGDirectDisplayID dispId = screenNum ? (CGDirectDisplayID)screenNum.unsignedIntValue : CGMainDisplayID();
+        CGRect cgFrame = ncap_screen_to_cg_rect(scr);
+        CGFloat scale = scr.backingScaleFactor > 0.0 ? scr.backingScaleFactor : 2.0;
+        [screenSpecs addObject:@{
+            @"displayID": @(dispId),
+            @"scale": @(scale),
+            @"x": @(cgFrame.origin.x),
+            @"y": @(cgFrame.origin.y),
+            @"w": @(cgFrame.size.width),
+            @"h": @(cgFrame.size.height),
+        }];
+    }
+
+    ncap_capture_screens_async(screenSpecs, 1.5, ^(NSDictionary<NSNumber *, id> *frozenByDisplayId) {
+        ncap_show_selector_panels_on_main(
+            token,
+            purpose,
+            initialVideoFormat,
+            initialAudioSource,
+            cb,
+            frozenByDisplayId
+        );
+    });
+}
+
 int32_t ncap_selector_start(
     int32_t purpose,
     int32_t freezeScreen,
@@ -2281,11 +2725,9 @@ int32_t ncap_selector_start(
         if (dismissDelayMs > 0) {
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)dismissDelayMs * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
                 if (gNextSelectorToken != token) return;
-                gPendingSelectorCb = NULL;
                 ncap_present_selector_on_main(token, purpose, freezeScreen, initialVideoFormat, initialAudioSource, cb);
             });
         } else {
-            gPendingSelectorCb = NULL;
             ncap_present_selector_on_main(token, purpose, freezeScreen, initialVideoFormat, initialAudioSource, cb);
         }
     });
