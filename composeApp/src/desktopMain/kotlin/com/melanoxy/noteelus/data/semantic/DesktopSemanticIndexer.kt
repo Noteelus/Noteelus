@@ -187,7 +187,7 @@ class DesktopSemanticIndexer(
                 } else {
                     noteRepository.withTheirTexts(listOf(target.note)).firstOrNull() ?: continue
                 }
-                val contentHash = sha256Hex("${modelVersion}|${resolvedNote.title}|${resolvedNote.content}")
+                val contentHash = sha256Hex("${modelVersion}|n2|${resolvedNote.title}|${resolvedNote.content}")
                 val currentRows = existingByOwner[ownerKind to resolvedNote.uuid].orEmpty()
                 if (!forceRebuild && currentRows.isNotEmpty() && currentRows.all { it.contentHash == contentHash && it.modelVersion == modelVersion }) {
                     continue
