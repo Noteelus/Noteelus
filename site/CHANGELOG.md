@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.220] - 2026-12-15
+- Fixed a Desktop release crash (`VerifyError` in `AgendaTaskRow` caused by ProGuard stackmap preverification on local inline `Color` slots) and added full JVM bytecode verification of all packaged classes to the release self-test.
+
 ## [1.0.219] - 2026-12-15
 - Fixed a **macOS** screenshot freeze (~30–60 s) caused by synchronous `CGWindowListCreateImage` calls on the AppKit main thread hanging inside `replayd` proxying: frozen-screen selector capture now runs asynchronously off the main thread with a bounded timeout and uses **ScreenCaptureKit** (`SCScreenshotManager`) directly on macOS 14+ across screenshots, window captures, and scroll captures.
 - Made **Agenda** day tasks and scheduled subtasks much easier to spot across **Columns**, **List/Focus**, and **Mobile** views by framing them in a subtly accent-tinted **Tasks** zone with crisp cards, an accent left rail (solid for tasks, dashed for subtasks), and accent-outlined checkboxes.
