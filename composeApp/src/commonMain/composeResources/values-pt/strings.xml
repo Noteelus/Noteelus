@@ -2472,4 +2472,7 @@
     <string name="agenda_settings_google_reminders_desc">Adiciona automaticamente notificação e e-mail (véspera e mesmo dia) a novos eventos e tarefas agendadas</string>
     <string name="agenda_reminder_channel_name">Lembretes da agenda</string>
     <string name="agenda_reminder_channel_desc">Notificações na véspera e no mesmo dia para tarefas e eventos do Noteelus</string>
+    <string name="agenda_day_zone_task_singular">Tarefa</string>
+    <string name="agenda_day_zone_subtask_singular">Subtarefa</string>
+    <string name="agenda_day_zone_subtasks_plural">Subtarefas</string>
 </resources>

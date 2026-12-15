@@ -2443,4 +2443,7 @@
     <string name="agenda_settings_google_reminders_desc">自动为新日程和已安排任务添加提前一天与当天的通知和邮件提醒</string>
     <string name="agenda_reminder_channel_name">日程提醒</string>
     <string name="agenda_reminder_channel_desc">Noteelus 任务与日程的提前一天和当天通知</string>
+    <string name="agenda_day_zone_task_singular">任务</string>
+    <string name="agenda_day_zone_subtask_singular">子任务</string>
+    <string name="agenda_day_zone_subtasks_plural">子任务</string>
 </resources>

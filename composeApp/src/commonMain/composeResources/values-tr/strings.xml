@@ -2472,4 +2472,7 @@
     <string name="agenda_settings_google_reminders_desc">Yeni etkinlik ve planlanan görevlere otomatik olarak bir gün önce ve aynı gün bildirim ile e-posta ekler</string>
     <string name="agenda_reminder_channel_name">Ajanda hatırlatıcıları</string>
     <string name="agenda_reminder_channel_desc">Noteelus görev ve etkinlikleri için bir gün önce ve aynı gün bildirimleri</string>
+    <string name="agenda_day_zone_task_singular">Görev</string>
+    <string name="agenda_day_zone_subtask_singular">Alt görev</string>
+    <string name="agenda_day_zone_subtasks_plural">Alt görevler</string>
 </resources>

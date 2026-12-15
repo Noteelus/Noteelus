@@ -72,6 +72,8 @@ import noteelus.composeapp.generated.resources.agenda_day_notes_empty
 import noteelus.composeapp.generated.resources.agenda_day_notes_title
 import noteelus.composeapp.generated.resources.agenda_day_summary_counts
 import noteelus.composeapp.generated.resources.agenda_day_tasks_title
+import noteelus.composeapp.generated.resources.agenda_day_zone_subtask_singular
+import noteelus.composeapp.generated.resources.agenda_day_zone_subtasks_plural
 import noteelus.composeapp.generated.resources.agenda_google_calendar_none
 import noteelus.composeapp.generated.resources.agenda_google_calendar_title
 import noteelus.composeapp.generated.resources.agenda_google_tasks_reconnect_pill
@@ -471,8 +473,13 @@ fun AgendaMobileContent(
                                     tint = headerTint,
                                     modifier = Modifier.size(12.dp),
                                 )
+                                val mobileZoneTitleRes = when {
+                                    dayTasks.isEmpty() && dayScheduledSubtasks.size == 1 -> Res.string.agenda_day_zone_subtask_singular
+                                    dayTasks.isEmpty() -> Res.string.agenda_day_zone_subtasks_plural
+                                    else -> Res.string.agenda_day_tasks_title
+                                }
                                 Text(
-                                    text = stringResource(Res.string.agenda_day_tasks_title),
+                                    text = stringResource(mobileZoneTitleRes),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = headerTint),

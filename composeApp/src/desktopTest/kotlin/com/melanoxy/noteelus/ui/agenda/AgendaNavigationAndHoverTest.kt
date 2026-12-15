@@ -647,4 +647,115 @@ class AgendaNavigationAndHoverTest {
             Locale.setDefault(prevLocale)
         }
     }
+
+    @Test
+    fun dayTaskZoneHeaderShowsSubtaskLabelWhenDayOnlyContainsSubtasks() {
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.FRANCE)
+        try {
+            val today = AgendaDate(2026, 12, 15)
+            val weekStart = today.weekStartMonday()
+            val monIso = weekStart.toIso()
+            val tueIso = weekStart.plusDays(1).toIso()
+            val wedIso = weekStart.plusDays(2).toIso()
+
+            val oneSub = AgendaScheduledSubtaskView(
+                parentTaskUuid = "t-parent",
+                parentTaskTitle = "Carte d'identité renouvellement",
+                parentTaskPriority = false,
+                parentTaskBoardStatus = AgendaBoardStatus.TODO.wire,
+                subtaskView = AgendaSubtaskView(
+                    subtask = AgendaSubtask(id = "s-1", title = "Photos d'identité", dueDateIso = monIso),
+                    linkedNoteId = null,
+                    linkedNoteTitle = null,
+                ),
+            )
+            val twoSubs = listOf(
+                AgendaScheduledSubtaskView(
+                    parentTaskUuid = "t-parent",
+                    parentTaskTitle = "Carte d'identité renouvellement",
+                    parentTaskPriority = false,
+                    parentTaskBoardStatus = AgendaBoardStatus.TODO.wire,
+                    subtaskView = AgendaSubtaskView(
+                        subtask = AgendaSubtask(id = "s-2a", title = "Timbre fiscal", dueDateIso = tueIso),
+                        linkedNoteId = null,
+                        linkedNoteTitle = null,
+                    ),
+                ),
+                AgendaScheduledSubtaskView(
+                    parentTaskUuid = "t-parent",
+                    parentTaskTitle = "Carte d'identité renouvellement",
+                    parentTaskPriority = false,
+                    parentTaskBoardStatus = AgendaBoardStatus.TODO.wire,
+                    subtaskView = AgendaSubtaskView(
+                        subtask = AgendaSubtask(id = "s-2b", title = "Justificatif", dueDateIso = tueIso),
+                        linkedNoteId = null,
+                        linkedNoteTitle = null,
+                    ),
+                ),
+            )
+            val oneTask = AgendaTaskView(
+                task = AgendaTaskEntity(
+                    uuid = "t-single",
+                    spaceId = 1L,
+                    dateIso = wedIso,
+                    title = "Payer facture",
+                ),
+                linkedNoteId = null,
+                linkedNoteTitle = null,
+            )
+
+            val snapshot = AgendaWeekSnapshot(
+                weekStart = weekStart,
+                weekIso = weekStart.isoWeekKey(),
+                templates = emptyList(),
+                magnetInstancesByDay = emptyMap(),
+                dayTasksByDay = mapOf(wedIso to listOf(oneTask)),
+                daySubtasksByDay = mapOf(
+                    monIso to listOf(oneSub),
+                    tueIso to twoSubs,
+                ),
+                weeklyTasks = emptyList(),
+                rolloverOpenTasks = emptyList(),
+                rolloverDismissed = true,
+                weeklyGoal = "",
+                pinnedNotes = emptyList(),
+                eventsByDay = emptyMap(),
+            )
+
+            TestScene(width = 1440, height = 820, density = 1f) {
+                NoteeTheme(themeMode = ThemeMode.Dark, darkBackground = DarkBackground.Graphite, accent = AccentColor.Coral) {
+                    AgendaDesktopContent(
+                        snapshot = snapshot,
+                        today = today,
+                        selectedDateIso = monIso,
+                        viewMode = AgendaDesktopViewMode.Columns,
+                        stripOpen = false,
+                        spaces = sampleSpaces(),
+                        activeSpace = sampleSpaces().first(),
+                        defaultAccent = AccentColor.Coral,
+                        syncStatus = AgendaCalendarSyncStatus.Idle,
+                        isCalendarConnected = false,
+                        callbacks = emptyCallbacks(),
+                    )
+                }
+            }.use { scene ->
+                scene.renderFrame()
+                assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == "SOUS-TÂCHE" } == true },
+                    "Expected SOUS-TÂCHE header for single subtask day",
+                )
+                assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == "SOUS-TÂCHES" } == true },
+                    "Expected SOUS-TÂCHES header for multi-subtask day",
+                )
+                assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == "TÂCHE" } == true },
+                    "Expected TÂCHE header for single task day",
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
 }

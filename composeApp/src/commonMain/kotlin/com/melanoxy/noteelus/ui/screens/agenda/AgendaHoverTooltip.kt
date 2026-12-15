@@ -117,7 +117,7 @@ internal fun AgendaHoverInfoBox(
         }
     ) {
         content()
-        if (enabled && !suppressed && (shown.currentState || shown.targetState)) {
+        if (enabled && !suppressed && !isPressed && (shown.currentState || shown.targetState)) {
             val gap = with(LocalDensity.current) { AgendaHoverInfoLook.Gap.roundToPx() }
             val margin = with(LocalDensity.current) { AgendaHoverInfoLook.WindowMargin.roundToPx() }
             Popup(
