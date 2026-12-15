@@ -121,6 +121,7 @@ build_mac_pkg() {
         echo "Expected $expected_arch Java runtime in $app"; exit 1; }
 
     repackage_mac_pkg "$app" "composeApp/build/compose/binaries/main-release/pkg/Noteelus-$version.pkg" "dist/Noteelus-$version-$suffix.pkg"
+    /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$app" >/dev/null 2>&1 || true
     rm -rf "$app"
 }
 
@@ -236,6 +237,7 @@ ENTITLEMENTS
             --dest "$work/raw-pkg"
 
         repackage_mac_pkg "$app" "$work/raw-pkg/Noteelus-$version.pkg" "dist/Noteelus-$version-mac-intel.pkg"
+        /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$app" >/dev/null 2>&1 || true
     )
 }
 
