@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -49,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -85,12 +87,14 @@ import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.data.semantic.AgendaCrossTabSuggestion
 import com.melanoxy.noteelus.data.semantic.AgendaRankedItem
 import com.melanoxy.noteelus.data.semantic.AgendaSemanticCandidate
 import com.melanoxy.noteelus.data.semantic.AgendaSemanticScores
 import com.melanoxy.noteelus.data.semantic.SemanticModality
 import com.melanoxy.noteelus.data.semantic.SemanticSearchBridge
 import com.melanoxy.noteelus.data.semantic.buildAgendaPickerContextQuery
+import com.melanoxy.noteelus.data.semantic.buildCrossTabSuggestions
 import com.melanoxy.noteelus.data.semantic.orderAgendaPickerItems
 import com.melanoxy.noteelus.PlatformCategory
 import com.melanoxy.noteelus.getPlatform
@@ -2243,6 +2247,95 @@ fun AgendaNotePickerDialog(
         if (onPickTask == null) emptyList() else tasks.filter { it.uuid != excludeTaskUuid }
     }
 
+    var crossTabScores by remember { mutableStateOf(AgendaSemanticScores()) }
+    val validEventKeys = remember(baseEvents) {
+        baseEvents.mapTo(HashSet(baseEvents.size)) { "${it.calendarId}:${it.eventId}" }
+    }
+    val validTaskUuids = remember(baseTasks) {
+        baseTasks.mapTo(HashSet(baseTasks.size)) { it.uuid }
+    }
+    val noteByUuid = remember(notes) { notes.associateBy { it.noteUuid } }
+    val attachmentByStoredName = remember(attachments) { attachments.associateBy { it.storedName } }
+    val eventByKey = remember(baseEvents) { baseEvents.associateBy { "${it.calendarId}:${it.eventId}" } }
+    val taskByUuid = remember(baseTasks) { baseTasks.associateBy { it.uuid } }
+
+    // Cross-tab quick-pick ranking on open (Stage 1: indexed Room notes & attachments; Stage 2: events & tasks)
+    LaunchedEffect(
+        allowAttachments,
+        allowEventsTasks,
+        canUseSemantic,
+        contextQuery,
+        noteUuidSet,
+        attachmentStoredSet,
+        attachmentHostMap,
+        baseEvents,
+        baseTasks,
+        onPickAttachment,
+    ) {
+        val trimmedCtx = contextQuery.trim()
+        if ((!allowAttachments && !allowEventsTasks) || !canUseSemantic || trimmedCtx.length < 2) {
+            crossTabScores = AgendaSemanticScores()
+            return@LaunchedEffect
+        }
+        val attSet = if (onPickAttachment != null) attachmentStoredSet else emptySet()
+        val attHost = if (onPickAttachment != null) attachmentHostMap else emptyMap()
+
+        var merged = AgendaSemanticScores()
+        if (noteUuidSet.isNotEmpty() || attSet.isNotEmpty()) {
+            val stage1 = runCatching {
+                runSemanticRanker(
+                    effectiveQuery = trimmedCtx,
+                    noteUuids = noteUuidSet,
+                    attachmentStoredNames = attSet,
+                    attachmentHostNoteUuids = attHost,
+                )
+            }.getOrNull()
+            if (stage1 != null) {
+                merged = merged.copy(
+                    noteScores = stage1.noteScores,
+                    attachmentScores = stage1.attachmentScores,
+                )
+            }
+        }
+        crossTabScores = merged
+
+        if (allowEventsTasks && (baseEvents.isNotEmpty() || baseTasks.isNotEmpty())) {
+            val eventCands = baseEvents.map { AgendaSemanticCandidate("${it.calendarId}:${it.eventId}", it.title) }
+            val taskCands = baseTasks.map { AgendaSemanticCandidate(it.uuid, it.title) }
+            val stage2 = runCatching {
+                runSemanticRanker(
+                    effectiveQuery = trimmedCtx,
+                    eventCandidates = eventCands,
+                    taskCandidates = taskCands,
+                )
+            }.getOrNull()
+            if (stage2 != null) {
+                crossTabScores = merged.copy(
+                    eventScores = stage2.eventScores,
+                    taskScores = stage2.taskScores,
+                )
+            }
+        }
+    }
+
+    val crossTabSuggestions = remember(
+        crossTabScores,
+        noteUuidSet,
+        attachmentStoredSet,
+        validEventKeys,
+        validTaskUuids,
+        onPickAttachment,
+    ) {
+        buildCrossTabSuggestions(
+            scores = crossTabScores,
+            validNoteUuids = noteUuidSet,
+            validAttachmentStoredNames = if (onPickAttachment != null) attachmentStoredSet else emptySet(),
+            validEventKeys = validEventKeys,
+            validTaskUuids = validTaskUuids,
+            maxItems = 3,
+        )
+    }
+
     // 1. Notes tab semantic ranking
     LaunchedEffect(activeTab, creatingNewNote, trimmedQuery, contextQuery, noteUuidSet, canUseSemantic) {
         if (activeTab != AgendaPickerTab.Notes || creatingNewNote || !canUseSemantic || noteUuidSet.isEmpty()) {
@@ -2531,6 +2624,78 @@ fun AgendaNotePickerDialog(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                val activeTabQueryEmpty = when (activeTab) {
+                    AgendaPickerTab.Notes -> trimmedQuery.isEmpty()
+                    AgendaPickerTab.Attachments -> trimmedAttachmentQuery.isEmpty()
+                    AgendaPickerTab.EventsTasks -> trimmedEventTaskQuery.isEmpty()
+                }
+                val showCrossTabSuggestedStrip = (allowAttachments || allowEventsTasks) &&
+                    activeTabQueryEmpty &&
+                    !creatingNewNote &&
+                    pendingAttachment == null &&
+                    crossTabSuggestions.isNotEmpty()
+                if (showCrossTabSuggestedStrip) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        AgendaPickerSuggestedHeader(
+                            modifier = Modifier.testTag("agenda_picker_cross_tab_suggested_header"),
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            crossTabSuggestions.forEach { suggestion ->
+                                when (suggestion) {
+                                    is AgendaCrossTabSuggestion.Note -> {
+                                        val note = noteByUuid[suggestion.noteUuid] ?: return@forEach
+                                        AgendaPickerCrossTabSuggestionChip(
+                                            label = note.title,
+                                            icon = ActionbarIconPack.FileDescription,
+                                            iconTint = Notee.colors.accent,
+                                            onClick = { onPick(note) },
+                                            modifier = Modifier.testTag("agenda_picker_quick_note_${note.noteUuid}"),
+                                        )
+                                    }
+                                    is AgendaCrossTabSuggestion.Attachment -> {
+                                        val att = attachmentByStoredName[suggestion.storedName] ?: return@forEach
+                                        AgendaPickerCrossTabSuggestionChip(
+                                            label = att.displayName,
+                                            icon = agendaAttachmentIcon(att.extension),
+                                            iconTint = Notee.colors.accent,
+                                            onClick = { onPickAttachment?.invoke(att) },
+                                            modifier = Modifier.testTag("agenda_picker_quick_att_${att.storedName}"),
+                                        )
+                                    }
+                                    is AgendaCrossTabSuggestion.Event -> {
+                                        val ev = eventByKey[suggestion.eventKey] ?: return@forEach
+                                        val evColor = parseHexColorOrNull(ev.colorHex) ?: Notee.colors.accent
+                                        AgendaPickerCrossTabSuggestionChip(
+                                            label = ev.title,
+                                            icon = AgendaIconCalendar,
+                                            iconTint = evColor,
+                                            onClick = { onPickEvent?.invoke(ev) },
+                                            modifier = Modifier.testTag("agenda_picker_quick_ev_${ev.eventId}"),
+                                        )
+                                    }
+                                    is AgendaCrossTabSuggestion.Task -> {
+                                        val t = taskByUuid[suggestion.taskUuid] ?: return@forEach
+                                        AgendaPickerCrossTabSuggestionChip(
+                                            label = t.title,
+                                            icon = AgendaIconTaskLink,
+                                            iconTint = if (t.done) Notee.colors.textMuted else Notee.colors.accent,
+                                            onClick = { onPickTask?.invoke(t) },
+                                            modifier = Modifier.testTag("agenda_picker_quick_task_${t.uuid}"),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        HorizontalDivider(color = Notee.colors.border.copy(alpha = 0.5f))
+                    }
+                }
                 if (allowAttachments || allowEventsTasks) {
                     Row(
                         modifier = Modifier
@@ -3175,6 +3340,45 @@ private fun AgendaPickerSuggestedHeader(
         ),
         modifier = modifier.padding(top = 2.dp, bottom = 2.dp),
     )
+}
+
+@Composable
+private fun AgendaPickerCrossTabSuggestionChip(
+    label: String,
+    icon: ImageVector,
+    iconTint: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(Notee.colors.accent.copy(alpha = 0.08f))
+            .border(0.75.dp, Notee.colors.accent.copy(alpha = 0.30f), RoundedCornerShape(8.dp))
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = iconTint,
+            modifier = Modifier.size(12.dp),
+        )
+        Text(
+            text = label,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = NoteeStyle().copy(
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = Notee.colors.text,
+            ),
+            modifier = Modifier.widthIn(max = 175.dp),
+        )
+    }
 }
 
 @Composable
