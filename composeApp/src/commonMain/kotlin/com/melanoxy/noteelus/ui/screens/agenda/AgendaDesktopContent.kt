@@ -51,8 +51,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -159,6 +162,7 @@ import noteelus.composeapp.generated.resources.agenda_menu_unlink_task
 import noteelus.composeapp.generated.resources.agenda_menu_unpin_note
 import noteelus.composeapp.generated.resources.agenda_new_event
 import noteelus.composeapp.generated.resources.agenda_new_event_short
+import noteelus.composeapp.generated.resources.agenda_note_picker_tasks_section
 import noteelus.composeapp.generated.resources.agenda_notes_count_short
 import noteelus.composeapp.generated.resources.agenda_pin_note_button
 import noteelus.composeapp.generated.resources.agenda_pinned_notes_empty
@@ -1318,7 +1322,71 @@ private fun AgendaDayColumnCard(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (tasks.isNotEmpty() || scheduledSubtasks.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val totalTasks = tasks.size + scheduledSubtasks.size
+                val doneTasks = tasks.count { it.task.done } + scheduledSubtasks.count { it.subtaskView.subtask.done }
+                val allTasksDone = totalTasks > 0 && doneTasks == totalTasks
+                val zoneAccent = Notee.colors.accent
+                val zoneBg = if (allTasksDone) {
+                    Notee.colors.insetBg
+                } else {
+                    zoneAccent.copy(alpha = if (Notee.colors.isDark) 0.08f else 0.065f)
+                }
+                val zoneBorder = if (allTasksDone) {
+                    Notee.colors.divider
+                } else {
+                    zoneAccent.copy(alpha = if (Notee.colors.isDark) 0.24f else 0.22f)
+                }
+                val headerTint = if (allTasksDone) Notee.colors.textMuted else zoneAccent
+                val countBadge = if (doneTasks == 0) "$totalTasks" else "$doneTasks/$totalTasks"
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(zoneBg)
+                        .border(0.75.dp, zoneBorder, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 4.dp, vertical = 5.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = AgendaIconCheck,
+                                contentDescription = null,
+                                tint = headerTint,
+                                modifier = Modifier.size(10.dp),
+                            )
+                            Text(
+                                text = stringResource(Res.string.agenda_note_picker_tasks_section).uppercase(),
+                                maxLines = 1,
+                                softWrap = false,
+                                style = NoteeStyle().copy(
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.5.sp,
+                                    color = headerTint,
+                                ),
+                            )
+                        }
+                        Text(
+                            text = countBadge,
+                            maxLines = 1,
+                            softWrap = false,
+                            style = NoteeStyle().copy(
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = headerTint.copy(alpha = 0.85f),
+                            ),
+                        )
+                    }
                     tasks.forEach { taskView ->
                         key(taskView.task.uuid) {
                             AgendaTaskRow(
@@ -1586,13 +1654,30 @@ private fun AgendaListDayRow(
                 }
             }
             tasks.take(2).forEach { tv ->
+                val done = tv.task.done
+                val railColor = if (done) Notee.colors.textHint else Notee.colors.accent
+                val pillBg = if (Notee.colors.isDark) {
+                    Color.White.copy(alpha = if (done) 0.03f else 0.06f).compositeOver(Notee.colors.cardBg)
+                } else {
+                    if (done) Notee.colors.insetBg else Notee.colors.cardBg
+                }
+                val pillBorder = when {
+                    done -> Notee.colors.divider
+                    tv.task.priority -> Notee.colors.accent.copy(alpha = 0.55f)
+                    else -> Notee.colors.accent.copy(alpha = 0.30f)
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                     modifier = Modifier
+                        .alpha(if (done) 0.72f else 1f)
                         .clip(RoundedCornerShape(7.dp))
+                        .background(pillBg)
+                        .border(0.75.dp, pillBorder, RoundedCornerShape(7.dp))
+                        .agendaTaskLeftRail(color = railColor, dashed = false)
+                        .pointerHoverIcon(PointerIcon.Hand)
                         .clickable { callbacks.onToggleTaskDone(tv.task.uuid) }
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                        .padding(start = 8.5.dp, end = 7.dp, top = 4.dp, bottom = 4.dp),
                 ) {
                     AgendaCheckboxBox(done = tv.task.done, priority = tv.task.priority)
                     Text(
@@ -1601,32 +1686,50 @@ private fun AgendaListDayRow(
                         overflow = TextOverflow.Ellipsis,
                         style = NoteeStyle().copy(
                             fontSize = 12.sp,
-                            fontWeight = if (tv.task.priority && !tv.task.done) FontWeight.SemiBold else FontWeight.Normal,
-                            textDecoration = if (tv.task.done) TextDecoration.LineThrough else TextDecoration.None,
-                            color = if (tv.task.done) Notee.colors.textMuted else Notee.colors.text,
+                            fontWeight = when {
+                                done -> FontWeight.Normal
+                                tv.task.priority -> FontWeight.SemiBold
+                                else -> FontWeight.Medium
+                            },
+                            textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None,
+                            color = if (done) Notee.colors.textMuted else Notee.colors.text,
                         ),
                     )
                 }
             }
             daySubtasks.take(2).forEach { item ->
                 val sub = item.subtaskView.subtask
+                val done = sub.done
+                val railColor = if (done) Notee.colors.textHint else Notee.colors.accent
+                val pillBg = if (Notee.colors.isDark) {
+                    Color.White.copy(alpha = if (done) 0.03f else 0.055f).compositeOver(Notee.colors.cardBg)
+                } else {
+                    if (done) Notee.colors.insetBg else Notee.colors.cardBg
+                }
+                val pillBorder = if (done) Notee.colors.divider else Notee.colors.accent.copy(alpha = 0.26f)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                     modifier = Modifier
+                        .alpha(if (done) 0.72f else 1f)
                         .clip(RoundedCornerShape(7.dp))
+                        .background(pillBg)
+                        .border(0.75.dp, pillBorder, RoundedCornerShape(7.dp))
+                        .agendaTaskLeftRail(color = railColor, dashed = true)
+                        .pointerHoverIcon(PointerIcon.Hand)
                         .clickable { callbacks.onToggleBoardSubtask(item.parentTaskUuid, sub.id) }
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                        .padding(start = 8.5.dp, end = 7.dp, top = 4.dp, bottom = 4.dp),
                 ) {
-                    AgendaSubtaskCheckbox(checked = sub.done, size = 12.dp, cornerRadius = 3.dp)
+                    AgendaSubtaskCheckbox(checked = sub.done, size = 12.dp, cornerRadius = 3.dp, accentOutline = true)
                     Text(
                         text = sub.title,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = NoteeStyle().copy(
                             fontSize = 12.sp,
-                            textDecoration = if (sub.done) TextDecoration.LineThrough else TextDecoration.None,
-                            color = if (sub.done) Notee.colors.textMuted else Notee.colors.text,
+                            fontWeight = if (done) FontWeight.Normal else FontWeight.Medium,
+                            textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None,
+                            color = if (done) Notee.colors.textMuted else Notee.colors.text,
                         ),
                     )
                 }
@@ -1762,18 +1865,55 @@ private fun AgendaFocusDayPanel(
 
     // Day tasks (only shown when scheduled board tasks/subtasks or existing day tasks are on this date)
     if (tasks.isNotEmpty() || scheduledSubtasks.isNotEmpty()) {
+        val totalTasks = tasks.size + scheduledSubtasks.size
+        val doneTasks = tasks.count { it.task.done } + scheduledSubtasks.count { it.subtaskView.subtask.done }
+        val allTasksDone = totalTasks > 0 && doneTasks == totalTasks
+        val zoneBg = if (allTasksDone) {
+            Notee.colors.insetBg
+        } else {
+            Notee.colors.accent.copy(alpha = if (Notee.colors.isDark) 0.08f else 0.065f)
+        }
+        val zoneBorder = if (allTasksDone) {
+            Notee.colors.divider
+        } else {
+            Notee.colors.accent.copy(alpha = if (Notee.colors.isDark) 0.24f else 0.22f)
+        }
+        val headerTint = if (allTasksDone) Notee.colors.textMuted else Notee.colors.accent
+        val countBadge = if (doneTasks == 0) "$totalTasks" else "$doneTasks/$totalTasks"
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(10.dp))
-                .background(Notee.colors.insetBg)
+                .background(zoneBg)
+                .border(0.75.dp, zoneBorder, RoundedCornerShape(10.dp))
                 .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(
-                text = stringResource(Res.string.agenda_day_tasks_title),
-                style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Icon(
+                        imageVector = AgendaIconCheck,
+                        contentDescription = null,
+                        tint = headerTint,
+                        modifier = Modifier.size(11.dp),
+                    )
+                    Text(
+                        text = stringResource(Res.string.agenda_day_tasks_title),
+                        style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = headerTint),
+                    )
+                }
+                Text(
+                    text = countBadge,
+                    style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = headerTint.copy(alpha = 0.85f)),
+                )
+            }
             tasks.forEach { tv ->
                 key(tv.task.uuid) {
                     AgendaTaskRow(
@@ -2115,6 +2255,28 @@ fun AgendaTaskRow(
         }
     }
 
+    val taskCardBaseBg = if (Notee.colors.isDark) {
+        Color.White.copy(alpha = if (task.done) 0.03f else 0.055f).compositeOver(Notee.colors.cardBg)
+    } else {
+        if (task.done) Notee.colors.cardBg.copy(alpha = 0.78f) else Notee.colors.cardBg
+    }
+    val taskCardBg = if (hovered || menuOpen) {
+        if (Notee.colors.isDark) {
+            Color.White.copy(alpha = 0.085f).compositeOver(Notee.colors.cardBg)
+        } else {
+            Notee.colors.insetBgSoft.compositeOver(Notee.colors.cardBg)
+        }
+    } else {
+        taskCardBaseBg
+    }
+    val taskCardBorder = when {
+        task.priority && !task.done -> Notee.colors.accent.copy(alpha = 0.55f)
+        substepsOpen || hovered || menuOpen -> Notee.colors.accent.copy(alpha = 0.42f)
+        task.done -> Notee.colors.divider
+        else -> if (Notee.colors.isDark) Notee.colors.divider else Notee.colors.cardBorder
+    }
+    val railColor = if (task.done) Notee.colors.textHint else Notee.colors.accent
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -2124,17 +2286,25 @@ fun AgendaTaskRow(
                     onExpandedCoordinatesKnown(coords)
                 }
             }
-            .clip(RoundedCornerShape(6.dp))
-            .background(if (hovered || menuOpen) Notee.colors.insetBgSoft else Color.Transparent)
+            .alpha(if (task.done) 0.72f else 1f)
+            .clip(RoundedCornerShape(7.dp))
+            .background(taskCardBg)
+            .border(
+                width = if ((task.priority && !task.done) || substepsOpen || hovered || menuOpen) 1.dp else 0.75.dp,
+                color = taskCardBorder,
+                shape = RoundedCornerShape(7.dp),
+            )
+            .agendaTaskLeftRail(color = railColor, dashed = false)
+            .pointerHoverIcon(PointerIcon.Hand)
             .clickable(interactionSource = interaction, indication = null, onClick = onToggleDone)
-            .padding(vertical = 3.dp, horizontal = 4.dp),
+            .padding(start = 8.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 18.dp),
             verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             Box(modifier = Modifier.height(18.dp), contentAlignment = Alignment.Center) {
                 AgendaCheckboxBox(done = task.done, priority = task.priority)
@@ -2156,7 +2326,11 @@ fun AgendaTaskRow(
                                 alignment = LineHeightStyle.Alignment.Center,
                                 trim = LineHeightStyle.Trim.None,
                             ),
-                            fontWeight = if (task.priority && !task.done) FontWeight.Medium else FontWeight.Normal,
+                            fontWeight = when {
+                                task.done -> FontWeight.Normal
+                                task.priority -> FontWeight.SemiBold
+                                else -> FontWeight.Medium
+                            },
                             textDecoration = if (task.done) TextDecoration.LineThrough else TextDecoration.None,
                             color = if (task.done) Notee.colors.textMuted else Notee.colors.text,
                         ),
@@ -2221,11 +2395,7 @@ fun AgendaTaskRow(
                     }
                 }
                 if (substepsOpen && subtaskViews.isNotEmpty()) {
-                    val taskRowBg = if (hovered || menuOpen) {
-                        Notee.colors.insetBgSoft.compositeOver(Notee.colors.cardBg)
-                    } else {
-                        Notee.colors.cardBg
-                    }
+                    val taskRowBg = taskCardBg.compositeOver(Notee.colors.cardBg)
                     Column(
                         verticalArrangement = Arrangement.spacedBy(3.dp),
                         modifier = Modifier.fillMaxWidth().padding(top = 1.dp),
@@ -2381,7 +2551,7 @@ fun AgendaTaskRow(
                     .align(Alignment.TopEnd)
                     .size(18.dp)
                     .clip(RoundedCornerShape(5.dp))
-                    .background(Notee.colors.insetBgSoft.compositeOver(Notee.colors.cardBg)),
+                    .background(taskCardBg.compositeOver(Notee.colors.cardBg)),
                 contentAlignment = Alignment.Center,
             ) {
                 NoteeIconButton(
@@ -2479,13 +2649,42 @@ fun AgendaScheduledSubtaskRow(
     val currentOnDragEnd by rememberUpdatedState(onDragEnd)
     val currentOnDragCancel by rememberUpdatedState(onDragCancel)
 
+    val subCardBaseBg = if (Notee.colors.isDark) {
+        Color.White.copy(alpha = if (st.done) 0.03f else 0.055f).compositeOver(Notee.colors.cardBg)
+    } else {
+        if (st.done) Notee.colors.cardBg.copy(alpha = 0.78f) else Notee.colors.cardBg
+    }
+    val subCardBg = if (hovered || menuOpen) {
+        if (Notee.colors.isDark) {
+            Color.White.copy(alpha = 0.085f).compositeOver(Notee.colors.cardBg)
+        } else {
+            Notee.colors.insetBgSoft.compositeOver(Notee.colors.cardBg)
+        }
+    } else {
+        subCardBaseBg
+    }
+    val subCardBorder = when {
+        hovered || menuOpen -> Notee.colors.accent.copy(alpha = 0.42f)
+        st.done -> Notee.colors.divider
+        else -> if (Notee.colors.isDark) Notee.colors.divider else Notee.colors.cardBorder
+    }
+    val railColor = if (st.done) Notee.colors.textHint else Notee.colors.accent
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .onGloballyPositioned { rowCoords = it }
-            .clip(RoundedCornerShape(6.dp))
-            .background(if (hovered || menuOpen) Notee.colors.insetBgSoft else Color.Transparent)
+            .alpha(if (st.done) 0.72f else 1f)
+            .clip(RoundedCornerShape(7.dp))
+            .background(subCardBg)
+            .border(
+                width = if (hovered || menuOpen) 1.dp else 0.75.dp,
+                color = subCardBorder,
+                shape = RoundedCornerShape(7.dp),
+            )
+            .agendaTaskLeftRail(color = railColor, dashed = true)
             .testTag("agenda_day_scheduled_subtask_${st.id}")
+            .pointerHoverIcon(PointerIcon.Hand)
             .clickable(interactionSource = interaction, indication = null, onClick = onToggleDone)
             .then(
                 if (dragEnabled && onDragStart != null && onDragMove != null && onDragEnd != null && onDragCancel != null) {
@@ -2528,7 +2727,7 @@ fun AgendaScheduledSubtaskRow(
                     }
                 } else Modifier
             )
-            .padding(vertical = 3.dp, horizontal = 4.dp),
+            .padding(start = 8.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
     ) {
         Row(
             modifier = Modifier
@@ -2536,10 +2735,10 @@ fun AgendaScheduledSubtaskRow(
                 .heightIn(min = 18.dp)
                 .padding(end = if (alwaysShowActions) 20.dp else 0.dp),
             verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             Box(modifier = Modifier.height(18.dp), contentAlignment = Alignment.Center) {
-                AgendaSubtaskCheckbox(checked = st.done, size = 13.dp, cornerRadius = 3.5.dp)
+                AgendaSubtaskCheckbox(checked = st.done, size = 13.dp, cornerRadius = 3.5.dp, accentOutline = true)
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.5.dp)) {
                 Text(
@@ -2549,6 +2748,7 @@ fun AgendaScheduledSubtaskRow(
                     style = NoteeStyle().copy(
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
+                        fontWeight = if (st.done) FontWeight.Normal else FontWeight.Medium,
                         textDecoration = if (st.done) TextDecoration.LineThrough else TextDecoration.None,
                         color = if (st.done) Notee.colors.textMuted else Notee.colors.text,
                     ),
@@ -2655,7 +2855,7 @@ fun AgendaScheduledSubtaskRow(
                     .align(Alignment.TopEnd)
                     .size(18.dp)
                     .clip(RoundedCornerShape(5.dp))
-                    .background(Notee.colors.insetBgSoft.compositeOver(Notee.colors.cardBg)),
+                    .background(subCardBg.compositeOver(Notee.colors.cardBg)),
                 contentAlignment = Alignment.Center,
             ) {
                 NoteeIconButton(
@@ -2990,6 +3190,43 @@ fun AgendaPinnedNoteChip(
     }
 }
 
+private fun Modifier.agendaTaskLeftRail(
+    color: Color,
+    dashed: Boolean,
+): Modifier = drawBehind {
+    val railW = 2.5.dp.toPx()
+    val insetX = 2.5.dp.toPx()
+    val insetY = 5.dp.toPx()
+    val availH = (size.height - insetY * 2f).coerceAtLeast(0f)
+    if (availH <= 0.5f) return@drawBehind
+    val corner = CornerRadius(railW / 2f, railW / 2f)
+    if (!dashed) {
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(insetX, insetY),
+            size = Size(railW, availH),
+            cornerRadius = corner,
+        )
+    } else {
+        val dashH = 4.dp.toPx()
+        val gapH = 3.dp.toPx()
+        var y = insetY
+        val bottom = insetY + availH
+        while (y < bottom) {
+            val h = (bottom - y).coerceAtMost(dashH)
+            if (h >= 1.5f) {
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(insetX, y),
+                    size = Size(railW, h),
+                    cornerRadius = corner,
+                )
+            }
+            y += dashH + gapH
+        }
+    }
+}
+
 @Composable
 fun AgendaCheckboxBox(done: Boolean, priority: Boolean) {
     Box(
@@ -2999,15 +3236,15 @@ fun AgendaCheckboxBox(done: Boolean, priority: Boolean) {
             .background(
                 when {
                     done -> Notee.colors.accent
-                    priority -> Notee.colors.accent.copy(alpha = 0.12f)
+                    priority -> Notee.colors.accent.copy(alpha = 0.16f)
                     else -> Color.Transparent
                 },
             )
             .border(
-                width = 1.25.dp,
+                width = 1.35.dp,
                 color = when {
                     done || priority -> Notee.colors.accent
-                    else -> Notee.colors.border
+                    else -> Notee.colors.accent.copy(alpha = 0.70f)
                 },
                 shape = RoundedCornerShape(4.dp),
             ),

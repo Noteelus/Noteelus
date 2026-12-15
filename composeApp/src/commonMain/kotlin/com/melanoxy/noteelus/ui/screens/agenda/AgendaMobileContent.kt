@@ -430,21 +430,57 @@ fun AgendaMobileContent(
 
                 // Card 2: Day Tasks (only shown when scheduled board tasks/subtasks or existing day tasks are on this date)
                 if (dayTasks.isNotEmpty() || dayScheduledSubtasks.isNotEmpty()) {
+                    val totalTasks = dayTasks.size + dayScheduledSubtasks.size
+                    val doneTasks = dayTasks.count { it.task.done } + dayScheduledSubtasks.count { it.subtaskView.subtask.done }
+                    val allTasksDone = totalTasks > 0 && doneTasks == totalTasks
+                    val zoneBg = if (allTasksDone) {
+                        Notee.colors.cardBg
+                    } else {
+                        Notee.colors.accent.copy(alpha = if (Notee.colors.isDark) 0.08f else 0.065f)
+                    }
+                    val zoneBorder = if (allTasksDone) {
+                        Notee.colors.cardBorder
+                    } else {
+                        Notee.colors.accent.copy(alpha = if (Notee.colors.isDark) 0.24f else 0.22f)
+                    }
+                    val headerTint = if (allTasksDone) Notee.colors.textMuted else Notee.colors.accent
+                    val countBadge = if (doneTasks == 0) "$totalTasks" else "$doneTasks/$totalTasks"
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(Notee.colors.cardBg)
-                            .border(1.dp, Notee.colors.cardBorder, RoundedCornerShape(12.dp))
+                            .background(zoneBg)
+                            .border(1.dp, zoneBorder, RoundedCornerShape(12.dp))
                             .padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
-                        Text(
-                            text = stringResource(Res.string.agenda_day_tasks_title),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Icon(
+                                    imageVector = AgendaIconCheck,
+                                    contentDescription = null,
+                                    tint = headerTint,
+                                    modifier = Modifier.size(12.dp),
+                                )
+                                Text(
+                                    text = stringResource(Res.string.agenda_day_tasks_title),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = headerTint),
+                                )
+                            }
+                            Text(
+                                text = countBadge,
+                                style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = headerTint.copy(alpha = 0.85f)),
+                            )
+                        }
                         dayTasks.forEach { tv ->
                             key(tv.task.uuid) {
                                 AgendaTaskRow(
