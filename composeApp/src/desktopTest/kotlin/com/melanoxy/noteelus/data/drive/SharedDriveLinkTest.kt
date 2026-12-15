@@ -59,14 +59,23 @@ class SharedDriveLinkTest {
             ),
         )
         val encoded = encodeShareManifest(manifest)
+        kotlin.test.assertTrue(encoded.startsWith("NTLS1:"))
+        kotlin.test.assertFalse("Projet Voyage" in encoded)
+        kotlin.test.assertFalse("container-uuid-1" in encoded)
         val decoded = tryParseShareManifest(encoded)
         assertEquals(manifest, decoded)
+
+        // Legacy plaintext JSON manifest remains readable for backward compatibility
+        val legacyJson = """{"v":1,"kind":"note","uuid":"n-legacy","title":"Legacy Note"}"""
+        assertEquals("Legacy Note", tryParseShareManifest(legacyJson)?.title)
 
         // Plain markdown/text note (standalone shared file on Drive) is not mistaken for a manifest
         assertNull(tryParseShareManifest("# Ma note\nBonjour le monde"))
         assertNull(tryParseShareManifest("""{"v":999,"kind":"note","uuid":"x","title":"t"}"""))
         assertNull(tryParseShareManifest("""{"v":1,"kind":"unknown","uuid":"x","title":"t"}"""))
         assertEquals("https://drive.google.com/file/d/file-123/view?usp=sharing", drivePublicShareUrl("file-123"))
+        assertEquals("noteelus://share/file-123", noteelusShareUrl("file-123"))
+        assertEquals("https://drive.google.com/drive/folders/folder-123?usp=sharing", drivePublicFolderUrl("folder-123"))
     }
 
     @Test

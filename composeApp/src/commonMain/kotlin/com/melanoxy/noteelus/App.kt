@@ -32,6 +32,7 @@ import com.melanoxy.noteelus.ui.theme.AppearanceState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -94,7 +95,10 @@ import com.melanoxy.noteelus.data.services.NoteeEvent
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.ObserveAsEvents
 import com.melanoxy.noteelus.data.services.keepTheLayout
+import com.melanoxy.noteelus.utils.NativeText
+import com.melanoxy.noteelus.utils.asComposableString
 import com.melanoxy.noteelus.utils.platformIsDesktop
+import com.melanoxy.noteelus.ui.components.items.NoteeLoadingSnackbar
 import com.melanoxy.noteelus.ui.components.items.NoteeSnackbar
 import com.melanoxy.noteelus.ui.components.items.NoteeSnackbarVisuals
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
@@ -389,17 +393,42 @@ fun App(
                 LocalAppUpdater provides appUpdater,
             ) {
             ProvideDriveConflictQueue(driveConflictQueue) {
+            val busyMessage by noteeManager.busySnackBarStateFlow.collectAsState()
+            var lastBusyMessage by remember { mutableStateOf<NativeText?>(null) }
+            if (busyMessage != null) {
+                lastBusyMessage = busyMessage
+            }
+            LaunchedEffect(busyMessage != null) {
+                if (busyMessage != null) {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                }
+            }
             Scaffold(
                 modifier = Modifier,
                 backgroundColor = MaterialTheme.colorScheme.surfaceVariant,
                 snackbarHost = {
-                    SnackbarHost(
-                        hostState = snackbarHostState,
-                        modifier = Modifier.fillMaxSize()
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
                             .safeDrawingPadding(), //status bar and camera cutout avoidance
-                        snackbar = { snackBarData ->
-                            NoteeSnackbar(snackBarData)
-                        })
+                    ) {
+                        SnackbarHost(
+                            hostState = snackbarHostState,
+                            modifier = Modifier.fillMaxSize(),
+                            snackbar = { snackBarData ->
+                                NoteeSnackbar(snackBarData)
+                            },
+                        )
+                        AnimatedVisibility(
+                            visible = busyMessage != null,
+                            enter = fadeIn(tween(150)),
+                            exit = fadeOut(tween(150)),
+                        ) {
+                            lastBusyMessage?.let {
+                                NoteeLoadingSnackbar(message = it.asComposableString())
+                            }
+                        }
+                    }
                 },
 
                 ) { contentPadding ->

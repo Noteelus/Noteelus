@@ -8,6 +8,8 @@ import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_FOLDER
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_NOTE
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_READ_ONLY
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_READ_WRITE
+import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_UNIVERSAL
+import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.SHARED_WITH_ME_SPACE_UUID
@@ -564,5 +566,77 @@ class SharedDriveSyncTest {
         assertTrue(receiver.db.sharedDriveDao().allSharedLinks().isEmpty(), "Failed connect must roll back SharedLink row")
         assertTrue(receiver.db.driveDao().allNotes().isEmpty(), "Failed connect must roll back materialized notes")
         assertTrue(receiver.db.folderDao().getAllFoldersFlow().first().isEmpty(), "Failed connect must roll back materialized folder")
+    }
+
+    @Test
+    fun universalShareCreatesPublicFolderWithGoogleDocsAndReadableAttachmentsAndUpdatesCleanly(): Unit = runBlocking {
+        val drive = FakeDrive()
+        val author = authorDevice(drive)
+
+        val space = author.repo.ensureDefaultSpace("Personnel")
+        val fId = author.repo.createFolder(FolderEntity(name = "Administratif", spaceId = space.id))
+        val storedPic = "11111111-2222-3333-4444-555555555555.png"
+        val picBytes = byteArrayOf(1, 2, 3, 4, 5)
+        val picPath = "${author.storage.getStoragePath()}/$storedPic"
+        author.storage.saveFileNamed(storedPic, picBytes)
+        author.db.documentFileDao().upsert(
+            DocumentFileEntity(
+                filePath = picPath,
+                fileName = "facture_plombier.png",
+                fileExtension = "png",
+                fileSize = picBytes.size.toLong(),
+            )
+        )
+        val noteId = author.db.noteDao().upsert(
+            NoteEntity(
+                folderId = fId,
+                title = "Dégât des eaux",
+                content = "Constat à envoyer\n![Facture]($storedPic)\n",
+            )
+        )
+        author.sync!!.syncNow()
+
+        val share = assertIs<SharePublicOutcome.Ok>(
+            author.shared.shareItemPublicly(SHARED_KIND_NOTE, noteId, accessMode = SHARED_MODE_UNIVERSAL)
+        )
+        assertEquals(drivePublicFolderUrl(share.manifestFileId), share.shareUrl)
+        assertTrue(drive.isPubliclyReadable(share.manifestFileId))
+
+        val exportFolder = drive.files[share.manifestFileId]!!
+        assertTrue(exportFolder.isFolder)
+        val children = drive.childrenOf(exportFolder)
+        val doc = children.single { it.appProperties[DRIVE_KIND] == DRIVE_KIND_PUBLIC_EXPORT_DOC }
+        assertEquals(GOOGLE_DOC_MIME_TYPE, doc.mimeType)
+        assertEquals("Dégât des eaux", doc.name)
+        assertTrue("Constat à envoyer" in doc.content)
+        assertTrue("facture_plombier.png" in doc.content)
+        assertFalse(storedPic in doc.content)
+
+        val att = children.single { it.appProperties[DRIVE_KIND] == DRIVE_KIND_PUBLIC_EXPORT_ATTACHMENT }
+        assertEquals("facture_plombier.png", att.name)
+        assertContentEquals(picBytes, att.bytes)
+
+        // Updating note content refreshes the existing Google Doc inside the same folder URL
+        author.db.noteDao().updateContentNote(noteId, "Constat mis à jour\n![Facture]($storedPic)\n", System.currentTimeMillis())
+        author.shared.refreshAllSharedOutManifests()
+        val updatedDoc = drive.childrenOf(exportFolder).single { it.appProperties[DRIVE_KIND] == DRIVE_KIND_PUBLIC_EXPORT_DOC }
+        assertEquals(doc.id, updatedDoc.id)
+        assertTrue("Constat mis à jour" in updatedDoc.content)
+
+        // Switching from universal folder to Noteelus read-only removes old folder and creates .ntls manifest
+        val out = author.shared.sharedOutFlow.first().single()
+        val switched = assertIs<SharePublicOutcome.Ok>(
+            author.shared.setPublicShareMode(out, SHARED_MODE_READ_ONLY)
+        )
+        assertEquals(noteelusShareUrl(switched.manifestFileId), switched.shareUrl)
+        assertFalse(drive.isPubliclyReadable(exportFolder.id))
+        val ntlsFile = drive.files[switched.manifestFileId]!!
+        assertTrue(ntlsFile.name.endsWith(".ntls"))
+        assertTrue(ntlsFile.content.startsWith("NTLS1:"))
+        assertEquals("Dégât des eaux", tryParseShareManifest(ntlsFile.content)?.title)
+
+        // Stopping sharing revokes the Noteelus manifest
+        author.shared.stopPublicSharing(SHARED_KIND_NOTE, noteId)
+        assertFalse(drive.isPubliclyReadable(ntlsFile.id))
     }
 }

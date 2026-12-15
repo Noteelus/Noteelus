@@ -52,6 +52,7 @@ class FakeDrive(private val idPrefix: String = "file") {
         // that a scan of what Drive holds sees it too
         var otherMetadata: String = "",
         val permissions: MutableList<DrivePermission> = mutableListOf(),
+        var mimeType: String = "",
     )
 
     private val keptMetadata = setOf("name", "parents", "mimeType", "appProperties", "trashed")
@@ -368,6 +369,28 @@ class FakeDrive(private val idPrefix: String = "file") {
                 else -> 400 to ""
             }
         }
+        val copyMatch = Regex("^/drive/v3/files/([^/]+)/copy$").find(path)
+        if (copyMatch != null && request.method == HttpMethod.Post) {
+            val sourceId = copyMatch.groupValues[1]
+            val source = files[sourceId] ?: return 404 to """{"error":{"code":404,"errors":[{"reason":"notFound"}]}}"""
+            val metadata = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+            val time = now()
+            val copied = File(
+                id = "$idPrefix-${nextId++}",
+                name = metadata["name"]?.jsonPrimitive?.content ?: source.name,
+                isFolder = source.isFolder,
+                parents = metadata["parents"]?.jsonArray?.map { it.jsonPrimitive.content }?.toMutableList() ?: source.parents.toMutableList(),
+                content = source.content,
+                bytes = source.bytes?.copyOf(),
+                modifiedTime = time,
+                createdTime = time,
+                appProperties = metadata["appProperties"]?.jsonObject?.mapValues { it.value.jsonPrimitive.content }?.toMutableMap()
+                    ?: source.appProperties.toMutableMap(),
+                mimeType = source.mimeType,
+            )
+            files[copied.id] = copied
+            return 200 to json(copied).toString()
+        }
         val upload = path.startsWith("/upload/")
         val id = path.substringAfter("/files", "").removePrefix("/").takeIf { it.isNotEmpty() }
         val file = id?.let { files[it] }
@@ -531,6 +554,7 @@ class FakeDrive(private val idPrefix: String = "file") {
             modifiedTime = time,
             createdTime = time,
             appProperties = metadata["appProperties"]?.jsonObject?.mapValues { it.value.jsonPrimitive.content }?.toMutableMap() ?: mutableMapOf(),
+            mimeType = metadata["mimeType"]?.jsonPrimitive?.content.orEmpty(),
         )
         file.remember(metadata)
         files[file.id] = file
@@ -541,6 +565,7 @@ class FakeDrive(private val idPrefix: String = "file") {
         val (metadata, content) = bodyOf(request, upload)
         file.remember(metadata)
         metadata["name"]?.let { file.name = it.jsonPrimitive.content }
+        metadata["mimeType"]?.let { file.mimeType = it.jsonPrimitive.content }
         metadata["trashed"]?.let { file.explicitlyTrashed = it.jsonPrimitive.boolean }
         metadata["appProperties"]?.jsonObject?.forEach { (key, value) ->
             if (value is JsonNull) file.appProperties.remove(key) else file.appProperties[key] = value.jsonPrimitive.content

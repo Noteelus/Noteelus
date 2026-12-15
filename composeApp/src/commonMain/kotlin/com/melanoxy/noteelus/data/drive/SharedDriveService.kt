@@ -9,6 +9,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_FOLDER
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_NOTE
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_READ_ONLY
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_READ_WRITE
+import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_UNIVERSAL
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedLinkEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedRemoteItemEntity
@@ -23,6 +24,8 @@ import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.services.WrongSizeException
+import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
+import com.melanoxy.noteelus.notee.readNoteeEmbeds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +39,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -48,6 +52,14 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
+
+sealed interface ShareOperationProgress {
+    data object Preparing : ShareOperationProgress
+    data object SyncingDrive : ShareOperationProgress
+    data class UploadingAttachments(val current: Int, val total: Int) : ShareOperationProgress
+    data object PublishingLink : ShareOperationProgress
+    data class DownloadingAttachments(val current: Int, val total: Int) : ShareOperationProgress
+}
 
 sealed interface SharePublicOutcome {
     data class Ok(
@@ -131,6 +143,7 @@ class SharedDriveService(
     private val containerDao = database.containerDao()
     private val folderDao = database.folderDao()
     private val noteDao = database.noteDao()
+    private val documentFileDao = database.documentFileDao()
 
     private val outgoingMutex = Mutex()
     private val incomingMutex = Mutex()
@@ -215,13 +228,15 @@ class SharedDriveService(
         itemKind: String,
         itemId: Long,
         accessMode: String = SHARED_MODE_READ_ONLY,
+        onProgress: suspend (ShareOperationProgress) -> Unit = {},
     ): SharePublicOutcome =
         withContext(context) {
             var needsDriveSync = false
             val outcome = outgoingMutex.withLock {
                 try {
+                    onProgress(ShareOperationProgress.Preparing)
                     val normalizedMode = normalizeShareMode(accessMode)
-                    val res = shareItemPubliclyLocked(itemKind, itemId, normalizedMode)
+                    val res = shareItemPubliclyLocked(itemKind, itemId, normalizedMode, onProgress)
                     needsDriveSync = res.second
                     res.first
                 } catch (cancelled: CancellationException) {
@@ -238,16 +253,29 @@ class SharedDriveService(
             outcome
         }
 
-    suspend fun setPublicShareMode(out: SharedOutEntity, accessMode: String): SharePublicOutcome =
+    suspend fun setPublicShareMode(
+        out: SharedOutEntity,
+        accessMode: String,
+        onProgress: suspend (ShareOperationProgress) -> Unit = {},
+    ): SharePublicOutcome =
         withContext(context) {
             var needsDriveSync = false
             val outcome = outgoingMutex.withLock {
                 try {
+                    onProgress(ShareOperationProgress.Preparing)
                     val targetMode = normalizeShareMode(accessMode)
+                    if ((out.accessMode == SHARED_MODE_UNIVERSAL) != (targetMode == SHARED_MODE_UNIVERSAL)) {
+                        val localId = resolveLocalItemId(out.itemKind, out.itemUuid)
+                            ?: return@withLock SharePublicOutcome.ItemNotFound
+                        stopPublicSharingLocked(out)
+                        val res = shareItemPubliclyLocked(out.itemKind, localId, targetMode, onProgress)
+                        needsDriveSync = res.second
+                        return@withLock res.first
+                    }
                     val updatedOut = out.copy(accessMode = targetMode)
                     sharedDao.upsertSharedOut(updatedOut)
                     lastUploadedHashByOutKey.remove(Triple(out.accountKey, out.itemKind, out.itemUuid))
-                    needsDriveSync = refreshSingleSharedOutLocked(updatedOut)
+                    needsDriveSync = refreshSingleSharedOutLocked(updatedOut, onProgress)
                     val refreshed = sharedDao.sharedOut(out.accountKey, out.itemKind, out.itemUuid) ?: updatedOut
                     SharePublicOutcome.Ok(
                         manifestFileId = refreshed.manifestFileId,
@@ -327,6 +355,7 @@ class SharedDriveService(
         itemKind: String,
         itemId: Long,
         accessMode: String,
+        onProgress: suspend (ShareOperationProgress) -> Unit = {},
     ): Pair<SharePublicOutcome, Boolean> {
         val target = resolveLocalShareTarget(itemKind, itemId) ?: return SharePublicOutcome.ItemNotFound to false
         if (target.isEncrypted) return SharePublicOutcome.EncryptedNotSupported to false
@@ -338,15 +367,41 @@ class SharedDriveService(
         if (accountState !is DriveAccount.SignedIn) return SharePublicOutcome.NotSignedIn to false
 
         var rootId = findOrEnsureRootId(accountKey, targetDrive)
-        if (rootId == null || !hasRootSyncRow(itemKind, target.uuid, accountKey)) {
+        if (rootId == null || (accessMode != SHARED_MODE_UNIVERSAL && !hasRootSyncRow(itemKind, target.uuid, accountKey))) {
+            onProgress(ShareOperationProgress.SyncingDrive)
             driveSync()?.syncNow()
             rootId = findOrEnsureRootId(accountKey, targetDrive)
         }
-        if (rootId == null || !hasRootSyncRow(itemKind, target.uuid, accountKey)) {
+        if (rootId == null && accessMode == SHARED_MODE_UNIVERSAL) {
+            rootId = targetDrive.createFolder(DRIVE_ROOT_NAME, null, mapOf(DRIVE_KIND to DRIVE_KIND_ROOT)).id
+        }
+        if (rootId == null || (accessMode != SHARED_MODE_UNIVERSAL && !hasRootSyncRow(itemKind, target.uuid, accountKey))) {
             return SharePublicOutcome.NotSyncedYet to false
         }
 
-        val existing = sharedDao.sharedOut(accountKey, itemKind, target.uuid)
+        var existing = sharedDao.sharedOut(accountKey, itemKind, target.uuid)
+        if (accessMode == SHARED_MODE_UNIVERSAL) {
+            if (existing != null && existing.accessMode != SHARED_MODE_UNIVERSAL) {
+                stopPublicSharingLocked(existing)
+                existing = null
+            }
+            val outcome = shareItemUniversallyLocked(
+                accountKey = accountKey,
+                targetDrive = targetDrive,
+                rootId = rootId,
+                itemKind = itemKind,
+                itemUuid = target.uuid,
+                existing = existing,
+                onProgress = onProgress,
+            )
+            return outcome to false
+        }
+
+        if (existing != null && existing.accessMode == SHARED_MODE_UNIVERSAL) {
+            stopPublicSharingLocked(existing)
+            existing = null
+        }
+
         val effectiveMode = if (existing != null && accessMode == SHARED_MODE_READ_ONLY && existing.accessMode == SHARED_MODE_READ_WRITE) {
             existing.accessMode
         } else {
@@ -370,6 +425,7 @@ class SharedDriveService(
             ownerEmail = accountState.email,
             accessMode = effectiveMode,
             ensureMissingAttachmentsUploaded = true,
+            onProgress = onProgress,
         ) ?: return SharePublicOutcome.NotSyncedYet to needsDriveSync
 
         val json = encodeShareManifest(built.manifest)
@@ -391,7 +447,7 @@ class SharedDriveService(
         targetDrive.setPublicReaderPermission(manifestFile.id)
 
         val now = clock.now().toEpochMilliseconds()
-        val url = drivePublicShareUrl(manifestFile.id)
+        val url = noteelusShareUrl(manifestFile.id)
         sharedDao.upsertSharedOut(
             SharedOutEntity(
                 accountKey = accountKey,
@@ -442,6 +498,15 @@ class SharedDriveService(
     private suspend fun stopPublicSharingLocked(out: SharedOutEntity) {
         lastUploadedHashByOutKey.remove(Triple(out.accountKey, out.itemKind, out.itemUuid))
         val resolvedAccount = resolveDriveForAccount(out.accountKey)
+        if (out.accessMode == SHARED_MODE_UNIVERSAL) {
+            if (resolvedAccount != null && resolvedAccount.third is DriveAccount.SignedIn) {
+                val targetDrive = resolvedAccount.second
+                runCatchingIgnoreNotFound { targetDrive.removePublicPermission(out.manifestFileId) }
+                runCatchingIgnoreNotFound { targetDrive.delete(out.manifestFileId) }
+            }
+            sharedDao.deleteSharedOut(out.accountKey, out.itemKind, out.itemUuid)
+            return
+        }
         if (resolvedAccount != null && resolvedAccount.third is DriveAccount.SignedIn) {
             val targetDrive = resolvedAccount.second
             runCatchingIgnoreNotFound { targetDrive.removePublicPermission(out.manifestFileId) }
@@ -513,7 +578,10 @@ class SharedDriveService(
         }
     }
 
-    private suspend fun refreshSingleSharedOutLocked(out: SharedOutEntity): Boolean {
+    private suspend fun refreshSingleSharedOutLocked(
+        out: SharedOutEntity,
+        onProgress: suspend (ShareOperationProgress) -> Unit = {},
+    ): Boolean {
         val resolvedAccount = resolveDriveForAccount(out.accountKey) ?: return false
         val (_, targetDrive, accountState) = resolvedAccount
         if (accountState !is DriveAccount.SignedIn) return false
@@ -525,6 +593,24 @@ class SharedDriveService(
         }
 
         val outKey = Triple(out.accountKey, out.itemKind, out.itemUuid)
+        if (out.accessMode == SHARED_MODE_UNIVERSAL) {
+            val rootId = findOrEnsureRootId(out.accountKey, targetDrive) ?: return false
+            val scope = collectUniversalScope(out.itemKind, out.itemUuid) ?: return false
+            val displayNames = buildAttachmentDisplayNames(scope.allNotes)
+            val hash = computeUniversalStructuralHash(out.itemKind, out.itemUuid, scope, displayNames)
+            if (lastUploadedHashByOutKey[outKey] == hash) return false
+            shareItemUniversallyLocked(
+                accountKey = out.accountKey,
+                targetDrive = targetDrive,
+                rootId = rootId,
+                itemKind = out.itemKind,
+                itemUuid = out.itemUuid,
+                existing = out,
+                onProgress = onProgress,
+            )
+            return false
+        }
+
         var needsDriveSync = false
         if (out.accessMode == SHARED_MODE_READ_WRITE) {
             val pulled = pullCollaboratorContributionsLocked(out, targetDrive)
@@ -544,6 +630,7 @@ class SharedDriveService(
             ownerEmail = accountState.email,
             accessMode = normalizeShareMode(out.accessMode),
             ensureMissingAttachmentsUploaded = true,
+            onProgress = onProgress,
         ) ?: return needsDriveSync
 
         val currentAttachments = built.attachmentFileIds.toSet()
@@ -575,7 +662,7 @@ class SharedDriveService(
             out.copy(
                 driveFileId = built.rootDriveFileId,
                 manifestFileId = manifestFile.id,
-                shareUrl = drivePublicShareUrl(manifestFile.id),
+                shareUrl = noteelusShareUrl(manifestFile.id),
                 sharedAttachmentIdsCsv = built.attachmentFileIds.joinToString(","),
             )
         )
@@ -730,12 +817,15 @@ class SharedDriveService(
 
     // ---- INCOMING PUBLIC LINKS (« Partagés avec moi », UNAUTHENTICATED) ----
 
-    suspend fun connectSharedLink(rawInput: String): ConnectSharedOutcome = withContext(context) {
+    suspend fun connectSharedLink(
+        rawInput: String,
+        onProgress: suspend (ShareOperationProgress) -> Unit = {},
+    ): ConnectSharedOutcome = withContext(context) {
         val fileId = parseDriveFileId(rawInput) ?: return@withContext ConnectSharedOutcome.InvalidLink
         incomingMutex.withLock {
             val existing = sharedDao.sharedLinkByManifestFileId(fileId)
             if (existing != null) {
-                return@withLock when (val res = syncSharedLinkLocked(existing.id)) {
+                return@withLock when (val res = syncSharedLinkLocked(existing.id, onProgress)) {
                     is SyncLinkOutcome.Ok -> ConnectSharedOutcome.Connected(
                         linkId = existing.id,
                         title = res.title,
@@ -776,7 +866,7 @@ class SharedDriveService(
                         val savedLink = sharedDao.sharedLinkById(linkId) ?: newLink.copy(id = linkId)
                         val applyResult = try {
                             if (manifest != null) {
-                                applyManifestLocked(savedLink, manifest)
+                                applyManifestLocked(savedLink, manifest, onProgress)
                             } else {
                                 applyStandaloneTextLocked(savedLink, rawText)
                             }
@@ -1020,7 +1110,10 @@ class SharedDriveService(
         data class Failed(val message: String?) : SyncLinkOutcome
     }
 
-    private suspend fun syncSharedLinkLocked(linkId: Long): SyncLinkOutcome {
+    private suspend fun syncSharedLinkLocked(
+        linkId: Long,
+        onProgress: suspend (ShareOperationProgress) -> Unit = {},
+    ): SyncLinkOutcome {
         val link = sharedDao.sharedLinkById(linkId) ?: return SyncLinkOutcome.Failed(null)
         return when (val download = drive.publicDownloader().downloadText(link.manifestFileId)) {
             PublicDownloadOutcome.NotFoundOrPrivate -> {
@@ -1035,7 +1128,7 @@ class SharedDriveService(
             is PublicDownloadOutcome.Ok -> {
                 val manifest = tryParseShareManifest(download.value)
                 if (manifest != null) {
-                    applyManifestLocked(link, manifest)
+                    applyManifestLocked(link, manifest, onProgress)
                 } else {
                     applyStandaloneTextLocked(link, download.value)
                 }
@@ -1069,7 +1162,11 @@ class SharedDriveService(
         return SyncLinkOutcome.Ok(title)
     }
 
-    private suspend fun applyManifestLocked(link: SharedLinkEntity, manifest: ShareManifest): SyncLinkOutcome {
+    private suspend fun applyManifestLocked(
+        link: SharedLinkEntity,
+        manifest: ShareManifest,
+        onProgress: suspend (ShareOperationProgress) -> Unit = {},
+    ): SyncLinkOutcome {
         val now = clock.now().toEpochMilliseconds()
         val spaceId = spaceDao.ensureSharedWithMeSpace(now).id
         val downloader = drive.publicDownloader()
@@ -1083,7 +1180,7 @@ class SharedDriveService(
             }
         }
 
-        downloadManifestAttachments(manifest.attachments, downloader)
+        downloadManifestAttachments(manifest.attachments, downloader, onProgress)
 
         return when (manifest.kind) {
             SHARED_KIND_NOTE -> {
@@ -1541,14 +1638,17 @@ class SharedDriveService(
     private suspend fun downloadManifestAttachments(
         attachments: List<ShareManifestAttachment>,
         downloader: PublicDriveDownloader,
+        onProgress: suspend (ShareOperationProgress) -> Unit = {},
     ) {
         val mgr = storage ?: return
         val baseDir = mgr.getStoragePath()
-        for (att in attachments) {
-            if (!STORED_NAME.matches(att.storedName)) continue
+        val toDownload = attachments.filter { att ->
+            if (!STORED_NAME.matches(att.storedName)) return@filter false
             val path = "$baseDir/${att.storedName}"
-            val exists = runCatching { mgr.fileExists(path) }.getOrDefault(false)
-            if (exists) continue
+            !runCatching { mgr.fileExists(path) }.getOrDefault(false)
+        }
+        toDownload.forEachIndexed { index, att ->
+            onProgress(ShareOperationProgress.DownloadingAttachments(current = index + 1, total = toDownload.size))
             try {
                 downloader.downloadTo(att.driveFileId) { channel ->
                     mgr.saveFileNamed(att.storedName, channel, size = null)
@@ -1856,6 +1956,7 @@ class SharedDriveService(
         ownerEmail: String?,
         accessMode: String = SHARED_MODE_READ_ONLY,
         ensureMissingAttachmentsUploaded: Boolean,
+        onProgress: suspend (ShareOperationProgress) -> Unit = {},
     ): BuiltManifest? {
         val folderSyncByUuid = driveDao.folderSyncRows(accountKey).associateBy { it.uuid }
         val collectedNotes = mutableListOf<Pair<NoteEntity, ShareManifestNote>>()
@@ -1980,31 +2081,43 @@ class SharedDriveService(
         if (attachmentNames.isNotEmpty()) {
             val byName = oldestCopies(targetDrive.listAttachments()).toMutableMap()
             var attachmentsFolderId: String? = null
+            val localStorage = storage
+            val localSizesByName = if (ensureMissingAttachmentsUploaded && localStorage != null) {
+                attachmentNames.mapNotNull { name ->
+                    if (byName[name] != null) return@mapNotNull null
+                    val path = "${localStorage.getStoragePath()}/$name"
+                    val size = runCatching { localStorage.fileSize(path) }.getOrNull() ?: return@mapNotNull null
+                    name to size
+                }.toMap()
+            } else {
+                emptyMap()
+            }
+            var uploadIndex = 0
+            val uploadTotal = localSizesByName.size
             for (name in attachmentNames) {
                 var df = byName[name]
-                val localStorage = storage
-                if (df == null && ensureMissingAttachmentsUploaded && localStorage != null) {
+                val size = localSizesByName[name]
+                if (df == null && size != null && localStorage != null) {
+                    uploadIndex++
+                    onProgress(ShareOperationProgress.UploadingAttachments(current = uploadIndex, total = uploadTotal))
                     val path = "${localStorage.getStoragePath()}/$name"
-                    val size = runCatching { localStorage.fileSize(path) }.getOrNull()
-                    if (size != null) {
-                        val folderId = attachmentsFolderId
-                            ?: (targetDrive.findAttachmentsFolder(rootId)?.id
-                                ?: targetDrive.createFolder(
-                                    DRIVE_ATTACHMENTS_NAME,
-                                    rootId,
-                                    mapOf(DRIVE_KIND to DRIVE_KIND_ATTACHMENTS),
-                                ).id).also { attachmentsFolderId = it }
-                        df = targetDrive.uploadFile(
-                            name = name,
-                            parentId = folderId,
-                            appProperties = mapOf(DRIVE_KIND to DRIVE_KIND_ATTACHMENT, DRIVE_STORED_NAME to name),
-                            size = size,
-                            mimeType = mimeTypeOf(name),
-                        ) { offset, length ->
-                            localStorage.readPiece(path, offset, length) ?: error("Attachment disappeared during share")
-                        }
-                        byName[name] = df
+                    val folderId = attachmentsFolderId
+                        ?: (targetDrive.findAttachmentsFolder(rootId)?.id
+                            ?: targetDrive.createFolder(
+                                DRIVE_ATTACHMENTS_NAME,
+                                rootId,
+                                mapOf(DRIVE_KIND to DRIVE_KIND_ATTACHMENTS),
+                            ).id).also { attachmentsFolderId = it }
+                    df = targetDrive.uploadFile(
+                        name = name,
+                        parentId = folderId,
+                        appProperties = mapOf(DRIVE_KIND to DRIVE_KIND_ATTACHMENT, DRIVE_STORED_NAME to name),
+                        size = size,
+                        mimeType = mimeTypeOf(name),
+                    ) { offset, length ->
+                        localStorage.readPiece(path, offset, length) ?: error("Attachment disappeared during share")
                     }
+                    byName[name] = df
                 }
                 if (df != null) {
                     permissionFileIds += df.id
@@ -2017,6 +2130,7 @@ class SharedDriveService(
             }
         }
 
+        onProgress(ShareOperationProgress.PublishingLink)
         for (fileId in permissionFileIds) {
             targetDrive.setPublicReaderPermission(fileId)
         }
@@ -2049,6 +2163,395 @@ class SharedDriveService(
         )
     }
 
+    private data class UniversalScope(
+        val title: String,
+        val folders: List<Pair<FolderEntity, List<NoteEntity>>>,
+        val rootNotes: List<NoteEntity>,
+    ) {
+        val allNotes: List<NoteEntity>
+            get() = folders.flatMap { it.second } + rootNotes
+    }
+
+    private suspend fun resolveLocalItemId(itemKind: String, itemUuid: String): Long? = when (itemKind) {
+        SHARED_KIND_NOTE -> driveDao.allNotes().firstOrNull { it.uuid == itemUuid && it.deletedAt == null }?.id
+        SHARED_KIND_FOLDER -> driveDao.allFolders().firstOrNull { it.uuid == itemUuid && it.deletedAt == null }?.id
+        SHARED_KIND_CONTAINER -> driveDao.allContainers().firstOrNull { it.uuid == itemUuid && it.deletedAt == null }?.id
+        else -> null
+    }
+
+    private suspend fun collectUniversalScope(itemKind: String, itemUuid: String): UniversalScope? {
+        return when (itemKind) {
+            SHARED_KIND_NOTE -> {
+                val noteRow = driveDao.note(itemUuid) ?: return null
+                val note = sharedDao.noteById(noteRow.id)?.takeIf { it.deletedAt == null && it.holdsItsText && !it.waitsForSeal }
+                    ?: return null
+                UniversalScope(
+                    title = note.title.ifBlank { "Note" },
+                    folders = emptyList(),
+                    rootNotes = listOf(note),
+                )
+            }
+            SHARED_KIND_FOLDER -> {
+                val folder = driveDao.allFolders().firstOrNull { it.uuid == itemUuid && it.deletedAt == null } ?: return null
+                val notes = sharedDao.liveNotesInFolder(folder.id)
+                    .filter { it.holdsItsText && !it.waitsForSeal }
+                    .sortedBy { it.position }
+                UniversalScope(
+                    title = folder.name.ifBlank { "Folder" },
+                    folders = emptyList(),
+                    rootNotes = notes,
+                )
+            }
+            SHARED_KIND_CONTAINER -> {
+                val container = driveDao.allContainers().firstOrNull { it.uuid == itemUuid && it.deletedAt == null && !it.isEncrypted }
+                    ?: return null
+                val folderPairs = sharedDao.liveFoldersInContainer(container.id)
+                    .filter { it.sealedHead == null && !it.waitsForSeal }
+                    .sortedBy { it.position }
+                    .map { f ->
+                        val notes = sharedDao.liveNotesInFolder(f.id)
+                            .filter { it.holdsItsText && !it.waitsForSeal }
+                            .sortedBy { it.position }
+                        f to notes
+                    }
+                val rootNotes = sharedDao.liveNotesInContainer(container.id)
+                    .filter { it.holdsItsText && !it.waitsForSeal }
+                    .sortedBy { it.position }
+                UniversalScope(
+                    title = container.name.ifBlank { "Container" },
+                    folders = folderPairs,
+                    rootNotes = rootNotes,
+                )
+            }
+            else -> null
+        }
+    }
+
+    private suspend fun buildAttachmentDisplayNames(notes: List<NoteEntity>): Map<String, String> {
+        val attachmentNames = notes.flatMapTo(linkedSetOf()) { attachmentNamesOf(it.content) }
+        if (attachmentNames.isEmpty()) return emptyMap()
+        val docFilesByStored = runCatching {
+            documentFileDao.getAllDocumentFilesFlow().first()
+                .associate { it.filePath.substringAfterLast('/') to it.fileName }
+        }.getOrDefault(emptyMap())
+        val altByStored = mutableMapOf<String, String>()
+        for (note in notes) {
+            for (line in note.content.lineSequence()) {
+                readNoteeEmbeds(line.removeSuffix("\r"))?.forEach { embed ->
+                    if (embed.dest in attachmentNames && embed.alt.isNotBlank() && embed.dest !in altByStored) {
+                        altByStored[embed.dest] = embed.alt
+                    }
+                }
+            }
+            noteeMapEmbedsIn(note.content).forEach { embed ->
+                if (embed.dest in attachmentNames && embed.alt.isNotBlank() && embed.dest !in altByStored) {
+                    altByStored[embed.dest] = embed.alt
+                }
+            }
+        }
+        val usedNames = mutableSetOf<String>()
+        val result = linkedMapOf<String, String>()
+        for (storedName in attachmentNames) {
+            val ext = storedName.substringAfterLast('.', "")
+            val rawBase = docFilesByStored[storedName]?.takeIf { it.isNotBlank() }
+                ?: altByStored[storedName]?.takeIf { it.isNotBlank() }
+                ?: "attachment"
+            val sanitized = sanitizeUniversalFileName(rawBase, ext)
+            var candidate = sanitized
+            var suffix = 2
+            while (!usedNames.add(candidate.lowercase())) {
+                val dot = sanitized.lastIndexOf('.')
+                candidate = if (dot > 0) {
+                    "${sanitized.take(dot)} ($suffix)${sanitized.substring(dot)}"
+                } else {
+                    "$sanitized ($suffix)"
+                }
+                suffix++
+            }
+            result[storedName] = candidate
+        }
+        return result
+    }
+
+    private suspend fun shareItemUniversallyLocked(
+        accountKey: String,
+        targetDrive: DriveClient,
+        rootId: String,
+        itemKind: String,
+        itemUuid: String,
+        existing: SharedOutEntity?,
+        onProgress: suspend (ShareOperationProgress) -> Unit,
+    ): SharePublicOutcome {
+        val scope = collectUniversalScope(itemKind, itemUuid) ?: return SharePublicOutcome.ItemNotFound
+        val displayNames = buildAttachmentDisplayNames(scope.allNotes)
+        val exportsRootId = targetDrive.findPublicExportsFolder(rootId)?.id
+            ?: targetDrive.createFolder(
+                DRIVE_PUBLIC_EXPORTS_NAME,
+                rootId,
+                mapOf(DRIVE_KIND to DRIVE_KIND_PUBLIC_EXPORT_ROOT),
+            ).id
+
+        val folderTitle = sanitizeUniversalFolderName(scope.title)
+        var exportFolderId: String? = existing?.manifestFileId?.takeIf { it.isNotBlank() }
+        var existingRootChildren: List<DriveFile>? = null
+        if (exportFolderId != null) {
+            existingRootChildren = try {
+                targetDrive.listChildren(exportFolderId)
+            } catch (e: DriveException.Http) {
+                if (e.status == 404) {
+                    exportFolderId = null
+                    null
+                } else {
+                    throw e
+                }
+            }
+        }
+        if (exportFolderId == null) {
+            exportFolderId = targetDrive.createFolder(
+                name = folderTitle,
+                parentId = exportsRootId,
+                appProperties = mapOf(
+                    DRIVE_KIND to DRIVE_KIND_PUBLIC_EXPORT_FOLDER,
+                    DRIVE_UUID to itemUuid,
+                ),
+            ).id
+            existingRootChildren = emptyList()
+        } else {
+            val meta = targetDrive.fileMetadata(exportFolderId)
+            if (meta != null && meta.name != folderTitle) {
+                targetDrive.rename(exportFolderId, folderTitle)
+            }
+        }
+
+        val rootChildren = existingRootChildren ?: emptyList()
+
+        // Sync folders if sharing a container
+        val folderIdByUuid = mutableMapOf<String, String>()
+        val existingFolderChildren = rootChildren.filter { it.appProperties[DRIVE_KIND] == DRIVE_KIND_PUBLIC_EXPORT_FOLDER }
+        val keptSubfolderIds = mutableSetOf<String>()
+        for ((folder, notes) in scope.folders) {
+            val fTitle = sanitizeUniversalFolderName(folder.name.ifBlank { "Folder" })
+            val existingSub = existingFolderChildren.firstOrNull { it.appProperties[DRIVE_UUID] == folder.uuid }
+            val subId = if (existingSub != null) {
+                if (existingSub.name != fTitle) targetDrive.rename(existingSub.id, fTitle)
+                existingSub.id
+            } else {
+                targetDrive.createFolder(
+                    name = fTitle,
+                    parentId = exportFolderId,
+                    appProperties = mapOf(
+                        DRIVE_KIND to DRIVE_KIND_PUBLIC_EXPORT_FOLDER,
+                        DRIVE_UUID to folder.uuid,
+                    ),
+                ).id
+            }
+            keptSubfolderIds += subId
+            folderIdByUuid[folder.uuid] = subId
+            val subChildren = if (existingSub != null) targetDrive.listChildren(subId) else emptyList()
+            syncUniversalDocsInFolder(targetDrive, subId, notes, subChildren, displayNames)
+        }
+
+        // Sync root-level notes (single note, folder notes, or container root notes)
+        syncUniversalDocsInFolder(targetDrive, exportFolderId, scope.rootNotes, rootChildren, displayNames)
+
+        // Sync attachments (directly inside exportFolderId for a single note, or in an Attachments subfolder otherwise)
+        val hasAttachments = displayNames.isNotEmpty()
+        val existingAttSubfolder = rootChildren.firstOrNull {
+            it.appProperties[DRIVE_KIND] == DRIVE_KIND_ATTACHMENTS
+        }
+        val attFolderId: String?
+        val existingAttChildren: List<DriveFile>
+        if (itemKind == SHARED_KIND_NOTE) {
+            attFolderId = if (hasAttachments) exportFolderId else null
+            existingAttChildren = rootChildren.filter { it.appProperties[DRIVE_KIND] == DRIVE_KIND_PUBLIC_EXPORT_ATTACHMENT }
+        } else if (hasAttachments) {
+            if (existingAttSubfolder != null) {
+                attFolderId = existingAttSubfolder.id
+                keptSubfolderIds += attFolderId
+                existingAttChildren = targetDrive.listChildren(attFolderId)
+            } else {
+                attFolderId = targetDrive.createFolder(
+                    name = DRIVE_ATTACHMENTS_NAME,
+                    parentId = exportFolderId,
+                    appProperties = mapOf(DRIVE_KIND to DRIVE_KIND_ATTACHMENTS),
+                ).id
+                keptSubfolderIds += attFolderId
+                existingAttChildren = emptyList()
+            }
+        } else {
+            attFolderId = null
+            existingAttChildren = emptyList()
+        }
+
+        // Delete stale subfolders no longer in scope
+        for (child in rootChildren) {
+            val kind = child.appProperties[DRIVE_KIND]
+            if ((kind == DRIVE_KIND_PUBLIC_EXPORT_FOLDER || kind == DRIVE_KIND_ATTACHMENTS) && child.id !in keptSubfolderIds) {
+                runCatchingIgnoreNotFound { targetDrive.delete(child.id) }
+            }
+        }
+
+        // Sync attachments inside attFolderId
+        val byStored = existingAttChildren
+            .filter { it.appProperties[DRIVE_KIND] == DRIVE_KIND_PUBLIC_EXPORT_ATTACHMENT }
+            .associateBy { it.appProperties[DRIVE_STORED_NAME].orEmpty() }
+        for (stale in existingAttChildren) {
+            val sn = stale.appProperties[DRIVE_STORED_NAME]
+            if (stale.appProperties[DRIVE_KIND] == DRIVE_KIND_PUBLIC_EXPORT_ATTACHMENT && (sn == null || sn !in displayNames)) {
+                runCatchingIgnoreNotFound { targetDrive.delete(stale.id) }
+            }
+        }
+        if (attFolderId != null && displayNames.isNotEmpty()) {
+            val missing = displayNames.keys.filter { it !in byStored }
+            val driveAttachmentsByName = if (missing.isNotEmpty()) oldestCopies(targetDrive.listAttachments()) else emptyMap()
+            val localStorage = storage
+            val toUploadLocally = if (localStorage != null) {
+                missing.mapNotNull { sn ->
+                    if (driveAttachmentsByName[sn] != null) return@mapNotNull null
+                    val path = "${localStorage.getStoragePath()}/$sn"
+                    val size = runCatching { localStorage.fileSize(path) }.getOrNull() ?: return@mapNotNull null
+                    Triple(sn, path, size)
+                }
+            } else emptyList()
+            var uploadIdx = 0
+            val uploadTotal = toUploadLocally.size
+            val uploadByStored = toUploadLocally.associateBy { it.first }
+            for ((storedName, displayName) in displayNames) {
+                val existingAtt = byStored[storedName]
+                if (existingAtt != null) {
+                    if (existingAtt.name != displayName) {
+                        targetDrive.rename(existingAtt.id, displayName)
+                    }
+                    continue
+                }
+                val onDrive = driveAttachmentsByName[storedName]
+                val props = mapOf(
+                    DRIVE_KIND to DRIVE_KIND_PUBLIC_EXPORT_ATTACHMENT,
+                    DRIVE_STORED_NAME to storedName,
+                )
+                if (onDrive != null) {
+                    targetDrive.copyFile(
+                        fileId = onDrive.id,
+                        name = displayName,
+                        parentId = attFolderId,
+                        appProperties = props,
+                    )
+                } else {
+                    val localInfo = uploadByStored[storedName] ?: continue
+                    uploadIdx++
+                    onProgress(ShareOperationProgress.UploadingAttachments(current = uploadIdx, total = uploadTotal))
+                    targetDrive.uploadFile(
+                        name = displayName,
+                        parentId = attFolderId,
+                        appProperties = props,
+                        size = localInfo.third,
+                        mimeType = mimeTypeOf(storedName),
+                    ) { offset, length ->
+                        localStorage!!.readPiece(localInfo.second, offset, length) ?: error("Attachment disappeared during share")
+                    }
+                }
+            }
+        }
+
+        onProgress(ShareOperationProgress.PublishingLink)
+        targetDrive.setPublicReaderPermission(exportFolderId)
+
+        val now = clock.now().toEpochMilliseconds()
+        val url = drivePublicFolderUrl(exportFolderId)
+        val hash = computeUniversalStructuralHash(itemKind, itemUuid, scope, displayNames)
+        sharedDao.upsertSharedOut(
+            SharedOutEntity(
+                accountKey = accountKey,
+                itemKind = itemKind,
+                itemUuid = itemUuid,
+                driveFileId = exportFolderId,
+                manifestFileId = exportFolderId,
+                shareUrl = url,
+                sharedAttachmentIdsCsv = "",
+                sharedAtMillis = existing?.sharedAtMillis ?: now,
+                accessMode = SHARED_MODE_UNIVERSAL,
+                collaboratorManifestIdsCsv = "",
+            )
+        )
+        lastUploadedHashByOutKey[Triple(accountKey, itemKind, itemUuid)] = hash
+        return SharePublicOutcome.Ok(
+            manifestFileId = exportFolderId,
+            shareUrl = url,
+            alreadyShared = existing?.manifestFileId == exportFolderId,
+            accessMode = SHARED_MODE_UNIVERSAL,
+        )
+    }
+
+    private suspend fun syncUniversalDocsInFolder(
+        targetDrive: DriveClient,
+        parentFolderId: String,
+        notes: List<NoteEntity>,
+        existingChildren: List<DriveFile>,
+        displayNames: Map<String, String>,
+    ) {
+        val existingDocs = existingChildren
+            .filter { it.appProperties[DRIVE_KIND] == DRIVE_KIND_PUBLIC_EXPORT_DOC }
+            .associateBy { it.appProperties[DRIVE_UUID].orEmpty() }
+        val currentNoteUuids = notes.mapTo(mutableSetOf()) { it.uuid }
+        for (stale in existingChildren) {
+            if (stale.appProperties[DRIVE_KIND] == DRIVE_KIND_PUBLIC_EXPORT_DOC) {
+                val uuid = stale.appProperties[DRIVE_UUID]
+                if (uuid == null || uuid !in currentNoteUuids) {
+                    runCatchingIgnoreNotFound { targetDrive.delete(stale.id) }
+                }
+            }
+        }
+        for (note in notes) {
+            val docTitle = sanitizeUniversalFolderName(note.title.ifBlank { "Untitled" })
+            val html = noteToGoogleDocHtml(note.title, note.content, displayNames)
+            val existingDoc = existingDocs[note.uuid]
+            if (existingDoc != null) {
+                targetDrive.update(
+                    fileId = existingDoc.id,
+                    name = docTitle,
+                    content = html,
+                    trashed = false,
+                    mimeType = "text/html",
+                    contentMimeType = "text/html",
+                    metadataMimeType = GOOGLE_DOC_MIME_TYPE,
+                )
+            } else {
+                targetDrive.createFile(
+                    name = docTitle,
+                    parentId = parentFolderId,
+                    appProperties = mapOf(
+                        DRIVE_KIND to DRIVE_KIND_PUBLIC_EXPORT_DOC,
+                        DRIVE_UUID to note.uuid,
+                    ),
+                    content = html,
+                    mimeType = GOOGLE_DOC_MIME_TYPE,
+                    contentMimeType = "text/html",
+                )
+            }
+        }
+    }
+
+    private fun computeUniversalStructuralHash(
+        itemKind: String,
+        itemUuid: String,
+        scope: UniversalScope,
+        displayNames: Map<String, String>,
+    ): String = buildString {
+        append("U|").append(itemKind).append('|').append(itemUuid).append('|').append(scope.title).append('|')
+        scope.folders.forEach { (f, notes) ->
+            append("F:").append(f.uuid).append(':').append(f.name).append(':').append(f.position).append(';')
+            notes.forEach { n ->
+                append("N:").append(n.uuid).append(':').append(n.title).append(':').append(md5Hex(n.content)).append(';')
+            }
+        }
+        scope.rootNotes.forEach { n ->
+            append("R:").append(n.uuid).append(':').append(n.title).append(':').append(md5Hex(n.content)).append(';')
+        }
+        displayNames.forEach { (k, v) ->
+            append("A:").append(k).append('=').append(v).append(';')
+        }
+    }.hashCode().toString()
+
     private suspend fun upsertManifestFile(
         targetDrive: DriveClient,
         manifestsFolderId: String,
@@ -2057,7 +2560,8 @@ class SharedDriveService(
         itemUuid: String,
         json: String,
     ): DriveFile {
-        val name = "$itemUuid.json"
+        val name = "$itemUuid.ntls"
+        val mime = "application/octet-stream"
         if (existingFileId != null) {
             try {
                 return targetDrive.update(
@@ -2065,7 +2569,7 @@ class SharedDriveService(
                     name = name,
                     content = json,
                     trashed = false,
-                    mimeType = "application/json",
+                    mimeType = mime,
                 )
             } catch (e: DriveException.Http) {
                 if (e.status != 404) throw e
@@ -2078,7 +2582,7 @@ class SharedDriveService(
                 name = name,
                 content = json,
                 trashed = false,
-                mimeType = "application/json",
+                mimeType = mime,
             )
         }
         return targetDrive.createFile(
@@ -2090,7 +2594,7 @@ class SharedDriveService(
                 "itemKind" to itemKind,
             ),
             content = json,
-            mimeType = "application/json",
+            mimeType = mime,
         )
     }
 
@@ -2198,8 +2702,21 @@ class SharedDriveService(
     }
 }
 
-private fun normalizeShareMode(mode: String?): String =
-    if (mode == SHARED_MODE_READ_WRITE) SHARED_MODE_READ_WRITE else SHARED_MODE_READ_ONLY
+private fun normalizeShareMode(mode: String?): String = when (mode) {
+    SHARED_MODE_UNIVERSAL -> SHARED_MODE_UNIVERSAL
+    SHARED_MODE_READ_WRITE -> SHARED_MODE_READ_WRITE
+    else -> SHARED_MODE_READ_ONLY
+}
+
+private fun sanitizeUniversalFolderName(raw: String): String =
+    raw.trim().replace(Regex("[/\\\\]"), "_").ifBlank { "Shared" }.take(120)
+
+private fun sanitizeUniversalFileName(raw: String, expectedExt: String): String {
+    val clean = raw.trim().replace(Regex("[/\\\\:*?\"<>|]"), "_").ifBlank { "attachment" }.take(100)
+    if (expectedExt.isBlank()) return clean
+    val hasMatchingExt = clean.substringAfterLast('.', "").equals(expectedExt, ignoreCase = true)
+    return if (hasMatchingExt) clean else "$clean.$expectedExt"
+}
 
 private fun contributorShareUrl(fileId: String): String = "noteelus://contrib/$fileId"
 

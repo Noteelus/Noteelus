@@ -77,6 +77,9 @@ interface NoteeManager {
             isEditorFolded = isFirstScreenToFoldStateFlow.value,
         )
 
+    val busySnackBarStateFlow: StateFlow<NativeText?>
+    fun setBusySnackBar(messageNativeText: NativeText?)
+
     fun triggerNoteeSnackBar(messageNativeText: NativeText)
 
     // A message that says something went well: without the error's sign
@@ -156,6 +159,13 @@ class NoteeManagerImpl : NoteeManager {
     override val eventFlow = eventChannel.receiveAsFlow()
 
     // ---- SNACKBAR ----
+
+    private val busySnackBarMutableStateFlow = MutableStateFlow<NativeText?>(null)
+    override val busySnackBarStateFlow = busySnackBarMutableStateFlow.asStateFlow()
+
+    override fun setBusySnackBar(messageNativeText: NativeText?) {
+        busySnackBarMutableStateFlow.value = messageNativeText
+    }
 
     override fun triggerNoteeSnackBar(messageNativeText: NativeText) {
         eventChannel.trySend(NoteeEvent.DisplaySnackBar(messageNativeText))

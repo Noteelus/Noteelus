@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -389,20 +390,36 @@ fun DesktopActionBar(
                             val isDriveConnected by actionBarUiState.isAnyDriveConnectedStateFlow.collectAsState()
                             val canSharePublicly by actionBarUiState.canShareCurrentNotePubliclyStateFlow.collectAsState()
                             val currentOutShare by actionBarUiState.currentNoteSharedOutStateFlow.collectAsState()
+                            val isSharingPublicly by actionBarUiState.isSharingPubliclyStateFlow.collectAsState()
+                            val isSharedActive = currentOutShare != null
                             Box {
                                 NoteeIconButtonBox(
                                     onClick = { shareMenuOpen = true },
+                                    modifier = if (!isSharingPublicly && isSharedActive) {
+                                        Modifier.background(Notee.colors.accent.copy(alpha = 0.14f), RoundedCornerShape(7.dp))
+                                    } else {
+                                        Modifier
+                                    },
                                     size = ActionBarButtonSize,
                                     label = actionItem.labelResourceId?.let { stringResource(it) },
                                     tooltip = actionItem.labelResourceId,
                                     shortcut = null,
+                                    isSelected = !isSharingPublicly && isSharedActive,
                                 ) {
-                                    Icon(
-                                        imageVector = actionItem.imageVector,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(ActionBarIconSize),
-                                        tint = actionItem.iconTint ?: railIconTint,
-                                    )
+                                    if (isSharingPublicly) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(ActionBarIconSize - 4.dp),
+                                            strokeWidth = 2.dp,
+                                            color = Notee.colors.accent,
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = actionItem.imageVector,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(ActionBarIconSize),
+                                            tint = if (isSharedActive) Notee.colors.accent else (actionItem.iconTint ?: railIconTint),
+                                        )
+                                    }
                                 }
                                 if (shareMenuOpen) {
                                     NoteeMenu(

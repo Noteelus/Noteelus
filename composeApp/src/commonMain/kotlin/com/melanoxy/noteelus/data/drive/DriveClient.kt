@@ -43,6 +43,8 @@ private const val FILES_URL = "https://www.googleapis.com/drive/v3/files"
 private const val ABOUT_URL = "https://www.googleapis.com/drive/v3/about"
 private const val CHANGES_URL = "https://www.googleapis.com/drive/v3/changes"
 private const val UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files"
+const val FOLDER_MIME_TYPE_PUBLIC = "application/vnd.google-apps.folder"
+const val GOOGLE_DOC_MIME_TYPE = "application/vnd.google-apps.document"
 private const val FOLDER_MIME_TYPE = "application/vnd.google-apps.folder"
 private const val NOTE_MIME_TYPE = "text/plain"
 private const val FIELDS = "id,name,parents,trashed,headRevisionId,md5Checksum,version,modifiedTime,createdTime,appProperties,size,thumbnailLink"
@@ -64,6 +66,11 @@ const val DRIVE_KIND_ATTACHMENT = "attachment"
 const val DRIVE_KIND_SHARE_MANIFESTS = "share-manifests" // the folder of « Noteelus » that holds public share manifests
 const val DRIVE_KIND_SHARE_MANIFEST = "share-manifest"
 const val DRIVE_SHARE_MANIFESTS_NAME = "Shared"
+const val DRIVE_PUBLIC_EXPORTS_NAME = "Public Shares"
+const val DRIVE_KIND_PUBLIC_EXPORT_ROOT = "publicExports"
+const val DRIVE_KIND_PUBLIC_EXPORT_FOLDER = "publicExportFolder"
+const val DRIVE_KIND_PUBLIC_EXPORT_DOC = "publicExportDoc"
+const val DRIVE_KIND_PUBLIC_EXPORT_ATTACHMENT = "publicExportAttachment"
 const val DRIVE_KIND_AGENDA = "agenda"
 const val DRIVE_AGENDA_FILE_NAME = "agenda.json"
 const val DRIVE_KIND_SEMANTIC_INDEX = "semantic-index"
@@ -519,6 +526,14 @@ class DriveClient(
         return list("appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SHARE_MANIFESTS' } and '$rootId' in parents and trashed = false").firstOrNull()
     }
 
+    suspend fun findPublicExportsFolder(rootId: String): DriveFile? {
+        return list("appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_PUBLIC_EXPORT_ROOT' } and '$rootId' in parents and trashed = false").firstOrNull()
+    }
+
+    suspend fun listChildren(parentId: String): List<DriveFile> {
+        return list("'$parentId' in parents and trashed = false")
+    }
+
     suspend fun findShareManifest(manifestsFolderId: String, itemUuid: String): DriveFile? {
         return list(
             "appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SHARE_MANIFEST' } " +
@@ -598,6 +613,7 @@ class DriveClient(
         appProperties: Map<String, String>,
         content: String,
         mimeType: String = NOTE_MIME_TYPE,
+        contentMimeType: String = mimeType,
     ): DriveFile {
         val metadata = metadata(name, appProperties) {
             put("mimeType", mimeType)
@@ -609,7 +625,26 @@ class DriveClient(
                 url.takeFrom(UPLOAD_URL)
                 parameter("uploadType", "multipart")
                 parameter("fields", FIELDS)
-                setBody(multipart(metadata, content, mimeType))
+                setBody(multipart(metadata, content, contentMimeType))
+            }
+        )
+    }
+
+    suspend fun copyFile(
+        fileId: String,
+        name: String,
+        parentId: String,
+        appProperties: Map<String, String> = emptyMap(),
+    ): DriveFile {
+        val metadata = metadata(name, appProperties) {
+            put("parents", buildJsonArray { add(JsonPrimitive(parentId)) })
+        }
+        return parse(
+            call {
+                method = HttpMethod.Post
+                url.takeFrom("$FILES_URL/$fileId/copy")
+                parameter("fields", FIELDS)
+                setBody(TextContent(metadata.toString(), ContentType.Application.Json))
             }
         )
     }
@@ -771,9 +806,12 @@ class DriveClient(
         moveTo: String? = null,
         content: String? = null,
         mimeType: String = NOTE_MIME_TYPE, // of the content
+        contentMimeType: String = mimeType,
+        metadataMimeType: String? = null,
     ): DriveFile {
         val metadata = buildJsonObject {
             name?.let { put("name", it) }
+            metadataMimeType?.let { put("mimeType", it) }
             trashed?.let { put("trashed", it) }
             appProperties?.let { properties ->
                 put("appProperties", buildJsonObject { properties.forEach { (key, value) -> put(key, value?.let(::JsonPrimitive) ?: JsonNull) } })
@@ -789,7 +827,7 @@ class DriveClient(
                     parameter("addParents", moveTo)
                     moveFrom?.let { parameter("removeParents", it) }
                 }
-                setBody(if (content == null) TextContent(metadata.toString(), ContentType.Application.Json) else multipart(metadata, content, mimeType))
+                setBody(if (content == null) TextContent(metadata.toString(), ContentType.Application.Json) else multipart(metadata, content, contentMimeType))
             }
         )
     }
@@ -884,7 +922,7 @@ class DriveClient(
     // Drive's multipart upload: the metadata, then the text
     private fun multipart(metadata: JsonObject, content: String, mimeType: String): TextContent {
         val boundary = "noteelus-${Uuid.random()}"
-        val type = if (mimeType == NOTE_MIME_TYPE) "$NOTE_MIME_TYPE; charset=UTF-8" else mimeType
+        val type = if (mimeType == NOTE_MIME_TYPE || mimeType == "text/html") "$mimeType; charset=UTF-8" else mimeType
         val body = "--$boundary\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n$metadata\r\n" +
             "--$boundary\r\nContent-Type: $type\r\n\r\n$content\r\n--$boundary--"
         return TextContent(body, ContentType.parse("multipart/related; boundary=$boundary"))

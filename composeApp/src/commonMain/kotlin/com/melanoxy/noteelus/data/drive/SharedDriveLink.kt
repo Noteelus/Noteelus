@@ -7,8 +7,12 @@ import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_READ_O
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlin.io.encoding.Base64
+import kotlin.random.Random
 
 const val SHARE_MANIFEST_VERSION = 1
+private const val NTLS_PREFIX = "NTLS1:"
+private const val NTLS_NONCE_BYTES = 8
 
 private const val GOOGLE_DRIVE_FILE_URL_PREFIX = "https://drive.google.com/file/d/"
 private val DRIVE_ID_REGEX = Regex("^[A-Za-z0-9_-]{10,128}$")
@@ -66,6 +70,11 @@ data class ShareManifest(
 fun drivePublicShareUrl(fileId: String): String =
     "$GOOGLE_DRIVE_FILE_URL_PREFIX$fileId/view?usp=sharing"
 
+fun noteelusShareUrl(fileId: String): String = "noteelus://share/$fileId"
+
+fun drivePublicFolderUrl(folderId: String): String =
+    "https://drive.google.com/drive/folders/$folderId?usp=sharing"
+
 // Extracts a Google Drive file/manifest ID from a Drive URL, noteelus://share|contrib/<id>, or raw ID.
 fun parseDriveFileId(raw: String): String? {
     val trimmed = raw.trim()
@@ -80,16 +89,71 @@ fun parseDriveFileId(raw: String): String? {
     return trimmed.takeIf { DRIVE_ID_REGEX.matches(it) }
 }
 
-fun encodeShareManifest(manifest: ShareManifest): String = manifestJson.encodeToString(manifest)
+private val ntlsBase64 = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT)
+
+fun encodeShareManifest(manifest: ShareManifest): String {
+    val jsonBytes = manifestJson.encodeToString(manifest).encodeToByteArray()
+    val nonce = Random.Default.nextBytes(NTLS_NONCE_BYTES)
+    val masked = applyNtlsKeystream(nonce, jsonBytes)
+    val combined = ByteArray(nonce.size + masked.size)
+    nonce.copyInto(combined, destinationOffset = 0)
+    masked.copyInto(combined, destinationOffset = nonce.size)
+    return NTLS_PREFIX + ntlsBase64.encode(combined)
+}
 
 fun tryParseShareManifest(raw: String): ShareManifest? {
-    val trimmed = raw.trimStart()
-    if (!trimmed.startsWith("{")) return null
-    val parsed = runCatching { manifestJson.decodeFromString<ShareManifest>(trimmed) }.getOrNull() ?: return null
+    val trimmed = raw.trim()
+    val jsonText = when {
+        trimmed.startsWith(NTLS_PREFIX) -> {
+            val payload = runCatching { ntlsBase64.decode(trimmed.removePrefix(NTLS_PREFIX)) }.getOrNull() ?: return null
+            if (payload.size <= NTLS_NONCE_BYTES) return null
+            val nonce = payload.copyOfRange(0, NTLS_NONCE_BYTES)
+            val masked = payload.copyOfRange(NTLS_NONCE_BYTES, payload.size)
+            runCatching { applyNtlsKeystream(nonce, masked).decodeToString() }.getOrNull() ?: return null
+        }
+        trimmed.startsWith("{") -> trimmed
+        else -> return null
+    }
+    val parsed = runCatching { manifestJson.decodeFromString<ShareManifest>(jsonText) }.getOrNull() ?: return null
     if (parsed.v != SHARE_MANIFEST_VERSION) return null
     if (parsed.kind !in setOf(SHARED_KIND_NOTE, SHARED_KIND_FOLDER, SHARED_KIND_CONTAINER)) return null
     if (parsed.uuid.isBlank()) return null
     return parsed
+}
+
+private fun applyNtlsKeystream(nonce: ByteArray, input: ByteArray): ByteArray {
+    val nonceHex = buildString(nonce.size * 2) {
+        for (b in nonce) {
+            val v = b.toInt() and 0xff
+            append(HEX_CHARS[v ushr 4])
+            append(HEX_CHARS[v and 0x0f])
+        }
+    }
+    val out = ByteArray(input.size)
+    var offset = 0
+    var blockIndex = 0
+    while (offset < input.size) {
+        val blockHex = md5Hex("noteelus-ntls-v1:$nonceHex:$blockIndex")
+        val take = minOf(16, input.size - offset)
+        for (i in 0 until take) {
+            val hi = hexDigit(blockHex[i * 2])
+            val lo = hexDigit(blockHex[i * 2 + 1])
+            val keyByte = ((hi shl 4) or lo).toByte()
+            out[offset + i] = (input[offset + i].toInt() xor keyByte.toInt()).toByte()
+        }
+        offset += take
+        blockIndex++
+    }
+    return out
+}
+
+private const val HEX_CHARS = "0123456789abcdef"
+
+private fun hexDigit(c: Char): Int = when (c) {
+    in '0'..'9' -> c - '0'
+    in 'a'..'f' -> c - 'a' + 10
+    in 'A'..'F' -> c - 'A' + 10
+    else -> 0
 }
 
 /**

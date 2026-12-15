@@ -325,10 +325,11 @@ internal fun ActionBarDrawerContent(
 
         // ---- ACTION ITEMS IN A GRID ----
 
+        val isDriveConnected by actionBarUiState.isAnyDriveConnectedStateFlow.collectAsState()
+        val canSharePublicly by actionBarUiState.canShareCurrentNotePubliclyStateFlow.collectAsState()
+        val currentOutShare by actionBarUiState.currentNoteSharedOutStateFlow.collectAsState()
+        val isSharingPublicly by actionBarUiState.isSharingPubliclyStateFlow.collectAsState()
         val shareMenuEntries: @Composable () -> List<com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry> = {
-            val isDriveConnected by actionBarUiState.isAnyDriveConnectedStateFlow.collectAsState()
-            val canSharePublicly by actionBarUiState.canShareCurrentNotePubliclyStateFlow.collectAsState()
-            val currentOutShare by actionBarUiState.currentNoteSharedOutStateFlow.collectAsState()
             com.melanoxy.noteelus.ui.components.items.drive.shareButtonMenuEntries(
                 isDriveConnected = isDriveConnected,
                 canShareCurrentNote = canSharePublicly,
@@ -341,12 +342,22 @@ internal fun ActionBarDrawerContent(
             // actions fold so that the results have the room
             AnimatedVisibility(visible = LocalIsSoftKeyboardOpen.current != true) {
                 Column {
-                    ActionPanel(actionStateItems = actionBarUiState.actionStateItems, shareMenuEntries = shareMenuEntries)
+                    ActionPanel(
+                        actionStateItems = actionBarUiState.actionStateItems,
+                        shareMenuEntries = shareMenuEntries,
+                        isSharingPublicly = isSharingPublicly,
+                        isCurrentNoteShared = currentOutShare != null,
+                    )
                     Spacer(modifier = Modifier.height(MediumPadding))
                 }
             }
         } else {
-            ActionPanel(actionStateItems = actionBarUiState.actionStateItems, shareMenuEntries = shareMenuEntries)
+            ActionPanel(
+                actionStateItems = actionBarUiState.actionStateItems,
+                shareMenuEntries = shareMenuEntries,
+                isSharingPublicly = isSharingPublicly,
+                isCurrentNoteShared = currentOutShare != null,
+            )
             Spacer(modifier = Modifier.height(MediumPadding))
         }
 

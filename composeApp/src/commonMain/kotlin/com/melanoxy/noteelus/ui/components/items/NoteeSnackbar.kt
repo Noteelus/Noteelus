@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarData
@@ -70,18 +71,9 @@ fun NoteeSnackbar(
     snackBarData: SnackbarData,
     isDesktop: Boolean = platformIsDesktop(),
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(
-                start = if (isDesktop) MaxPadding else BigPadding,
-                end = if (isDesktop) MaxPadding else BigPadding,
-                top = if (isDesktop) MaxPadding / 2 else MediumPadding,
-                bottom = if (isDesktop) MediumPadding else 72.dp, // clear of the bottom bar, and of the title and close button of Réglages
-            ),
-    ) {
+    NoteeSnackbarContainer(isDesktop = isDesktop) { alignment ->
         CustomSnackbar(
-            modifier = Modifier.align(if (isDesktop) Alignment.TopEnd else Alignment.BottomCenter),
+            modifier = Modifier.align(alignment),
             message = snackBarData.visuals.message,
             actionLabel = snackBarData.visuals.actionLabel,
             isSuccess = (snackBarData.visuals as? NoteeSnackbarVisuals)?.isSuccess == true,
@@ -93,6 +85,41 @@ fun NoteeSnackbar(
 }
 
 @Composable
+fun NoteeLoadingSnackbar(
+    message: String,
+    isDesktop: Boolean = platformIsDesktop(),
+) {
+    NoteeSnackbarContainer(isDesktop = isDesktop) { alignment ->
+        CustomSnackbar(
+            modifier = Modifier.align(alignment),
+            message = message,
+            isLoading = true,
+            isDesktop = isDesktop,
+            onDismiss = null,
+        )
+    }
+}
+
+@Composable
+private fun NoteeSnackbarContainer(
+    isDesktop: Boolean,
+    content: @Composable androidx.compose.foundation.layout.BoxScope.(Alignment) -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(
+                start = if (isDesktop) MaxPadding else BigPadding,
+                end = if (isDesktop) MaxPadding else BigPadding,
+                top = if (isDesktop) MaxPadding / 2 else MediumPadding,
+                bottom = if (isDesktop) MediumPadding else 72.dp, // clear of the bottom bar, and of the title and close button of Réglages
+            ),
+    ) {
+        content(if (isDesktop) Alignment.TopEnd else Alignment.BottomCenter)
+    }
+}
+
+@Composable
 fun CustomSnackbar(
     modifier: Modifier = Modifier,
     message: String,
@@ -100,6 +127,7 @@ fun CustomSnackbar(
     onActionClicked: () -> Unit = {},
     actionTextColor: Color = Color.Unspecified,
     isSuccess: Boolean = false,
+    isLoading: Boolean = false,
     isDesktop: Boolean = platformIsDesktop(),
     onDismiss: (() -> Unit)? = null,
 ) {
@@ -156,7 +184,13 @@ fun CustomSnackbar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(itemGap),
             ) {
-                if (isSuccess) {
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(if (isDesktop) 24.dp else 18.dp),
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        strokeWidth = if (isDesktop) 2.5.dp else 2.dp,
+                    )
+                } else if (isSuccess) {
                     Icon(
                         Icons.Default.Check,
                         contentDescription = null,
