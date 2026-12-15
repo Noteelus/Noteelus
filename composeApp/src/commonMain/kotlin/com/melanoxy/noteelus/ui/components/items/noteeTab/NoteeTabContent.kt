@@ -77,6 +77,7 @@ fun NoteeTabContent(
     // What a tab's menu does to the note of that tab; no menu without it
     onTabMenuAction: ((noteId: Long, NoteTabMenuAction) -> Unit)? = null,
     showAdditionalOptions: Boolean = true,
+    showNewNoteButton: Boolean = true,
 ) {
 
     val tabs by noteeTabUiState.tabListStateFlow.collectAsStateWithLifecycle()
@@ -135,7 +136,7 @@ fun NoteeTabContent(
             accentColor = MaterialTheme.colorScheme.secondary,
             modifier = modifier.weight(1f),
             // On the Mac a « + » shows when the mouse comes past the last tab: a click adds a note
-            trailing = if (isDesktop) {
+            trailing = if (isDesktop && showNewNoteButton) {
                 { NewNoteAfterTabs { noteeTabUiState.onAdditionalTabAction(AdditionalTabAction.OnNewNoteClicked) } }
             } else null,
         ) {

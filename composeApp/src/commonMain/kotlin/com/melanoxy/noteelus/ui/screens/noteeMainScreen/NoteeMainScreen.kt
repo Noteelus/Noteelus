@@ -114,9 +114,11 @@ import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.keychain.KeychainRepository
 import com.melanoxy.noteelus.data.keychain.SecureClipboardController
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
+import com.melanoxy.noteelus.data.agenda.AgendaWeekSnapshot
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaNoteSplitPane
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaScreen
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaSideNotePanel
+import com.melanoxy.noteelus.ui.screens.agenda.buildAgendaNoteTabItems
 import com.melanoxy.noteelus.ui.screens.keychain.KeychainScreen
 import com.melanoxy.noteelus.ui.screens.notesMap.NotesMapScreen
 import com.melanoxy.noteelus.ui.components.fileTree.folderKey
@@ -201,7 +203,9 @@ import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteDetailsDialog
 import com.melanoxy.noteelus.ui.components.items.noteExport.NoteExportDialog
 import com.melanoxy.noteelus.ui.components.items.noteeTab.AdditionalTabAction
+import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteTabStateItem
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabContent
+import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabUiState
 import com.melanoxy.noteelus.ui.components.items.noteeTab.forNote
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.ui.components.items.searchBar.NoteeSearchBar
@@ -241,8 +245,12 @@ import com.melanoxy.noteelus.ui.components.utils.LocalDragKeys
 import com.melanoxy.noteelus.ui.components.utils.RegisterDragEsc
 import com.melanoxy.noteelus.ui.components.utils.dragKeysHome
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.explorer_search_no_result
 import noteelus.composeapp.generated.resources.explorer_no_favourite
@@ -460,6 +468,83 @@ fun NoteeMainScreen(
                 sharedComponentViewModel.openSettings()
             }
             if (platformIsDesktop()) {
+                val agendaScope = rememberCoroutineScope()
+                val agendaSnapshotFlow = remember { MutableStateFlow<AgendaWeekSnapshot?>(null) }
+                val agendaTabListStateFlow: StateFlow<List<NoteTabStateItem>> = remember(
+                    agendaSnapshotFlow,
+                    editorViewModel,
+                    sharedComponentViewModel,
+                    actionBarUiState,
+                ) {
+                    val editorNoteIdFlow = editorViewModel.editorUiState.editorStateFlow
+                        .map { it.noteId }
+                        .distinctUntilChanged()
+                    val classicTabsFlow = editorViewModel.editorUiState.noteeTabUiState.tabListStateFlow
+                    combine(
+                        agendaSnapshotFlow,
+                        editorNoteIdFlow,
+                        classicTabsFlow,
+                        actionBarUiState.spacesTreeStateFlow,
+                        sharedComponentViewModel.readOnlyNoteIdsStateFlow,
+                    ) { snapshot, selectedNoteId, classicTabs, spacesTree, readOnlyIds ->
+                        val fallbackSelected = classicTabs.firstOrNull { it.selected }
+                            ?: selectedNoteId?.let { id -> classicTabs.firstOrNull { it.noteId == id } }
+                        buildAgendaNoteTabItems(
+                            snapshot = snapshot,
+                            selectedNoteId = selectedNoteId,
+                            spacesTree = spacesTree,
+                            fallbackSelectedTab = fallbackSelected,
+                            readOnlyNoteIds = readOnlyIds,
+                        )
+                    }.stateIn(
+                        scope = agendaScope,
+                        started = SharingStarted.WhileSubscribed(),
+                        initialValue = buildAgendaNoteTabItems(
+                            snapshot = agendaSnapshotFlow.value,
+                            selectedNoteId = editorViewModel.editorUiState.editorStateFlow.value.noteId,
+                            spacesTree = actionBarUiState.spacesTreeStateFlow.value,
+                            fallbackSelectedTab = editorViewModel.editorUiState.noteeTabUiState.tabListStateFlow.value
+                                .firstOrNull { it.selected },
+                            readOnlyNoteIds = sharedComponentViewModel.readOnlyNoteIdsStateFlow.value,
+                        ),
+                    )
+                }
+                val agendaTabUiState = remember(agendaTabListStateFlow, editorViewModel, sharedComponentViewModel) {
+                    val baseTabUiState = editorViewModel.editorUiState.noteeTabUiState
+                    NoteeTabUiState(
+                        tabListStateFlow = agendaTabListStateFlow,
+                        onTabClick = { index ->
+                            agendaTabListStateFlow.value.getOrNull(index)?.noteId
+                                ?.let(sharedComponentViewModel::openNoteFromAgenda)
+                        },
+                        onAdditionalTabAction = { action ->
+                            when (action) {
+                                is AdditionalTabAction.OnNextNoteClicked,
+                                is AdditionalTabAction.OnPreviousNoteClicked,
+                                -> {
+                                    val currentTabs = agendaTabListStateFlow.value
+                                    if (currentTabs.isNotEmpty()) {
+                                        val delta = if (action is AdditionalTabAction.OnNextNoteClicked) 1 else -1
+                                        val currentIdx = currentTabs.indexOfFirst { it.selected }
+                                        val nextIdx = if (currentIdx != -1) {
+                                            (currentIdx + delta + currentTabs.size) % currentTabs.size
+                                        } else {
+                                            0
+                                        }
+                                        sharedComponentViewModel.openNoteFromAgenda(currentTabs[nextIdx].noteId)
+                                    }
+                                }
+                                is AdditionalTabAction.OnNewNoteClicked -> Unit
+                                else -> baseTabUiState.onAdditionalTabAction(action)
+                            }
+                        },
+                        onRenameTab = baseTabUiState.onRenameTab,
+                        isMinimalStateFlow = baseTabUiState.isMinimalStateFlow,
+                    )
+                }
+                val agendaEditorUiState = remember(editorViewModel.editorUiState, agendaTabUiState) {
+                    editorViewModel.editorUiState.copy(noteeTabUiState = agendaTabUiState)
+                }
                 AgendaNoteSplitPane(
                     isSideNoteOpen = isAgendaSideNoteOpen,
                     onOpenSideNote = { sharedComponentViewModel.setAgendaSideNoteOpen(true) },
@@ -473,6 +558,7 @@ fun NoteeMainScreen(
                             onOpenCalendarSettings = openCalendarSettings,
                             onClose = sharedComponentViewModel::closeAgenda,
                             defaultAccent = userPreferences?.accentColor ?: AccentColor.Coral,
+                            onSnapshotChanged = { agendaSnapshotFlow.value = it },
                         )
                     },
                     noteContent = {
@@ -481,7 +567,7 @@ fun NoteeMainScreen(
                             isMinimal = isMinimal,
                             onSetPreview = sharedComponentViewModel::setAgendaSideNotePreview,
                             onToggleMinimalist = {
-                                editorViewModel.editorUiState.noteeTabUiState.onAdditionalTabAction(
+                                agendaTabUiState.onAdditionalTabAction(
                                     AdditionalTabAction.OnToggleMaximiseMinimiseEditorClicked,
                                 )
                             },
@@ -489,7 +575,7 @@ fun NoteeMainScreen(
                             editorContent = {
                                 WithTextScale(textScale) {
                                     EditorScreen(
-                                        editorUiState = editorViewModel.editorUiState,
+                                        editorUiState = agendaEditorUiState,
                                         onEditorTextFieldValueChange = editorViewModel::onEditorTextFieldValueChange,
                                         onKeyShortcutPressed = editorViewModel::onKeyShortcutPressed,
                                         focusRequester = editorFocusRequester,
@@ -498,11 +584,12 @@ fun NoteeMainScreen(
                                         editorResults = compositionViewModel.editorResultsStateFlow,
                                         fileNames = editorViewModel.fileNamesStateFlow,
                                         showTabAdditionalOptions = false,
+                                        showTabNewNoteButton = false,
                                     )
                                 }
                             },
                             previewContent = {
-                                val sideTabs by editorViewModel.editorUiState.noteeTabUiState.tabListStateFlow.collectAsStateWithLifecycle()
+                                val sideTabs by agendaTabUiState.tabListStateFlow.collectAsStateWithLifecycle()
                                 val selectedSideTabIndex = sideTabs.indexOfFirst { it.selected }
                                 Column(
                                     modifier = Modifier
@@ -511,9 +598,10 @@ fun NoteeMainScreen(
                                 ) {
                                     NoteeTabContent(
                                         modifier = Modifier,
-                                        noteeTabUiState = editorViewModel.editorUiState.noteeTabUiState,
+                                        noteeTabUiState = agendaTabUiState,
                                         onTabMenuAction = { noteId, action -> actionBarUiState.onActionClick(action.forNote(noteId)) },
                                         showAdditionalOptions = false,
+                                        showNewNoteButton = false,
                                     )
                                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                                         WithTextScale(textScale) {

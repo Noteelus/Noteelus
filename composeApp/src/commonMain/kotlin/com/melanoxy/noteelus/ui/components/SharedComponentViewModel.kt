@@ -708,7 +708,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         ?: kotlinx.coroutines.flow.flowOf(false))
         .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = false)
 
-    private val readOnlyNoteIdsStateFlow: StateFlow<Set<Long>> = (sharedDriveService?.readOnlyNoteIdsFlow
+    val readOnlyNoteIdsStateFlow: StateFlow<Set<Long>> = (sharedDriveService?.readOnlyNoteIdsFlow
         ?: kotlinx.coroutines.flow.flowOf(emptySet()))
         .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = emptySet())
 
@@ -3816,7 +3816,11 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     // Highlights the row of a note, from the tree as it is now, then does what follows
     private fun withNoteHighlighted(noteId: Long, then: () -> Unit) {
         viewModelScope.launch {
-            val element = explorerElementsOf(noteRepository.getNotesTreeFlow().first()).noteElement(noteId) ?: return@launch
+            val element = explorerElementsOf(noteRepository.getNotesTreeFlow().first()).noteElement(noteId)
+                ?: noteRepository.getSpacesTreeFlow().first().spaces.firstNotNullOfOrNull { branch ->
+                    explorerElementsOf(branch.tree).noteElement(noteId)
+                }
+                ?: return@launch
             explorerElementSelectedMutableStateFlow.value = element
             then()
         }
