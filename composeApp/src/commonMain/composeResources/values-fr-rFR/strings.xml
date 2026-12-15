@@ -2076,6 +2076,11 @@
     <string name="agenda_note_picker_tab_attachments">Pièces jointes</string>
     <string name="agenda_note_picker_search_attachments">Filtrer les pièces jointes ou notes…</string>
     <string name="agenda_note_picker_attachments_empty">Aucune pièce jointe disponible dans ces Spaces.</string>
+    <string name="agenda_note_picker_add_attachment">+ Ajouter une pièce jointe…</string>
+    <string name="agenda_note_picker_add_attachment_confirm">Ajouter et associer</string>
+    <string name="agenda_note_picker_attachment_target_label">Enregistrer la pièce jointe dans</string>
+    <string name="agenda_note_picker_back">Retour</string>
+    <string name="agenda_note_picker_change_file">Changer</string>
     <string name="agenda_menu_detach_day_note">Retirer du jour</string>
     <string name="agenda_a11y_magnet_options">Options du magnet</string>
     <string name="agenda_a11y_task_options">Options de la tâche</string>

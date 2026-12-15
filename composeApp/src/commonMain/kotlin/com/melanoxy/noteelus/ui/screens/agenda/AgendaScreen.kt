@@ -34,8 +34,11 @@ import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.FileOpener
 import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.uuidPartOf
+import com.melanoxy.noteelus.notee.format.StoredAttachment
+import com.melanoxy.noteelus.notee.format.embed
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -58,6 +61,7 @@ fun AgendaScreen(
     noteRepository: NoteRepository = currentKoinScope().get(),
     fileStorage: FileStorageManager? = currentKoinScope().getOrNull(),
     fileOpener: FileOpener? = currentKoinScope().getOrNull(),
+    noteFiles: NoteFiles? = currentKoinScope().getOrNull(),
     vault: ContainerVault? = currentKoinScope().getOrNull(),
     isDesktop: Boolean = platformIsDesktop(),
     onSnapshotChanged: (AgendaWeekSnapshot) -> Unit = {},
@@ -230,18 +234,20 @@ fun AgendaScreen(
         }
     }
 
+    suspend fun resolveOrCreatePlace(destination: AgendaNoteDestination): NotePlace = when (destination) {
+        is AgendaNoteDestination.ExistingPlace -> destination.place
+        is AgendaNoteDestination.CreateAgendaFolder -> {
+            val folderId = noteRepository.createFolder(FolderEntity(name = "Agenda", spaceId = destination.spaceId))
+            NotePlace.Folder(folderId)
+        }
+    }
+
     suspend fun createAndBindAgendaNote(
         title: String,
         destination: AgendaNoteDestination,
         targetDateIso: String?,
     ) {
-        val resolvedPlace: NotePlace = when (destination) {
-            is AgendaNoteDestination.ExistingPlace -> destination.place
-            is AgendaNoteDestination.CreateAgendaFolder -> {
-                val folderId = noteRepository.createFolder(FolderEntity(name = "Agenda", spaceId = destination.spaceId))
-                NotePlace.Folder(folderId)
-            }
-        }
+        val resolvedPlace = resolveOrCreatePlace(destination)
         preferences.setLastNoteDestination(destination.spaceId, resolvedPlace)
         val noteId = noteRepository.createNewNote(resolvedPlace)
         if (noteId > 0L) {
@@ -261,26 +267,71 @@ fun AgendaScreen(
     suspend fun createAgendaNoteForTask(
         title: String,
         destination: AgendaNoteDestination,
-        linkAction: suspend (String) -> Unit,
-    ) {
-        val resolvedPlace: NotePlace = when (destination) {
-            is AgendaNoteDestination.ExistingPlace -> destination.place
-            is AgendaNoteDestination.CreateAgendaFolder -> {
-                val folderId = noteRepository.createFolder(FolderEntity(name = "Agenda", spaceId = destination.spaceId))
-                NotePlace.Folder(folderId)
-            }
-        }
+        openCreatedNote: Boolean = true,
+        linkAction: suspend (String) -> Unit = {},
+    ): String? {
+        val resolvedPlace = resolveOrCreatePlace(destination)
         preferences.setLastNoteDestination(destination.spaceId, resolvedPlace)
         val noteId = noteRepository.createNewNote(resolvedPlace)
-        if (noteId > 0L) {
-            if (title.isNotBlank()) noteRepository.renameNote(noteId, title)
-            val createdUuid = noteRepository.getNoteById(noteId).first()?.uuid
-            if (createdUuid != null) {
-                linkAction(createdUuid)
-            }
+        if (noteId <= 0L) return null
+        if (title.isNotBlank()) noteRepository.renameNote(noteId, title)
+        val createdUuid = noteRepository.getNoteById(noteId).first()?.uuid
+        if (createdUuid != null) {
+            linkAction(createdUuid)
+        }
+        if (openCreatedNote) {
             onOpenNote(noteId)
         }
+        return createdUuid
     }
+
+    suspend fun importAgendaAttachment(
+        file: AgendaPickedLocalFile,
+        target: AgendaAttachmentImportTarget,
+    ): Pair<String, String>? {
+        val (noteId, draftPlace) = when (target) {
+            is AgendaAttachmentImportTarget.ExistingNote -> target.note.noteId to null
+            is AgendaAttachmentImportTarget.NewNote -> {
+                val resolvedPlace = resolveOrCreatePlace(target.destination)
+                preferences.setLastNoteDestination(target.destination.spaceId, resolvedPlace)
+                val createdId = noteRepository.createNewNote(resolvedPlace)
+                if (createdId <= 0L) return null
+                val finalTitle = target.title.trim().ifBlank { file.name.substringBeforeLast('.', file.name) }
+                if (finalTitle.isNotBlank()) noteRepository.renameNote(createdId, finalTitle)
+                createdId to resolvedPlace
+            }
+        }
+        val pf = file.platformFile
+        val ext = file.extension
+        val stored = if (noteFiles != null) {
+            val batch = noteFiles.batch(noteId = noteId, draftPlace = draftPlace, openText = null)
+            val streamSize = if (pf != null && pf.supportsStreams()) runCatching { pf.getSize() }.getOrNull() else null
+            if (pf != null && streamSize != null && streamSize >= 16L * 1024L * 1024L) {
+                batch.storeStream(file.name, ext, streamSize, pf::getStream)
+            } else {
+                val bytes = file.fallbackBytes ?: pf?.readBytes() ?: return null
+                batch.store(file.name, ext, bytes)
+            }
+        } else {
+            val bytes = file.fallbackBytes ?: pf?.readBytes() ?: return null
+            val filePath = fileStorage?.saveFile(fileName = file.name, data = bytes) ?: return null
+            val storedName = filePath.substringAfterLast('/').substringAfterLast('\\')
+            StoredAttachment(storedName = storedName, originalName = file.name)
+        }
+        noteRepository.appendOrPrependNoteContent(noteId, stored.embed, prepend = false)
+        return stored.storedName to file.name
+    }
+
+    fun findTaskViewByUuid(taskUuid: String): AgendaTaskView? =
+        (snapshot.boardTodoTasks +
+            snapshot.boardWaitingTasks +
+            snapshot.boardDoneTasks +
+            snapshot.boardExpiredTasks +
+            snapshot.boardArchivedTasks +
+            snapshot.weeklyTasks +
+            snapshot.rolloverOpenTasks +
+            snapshot.dayTasksByDay.values.flatten())
+            .firstOrNull { it.task.uuid == taskUuid }
 
     // Modal state
     var showEventDialog by remember { mutableStateOf(false) }
@@ -541,9 +592,17 @@ fun AgendaScreen(
             linkableNotes = linkableNotes,
             linkableAttachments = linkableAttachments,
             spaces = liveSpaces,
+            destinations = noteDestinations,
+            initialSpaceId = createNoteSpaceId,
+            lastSpaceId = preferences.lastNoteSpaceId(),
+            lastPlace = preferences.lastNotePlace(),
             defaultAccent = defaultAccent,
             onOpenNote = onOpenNote,
             onOpenAttachment = openAgendaAttachment,
+            onCreateNoteForSubtask = { noteTitle, destination ->
+                createAgendaNoteForTask(noteTitle, destination, openCreatedNote = false)
+            },
+            onImportAttachmentForSubtask = { file, target -> importAgendaAttachment(file, target) },
             onDismiss = { showDayTaskDialogForDate = null },
             onSave = { title, priority, subtasks ->
                 showDayTaskDialogForDate = null
@@ -567,9 +626,17 @@ fun AgendaScreen(
             linkableNotes = linkableNotes,
             linkableAttachments = linkableAttachments,
             spaces = liveSpaces,
+            destinations = noteDestinations,
+            initialSpaceId = createNoteSpaceId,
+            lastSpaceId = preferences.lastNoteSpaceId(),
+            lastPlace = preferences.lastNotePlace(),
             defaultAccent = defaultAccent,
             onOpenNote = onOpenNote,
             onOpenAttachment = openAgendaAttachment,
+            onCreateNoteForSubtask = { noteTitle, destination ->
+                createAgendaNoteForTask(noteTitle, destination, openCreatedNote = false)
+            },
+            onImportAttachmentForSubtask = { file, target -> importAgendaAttachment(file, target) },
             onDismiss = { showWeeklyTaskDialog = false },
             onSave = { title, _, subtasks ->
                 showWeeklyTaskDialog = false
@@ -596,9 +663,17 @@ fun AgendaScreen(
             linkableNotes = linkableNotes,
             linkableAttachments = linkableAttachments,
             spaces = liveSpaces,
+            destinations = noteDestinations,
+            initialSpaceId = createNoteSpaceId,
+            lastSpaceId = preferences.lastNoteSpaceId(),
+            lastPlace = preferences.lastNotePlace(),
             defaultAccent = defaultAccent,
             onOpenNote = onOpenNote,
             onOpenAttachment = openAgendaAttachment,
+            onCreateNoteForSubtask = { noteTitle, destination ->
+                createAgendaNoteForTask(noteTitle, destination, openCreatedNote = false)
+            },
+            onImportAttachmentForSubtask = { file, target -> importAgendaAttachment(file, target) },
             onDismiss = { addBoardTaskStatus = null },
             onSave = { title, priority, status, dueDateIso, subtasks ->
                 addBoardTaskStatus = null
@@ -634,9 +709,17 @@ fun AgendaScreen(
             linkableNotes = linkableNotes,
             linkableAttachments = linkableAttachments,
             spaces = liveSpaces,
+            destinations = noteDestinations,
+            initialSpaceId = createNoteSpaceId,
+            lastSpaceId = preferences.lastNoteSpaceId(),
+            lastPlace = preferences.lastNotePlace(),
             defaultAccent = defaultAccent,
             onOpenNote = onOpenNote,
             onOpenAttachment = openAgendaAttachment,
+            onCreateNoteForSubtask = { noteTitle, destination ->
+                createAgendaNoteForTask(noteTitle, destination, openCreatedNote = false)
+            },
+            onImportAttachmentForSubtask = { file, target -> importAgendaAttachment(file, target) },
             onDismiss = { editingBoardTask = null },
             onSave = { title, priority, status, dueDateIso, subtasks ->
                 editingBoardTask = null
@@ -741,6 +824,7 @@ fun AgendaScreen(
     }
 
     linkingTaskUuid?.let { taskUuid ->
+        val taskView = findTaskViewByUuid(taskUuid)
         AgendaNotePickerDialog(
             notes = linkableNotes,
             attachments = linkableAttachments,
@@ -749,6 +833,7 @@ fun AgendaScreen(
             initialSpaceId = createNoteSpaceId,
             lastSpaceId = preferences.lastNoteSpaceId(),
             lastPlace = preferences.lastNotePlace(),
+            preferredHostNoteUuid = taskView?.task?.linkedNoteUuid,
             defaultAccent = defaultAccent,
             onDismiss = { linkingTaskUuid = null },
             onPick = { note ->
@@ -758,6 +843,15 @@ fun AgendaScreen(
             onPickAttachment = { att ->
                 linkingTaskUuid = null
                 scope.launch { repository.linkAttachmentToTask(taskUuid, att.storedName) }
+            },
+            onImportAttachment = { file, target ->
+                linkingTaskUuid = null
+                scope.launch {
+                    val imported = importAgendaAttachment(file, target)
+                    if (imported != null) {
+                        repository.linkAttachmentToTask(taskUuid, imported.first)
+                    }
+                }
             },
             onCreateNewNote = { initialTitle, destination ->
                 linkingTaskUuid = null
@@ -771,6 +865,9 @@ fun AgendaScreen(
     }
 
     linkingSubtaskTarget?.let { (taskUuid, subtaskId) ->
+        val parentView = findTaskViewByUuid(taskUuid)
+        val preferredHostUuid = parentView?.subtasks?.firstOrNull { it.id == subtaskId }?.linkedNoteUuid
+            ?: parentView?.task?.linkedNoteUuid
         AgendaNotePickerDialog(
             notes = linkableNotes,
             attachments = linkableAttachments,
@@ -779,6 +876,7 @@ fun AgendaScreen(
             initialSpaceId = createNoteSpaceId,
             lastSpaceId = preferences.lastNoteSpaceId(),
             lastPlace = preferences.lastNotePlace(),
+            preferredHostNoteUuid = preferredHostUuid,
             defaultAccent = defaultAccent,
             onDismiss = { linkingSubtaskTarget = null },
             onPick = { note ->
@@ -788,6 +886,15 @@ fun AgendaScreen(
             onPickAttachment = { att ->
                 linkingSubtaskTarget = null
                 scope.launch { repository.linkAttachmentToSubtask(taskUuid, subtaskId, att.storedName, att.displayName) }
+            },
+            onImportAttachment = { file, target ->
+                linkingSubtaskTarget = null
+                scope.launch {
+                    val imported = importAgendaAttachment(file, target)
+                    if (imported != null) {
+                        repository.linkAttachmentToSubtask(taskUuid, subtaskId, imported.first, imported.second)
+                    }
+                }
             },
             onCreateNewNote = { initialTitle, destination ->
                 linkingSubtaskTarget = null

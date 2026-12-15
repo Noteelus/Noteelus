@@ -2081,6 +2081,11 @@
     <string name="agenda_note_picker_tab_attachments">Ekler</string>
     <string name="agenda_note_picker_search_attachments">Ekleri veya notları filtrele…</string>
     <string name="agenda_note_picker_attachments_empty">Bu Space alanlarında ek bulunmuyor.</string>
+    <string name="agenda_note_picker_add_attachment">+ Ek dosya ekle…</string>
+    <string name="agenda_note_picker_add_attachment_confirm">Ekle ve bağla</string>
+    <string name="agenda_note_picker_attachment_target_label">Eki şuraya kaydet</string>
+    <string name="agenda_note_picker_back">Geri</string>
+    <string name="agenda_note_picker_change_file">Değiştir</string>
     <string name="agenda_menu_detach_day_note">Günden kaldır</string>
     <string name="agenda_a11y_magnet_options">Mıknatıs seçenekleri</string>
     <string name="agenda_a11y_task_options">Görev seçenekleri</string>

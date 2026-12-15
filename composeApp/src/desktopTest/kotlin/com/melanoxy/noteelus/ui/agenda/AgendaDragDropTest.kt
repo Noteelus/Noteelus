@@ -40,12 +40,16 @@ import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaTaskEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
+import com.melanoxy.noteelus.ui.screens.agenda.AgendaAttachmentImportTarget
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaBoardPanel
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaBoardTaskDialog
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaDesktopContent
+import com.melanoxy.noteelus.ui.screens.agenda.AgendaNoteDestination
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaNotePickerDialog
+import com.melanoxy.noteelus.ui.screens.agenda.AgendaPickedLocalFile
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaUiCallbacks
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.Notee
@@ -1935,6 +1939,135 @@ class AgendaDragDropTest {
                 scene.clickAt(pdfRow.center.x, pdfRow.center.y)
                 scene.renderFrame()
                 assertEquals(attPdf, pickedAtt?.storedName)
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun pickerHasOnlyNotesAndAttachmentsTabsAndSupportsInlineNoteAndAttachmentCreation() {
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.FRANCE)
+        try {
+            val spaces = sampleSpaces()
+            val notes = listOf(
+                AgendaLinkableNote(301L, "n-factures", 1L, "Factures 2026"),
+                AgendaLinkableNote(302L, "n-travaux", 1L, "Travaux salon"),
+            )
+            val destinations = listOf(
+                AgendaNoteDestination.ExistingPlace(spaceId = 1L, place = NotePlace.Folder(10L), label = "Agenda"),
+            )
+            var createdNote: Pair<String, AgendaNoteDestination>? = null
+            val importedCalls = mutableListOf<Pair<AgendaPickedLocalFile, AgendaAttachmentImportTarget>>()
+            val fakePickedFile = AgendaPickedLocalFile(
+                name = "devis-plombier.pdf",
+                extension = "pdf",
+                fallbackBytes = byteArrayOf(1, 2, 3),
+            )
+
+            TestScene(width = 900, height = 760, density = 1f) {
+                NoteeTheme(themeMode = ThemeMode.Light, accent = AccentColor.Coral) {
+                    AgendaNotePickerDialog(
+                        notes = notes,
+                        attachments = emptyList(),
+                        spaces = spaces,
+                        destinations = destinations,
+                        initialSpaceId = 1L,
+                        preferredHostNoteUuid = "n-travaux",
+                        onDismiss = {},
+                        onPick = {},
+                        onPickAttachment = {},
+                        onCreateNewNote = { title, dest -> createdNote = title to dest },
+                        onImportAttachment = { file, target -> importedCalls += file to target },
+                        onPickLocalFile = { fakePickedFile },
+                    )
+                }
+            }.use { scene ->
+                scene.renderFrame()
+
+                // 1) Top bar must ONLY contain Notes and Pièces jointes tabs (no dedicated Nouvelle note tab)
+                assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_tab_notes" },
+                )
+                assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_tab_attachments" },
+                )
+                assertEquals(
+                    null,
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_tab_new" },
+                )
+
+                // 2) Inline new note inside Notes tab + Back button + Confirm creation
+                val inlineNewNoteBtn = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_inline_new_note" },
+                )
+                scene.clickAt(inlineNewNoteBtn.center.x, inlineNewNoteBtn.center.y)
+                scene.renderFrame()
+
+                val backBtn = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_create_note_back" },
+                )
+                scene.clickAt(backBtn.center.x, backBtn.center.y)
+                scene.renderFrame()
+
+                val inlineBtnAgain = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_inline_new_note" },
+                )
+                scene.clickAt(inlineBtnAgain.center.x, inlineBtnAgain.center.y)
+                scene.renderFrame()
+
+                val titleInput = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_new_note_title" },
+                )
+                scene.clickAt(titleInput.center.x, titleInput.center.y)
+                scene.renderFrame()
+                scene.typeText("Dossier Assurance")
+                scene.renderFrame()
+
+                val createConfirmBtn = assertNotNull(scene.boundsOf(textEquals("Créer et associer")))
+                scene.clickAt(createConfirmBtn.center.x, createConfirmBtn.center.y)
+                scene.renderFrame()
+                assertEquals("Dossier Assurance", createdNote?.first)
+
+                // 3) Switch to Pièces jointes tab and add a new attachment inline into existing note
+                val attTab = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_tab_attachments" },
+                )
+                scene.clickAt(attTab.center.x, attTab.center.y)
+                scene.renderFrame()
+
+                val addAttBtn = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_add_attachment" },
+                )
+                scene.clickAt(addAttBtn.center.x, addAttBtn.center.y)
+                scene.renderFrame()
+
+                assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_import_att_back" },
+                )
+                val addConfirmBtn = assertNotNull(scene.boundsOf(textEquals("Ajouter et associer")))
+                scene.clickAt(addConfirmBtn.center.x, addConfirmBtn.center.y)
+                scene.renderFrame()
+
+                assertEquals(1, importedCalls.size)
+                assertEquals("devis-plombier.pdf", importedCalls[0].first.name)
+                val target1 = importedCalls[0].second as AgendaAttachmentImportTarget.ExistingNote
+                assertEquals("n-travaux", target1.note.noteUuid)
+
+                // 4) Switch target to Nouvelle note and confirm saving the PJ in a newly created note
+                val newTargetPill = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_att_target_new" },
+                )
+                scene.clickAt(newTargetPill.center.x, newTargetPill.center.y)
+                scene.renderFrame()
+                val addConfirmBtn2 = assertNotNull(scene.boundsOf(textEquals("Ajouter et associer")))
+                scene.clickAt(addConfirmBtn2.center.x, addConfirmBtn2.center.y)
+                scene.renderFrame()
+
+                assertEquals(2, importedCalls.size)
+                val target2 = importedCalls[1].second as AgendaAttachmentImportTarget.NewNote
+                assertEquals("devis-plombier", target2.title)
             }
         } finally {
             Locale.setDefault(prevLocale)

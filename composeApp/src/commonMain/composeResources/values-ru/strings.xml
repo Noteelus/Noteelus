@@ -2137,6 +2137,11 @@
     <string name="agenda_note_picker_tab_attachments">Вложения</string>
     <string name="agenda_note_picker_search_attachments">Поиск вложений или заметок…</string>
     <string name="agenda_note_picker_attachments_empty">В этих пространствах нет вложений.</string>
+    <string name="agenda_note_picker_add_attachment">+ Добавить вложение…</string>
+    <string name="agenda_note_picker_add_attachment_confirm">Добавить и привязать</string>
+    <string name="agenda_note_picker_attachment_target_label">Сохранить вложение в</string>
+    <string name="agenda_note_picker_back">Назад</string>
+    <string name="agenda_note_picker_change_file">Изменить</string>
     <string name="agenda_menu_detach_day_note">Открепить от дня</string>
     <string name="agenda_a11y_magnet_options">Параметры магнита</string>
     <string name="agenda_a11y_task_options">Параметры задачи</string>

@@ -2081,6 +2081,11 @@
     <string name="agenda_note_picker_tab_attachments">Adjuntos</string>
     <string name="agenda_note_picker_search_attachments">Filtrar adjuntos o notas…</string>
     <string name="agenda_note_picker_attachments_empty">No hay adjuntos disponibles en estos Spaces.</string>
+    <string name="agenda_note_picker_add_attachment">+ Añadir un adjunto…</string>
+    <string name="agenda_note_picker_add_attachment_confirm">Añadir y vincular</string>
+    <string name="agenda_note_picker_attachment_target_label">Guardar el adjunto en</string>
+    <string name="agenda_note_picker_back">Volver</string>
+    <string name="agenda_note_picker_change_file">Cambiar</string>
     <string name="agenda_menu_detach_day_note">Quitar del día</string>
     <string name="agenda_a11y_magnet_options">Opciones del imán</string>
     <string name="agenda_a11y_task_options">Opciones de la tarea</string>
