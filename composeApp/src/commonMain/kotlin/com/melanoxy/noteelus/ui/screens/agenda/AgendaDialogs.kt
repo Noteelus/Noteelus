@@ -109,6 +109,7 @@ import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Box
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Folder
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.Search
@@ -806,6 +807,7 @@ private fun recurrenceLabel(recurrence: AgendaEventRecurrence): String = stringR
 
 @Composable
 fun AgendaTaskDialog(
+    isEdit: Boolean = false,
     initialTitle: String = "",
     initialPriority: Boolean = false,
     initialSubtasks: List<AgendaSubtask> = emptyList(),
@@ -822,7 +824,9 @@ fun AgendaTaskDialog(
     onOpenNote: ((Long) -> Unit)? = null,
     onOpenAttachment: ((AgendaResolvedAttachmentInfo) -> Unit)? = null,
     onOpenEvent: ((AgendaResolvedEventInfo) -> Unit)? = null,
+    onEditEvent: ((AgendaResolvedEventInfo) -> Unit)? = null,
     onOpenTask: ((AgendaResolvedTaskInfo) -> Unit)? = null,
+    onEditTask: ((AgendaResolvedTaskInfo) -> Unit)? = null,
     onCreateNoteForSubtask: (suspend (title: String, destination: AgendaNoteDestination) -> String?)? = null,
     onImportAttachmentForSubtask: (suspend (file: AgendaPickedLocalFile, target: AgendaAttachmentImportTarget) -> Pair<String, String>?)? = null,
     onDismiss: () -> Unit,
@@ -844,7 +848,7 @@ fun AgendaTaskDialog(
 
     NoteeDialogBox(
         topCenterImageVector = null,
-        dialogTitleResourceId = Res.string.agenda_add_task_title,
+        dialogTitleResourceId = if (isEdit) Res.string.agenda_board_dialog_edit_title else Res.string.agenda_add_task_title,
         dialogTextResourceId = null,
         dialogTextArgument = null,
         dismissTextResourceId = Res.string.dialog_box_dismiss_button,
@@ -931,7 +935,9 @@ fun AgendaTaskDialog(
                     onOpenNote = onOpenNote,
                     onOpenAttachment = onOpenAttachment,
                     onOpenEvent = onOpenEvent,
+                    onEditEvent = onEditEvent,
                     onOpenTask = onOpenTask,
+                    onEditTask = onEditTask,
                 )
                 AgendaPriorityToggleRow(
                     checked = priority,
@@ -987,7 +993,9 @@ fun AgendaBoardTaskDialog(
     onOpenNote: ((Long) -> Unit)? = null,
     onOpenAttachment: ((AgendaResolvedAttachmentInfo) -> Unit)? = null,
     onOpenEvent: ((AgendaResolvedEventInfo) -> Unit)? = null,
+    onEditEvent: ((AgendaResolvedEventInfo) -> Unit)? = null,
     onOpenTask: ((AgendaResolvedTaskInfo) -> Unit)? = null,
+    onEditTask: ((AgendaResolvedTaskInfo) -> Unit)? = null,
     onCreateNoteForSubtask: (suspend (title: String, destination: AgendaNoteDestination) -> String?)? = null,
     onImportAttachmentForSubtask: (suspend (file: AgendaPickedLocalFile, target: AgendaAttachmentImportTarget) -> Pair<String, String>?)? = null,
     onDismiss: () -> Unit,
@@ -1214,7 +1222,9 @@ fun AgendaBoardTaskDialog(
                     onOpenNote = onOpenNote,
                     onOpenAttachment = onOpenAttachment,
                     onOpenEvent = onOpenEvent,
+                    onEditEvent = onEditEvent,
                     onOpenTask = onOpenTask,
+                    onEditTask = onEditTask,
                 )
 
                 // Urgent toggle
@@ -1401,7 +1411,9 @@ private fun AgendaSubtasksEditor(
     onOpenNote: ((Long) -> Unit)? = null,
     onOpenAttachment: ((AgendaResolvedAttachmentInfo) -> Unit)? = null,
     onOpenEvent: ((AgendaResolvedEventInfo) -> Unit)? = null,
+    onEditEvent: ((AgendaResolvedEventInfo) -> Unit)? = null,
     onOpenTask: ((AgendaResolvedTaskInfo) -> Unit)? = null,
+    onEditTask: ((AgendaResolvedTaskInfo) -> Unit)? = null,
 ) {
     val percent = AgendaSubtaskCodec.completionPercent(subtasks)
     val doneCount = subtasks.count { it.done }
@@ -1505,6 +1517,7 @@ private fun AgendaSubtasksEditor(
                                     endEpochMs = found.endEpochMs,
                                     allDay = found.allDay,
                                     colorHex = found.colorHex,
+                                    eventEntity = found.eventEntity,
                                 )
                             } else {
                                 AgendaResolvedEventInfo(
@@ -1771,6 +1784,17 @@ private fun AgendaSubtasksEditor(
                                                 style = NoteeStyle().copy(fontSize = 10.5.sp, color = evTint),
                                                 modifier = Modifier.weight(1f, fill = false),
                                             )
+                                            if (onEditEvent != null && linkedEvent.eventEntity != null) {
+                                                NoteeIconButton(
+                                                    icon = ActionbarIconPack.Pencil,
+                                                    onClick = { onEditEvent(linkedEvent) },
+                                                    tooltip = Res.string.agenda_event_dialog_edit,
+                                                    size = 13.dp,
+                                                    iconSize = 8.5.dp,
+                                                    tint = evTint,
+                                                    canFocus = false,
+                                                )
+                                            }
                                             NoteeIconButton(
                                                 icon = NoteeIconPack.X,
                                                 onClick = { onClearEvent(item.id) },
@@ -1815,6 +1839,17 @@ private fun AgendaSubtasksEditor(
                                                 ),
                                                 modifier = Modifier.weight(1f, fill = false),
                                             )
+                                            if (onEditTask != null) {
+                                                NoteeIconButton(
+                                                    icon = ActionbarIconPack.Pencil,
+                                                    onClick = { onEditTask(linkedTask) },
+                                                    tooltip = Res.string.agenda_board_dialog_edit_title,
+                                                    size = 13.dp,
+                                                    iconSize = 8.5.dp,
+                                                    tint = Notee.colors.accent,
+                                                    canFocus = false,
+                                                )
+                                            }
                                             NoteeIconButton(
                                                 icon = NoteeIconPack.X,
                                                 onClick = { onClearTask(item.id) },

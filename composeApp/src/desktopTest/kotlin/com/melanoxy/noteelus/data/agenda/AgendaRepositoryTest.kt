@@ -830,4 +830,47 @@ class AgendaRepositoryTest {
             dir.toFile().deleteRecursively()
         }
     }
+
+    @Test
+    fun updateDayTaskAndLinkableEventsExposeEntityForDirectEditing() = runTest {
+        val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        val taskUuid = repo.addDayTask(
+            spaceId = spaceId,
+            dateIso = "2026-12-16",
+            title = "Appeler la mairie",
+            priority = false,
+            subtasks = listOf(AgendaSubtask(id = "s1", title = "Trouver le numéro")),
+        )
+        repo.updateDayTask(
+            taskUuid = taskUuid,
+            title = "Appeler la mairie (état civil)",
+            priority = true,
+            subtasks = listOf(
+                AgendaSubtask(id = "s1", title = "Trouver le numéro", done = true),
+                AgendaSubtask(id = "s2", title = "Confirmer horaires"),
+            ),
+        )
+        val updated = repo.getTaskEntityByUuid(taskUuid)
+        assertEquals("Appeler la mairie (état civil)", updated?.title)
+        assertEquals(true, updated?.priority)
+        assertNull(updated?.boardStatus)
+        assertEquals("2026-12-16", updated?.dateIso)
+
+        val date = AgendaDate(2026, 12, 17)
+        val evEntity = AgendaCalendarEventCacheEntity(
+            accountEmail = "perso@example.com",
+            calendarId = "primary",
+            eventId = "ev-mairie",
+            spaceId = spaceId,
+            title = "Retrait CNI",
+            startEpochMs = date.toLocalEpochMillis(17, 0),
+            endEpochMs = date.toLocalEpochMillis(18, 0),
+            allDay = false,
+            colorHex = "#6ab04c",
+        )
+        db.agendaDao().upsertCalendarEvent(evEntity)
+        val linkables = repo.observeLinkableEvents(listOf(spaceId)).first()
+        val matched = linkables.single { it.eventId == "ev-mairie" }
+        assertEquals(evEntity, matched.eventEntity)
+    }
 }
