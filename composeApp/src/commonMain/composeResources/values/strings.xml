@@ -1935,7 +1935,7 @@
     <string name="agenda_board_due_none">No deadline</string>
     <string name="agenda_board_due_expired_label">Due %1$s</string>
     <string name="agenda_board_add_due">+ Deadline</string>
-    <string name="agenda_board_add_note">+ Note</string>
+    <string name="agenda_board_add_note">+ Link</string>
     <string name="agenda_board_rescue_today">Today</string>
     <string name="agenda_board_rescue_clear">No date</string>
     <string name="agenda_board_reopen">Reopen</string>
@@ -1953,8 +1953,10 @@
     <string name="agenda_board_subtask_edit_a11y">Edit substep</string>
     <string name="agenda_board_subtask_delete_a11y">Remove substep</string>
     <string name="agenda_board_subtask_toggle_expand">Show or hide substeps</string>
-    <string name="agenda_board_subtask_link_note_a11y">Link note or attachment</string>
+    <string name="agenda_board_subtask_link_note_a11y">Link a note, attachment, or event/task</string>
     <string name="agenda_board_subtask_unlink_attachment_a11y">Unlink attachment</string>
+    <string name="agenda_board_subtask_unlink_event_a11y">Unlink event</string>
+    <string name="agenda_board_subtask_unlink_task_a11y">Unlink task</string>
     <string name="agenda_board_subtask_unlink_note_a11y">Unlink note</string>
     <string name="agenda_board_subtask_clear_date_a11y">Clear scheduled day</string>
     <string name="agenda_board_subtask_remove_from_day">Remove from this day</string>
@@ -1972,8 +1974,10 @@
     <string name="agenda_menu_repeat_weekly">Repeat every week</string>
     <string name="agenda_menu_promote_event">Promote to Google Calendar</string>
     <string name="agenda_menu_remove_magnet">Remove magnet</string>
-    <string name="agenda_menu_link_note">Link note or attachment…</string>
+    <string name="agenda_menu_link_note">Link note, file, or event…</string>
     <string name="agenda_menu_unlink_attachment">Unlink attachment</string>
+    <string name="agenda_menu_unlink_event">Unlink event</string>
+    <string name="agenda_menu_unlink_task">Unlink task</string>
     <string name="agenda_menu_unlink_note">Unlink note</string>
     <string name="agenda_menu_toggle_priority">Toggle priority</string>
     <string name="agenda_menu_delete_task">Delete task</string>
@@ -2086,6 +2090,13 @@
     <string name="agenda_note_picker_attachment_target_label">Save attachment in</string>
     <string name="agenda_note_picker_back">Back</string>
     <string name="agenda_note_picker_change_file">Change</string>
+    <string name="agenda_link_picker_title">Link a note, file, or event/task</string>
+    <string name="agenda_note_picker_tab_events_tasks">Events &amp; Tasks</string>
+    <string name="agenda_note_picker_search_events_tasks">Filter events or tasks…</string>
+    <string name="agenda_note_picker_events_tasks_empty">No events or tasks available in these Spaces.</string>
+    <string name="agenda_note_picker_events_section">Events</string>
+    <string name="agenda_note_picker_tasks_section">Tasks</string>
+    <string name="agenda_note_picker_create_event">+ New event…</string>
     <string name="agenda_menu_detach_day_note">Remove from day</string>
     <string name="agenda_a11y_magnet_options">Magnet options</string>
     <string name="agenda_a11y_task_options">Task options</string>

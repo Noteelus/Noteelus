@@ -1267,6 +1267,11 @@ class McpServerEngine(
         tv.linkedNoteTitle?.let { put("linked_note_title", it) }
         tv.task.linkedAttachmentName?.let { put("linked_attachment_name", it) }
         tv.linkedAttachment?.displayName?.let { put("linked_attachment_label", it) }
+        tv.task.linkedEventCalendarId?.let { put("linked_event_calendar_id", it) }
+        tv.task.linkedEventId?.let { put("linked_event_id", it) }
+        tv.linkedEvent?.title?.let { put("linked_event_title", it) }
+        tv.task.linkedTaskUuid?.let { put("linked_task_uuid", it) }
+        tv.linkedTask?.title?.let { put("linked_task_title", it) }
         if (tv.subtaskViews.isNotEmpty()) {
             tv.subtaskCompletionPercent?.let { put("completion_percent", it) }
             put("subtasks", buildJsonArray {
@@ -1281,6 +1286,11 @@ class McpServerEngine(
                         sv.linkedNoteTitle?.let { put("linked_note_title", it) }
                         st.linkedAttachmentName?.let { put("linked_attachment_name", it) }
                         sv.linkedAttachment?.displayName?.let { put("linked_attachment_label", it) }
+                        st.linkedEventCalendarId?.let { put("linked_event_calendar_id", it) }
+                        st.linkedEventId?.let { put("linked_event_id", it) }
+                        sv.linkedEvent?.title?.let { put("linked_event_title", it) }
+                        st.linkedTaskUuid?.let { put("linked_task_uuid", it) }
+                        sv.linkedTask?.title?.let { put("linked_task_title", it) }
                     })
                 }
             })

@@ -93,7 +93,8 @@ import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPref
     // 23: Task substeps checklist (`agenda_task.subtasksJson`), migrated via MIGRATION_22_23.
     // 24: Local & synced semantic search vectors (`semantic_vector`), migrated via MIGRATION_23_24.
     // 25: Task linked attachment (`agenda_task.linkedAttachmentName`), migrated via MIGRATION_24_25.
-    version = 25,
+    // 26: Task linked event/task (`agenda_task.linkedEventCalendarId`, `linkedEventId`, `linkedTaskUuid`), migrated via MIGRATION_25_26.
+    version = 26,
 )
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class NoteeDatabase : RoomDatabase() {

@@ -120,6 +120,24 @@ fun formatWeekRangeLabel(weekStart: AgendaDate): String {
     }
 }
 
+@Composable
+internal fun formatAgendaEventShortMeta(
+    dateIso: String,
+    startEpochMs: Long,
+    endEpochMs: Long,
+    allDay: Boolean,
+): String {
+    val date = AgendaDate.parse(dateIso)
+    val dateLabel = if (date != null) "${date.day} ${monthShortLabel(date.month)}" else dateIso
+    if (allDay || startEpochMs <= 0L) return dateLabel
+    val startParts = AgendaDate.fromEpochMillisToLocalDateTime(startEpochMs)
+    val startHm = "${startParts.hour.toString().padStart(2, '0')}:${startParts.minute.toString().padStart(2, '0')}"
+    if (endEpochMs <= startEpochMs) return "$dateLabel · $startHm"
+    val endParts = AgendaDate.fromEpochMillisToLocalDateTime(endEpochMs)
+    val endHm = "${endParts.hour.toString().padStart(2, '0')}:${endParts.minute.toString().padStart(2, '0')}"
+    return "$dateLabel · $startHm–$endHm"
+}
+
 fun magnetColorOf(colorName: String?): Color {
     val enumVal = ContainerColor.entries.firstOrNull { it.name == colorName } ?: ContainerColor.Grey
     return containerSwatchOf(enumVal)

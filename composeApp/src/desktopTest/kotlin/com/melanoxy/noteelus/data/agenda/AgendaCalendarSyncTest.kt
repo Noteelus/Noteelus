@@ -62,10 +62,13 @@ class AgendaCalendarSyncTest {
         val syncedAccounts = mutableListOf<String>()
         val lastDraftById = linkedMapOf<String, GoogleCalendarEventDraft>()
         var nextId = 1
+        var calendarsOverride: ((String) -> List<GoogleCalendarInfo>)? = null
+        var expandRecurringOnPull = false
 
         override suspend fun listCalendars(accountEmail: String): List<GoogleCalendarInfo> {
             if (offline) throw DriveException.Offline()
-            return listOf(GoogleCalendarInfo("primary", "Principal", primary = true, colorHex = "#ff876f", writable = true))
+            return calendarsOverride?.invoke(accountEmail)
+                ?: listOf(GoogleCalendarInfo("primary", "Principal", primary = true, colorHex = "#ff876f", writable = true))
         }
 
         override suspend fun listEvents(
@@ -88,8 +91,37 @@ class AgendaCalendarSyncTest {
                         allDay = false,
                     )
                 )
+            } else if (calendarId == "holidays@group.calendar.google.com") {
+                listOf(
+                    GoogleCalendarEvent(
+                        id = "holiday-noel",
+                        calendarId = calendarId,
+                        title = "Noël",
+                        startEpochMs = AgendaDate(2026, 12, 25).toEpochDay() * 86_400_000L,
+                        endEpochMs = AgendaDate(2026, 12, 26).toEpochDay() * 86_400_000L,
+                        allDay = true,
+                    )
+                )
+            } else if (expandRecurringOnPull) {
+                val base = remoteEvents.values.filter { it.calendarId == calendarId || it.calendarId == "primary" }
+                base.flatMap { ev ->
+                    if (!ev.recurrenceRule.isNullOrBlank()) {
+                        listOf(
+                            ev.copy(id = "${ev.id}_20261215T090000Z", calendarId = calendarId),
+                            ev.copy(
+                                id = "${ev.id}_20261222T090000Z",
+                                calendarId = calendarId,
+                                startEpochMs = ev.startEpochMs + 7 * 86_400_000L,
+                                endEpochMs = ev.endEpochMs + 7 * 86_400_000L,
+                            ),
+                        )
+                    } else {
+                        listOf(ev.copy(calendarId = calendarId))
+                    }
+                }
             } else {
-                remoteEvents.values.toList()
+                remoteEvents.values.filter { it.calendarId == calendarId || it.calendarId == "primary" }
+                    .map { it.copy(calendarId = calendarId) }
             }
             return CalendarEventsPage(accountEvents, nextSyncToken = "sync-2")
         }
@@ -292,5 +324,130 @@ class AgendaCalendarSyncTest {
         val clearedEvent = afterUnlink.eventsByDay[targetDate.toIso()].orEmpty().single()
         assertNull(clearedEvent.linkedNoteId)
         assertNull(clearedEvent.linkedNoteTitle)
+    }
+
+    @Test
+    fun primaryFallbackMigratesToRealEmailCalendarIdWithoutDuplicate() = runTest {
+        val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        val space = db.spaceDao().spaceById(spaceId)!!
+        val folderId = db.folderDao().insertLast(FolderEntity(name = "Maison", spaceId = spaceId))
+        val noteId = db.noteDao().insertLast(NoteEntity(folderId = folderId, title = "Dégats des eaux", content = ""))
+        val note = db.noteDao().getNoteById(noteId).first()!!
+        val repo = AgendaRepository(db.agendaDao(), db.noteDao(), db.folderDao(), db.containerDao())
+        val targetDate = AgendaDate(2026, 12, 15)
+
+        // Create event while offline with empty calendar cache -> falls back to "primary"
+        offline = true
+        val saved = syncService.createOrUpdateEvent(
+            space = space,
+            existingEvent = null,
+            draft = GoogleCalendarEventDraft("Plombier", targetDate.toIso(), 9, 0, 11, 0),
+        )
+        assertEquals("primary", saved.calendarId)
+        repo.linkNoteToCalendarEvent(spaceId, saved.calendarId, saved.eventId, note.uuid)
+        val taskUuid = repo.addBoardTask(spaceId, "Dégats", dueDateIso = targetDate.toIso())
+        repo.linkEventToTask(taskUuid, saved.calendarId, saved.eventId)
+
+        // Now go online where Google reports the real primary calendar ID = account email & green color
+        offline = false
+        fakeApi.calendarsOverride = {
+            listOf(GoogleCalendarInfo("perso@example.com", "Principal", primary = true, colorHex = "#6ab04c", writable = true))
+        }
+        syncService.syncForSpaces(listOf(space), targetDate)
+
+        // Zero duplicates, legacy "primary" row removed, migrated to perso@example.com with note + task links
+        val cachedRows = db.agendaDao().calendarEventsForAccount("perso@example.com")
+        assertEquals(1, cachedRows.size)
+        assertEquals("perso@example.com", cachedRows.single().calendarId)
+        assertEquals("#6ab04c", cachedRows.single().colorHex)
+        assertNull(db.agendaDao().calendarEventByKey("perso@example.com", "primary", "gcal-1"))
+
+        val snap = repo.observeWeekSnapshot(listOf(spaceId), spaceId, targetDate.weekStartMonday()).first()
+        val dayEvents = snap.eventsByDay[targetDate.toIso()].orEmpty()
+        assertEquals(1, dayEvents.size)
+        assertEquals("Plombier", dayEvents.single().event.title)
+        assertEquals(noteId, dayEvents.single().linkedNoteId)
+        val updatedTask = snap.boardTodoTasks.single { it.task.uuid == taskUuid }
+        assertEquals("perso@example.com", updatedTask.task.linkedEventCalendarId)
+        assertEquals("gcal-1", updatedTask.task.linkedEventId)
+    }
+
+    @Test
+    fun disconnectedLocalEventMigratesToGoogleWithoutLeavingLocalDuplicate() = runTest {
+        calAuth.disconnect("perso@example.com")
+        val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        val space = db.spaceDao().spaceById(spaceId)!!
+        val folderId = db.folderDao().insertLast(FolderEntity(name = "Maison", spaceId = spaceId))
+        val noteId = db.noteDao().insertLast(NoteEntity(folderId = folderId, title = "Devis", content = ""))
+        val note = db.noteDao().getNoteById(noteId).first()!!
+        val repo = AgendaRepository(db.agendaDao(), db.noteDao(), db.folderDao(), db.containerDao())
+        val targetDate = AgendaDate(2026, 12, 15)
+
+        val localSaved = syncService.createOrUpdateEvent(
+            space = space,
+            existingEvent = null,
+            draft = GoogleCalendarEventDraft("Plombier", targetDate.toIso(), 9, 0, 11, 0),
+        )
+        assertEquals("local", localSaved.calendarId)
+        repo.linkNoteToCalendarEvent(spaceId, "local", localSaved.eventId, note.uuid)
+        val localRow = db.agendaDao().calendarEventByKey("", "local", localSaved.eventId)!!
+
+        // Connect Google Calendar and edit the event
+        calAuth.addConnectedAccount("perso@example.com")
+        fakeApi.calendarsOverride = {
+            listOf(GoogleCalendarInfo("perso@example.com", "Principal", primary = true, colorHex = "#6ab04c", writable = true))
+        }
+        val edited = syncService.createOrUpdateEvent(
+            space = space,
+            existingEvent = localRow,
+            draft = GoogleCalendarEventDraft("Plombier", targetDate.toIso(), 9, 30, 11, 30),
+        )
+        assertEquals("perso@example.com", edited.calendarId)
+        assertEquals("gcal-1", edited.eventId)
+        assertNull(db.agendaDao().calendarEventByKey("", "local", localSaved.eventId))
+
+        val snap = repo.observeWeekSnapshot(listOf(spaceId), spaceId, targetDate.weekStartMonday()).first()
+        val dayEvents = snap.eventsByDay[targetDate.toIso()].orEmpty()
+        assertEquals(1, dayEvents.size)
+        assertEquals(noteId, dayEvents.single().linkedNoteId)
+    }
+
+    @Test
+    fun unselectedCalendarCacheIsCleanedAndRecurringMasterNotDuplicated() = runTest {
+        val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        val space = db.spaceDao().spaceById(spaceId)!!
+        val targetDate = AgendaDate(2026, 12, 15)
+
+        fakeApi.calendarsOverride = {
+            listOf(
+                GoogleCalendarInfo("perso@example.com", "Principal", primary = true, colorHex = "#6ab04c", writable = true),
+                GoogleCalendarInfo("holidays@group.calendar.google.com", "Jours fériés", primary = false, colorHex = "#4f86f7", writable = false),
+            )
+        }
+        fakeApi.expandRecurringOnPull = true
+        val created = syncService.createOrUpdateEvent(
+            space = space,
+            existingEvent = null,
+            draft = GoogleCalendarEventDraft(
+                title = "Hebdo",
+                dateIso = targetDate.toIso(),
+                startHour = 9,
+                startMinute = 0,
+                endHour = 10,
+                endMinute = 0,
+                recurrence = AgendaEventRecurrence.Weekly,
+            ),
+        )
+        // Expanded instances replaced master row so first day isn't duplicated
+        assertTrue(created.eventId.startsWith("gcal-1_"))
+        assertNull(db.agendaDao().calendarEventByKey("perso@example.com", "perso@example.com", "gcal-1"))
+
+        syncService.syncForSpaces(listOf(space), targetDate)
+        assertTrue(db.agendaDao().calendarEventsForCalendar("perso@example.com", "holidays@group.calendar.google.com").isNotEmpty())
+
+        // Uncheck secondary calendar and sync again -> its cached events are removed
+        prefs.setSelectedCalendarIds("perso@example.com", setOf("perso@example.com"))
+        syncService.syncForSpaces(listOf(space), targetDate)
+        assertEquals(0, db.agendaDao().calendarEventsForCalendar("perso@example.com", "holidays@group.calendar.google.com").size)
     }
 }

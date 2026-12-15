@@ -64,9 +64,13 @@ import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.agenda.AgendaDate
 import com.melanoxy.noteelus.data.agenda.AgendaEventRecurrence
 import com.melanoxy.noteelus.data.agenda.AgendaLinkableAttachment
+import com.melanoxy.noteelus.data.agenda.AgendaLinkableEvent
 import com.melanoxy.noteelus.data.agenda.AgendaLinkableNote
+import com.melanoxy.noteelus.data.agenda.AgendaLinkableTask
 import com.melanoxy.noteelus.data.agenda.AgendaLinkedNoteRef
 import com.melanoxy.noteelus.data.agenda.AgendaResolvedAttachmentInfo
+import com.melanoxy.noteelus.data.agenda.AgendaResolvedEventInfo
+import com.melanoxy.noteelus.data.agenda.AgendaResolvedTaskInfo
 import com.melanoxy.noteelus.data.agenda.GoogleCalendarEventDraft
 import com.melanoxy.noteelus.data.agenda.toggleDayBit
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
@@ -130,7 +134,9 @@ import noteelus.composeapp.generated.resources.agenda_board_subtask_move_down_a1
 import noteelus.composeapp.generated.resources.agenda_board_subtask_move_up_a11y
 import noteelus.composeapp.generated.resources.agenda_board_subtask_placeholder
 import noteelus.composeapp.generated.resources.agenda_board_subtask_unlink_attachment_a11y
+import noteelus.composeapp.generated.resources.agenda_board_subtask_unlink_event_a11y
 import noteelus.composeapp.generated.resources.agenda_board_subtask_unlink_note_a11y
+import noteelus.composeapp.generated.resources.agenda_board_subtask_unlink_task_a11y
 import noteelus.composeapp.generated.resources.agenda_detail_dialog_hint
 import noteelus.composeapp.generated.resources.agenda_detail_dialog_title
 import noteelus.composeapp.generated.resources.agenda_event_all_day_label
@@ -151,6 +157,7 @@ import noteelus.composeapp.generated.resources.agenda_event_recurrence_yearly
 import noteelus.composeapp.generated.resources.agenda_event_title_placeholder
 import noteelus.composeapp.generated.resources.agenda_goal_label
 import noteelus.composeapp.generated.resources.agenda_goal_placeholder
+import noteelus.composeapp.generated.resources.agenda_link_picker_title
 import noteelus.composeapp.generated.resources.agenda_magnet_add_button
 import noteelus.composeapp.generated.resources.agenda_magnet_color_label
 import noteelus.composeapp.generated.resources.agenda_magnet_create_title
@@ -170,19 +177,25 @@ import noteelus.composeapp.generated.resources.agenda_note_picker_back
 import noteelus.composeapp.generated.resources.agenda_note_picker_change_file
 import noteelus.composeapp.generated.resources.agenda_note_picker_create_agenda_folder
 import noteelus.composeapp.generated.resources.agenda_note_picker_create_confirm
+import noteelus.composeapp.generated.resources.agenda_note_picker_create_event
 import noteelus.composeapp.generated.resources.agenda_note_picker_create_new
 import noteelus.composeapp.generated.resources.agenda_note_picker_empty
+import noteelus.composeapp.generated.resources.agenda_note_picker_events_section
+import noteelus.composeapp.generated.resources.agenda_note_picker_events_tasks_empty
 import noteelus.composeapp.generated.resources.agenda_note_picker_location_label
 import noteelus.composeapp.generated.resources.agenda_note_picker_new_title_hint
 import noteelus.composeapp.generated.resources.agenda_note_picker_new_title_label
 import noteelus.composeapp.generated.resources.agenda_note_picker_search_attachments
+import noteelus.composeapp.generated.resources.agenda_note_picker_search_events_tasks
 import noteelus.composeapp.generated.resources.agenda_note_picker_search_existing
 import noteelus.composeapp.generated.resources.agenda_note_picker_space_label
 import noteelus.composeapp.generated.resources.agenda_note_picker_switch_to_create
 import noteelus.composeapp.generated.resources.agenda_note_picker_tab_attachments
+import noteelus.composeapp.generated.resources.agenda_note_picker_tab_events_tasks
 import noteelus.composeapp.generated.resources.agenda_note_picker_tab_existing
 import noteelus.composeapp.generated.resources.agenda_note_picker_tab_new
 import noteelus.composeapp.generated.resources.agenda_note_picker_tab_notes
+import noteelus.composeapp.generated.resources.agenda_note_picker_tasks_section
 import noteelus.composeapp.generated.resources.agenda_note_picker_title
 import noteelus.composeapp.generated.resources.agenda_save
 import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
@@ -779,6 +792,8 @@ fun AgendaTaskDialog(
     initialSubtasks: List<AgendaSubtask> = emptyList(),
     linkableNotes: List<AgendaLinkableNote> = emptyList(),
     linkableAttachments: List<AgendaLinkableAttachment> = emptyList(),
+    linkableEvents: List<AgendaLinkableEvent> = emptyList(),
+    linkableTasks: List<AgendaLinkableTask> = emptyList(),
     spaces: List<SpaceEntity> = emptyList(),
     destinations: List<AgendaNoteDestination> = emptyList(),
     initialSpaceId: Long? = null,
@@ -787,6 +802,8 @@ fun AgendaTaskDialog(
     defaultAccent: AccentColor = AccentColor.Coral,
     onOpenNote: ((Long) -> Unit)? = null,
     onOpenAttachment: ((AgendaResolvedAttachmentInfo) -> Unit)? = null,
+    onOpenEvent: ((AgendaResolvedEventInfo) -> Unit)? = null,
+    onOpenTask: ((AgendaResolvedTaskInfo) -> Unit)? = null,
     onCreateNoteForSubtask: (suspend (title: String, destination: AgendaNoteDestination) -> String?)? = null,
     onImportAttachmentForSubtask: (suspend (file: AgendaPickedLocalFile, target: AgendaAttachmentImportTarget) -> Pair<String, String>?)? = null,
     onDismiss: () -> Unit,
@@ -797,7 +814,8 @@ fun AgendaTaskDialog(
     var subtasks by remember { mutableStateOf(initialSubtasks) }
     var subtaskDraft by remember { mutableStateOf("") }
     var pickingNoteForSubtaskId by remember { mutableStateOf<String?>(null) }
-    val canPickForSubtask = linkableNotes.isNotEmpty() || linkableAttachments.isNotEmpty() || destinations.isNotEmpty()
+    val canPickForSubtask = linkableNotes.isNotEmpty() || linkableAttachments.isNotEmpty() ||
+        linkableEvents.isNotEmpty() || linkableTasks.isNotEmpty() || destinations.isNotEmpty()
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = Notee.colors.accent,
         unfocusedBorderColor = Notee.colors.border,
@@ -842,6 +860,8 @@ fun AgendaTaskDialog(
                     draft = subtaskDraft,
                     linkableNotes = linkableNotes,
                     linkableAttachments = linkableAttachments,
+                    linkableEvents = linkableEvents,
+                    linkableTasks = linkableTasks,
                     onDraftChange = { subtaskDraft = it },
                     onAddDraft = {
                         val updated = appendPendingSubtask(subtasks, subtaskDraft)
@@ -878,11 +898,23 @@ fun AgendaTaskDialog(
                             if (it.id == id) it.copy(linkedAttachmentName = null, linkedAttachmentLabel = null) else it
                         }
                     },
+                    onClearEvent = { id ->
+                        subtasks = subtasks.map {
+                            if (it.id == id) it.copy(linkedEventCalendarId = null, linkedEventId = null, linkedEventTitle = null) else it
+                        }
+                    },
+                    onClearTask = { id ->
+                        subtasks = subtasks.map {
+                            if (it.id == id) it.copy(linkedTaskUuid = null, linkedTaskTitle = null) else it
+                        }
+                    },
                     onClearDate = { id ->
                         subtasks = subtasks.map { if (it.id == id) it.copy(dueDateIso = null) else it }
                     },
                     onOpenNote = onOpenNote,
                     onOpenAttachment = onOpenAttachment,
+                    onOpenEvent = onOpenEvent,
+                    onOpenTask = onOpenTask,
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -907,6 +939,8 @@ fun AgendaTaskDialog(
         subtasks = subtasks,
         linkableNotes = linkableNotes,
         linkableAttachments = linkableAttachments,
+        linkableEvents = linkableEvents,
+        linkableTasks = linkableTasks,
         spaces = spaces,
         destinations = destinations,
         initialSpaceId = initialSpaceId,
@@ -933,6 +967,9 @@ fun AgendaBoardTaskDialog(
     initialSubtasks: List<AgendaSubtask> = emptyList(),
     linkableNotes: List<AgendaLinkableNote> = emptyList(),
     linkableAttachments: List<AgendaLinkableAttachment> = emptyList(),
+    linkableEvents: List<AgendaLinkableEvent> = emptyList(),
+    linkableTasks: List<AgendaLinkableTask> = emptyList(),
+    excludeTaskUuid: String? = null,
     spaces: List<SpaceEntity> = emptyList(),
     destinations: List<AgendaNoteDestination> = emptyList(),
     initialSpaceId: Long? = null,
@@ -941,6 +978,8 @@ fun AgendaBoardTaskDialog(
     defaultAccent: AccentColor = AccentColor.Coral,
     onOpenNote: ((Long) -> Unit)? = null,
     onOpenAttachment: ((AgendaResolvedAttachmentInfo) -> Unit)? = null,
+    onOpenEvent: ((AgendaResolvedEventInfo) -> Unit)? = null,
+    onOpenTask: ((AgendaResolvedTaskInfo) -> Unit)? = null,
     onCreateNoteForSubtask: (suspend (title: String, destination: AgendaNoteDestination) -> String?)? = null,
     onImportAttachmentForSubtask: (suspend (file: AgendaPickedLocalFile, target: AgendaAttachmentImportTarget) -> Pair<String, String>?)? = null,
     onDismiss: () -> Unit,
@@ -953,7 +992,8 @@ fun AgendaBoardTaskDialog(
     var subtasks by remember { mutableStateOf(initialSubtasks) }
     var subtaskDraft by remember { mutableStateOf("") }
     var pickingNoteForSubtaskId by remember { mutableStateOf<String?>(null) }
-    val canPickForSubtask = linkableNotes.isNotEmpty() || linkableAttachments.isNotEmpty() || destinations.isNotEmpty()
+    val canPickForSubtask = linkableNotes.isNotEmpty() || linkableAttachments.isNotEmpty() ||
+        linkableEvents.isNotEmpty() || linkableTasks.isNotEmpty() || destinations.isNotEmpty()
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = Notee.colors.accent,
@@ -1115,6 +1155,8 @@ fun AgendaBoardTaskDialog(
                     today = today,
                     linkableNotes = linkableNotes,
                     linkableAttachments = linkableAttachments,
+                    linkableEvents = linkableEvents,
+                    linkableTasks = linkableTasks,
                     onDraftChange = { subtaskDraft = it },
                     onAddDraft = {
                         val updated = appendPendingSubtask(subtasks, subtaskDraft)
@@ -1151,11 +1193,23 @@ fun AgendaBoardTaskDialog(
                             if (it.id == id) it.copy(linkedAttachmentName = null, linkedAttachmentLabel = null) else it
                         }
                     },
+                    onClearEvent = { id ->
+                        subtasks = subtasks.map {
+                            if (it.id == id) it.copy(linkedEventCalendarId = null, linkedEventId = null, linkedEventTitle = null) else it
+                        }
+                    },
+                    onClearTask = { id ->
+                        subtasks = subtasks.map {
+                            if (it.id == id) it.copy(linkedTaskUuid = null, linkedTaskTitle = null) else it
+                        }
+                    },
                     onClearDate = { id ->
                         subtasks = subtasks.map { if (it.id == id) it.copy(dueDateIso = null) else it }
                     },
                     onOpenNote = onOpenNote,
                     onOpenAttachment = onOpenAttachment,
+                    onOpenEvent = onOpenEvent,
+                    onOpenTask = onOpenTask,
                 )
 
                 // Urgent toggle
@@ -1182,6 +1236,9 @@ fun AgendaBoardTaskDialog(
         subtasks = subtasks,
         linkableNotes = linkableNotes,
         linkableAttachments = linkableAttachments,
+        linkableEvents = linkableEvents,
+        linkableTasks = linkableTasks,
+        excludeTaskUuid = excludeTaskUuid,
         spaces = spaces,
         destinations = destinations,
         initialSpaceId = initialSpaceId,
@@ -1201,6 +1258,9 @@ private fun AgendaSubtaskPickerHost(
     subtasks: List<AgendaSubtask>,
     linkableNotes: List<AgendaLinkableNote>,
     linkableAttachments: List<AgendaLinkableAttachment>,
+    linkableEvents: List<AgendaLinkableEvent> = emptyList(),
+    linkableTasks: List<AgendaLinkableTask> = emptyList(),
+    excludeTaskUuid: String? = null,
     spaces: List<SpaceEntity>,
     destinations: List<AgendaNoteDestination>,
     initialSpaceId: Long?,
@@ -1218,6 +1278,9 @@ private fun AgendaSubtaskPickerHost(
     AgendaNotePickerDialog(
         notes = linkableNotes,
         attachments = linkableAttachments,
+        events = linkableEvents,
+        tasks = linkableTasks,
+        excludeTaskUuid = excludeTaskUuid,
         spaces = spaces,
         destinations = destinations,
         initialSpaceId = initialSpaceId,
@@ -1237,6 +1300,33 @@ private fun AgendaSubtaskPickerHost(
                         it.copy(
                             linkedAttachmentName = pickedAtt.storedName,
                             linkedAttachmentLabel = pickedAtt.displayName,
+                        )
+                    } else it
+                }
+            )
+            onDismiss()
+        },
+        onPickEvent = { pickedEv ->
+            onUpdateSubtasks(
+                subtasks.map {
+                    if (it.id == id) {
+                        it.copy(
+                            linkedEventCalendarId = pickedEv.calendarId,
+                            linkedEventId = pickedEv.eventId,
+                            linkedEventTitle = pickedEv.title,
+                        )
+                    } else it
+                }
+            )
+            onDismiss()
+        },
+        onPickTask = { pickedTask ->
+            onUpdateSubtasks(
+                subtasks.map {
+                    if (it.id == id) {
+                        it.copy(
+                            linkedTaskUuid = pickedTask.uuid,
+                            linkedTaskTitle = pickedTask.title,
                         )
                     } else it
                 }
@@ -1293,6 +1383,8 @@ private fun AgendaSubtasksEditor(
     today: AgendaDate? = null,
     linkableNotes: List<AgendaLinkableNote> = emptyList(),
     linkableAttachments: List<AgendaLinkableAttachment> = emptyList(),
+    linkableEvents: List<AgendaLinkableEvent> = emptyList(),
+    linkableTasks: List<AgendaLinkableTask> = emptyList(),
     onDraftChange: (String) -> Unit,
     onAddDraft: () -> Unit,
     onToggle: (String) -> Unit,
@@ -1302,9 +1394,13 @@ private fun AgendaSubtasksEditor(
     onPickNote: ((String) -> Unit)? = null,
     onClearNote: (String) -> Unit = {},
     onClearAttachment: (String) -> Unit = {},
+    onClearEvent: (String) -> Unit = {},
+    onClearTask: (String) -> Unit = {},
     onClearDate: (String) -> Unit = {},
     onOpenNote: ((Long) -> Unit)? = null,
     onOpenAttachment: ((AgendaResolvedAttachmentInfo) -> Unit)? = null,
+    onOpenEvent: ((AgendaResolvedEventInfo) -> Unit)? = null,
+    onOpenTask: ((AgendaResolvedTaskInfo) -> Unit)? = null,
 ) {
     val percent = AgendaSubtaskCodec.completionPercent(subtasks)
     val doneCount = subtasks.count { it.done }
@@ -1313,6 +1409,8 @@ private fun AgendaSubtasksEditor(
     val attachmentsByLowerName = remember(linkableAttachments) {
         linkableAttachments.associateBy { it.storedName.lowercase() }
     }
+    val eventsById = remember(linkableEvents) { linkableEvents.associateBy { it.eventId } }
+    val tasksByUuid = remember(linkableTasks) { linkableTasks.associateBy { it.uuid } }
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -1394,6 +1492,46 @@ private fun AgendaSubtasksEditor(
                                 )
                             }
                         }
+                        val linkedEvent = item.linkedEventId?.trim()?.takeIf { it.isNotEmpty() }?.let { evId ->
+                            val found = eventsById[evId]
+                            if (found != null) {
+                                AgendaResolvedEventInfo(
+                                    calendarId = found.calendarId,
+                                    eventId = found.eventId,
+                                    title = found.title,
+                                    dateIso = found.dateIso,
+                                    startEpochMs = found.startEpochMs,
+                                    endEpochMs = found.endEpochMs,
+                                    allDay = found.allDay,
+                                    colorHex = found.colorHex,
+                                )
+                            } else {
+                                AgendaResolvedEventInfo(
+                                    calendarId = item.linkedEventCalendarId.orEmpty(),
+                                    eventId = evId,
+                                    title = item.linkedEventTitle?.takeIf { it.isNotBlank() } ?: evId,
+                                    dateIso = item.dueDateIso.orEmpty(),
+                                )
+                            }
+                        }
+                        val linkedTask = item.linkedTaskUuid?.trim()?.takeIf { it.isNotEmpty() }?.let { tUuid ->
+                            val found = tasksByUuid[tUuid]
+                            if (found != null) {
+                                AgendaResolvedTaskInfo(
+                                    taskUuid = found.uuid,
+                                    title = found.title,
+                                    done = found.done,
+                                    boardStatus = found.boardStatus,
+                                    dueDateIso = found.dueDateIso,
+                                    dateIso = found.dateIso,
+                                )
+                            } else {
+                                AgendaResolvedTaskInfo(
+                                    taskUuid = tUuid,
+                                    title = item.linkedTaskTitle?.takeIf { it.isNotBlank() } ?: tUuid,
+                                )
+                            }
+                        }
                         val dueLabel = item.dueDateIso?.let { iso -> today?.let { formatBoardDueDate(iso, it).first } ?: iso }
                         Column(
                             modifier = Modifier
@@ -1459,16 +1597,20 @@ private fun AgendaSubtasksEditor(
                                 }
                                 if (onPickNote != null) {
                                     NoteeIconButton(
-                                        icon = if (item.linkedAttachmentName != null && item.linkedNoteUuid == null) {
-                                            ToolbarIconPack.Paperclip
-                                        } else {
-                                            ActionbarIconPack.FileDescription
-                                        },
+                                        icon = AgendaIconLink,
                                         onClick = { onPickNote(item.id) },
                                         tooltip = Res.string.agenda_board_subtask_link_note_a11y,
                                         size = 18.dp,
                                         iconSize = 11.dp,
-                                        tint = if (item.linkedNoteUuid != null || item.linkedAttachmentName != null) Notee.colors.accent else Notee.colors.textMuted,
+                                        tint = if (item.linkedNoteUuid != null ||
+                                            item.linkedAttachmentName != null ||
+                                            item.linkedEventId != null ||
+                                            item.linkedTaskUuid != null
+                                        ) {
+                                            Notee.colors.accent
+                                        } else {
+                                            Notee.colors.textMuted
+                                        },
                                         modifier = Modifier.testTag("agenda_dialog_subtask_note_${item.id}"),
                                     )
                                 }
@@ -1481,7 +1623,7 @@ private fun AgendaSubtasksEditor(
                                     tint = Notee.colors.textMuted,
                                 )
                             }
-                            if (dueLabel != null || linkedNote != null || linkedAttachment != null) {
+                            if (dueLabel != null || linkedNote != null || linkedAttachment != null || linkedEvent != null || linkedTask != null) {
                                 FlowRow(
                                     modifier = Modifier.padding(start = 26.dp),
                                     horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -1591,6 +1733,91 @@ private fun AgendaSubtasksEditor(
                                                 icon = NoteeIconPack.X,
                                                 onClick = { onClearAttachment(item.id) },
                                                 tooltip = Res.string.agenda_board_subtask_unlink_attachment_a11y,
+                                                size = 12.dp,
+                                                iconSize = 8.dp,
+                                                tint = Notee.colors.accent,
+                                            )
+                                        }
+                                    }
+                                    if (linkedEvent != null) {
+                                        val evTint = parseHexColorOrNull(linkedEvent.colorHex) ?: Notee.colors.accent
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(4.dp))
+                                                .background(evTint.copy(alpha = 0.12f))
+                                                .border(0.5.dp, evTint.copy(alpha = 0.34f), RoundedCornerShape(4.dp))
+                                                .then(
+                                                    if (onOpenEvent != null) {
+                                                        Modifier
+                                                            .pointerHoverIcon(PointerIcon.Hand)
+                                                            .clickable { onOpenEvent(linkedEvent) }
+                                                    } else Modifier
+                                                )
+                                                .padding(horizontal = 5.dp, vertical = 1.5.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = AgendaIconCalendar,
+                                                contentDescription = null,
+                                                tint = evTint,
+                                                modifier = Modifier.size(10.dp),
+                                            )
+                                            Text(
+                                                text = linkedEvent.title,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                style = NoteeStyle().copy(fontSize = 10.5.sp, color = evTint),
+                                                modifier = Modifier.weight(1f, fill = false),
+                                            )
+                                            NoteeIconButton(
+                                                icon = NoteeIconPack.X,
+                                                onClick = { onClearEvent(item.id) },
+                                                tooltip = Res.string.agenda_board_subtask_unlink_event_a11y,
+                                                size = 12.dp,
+                                                iconSize = 8.dp,
+                                                tint = evTint,
+                                            )
+                                        }
+                                    }
+                                    if (linkedTask != null) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(4.dp))
+                                                .background(Notee.colors.accent.copy(alpha = 0.12f))
+                                                .border(0.5.dp, Notee.colors.accent.copy(alpha = 0.32f), RoundedCornerShape(4.dp))
+                                                .then(
+                                                    if (onOpenTask != null) {
+                                                        Modifier
+                                                            .pointerHoverIcon(PointerIcon.Hand)
+                                                            .clickable { onOpenTask(linkedTask) }
+                                                    } else Modifier
+                                                )
+                                                .padding(horizontal = 5.dp, vertical = 1.5.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = AgendaIconTaskLink,
+                                                contentDescription = null,
+                                                tint = Notee.colors.accent,
+                                                modifier = Modifier.size(10.dp),
+                                            )
+                                            Text(
+                                                text = linkedTask.title,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                style = NoteeStyle().copy(
+                                                    fontSize = 10.5.sp,
+                                                    textDecoration = if (linkedTask.done) TextDecoration.LineThrough else TextDecoration.None,
+                                                    color = Notee.colors.accent,
+                                                ),
+                                                modifier = Modifier.weight(1f, fill = false),
+                                            )
+                                            NoteeIconButton(
+                                                icon = NoteeIconPack.X,
+                                                onClick = { onClearTask(item.id) },
+                                                tooltip = Res.string.agenda_board_subtask_unlink_task_a11y,
                                                 size = 12.dp,
                                                 iconSize = 8.dp,
                                                 tint = Notee.colors.accent,
@@ -1780,13 +2007,16 @@ class AgendaPickedLocalFile(
     val fallbackBytes: ByteArray? = null,
 )
 
-private enum class AgendaPickerTab { Notes, Attachments }
+private enum class AgendaPickerTab { Notes, Attachments, EventsTasks }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AgendaNotePickerDialog(
     notes: List<AgendaLinkableNote>,
     attachments: List<AgendaLinkableAttachment> = emptyList(),
+    events: List<AgendaLinkableEvent> = emptyList(),
+    tasks: List<AgendaLinkableTask> = emptyList(),
+    excludeTaskUuid: String? = null,
     spaces: List<SpaceEntity> = emptyList(),
     destinations: List<AgendaNoteDestination> = emptyList(),
     initialSpaceId: Long? = null,
@@ -1797,8 +2027,11 @@ fun AgendaNotePickerDialog(
     onDismiss: () -> Unit,
     onPick: (AgendaLinkableNote) -> Unit,
     onPickAttachment: ((AgendaLinkableAttachment) -> Unit)? = null,
+    onPickEvent: ((AgendaLinkableEvent) -> Unit)? = null,
+    onPickTask: ((AgendaLinkableTask) -> Unit)? = null,
     onCreateNewNote: ((title: String, destination: AgendaNoteDestination) -> Unit)? = null,
     onImportAttachment: ((file: AgendaPickedLocalFile, target: AgendaAttachmentImportTarget) -> Unit)? = null,
+    onCreateEvent: ((initialTitle: String) -> Unit)? = null,
     onPickLocalFile: (suspend () -> AgendaPickedLocalFile?) = {
         FileKit.pickFile(type = PickerType.File(), mode = PickerMode.Single)?.let { pf ->
             AgendaPickedLocalFile(
@@ -1811,12 +2044,14 @@ fun AgendaNotePickerDialog(
 ) {
     val scope = rememberCoroutineScope()
     val allowAttachments = onPickAttachment != null || onImportAttachment != null
+    val allowEventsTasks = onPickEvent != null || onPickTask != null
     val allowCreate = onCreateNewNote != null && destinations.isNotEmpty()
     val allowImportToNewNote = onImportAttachment != null && destinations.isNotEmpty()
     var activeTab by remember { mutableStateOf(AgendaPickerTab.Notes) }
     var creatingNewNote by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var attachmentQuery by remember { mutableStateOf("") }
+    var eventTaskQuery by remember { mutableStateOf("") }
     var newTitle by remember { mutableStateOf("") }
 
     var pendingAttachment by remember { mutableStateOf<AgendaPickedLocalFile?>(null) }
@@ -1834,6 +2069,7 @@ fun AgendaNotePickerDialog(
 
     val trimmedQuery = query.trim()
     val trimmedAttachmentQuery = attachmentQuery.trim()
+    val trimmedEventTaskQuery = eventTaskQuery.trim()
     val trimmedTargetNoteQuery = targetNoteQuery.trim()
     val spaceById = remember(spaces) { spaces.associateBy { it.id } }
     val initialSelectedSpaceId = remember(spaces, destinations, initialSpaceId, lastSpaceId) {
@@ -1878,6 +2114,25 @@ fun AgendaNotePickerDialog(
                 (spaceById[att.spaceId]?.name?.contains(trimmedAttachmentQuery, ignoreCase = true) == true)
         }
     }
+    val filteredEvents = remember(events, spaceById, trimmedEventTaskQuery, onPickEvent) {
+        if (onPickEvent == null) emptyList()
+        else if (trimmedEventTaskQuery.isEmpty()) events
+        else events.filter { ev ->
+            ev.title.contains(trimmedEventTaskQuery, ignoreCase = true) ||
+                ev.dateIso.contains(trimmedEventTaskQuery, ignoreCase = true) ||
+                (spaceById[ev.spaceId]?.name?.contains(trimmedEventTaskQuery, ignoreCase = true) == true)
+        }
+    }
+    val filteredTasks = remember(tasks, excludeTaskUuid, spaceById, trimmedEventTaskQuery, onPickTask) {
+        if (onPickTask == null) emptyList()
+        else tasks.filter { t ->
+            t.uuid != excludeTaskUuid && (
+                trimmedEventTaskQuery.isEmpty() ||
+                    t.title.contains(trimmedEventTaskQuery, ignoreCase = true) ||
+                    (spaceById[t.spaceId]?.name?.contains(trimmedEventTaskQuery, ignoreCase = true) == true)
+                )
+        }
+    }
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = Notee.colors.text,
         unfocusedTextColor = Notee.colors.text,
@@ -1919,10 +2174,10 @@ fun AgendaNotePickerDialog(
 
     NoteeDialogBox(
         topCenterImageVector = null,
-        dialogTitleResourceId = if (allowAttachments) {
-            Res.string.agenda_note_or_attachment_picker_title
-        } else {
-            Res.string.agenda_note_picker_title
+        dialogTitleResourceId = when {
+            allowEventsTasks -> Res.string.agenda_link_picker_title
+            allowAttachments -> Res.string.agenda_note_or_attachment_picker_title
+            else -> Res.string.agenda_note_picker_title
         },
         dialogTextResourceId = null,
         dialogTextArgument = null,
@@ -1964,7 +2219,7 @@ fun AgendaNotePickerDialog(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (allowAttachments) {
+                if (allowAttachments || allowEventsTasks) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1983,15 +2238,29 @@ fun AgendaNotePickerDialog(
                             },
                             modifier = Modifier.weight(1f).testTag("agenda_picker_tab_notes"),
                         )
-                        SegmentedTabPill(
-                            label = stringResource(Res.string.agenda_note_picker_tab_attachments),
-                            selected = activeTab == AgendaPickerTab.Attachments,
-                            onClick = {
-                                activeTab = AgendaPickerTab.Attachments
-                                creatingNewNote = false
-                            },
-                            modifier = Modifier.weight(1f).testTag("agenda_picker_tab_attachments"),
-                        )
+                        if (allowAttachments) {
+                            SegmentedTabPill(
+                                label = stringResource(Res.string.agenda_note_picker_tab_attachments),
+                                selected = activeTab == AgendaPickerTab.Attachments,
+                                onClick = {
+                                    activeTab = AgendaPickerTab.Attachments
+                                    creatingNewNote = false
+                                },
+                                modifier = Modifier.weight(1f).testTag("agenda_picker_tab_attachments"),
+                            )
+                        }
+                        if (allowEventsTasks) {
+                            SegmentedTabPill(
+                                label = stringResource(Res.string.agenda_note_picker_tab_events_tasks),
+                                selected = activeTab == AgendaPickerTab.EventsTasks,
+                                onClick = {
+                                    activeTab = AgendaPickerTab.EventsTasks
+                                    creatingNewNote = false
+                                    pendingAttachment = null
+                                },
+                                modifier = Modifier.weight(1f).testTag("agenda_picker_tab_events_tasks"),
+                            )
+                        }
                     }
                 }
 
@@ -2401,6 +2670,248 @@ fun AgendaNotePickerDialog(
                                     fieldColors = fieldColors,
                                     destinationsMaxHeight = 150.dp,
                                 )
+                            }
+                        }
+                    }
+                    AgendaPickerTab.EventsTasks -> {
+                        OutlinedTextField(
+                            value = eventTaskQuery,
+                            onValueChange = { eventTaskQuery = it },
+                            placeholder = { Text(stringResource(Res.string.agenda_note_picker_search_events_tasks), fontSize = 12.5.sp) },
+                            singleLine = true,
+                            colors = fieldColors,
+                            modifier = Modifier.fillMaxWidth().testTag("agenda_picker_search_events_tasks"),
+                        )
+                        if (onCreateEvent != null) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Notee.colors.accent.copy(alpha = 0.11f))
+                                    .border(0.75.dp, Notee.colors.accent.copy(alpha = 0.40f), RoundedCornerShape(8.dp))
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .testTag("agenda_picker_create_event")
+                                    .clickable { onCreateEvent(trimmedEventTaskQuery) }
+                                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(
+                                    imageVector = AgendaIconCalendar,
+                                    contentDescription = null,
+                                    tint = Notee.colors.accent,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                                Text(
+                                    text = stringResource(Res.string.agenda_note_picker_create_event),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = NoteeStyle().copy(
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Notee.colors.accent,
+                                    ),
+                                )
+                            }
+                        }
+                        if (filteredEvents.isEmpty() && filteredTasks.isEmpty()) {
+                            Text(
+                                text = stringResource(Res.string.agenda_note_picker_events_tasks_empty),
+                                style = NoteeStyle().copy(fontSize = 13.sp, color = Notee.colors.textMuted),
+                            )
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                if (filteredEvents.isNotEmpty()) {
+                                    item(key = "section_events") {
+                                        Text(
+                                            text = stringResource(Res.string.agenda_note_picker_events_section),
+                                            style = NoteeStyle().copy(
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Notee.colors.textMuted,
+                                            ),
+                                            modifier = Modifier.padding(top = 2.dp, bottom = 2.dp),
+                                        )
+                                    }
+                                    items(filteredEvents, key = { "ev:${it.calendarId}:${it.eventId}" }) { ev ->
+                                        val evSpace = spaceById[ev.spaceId]
+                                        val evColor = parseHexColorOrNull(ev.colorHex) ?: Notee.colors.accent
+                                        val evMeta = formatAgendaEventShortMeta(
+                                            dateIso = ev.dateIso,
+                                            startEpochMs = ev.startEpochMs,
+                                            endEpochMs = ev.endEpochMs,
+                                            allDay = ev.allDay,
+                                        )
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(Notee.colors.insetBg)
+                                                .pointerHoverIcon(PointerIcon.Hand)
+                                                .testTag("agenda_picker_event_${ev.eventId}")
+                                                .clickable { onPickEvent?.invoke(ev) }
+                                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Box(
+                                                Modifier
+                                                    .width(3.dp)
+                                                    .height(22.dp)
+                                                    .clip(RoundedCornerShape(999.dp))
+                                                    .background(evColor),
+                                            )
+                                            Icon(
+                                                imageVector = AgendaIconCalendar,
+                                                contentDescription = null,
+                                                tint = evColor,
+                                                modifier = Modifier.size(14.dp),
+                                            )
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(1.dp),
+                                            ) {
+                                                Text(
+                                                    text = ev.title,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    style = NoteeStyle().copy(
+                                                        fontSize = 13.sp,
+                                                        fontWeight = FontWeight.Medium,
+                                                        color = Notee.colors.text,
+                                                    ),
+                                                )
+                                                Text(
+                                                    text = evMeta,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    style = NoteeStyle().copy(
+                                                        fontSize = 11.sp,
+                                                        color = Notee.colors.textMuted,
+                                                    ),
+                                                )
+                                            }
+                                            if (spaces.size >= 2 && evSpace != null) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(6.dp))
+                                                        .background(Notee.colors.cardBg)
+                                                        .border(0.5.dp, Notee.colors.cardBorder, RoundedCornerShape(6.dp))
+                                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                                ) {
+                                                    Box(
+                                                        Modifier
+                                                            .size(6.dp)
+                                                            .clip(CircleShape)
+                                                            .background(accentColorOf(evSpace.accentColor ?: defaultAccent)),
+                                                    )
+                                                    Text(
+                                                        text = evSpace.name,
+                                                        maxLines = 1,
+                                                        softWrap = false,
+                                                        style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                if (filteredTasks.isNotEmpty()) {
+                                    item(key = "section_tasks") {
+                                        Text(
+                                            text = stringResource(Res.string.agenda_note_picker_tasks_section),
+                                            style = NoteeStyle().copy(
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Notee.colors.textMuted,
+                                            ),
+                                            modifier = Modifier.padding(top = if (filteredEvents.isNotEmpty()) 6.dp else 2.dp, bottom = 2.dp),
+                                        )
+                                    }
+                                    items(filteredTasks, key = { "task:${it.uuid}" }) { t ->
+                                        val taskSpace = spaceById[t.spaceId]
+                                        val statusLabel = when (AgendaBoardStatus.fromWire(t.boardStatus)) {
+                                            AgendaBoardStatus.TODO -> stringResource(Res.string.agenda_board_col_todo)
+                                            AgendaBoardStatus.WAITING -> stringResource(Res.string.agenda_board_col_waiting)
+                                            AgendaBoardStatus.DONE -> stringResource(Res.string.agenda_board_col_done)
+                                            null -> null
+                                        }
+                                        val taskDate = t.dueDateIso ?: t.dateIso
+                                        val subtitle = listOfNotNull(statusLabel, taskDate).joinToString(" · ")
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(Notee.colors.insetBg)
+                                                .pointerHoverIcon(PointerIcon.Hand)
+                                                .testTag("agenda_picker_task_${t.uuid}")
+                                                .clickable { onPickTask?.invoke(t) }
+                                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = AgendaIconTaskLink,
+                                                contentDescription = null,
+                                                tint = if (t.done) Notee.colors.textMuted else Notee.colors.accent,
+                                                modifier = Modifier.size(14.dp),
+                                            )
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(1.dp),
+                                            ) {
+                                                Text(
+                                                    text = t.title,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    style = NoteeStyle().copy(
+                                                        fontSize = 13.sp,
+                                                        fontWeight = FontWeight.Medium,
+                                                        textDecoration = if (t.done) TextDecoration.LineThrough else TextDecoration.None,
+                                                        color = if (t.done) Notee.colors.textMuted else Notee.colors.text,
+                                                    ),
+                                                )
+                                                if (subtitle.isNotEmpty()) {
+                                                    Text(
+                                                        text = subtitle,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
+                                                    )
+                                                }
+                                            }
+                                            if (spaces.size >= 2 && taskSpace != null) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(6.dp))
+                                                        .background(Notee.colors.cardBg)
+                                                        .border(0.5.dp, Notee.colors.cardBorder, RoundedCornerShape(6.dp))
+                                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                                ) {
+                                                    Box(
+                                                        Modifier
+                                                            .size(6.dp)
+                                                            .clip(CircleShape)
+                                                            .background(accentColorOf(taskSpace.accentColor ?: defaultAccent)),
+                                                    )
+                                                    Text(
+                                                        text = taskSpace.name,
+                                                        maxLines = 1,
+                                                        softWrap = false,
+                                                        style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

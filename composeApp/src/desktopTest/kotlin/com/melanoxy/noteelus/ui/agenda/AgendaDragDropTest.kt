@@ -22,11 +22,15 @@ import com.melanoxy.noteelus.data.agenda.AgendaCalendarSyncStatus
 import com.melanoxy.noteelus.data.agenda.AgendaDate
 import com.melanoxy.noteelus.data.agenda.AgendaDesktopViewMode
 import com.melanoxy.noteelus.data.agenda.AgendaLinkableAttachment
+import com.melanoxy.noteelus.data.agenda.AgendaLinkableEvent
 import com.melanoxy.noteelus.data.agenda.AgendaLinkableNote
+import com.melanoxy.noteelus.data.agenda.AgendaLinkableTask
 import com.melanoxy.noteelus.data.agenda.AgendaLinkedNoteRef
 import com.melanoxy.noteelus.data.agenda.AgendaPreferences
 import com.melanoxy.noteelus.data.agenda.AgendaResolvedAttachmentInfo
+import com.melanoxy.noteelus.data.agenda.AgendaResolvedEventInfo
 import com.melanoxy.noteelus.data.agenda.AgendaResolvedNoteInfo
+import com.melanoxy.noteelus.data.agenda.AgendaResolvedTaskInfo
 import com.melanoxy.noteelus.data.agenda.AgendaScheduledSubtaskView
 import com.melanoxy.noteelus.data.agenda.AgendaSubtaskView
 import com.melanoxy.noteelus.data.agenda.AgendaTaskView
@@ -45,6 +49,7 @@ import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaAttachmentImportTarget
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaBoardPanel
+import com.melanoxy.noteelus.ui.screens.agenda.AgendaBoardTaskChip
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaBoardTaskDialog
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaDesktopContent
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaNoteDestination
@@ -2068,6 +2073,179 @@ class AgendaDragDropTest {
                 assertEquals(2, importedCalls.size)
                 val target2 = importedCalls[1].second as AgendaAttachmentImportTarget.NewNote
                 assertEquals("devis-plombier", target2.title)
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun pickerHasEventsTasksTabAndBoardTaskDisplaysLinkedEventsAndTasks() {
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.FRANCE)
+        try {
+            val today = AgendaDate(2026, 12, 15)
+            val space = SpaceEntity(id = 1L, name = "Perso", accentColor = AccentColor.Coral)
+            val linkableNotes = listOf(AgendaLinkableNote(10L, "n-1", 1L, "Dégats des eaux"))
+            val linkableEvents = listOf(
+                AgendaLinkableEvent(
+                    accountEmail = "perso@example.com",
+                    calendarId = "perso@example.com",
+                    eventId = "gcal-plombier",
+                    spaceId = 1L,
+                    title = "Plombier",
+                    startEpochMs = today.toLocalEpochMillis(9, 0),
+                    endEpochMs = today.toLocalEpochMillis(11, 0),
+                    allDay = false,
+                    colorHex = "#6ab04c",
+                    dateIso = "2026-12-15",
+                )
+            )
+            val linkableTasks = listOf(
+                AgendaLinkableTask(
+                    uuid = "t-assur",
+                    spaceId = 1L,
+                    title = "Contacter assurance",
+                    done = false,
+                    priority = true,
+                    boardStatus = AgendaBoardStatus.TODO.wire,
+                    dueDateIso = "2026-12-16",
+                )
+            )
+            val boardTask = AgendaTaskView(
+                task = AgendaTaskEntity(
+                    uuid = "t-main",
+                    spaceId = 1L,
+                    title = "Carte d'identité",
+                    boardStatus = AgendaBoardStatus.TODO.wire,
+                    subtasksJson = AgendaSubtaskCodec.encode(
+                        listOf(
+                            AgendaSubtask(
+                                id = "s1",
+                                title = "RDV Mairie",
+                                linkedEventCalendarId = "perso@example.com",
+                                linkedEventId = "gcal-plombier",
+                                linkedEventTitle = "Plombier",
+                            ),
+                            AgendaSubtask(
+                                id = "s2",
+                                title = "Dossier",
+                                linkedTaskUuid = "t-assur",
+                                linkedTaskTitle = "Contacter assurance",
+                            ),
+                        )
+                    ),
+                ),
+                linkedNoteId = null,
+                linkedNoteTitle = null,
+                resolvedSubtaskEventsById = mapOf(
+                    "gcal-plombier" to AgendaResolvedEventInfo(
+                        calendarId = "perso@example.com",
+                        eventId = "gcal-plombier",
+                        title = "Plombier",
+                        dateIso = "2026-12-15",
+                        colorHex = "#6ab04c",
+                    ),
+                ),
+                resolvedSubtaskTasksByUuid = mapOf(
+                    "t-assur" to AgendaResolvedTaskInfo(
+                        taskUuid = "t-assur",
+                        title = "Contacter assurance",
+                    ),
+                ),
+            )
+            val snapshot = AgendaWeekSnapshot(
+                weekStart = today.weekStartMonday(),
+                weekIso = today.isoWeekKey(),
+                templates = emptyList(),
+                magnetInstancesByDay = emptyMap(),
+                dayTasksByDay = emptyMap(),
+                weeklyTasks = emptyList(),
+                rolloverOpenTasks = emptyList(),
+                rolloverDismissed = false,
+                weeklyGoal = "",
+                pinnedNotes = emptyList(),
+                eventsByDay = emptyMap(),
+                boardTodoTasks = listOf(boardTask),
+            )
+
+            var pickedEvent: AgendaLinkableEvent? = null
+            var pickedTask: AgendaLinkableTask? = null
+            var createdEventQuery: String? = null
+            var showPicker by mutableStateOf(true)
+
+            TestScene(width = 1200, height = 820, density = 1f) {
+                NoteeTheme(themeMode = ThemeMode.Light, accent = AccentColor.Coral) {
+                    Box(modifier = Modifier.fillMaxSize().background(Notee.colors.cardBg).padding(16.dp)) {
+                        AgendaBoardTaskChip(
+                            taskView = boardTask,
+                            today = today,
+                            dragEnabled = false,
+                            onToggleDone = {},
+                            onTogglePriority = {},
+                            onMoveStatus = {},
+                            onEdit = {},
+                            onLinkNote = {},
+                            onUnlinkNote = {},
+                            onDelete = {},
+                            onOpenNote = {},
+                            expanded = true,
+                        )
+                        if (showPicker) {
+                            AgendaNotePickerDialog(
+                                notes = linkableNotes,
+                                attachments = emptyList<AgendaLinkableAttachment>(),
+                                events = linkableEvents,
+                                tasks = linkableTasks,
+                                excludeTaskUuid = "t-main",
+                                spaces = listOf(space),
+                                onDismiss = { showPicker = false },
+                                onPick = {},
+                                onPickAttachment = {},
+                                onPickEvent = { pickedEvent = it },
+                                onPickTask = { pickedTask = it },
+                                onCreateEvent = { createdEventQuery = it },
+                            )
+                        }
+                    }
+                }
+            }.use { scene ->
+                scene.renderFrame()
+                // Board task card displays aggregated linked event + task chips
+                assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_aggregated_event_gcal-plombier" },
+                )
+                assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_aggregated_task_t-assur" },
+                )
+
+                // Switch to RDV & Tâches tab in picker
+                val eventsTab = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_tab_events_tasks" },
+                )
+                scene.clickAt(eventsTab.center.x, eventsTab.center.y)
+                scene.renderFrame()
+
+                val evRow = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_event_gcal-plombier" },
+                )
+                scene.clickAt(evRow.center.x, evRow.center.y)
+                scene.renderFrame()
+                assertEquals("gcal-plombier", pickedEvent?.eventId)
+
+                val taskRow = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_task_t-assur" },
+                )
+                scene.clickAt(taskRow.center.x, taskRow.center.y)
+                scene.renderFrame()
+                assertEquals("t-assur", pickedTask?.uuid)
+
+                val createEvBtn = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_create_event" },
+                )
+                scene.clickAt(createEvBtn.center.x, createEvBtn.center.y)
+                scene.renderFrame()
+                assertNotNull(createdEventQuery)
             }
         } finally {
             Locale.setDefault(prevLocale)

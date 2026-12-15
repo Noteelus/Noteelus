@@ -81,6 +81,39 @@ val AgendaIconUrgent: ImageVector by lazy {
     }
 }
 
+val AgendaIconLink: ImageVector by lazy {
+    lineIcon("AgendaLink") {
+        moveTo(10f, 13f)
+        arcTo(5f, 5f, 0f, isMoreThanHalf = false, isPositiveArc = false, 17.54f, 13.54f)
+        lineTo(20.54f, 10.54f)
+        arcTo(5f, 5f, 0f, isMoreThanHalf = false, isPositiveArc = false, 13.47f, 3.47f)
+        lineTo(11.75f, 5.18f)
+        moveTo(14f, 11f)
+        arcTo(5f, 5f, 0f, isMoreThanHalf = false, isPositiveArc = false, 6.46f, 10.46f)
+        lineTo(3.46f, 13.46f)
+        arcTo(5f, 5f, 0f, isMoreThanHalf = false, isPositiveArc = false, 10.53f, 20.53f)
+        lineTo(12.24f, 18.82f)
+    }
+}
+
+val AgendaIconTaskLink: ImageVector by lazy {
+    lineIcon("AgendaTaskLink") {
+        moveTo(6.5f, 3.8f)
+        lineTo(17.5f, 3.8f)
+        quadTo(20.2f, 3.8f, 20.2f, 6.5f)
+        lineTo(20.2f, 17.5f)
+        quadTo(20.2f, 20.2f, 17.5f, 20.2f)
+        lineTo(6.5f, 20.2f)
+        quadTo(3.8f, 20.2f, 3.8f, 17.5f)
+        lineTo(3.8f, 6.5f)
+        quadTo(3.8f, 3.8f, 6.5f, 3.8f)
+        close()
+        moveTo(8f, 12.2f)
+        lineTo(10.8f, 15f)
+        lineTo(16.2f, 9.2f)
+    }
+}
+
 val AgendaIconCalendar: ImageVector by lazy {
     lineIcon("AgendaCalendar") {
         moveTo(5f, 4f)
