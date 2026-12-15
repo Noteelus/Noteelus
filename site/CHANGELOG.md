@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.204] - 2026-12-15
+- Stripped Notee 1 and Markdown syntax boilerplate (`::var`, `::note` UUIDs, `:::details`, ` ```graph`/`map`/`api` internals, table pipes and `=formula` cells, inline `:color[...]` / `$var` / `${...}` / URLs) from **Semantic Search** embeddings and **Notes Map** concept extraction via the AST parser, raised default **Notes Map** similarity thresholds (`0.65`, cluster threshold `0.66`), and triggered automatic note re-indexing so similarity reflects note meaning rather than shared syntax.
+- Fixed an Android ICU `PatternSyntaxException` in **Notes Map** directive cleanup and avoided noisy `open_reader_missing` logs on online-only sealed attachments.
+
 ## [1.0.203] - 2026-12-15
 - Improved multimodal **Semantic Search** accuracy and media indexing: calibrated EmbeddingGemma 2 cosine thresholds (`0.62`) across **DeepSearch**, **Files** gallery, and **Clipboard** history to filter out unrelated noise; fixed video re-indexing when toggling **Vision** / **Audio** packs independently (with stale-vector cleanup on disable); indexed media embedded inside ` ```map ` blocks; added document prompting for image embeddings; and split long audio files into 30-second windows (up to 4 minutes) with direct file decoding via `ffmpeg`.
 - Allowed inline note renaming by double-clicking any open note tab.
