@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.218] - 2026-12-15
+- Improved **Google Tasks** OAuth reconnect on Desktop by requesting offline consent (`access_type=offline`, `prompt=consent`) and keeping the fallback refresh token when reconnecting an existing account.
+- Distinguished missing OAuth scopes from API-disabled HTTP `403` errors in **Google Tasks** sync and surfaced task sync errors directly in **Settings > Agenda**.
+
 ## [1.0.217] - 2026-12-15
 - Added native **Whiteboard** (`Tableau blanc`) support for standalone canvas-first whiteboards (`board-canvas`), inline note whiteboards (`board {file=...}`), and live-embedded boards (`board {note=<uuid>}`), stored as `.noteeboard` files via `NoteFiles` with encrypted container sealing, Google Drive sync, ZIP backup, and PDF/JPG export support.
 - Built an infinite pan/zoom canvas with shapes (rectangle, ellipse, diamond), smart connectors, freehand drawing, text, sticky notes, frames, images, interactive Note Cards with Side Peek, floating desktop chrome with a bottom-right minimap, and a mobile dock.
