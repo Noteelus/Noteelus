@@ -5,6 +5,8 @@ import hashlib
 import json
 import pathlib
 import re
+import subprocess
+import urllib.request
 
 SITE_DIR = pathlib.Path(__file__).resolve().parent.parent
 REPO_ROOT = SITE_DIR.parent
@@ -12,8 +14,11 @@ DEFAULT_CHANGELOG = SITE_DIR / "CHANGELOG.md"
 DEFAULT_DIST = REPO_ROOT / "dist"
 DEFAULT_OUT = SITE_DIR / "update.json"
 
-RELEASE_BASE_URL = "https://github.com/Noteelus/noteelus.github.io/releases/download"
+GITHUB_REPO = "Noteelus/noteelus.github.io"
+GITHUB_LATEST_RELEASE_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+RELEASE_BASE_URL = f"https://github.com/{GITHUB_REPO}/releases/download"
 RELEASE_NOTES_BASE_URL = "https://noteelus.github.io/release-notes/"
+SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 
 ASSET_SPECS = [
     ("mac-apple-silicon", "Noteelus-{version}-mac-apple-silicon.pkg"),
@@ -23,13 +28,13 @@ ASSET_SPECS = [
 ]
 
 
-def parse_latest_release(md_text: str) -> dict:
-    current = None
+def parse_releases(md_text: str) -> list[dict]:
+    releases: list[dict] = []
+    current: dict | None = None
+    collecting_summary = False
     for raw in md_text.splitlines():
         line = raw.strip()
         if line.startswith("## "):
-            if current is not None:
-                break
             m = re.match(r"## \[([^\]]+)\] - (\d{4}-\d{2}-\d{2})", line)
             if m:
                 current = {
@@ -37,14 +42,66 @@ def parse_latest_release(md_text: str) -> dict:
                     "publishedAt": m.group(2),
                     "summary": [],
                 }
-        elif current is not None:
+                releases.append(current)
+                collecting_summary = True
+            else:
+                current = None
+                collecting_summary = False
+        elif current is not None and collecting_summary:
             if line.startswith("### "):
-                break
-            if line and not line.startswith("#"):
+                collecting_summary = False
+            elif line and not line.startswith("#"):
                 current["summary"].append(line)
-    if current is None:
+    if not releases:
         raise ValueError("No release entry found in CHANGELOG.md")
-    return current
+    return releases
+
+
+def parse_latest_release(md_text: str) -> dict:
+    return parse_releases(md_text)[0]
+
+
+def _validate_release_payload(data: object) -> dict | None:
+    if not isinstance(data, dict):
+        return None
+    tag = data.get("tag_name")
+    assets = data.get("assets")
+    if not isinstance(tag, str) or not tag.strip() or not isinstance(assets, list):
+        return None
+    return data
+
+
+def fetch_latest_published_release(repo: str = GITHUB_REPO) -> dict | None:
+    url = GITHUB_LATEST_RELEASE_URL if repo == GITHUB_REPO else f"https://api.github.com/repos/{repo}/releases/latest"
+    req = urllib.request.Request(
+        url,
+        headers={
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "Noteelus-Manifest-Builder",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        validated = _validate_release_payload(payload)
+        if validated is not None:
+            return validated
+    except Exception:
+        pass
+
+    try:
+        proc = subprocess.run(
+            ["gh", "api", f"repos/{repo}/releases/latest"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        if proc.returncode == 0:
+            payload = json.loads(proc.stdout)
+            return _validate_release_payload(payload)
+    except Exception:
+        pass
+    return None
 
 
 def sha256_and_size(path: pathlib.Path) -> tuple[str, int]:
@@ -70,16 +127,26 @@ def load_existing_manifest(out_path: pathlib.Path) -> dict | None:
         return None
 
 
-def build_manifest(changelog_path: pathlib.Path, dist_dir: pathlib.Path, out_path: pathlib.Path) -> dict:
-    latest = parse_latest_release(changelog_path.read_text(encoding="utf-8"))
-    version = latest["version"]
-    existing = load_existing_manifest(out_path)
-    existing_assets = (
-        existing.get("assets", {})
-        if existing and existing.get("version") == version and isinstance(existing.get("assets"), dict)
-        else {}
-    )
+def _existing_asset_fallback(existing_assets: dict, key: str) -> tuple[str | None, int | None]:
+    prev = existing_assets.get(key) if isinstance(existing_assets.get(key), dict) else {}
+    prev_size = prev.get("size")
+    prev_sha = prev.get("sha256")
+    size = prev_size if isinstance(prev_size, int) and not isinstance(prev_size, bool) and prev_size > 0 else None
+    checksum = prev_sha.lower() if isinstance(prev_sha, str) and SHA256_RE.match(prev_sha) else None
+    return checksum, size
 
+
+def _parse_github_digest(digest: object) -> str | None:
+    if not isinstance(digest, str):
+        return None
+    trimmed = digest.strip()
+    if not trimmed.lower().startswith("sha256:"):
+        return None
+    hex_part = trimmed.split(":", 1)[1].strip()
+    return hex_part.lower() if SHA256_RE.match(hex_part) else None
+
+
+def _build_local_assets(version: str, dist_dir: pathlib.Path, existing_assets: dict) -> dict[str, dict]:
     assets: dict[str, dict] = {}
     for key, template in ASSET_SPECS:
         name = template.format(version=version)
@@ -88,26 +155,134 @@ def build_manifest(changelog_path: pathlib.Path, dist_dir: pathlib.Path, out_pat
         if candidate.is_file():
             checksum, size = sha256_and_size(candidate)
         else:
-            prev = existing_assets.get(key) if isinstance(existing_assets.get(key), dict) else {}
-            prev_size = prev.get("size")
-            prev_sha = prev.get("sha256")
-            size = prev_size if isinstance(prev_size, int) and prev_size > 0 else None
-            checksum = prev_sha if isinstance(prev_sha, str) and len(prev_sha) == 64 else None
+            checksum, size = _existing_asset_fallback(existing_assets, key)
         assets[key] = {
             "name": name,
             "url": url,
             "size": size,
             "sha256": checksum,
         }
+    return assets
 
+
+def _make_manifest(version: str, published_at: str, summary: str, assets: dict[str, dict]) -> dict:
     return {
         "schemaVersion": 1,
         "version": version,
-        "publishedAt": latest["publishedAt"],
+        "publishedAt": published_at,
         "releaseNotesUrl": f"{RELEASE_NOTES_BASE_URL}#v{version}",
-        "summary": " ".join(latest["summary"]),
+        "summary": summary,
         "assets": assets,
     }
+
+
+def build_manifest(
+    changelog_path: pathlib.Path,
+    dist_dir: pathlib.Path,
+    out_path: pathlib.Path,
+    *,
+    skip_github_check: bool = False,
+    published_release: dict | None = None,
+) -> dict:
+    releases = parse_releases(changelog_path.read_text(encoding="utf-8"))
+    by_version = {r["version"]: r for r in releases}
+    latest_changelog = releases[0]
+    existing = load_existing_manifest(out_path)
+
+    if skip_github_check:
+        version = latest_changelog["version"]
+        existing_assets = (
+            existing.get("assets", {})
+            if existing and existing.get("version") == version and isinstance(existing.get("assets"), dict)
+            else {}
+        )
+        return _make_manifest(
+            version=version,
+            published_at=latest_changelog["publishedAt"],
+            summary=" ".join(latest_changelog["summary"]),
+            assets=_build_local_assets(version, dist_dir, existing_assets),
+        )
+
+    rel = published_release if published_release is not None else fetch_latest_published_release()
+    if rel is not None:
+        version = rel["tag_name"].strip().lstrip("vV")
+        if latest_changelog["version"] != version:
+            print(
+                f"Note: CHANGELOG.md is at v{latest_changelog['version']}, "
+                f"but latest published GitHub release is v{version} — advertising v{version}."
+            )
+        entry = by_version.get(version)
+        published_at = entry["publishedAt"] if entry else (rel.get("published_at") or "")[:10]
+        summary = " ".join(entry["summary"]) if entry else ""
+        existing_assets = (
+            existing.get("assets", {})
+            if existing and existing.get("version") == version and isinstance(existing.get("assets"), dict)
+            else {}
+        )
+        gh_assets = {
+            a["name"]: a
+            for a in rel.get("assets", [])
+            if isinstance(a, dict) and isinstance(a.get("name"), str)
+        }
+
+        assets: dict[str, dict] = {}
+        for key, template in ASSET_SPECS:
+            name = template.format(version=version)
+            gh_asset = gh_assets.get(name)
+            if gh_asset is None:
+                continue
+            url = gh_asset.get("browser_download_url") or f"{RELEASE_BASE_URL}/v{version}/{name}"
+            raw_size = gh_asset.get("size")
+            gh_size = raw_size if isinstance(raw_size, int) and not isinstance(raw_size, bool) and raw_size > 0 else None
+            gh_sha = _parse_github_digest(gh_asset.get("digest"))
+
+            candidate = dist_dir / name
+            if gh_sha is not None and gh_size is not None:
+                checksum, size = gh_sha, gh_size
+            elif candidate.is_file():
+                disk_sha, disk_size = sha256_and_size(candidate)
+                checksum = gh_sha or disk_sha
+                size = gh_size if (gh_size is not None and gh_size == disk_size) else disk_size
+            else:
+                prev_sha, prev_size = _existing_asset_fallback(existing_assets, key)
+                checksum = gh_sha or prev_sha
+                size = gh_size or prev_size
+
+            assets[key] = {
+                "name": name,
+                "url": url,
+                "size": size,
+                "sha256": checksum,
+            }
+
+        return _make_manifest(
+            version=version,
+            published_at=published_at,
+            summary=summary,
+            assets=assets,
+        )
+
+    if (
+        existing
+        and isinstance(existing.get("version"), str)
+        and existing["version"].strip()
+        and isinstance(existing.get("assets"), dict)
+        and existing["assets"]
+    ):
+        print(f"Warning: GitHub release check failed; preserving existing update.json (v{existing['version']}).")
+        return existing
+
+    for entry in releases:
+        ver = entry["version"]
+        if all((dist_dir / template.format(version=ver)).is_file() for _, template in ASSET_SPECS):
+            return _make_manifest(
+                version=ver,
+                published_at=entry["publishedAt"],
+                summary=" ".join(entry["summary"]),
+                assets=_build_local_assets(ver, dist_dir, {}),
+            )
+
+    raise RuntimeError("Could not fetch published GitHub release and no local complete release exists in dist/.")
 
 
 def main():
@@ -115,9 +290,19 @@ def main():
     parser.add_argument("--dist", type=pathlib.Path, default=DEFAULT_DIST, help="Directory with built installers")
     parser.add_argument("--out", type=pathlib.Path, default=DEFAULT_OUT, help="Output manifest JSON path")
     parser.add_argument("--changelog", type=pathlib.Path, default=DEFAULT_CHANGELOG, help="Path to CHANGELOG.md")
+    parser.add_argument(
+        "--skip-github-check",
+        action="store_true",
+        help="Do not query GitHub Releases; generate manifest directly from the latest CHANGELOG entry and dist/.",
+    )
     args = parser.parse_args()
 
-    manifest = build_manifest(args.changelog, args.dist, args.out)
+    manifest = build_manifest(
+        args.changelog,
+        args.dist,
+        args.out,
+        skip_github_check=args.skip_github_check,
+    )
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     present = sum(1 for a in manifest["assets"].values() if a["sha256"] is not None)
