@@ -81,6 +81,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlertTriangle
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cloud
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.CloudDownload
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Maximize
 import com.melanoxy.noteelus.ui.screens.composition.FileType
 import com.melanoxy.noteelus.ui.screens.settings.driveSizeText
 import com.melanoxy.noteelus.ui.theme.BigIconSize
@@ -121,6 +122,7 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_attachment_missing
 import noteelus.composeapp.generated.resources.composition_audio_pause
 import noteelus.composeapp.generated.resources.composition_audio_play
+import noteelus.composeapp.generated.resources.composition_large_fullscreen
 import noteelus.composeapp.generated.resources.composition_warning_attributes_ignored
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
@@ -145,6 +147,7 @@ fun NoteeAttachment(
     // A click opens the file at that rank in the large view: in the pane, read-only too, never in an export
     val viewer = LocalNoteeLargeViewer.current?.takeIf { LocalPictureLoads.current == null }
     val opens: ((Int) -> Unit)? = if (viewer != null && itemKey != null) { index -> viewer.open(itemKey, index) } else null
+    val opensFullScreen: ((Int) -> Unit)? = if (viewer != null && itemKey != null) { index -> viewer.open(itemKey, index, fullScreen = true) } else null
 
     Column(modifier = modifier.fillMaxWidth()) {
 
@@ -178,7 +181,14 @@ fun NoteeAttachment(
                                 tile = { _, index, tileModifier, picture ->
                                     // The file as the note holds it, not as the grip shows it
                                     val file = uiState.files[index]
-                                    NoteePictureTile(controls, file, index, tileModifier, onOpen = opens?.let { open -> { open(index) } }) {
+                                    NoteePictureTile(
+                                        controls = controls,
+                                        file = file,
+                                        index = index,
+                                        modifier = tileModifier,
+                                        onOpen = opens?.let { open -> { open(index) } },
+                                        onOpenFullScreen = opensFullScreen?.let { openFs -> { openFs(index) } },
+                                    ) {
                                         picture()
                                         NoteePictureMenuButton(controls, file, index)
                                     }
@@ -217,6 +227,7 @@ fun NoteeAttachment(
                                     file = file,
                                     uiState = uiState,
                                     onOpenLarge = open?.let { openLarge -> { if (shown?.isBusy != true) openLarge() } },
+                                    onOpenFullScreen = opensFullScreen?.let { openFs -> { if (shown?.isBusy != true) openFs(index) } },
                                     onTouchTap = when {
                                         shown != null -> { { shown.toggleTap(index) } }
                                         tap != null -> { { tap.toggle() } }
@@ -269,6 +280,7 @@ fun NoteeAttachment(
                                             file = file,
                                             uiState = uiState,
                                             onOpenLarge = open?.let { openLarge -> { if (shown?.isBusy != true) openLarge() } },
+                                            onOpenFullScreen = opensFullScreen?.let { openFs -> { if (shown?.isBusy != true) openFs(index) } },
                                             onTouchTap = when {
                                                 shown != null && shown.isTouch -> { { shown.toggleTap(index) } }
                                                 tap != null -> { { tap.toggle() } }
@@ -504,6 +516,7 @@ private fun NoteeOnlineOnlyVideoCard(
     file: NoteeAttachedFile,
     uiState: NoteeAttachmentUiState,
     onOpenLarge: (() -> Unit)? = null,
+    onOpenFullScreen: (() -> Unit)? = null,
     onTouchTap: (() -> Unit)? = null,
     showsHoldCue: () -> Boolean = { true },
     onPicturePlaced: ((LayoutCoordinates) -> Unit)? = null,
@@ -766,6 +779,16 @@ private fun NoteeOnlineOnlyVideoCard(
                         tint = colors.textMuted,
                     )
                 }
+                if (onOpenFullScreen != null) {
+                    NoteeIconButton(
+                        icon = ActionbarIconPack.Maximize,
+                        onClick = onOpenFullScreen,
+                        tooltip = Res.string.composition_large_fullscreen,
+                        size = 26.dp,
+                        iconSize = 15.dp,
+                        tint = colors.icon,
+                    )
+                }
             }
             if (cardWidth < 340.dp) {
                 Row(
@@ -861,6 +884,16 @@ private fun NoteeOnlineOnlyVideoCard(
                         size = 26.dp,
                         iconSize = 15.dp,
                         tint = colors.textMuted,
+                    )
+                }
+                if (onOpenFullScreen != null) {
+                    NoteeIconButton(
+                        icon = ActionbarIconPack.Maximize,
+                        onClick = onOpenFullScreen,
+                        tooltip = Res.string.composition_large_fullscreen,
+                        size = 26.dp,
+                        iconSize = 15.dp,
+                        tint = colors.icon,
                     )
                 }
             }

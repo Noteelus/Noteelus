@@ -283,6 +283,8 @@
     <string name="composition_large_close">关闭</string>
     <string name="composition_large_previous">上一张</string>
     <string name="composition_large_next">下一张</string>
+    <string name="composition_large_fullscreen">全屏</string>
+    <string name="composition_large_exit_fullscreen">退出全屏</string>
     <string name="composition_hint_inline_directive">%1$s 用于行内：:%1$s[…]</string>
     <string name="composition_hint_unknown_inline_directive">:%1$s 未知（是否为更新版本？）</string>
     <string name="composition_error_container_never_closed">%1$s 未闭合</string>

@@ -294,6 +294,8 @@
     <string name="composition_large_close">Fermer</string>
     <string name="composition_large_previous">Précédent</string>
     <string name="composition_large_next">Suivant</string>
+    <string name="composition_large_fullscreen">Plein écran</string>
+    <string name="composition_large_exit_fullscreen">Quitter le plein écran</string>
     <string name="composition_hint_inline_directive">%1$s s'écrit dans une ligne : :%1$s[…]</string>
     <string name="composition_hint_unknown_inline_directive">:%1$s inconnu (version plus récente ?)</string>
     <string name="composition_error_container_never_closed">%1$s jamais fermé</string>

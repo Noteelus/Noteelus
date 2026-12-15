@@ -293,6 +293,8 @@
     <string name="composition_large_close">Kapat</string>
     <string name="composition_large_previous">Önceki</string>
     <string name="composition_large_next">Sonraki</string>
+    <string name="composition_large_fullscreen">Tam ekran</string>
+    <string name="composition_large_exit_fullscreen">Tam ekrandan çık</string>
     <string name="composition_hint_inline_directive">%1$s satır içinde yazılır: :%1$s[…]</string>
     <string name="composition_hint_unknown_inline_directive">:%1$s bilinmiyor (daha yeni bir sürüm mü?)</string>
     <string name="composition_error_container_never_closed">%1$s hiç kapatılmamış</string>

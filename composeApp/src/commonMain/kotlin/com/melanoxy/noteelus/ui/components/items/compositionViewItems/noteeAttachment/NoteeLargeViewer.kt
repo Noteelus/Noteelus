@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.isNoteeGifName
 import com.melanoxy.noteelus.ui.screens.composition.FileType
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -29,6 +30,27 @@ import kotlinx.coroutines.launch
 // the lock of a container and when another note opens. It writes nothing into the note
 
 enum class NoteeLargeKind { Picture, Gif, Video, Audio }
+
+internal enum class MediaFullScreenOrientation {
+    Unspecified,
+    Landscape,
+    Portrait,
+}
+
+internal fun preferredFullScreenOrientationFor(aspectRatio: Float?): MediaFullScreenOrientation {
+    if (aspectRatio == null || !aspectRatio.isFinite() || aspectRatio <= 0f) {
+        return MediaFullScreenOrientation.Unspecified
+    }
+    return when {
+        aspectRatio > 1.05f -> MediaFullScreenOrientation.Landscape
+        aspectRatio < 0.95f -> MediaFullScreenOrientation.Portrait
+        else -> MediaFullScreenOrientation.Unspecified
+    }
+}
+
+// For tests: hears (isFullScreen, preferredOrientation) requested from NoteeFullWindow
+@Volatile
+internal var noteeFullScreenOrientationProbe: ((isFullScreen: Boolean, orientation: MediaFullScreenOrientation) -> Unit)? = null
 
 // One picture, gif or video of the note, where the pane shows it: its block's key and its rank in it
 class NoteeLargeEntry(
@@ -54,6 +76,12 @@ class NoteeLargeViewer {
 
     val isOpen: Boolean get() = shownAt != null
 
+    var isFullScreen by mutableStateOf(false)
+        private set
+
+    var openedDirectlyInFullScreen by mutableStateOf(false)
+        private set
+
     // Its rank in entries, null while closed
     val shown: Int?
         get() {
@@ -69,15 +97,32 @@ class NoteeLargeViewer {
     val shownStableKey: Pair<String, Int>?
         get() = shown?.let { stableKeyAt(entries, it) }
 
-    fun open(itemKey: String, index: Int) {
+    fun open(itemKey: String, index: Int, fullScreen: Boolean = false) {
         shownAt = itemKey to index
         val idx = entries.indexOfFirst { it.itemKey == itemKey && it.index == index }
         shownStableTarget = if (idx >= 0) stableKeyAt(entries, idx) else null
+        isFullScreen = fullScreen
+        openedDirectlyInFullScreen = fullScreen
+    }
+
+    fun enterFullScreen() {
+        if (isOpen) isFullScreen = true
+    }
+
+    fun exitFullScreen() {
+        isFullScreen = false
+        openedDirectlyInFullScreen = false
+    }
+
+    fun toggleFullScreen() {
+        if (isFullScreen) exitFullScreen() else enterFullScreen()
     }
 
     fun close() {
         shownAt = null
         shownStableTarget = null
+        isFullScreen = false
+        openedDirectlyInFullScreen = false
     }
 
     // The next one (1) or the one before (-1); nothing past the first or the last

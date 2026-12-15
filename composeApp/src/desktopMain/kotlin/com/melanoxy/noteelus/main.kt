@@ -547,22 +547,29 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
                 }
             }
             // Compose's own right-click menus take the app's look and language
+            val fullScreenController = remember(windowState) {
+                com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.DesktopWindowFullScreenController(windowState)
+            }
             val app = @Composable {
                 ProvideNoteeContextMenus {
-                    App(
-                        appConfiguration = AppConfiguration(
-                            // Dialogs are sized on the first window, 800 by 600, whatever its size now
-                            screenWidthInDp = 800.dp,
-                            screenHeightInDp = 600.dp,
-                            platformSettings = FileKitPlatformSettings(this.window),
-                        ),
-                        onQuitWithoutWaitingForDrive = if (isWaitingForDriveOnExit) {
-                            { saveOnExit.quitWithoutWaiting(::exitApplication) }
-                        } else null,
-                        onCancelExit = if (isWaitingForDriveOnExit) saveOnExit::cancelClose else null,
-                        exitSyncProgress = exitSyncStatus?.progress,
-                        exitSyncRemainingSeconds = exitSyncStatus?.remainingSeconds,
-                    )
+                    CompositionLocalProvider(
+                        com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.LocalDesktopWindowFullScreenController provides fullScreenController,
+                    ) {
+                        App(
+                            appConfiguration = AppConfiguration(
+                                // Dialogs are sized on the first window, 800 by 600, whatever its size now
+                                screenWidthInDp = 800.dp,
+                                screenHeightInDp = 600.dp,
+                                platformSettings = FileKitPlatformSettings(this.window),
+                            ),
+                            onQuitWithoutWaitingForDrive = if (isWaitingForDriveOnExit) {
+                                { saveOnExit.quitWithoutWaiting(::exitApplication) }
+                            } else null,
+                            onCancelExit = if (isWaitingForDriveOnExit) saveOnExit::cancelClose else null,
+                            exitSyncProgress = exitSyncStatus?.progress,
+                            exitSyncRemainingSeconds = exitSyncStatus?.remainingSeconds,
+                        )
+                    }
                 }
             }
 

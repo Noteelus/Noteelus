@@ -313,6 +313,8 @@
     <string name="composition_large_close">Закрыть</string>
     <string name="composition_large_previous">Предыдущее</string>
     <string name="composition_large_next">Следующее</string>
+    <string name="composition_large_fullscreen">Во весь экран</string>
+    <string name="composition_large_exit_fullscreen">Выйти из полноэкранного режима</string>
     <string name="composition_hint_inline_directive">%1$s пишется внутри строки: :%1$s[…]</string>
     <string name="composition_hint_unknown_inline_directive">:%1$s неизвестно (новая версия?)</string>
     <string name="composition_error_container_never_closed">%1$s не закрыт</string>

@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
@@ -19,11 +20,14 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -65,6 +69,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -111,8 +116,10 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictu
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureRatios
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.ExternalLink
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.FullWindow
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Maximize
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Minimize
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.Pause
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.DefaultElevation
@@ -128,6 +135,8 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_audio_pause
 import noteelus.composeapp.generated.resources.composition_audio_play
 import noteelus.composeapp.generated.resources.composition_large_close
+import noteelus.composeapp.generated.resources.composition_large_exit_fullscreen
+import noteelus.composeapp.generated.resources.composition_large_fullscreen
 import noteelus.composeapp.generated.resources.composition_large_next
 import noteelus.composeapp.generated.resources.composition_large_previous
 import noteelus.composeapp.generated.resources.composition_large_view
@@ -206,10 +215,50 @@ private fun NoteeLargeEntry.playOrPauseMedia() {
 internal fun NoteeLargeView(viewer: NoteeLargeViewer, isTouch: Boolean) {
     val entry = viewer.shownEntry ?: return
     val at = viewer.shown ?: return
-    NoteeFullWindow(onClose = viewer::close) {
+    val canFullScreen = entry.kind != NoteeLargeKind.Audio
+    val isFullScreen = viewer.isFullScreen && canFullScreen
+    val playback by entry.uiState.playback.collectAsStateWithLifecycle()
+    val ownPlayback = playback?.takeIf { it.matches(entry.file) }
+    val isVideoPlaying = entry.kind == NoteeLargeKind.Video && ownPlayback?.isPlaying == true
+    val stableKey = viewer.shownStableKey ?: (entry.file.name to 0)
+    val initialKnownRatio = remember(stableKey, entry.file.path, entry.file.look.rotation, entry.kind) {
+        if (entry.kind == NoteeLargeKind.Video) {
+            ownPlayback?.video?.takeIf { it.width > 0 && it.height > 0 }?.let { it.width / it.height.toFloat() }
+        } else {
+            NoteePictureRatios[entry.file.path]?.let {
+                if (entry.file.look.rotation % 180 == 0) it else 1f / it
+            }
+        }
+    }
+    var knownRatio by remember(stableKey) { mutableStateOf(initialKnownRatio) }
+    val preferredOrientation = if (isFullScreen) {
+        preferredFullScreenOrientationFor(knownRatio)
+    } else {
+        MediaFullScreenOrientation.Unspecified
+    }
+    NoteeFullWindow(
+        onClose = {
+            if (isFullScreen && !viewer.openedDirectlyInFullScreen) {
+                viewer.exitFullScreen()
+            } else {
+                viewer.close()
+            }
+        },
+        isFullScreen = isFullScreen,
+        preferredOrientation = preferredOrientation,
+        keepScreenOn = isFullScreen && isVideoPlaying,
+    ) {
         // What it shows plays as itself: the pane's gifs and videos under it hold still
         CompositionLocalProvider(LocalNoteeLargeViewer provides null) {
-            NoteeLargeContent(viewer, entry, at, isTouch)
+            NoteeLargeContent(
+                viewer = viewer,
+                entry = entry,
+                at = at,
+                isTouch = isTouch,
+                isFullScreen = isFullScreen,
+                canFullScreen = canFullScreen,
+                onKnownRatio = { knownRatio = it },
+            )
         }
     }
 }
@@ -279,7 +328,15 @@ private class NoteeLargePlace {
 }
 
 @Composable
-private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, at: Int, isTouch: Boolean) {
+private fun NoteeLargeContent(
+    viewer: NoteeLargeViewer,
+    entry: NoteeLargeEntry,
+    at: Int,
+    isTouch: Boolean,
+    isFullScreen: Boolean,
+    canFullScreen: Boolean,
+    onKnownRatio: (Float?) -> Unit,
+) {
     val colors = Notee.colors
     val focus = remember { FocusRequester() }
     val count = viewer.entries.size
@@ -289,6 +346,7 @@ private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, 
     // transitions keep its zoom, its gestures, and its video playing uninterrupted
     val shownStable = viewer.shownStableKey ?: (entry.file.name to 0)
     val zoom = remember(shownStable) { NoteeLargeZoom() }
+    LaunchedEffect(isFullScreen) { zoom.fit() }
     val place = remember { NoteeLargePlace() }
     // The side the one shown comes from: 0 for the one it opened on
     val last = remember { intArrayOf(at) }
@@ -314,31 +372,46 @@ private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, 
             }
         }
     }
+    val handleBack: () -> Unit = {
+        if (isFullScreen && !viewer.openedDirectlyInFullScreen) {
+            viewer.exitFullScreen()
+        } else {
+            leave()
+        }
+    }
     val go: (Int) -> Unit = { by -> if (!isLeaving) viewer.go(by) }
 
     // The round controls go once the pointer rests, unless it rests on one of them, and come
-    // back as it moves or as a key goes to the next one. A finger has no pointer: its close button stays
+    // back as it moves or as a key goes to the next one. In Stage, a finger's close button stays;
+    // in Full Screen, controls auto-hide on both desktop and touch and tap toggles them on touch.
     var awake by remember { mutableIntStateOf(0) }
     var overControls by remember { mutableIntStateOf(0) }
     var isAtRest by remember { mutableStateOf(false) }
-    val rests = !isTouch
+    var forceHide by remember { mutableStateOf(false) }
+    LaunchedEffect(isFullScreen) { forceHide = false }
+    val rests = !isTouch || isFullScreen
     // Read as a flow, not in the composition: a pointer that moves composes nothing here
-    LaunchedEffect(rests) {
-        snapshotFlow { awake to (overControls > 0) }.collectLatest { (_, isOver) ->
-            isAtRest = false
-            if (rests && !isOver) {
-                delay(REST_MILLIS)
+    LaunchedEffect(rests, isFullScreen) {
+        snapshotFlow { Triple(awake, overControls > 0, forceHide) }.collectLatest { (_, isOver, hidden) ->
+            if (hidden && rests) {
                 isAtRest = true
+            } else {
+                isAtRest = false
+                if (rests && !isOver) {
+                    delay(REST_MILLIS)
+                    isAtRest = true
+                }
             }
         }
     }
     val controlsAlpha by animateFloatAsState(if (isAtRest) 0f else 1f, tween(if (isAtRest) 400 else 120))
+    val controlsInteractive = !(isFullScreen && isTouch && isAtRest && controlsAlpha < 0.05f)
     // The arrow a held key goes by is lit as under the pointer
     var keyed by remember { mutableIntStateOf(0) }
 
     // The keys stay with the view as it goes from one to the next: an arrow that goes takes no focus with it
     LaunchedEffect(at) { runCatching { focus.requestFocus() } }
-    NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = true, onBackCompleted = { leave() })
+    NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = true, onBackCompleted = { handleBack() })
     // A video or audio it leaves, for another one or closed, pauses where it is — never on a mere
     // itemKey shift or stream <-> local transition for the very same media
     DisposableEffect(shownStable) {
@@ -367,13 +440,17 @@ private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, 
         }
     }
 
-    val margins = remember(isTouch) {
-        StageMargins(
-            side = if (isTouch) 12.dp else ArrowSize + ControlInset * 2,
-            // A finger's close button has a band of its own at the top; a mouse's stands in the side margin
-            top = if (isTouch) 56.dp else 28.dp,
-            bottom = if (isTouch) 20.dp else 24.dp,
-        )
+    val margins = remember(isTouch, isFullScreen) {
+        if (isFullScreen) {
+            StageMargins(side = 0.dp, top = 0.dp, bottom = 0.dp)
+        } else {
+            StageMargins(
+                side = if (isTouch) 12.dp else ArrowSize + ControlInset * 2,
+                // A finger's close button has a band of its own at the top; a mouse's stands in the side margin
+                top = if (isTouch) 56.dp else 28.dp,
+                bottom = if (isTouch) 20.dp else 24.dp,
+            )
+        }
     }
 
     fun seekVideoBy(deltaMillis: Long) {
@@ -390,11 +467,25 @@ private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, 
         entry.uiState.onSeek(entry.file, target)
     }
 
+    val playback by entry.uiState.playback.collectAsStateWithLifecycle()
+    val ownPlayback = playback?.takeIf { it.matches(entry.file) }
+    val counter = if (count > 1) "${at + 1} / $count" else null
+    val toggleTouchControls: () -> Unit = {
+        if (isAtRest) {
+            forceHide = false
+            isAtRest = false
+            awake++
+        } else {
+            forceHide = true
+            isAtRest = true
+        }
+    }
+
     Box(
         Modifier
             .fillMaxSize()
             .graphicsLayer { alpha = coming.value }
-            .background(colors.windowBg)
+            .background(if (isFullScreen) Color.Black else colors.windowBg)
             .semantics { contentDescription = label }
             .focusRequester(focus)
             .focusable()
@@ -406,6 +497,7 @@ private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, 
                 val canControlPlayable = isPlayable && entry.uiState.playsItself
                 val hasCommandMod = event.isCtrlPressed || event.isMetaPressed || event.isAltPressed
                 val isOurs = event.key == Key.Escape ||
+                    (canFullScreen && !hasCommandMod && event.key == Key.F) ||
                     (!hasCommandMod && (event.key == Key.DirectionLeft || event.key == Key.DirectionRight || event.key == Key.PageUp || event.key == Key.PageDown)) ||
                     (isPlayable && !hasCommandMod && event.key == Key.Spacebar) ||
                     (canControlPlayable && !hasCommandMod && (event.key == Key.DirectionUp || event.key == Key.DirectionDown || event.key == Key.M))
@@ -414,8 +506,14 @@ private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, 
                     return@onPreviewKeyEvent isOurs
                 }
                 when (event.key) {
-                    Key.Escape -> leave()
+                    Key.Escape -> handleBack()
+                    Key.F -> if (canFullScreen && !hasCommandMod) {
+                        forceHide = false
+                        awake++
+                        viewer.toggleFullScreen()
+                    } else return@onPreviewKeyEvent false
                     Key.Spacebar -> if (isPlayable && !hasCommandMod) {
+                        forceHide = false
                         awake++
                         if (entry.uiState.playback.value?.takeIf { it.matches(entry.file) }?.isLoading != true) {
                             entry.playOrPauseMedia()
@@ -423,43 +521,52 @@ private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, 
                     } else return@onPreviewKeyEvent false
                     Key.DirectionLeft -> if (!hasCommandMod) {
                         if (canControlVideo && !event.isShiftPressed) {
+                            forceHide = false
                             awake++
                             seekVideoBy(-VIDEO_KEY_SEEK_STEP_MILLIS)
                         } else {
                             keyed = -1
+                            forceHide = false
                             awake++
                             go(-1)
                         }
                     } else return@onPreviewKeyEvent false
                     Key.DirectionRight -> if (!hasCommandMod) {
                         if (canControlVideo && !event.isShiftPressed) {
+                            forceHide = false
                             awake++
                             seekVideoBy(VIDEO_KEY_SEEK_STEP_MILLIS)
                         } else {
                             keyed = 1
+                            forceHide = false
                             awake++
                             go(1)
                         }
                     } else return@onPreviewKeyEvent false
                     Key.PageUp -> if (!hasCommandMod) {
                         keyed = -1
+                        forceHide = false
                         awake++
                         go(-1)
                     } else return@onPreviewKeyEvent false
                     Key.PageDown -> if (!hasCommandMod) {
                         keyed = 1
+                        forceHide = false
                         awake++
                         go(1)
                     } else return@onPreviewKeyEvent false
                     Key.DirectionUp -> if (canControlPlayable && !hasCommandMod) {
+                        forceHide = false
                         awake++
                         entry.uiState.onVolumeChange((entry.uiState.audio.value.effectiveVolume + VIDEO_KEY_VOLUME_STEP).coerceIn(0f, 1f))
                     } else return@onPreviewKeyEvent false
                     Key.DirectionDown -> if (canControlPlayable && !hasCommandMod) {
+                        forceHide = false
                         awake++
                         entry.uiState.onVolumeChange((entry.uiState.audio.value.effectiveVolume - VIDEO_KEY_VOLUME_STEP).coerceIn(0f, 1f))
                     } else return@onPreviewKeyEvent false
                     Key.M -> if (canControlPlayable && !hasCommandMod) {
+                        forceHide = false
                         awake++
                         entry.uiState.onToggleMute()
                     } else return@onPreviewKeyEvent false
@@ -467,61 +574,140 @@ private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, 
                 }
                 true
             }
-            .pointerInput(Unit) {
+            .pointerInput(isFullScreen, isTouch) {
                 awaitPointerEventScope {
                     // A pointer that went somewhere, pressed or turned the wheel wakes the controls;
                     // the move the window sends itself when what is under a still pointer changes does not
                     var wasAt = Offset.Unspecified
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
-                        val isAt = event.changes.firstOrNull()?.position ?: continue
+                        val firstChange = event.changes.firstOrNull() ?: continue
+                        val isAt = firstChange.position
+                        val isTouchPressInFullScreen = isFullScreen && isTouch && firstChange.type == PointerType.Touch
                         val wakes = when (event.type) {
-                            PointerEventType.Press, PointerEventType.Scroll -> true
-                            PointerEventType.Move -> isAt != wasAt
+                            PointerEventType.Press -> !isTouchPressInFullScreen || !isAtRest
+                            PointerEventType.Scroll -> true
+                            PointerEventType.Move -> !isTouchPressInFullScreen && isAt != wasAt
                             else -> false
                         }
                         wasAt = isAt
-                        if (wakes) awake++
+                        if (wakes) {
+                            forceHide = false
+                            awake++
+                        }
                     }
                 }
             }
     ) {
-        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .then(if (isFullScreen) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing))
+        ) {
             // The stage is the whole window: the clicks beside the picture, up to its edges, close it.
             // Each one in a stage of its own: nothing of the one before (its decoded picture, its
             // proportions) shows for a frame in the next
             key(shownStable) {
                 NoteeLargeStage(
-                    entry, shownStable, zoom, place, margins,
-                    counter = if (count > 1) "${at + 1} / $count" else null,
+                    entry = entry,
+                    shownKey = shownStable,
+                    zoom = zoom,
+                    place = place,
+                    margins = margins,
+                    counter = counter,
                     from = from,
                     coming = { coming.value },
+                    isFullScreen = isFullScreen,
+                    isTouch = isTouch,
+                    controlsAlpha = controlsAlpha,
                     onSwipe = go,
-                    onClose = leave,
+                    onClose = handleBack,
+                    onEnterFullScreen = {
+                        forceHide = false
+                        awake++
+                        viewer.enterFullScreen()
+                    },
+                    onKnownRatio = onKnownRatio,
+                    onToggleControls = toggleTouchControls,
+                    onWakeControls = {
+                        forceHide = false
+                        awake++
+                    },
                 )
             }
-            val onOver: (Int) -> Unit = { by -> overControls = (overControls + by).coerceAtLeast(0) }
+        }
+        val onOver: (Int) -> Unit = { by -> overControls = (overControls + by).coerceAtLeast(0) }
+        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             // The arrows, beside the picture and at its middle: none before the first nor after the
             // last. A finger swipes
             if (!isTouch && count > 1) {
                 val half = with(LocalDensity.current) { (ArrowSize / 2).toPx() }
                 if (at > 0) LargeButton(
-                    LargeGlyph.Previous, stringResource(Res.string.composition_large_previous), ArrowSize, isTouch, isKeyed = keyed < 0, onOver = onOver,
+                    LargeGlyph.Previous, stringResource(Res.string.composition_large_previous), ArrowSize, isTouch, isKeyed = keyed < 0, isCinemaDark = isFullScreen, enabled = controlsInteractive, onOver = onOver,
                     modifier = Modifier.align(Alignment.TopStart).offset { IntOffset(ControlInset.roundToPx(), (place.centreY - half).roundToInt()) }.graphicsLayer { alpha = controlsAlpha },
                 ) { go(-1) }
                 if (at < count - 1) LargeButton(
-                    LargeGlyph.Next, stringResource(Res.string.composition_large_next), ArrowSize, isTouch, isKeyed = keyed > 0, onOver = onOver,
+                    LargeGlyph.Next, stringResource(Res.string.composition_large_next), ArrowSize, isTouch, isKeyed = keyed > 0, isCinemaDark = isFullScreen, enabled = controlsInteractive, onOver = onOver,
                     modifier = Modifier.align(Alignment.TopEnd).offset { IntOffset(-ControlInset.roundToPx(), (place.centreY - half).roundToInt()) }.graphicsLayer { alpha = controlsAlpha },
                 ) { go(1) }
             }
-            // The close button, at the top right: in the side margin with a mouse, in its band with a finger
-            LargeButton(
-                LargeGlyph.Close, stringResource(Res.string.composition_large_close), CloseSize, isTouch, onOver = onOver,
-                modifier = Modifier.align(Alignment.TopEnd)
+            // Top-right controls: Full screen toggle beside Close
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
                     .padding(top = if (isTouch) 6.dp else 14.dp, end = if (isTouch) 6.dp else ControlInset + (ArrowSize - CloseSize) / 2)
                     .graphicsLayer { alpha = controlsAlpha },
-                onClick = leave,
-            )
+                horizontalArrangement = Arrangement.spacedBy(if (isTouch) 4.dp else 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (canFullScreen) {
+                    LargeButton(
+                        glyph = if (isFullScreen) LargeGlyph.ExitFullScreen else LargeGlyph.FullScreen,
+                        label = stringResource(if (isFullScreen) Res.string.composition_large_exit_fullscreen else Res.string.composition_large_fullscreen),
+                        size = CloseSize,
+                        isTouch = isTouch,
+                        isCinemaDark = isFullScreen,
+                        enabled = controlsInteractive,
+                        onOver = onOver,
+                        onClick = {
+                            forceHide = false
+                            awake++
+                            viewer.toggleFullScreen()
+                        },
+                    )
+                }
+                LargeButton(
+                    glyph = LargeGlyph.Close,
+                    label = stringResource(Res.string.composition_large_close),
+                    size = CloseSize,
+                    isTouch = isTouch,
+                    isCinemaDark = isFullScreen,
+                    enabled = controlsInteractive,
+                    onOver = onOver,
+                    onClick = leave,
+                )
+            }
+            if (isFullScreen) {
+                val isVideo = entry.kind == NoteeLargeKind.Video
+                if (isVideo) {
+                    LargeVideoFullScreenBar(
+                        entry = entry,
+                        own = ownPlayback,
+                        controlsAlpha = controlsAlpha,
+                        enabled = controlsInteractive,
+                        onOver = onOver,
+                        onExitFullScreen = { viewer.exitFullScreen() },
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                } else if (zoom.scale <= 1.01f && (entry.file.alt.isNotBlank() || counter != null)) {
+                    LargeFullScreenCaptionOverlay(
+                        alt = entry.file.alt,
+                        counter = counter,
+                        controlsAlpha = controlsAlpha,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                }
+            }
         }
     }
 }
@@ -541,8 +727,15 @@ private fun NoteeLargeStage(
     counter: String?,
     from: Int,
     coming: () -> Float,
+    isFullScreen: Boolean,
+    isTouch: Boolean,
+    controlsAlpha: Float,
     onSwipe: (Int) -> Unit,
     onClose: () -> Unit,
+    onEnterFullScreen: () -> Unit,
+    onKnownRatio: (Float?) -> Unit,
+    onToggleControls: () -> Unit,
+    onWakeControls: () -> Unit,
 ) {
     val colors = Notee.colors
     val file = entry.file
@@ -581,18 +774,20 @@ private fun NoteeLargeStage(
     }
     val playback by entry.uiState.playback.collectAsStateWithLifecycle()
     val own = playback?.takeIf { it.matches(file) }
-    val ratio = if (isVideo) {
+    val actualKnownRatio = if (isVideo) {
         poster?.takeIf { it.width > 0 && it.height > 0 }?.let { it.width / it.height.toFloat() }
             ?: own?.video?.takeIf { it.width > 0 && it.height > 0 }?.let { it.width / it.height.toFloat() }
             ?: onlinePosterRatio
-            ?: (16 / 9f)
     } else {
-        val natural = pictureRatio ?: (4 / 3f)
-        if (file.look.rotation % 180 == 0) natural else 1f / natural
+        pictureRatio?.let { if (file.look.rotation % 180 == 0) it else 1f / it }
     }
+    LaunchedEffect(actualKnownRatio) { onKnownRatio(actualKnownRatio) }
+    val ratio = actualKnownRatio ?: if (isVideo) (16 / 9f) else (4 / 3f)
     val swipeReach = with(density) { SwipeReach.toPx() }
     val currentSwipe by rememberUpdatedState(onSwipe)
     val currentClose by rememberUpdatedState(onClose)
+    val currentToggleControls by rememberUpdatedState(onToggleControls)
+    val currentWakeControls by rememberUpdatedState(onWakeControls)
     val latest by rememberUpdatedState(entry)
     val latestIsLoading by rememberUpdatedState(isVideo && own?.isLoading == true)
     var playedHere by remember(file.name) { mutableStateOf(false) }
@@ -674,11 +869,12 @@ private fun NoteeLargeStage(
                 }
             }
             .noteeClicks(
-                key = shownKey,
+                key = Triple(shownKey, isFullScreen, isTouch),
                 onClick = { position ->
                     val isOnIt = zoom.shown.contains(position)
                     when {
-                        !isOnIt -> currentClose()
+                        isFullScreen && isTouch -> currentToggleControls()
+                        !isOnIt -> if (isFullScreen) currentWakeControls() else currentClose()
                         isVideo && !latestIsLoading -> latest.playOrPauseMedia()
                     }
                 },
@@ -724,6 +920,7 @@ private fun NoteeLargeStage(
                 val isKnown = if (isVideo) {
                     poster != null || onlinePosterRatio != null || own?.video?.let { it.width > 0 && it.height > 0 } == true
                 } else pictureRatio != null
+                val frameCornerPx = if (isFullScreen) 0f else with(density) { FrameRadius.toPx() }
                 Box(
                     Modifier.graphicsLayer {
                         val grows = 0.96f + 0.04f * coming()
@@ -732,16 +929,18 @@ private fun NoteeLargeStage(
                         translationX = zoom.offset.x + zoom.swipe.x + (1f - arriving.value) * from * slide
                         translationY = zoom.offset.y + zoom.swipe.y.coerceAtLeast(0f)
                         alpha = (if (zoom.swipe.y > 0f) (1f - zoom.swipe.y / (swipeReach * 4)).coerceIn(0.3f, 1f) else 1f) * arriving.value
-                        shape = RoundedCornerShape(FrameRadius.toPx() / zoom.scale)
-                        clip = true
-                        if (isKnown) {
+                        if (frameCornerPx > 0f) {
+                            shape = RoundedCornerShape(frameCornerPx / zoom.scale)
+                            clip = true
+                        }
+                        if (!isFullScreen && isKnown) {
                             shadowElevation = FrameElevation.toPx()
                             ambientShadowColor = Color.Black.copy(alpha = 0.5f)
                             spotShadowColor = Color.Black.copy(alpha = 0.5f)
                         }
                     }.drawWithContent {
                         drawContent()
-                        if (!isKnown) return@drawWithContent
+                        if (isFullScreen || !isKnown) return@drawWithContent
                         val width = 1.dp.toPx() / zoom.scale
                         val radius = (FrameRadius.toPx() / zoom.scale - width / 2).coerceAtLeast(0f)
                         drawRoundRect(edge, topLeft = Offset(width / 2, width / 2), size = Size(size.width - width, size.height - width), cornerRadius = CornerRadius(radius), style = Stroke(width))
@@ -753,6 +952,9 @@ private fun NoteeLargeStage(
                         own = own,
                         onlinePosterPath = onlinePosterPath,
                         posterVersion = posterVersion,
+                        isFullScreen = isFullScreen,
+                        isTouch = isTouch,
+                        controlsAlpha = controlsAlpha,
                         onOnlinePosterRatio = { onlinePosterRatio = it },
                     ) else NoteePicture(
                         path = file.path,
@@ -771,11 +973,11 @@ private fun NoteeLargeStage(
             }
             // A video's bar, as wide as its picture
             Box(Modifier.graphicsLayer { alpha = underAlpha * arriving.value }) {
-                if (isVideo) LargeVideoBar(entry, own, poster)
+                if (isVideo && !isFullScreen) LargeVideoBar(entry, own, poster, onEnterFullScreen = onEnterFullScreen)
             }
             // Under it: the legend, and where it is among the note's. The stage lays them out
             Box(Modifier.graphicsLayer { alpha = underAlpha * arriving.value }) {
-                if (!isAudio && file.alt.isNotBlank()) Text(
+                if (!isFullScreen && !isAudio && file.alt.isNotBlank()) Text(
                     text = file.alt,
                     color = colors.text,
                     textAlign = TextAlign.Center,
@@ -785,7 +987,7 @@ private fun NoteeLargeStage(
                 )
             }
             Box(Modifier.graphicsLayer { alpha = underAlpha * arriving.value }) {
-                if (counter != null) LargeCounter(counter)
+                if (!isFullScreen && counter != null) LargeCounter(counter)
             }
         },
     ) { measurables, constraints ->
@@ -801,14 +1003,14 @@ private fun NoteeLargeStage(
         val lineMax = min(across, 640.dp.roundToPx())
         val legendLine = measurables[2].measure(Constraints(maxWidth = lineMax))
         val counterLine = measurables[3].measure(Constraints(maxWidth = lineMax))
-        val hasBoth = legendLine.height > 0 && counterLine.height > 0
+        val hasBoth = !isFullScreen && legendLine.height > 0 && counterLine.height > 0
         val lineGap = LineGap.roundToPx()
         val isOneLine = hasBoth && across >= NarrowStage.roundToPx() &&
             legendLine.height < counterLine.height * 2 && legendLine.width + lineGap + counterLine.width <= lineMax
         val linesGap = if (hasBoth && !isOneLine) LinesGap.roundToPx() else 0
-        val lineHeight = if (isOneLine) max(legendLine.height, counterLine.height) else legendLine.height + linesGap + counterLine.height
-        val underHeight = if (lineHeight > 0) LineTop.roundToPx() + lineHeight else 0
-        val barRoom = if (isVideo) VideoBarGap.roundToPx() + VideoBarHeight.roundToPx() else 0
+        val lineHeight = if (isFullScreen) 0 else if (isOneLine) max(legendLine.height, counterLine.height) else legendLine.height + linesGap + counterLine.height
+        val underHeight = if (!isFullScreen && lineHeight > 0) LineTop.roundToPx() + lineHeight else 0
+        val barRoom = if (isVideo && !isFullScreen) VideoBarGap.roundToPx() + VideoBarHeight.roundToPx() else 0
         val room = Size(across.toFloat(), (stageHeight - top - bottom - barRoom - underHeight).coerceAtLeast(1).toFloat())
         val (picture, width, height) = if (isAudio) {
             val cardWidth = min(across, 560.dp.roundToPx()).coerceAtLeast(1)
@@ -818,13 +1020,15 @@ private fun NoteeLargeStage(
         } else {
             // As large as fits, at its own proportions; a small picture no larger than reads well
             var fitWidth = min(room.width, room.height * ratio)
-            if (!isVideo && zoom.sourceWidth > 0f) fitWidth = min(fitWidth, zoom.sourceWidth * MAX_FIT_DP_PER_PIXEL * density.density)
+            if (!isFullScreen && !isVideo && zoom.sourceWidth > 0f) {
+                fitWidth = min(fitWidth, zoom.sourceWidth * MAX_FIT_DP_PER_PIXEL * density.density)
+            }
             val w = fitWidth.roundToInt().coerceAtLeast(1)
             val h = (fitWidth / ratio).roundToInt().coerceAtLeast(1)
             Triple(measurables[0].measure(Constraints.fixed(w, h)), w, h)
         }
         val barWidth = width.coerceIn(min(across, 260.dp.roundToPx()), min(across, 640.dp.roundToPx()).coerceAtLeast(1))
-        val bar = measurables[1].measure(if (isVideo) Constraints.fixed(barWidth, VideoBarHeight.roundToPx()) else Constraints())
+        val bar = measurables[1].measure(if (isVideo && !isFullScreen) Constraints.fixed(barWidth, VideoBarHeight.roundToPx()) else Constraints())
         // The picture and what is under it, as one, in the middle of the window; between the top
         // margin and the bottom one when they are too tall for that
         val tall = height + barRoom + underHeight
@@ -835,15 +1039,17 @@ private fun NoteeLargeStage(
         place.centreY = y + height / 2f
         layout(stageWidth, stageHeight) {
             picture.place(x, y)
-            if (isVideo) bar.place((stageWidth - bar.width) / 2, y + height + VideoBarGap.roundToPx())
-            val lineY = y + height + barRoom + LineTop.roundToPx()
-            if (isOneLine) {
-                val lineX = (stageWidth - legendLine.width - lineGap - counterLine.width) / 2
-                legendLine.place(lineX, lineY + (lineHeight - legendLine.height) / 2)
-                counterLine.place(lineX + legendLine.width + lineGap, lineY + (lineHeight - counterLine.height) / 2)
-            } else {
-                legendLine.place((stageWidth - legendLine.width) / 2, lineY)
-                counterLine.place((stageWidth - counterLine.width) / 2, lineY + legendLine.height + linesGap)
+            if (isVideo && !isFullScreen) bar.place((stageWidth - bar.width) / 2, y + height + VideoBarGap.roundToPx())
+            if (!isFullScreen) {
+                val lineY = y + height + barRoom + LineTop.roundToPx()
+                if (isOneLine) {
+                    val lineX = (stageWidth - legendLine.width - lineGap - counterLine.width) / 2
+                    legendLine.place(lineX, lineY + (lineHeight - legendLine.height) / 2)
+                    counterLine.place(lineX + legendLine.width + lineGap, lineY + (lineHeight - counterLine.height) / 2)
+                } else {
+                    legendLine.place((stageWidth - legendLine.width) / 2, lineY)
+                    counterLine.place((stageWidth - counterLine.width) / 2, lineY + legendLine.height + linesGap)
+                }
             }
         }
     }
@@ -873,12 +1079,16 @@ private fun LargeVideoPicture(
     own: NoteePlayback?,
     onlinePosterPath: String? = null,
     posterVersion: Int = 0,
+    isFullScreen: Boolean = false,
+    isTouch: Boolean = false,
+    controlsAlpha: Float = 1f,
     onOnlinePosterRatio: (Float) -> Unit = {},
 ) {
     val colors = Notee.colors
     val video = own?.video
     val picture = poster?.picture
     val isLoading = own?.isLoading == true
+    val isPlaying = own?.isPlaying == true
     Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
         when {
             video != null -> video.Picture(Modifier.fillMaxSize())
@@ -897,34 +1107,57 @@ private fun LargeVideoPicture(
                 cacheKeySuffix = "${posterVersion}_${entry.file.look.posterMillis ?: 0L}",
             )
         }
-        if (own?.isPlaying != true) Box(
-            Modifier.size(56.dp).shadow(DefaultElevation * 2, CircleShape).clip(CircleShape).background(colors.cardBg.copy(alpha = 0.92f), CircleShape)
+        val showCenterButton = if (isFullScreen && isTouch) isLoading || controlsAlpha > 0.01f else !isPlaying
+        val centerAlpha = if (isFullScreen && isTouch && !isLoading) controlsAlpha else 1f
+        val centerInteractive = !isLoading && (!isFullScreen || !isTouch || controlsAlpha >= 0.05f)
+        if (showCenterButton) Box(
+            Modifier.size(56.dp)
+                .graphicsLayer { alpha = centerAlpha }
+                .shadow(DefaultElevation * 2, CircleShape)
+                .clip(CircleShape)
+                .background(if (isFullScreen) Color(0xB3141418) else colors.cardBg.copy(alpha = 0.92f), CircleShape)
                 .focusProperties { canFocus = false }
                 .then(
-                    if (isLoading) Modifier else Modifier
+                    if (!centerInteractive) Modifier else Modifier
                         .pointerHoverIcon(PointerIcon.Hand)
                         .clickable(role = Role.Button) { entry.playOrPauseMedia() }
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            if (isLoading) {
-                Icon(
+            val tint = if (isFullScreen) Color.White else colors.icon
+            when {
+                isLoading -> Icon(
                     ActionbarIconPack.FileDownload,
                     contentDescription = null,
                     tint = colors.accent,
                     modifier = Modifier.size(30.dp).noteeQuietWait(),
                 )
-            } else {
-                Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(Res.string.composition_audio_play), tint = colors.icon, modifier = Modifier.size(30.dp))
+                isPlaying -> Icon(
+                    NoteeIconPack.Pause,
+                    contentDescription = stringResource(Res.string.composition_audio_pause),
+                    tint = tint,
+                    modifier = Modifier.size(30.dp),
+                )
+                else -> Icon(
+                    Icons.Filled.PlayArrow,
+                    contentDescription = stringResource(Res.string.composition_audio_play),
+                    tint = tint,
+                    modifier = Modifier.size(30.dp),
+                )
             }
         }
     }
 }
 
-// Under a video, a card as wide as its picture: play or pause, seek slider, sound mute/volume, and
-// the system's player
+// Under a video, a card as wide as its picture: play or pause, seek slider, sound mute/volume,
+// the system's player, and in-app full screen
 @Composable
-private fun LargeVideoBar(entry: NoteeLargeEntry, own: NoteePlayback?, poster: VideoPoster?) {
+private fun LargeVideoBar(
+    entry: NoteeLargeEntry,
+    own: NoteePlayback?,
+    poster: VideoPoster?,
+    onEnterFullScreen: () -> Unit,
+) {
     val colors = Notee.colors
     val audio by entry.uiState.audio.collectAsStateWithLifecycle()
     val isPlaying = own?.isPlaying == true
@@ -980,32 +1213,201 @@ private fun LargeVideoBar(entry: NoteeLargeEntry, own: NoteePlayback?, poster: V
                 }
             }
             if (entry.file.path.isNotEmpty()) {
-                BarIcon(NoteeIconPack.FullWindow, stringResource(Res.string.composition_video_full_window)) { entry.uiState.onFullWindow(entry.file) }
+                BarIcon(ActionbarIconPack.ExternalLink, stringResource(Res.string.composition_video_full_window)) { entry.uiState.onFullWindow(entry.file) }
             }
+            BarIcon(ActionbarIconPack.Maximize, stringResource(Res.string.composition_large_fullscreen), onClick = onEnterFullScreen)
+        }
+    }
+}
+
+@Composable
+private fun LargeVideoFullScreenBar(
+    entry: NoteeLargeEntry,
+    own: NoteePlayback?,
+    controlsAlpha: Float,
+    enabled: Boolean,
+    onOver: (Int) -> Unit,
+    onExitFullScreen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val audio by entry.uiState.audio.collectAsStateWithLifecycle()
+    val isPlaying = own?.isPlaying == true
+    val length = own?.durationMillis?.takeIf { it > 0 }
+    val basePosition = if (own?.hasEnded == true) 0L else own?.positionMillis ?: 0L
+    var scrubFraction by remember(entry.file.name) { mutableStateOf<Float?>(null) }
+    val displayedPosition = scrubFraction?.let { frac -> length?.let { (frac * it).roundToLong() } } ?: basePosition
+    val seekFraction = scrubFraction ?: if (length != null && length > 0L) (basePosition / length.toFloat()).coerceIn(0f, 1f) else 0f
+    val isMuted = audio.isMuted || audio.effectiveVolume <= 0f
+    val muteLabel = stringResource(if (isMuted) Res.string.composition_video_unmute else Res.string.composition_video_mute)
+    val times = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum")
+    val barInteractions = remember { MutableInteractionSource() }
+    val isBarHovered by barInteractions.collectIsHoveredAsState()
+    val over by rememberUpdatedState(onOver)
+    val countHover = isBarHovered && enabled
+    DisposableEffect(countHover) {
+        if (countHover) over(1)
+        onDispose { if (countHover) over(-1) }
+    }
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer { alpha = controlsAlpha }
+            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f))))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        BoxWithConstraints(
+            Modifier
+                .width(680.dp)
+                .height(VideoBarHeight)
+                .background(Color(0xB3141418), RoundedCornerShape(VideoBarHeight / 2))
+                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(VideoBarHeight / 2))
+                .then(if (enabled) Modifier.hoverable(barInteractions) else Modifier)
+                .pointerInput(enabled) {
+                    if (!enabled) return@pointerInput
+                    awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
+                }
+        ) {
+            val showVolumeSlider = entry.uiState.playsItself && maxWidth >= 380.dp
+            Row(
+                Modifier.fillMaxSize().padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BarIcon(
+                    icon = if (isPlaying) NoteeIconPack.Pause else Icons.Filled.PlayArrow,
+                    label = stringResource(if (isPlaying) Res.string.composition_audio_pause else Res.string.composition_audio_play),
+                    tint = Color.White,
+                    litColor = Color.White.copy(alpha = 0.18f),
+                    enabled = enabled,
+                ) { if (own?.isLoading != true) entry.playOrPauseMedia() }
+                if (length != null) {
+                    Text(noteeTimeOf(displayedPosition), Modifier.padding(start = 4.dp), color = Color.White, maxLines = 1, softWrap = false, style = times)
+                }
+                NoteeVideoSlider(
+                    value = seekFraction,
+                    label = stringResource(Res.string.composition_video_seek),
+                    enabled = enabled && entry.uiState.playsItself && length != null && length > 0L,
+                    modifier = Modifier.weight(1f).padding(horizontal = 10.dp).height(VideoBarHeight),
+                    onValueChange = { if (length != null && length > 0L) scrubFraction = it },
+                    onValueChangeFinished = { fraction ->
+                        val dur = length
+                        if (dur != null && dur > 0L) {
+                            entry.uiState.onSeek(entry.file, (fraction * dur).roundToLong())
+                        }
+                        scrubFraction = null
+                    },
+                )
+                if (length != null) {
+                    Text(noteeTimeOf(length), Modifier.padding(end = 4.dp), color = Color.White.copy(alpha = 0.72f), maxLines = 1, softWrap = false, style = times)
+                }
+                if (entry.uiState.playsItself) {
+                    BarIcon(
+                        icon = volumeIconOf(audio),
+                        label = muteLabel,
+                        tint = Color.White,
+                        litColor = Color.White.copy(alpha = 0.18f),
+                        enabled = enabled,
+                    ) { entry.uiState.onToggleMute() }
+                    if (showVolumeSlider) {
+                        NoteeVideoSlider(
+                            value = audio.effectiveVolume,
+                            label = stringResource(Res.string.composition_video_volume),
+                            enabled = enabled,
+                            modifier = Modifier.width(64.dp).padding(end = 4.dp).height(VideoBarHeight),
+                            onValueChange = entry.uiState.onVolumeChange,
+                        )
+                    }
+                }
+                if (entry.file.path.isNotEmpty()) {
+                    BarIcon(
+                        icon = ActionbarIconPack.ExternalLink,
+                        label = stringResource(Res.string.composition_video_full_window),
+                        tint = Color.White,
+                        litColor = Color.White.copy(alpha = 0.18f),
+                        enabled = enabled,
+                    ) { entry.uiState.onFullWindow(entry.file) }
+                }
+                BarIcon(
+                    icon = ActionbarIconPack.Minimize,
+                    label = stringResource(Res.string.composition_large_exit_fullscreen),
+                    tint = Color.White,
+                    litColor = Color.White.copy(alpha = 0.18f),
+                    enabled = enabled,
+                    onClick = onExitFullScreen,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LargeFullScreenCaptionOverlay(
+    alt: String,
+    counter: String?,
+    controlsAlpha: Float,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer { alpha = controlsAlpha }
+            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f))))
+            .padding(horizontal = 24.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (alt.isNotBlank()) {
+            Text(
+                text = alt,
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = NoteeStyle().copy(fontWeight = FontWeight.Normal),
+            )
+        }
+        if (counter != null) {
+            Text(
+                text = counter,
+                color = Color.White.copy(alpha = 0.72f),
+                maxLines = 1,
+                softWrap = false,
+                style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
+            )
         }
     }
 }
 
 // A button of a video's bar: its icon, on a soft disc under the pointer and while it is held
 @Composable
-private fun BarIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
-    val colors = Notee.colors
+private fun BarIcon(
+    icon: ImageVector,
+    label: String,
+    tint: Color = Notee.colors.icon,
+    litColor: Color = Notee.colors.menuLit,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
     val interactions = remember { MutableInteractionSource() }
     val isHovered by interactions.collectIsHoveredAsState()
     val isPressed by interactions.collectIsPressedAsState()
-    val disc by animateColorAsState(if (isPressed) colors.menuLit.copy(alpha = colors.menuLit.alpha * 2) else if (isHovered) colors.menuLit else Color.Transparent, tween(100))
+    val disc by animateColorAsState(if (isPressed) litColor.copy(alpha = (litColor.alpha * 2f).coerceAtMost(1f)) else if (isHovered) litColor else Color.Transparent, tween(100))
     Box(
-        Modifier.size(VideoBarHeight - 4.dp).pointerHoverIcon(PointerIcon.Hand)
-            .clickable(interactionSource = interactions, indication = null, role = Role.Button, onClick = onClick)
+        Modifier.size(VideoBarHeight - 4.dp)
+            .then(
+                if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand)
+                    .clickable(interactionSource = interactions, indication = null, role = Role.Button, onClick = onClick)
+                else Modifier
+            )
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(30.dp).background(disc, CircleShape))
-        Icon(icon, contentDescription = null, tint = colors.icon, modifier = Modifier.size(18.dp))
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
     }
 }
 
-private enum class LargeGlyph { Previous, Next, Close }
+private enum class LargeGlyph { Previous, Next, Close, FullScreen, ExitFullScreen }
 
 // A round control of the large view, in the family of the pane's: the card's colour with a soft rim
 // and a soft shadow at rest; the accent under the pointer, and under the key that does what it does;
@@ -1019,6 +1421,8 @@ private fun LargeButton(
     isTouch: Boolean,
     modifier: Modifier = Modifier,
     isKeyed: Boolean = false,
+    isCinemaDark: Boolean = false,
+    enabled: Boolean = true,
     onOver: (Int) -> Unit = {},
     onClick: () -> Unit,
 ) {
@@ -1028,22 +1432,29 @@ private fun LargeButton(
     val isPressed by interactions.collectIsPressedAsState()
     val over by rememberUpdatedState(onOver)
     // Counted in as the pointer comes over it and out as it leaves, or as the control itself goes
-    val wasHovered = isHovered
+    val wasHovered = isHovered && enabled
     DisposableEffect(wasHovered) {
         if (wasHovered) over(1)
         onDispose { if (wasHovered) over(-1) }
     }
-    val isLit = isHovered || isPressed || isKeyed
-    val isHeld = isPressed || isKeyed
-    val disc by animateColorAsState(if (isLit) colors.accent else colors.cardBg, tween(120))
-    val sign by animateColorAsState(if (isLit) colors.onAccent else colors.icon, tween(120))
-    val rim by animateColorAsState(if (isLit) Color.Transparent else colors.borderSoft, tween(120))
+    val isLit = (isHovered && enabled) || (isPressed && enabled) || isKeyed
+    val isHeld = (isPressed && enabled) || isKeyed
+    val restDisc = if (isCinemaDark) Color(0xB3141418) else colors.cardBg
+    val restSign = if (isCinemaDark) Color.White else colors.icon
+    val restRim = if (isCinemaDark) Color.White.copy(alpha = 0.22f) else colors.borderSoft
+    val disc by animateColorAsState(if (isLit) colors.accent else restDisc, tween(120))
+    val sign by animateColorAsState(if (isLit) colors.onAccent else restSign, tween(120))
+    val rim by animateColorAsState(if (isLit) Color.Transparent else restRim, tween(120))
     val shade by animateFloatAsState(if (isHeld) 0.14f else 0f, tween(90))
     val scale by animateFloatAsState(if (isHeld) 0.92f else 1f, tween(90))
     val target = if (isTouch) max(size.value, NoteeTouchTarget.value).dp else size
     Box(
-        modifier.size(target).pointerHoverIcon(PointerIcon.Hand)
-            .clickable(interactionSource = interactions, indication = null, role = Role.Button, onClick = onClick)
+        modifier.size(target)
+            .then(
+                if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand)
+                    .clickable(interactionSource = interactions, indication = null, role = Role.Button, onClick = onClick)
+                else Modifier
+            )
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
@@ -1062,7 +1473,7 @@ private fun LargeButton(
                     drawLine(sign, center + Offset(-reach, -reach), center + Offset(reach, reach), stroke.width, StrokeCap.Round)
                     drawLine(sign, center + Offset(reach, -reach), center + Offset(-reach, reach), stroke.width, StrokeCap.Round)
                 }
-                else -> {
+                LargeGlyph.Previous, LargeGlyph.Next -> {
                     // A chevron twice as tall as it is deep, its point toward where it goes
                     val way = if (glyph == LargeGlyph.Previous) -1f else 1f
                     val deep = 3.dp.toPx()
@@ -1073,7 +1484,16 @@ private fun LargeButton(
                         lineTo(center.x - way * deep, center.y + tall)
                     }, sign, style = stroke)
                 }
+                LargeGlyph.FullScreen, LargeGlyph.ExitFullScreen -> Unit
             }
+        }
+        if (glyph == LargeGlyph.FullScreen || glyph == LargeGlyph.ExitFullScreen) {
+            Icon(
+                imageVector = if (glyph == LargeGlyph.FullScreen) ActionbarIconPack.Maximize else ActionbarIconPack.Minimize,
+                contentDescription = null,
+                tint = sign,
+                modifier = Modifier.size(16.dp).graphicsLayer { scaleX = scale; scaleY = scale },
+            )
         }
     }
 }

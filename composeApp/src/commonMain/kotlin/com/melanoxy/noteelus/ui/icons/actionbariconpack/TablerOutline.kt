@@ -333,3 +333,27 @@ val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.Repeat: ImageVector
     ).also { repeatIcon = it }
 
 private var repeatIcon: ImageVector? = null
+
+// Tabler's « maximize », for entering in-app full screen on media
+val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.Maximize: ImageVector
+    get() = maximizeIcon ?: tablerOutline(
+        "Maximize",
+        "M4 8v-2a2 2 0 0 1 2 -2h2",
+        "M4 16v2a2 2 0 0 0 2 2h2",
+        "M16 4h2a2 2 0 0 1 2 2v2",
+        "M16 20h2a2 2 0 0 0 2 -2v-2",
+    ).also { maximizeIcon = it }
+
+private var maximizeIcon: ImageVector? = null
+
+// Tabler's « minimize », for exiting in-app full screen on media
+val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.Minimize: ImageVector
+    get() = minimizeIcon ?: tablerOutline(
+        "Minimize",
+        "M15 19v-2a2 2 0 0 1 2 -2h2",
+        "M15 5v2a2 2 0 0 0 2 2h2",
+        "M5 15h2a2 2 0 0 1 2 2v2",
+        "M5 9h2a2 2 0 0 0 2 -2v-2",
+    ).also { minimizeIcon = it }
+
+private var minimizeIcon: ImageVector? = null
