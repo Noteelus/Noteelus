@@ -2,10 +2,15 @@ package com.melanoxy.noteelus.data.agenda
 
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
+import com.melanoxy.noteelus.data.local.database.MIGRATION_24_25
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaTaskEntity
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
+import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
@@ -13,11 +18,13 @@ import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -43,6 +50,7 @@ class AgendaRepositoryTest {
             folderDao = db.folderDao(),
             containerDao = db.containerDao(),
             clock = testClock,
+            documentFileDao = db.documentFileDao(),
         )
     }
 
@@ -532,5 +540,143 @@ class AgendaRepositoryTest {
         repo.setTaskSubtaskDueDate(taskUuid, "s2", null)
         val afterClearDate = repo.observeWeekSnapshot(listOf(spaceId), spaceId, viewedWeek, today).first()
         assertEquals(emptyList(), afterClearDate.daySubtasksByDay["2026-12-17"].orEmpty())
+    }
+
+    @Test
+    fun linkAttachmentsToTasksAndSubtasksReportsHostNotesAndSurvivesMigration24To25() = runTest {
+        val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        val folderId = db.folderDao().insertLast(FolderEntity(name = "Admin", spaceId = spaceId))
+        val keychainContainer = db.containerDao().insertLast(
+            ContainerEntity(name = "Trousseau", spaceId = spaceId, isKeychain = true, isEncrypted = true)
+        )
+        val keychainFolder = db.folderDao().insertLast(FolderEntity(name = "Secrets", containerId = keychainContainer))
+
+        val attPdf = "11111111-1111-4111-8111-111111111111.pdf"
+        val attImg = "22222222-2222-4222-8222-222222222222.png"
+        val attSecret = "33333333-3333-4333-8333-333333333333.pdf"
+
+        val note1Uuid = "note-host-1"
+        val note2Uuid = "note-host-2"
+        db.noteDao().insertLast(
+            NoteEntity(
+                folderId = folderId,
+                uuid = note1Uuid,
+                title = "Factures 2026",
+                content = "![EDF novembre]($attPdf)\n[Site EDF](https://edf.fr)",
+            )
+        )
+        db.noteDao().insertLast(
+            NoteEntity(
+                folderId = folderId,
+                uuid = note2Uuid,
+                title = "Photos identité",
+                content = "![Planche ANTS]($attImg)\n![Copie EDF]($attPdf)",
+            )
+        )
+        db.noteDao().insertLast(
+            NoteEntity(
+                folderId = keychainFolder,
+                uuid = "note-keychain",
+                title = "Mots de passe",
+                content = "![Secret]($attSecret)",
+            )
+        )
+        db.documentFileDao().upsert(
+            DocumentFileEntity(
+                fileName = "facture-edf.pdf",
+                filePath = "/tmp/storage/$attPdf",
+                fileExtension = "pdf",
+                fileSize = 1024L,
+                uploadedInstant = Instant.fromEpochMilliseconds(fakeNow),
+                fileDescription = null,
+            )
+        )
+
+        val linkable = repo.observeLinkableAttachments(listOf(spaceId)).first()
+        // Keychain attachments and https links must NOT appear
+        assertEquals(setOf(attPdf, attImg), linkable.map { it.storedName }.toSet())
+        val pdfItem = linkable.single { it.storedName == attPdf }
+        val imgItem = linkable.single { it.storedName == attImg }
+        assertEquals("facture-edf.pdf", pdfItem.displayName)
+        assertEquals(listOf("Factures 2026", "Photos identité"), pdfItem.hostNotes.map { it.title })
+        assertEquals("Planche ANTS", imgItem.displayName)
+        assertEquals(listOf("Photos identité"), imgItem.hostNotes.map { it.title })
+
+        val today = AgendaDate(2026, 12, 15)
+        val viewedWeek = AgendaDate(2026, 12, 14)
+        val taskUuid = repo.addBoardTask(
+            spaceId = spaceId,
+            title = "Renouveler carte",
+            status = AgendaBoardStatus.TODO,
+            subtasks = listOf(
+                AgendaSubtask("s1", "Fournir justificatif", done = false),
+                AgendaSubtask("s2", "Joindre photo", done = false),
+            ),
+        )
+
+        // Link PJ to subtask s1 -> global parent task reports both host notes where attPdf lives!
+        repo.linkAttachmentToSubtask(taskUuid, "s1", attPdf, "facture-edf.pdf")
+        repo.linkAttachmentToSubtask(taskUuid, "s2", attImg, "Planche ANTS")
+
+        val snap1 = repo.observeWeekSnapshot(listOf(spaceId), spaceId, viewedWeek, today).first()
+        val tv1 = snap1.boardTodoTasks.single { it.task.uuid == taskUuid }
+        assertEquals("facture-edf.pdf", tv1.subtaskViews[0].linkedAttachment?.displayName)
+        assertEquals("Planche ANTS", tv1.subtaskViews[1].linkedAttachment?.displayName)
+        // Host notes are deduplicated across PJs ("Photos identité" appears only once even though both PJs reference it)
+        assertEquals(listOf("Factures 2026", "Photos identité"), tv1.allLinkedNotes.map { it.title })
+        assertEquals(listOf("facture-edf.pdf", "facture-edf.pdf"), tv1.allLinkedNotes.map { it.fromAttachmentLabel })
+        assertEquals(setOf(attPdf, attImg), tv1.allLinkedAttachments.map { it.storedName }.toSet())
+
+        // Unlinking s1's PJ leaves only note2Uuid (from s2's attImg)
+        repo.linkAttachmentToSubtask(taskUuid, "s1", null)
+        val snap2 = repo.observeWeekSnapshot(listOf(spaceId), spaceId, viewedWeek, today).first()
+        val tv2 = snap2.boardTodoTasks.single { it.task.uuid == taskUuid }
+        assertNull(tv2.subtaskViews[0].linkedAttachment)
+        assertEquals(listOf("Photos identité"), tv2.allLinkedNotes.map { it.title })
+
+        // Linking a PJ directly to the parent task reports its host notes too
+        repo.linkAttachmentToTask(taskUuid, attPdf)
+        val snap3 = repo.observeWeekSnapshot(listOf(spaceId), spaceId, viewedWeek, today).first()
+        val tv3 = snap3.boardTodoTasks.single { it.task.uuid == taskUuid }
+        assertEquals("facture-edf.pdf", tv3.linkedAttachment?.displayName)
+        assertEquals(listOf("Factures 2026", "Photos identité"), tv3.allLinkedNotes.map { it.title })
+
+        repo.linkAttachmentToTask(taskUuid, null)
+        val snap4 = repo.observeWeekSnapshot(listOf(spaceId), spaceId, viewedWeek, today).first()
+        assertNull(snap4.boardTodoTasks.single { it.task.uuid == taskUuid }.linkedAttachment)
+
+        // Verify MIGRATION_24_25 upgrades v24 schema without losing rows
+        val dir = Files.createTempDirectory("noteelus-mig25")
+        val dbFile = dir.resolve("v24.db").toFile()
+        try {
+            val conn = BundledSQLiteDriver().open(dbFile.absolutePath)
+            try {
+                conn.execSQL("PRAGMA user_version = 24")
+                conn.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `agenda_task` (" +
+                        "`uuid` TEXT NOT NULL PRIMARY KEY, " +
+                        "`spaceId` INTEGER NOT NULL, " +
+                        "`dateIso` TEXT, `weekIso` TEXT, `title` TEXT NOT NULL, " +
+                        "`done` INTEGER NOT NULL DEFAULT 0, `priority` INTEGER NOT NULL DEFAULT 0, " +
+                        "`linkedNoteUuid` TEXT, `position` INTEGER NOT NULL DEFAULT 0, " +
+                        "`updatedAt` INTEGER NOT NULL DEFAULT 0, `deletedAt` INTEGER, " +
+                        "`boardStatus` TEXT, `dueDateIso` TEXT, `completedAt` INTEGER, `subtasksJson` TEXT)"
+                )
+                conn.execSQL(
+                    "INSERT INTO `agenda_task` (`uuid`, `spaceId`, `title`) VALUES ('legacy-t1', 1, 'Tâche existante')"
+                )
+                MIGRATION_24_25.migrate(conn)
+                conn.prepare("SELECT `uuid`, `title`, `linkedAttachmentName` FROM `agenda_task` WHERE `uuid` = 'legacy-t1'").use { st ->
+                    assertTrue(st.step())
+                    assertEquals("legacy-t1", st.getText(0))
+                    assertEquals("Tâche existante", st.getText(1))
+                    assertTrue(st.isNull(2))
+                }
+            } finally {
+                conn.close()
+            }
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
     }
 }

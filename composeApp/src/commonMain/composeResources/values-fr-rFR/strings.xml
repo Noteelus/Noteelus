@@ -1948,7 +1948,8 @@
     <string name="agenda_board_subtask_edit_a11y">Modifier la sous-étape</string>
     <string name="agenda_board_subtask_delete_a11y">Supprimer la sous-étape</string>
     <string name="agenda_board_subtask_toggle_expand">Afficher ou masquer les sous-étapes</string>
-    <string name="agenda_board_subtask_link_note_a11y">Lier une note</string>
+    <string name="agenda_board_subtask_link_note_a11y">Lier une note ou une PJ</string>
+    <string name="agenda_board_subtask_unlink_attachment_a11y">Dissocier la pièce jointe</string>
     <string name="agenda_board_subtask_unlink_note_a11y">Retirer la note</string>
     <string name="agenda_board_subtask_clear_date_a11y">Retirer la date</string>
     <string name="agenda_board_subtask_remove_from_day">Retirer de ce jour</string>
@@ -1966,7 +1967,8 @@
     <string name="agenda_menu_repeat_weekly">Répéter chaque semaine</string>
     <string name="agenda_menu_promote_event">Promouvoir en RDV Google Agenda</string>
     <string name="agenda_menu_remove_magnet">Retirer ce magnet</string>
-    <string name="agenda_menu_link_note">Lier une note…</string>
+    <string name="agenda_menu_link_note">Lier une note ou une PJ…</string>
+    <string name="agenda_menu_unlink_attachment">Dissocier la pièce jointe</string>
     <string name="agenda_menu_unlink_note">Retirer le lien</string>
     <string name="agenda_menu_toggle_priority">Basculer priorité</string>
     <string name="agenda_menu_delete_task">Supprimer la tâche</string>
@@ -2069,6 +2071,11 @@
     <string name="agenda_note_picker_create_agenda_folder">+ Créer le dossier « Agenda »</string>
     <string name="agenda_note_picker_create_confirm">Créer et associer</string>
     <string name="agenda_note_picker_switch_to_create">Créer « %1$s »…</string>
+    <string name="agenda_note_or_attachment_picker_title">Lier une note ou une PJ</string>
+    <string name="agenda_note_picker_tab_notes">Notes</string>
+    <string name="agenda_note_picker_tab_attachments">Pièces jointes</string>
+    <string name="agenda_note_picker_search_attachments">Filtrer les pièces jointes ou notes…</string>
+    <string name="agenda_note_picker_attachments_empty">Aucune pièce jointe disponible dans ces Spaces.</string>
     <string name="agenda_menu_detach_day_note">Retirer du jour</string>
     <string name="agenda_a11y_magnet_options">Options du magnet</string>
     <string name="agenda_a11y_task_options">Options de la tâche</string>

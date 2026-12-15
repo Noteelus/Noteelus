@@ -1953,7 +1953,8 @@
     <string name="agenda_board_subtask_edit_a11y">Alt adımı düzenle</string>
     <string name="agenda_board_subtask_delete_a11y">Alt adımı kaldır</string>
     <string name="agenda_board_subtask_toggle_expand">Alt adımları göster veya gizle</string>
-    <string name="agenda_board_subtask_link_note_a11y">Not bağla</string>
+    <string name="agenda_board_subtask_link_note_a11y">Not veya ek bağla</string>
+    <string name="agenda_board_subtask_unlink_attachment_a11y">Eki kaldır</string>
     <string name="agenda_board_subtask_unlink_note_a11y">Not bağlantısını kaldır</string>
     <string name="agenda_board_subtask_clear_date_a11y">Tarihi kaldır</string>
     <string name="agenda_board_subtask_remove_from_day">Bu günden kaldır</string>
@@ -1971,7 +1972,8 @@
     <string name="agenda_menu_repeat_weekly">Her hafta tekrarla</string>
     <string name="agenda_menu_promote_event">Google Takvim etkinliğine dönüştür</string>
     <string name="agenda_menu_remove_magnet">Mıknatısı kaldır</string>
-    <string name="agenda_menu_link_note">Not bağla…</string>
+    <string name="agenda_menu_link_note">Not veya ek bağla…</string>
+    <string name="agenda_menu_unlink_attachment">Eki kaldır</string>
     <string name="agenda_menu_unlink_note">Not bağlantısını kaldır</string>
     <string name="agenda_menu_toggle_priority">Önceliği değiştir</string>
     <string name="agenda_menu_delete_task">Görevi sil</string>
@@ -2074,6 +2076,11 @@
     <string name="agenda_note_picker_create_agenda_folder">+ "Agenda" klasörü oluştur</string>
     <string name="agenda_note_picker_create_confirm">Oluştur ve bağla</string>
     <string name="agenda_note_picker_switch_to_create">"%1$s" oluştur…</string>
+    <string name="agenda_note_or_attachment_picker_title">Not veya ek bağla</string>
+    <string name="agenda_note_picker_tab_notes">Notlar</string>
+    <string name="agenda_note_picker_tab_attachments">Ekler</string>
+    <string name="agenda_note_picker_search_attachments">Ekleri veya notları filtrele…</string>
+    <string name="agenda_note_picker_attachments_empty">Bu Space alanlarında ek bulunmuyor.</string>
     <string name="agenda_menu_detach_day_note">Günden kaldır</string>
     <string name="agenda_a11y_magnet_options">Mıknatıs seçenekleri</string>
     <string name="agenda_a11y_task_options">Görev seçenekleri</string>

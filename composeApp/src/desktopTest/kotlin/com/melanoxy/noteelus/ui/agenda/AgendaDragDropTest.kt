@@ -21,7 +21,11 @@ import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.agenda.AgendaCalendarSyncStatus
 import com.melanoxy.noteelus.data.agenda.AgendaDate
 import com.melanoxy.noteelus.data.agenda.AgendaDesktopViewMode
+import com.melanoxy.noteelus.data.agenda.AgendaLinkableAttachment
+import com.melanoxy.noteelus.data.agenda.AgendaLinkableNote
+import com.melanoxy.noteelus.data.agenda.AgendaLinkedNoteRef
 import com.melanoxy.noteelus.data.agenda.AgendaPreferences
+import com.melanoxy.noteelus.data.agenda.AgendaResolvedAttachmentInfo
 import com.melanoxy.noteelus.data.agenda.AgendaResolvedNoteInfo
 import com.melanoxy.noteelus.data.agenda.AgendaScheduledSubtaskView
 import com.melanoxy.noteelus.data.agenda.AgendaSubtaskView
@@ -41,6 +45,7 @@ import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryD
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaBoardPanel
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaBoardTaskDialog
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaDesktopContent
+import com.melanoxy.noteelus.ui.screens.agenda.AgendaNotePickerDialog
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaUiCallbacks
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.Notee
@@ -1514,7 +1519,7 @@ class AgendaDragDropTest {
                         defaultAccent = AccentColor.Coral,
                         syncStatus = AgendaCalendarSyncStatus.Synced(0L),
                         isCalendarConnected = false,
-                        boardHeightDp = 260f,
+                        boardHeightDp = 320f,
                         callbacks = callbacks(
                             onOpenNote = { openedNotes += it },
                             onPlace = { _, _ -> },
@@ -1584,6 +1589,352 @@ class AgendaDragDropTest {
                     scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_add_bt-other-2" },
                     "Clicking outside must collapse the expanded task card",
                 )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun hoveringSubtasksAndDayTasksProducesZeroLayoutShift() {
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.FRENCH)
+        try {
+            val spaces = sampleSpaces()
+            val (today, baseSnapshot) = sampleSnapshot()
+
+            val sub1 = AgendaSubtask("s1", "Pré-inscription", done = false)
+            val sub2 = AgendaSubtask("s2", "RDV mairie", done = false, dueDateIso = "2026-12-10", linkedNoteUuid = "n-s2")
+            val sub3 = AgendaSubtask("s3", "Photos d'identité", done = false)
+
+            val boardTask = AgendaTaskView(
+                task = AgendaTaskEntity(
+                    uuid = "bt-hover",
+                    spaceId = 1L,
+                    title = "Carte d'identité",
+                    boardStatus = AgendaBoardStatus.TODO.wire,
+                    subtasksJson = AgendaSubtaskCodec.encode(listOf(sub1, sub2, sub3)),
+                ),
+                linkedNoteId = null,
+                linkedNoteTitle = null,
+                resolvedSubtaskNotesByUuid = mapOf("n-s2" to AgendaResolvedNoteInfo(201L, "Mairie")),
+            )
+            val dayTask = AgendaTaskView(
+                task = AgendaTaskEntity(
+                    uuid = "dt-hover",
+                    spaceId = 1L,
+                    dateIso = today.toIso(),
+                    title = "Appeler la mairie",
+                ),
+                linkedNoteId = null,
+                linkedNoteTitle = null,
+            )
+            val scheduledSub = AgendaScheduledSubtaskView(
+                parentTaskUuid = "bt-hover",
+                parentTaskTitle = "Carte d'identité",
+                parentTaskPriority = false,
+                parentTaskBoardStatus = AgendaBoardStatus.TODO.wire,
+                subtaskView = AgendaSubtaskView(sub2, 201L, "Mairie"),
+            )
+
+            val snapshot = baseSnapshot.copy(
+                boardTodoTasks = listOf(boardTask),
+                dayTasksByDay = mapOf(today.toIso() to listOf(dayTask)),
+                daySubtasksByDay = mapOf(today.toIso() to listOf(scheduledSub)),
+            )
+
+            TestScene(width = 1600, height = 960, density = 1f) {
+                NoteeTheme(themeMode = ThemeMode.Light, accent = AccentColor.Coral) {
+                    AgendaDesktopContent(
+                        snapshot = snapshot,
+                        today = today,
+                        selectedDateIso = today.toIso(),
+                        viewMode = AgendaDesktopViewMode.Columns,
+                        stripOpen = true,
+                        spaces = spaces,
+                        activeSpace = spaces.first(),
+                        defaultAccent = AccentColor.Coral,
+                        syncStatus = AgendaCalendarSyncStatus.Synced(0L),
+                        isCalendarConnected = false,
+                        boardHeightDp = 260f,
+                        callbacks = callbacks { _, _ -> },
+                    )
+                }
+            }.use { scene ->
+                scene.renderFrame()
+                val pill = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtasks_pill_bt-hover" },
+                )
+                scene.clickAt(pill.center.x, pill.center.y)
+                scene.renderFrame()
+
+                val tags = listOf(
+                    "agenda_board_subtask_row_s1",
+                    "agenda_board_subtask_row_s2",
+                    "agenda_board_subtask_row_s3",
+                    "agenda_board_subtask_add_bt-hover",
+                    "agenda_day_scheduled_subtask_s2",
+                )
+
+                fun snapshotBounds(): Map<String, androidx.compose.ui.geometry.Rect> =
+                    tags.associateWith { tag ->
+                        assertNotNull(
+                            scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == tag },
+                            "Missing bounds for $tag",
+                        )
+                    }
+
+                val baseline = snapshotBounds()
+                val dateChipBaseline = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_date_chip_s2" },
+                )
+                val noteChipBaseline = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_note_chip_s2" },
+                )
+                val dayTaskBaseline = assertNotNull(scene.boundsOf(textEquals("Appeler la mairie")))
+
+                for (hoverTag in listOf(
+                    "agenda_board_subtask_row_s1",
+                    "agenda_board_subtask_row_s2",
+                    "agenda_board_subtask_row_s3",
+                    "agenda_day_scheduled_subtask_s2",
+                )) {
+                    val target = baseline.getValue(hoverTag)
+                    scene.hoverAt(target.center.x, target.center.y)
+                    scene.renderFrame()
+
+                    val after = snapshotBounds()
+                    for (tag in tags) {
+                        assertEquals(
+                            baseline.getValue(tag).top,
+                            after.getValue(tag).top,
+                            "Top shifted for $tag while hovering $hoverTag",
+                        )
+                        assertEquals(
+                            baseline.getValue(tag).bottom,
+                            after.getValue(tag).bottom,
+                            "Bottom shifted for $tag while hovering $hoverTag",
+                        )
+                    }
+                    val dateChipAfter = assertNotNull(
+                        scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_date_chip_s2" },
+                    )
+                    val noteChipAfter = assertNotNull(
+                        scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_note_chip_s2" },
+                    )
+                    assertEquals(dateChipBaseline, dateChipAfter, "Date chip bounds shifted while hovering $hoverTag")
+                    assertEquals(noteChipBaseline, noteChipAfter, "Note chip bounds shifted while hovering $hoverTag")
+
+                    val dayTaskAfter = assertNotNull(scene.boundsOf(textEquals("Appeler la mairie")))
+                    assertEquals(dayTaskBaseline, dayTaskAfter, "Day task shifted while hovering $hoverTag")
+                }
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun subtaskAttachmentChipOpensUnlinksReportsHostNotesAndPickerSelectsAttachment() {
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.FRENCH)
+        try {
+            val spaces = sampleSpaces()
+            val (today, baseSnapshot) = sampleSnapshot()
+            val attPdf = "11111111-1111-4111-8111-111111111111.pdf"
+            val attPng = "22222222-2222-4222-8222-222222222222.png"
+
+            val hostNoteRef = AgendaLinkedNoteRef(
+                noteUuid = "n-factures",
+                noteId = 301L,
+                title = "Factures 2026",
+            )
+            val resolvedPdf = AgendaResolvedAttachmentInfo(
+                storedName = attPdf,
+                displayName = "facture-edf.pdf",
+                extension = "pdf",
+                hostNotes = listOf(hostNoteRef),
+            )
+            val sub1 = AgendaSubtask(
+                id = "s1",
+                title = "Justificatif domicile",
+                done = false,
+                linkedAttachmentName = attPdf,
+                linkedAttachmentLabel = "facture-edf.pdf",
+            )
+            val boardTask = AgendaTaskView(
+                task = AgendaTaskEntity(
+                    uuid = "bt-pj",
+                    spaceId = 1L,
+                    title = "Passeport",
+                    boardStatus = AgendaBoardStatus.TODO.wire,
+                    subtasksJson = AgendaSubtaskCodec.encode(listOf(sub1)),
+                ),
+                linkedNoteId = null,
+                linkedNoteTitle = null,
+                resolvedSubtaskAttachmentsByName = mapOf(attPdf.lowercase() to resolvedPdf),
+            )
+
+            val snapshot = baseSnapshot.copy(boardTodoTasks = listOf(boardTask))
+            var openedAtt: AgendaResolvedAttachmentInfo? = null
+            var openedNoteId: Long? = null
+            var unlinkedSubAtt: Pair<String, String>? = null
+
+            TestScene(width = 1600, height = 960, density = 1f) {
+                NoteeTheme(themeMode = ThemeMode.Light, accent = AccentColor.Coral) {
+                    AgendaDesktopContent(
+                        snapshot = snapshot,
+                        today = today,
+                        selectedDateIso = today.toIso(),
+                        viewMode = AgendaDesktopViewMode.Columns,
+                        stripOpen = true,
+                        spaces = spaces,
+                        activeSpace = spaces.first(),
+                        defaultAccent = AccentColor.Coral,
+                        syncStatus = AgendaCalendarSyncStatus.Synced(0L),
+                        isCalendarConnected = false,
+                        boardHeightDp = 320f,
+                        callbacks = AgendaUiCallbacks(
+                            onClose = {},
+                            onShiftWeek = {},
+                            onResetToday = {},
+                            onSelectDay = {},
+                            onSetDesktopViewMode = {},
+                            onToggleStripOpen = {},
+                            onSyncCalendar = {},
+                            onOpenCalendarSettings = {},
+                            onOpenNewEvent = {},
+                            onEditEvent = {},
+                            onOpenAddDayTask = {},
+                            onOpenAddWeeklyTask = {},
+                            onToggleTaskDone = {},
+                            onToggleTaskPriority = {},
+                            onLinkNoteToTask = {},
+                            onUnlinkNoteFromTask = {},
+                            onDeleteTask = {},
+                            onPlaceMagnet = { _, _ -> },
+                            onToggleMagnetDone = {},
+                            onEditMagnetDetail = {},
+                            onToggleMagnetRepeat = {},
+                            onPromoteMagnetToEvent = {},
+                            onDeleteMagnetInstance = {},
+                            onOpenMagnetManager = {},
+                            onEditWeeklyGoal = {},
+                            onRolloverPreviousWeek = {},
+                            onDismissRollover = {},
+                            onOpenPinNotePicker = {},
+                            onUnpinNote = {},
+                            onOpenNote = { openedNoteId = it },
+                            onOpenAttachment = { openedAtt = it },
+                            onUnlinkAttachmentFromSubtask = { taskUuid, subId -> unlinkedSubAtt = taskUuid to subId },
+                        ),
+                    )
+                }
+            }.use { scene ->
+                scene.renderFrame()
+                // Expand task card
+                val pill = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtasks_pill_bt-pj" },
+                )
+                scene.clickAt(pill.center.x, pill.center.y)
+                scene.renderFrame()
+
+                // Verify overall task reports host note ("Factures 2026") where PJ lives
+                val hostNoteChip = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_aggregated_note_n-factures" },
+                )
+                // Hovering subtask with PJ chip must produce zero layout shift
+                val rowBefore = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_row_s1" },
+                )
+                val pjChipBefore = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_attachment_chip_s1" },
+                )
+                scene.hoverAt(rowBefore.center.x, rowBefore.center.y)
+                scene.renderFrame()
+                val rowAfter = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_row_s1" },
+                )
+                val pjChipAfter = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_attachment_chip_s1" },
+                )
+                assertEquals(rowBefore.top, rowAfter.top)
+                assertEquals(rowBefore.bottom, rowAfter.bottom)
+                assertEquals(pjChipBefore, pjChipAfter)
+
+                // Clicking PJ chip opens attachment
+                scene.clickAt(pjChipAfter.center.x, pjChipAfter.center.y)
+                scene.renderFrame()
+                assertEquals(attPdf, openedAtt?.storedName)
+
+                // Clicking host note opens Factures 2026 (301L)
+                scene.clickAt(hostNoteChip.center.x, hostNoteChip.center.y)
+                scene.renderFrame()
+                assertEquals(301L, openedNoteId)
+
+                // Clicking unlink X triggers onUnlinkAttachmentFromSubtask
+                val unlinkBtn = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_unlink_attachment_s1" },
+                )
+                scene.clickAt(unlinkBtn.center.x, unlinkBtn.center.y)
+                scene.renderFrame()
+                assertEquals("bt-pj" to "s1", unlinkedSubAtt)
+            }
+
+            // Picker dialog: switch to Pièces jointes tab, filter by host note title, and pick attachment
+            var pickedAtt: AgendaLinkableAttachment? = null
+            TestScene(width = 900, height = 700, density = 1f) {
+                NoteeTheme(themeMode = ThemeMode.Light, accent = AccentColor.Coral) {
+                    AgendaNotePickerDialog(
+                        notes = listOf(AgendaLinkableNote(301L, "n-factures", 1L, "Factures 2026")),
+                        attachments = listOf(
+                            AgendaLinkableAttachment(
+                                storedName = attPdf,
+                                displayName = "facture-edf.pdf",
+                                extension = "pdf",
+                                spaceId = 1L,
+                                hostNotes = listOf(AgendaLinkableNote(301L, "n-factures", 1L, "Factures 2026")),
+                            ),
+                            AgendaLinkableAttachment(
+                                storedName = attPng,
+                                displayName = "photo-passeport.png",
+                                extension = "png",
+                                spaceId = 1L,
+                                hostNotes = listOf(AgendaLinkableNote(302L, "n-photos", 1L, "Studio Photo")),
+                            ),
+                        ),
+                        spaces = spaces,
+                        onDismiss = {},
+                        onPick = {},
+                        onPickAttachment = { pickedAtt = it },
+                    )
+                }
+            }.use { scene ->
+                scene.renderFrame()
+                val attTab = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_tab_attachments" },
+                )
+                scene.clickAt(attTab.center.x, attTab.center.y)
+                scene.renderFrame()
+
+                val searchBox = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_search_attachments" },
+                )
+                scene.clickAt(searchBox.center.x, searchBox.center.y)
+                scene.renderFrame()
+                scene.typeText("Factures")
+                scene.renderFrame()
+
+                assertEquals(
+                    null,
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_attachment_$attPng" },
+                )
+                val pdfRow = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_picker_attachment_$attPdf" },
+                )
+                scene.clickAt(pdfRow.center.x, pdfRow.center.y)
+                scene.renderFrame()
+                assertEquals(attPdf, pickedAtt?.storedName)
             }
         } finally {
             Locale.setDefault(prevLocale)

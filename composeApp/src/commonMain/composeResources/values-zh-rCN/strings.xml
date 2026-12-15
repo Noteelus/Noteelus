@@ -1925,7 +1925,8 @@
     <string name="agenda_board_subtask_edit_a11y">编辑子步骤</string>
     <string name="agenda_board_subtask_delete_a11y">删除子步骤</string>
     <string name="agenda_board_subtask_toggle_expand">显示或隐藏子步骤</string>
-    <string name="agenda_board_subtask_link_note_a11y">关联笔记</string>
+    <string name="agenda_board_subtask_link_note_a11y">关联笔记或附件</string>
+    <string name="agenda_board_subtask_unlink_attachment_a11y">取消关联附件</string>
     <string name="agenda_board_subtask_unlink_note_a11y">取消关联笔记</string>
     <string name="agenda_board_subtask_clear_date_a11y">清除日期</string>
     <string name="agenda_board_subtask_remove_from_day">从此日移除</string>
@@ -1943,7 +1944,8 @@
     <string name="agenda_menu_repeat_weekly">每周重复</string>
     <string name="agenda_menu_promote_event">转为 Google 日历事件</string>
     <string name="agenda_menu_remove_magnet">移除磁贴</string>
-    <string name="agenda_menu_link_note">关联笔记…</string>
+    <string name="agenda_menu_link_note">关联笔记或附件…</string>
+    <string name="agenda_menu_unlink_attachment">取消关联附件</string>
     <string name="agenda_menu_unlink_note">取消关联</string>
     <string name="agenda_menu_toggle_priority">切换优先级</string>
     <string name="agenda_menu_delete_task">删除任务</string>
@@ -2046,6 +2048,11 @@
     <string name="agenda_note_picker_create_agenda_folder">+ 创建“Agenda”文件夹</string>
     <string name="agenda_note_picker_create_confirm">创建并关联</string>
     <string name="agenda_note_picker_switch_to_create">创建“%1$s”…</string>
+    <string name="agenda_note_or_attachment_picker_title">关联笔记或附件</string>
+    <string name="agenda_note_picker_tab_notes">笔记</string>
+    <string name="agenda_note_picker_tab_attachments">附件</string>
+    <string name="agenda_note_picker_search_attachments">筛选附件或笔记…</string>
+    <string name="agenda_note_picker_attachments_empty">这些 Space 中暂无可用附件。</string>
     <string name="agenda_menu_detach_day_note">从此日移除</string>
     <string name="agenda_a11y_magnet_options">磁贴选项</string>
     <string name="agenda_a11y_task_options">任务选项</string>

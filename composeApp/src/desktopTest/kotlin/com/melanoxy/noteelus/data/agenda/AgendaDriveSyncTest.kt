@@ -111,4 +111,43 @@ class AgendaDriveSyncTest {
         assertEquals(null, decoded[1].dueDateIso)
         assertEquals(null, decoded[1].linkedNoteUuid)
     }
+
+    @Test
+    fun attachmentLinksRoundTripAcrossCodecAndDriveSync() {
+        val attName = "11111111-1111-4111-8111-111111111111.pdf"
+        val taskAtt = "22222222-2222-4222-8222-222222222222.png"
+        val encoded = com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec.encode(
+            listOf(
+                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask(
+                    id = "s1",
+                    title = "Joindre facture",
+                    done = false,
+                    linkedAttachmentName = attName,
+                    linkedAttachmentLabel = "facture-edf.pdf",
+                )
+            )
+        )
+        assertNotNull(encoded)
+        val merged = mergeAgendaPayloads(
+            local = AgendaDrivePayload(
+                tasks = listOf(
+                    AgendaTaskDto(
+                        uuid = "t-att",
+                        title = "Dossier",
+                        linkedAttachmentName = taskAtt,
+                        subtasksJson = encoded,
+                        updatedAt = 500L,
+                    )
+                ),
+            ),
+            remote = AgendaDrivePayload(
+                tasks = listOf(AgendaTaskDto("t-att", title = "Dossier", updatedAt = 100L)),
+            ),
+        )
+        val dto = merged.tasks.single()
+        assertEquals(taskAtt, dto.linkedAttachmentName)
+        val decoded = com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec.decode(dto.subtasksJson)
+        assertEquals(attName, decoded.single().linkedAttachmentName)
+        assertEquals("facture-edf.pdf", decoded.single().linkedAttachmentLabel)
+    }
 }
