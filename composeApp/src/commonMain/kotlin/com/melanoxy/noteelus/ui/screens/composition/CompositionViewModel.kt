@@ -60,7 +60,9 @@ import com.melanoxy.noteelus.data.services.FileStorageManager
 import noteelus.composeapp.generated.resources.snackbar_media_export_failed
 import noteelus.composeapp.generated.resources.snackbar_media_export_saved
 import com.melanoxy.noteelus.data.services.NoteeManager
+import com.melanoxy.noteelus.data.services.PdfDocumentRenderer
 import com.melanoxy.noteelus.data.services.SoundPlayer
+import com.melanoxy.noteelus.data.services.UnsupportedPdfDocumentRenderer
 import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.utils.NativeText
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
@@ -457,6 +459,7 @@ class CompositionViewModel(
     private val savingCopyNames = mutableSetOf<String>()
     private val soundPlayer: SoundPlayer by inject()
     private val videoPlayer: VideoPlayer by inject()
+    private val pdfRenderer: PdfDocumentRenderer = getKoin().getOrNull() ?: UnsupportedPdfDocumentRenderer
     private val webClipRefresher: WebClipRefresher = getKoin().getOrNull() ?: UnavailableWebClipRefresher
     // Brings the files of a note from Drive; none where Drive is not in the graph
     private val driveSync: com.melanoxy.noteelus.data.drive.DriveSync? = getKoin().getOrNull()
@@ -534,6 +537,7 @@ class CompositionViewModel(
             noteEditorSession.editorStateFlow.value.noteId?.let { vault?.containerOfNote(it)?.uuid }
         },
         onActiveMediaChanged = { name -> noteeManager.setActivePlaybackMedia(name) },
+        pdfRenderer = { pdfRenderer },
     )
 
     // An attachment with what its chip or its player does
@@ -592,6 +596,9 @@ class CompositionViewModel(
                 onStopPlayback = attachments::stop,
                 onPauseIfPlaying = attachments::pauseIfPlaying,
                 onFullWindow = attachments::openFullWindow,
+                pdfInfoOf = attachments::pdfInfoOf,
+                pdfPageOf = attachments::pdfPageOf,
+                viewsPdfItself = attachments.viewsPdfItself(),
                 onEditCaption = paragraph?.let { block -> calls.of1(item.key, "caption") { file -> openCaptionDialog(bufferId, block, file) } },
                 onRenameCaption = paragraph?.let { block ->
                     calls.of2(item.key, "rename caption") { file, caption -> writeEmbedCaption(bufferId, block, file, caption) }
@@ -654,6 +661,7 @@ class CompositionViewModel(
                     item.uiState.kind == NoteeAttachmentKind.Gallery ||
                         item.uiState.kind == NoteeAttachmentKind.Video ||
                         item.uiState.kind == NoteeAttachmentKind.Audio ||
+                        item.uiState.kind == NoteeAttachmentKind.Pdf ||
                         item.uiState.kind == NoteeAttachmentKind.File ||
                         item.uiState.kind == NoteeAttachmentKind.OnlineOnly
                 }?.let {
@@ -1112,6 +1120,7 @@ class CompositionViewModel(
                                     viewModelScope.launch(Dispatchers.Main) {
                                         when (kind) {
                                             NoteeAttachmentKind.Video, NoteeAttachmentKind.Audio -> attachments.playOrPause(readyFile)
+                                            NoteeAttachmentKind.Pdf -> if (!attachments.viewsPdfItself()) attachments.open(readyFile)
                                             NoteeAttachmentKind.File -> attachments.open(readyFile)
                                             else -> Unit
                                         }

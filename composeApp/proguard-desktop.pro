@@ -76,3 +76,12 @@
 # ONNX Runtime (EmbeddingGemma 2 local semantic search)
 -keep class ai.onnxruntime.** { *; }
 -dontwarn ai.onnxruntime.**
+
+# Apache PDFBox (in-app PDF page rendering on Desktop)
+-keep class org.apache.pdfbox.** { *; }
+-keep class org.apache.fontbox.** { *; }
+-keep class org.apache.commons.logging.** { *; }
+-dontwarn org.apache.pdfbox.**
+-dontwarn org.apache.fontbox.**
+-dontwarn org.apache.commons.logging.**
+-dontwarn org.bouncycastle.**

@@ -25,6 +25,9 @@ import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.SealedFileOpener
 import com.melanoxy.noteelus.data.vault.SystemClipboard
 import com.melanoxy.noteelus.data.services.MediaSoundPlayer
+import com.melanoxy.noteelus.data.services.AndroidPdfDocumentRenderer
+import com.melanoxy.noteelus.data.services.PdfDocumentRenderer
+import com.melanoxy.noteelus.data.services.SealedPdfDocumentRenderer
 import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.data.services.MediaEditorEngine
@@ -80,6 +83,10 @@ actual fun platformModule(
     single<VideoPlayer> {
         val koinScope = this
         MediaVideoPlayer(androidContext()) { koinScope.getOrNullIfOpen<ContainerVault>() }
+    }
+    single<PdfDocumentRenderer> {
+        val koinScope = this
+        SealedPdfDocumentRenderer(AndroidPdfDocumentRenderer()) { koinScope.getOrNullIfOpen<ContainerVault>() }
     }
     single<MediaEditorEngine> { AndroidMediaEditorEngine() }
     single<DeviceSettings> { AndroidDeviceSettings(androidContext()) }

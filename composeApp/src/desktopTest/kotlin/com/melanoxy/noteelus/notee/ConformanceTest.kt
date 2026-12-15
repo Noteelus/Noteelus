@@ -497,7 +497,7 @@ class ConformanceTest {
         shows(67, "![a](a.jpg)\n![b](b.jpg)", "Attachment(Gallery)[a.jpg · b.jpg]")
         shows(67, "![a](a.jpg) ![b](b.jpg)", "Attachment(Gallery)[a.jpg · b.jpg]")
         shows(68, "![son](x.M4A)", "Attachment(Audio)['son' x.M4A]")
-        shows(68, "![t](x.pdf)", "Attachment(File)['t' x.pdf]")
+        shows(68, "![t](x.pdf)", "Attachment(Pdf)['t' x.pdf]")
         shows(69, "![a](a.jpg){width=50%}", "Attachment(Gallery)[a.jpg⚠]")
         shows(70, "![a](absent.jpg)", "Attachment(Missing)['a' absent.jpg]")
 
@@ -869,7 +869,7 @@ class ConformanceTest {
             "Attachment(Gallery w=50% align=right)[p.jpg rot=180 · p.jpg crop=0,0,50,50]"
         )
         shows(217, "![son](s.mp3){w=50%}", "Attachment(Audio)['son' s.mp3⚠]")
-        shows(217, "![t](t.pdf){rot=90}", "Attachment(File)['t' t.pdf⚠]")
+        shows(217, "![t](t.pdf){rot=90}", "Attachment(Pdf)['t' t.pdf⚠]")
         shows(218, "![a](absent.jpg){w=50%}", "Attachment(Missing)['a' absent.jpg]")
         shows(218, "![b](absent.jpg){w=2%}", "Attachment(Missing)['b' absent.jpg⚠]")
         times(219, "the writers of one key") {

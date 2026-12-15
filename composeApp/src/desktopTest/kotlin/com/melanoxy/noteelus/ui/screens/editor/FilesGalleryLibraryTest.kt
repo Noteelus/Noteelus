@@ -26,6 +26,7 @@ import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.a11y_gallery_back
 import noteelus.composeapp.generated.resources.a11y_gallery_close
+import noteelus.composeapp.generated.resources.action_item_files
 import noteelus.composeapp.generated.resources.composition_large_close
 import noteelus.composeapp.generated.resources.dialog_box_confirm_add_new_files
 import noteelus.composeapp.generated.resources.dialog_box_confirm_add_old_files
@@ -144,7 +145,7 @@ class FilesGalleryLibraryTest {
         )
         // What the bars' item sends
         val sent = mutableListOf<ActionBarAction>()
-        actionStateItems { sent += it }.single { it.isAPlace }.onClick!!()
+        actionStateItems { sent += it }.single { it.isAPlace && it.labelResourceId == Res.string.action_item_files }.onClick!!()
         assertEquals(listOf<ActionBarAction>(ActionBarAction.OpenFilesLibrary), sent)
 
         scene().use { screen ->
@@ -158,7 +159,7 @@ class FilesGalleryLibraryTest {
             val entry = checkNotNull(screen.boundsOf(described("Fichiers"))) { "the bar's « Fichiers »" }
             val share = checkNotNull(screen.boundsOf(described("Partager")))
             assertTrue(entry.top > share.bottom + 100, "at the foot of the bar, apart from the actions: $entry under $share")
-            assertTrue(entry.bottom > 640 - 60, "at the foot of the window")
+            assertTrue(entry.bottom > 640 - 120, "at the foot of the window")
             screen.clickAt(entry.center.x, entry.center.y)
             app.waitUntil("the library is shown") { screen.isLibraryShown() }
             screen.showTheAnimationsToTheEnd()
@@ -257,23 +258,23 @@ class FilesGalleryLibraryTest {
     fun aHeldPressOpensAPictureLargeAndTheArrowsWalkThePicturesShown() = runBlocking {
         val a = stored("a.png", "a")
         delay(5)
-        val pdf = stored("devis.pdf", "devis")
+        val raw = stored("devis.zip", "devis")
         delay(5)
         val b = stored("b.png", "b")
         delay(5)
         val c = stored("c.png", "c")
-        app.folder("Projets", "Trois" to "![Aube]($a)\n\n![devis]($pdf)\n\n![Brume]($b)\n\n![Crique]($c)")
+        app.folder("Projets", "Trois" to "![Aube]($a)\n\n![devis]($raw)\n\n![Brume]($b)\n\n![Crique]($c)")
         scene().use { screen ->
             screen.openTheLibrary()
             app.waitUntil("the files are listed") { screen.tiles().size == 4 }
-            // The newest first: Crique, Brume, devis, Aube. Three pictures
+            // The newest first: Crique, Brume, devis.zip, Aube. Three pictures
             val at = checkNotNull(screen.boundsOf(tileNamed("Brume"))).center
             screen.longPressAt(at.x, at.y)
             app.waitUntil("the large view is shown") { screen.isLargeShown() }
             screen.showTheAnimationsToTheEnd()
             assertTrue(screen.texts.any { "2 / 3" in it.first }, screen.texts.map { it.first }.toString())
             screen.pressKey(Key.DirectionRight)
-            app.waitUntil("the next picture, past the PDF") { screen.texts.any { "3 / 3" in it.first } }
+            app.waitUntil("the next picture, past the archive") { screen.texts.any { "3 / 3" in it.first } }
             assertTrue(screen.texts.any { "Aube" in it.first })
             screen.pressKey(Key.DirectionLeft)
             screen.pressKey(Key.DirectionLeft)
@@ -293,17 +294,17 @@ class FilesGalleryLibraryTest {
             assertTrue(screen.texts.any { "2 / 3" in it.first })
             screen.pressKey(Key.Escape)
             app.waitUntil("the large view closed") { !screen.isLargeShown() }
-            // Space on the PDF, which has no large view, chooses it
+            // Space on the archive, which has no large view, chooses it
             screen.pressKey(Key.DirectionRight)
             screen.pressKey(Key.Spacebar)
-            app.waitUntil("the PDF is chosen") { screen.texts.any { it.first == "Trois" } }
+            app.waitUntil("the archive is chosen") { screen.texts.any { it.first == "Trois" } }
             assertFalse(screen.isLargeShown())
         }
     }
 
-    // Videos and sounds open in the large view (via long press, the hover button, or the bottom
-    // bar's button) and can be navigated alongside pictures; PDFs open via FileOpener without
-    // leaving the library, and closing the library stops playback
+    // Videos, sounds and PDFs open in the large view (via long press, the hover button, or the bottom
+    // bar's button) and can be navigated alongside pictures; other raw files open via FileOpener
+    // without leaving the library, and closing the library stops playback
     @Test
     fun videosSoundsAndPdfsCanAllBeOpenedFromTheLibrary() = runBlocking {
         val photo = stored("plage.png", "plage")
@@ -313,13 +314,15 @@ class FilesGalleryLibraryTest {
         val audio = stored("minuteur.wav", "minuteur")
         delay(5)
         val pdf = stored("hotel.pdf", "hotel")
+        delay(5)
+        val zip = stored("archive.zip", "archive")
         app.folder(
             "Projets",
-            "Voyage" to "![Plage du sud]($photo)\n\n![Vagues bleues]($clip)\n\n![Minuteur four]($audio)\n\n![Réservation hôtel]($pdf)",
+            "Voyage" to "![Plage du sud]($photo)\n\n![Vagues bleues]($clip)\n\n![Minuteur four]($audio)\n\n![Réservation hôtel]($pdf)\n\n![Sauvegarde]($zip)",
         )
         scene().use { screen ->
             screen.openTheLibrary()
-            app.waitUntil("all 4 files are listed") { screen.tiles().size == 4 }
+            app.waitUntil("all 5 files are listed") { screen.tiles().size == 5 }
 
             // 1. Selecting a video (with no note open) offers « Agrandir » in the bottom bar
             screen.clickTile("Vagues bleues")
@@ -328,11 +331,11 @@ class FilesGalleryLibraryTest {
             screen.clickOn(hasText("Agrandir"))
             app.waitUntil("video opens in large view") { screen.isLargeShown() }
             screen.showTheAnimationsToTheEnd()
-            // Large view order (newest first, excluding PDF): Minuteur four (1/3), Vagues bleues (2/3), Plage du sud (3/3)
-            assertTrue(screen.texts.any { "2 / 3" in it.first }, screen.texts.map { it.first }.toString())
-            // PageUp moves from video to the audio entry (1/3)
+            // Large view order (newest first, excluding zip): Sauvegarde? No: Réservation hôtel (1/4), Minuteur four (2/4), Vagues bleues (3/4), Plage du sud (4/4)
+            assertTrue(screen.texts.any { "3 / 4" in it.first }, screen.texts.map { it.first }.toString())
+            // PageUp moves from video to the audio entry (2/4)
             screen.pressKey(Key.PageUp)
-            app.waitUntil("navigated to audio entry") { screen.texts.any { "1 / 3" in it.first } }
+            app.waitUntil("navigated to audio entry") { screen.texts.any { "2 / 4" in it.first } }
             assertTrue(screen.texts.any { "Minuteur four" in it.first }, screen.texts.map { it.first }.toString())
             screen.pressKey(Key.Escape)
             app.waitUntil("large view closed") { !screen.isLargeShown() }
@@ -345,35 +348,48 @@ class FilesGalleryLibraryTest {
             screen.longPressAt(audioCenter.x, audioCenter.y)
             app.waitUntil("audio opens in large view") { screen.isLargeShown() }
             screen.showTheAnimationsToTheEnd()
-            assertTrue(screen.texts.any { "1 / 3" in it.first })
+            assertTrue(screen.texts.any { "2 / 4" in it.first })
             screen.pressKey(Key.Escape)
             app.waitUntil("large view closed after audio") { !screen.isLargeShown() }
             screen.showTheAnimationsToTheEnd()
 
-            // 3. Selecting a PDF offers « Ouvrir » in the bottom bar and opens it via FileOpener
+            // 3. Selecting a PDF offers « Ouvrir » and opens it in the built-in viewer (NoteeLargeView)
             screen.clickTile("Réservation hôtel")
             app.waitUntil("the open button appears for PDF") { screen.boundsOf(hasText("Ouvrir")) != null }
             screen.clickOn(hasText("Ouvrir"))
-            app.waitUntil("FileOpener opened the PDF") { app.fileOpener.opened.any { it.endsWith(pdf) } }
-            assertFalse(screen.isLargeShown())
-            assertTrue(screen.isLibraryShown(), "library stays open when launching an external viewer")
+            app.waitUntil("PDF opens in large view") { screen.isLargeShown() }
+            screen.showTheAnimationsToTheEnd()
+            assertTrue(screen.texts.any { "1 / 4" in it.first }, screen.texts.map { it.first }.toString())
+            assertTrue(screen.texts.any { "Réservation hôtel.pdf" in it.first }, screen.texts.map { it.first }.toString())
+            screen.pressKey(Key.Escape)
+            app.waitUntil("large view closed after PDF") { !screen.isLargeShown() }
+            screen.showTheAnimationsToTheEnd()
             screen.clickTile("Réservation hôtel")
 
-            // 4. Long-press on a PDF also opens it via FileOpener without choosing it
-            val beforePdfCount = app.fileOpener.opened.size
-            val pdfCenter = checkNotNull(screen.boundsOf(tileNamed("Réservation hôtel"))).center
-            screen.longPressAt(pdfCenter.x, pdfCenter.y)
-            app.waitUntil("long-press opened the PDF") { app.fileOpener.opened.size > beforePdfCount }
-            assertTrue(screen.texts.none { it.first == "Voyage" }, "long-press on PDF did not select it")
+            // 4. Selecting a generic file (.zip) offers « Ouvrir » and opens it via FileOpener without leaving the library
+            screen.clickTile("Sauvegarde")
+            app.waitUntil("the open button appears for zip") { screen.boundsOf(hasText("Ouvrir")) != null }
+            screen.clickOn(hasText("Ouvrir"))
+            app.waitUntil("FileOpener opened the zip") { app.fileOpener.opened.any { it.endsWith(zip) } }
+            assertFalse(screen.isLargeShown())
+            assertTrue(screen.isLibraryShown(), "library stays open when launching an external viewer")
+            screen.clickTile("Sauvegarde")
 
-            // 5. Hovering a picture reveals its 1-click open button, which opens large without selecting
+            // 5. Long-press on a zip also opens it via FileOpener without choosing it
+            val beforeZipCount = app.fileOpener.opened.size
+            val zipCenter = checkNotNull(screen.boundsOf(tileNamed("Sauvegarde"))).center
+            screen.longPressAt(zipCenter.x, zipCenter.y)
+            app.waitUntil("long-press opened the zip") { app.fileOpener.opened.size > beforeZipCount }
+            assertTrue(screen.texts.none { it.first == "Voyage" }, "long-press on zip did not select it")
+
+            // 6. Hovering a picture reveals its 1-click open button, which opens large without selecting
             val photoBounds = checkNotNull(screen.boundsOf(tileNamed("Plage du sud")))
             screen.hoverAt(photoBounds.center.x, photoBounds.center.y)
             app.waitUntil("hover open button appears") { screen.boundsOf(described("Agrandir")) != null }
             screen.clickOn(described("Agrandir"))
             app.waitUntil("hover button opened large view") { screen.isLargeShown() }
             screen.showTheAnimationsToTheEnd()
-            assertTrue(screen.texts.any { "3 / 3" in it.first })
+            assertTrue(screen.texts.any { "4 / 4" in it.first })
             screen.pressKey(Key.Escape)
             app.waitUntil("large view closed") { !screen.isLargeShown() }
             assertTrue(screen.texts.none { it.first == "Voyage" }, "hover open button did not select the tile")

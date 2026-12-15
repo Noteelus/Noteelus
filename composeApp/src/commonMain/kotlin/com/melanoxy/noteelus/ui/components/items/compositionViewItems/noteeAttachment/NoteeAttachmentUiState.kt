@@ -3,6 +3,8 @@ package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAtta
 import androidx.compose.ui.graphics.ImageBitmap
 import com.melanoxy.noteelus.data.drive.AttachmentTransfer
 import com.melanoxy.noteelus.data.services.AudioWaveform
+import com.melanoxy.noteelus.data.services.PdfDocumentInfo
+import com.melanoxy.noteelus.data.services.PdfPageImage
 import com.melanoxy.noteelus.data.services.Video
 import com.melanoxy.noteelus.data.services.VideoPoster
 import com.melanoxy.noteelus.notee.NoteePictureLook
@@ -15,6 +17,7 @@ enum class NoteeAttachmentKind {
     Gallery, // pictures that follow each other, side by side
     Audio, // a sound, in a player
     Video, // a video, in a player
+    Pdf, // a PDF document, in a preview card and built-in viewer
     File, // any other file, in a chip that opens it
     Missing, // a file that is not on this device
     OnlineOnly, // stored on Google Drive only; click Play/Open for temporary load or Download locally
@@ -104,6 +107,10 @@ data class NoteeAttachmentUiState(
     val onClosePosterSession: () -> Unit = {},
     // Opens the post-import video editor for an attached video file; null when read-only or unavailable
     val onEditVideo: ((NoteeAttachedFile) -> Unit)? = null,
+    // PDF document metadata, rendered page previews, and whether the device supports built-in PDF rendering
+    val pdfInfoOf: suspend (NoteeAttachedFile) -> PdfDocumentInfo? = { null },
+    val pdfPageOf: suspend (NoteeAttachedFile, Int, Int) -> PdfPageImage? = { _, _, _ -> null },
+    val viewsPdfItself: Boolean = false,
     // True when the open note belongs to a LAN Space (Drive-free network transfers)
     val isLanSpace: Boolean = false,
 )
@@ -112,6 +119,11 @@ internal val NoteeAttachmentUiState.isOnlineVideo: Boolean
     get() = kind == NoteeAttachmentKind.OnlineOnly &&
         files.size == 1 &&
         FileType.fromExtension(files[0].name.substringAfterLast('.', "")) == FileType.VIDEO
+
+internal val NoteeAttachmentUiState.isOnlinePdf: Boolean
+    get() = kind == NoteeAttachmentKind.OnlineOnly &&
+        files.size == 1 &&
+        FileType.fromExtension(files[0].name.substringAfterLast('.', "")) == FileType.PDF
 
 internal val NoteeAttachmentUiState.hasOnlineVideo: Boolean
     get() = kind == NoteeAttachmentKind.OnlineOnly &&

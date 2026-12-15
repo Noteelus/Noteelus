@@ -12,11 +12,13 @@ import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.FileStorageManagerImpl
 import com.melanoxy.noteelus.data.services.NoteSharer
 import com.melanoxy.noteelus.data.services.DesktopFileOpener
+import com.melanoxy.noteelus.data.services.DesktopPdfDocumentRenderer
 import com.melanoxy.noteelus.data.services.FileOpener
 import com.melanoxy.noteelus.data.services.JavaFxSoundPlayer
 import com.melanoxy.noteelus.data.services.JavaFxVideoPlayer
 import com.melanoxy.noteelus.data.services.MacAvSoundPlayer
 import com.melanoxy.noteelus.data.services.MacAvVideoPlayer
+import com.melanoxy.noteelus.data.services.PdfDocumentRenderer
 import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.data.vault.SealedFileOpener
@@ -142,6 +144,8 @@ class InitKoinTest {
         assertTrue(soundInner is MacAvSoundPlayer || soundInner is JavaFxSoundPlayer)
         val videoInner = (KoinPlatform.getKoin().getOrNull<VideoPlayer>() as? SealedVideoPlayer)?.player
         assertTrue(videoInner is MacAvVideoPlayer || videoInner is JavaFxVideoPlayer)
+        val pdfInner = (KoinPlatform.getKoin().getOrNull<PdfDocumentRenderer>() as? com.melanoxy.noteelus.data.services.SealedPdfDocumentRenderer)?.renderer
+        assertTrue(pdfInner is DesktopPdfDocumentRenderer)
     }
 
     // The sync the app starts at launch is built. In the tests Drive does not exist, whatever the

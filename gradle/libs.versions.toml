@@ -30,6 +30,7 @@ androidx-fragment = "1.8.9" # what BiometricPrompt needs from the activity; biom
 androidx-work = "2.12.0" # background Drive sync that survives app swipe/process death on Android
 androidx-media3 = "1.6.1" # in-process ExoPlayer with real adaptive buffering for mobile video playback
 onnxruntime = "1.23.2" # local EmbeddingGemma 2 inference on Desktop JVM (supports osx-aarch64, osx-x64, win-x64)
+pdfbox = "3.0.4" # in-app PDF page rendering on Desktop
 
 
 [libraries]
@@ -92,6 +93,8 @@ ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 play-services-auth = { module = "com.google.android.gms:play-services-auth", version.ref = "play-services-auth" }
 # ONNX Runtime for local Desktop semantic search
 onnxruntime = { module = "com.microsoft.onnxruntime:onnxruntime", version.ref = "onnxruntime" }
+# Apache PDFBox for in-app PDF rendering on Desktop
+apache-pdfbox = { module = "org.apache.pdfbox:pdfbox", version.ref = "pdfbox" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }

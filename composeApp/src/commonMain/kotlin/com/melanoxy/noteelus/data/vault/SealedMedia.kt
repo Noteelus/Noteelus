@@ -38,6 +38,10 @@ class SealedNoteFiles(
     }
 
     fun posterPathOf(storedName: String): String? = vault.shownPosterPathOf(containerUuid, storedName)
+
+    fun sizeOf(storedName: String): Long? = uuidPartOf(storedName)?.let { uuid ->
+        vault.sealedFiles?.let { sf -> sf.size(sf.sealedFileOf(containerUuid, uuid)) }
+    }
 }
 
 sealed interface PaneFile {

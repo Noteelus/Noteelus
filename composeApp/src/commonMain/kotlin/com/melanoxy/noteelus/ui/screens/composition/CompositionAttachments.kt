@@ -90,10 +90,10 @@ internal suspend fun attachmentItemsOf(
                             null
                         }
                         val localSize = if (
-                            kind == NoteeAttachmentKind.Audio &&
+                            (kind == NoteeAttachmentKind.Audio || kind == NoteeAttachmentKind.Pdf) &&
                             file != null
                         ) {
-                            sizeBytes ?: runCatching { storage.fileSize(file.path) }.getOrNull()
+                            sizeBytes ?: sealedIn?.sizeOf(embed.dest) ?: runCatching { storage.fileSize(file.path) }.getOrNull()
                         } else {
                             sizeBytes
                         }
@@ -184,6 +184,7 @@ private fun kindOf(name: String, isOnTheDevice: Boolean, isOnlineOnlyMissing: Bo
             FileType.PICTURE -> NoteeAttachmentKind.Gallery
             FileType.AUDIO -> NoteeAttachmentKind.Audio
             FileType.VIDEO -> NoteeAttachmentKind.Video
+            FileType.PDF -> NoteeAttachmentKind.Pdf
             FileType.RAW -> NoteeAttachmentKind.File
         }
     }

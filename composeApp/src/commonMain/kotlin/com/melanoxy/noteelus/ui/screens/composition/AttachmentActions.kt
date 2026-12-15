@@ -6,8 +6,12 @@ import com.melanoxy.noteelus.data.services.AppDiagnostics
 import com.melanoxy.noteelus.data.services.AudioWaveform
 import com.melanoxy.noteelus.data.services.FileOpener
 import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.data.services.PdfDocumentInfo
+import com.melanoxy.noteelus.data.services.PdfDocumentRenderer
+import com.melanoxy.noteelus.data.services.PdfPageImage
 import com.melanoxy.noteelus.data.services.Sound
 import com.melanoxy.noteelus.data.services.SoundPlayer
+import com.melanoxy.noteelus.data.services.UnsupportedPdfDocumentRenderer
 import com.melanoxy.noteelus.data.services.Video
 import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.data.services.VideoPoster
@@ -44,9 +48,12 @@ private const val PLAYBACK_TICK_MILLIS = 80L
 // How many first pictures of videos are kept, and the widths they are read at, in pixels
 private const val POSTERS_KEPT = 8
 private const val WAVEFORMS_KEPT = 32
+private const val PDF_INFOS_KEPT = 64
+private const val PDF_PAGES_KEPT = 24
 private const val MAX_REMOTE_WAVEFORM_BYTES = 25L * 1024L * 1024L
 private const val POSTER_WIDTH_STEP = 320
 private const val MAX_POSTER_WIDTH = 1_920
+private const val MAX_PDF_PAGE_WIDTH = 2_240
 
 private fun isVideo(name: String) = FileType.fromExtension(name.substringAfterLast('.', "")) == FileType.VIDEO
 private fun isAudio(name: String) = FileType.fromExtension(name.substringAfterLast('.', "")) == FileType.AUDIO
@@ -68,6 +75,7 @@ internal class AttachmentActions(
     private val onSealedFileDamaged: ((containerUuid: String, storedName: String) -> Unit)? = null,
     private val currentSealedContainerUuid: suspend () -> String? = { null },
     private val onActiveMediaChanged: (String?) -> Unit = {},
+    private val pdfRenderer: () -> PdfDocumentRenderer = { UnsupportedPdfDocumentRenderer },
 ) {
 
     private val playbackFlow = MutableStateFlow<NoteePlayback?>(null)
@@ -99,10 +107,60 @@ internal class AttachmentActions(
     // read them again, the last one used at the end. Only touched on the main thread
     private val posters = mutableMapOf<String, VideoPoster?>()
     private val waveforms = mutableMapOf<String, AudioWaveform?>()
+    private val pdfInfos = mutableMapOf<String, PdfDocumentInfo?>()
+    private val pdfPages = mutableMapOf<String, PdfPageImage?>()
     private val remoteWaveformPermits = Semaphore(1)
     private val failedRemoteWaveforms = mutableSetOf<String>()
 
     fun playsItself(name: String) = if (isVideo(name)) videos().playsItself(name) else player().playsItself(name)
+
+    fun viewsPdfItself(): Boolean = pdfRenderer().isSupported
+
+    private fun roundedPdfWidth(maxWidthPx: Int): Int =
+        ((maxWidthPx + POSTER_WIDTH_STEP - 1) / POSTER_WIDTH_STEP * POSTER_WIDTH_STEP).coerceIn(POSTER_WIDTH_STEP, MAX_PDF_PAGE_WIDTH)
+
+    suspend fun pdfInfoOf(file: NoteeAttachedFile): PdfDocumentInfo? {
+        if (!viewsPdfItself() || file.path.isEmpty()) return null
+        val key = file.playbackKey
+        if (key in pdfInfos) return pdfInfos.remove(key).also { pdfInfos[key] = it }
+        val exists = isSealedAttachment(file) || runCatching { storage().fileExists(file.path) }.getOrDefault(false)
+        if (!exists) return null
+        val info = try {
+            pdfRenderer().infoOf(file.path)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            null
+        }
+        val canCacheMissing = vault()?.let { v -> !v.isSealedPath(file.path) || v.isSealedFilePresent(file.path) } ?: true
+        if (info != null || canCacheMissing) {
+            pdfInfos[key] = info
+            if (pdfInfos.size > PDF_INFOS_KEPT) pdfInfos.remove(pdfInfos.keys.first())
+        }
+        return info
+    }
+
+    suspend fun pdfPageOf(file: NoteeAttachedFile, pageIndex: Int, maxWidthPx: Int): PdfPageImage? {
+        if (!viewsPdfItself() || file.path.isEmpty() || pageIndex < 0) return null
+        val width = roundedPdfWidth(maxWidthPx)
+        val key = "${file.playbackKey}@$pageIndex@$width"
+        if (key in pdfPages) return pdfPages.remove(key).also { pdfPages[key] = it }
+        val exists = isSealedAttachment(file) || runCatching { storage().fileExists(file.path) }.getOrDefault(false)
+        if (!exists) return null
+        val page = try {
+            pdfRenderer().renderPage(file.path, pageIndex, width)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            null
+        }
+        val canCacheMissing = vault()?.let { v -> !v.isSealedPath(file.path) || v.isSealedFilePresent(file.path) } ?: true
+        if (page != null || canCacheMissing) {
+            pdfPages[key] = page
+            if (pdfPages.size > PDF_PAGES_KEPT) pdfPages.remove(pdfPages.keys.first())
+        }
+        return page
+    }
 
     private fun roundedPosterWidth(maxWidth: Int): Int =
         ((maxWidth + POSTER_WIDTH_STEP - 1) / POSTER_WIDTH_STEP * POSTER_WIDTH_STEP).coerceIn(POSTER_WIDTH_STEP, MAX_POSTER_WIDTH)
@@ -199,6 +257,8 @@ internal class AttachmentActions(
     // invalidate cached bitmaps and Coil reloads the updated poster immediately.
     fun notifyExternalPosterChanged() {
         posters.clear()
+        pdfInfos.clear()
+        pdfPages.clear()
         lastDiskPosterMillis.clear()
         pendingCommittedPosterMillis.clear()
         externalPosterVersionFlow.value += 1
@@ -912,6 +972,8 @@ internal class AttachmentActions(
 
     fun clearPosters() {
         posters.clear()
+        pdfInfos.clear()
+        pdfPages.clear()
         pendingCommittedPosterMillis.clear()
         closePosterSession()
     }

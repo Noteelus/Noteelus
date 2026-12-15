@@ -168,6 +168,8 @@ kotlin {
             javaFxModules.forEach { implementation("org.openjfx:javafx-$it:${libs.versions.javafx.get()}:$javaFxPlatform") { isTransitive = false } }
             // ONNX Runtime for opt-in local EmbeddingGemma 2 semantic & multimodal search on Desktop
             implementation(libs.onnxruntime)
+            // Apache PDFBox for in-app PDF rendering on Desktop
+            implementation(libs.apache.pdfbox)
         }
 
         desktopTest.dependencies {

@@ -90,10 +90,10 @@ class AttachmentPaneTest {
 
     // 68
     @Test
-    fun aSoundIsAnAudioPlayerAndAnotherFileIsAChip() = runBlocking {
-        onTheDevice("x.M4A", "x.pdf")
-        openNote("![son](x.M4A)\n![t](x.pdf)")
-        assertPaneShows("attachment Audio 'son' x.M4A", "attachment File 't' x.pdf")
+    fun aSoundIsAnAudioPlayerAPdfIsAPdfCardAndAnotherFileIsAChip() = runBlocking {
+        onTheDevice("x.M4A", "x.pdf", "x.zip")
+        openNote("![son](x.M4A)\n![t](x.pdf)\n![z](x.zip)")
+        assertPaneShows("attachment Audio 'son' x.M4A", "attachment Pdf 't' x.pdf", "attachment File 'z' x.zip")
     }
 
     @Test

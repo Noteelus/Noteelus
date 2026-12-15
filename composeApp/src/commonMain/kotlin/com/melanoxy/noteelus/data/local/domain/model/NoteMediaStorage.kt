@@ -25,6 +25,6 @@ fun NoteMediaStorage.isAttachmentOnlineOnly(storedName: String, sizeBytes: Long?
     NoteMediaStorage.ONLINE_ONLY_LARGE -> when (FileType.fromExtension(storedName.substringAfterLast('.', ""))) {
         FileType.PICTURE -> false
         FileType.VIDEO -> true
-        FileType.AUDIO, FileType.RAW -> sizeBytes != null && sizeBytes >= LARGE_ATTACHMENT_THRESHOLD_BYTES
+        FileType.AUDIO, FileType.PDF, FileType.RAW -> sizeBytes != null && sizeBytes >= LARGE_ATTACHMENT_THRESHOLD_BYTES
     }
 }

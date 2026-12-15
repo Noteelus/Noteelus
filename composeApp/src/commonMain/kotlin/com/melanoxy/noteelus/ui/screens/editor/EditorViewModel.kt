@@ -74,7 +74,9 @@ import com.melanoxy.noteelus.data.services.FileOpener
 import com.melanoxy.noteelus.data.services.GalleryFile
 import com.melanoxy.noteelus.data.services.GallerySide
 import com.melanoxy.noteelus.data.services.MediaEditorEngine
+import com.melanoxy.noteelus.data.services.PdfDocumentRenderer
 import com.melanoxy.noteelus.data.services.SoundPlayer
+import com.melanoxy.noteelus.data.services.UnsupportedPdfDocumentRenderer
 import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.ui.components.items.mediaEditor.MediaEditorDialog
 import com.melanoxy.noteelus.ui.screens.composition.AttachmentActions
@@ -1982,6 +1984,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             // « Ajouter une image à côté » takes pictures: they show first
             initialFilter = if (picturesBeside != null) GalleryFilter.Pictures else GalleryFilter.All,
             poster = { path, width -> getKoin().getOrNull<VideoPlayer>()?.posterOf(path, width) },
+            pdfPreview = { path, width -> getKoin().getOrNull<PdfDocumentRenderer>()?.renderPage(path, 0, width) },
         )
         val media = galleryMediaActions()
         return NoteeDialogBoxStateItem(wholeContent = { steps ->
@@ -2137,6 +2140,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             },
             legend = MutableStateFlow(""),
             poster = { path, width -> getKoin().getOrNull<VideoPlayer>()?.posterOf(path, width) },
+            pdfPreview = { path, width -> getKoin().getOrNull<PdfDocumentRenderer>()?.renderPage(path, 0, width) },
         )
         val media = galleryMediaActions()
         noteeManager.triggerNoteeDialogBox(NoteeDialogBoxStateItem(wholeContent = { steps ->
@@ -2171,6 +2175,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
         val opener = koin.getOrNull<FileOpener>() ?: return null
         val soundPlayer = koin.getOrNull<SoundPlayer>() ?: return null
         val videoPlayer = koin.getOrNull<VideoPlayer>() ?: return null
+        val pdfRenderer = koin.getOrNull<PdfDocumentRenderer>() ?: UnsupportedPdfDocumentRenderer
         val actions = AttachmentActions(
             scope = viewModelScope,
             storage = { fileStorageManager },
@@ -2179,6 +2184,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             videos = { videoPlayer },
             say = { noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(it)) },
             vault = { koin.getOrNull<ContainerVault>() },
+            pdfRenderer = { pdfRenderer },
         )
         return GalleryMediaActions(
             playback = actions.playback,
@@ -2196,6 +2202,9 @@ class EditorViewModel : ViewModel(), KoinComponent {
             onFullWindow = actions::openFullWindow,
             onOpenFile = actions::open,
             onStop = actions::stop,
+            viewsPdfItself = actions.viewsPdfItself(),
+            pdfInfoOf = actions::pdfInfoOf,
+            pdfPageOf = actions::pdfPageOf,
         )
     }
 
