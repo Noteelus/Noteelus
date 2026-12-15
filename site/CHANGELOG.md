@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.216] - 2026-12-15
+- Fixed **Google Calendar** sync missing events outside the initial date window by widening the fetch range (-90 days to +180 days), tracking each calendar's synced date bounds for automatic range backfills when navigating across months, isolating per-calendar failures, resetting invalid `syncToken` responses (HTTP 400/410), and matching localized month names in the event link picker.
+- Added bidirectional **Google Tasks** (`tasks/v1`) synchronization for **Agenda** board/day tasks and scheduled subtasks, with Room schema v27 (`MIGRATION_26_27`), incremental OAuth scope requests, and a reconnect action for existing connected accounts.
+
 ## [1.0.215] - 2026-12-15
 - Unified **Agenda** creation so calendar days create events directly (including the day column `+` button) while tasks live in **Tasks & Notes** and appear on days when scheduled.
 - Allowed linking **Google Calendar** events and **Agenda** tasks (in addition to notes and attachments) directly to tasks and subtasks, aggregating linked events and tasks onto parent board cards with one-click navigation.
