@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.208] - 2026-12-15
+- Persisted **Notes Map** display filters (view mode, selected space, similarity threshold, and visibility toggles) locally across sessions and app restarts via `DeviceSettings`, with an accent indicator dot on the **Filters** button when custom filters are active.
+- Reduced desktop **Semantic Search** RAM footprint by unloading Vision and Audio ONNX encoders immediately after indexing batches (with a 20 s media idle timeout and 2 min text idle timeout) and disabling persistent CPU memory arenas on media encoders while keeping interactive text search fast.
+- Auto-played swiped media in the large media viewer once playback has been started by the user.
+
 ## [1.0.207] - 2026-12-15
 - Added a cinema **Full Screen** mode for images, GIFs, and videos inside the large media viewer (`NoteeLargeView`, toggleable via the top-right button, the video bar, or the `F` key on desktop) with a pure black edge-to-edge stage, auto-hiding controls, and a dedicated floating video control bar.
 - Added dedicated **Full Screen** shortcut icons directly on note media tiles (pictures and GIFs on hover/tap, editable and read-only) and video cards (local and online Drive streams), while switching the external system-player icon to `ExternalLink`.
