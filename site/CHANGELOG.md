@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.214] - 2026-12-15
+- Allowed linking **Google Calendar** events and **Agenda** tasks (in addition to notes and attachments) directly to tasks and subtasks, aggregating linked events and tasks onto parent board cards with one-click navigation.
+- Switched the **Agenda** link buttons and `+ Link` action from a note icon to a dedicated link chain icon.
+- Fixed duplicate **Google Calendar** event entries caused by legacy `"primary"` fallback keys, unremoved local events after Google Calendar connection, recurring master+instance overlap, and deselected calendar caches.
+
 ## [1.0.213] - 2026-12-15
 - Streamlined the **Agenda** link picker to **Notes** and **Attachments** tabs, allowing inline note creation directly from **Notes** and inline disk attachment import (into an existing or new host note) directly from **Attachments**.
 - Added **Agenda** side-note navigation tabs aggregating pinned, day, and task-linked notes in the split view.
