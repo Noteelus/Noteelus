@@ -6,6 +6,8 @@ import com.melanoxy.noteelus.data.drive.DriveAccount
 import com.melanoxy.noteelus.data.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveException
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
+import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
 import kotlinx.coroutines.Dispatchers
@@ -154,11 +156,12 @@ class AgendaCalendarSyncTest {
         val targetDate = AgendaDate(2026, 12, 10)
 
         offline = true
-        val localId = syncService.createOrUpdateEvent(
+        val savedLocal = syncService.createOrUpdateEvent(
             space = space,
             existingEvent = null,
             draft = GoogleCalendarEventDraft("Dentiste", targetDate.toIso(), 15, 0, 16, 0),
         )
+        val localId = savedLocal.eventId
         assertTrue(localId.startsWith("local:"))
         val dirtyRows = db.agendaDao().dirtyCalendarEventsForAccount("perso@example.com")
         assertEquals(1, dirtyRows.size)
@@ -185,7 +188,7 @@ class AgendaCalendarSyncTest {
         val cachedWork = db.agendaDao().calendarEventByKey("work@example.com", "primary", "work-1")
         assertEquals("Team Sync", cachedWork?.title)
 
-        val createdId = syncService.createOrUpdateEvent(
+        val savedCreated = syncService.createOrUpdateEvent(
             space = space,
             existingEvent = null,
             draft = GoogleCalendarEventDraft(
@@ -199,7 +202,95 @@ class AgendaCalendarSyncTest {
             ),
             accountEmailOverride = "work@example.com",
         )
+        val createdId = savedCreated.eventId
         assertEquals(AgendaEventRecurrence.Weekly, fakeApi.lastDraftById[createdId]?.recurrence)
         assertEquals("RRULE:FREQ=WEEKLY", db.agendaDao().calendarEventByKey("work@example.com", "primary", createdId)?.recurrenceRule)
+    }
+
+    @Test
+    fun localDisconnectedEventLinkResolvesInRepository() = runTest {
+        calAuth.disconnect("perso@example.com")
+        val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        val space = db.spaceDao().spaceById(spaceId)!!
+        val folderId = db.folderDao().insertLast(FolderEntity(name = "Maison", spaceId = spaceId))
+        val noteId = db.noteDao().insertLast(NoteEntity(folderId = folderId, title = "Devis Plombier", content = ""))
+        val note = db.noteDao().getNoteById(noteId).first()!!
+
+        val targetDate = AgendaDate(2026, 12, 15)
+        val saved = syncService.createOrUpdateEvent(
+            space = space,
+            existingEvent = null,
+            draft = GoogleCalendarEventDraft("Plombier", targetDate.toIso(), 9, 0, 11, 0),
+        )
+        assertEquals("local", saved.calendarId)
+
+        val repo = AgendaRepository(db.agendaDao(), db.noteDao(), db.folderDao(), db.containerDao())
+        repo.linkNoteToCalendarEvent(spaceId, saved.calendarId, saved.eventId, note.uuid)
+
+        val snap = repo.observeWeekSnapshot(listOf(spaceId), spaceId, targetDate.weekStartMonday()).first()
+        val evView = snap.eventsByDay[targetDate.toIso()].orEmpty().single()
+        assertEquals(noteId, evView.linkedNoteId)
+        assertEquals("Devis Plombier", evView.linkedNoteTitle)
+    }
+
+    @Test
+    fun offlineEventLinkMigratesToRemoteIdOnSync() = runTest {
+        val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        val space = db.spaceDao().spaceById(spaceId)!!
+        val folderId = db.folderDao().insertLast(FolderEntity(name = "Maison", spaceId = spaceId))
+        val noteId = db.noteDao().insertLast(NoteEntity(folderId = folderId, title = "Devis Plombier", content = ""))
+        val note = db.noteDao().getNoteById(noteId).first()!!
+
+        val targetDate = AgendaDate(2026, 12, 15)
+        offline = true
+        val saved = syncService.createOrUpdateEvent(
+            space = space,
+            existingEvent = null,
+            draft = GoogleCalendarEventDraft("Plombier", targetDate.toIso(), 9, 0, 11, 0),
+        )
+        val repo = AgendaRepository(db.agendaDao(), db.noteDao(), db.folderDao(), db.containerDao())
+        repo.linkNoteToCalendarEvent(spaceId, saved.calendarId, saved.eventId, note.uuid)
+
+        val beforeSync = repo.observeWeekSnapshot(listOf(spaceId), spaceId, targetDate.weekStartMonday()).first()
+        assertEquals(noteId, beforeSync.eventsByDay[targetDate.toIso()].orEmpty().single().linkedNoteId)
+
+        offline = false
+        syncService.syncForSpaces(listOf(space), targetDate)
+
+        val afterSync = repo.observeWeekSnapshot(listOf(spaceId), spaceId, targetDate.weekStartMonday()).first()
+        val syncedEvent = afterSync.eventsByDay[targetDate.toIso()].orEmpty().single()
+        assertEquals("gcal-1", syncedEvent.event.eventId)
+        assertEquals(noteId, syncedEvent.linkedNoteId)
+        assertEquals("Devis Plombier", syncedEvent.linkedNoteTitle)
+    }
+
+    @Test
+    fun legacyPrimaryLinkResolvesOnLocalEventAndUnlinkClearsIt() = runTest {
+        calAuth.disconnect("perso@example.com")
+        val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        val space = db.spaceDao().spaceById(spaceId)!!
+        val folderId = db.folderDao().insertLast(FolderEntity(name = "Maison", spaceId = spaceId))
+        val noteId = db.noteDao().insertLast(NoteEntity(folderId = folderId, title = "Checklist", content = ""))
+        val note = db.noteDao().getNoteById(noteId).first()!!
+
+        val targetDate = AgendaDate(2026, 12, 15)
+        val saved = syncService.createOrUpdateEvent(
+            space = space,
+            existingEvent = null,
+            draft = GoogleCalendarEventDraft("Plombier", targetDate.toIso(), 9, 0, 11, 0),
+        )
+        val repo = AgendaRepository(db.agendaDao(), db.noteDao(), db.folderDao(), db.containerDao())
+        // Simulate legacy link saved with "primary" for a "local" event
+        repo.linkNoteToCalendarEvent(spaceId, "primary", saved.eventId, note.uuid)
+
+        val withLegacyLink = repo.observeWeekSnapshot(listOf(spaceId), spaceId, targetDate.weekStartMonday()).first()
+        assertEquals(noteId, withLegacyLink.eventsByDay[targetDate.toIso()].orEmpty().single().linkedNoteId)
+
+        // Unlinking with "local" must clear the legacy "primary" link too
+        repo.linkNoteToCalendarEvent(spaceId, "local", saved.eventId, null)
+        val afterUnlink = repo.observeWeekSnapshot(listOf(spaceId), spaceId, targetDate.weekStartMonday()).first()
+        val clearedEvent = afterUnlink.eventsByDay[targetDate.toIso()].orEmpty().single()
+        assertNull(clearedEvent.linkedNoteId)
+        assertNull(clearedEvent.linkedNoteTitle)
     }
 }

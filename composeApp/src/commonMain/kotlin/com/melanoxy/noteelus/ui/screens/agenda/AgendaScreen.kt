@@ -406,6 +406,12 @@ fun AgendaScreen(
                 editingEventView = null
                 promotingMagnet = null
             },
+            onOpenNote = { noteId ->
+                showEventDialog = false
+                editingEventView = null
+                promotingMagnet = null
+                onOpenNote(noteId)
+            },
             onSave = { draft, linkedNoteUuid, selectedCalendar ->
                 val targetSpace = editingEventView?.event?.spaceId?.let { sid ->
                     liveSpaces.firstOrNull { it.id == sid }
@@ -416,21 +422,20 @@ fun AgendaScreen(
                 editingEventView = null
                 promotingMagnet = null
                 scope.launch {
-                    val eventId = calendarSync.createOrUpdateEvent(
+                    val saved = calendarSync.createOrUpdateEvent(
                         space = targetSpace,
                         existingEvent = existing,
                         draft = draft,
                         calendarIdOverride = selectedCalendar?.calendarId,
                         accountEmailOverride = selectedCalendar?.accountEmail,
                     )
-                    val calId = selectedCalendar?.calendarId ?: existing?.calendarId ?: "primary"
                     if (linkedNoteUuid != null) {
-                        repository.linkNoteToCalendarEvent(targetSpace.id, calId, eventId, linkedNoteUuid)
+                        repository.linkNoteToCalendarEvent(targetSpace.id, saved.calendarId, saved.eventId, linkedNoteUuid)
                     } else if (existing != null) {
-                        repository.linkNoteToCalendarEvent(targetSpace.id, calId, eventId, null)
+                        repository.linkNoteToCalendarEvent(targetSpace.id, saved.calendarId, saved.eventId, null)
                     }
                     if (promoted != null) {
-                        repository.markMagnetPromoted(promoted.instance.uuid, eventId)
+                        repository.markMagnetPromoted(promoted.instance.uuid, saved.eventId)
                     }
                 }
             },

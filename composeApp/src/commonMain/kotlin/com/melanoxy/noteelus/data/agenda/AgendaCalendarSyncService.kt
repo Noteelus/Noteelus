@@ -25,6 +25,11 @@ sealed interface AgendaCalendarSyncStatus {
     data class Error(val message: String) : AgendaCalendarSyncStatus
 }
 
+data class SavedCalendarEventRef(
+    val calendarId: String,
+    val eventId: String,
+)
+
 private const val DIRTY_UPSERT = "UPSERT"
 private const val DIRTY_DELETE = "DELETE"
 private const val LOCAL_ACCOUNT_KEY = ""
@@ -160,6 +165,13 @@ class AgendaCalendarSyncService(
                     )
                     if (created.id != row.eventId) {
                         agendaDao.deleteCalendarEventByKey(accountEmail, row.calendarId, row.eventId)
+                        val links = agendaDao.activeEventNoteLinksByEventId(row.spaceId, row.eventId)
+                        if (links.isNotEmpty()) {
+                            val now = clock.now().toEpochMilliseconds()
+                            agendaDao.upsertEventNoteLinks(
+                                links.map { it.copy(calendarId = row.calendarId, eventId = created.id, updatedAt = now) }
+                            )
+                        }
                     }
                     agendaDao.upsertCalendarEvent(
                         row.copy(
@@ -241,7 +253,7 @@ class AgendaCalendarSyncService(
         draft: GoogleCalendarEventDraft,
         calendarIdOverride: String? = null,
         accountEmailOverride: String? = null,
-    ): String {
+    ): SavedCalendarEventRef {
         val date = AgendaDate.parse(draft.dateIso) ?: AgendaDate.today(clock)
         val startMs: Long
         val endMs: Long
@@ -284,7 +296,7 @@ class AgendaCalendarSyncService(
                     recurrenceRule = draft.recurrence.rrule,
                 )
             )
-            return eventId
+            return SavedCalendarEventRef(calendarId = calId, eventId = eventId)
         }
 
         val calendars = calendarsByAccountFlow.value[email.lowercase()].orEmpty()
@@ -353,12 +365,12 @@ class AgendaCalendarSyncService(
                     )
                 }
             }
-            remote.id
+            SavedCalendarEventRef(calendarId = chosenCalId, eventId = remote.id)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             // Kept with dirtyOp=UPSERT in cache for next sync
-            provisionalId
+            SavedCalendarEventRef(calendarId = chosenCalId, eventId = provisionalId)
         }
     }
 

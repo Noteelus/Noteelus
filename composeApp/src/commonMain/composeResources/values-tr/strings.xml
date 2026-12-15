@@ -2088,6 +2088,7 @@
     <string name="agenda_event_title_placeholder">Etkinlik başlığı…</string>
     <string name="agenda_event_location_placeholder">Konum ekle…</string>
     <string name="agenda_event_link_note_placeholder">Not bağla…</string>
+    <string name="agenda_event_open_note">Aç</string>
     <string name="agenda_settings_reconnect">Yeniden bağla</string>
     <string name="agenda_settings_disconnect">Bağlantıyı kes</string>
     <string name="agenda_settings_sync_now">Şimdi eşitle</string>

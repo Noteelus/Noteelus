@@ -20,9 +20,11 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -48,6 +51,10 @@ import com.melanoxy.noteelus.data.agenda.AgendaCalendarEventView
 import com.melanoxy.noteelus.data.agenda.AgendaDate
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
+import com.melanoxy.noteelus.ui.icons.noteIconVector
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import noteelus.composeapp.generated.resources.Res
@@ -248,6 +255,30 @@ fun AgendaDayHourlyTimeline(
                                 style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
                                 modifier = Modifier.weight(1f),
                             )
+                            if (evView.linkedNoteTitle != null) {
+                                if (compact) {
+                                    AgendaEventLinkedNoteIconBadge(
+                                        title = evView.linkedNoteTitle,
+                                        iconKey = evView.linkedNoteIcon,
+                                        enabled = evView.linkedNoteId != null,
+                                        accentBorderColor = stripe,
+                                        onClick = { evView.linkedNoteId?.let(onOpenNote) },
+                                        modifier = Modifier.testTag("agenda_event_note_link_${ev.eventId}"),
+                                    )
+                                } else {
+                                    AgendaEventLinkedNoteChip(
+                                        title = evView.linkedNoteTitle,
+                                        iconKey = evView.linkedNoteIcon,
+                                        enabled = evView.linkedNoteId != null,
+                                        compact = false,
+                                        accentBorderColor = stripe,
+                                        onClick = { evView.linkedNoteId?.let(onOpenNote) },
+                                        modifier = Modifier
+                                            .widthIn(max = 150.dp)
+                                            .testTag("agenda_event_note_link_${ev.eventId}"),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -379,9 +410,13 @@ fun AgendaDayHourlyTimeline(
                     val timeLabel = if (compact) startShort else AgendaDate.formatTimeRange(ev.startEpochMs, ev.endEpochMs, ev.allDay)
                     val isSingleLine = (compact && blockHeightDp < 40.dp) || (!compact && blockHeightDp < 34.dp)
                     val isTightMultiLine = !isSingleLine && blockHeightDp < 50.dp
+                    val hasLinkedNote = evView.linkedNoteTitle != null
+                    val showInlineNoteChip = hasLinkedNote && !isSingleLine && blockHeightDp >= (if (compact) 52.dp else 48.dp)
+                    val showCompactNoteBadge = hasLinkedNote && !showInlineNoteChip
                     val verticalPad = when {
                         isSingleLine -> 3.dp
                         isTightMultiLine -> 4.dp
+                        showInlineNoteChip && compact && blockHeightDp < 72.dp -> 5.dp
                         compact -> 7.dp
                         else -> 8.dp
                     }
@@ -430,16 +465,33 @@ fun AgendaDayHourlyTimeline(
                             verticalArrangement = Arrangement.spacedBy(textSpacing),
                         ) {
                             if (isSingleLine) {
-                                Text(
-                                    text = if (compact) "$timeLabel ${ev.title}" else "$timeLabel · ${ev.title}",
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = NoteeStyle().copy(
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = Notee.colors.text,
-                                    ),
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(
+                                        text = if (compact) "$timeLabel ${ev.title}" else "$timeLabel · ${ev.title}",
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = NoteeStyle().copy(
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = Notee.colors.text,
+                                        ),
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    if (showCompactNoteBadge) {
+                                        AgendaEventLinkedNoteIconBadge(
+                                            title = evView.linkedNoteTitle!!,
+                                            iconKey = evView.linkedNoteIcon,
+                                            enabled = evView.linkedNoteId != null,
+                                            accentBorderColor = stripeColor,
+                                            onClick = { evView.linkedNoteId?.let(onOpenNote) },
+                                            modifier = Modifier.testTag("agenda_event_note_link_${ev.eventId}"),
+                                        )
+                                    }
+                                }
                             } else {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -455,14 +507,30 @@ fun AgendaDayHourlyTimeline(
                                             fontWeight = FontWeight.Medium,
                                             color = Notee.colors.textMuted,
                                         ),
+                                        modifier = Modifier.weight(1f, fill = false),
                                     )
-                                    if (spaceDot != null) {
-                                        Box(Modifier.size(5.dp).clip(CircleShape).background(spaceDot))
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        if (showCompactNoteBadge) {
+                                            AgendaEventLinkedNoteIconBadge(
+                                                title = evView.linkedNoteTitle!!,
+                                                iconKey = evView.linkedNoteIcon,
+                                                enabled = evView.linkedNoteId != null,
+                                                accentBorderColor = stripeColor,
+                                                onClick = { evView.linkedNoteId?.let(onOpenNote) },
+                                                modifier = Modifier.testTag("agenda_event_note_link_${ev.eventId}"),
+                                            )
+                                        }
+                                        if (spaceDot != null) {
+                                            Box(Modifier.size(5.dp).clip(CircleShape).background(spaceDot))
+                                        }
                                     }
                                 }
                                 Text(
                                     text = ev.title,
-                                    maxLines = if (compact && blockHeightDp < 64.dp) 1 else 2,
+                                    maxLines = if ((compact && blockHeightDp < 64.dp) || (showInlineNoteChip && compact && blockHeightDp < 78.dp)) 1 else 2,
                                     overflow = TextOverflow.Ellipsis,
                                     style = NoteeStyle().copy(
                                         fontSize = if (compact) 11.sp else 12.sp,
@@ -470,17 +538,15 @@ fun AgendaDayHourlyTimeline(
                                         color = Notee.colors.text,
                                     ),
                                 )
-                                if (evView.linkedNoteTitle != null && !compact && blockHeightDp >= 48.dp) {
-                                    Text(
-                                        text = "↗ ${evView.linkedNoteTitle}",
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        style = NoteeStyle().copy(
-                                            fontSize = 10.5.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = Notee.colors.accent,
-                                        ),
-                                        modifier = Modifier.clickable { evView.linkedNoteId?.let(onOpenNote) },
+                                if (showInlineNoteChip) {
+                                    AgendaEventLinkedNoteChip(
+                                        title = evView.linkedNoteTitle!!,
+                                        iconKey = evView.linkedNoteIcon,
+                                        enabled = evView.linkedNoteId != null,
+                                        compact = compact,
+                                        accentBorderColor = stripeColor,
+                                        onClick = { evView.linkedNoteId?.let(onOpenNote) },
+                                        modifier = Modifier.testTag("agenda_event_note_link_${ev.eventId}"),
                                     )
                                 }
                             }
@@ -524,6 +590,106 @@ fun AgendaDayHourlyTimeline(
                 }
             }
             }
+        }
+    }
+}
+
+@Composable
+internal fun AgendaEventLinkedNoteChip(
+    title: String,
+    iconKey: String?,
+    enabled: Boolean,
+    compact: Boolean,
+    accentBorderColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    NoteeTooltip(
+        labelResourceId = null,
+        label = title,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = modifier
+                .clip(RoundedCornerShape(5.dp))
+                .background(Notee.colors.cardBg.copy(alpha = if (hovered && enabled) 0.96f else 0.74f))
+                .border(
+                    0.5.dp,
+                    if (hovered && enabled) Notee.colors.accent.copy(alpha = 0.75f) else accentBorderColor.copy(alpha = 0.35f),
+                    RoundedCornerShape(5.dp),
+                )
+                .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
+                .clickable(
+                    enabled = enabled,
+                    interactionSource = interaction,
+                    indication = null,
+                    onClick = onClick,
+                )
+                .padding(horizontal = 5.dp, vertical = 2.dp),
+        ) {
+            Icon(
+                imageVector = iconKey?.let(::noteIconVector) ?: ActionbarIconPack.FileDescription,
+                contentDescription = null,
+                tint = if (enabled) Notee.colors.accent else Notee.colors.textMuted,
+                modifier = Modifier.size(if (compact) 10.dp else 11.dp),
+            )
+            Text(
+                text = title,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = NoteeStyle().copy(
+                    fontSize = if (compact) 9.5.sp else 10.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (enabled) Notee.colors.accent else Notee.colors.textMuted,
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun AgendaEventLinkedNoteIconBadge(
+    title: String,
+    iconKey: String?,
+    enabled: Boolean,
+    accentBorderColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    NoteeTooltip(
+        labelResourceId = null,
+        label = title,
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = modifier
+                .clip(RoundedCornerShape(5.dp))
+                .background(Notee.colors.cardBg.copy(alpha = if (hovered && enabled) 0.96f else 0.74f))
+                .border(
+                    0.5.dp,
+                    if (hovered && enabled) Notee.colors.accent.copy(alpha = 0.75f) else accentBorderColor.copy(alpha = 0.35f),
+                    RoundedCornerShape(5.dp),
+                )
+                .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
+                .clickable(
+                    enabled = enabled,
+                    interactionSource = interaction,
+                    indication = null,
+                    onClick = onClick,
+                )
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+        ) {
+            Icon(
+                imageVector = iconKey?.let(::noteIconVector) ?: ActionbarIconPack.FileDescription,
+                contentDescription = null,
+                tint = if (enabled) Notee.colors.accent else Notee.colors.textMuted,
+                modifier = Modifier.size(11.dp),
+            )
         }
     }
 }

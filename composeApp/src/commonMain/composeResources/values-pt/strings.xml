@@ -2088,6 +2088,7 @@
     <string name="agenda_event_title_placeholder">Título do evento…</string>
     <string name="agenda_event_location_placeholder">Adicionar local…</string>
     <string name="agenda_event_link_note_placeholder">Vincular uma nota…</string>
+    <string name="agenda_event_open_note">Abrir</string>
     <string name="agenda_settings_reconnect">Religar</string>
     <string name="agenda_settings_disconnect">Desligar</string>
     <string name="agenda_settings_sync_now">Sincronizar</string>

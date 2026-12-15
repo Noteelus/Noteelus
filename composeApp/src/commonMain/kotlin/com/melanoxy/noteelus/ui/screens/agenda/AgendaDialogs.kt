@@ -120,6 +120,7 @@ import noteelus.composeapp.generated.resources.agenda_event_dialog_edit
 import noteelus.composeapp.generated.resources.agenda_event_dialog_new
 import noteelus.composeapp.generated.resources.agenda_event_link_note_placeholder
 import noteelus.composeapp.generated.resources.agenda_event_location_placeholder
+import noteelus.composeapp.generated.resources.agenda_event_open_note
 import noteelus.composeapp.generated.resources.agenda_event_recurrence_daily
 import noteelus.composeapp.generated.resources.agenda_event_recurrence_label
 import noteelus.composeapp.generated.resources.agenda_event_recurrence_monthly
@@ -178,6 +179,7 @@ fun AgendaEventDialog(
     onDismiss: () -> Unit,
     onSave: (draft: GoogleCalendarEventDraft, linkedNoteUuid: String?, selectedCalendar: AgendaWritableCalendarOption?) -> Unit,
     onDelete: (() -> Unit)? = null,
+    onOpenNote: ((Long) -> Unit)? = null,
 ) {
     val startParts = existingEvent?.let {
         AgendaDate.fromEpochMillisToLocalDateTime(it.startEpochMs)
@@ -590,6 +592,29 @@ fun AgendaEventDialog(
                                     overflow = TextOverflow.Ellipsis,
                                     style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
                                 )
+                                if (onOpenNote != null) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(Notee.colors.accent.copy(alpha = 0.14f))
+                                            .border(0.5.dp, Notee.colors.accent.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+                                            .pointerHoverIcon(PointerIcon.Hand)
+                                            .testTag("agenda_event_dialog_open_note")
+                                            .clickable { onOpenNote(selectedNote.noteId) }
+                                            .padding(horizontal = 7.dp, vertical = 3.dp),
+                                    ) {
+                                        Text(
+                                            text = "↗ ${stringResource(Res.string.agenda_event_open_note)}",
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            style = NoteeStyle().copy(
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Notee.colors.accent,
+                                            ),
+                                        )
+                                    }
+                                }
                                 val noteSpace = spaceById[selectedNote.spaceId]
                                 if (spaces.size >= 2 && noteSpace != null) {
                                     Row(
