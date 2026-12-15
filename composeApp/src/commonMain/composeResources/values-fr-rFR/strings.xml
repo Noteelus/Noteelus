@@ -2467,4 +2467,7 @@
     <string name="agenda_settings_google_reminders_desc">Ajoute automatiquement une notification et un e-mail (veille et jour J) aux nouveaux rendez-vous et tâches planifiées</string>
     <string name="agenda_reminder_channel_name">Rappels de l’agenda</string>
     <string name="agenda_reminder_channel_desc">Notifications la veille et le jour même pour vos tâches et rendez-vous Noteelus</string>
+    <string name="agenda_day_zone_task_singular">Tâche</string>
+    <string name="agenda_day_zone_subtask_singular">Sous-tâche</string>
+    <string name="agenda_day_zone_subtasks_plural">Sous-tâches</string>
 </resources>

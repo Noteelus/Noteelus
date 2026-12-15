@@ -2530,4 +2530,7 @@
     <string name="agenda_settings_google_reminders_desc">Автоматически добавлять уведомление и письмо (за день и в тот же день) для новых событий и запланированных задач</string>
     <string name="agenda_reminder_channel_name">Напоминания расписания</string>
     <string name="agenda_reminder_channel_desc">Уведомления за день и в день задач и событий Noteelus</string>
+    <string name="agenda_day_zone_task_singular">Задача</string>
+    <string name="agenda_day_zone_subtask_singular">Подзадача</string>
+    <string name="agenda_day_zone_subtasks_plural">Подзадачи</string>
 </resources>

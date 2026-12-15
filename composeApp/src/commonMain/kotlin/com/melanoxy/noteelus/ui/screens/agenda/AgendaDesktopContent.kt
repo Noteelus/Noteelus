@@ -147,6 +147,9 @@ import noteelus.composeapp.generated.resources.agenda_day_free
 import noteelus.composeapp.generated.resources.agenda_day_notes_empty
 import noteelus.composeapp.generated.resources.agenda_day_notes_title
 import noteelus.composeapp.generated.resources.agenda_day_tasks_title
+import noteelus.composeapp.generated.resources.agenda_day_zone_subtask_singular
+import noteelus.composeapp.generated.resources.agenda_day_zone_subtasks_plural
+import noteelus.composeapp.generated.resources.agenda_day_zone_task_singular
 import noteelus.composeapp.generated.resources.agenda_event_dialog_edit
 import noteelus.composeapp.generated.resources.agenda_event_dialog_new
 import noteelus.composeapp.generated.resources.agenda_expand
@@ -1431,8 +1434,14 @@ private fun AgendaDayColumnCard(
                                 tint = headerTint,
                                 modifier = Modifier.size(10.dp),
                             )
+                            val zoneTitleRes = when {
+                                tasks.isEmpty() && scheduledSubtasks.size == 1 -> Res.string.agenda_day_zone_subtask_singular
+                                tasks.isEmpty() -> Res.string.agenda_day_zone_subtasks_plural
+                                scheduledSubtasks.isEmpty() && tasks.size == 1 -> Res.string.agenda_day_zone_task_singular
+                                else -> Res.string.agenda_note_picker_tasks_section
+                            }
                             Text(
-                                text = stringResource(Res.string.agenda_note_picker_tasks_section).uppercase(),
+                                text = stringResource(zoneTitleRes).uppercase(),
                                 maxLines = 1,
                                 softWrap = false,
                                 style = NoteeStyle().copy(
@@ -2057,8 +2066,13 @@ private fun AgendaFocusDayPanel(
                         tint = headerTint,
                         modifier = Modifier.size(11.dp),
                     )
+                    val listZoneTitleRes = when {
+                        tasks.isEmpty() && scheduledSubtasks.size == 1 -> Res.string.agenda_day_zone_subtask_singular
+                        tasks.isEmpty() -> Res.string.agenda_day_zone_subtasks_plural
+                        else -> Res.string.agenda_day_tasks_title
+                    }
                     Text(
-                        text = stringResource(Res.string.agenda_day_tasks_title),
+                        text = stringResource(listZoneTitleRes),
                         style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = headerTint),
                     )
                 }
