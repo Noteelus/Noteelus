@@ -159,12 +159,13 @@ class AgendaCalendarSyncTest {
             val id = existingEventId ?: if (isTaskReminder) "grem-${nextReminderId++}" else "gcal-${nextId++}"
             lastDraftById[id] = draft
             val d = AgendaDate.parse(draft.dateIso)!!
+            val endDate = draft.resolvedEndDate(d)
             val ev = GoogleCalendarEvent(
                 id = id,
                 calendarId = calendarId,
                 title = draft.title,
                 startEpochMs = if (draft.allDay) d.toEpochDay() * 86_400_000L else d.toLocalEpochMillis(draft.startHour, draft.startMinute),
-                endEpochMs = if (draft.allDay) d.plusDays(1).toEpochDay() * 86_400_000L else d.toLocalEpochMillis(draft.endHour, draft.endMinute),
+                endEpochMs = if (draft.allDay) endDate.plusDays(1).toEpochDay() * 86_400_000L else endDate.toLocalEpochMillis(draft.endHour, draft.endMinute),
                 allDay = draft.allDay,
                 recurrenceRule = draft.recurrence.rrule,
             )
@@ -797,5 +798,83 @@ class AgendaCalendarSyncTest {
         syncService.syncTaskRemindersForSpaces(listOf(space))
         assertEquals(0, fakeApi.taskReminderEvents.size)
         assertTrue(taskShadow.eventId in fakeApi.deletedIds)
+    }
+
+    @Test
+    fun buildEventPayloadJsonSerializesMultiDayAllDayAndTimedEvents() {
+        val allDayDraft = GoogleCalendarEventDraft(
+            title = "Vacances d'hiver",
+            dateIso = "2026-12-20",
+            endDateIso = "2026-12-28",
+            allDay = true,
+        )
+        val allDayObj = Json.parseToJsonElement(buildEventPayloadJson(allDayDraft)).jsonObject
+        assertEquals("2026-12-20", allDayObj["start"]!!.jsonObject["date"]!!.jsonPrimitive.content)
+        // Google Calendar all-day end.date is exclusive (2026-12-28 inclusive -> 2026-12-29)
+        assertEquals("2026-12-29", allDayObj["end"]!!.jsonObject["date"]!!.jsonPrimitive.content)
+
+        val timedDraft = GoogleCalendarEventDraft(
+            title = "Vol de nuit",
+            dateIso = "2026-12-20",
+            endDateIso = "2026-12-21",
+            startHour = 22,
+            startMinute = 15,
+            endHour = 6,
+            endMinute = 45,
+            allDay = false,
+        )
+        val timedObj = Json.parseToJsonElement(buildEventPayloadJson(timedDraft)).jsonObject
+        val expectedStartUtc = AgendaDate.formatRfc3339Utc(AgendaDate(2026, 12, 20).toLocalEpochMillis(22, 15))
+        val expectedEndUtc = AgendaDate.formatRfc3339Utc(AgendaDate(2026, 12, 21).toLocalEpochMillis(6, 45))
+        assertEquals(expectedStartUtc, timedObj["start"]!!.jsonObject["dateTime"]!!.jsonPrimitive.content)
+        assertEquals(expectedEndUtc, timedObj["end"]!!.jsonObject["dateTime"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun multiDayEventCoversEveryDayInWeekSnapshotAndFlushesOfflineSpan() = runTest {
+        val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        val space = db.spaceDao().spaceById(spaceId)!!
+        val repo = AgendaRepository(db.agendaDao(), db.noteDao(), db.folderDao(), db.containerDao())
+
+        offline = true
+        val saved = syncService.createOrUpdateEvent(
+            space = space,
+            existingEvent = null,
+            draft = GoogleCalendarEventDraft(
+                title = "Vacances ski",
+                dateIso = "2026-12-21",
+                endDateIso = "2026-12-25",
+                allDay = true,
+            ),
+        )
+
+        val cachedOffline = db.agendaDao().calendarEventsForAccount("perso@example.com").single()
+        assertEquals(AgendaDate(2026, 12, 21) to AgendaDate(2026, 12, 25), cachedOffline.inclusiveDateSpan())
+        assertEquals(5, cachedOffline.spanDayCount())
+
+        val weekStart = AgendaDate(2026, 12, 21)
+        val snapshot = repo.observeWeekSnapshot(listOf(spaceId), spaceId, weekStart).first()
+        for (dayOffset in 0..4) {
+            val dayIso = weekStart.plusDays(dayOffset).toIso()
+            assertEquals(
+                listOf("Vacances ski"),
+                snapshot.eventsByDay[dayIso].orEmpty().map { it.event.title },
+                "Expected vacation on $dayIso",
+            )
+        }
+        assertTrue(snapshot.eventsByDay["2026-12-26"].orEmpty().isEmpty(), "Exclusive end day must not include event")
+
+        // Reconnect and flush dirty multi-day event to Google Calendar
+        offline = false
+        syncService.syncForSpaces(listOf(space), weekStart)
+        val flushedDraft = fakeApi.lastDraftById.values.single()
+        assertEquals("2026-12-21", flushedDraft.dateIso)
+        assertEquals("2026-12-25", flushedDraft.endDateIso)
+        assertTrue(flushedDraft.allDay)
+        val synced = db.agendaDao().calendarEventsForAccount("perso@example.com").single()
+        assertEquals(AgendaDate(2026, 12, 21) to AgendaDate(2026, 12, 25), synced.inclusiveDateSpan())
+        assertEquals(5, synced.spanDayCount())
+        assertNull(synced.dirtyOp)
+        assertTrue(synced.eventId != saved.eventId)
     }
 }

@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.data.agenda
 
 import com.melanoxy.noteelus.data.drive.DriveException
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
 import com.melanoxy.noteelus.data.services.localTimeZoneId
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
@@ -141,7 +142,36 @@ data class GoogleCalendarEventDraft(
     val transparent: Boolean = false,
     /** Private metadata written to `extendedProperties.private` (used to tag shadow task-reminder events). */
     val privateExtendedProperties: Map<String, String> = emptyMap(),
-)
+    /** Optional inclusive end date (`YYYY-MM-DD`) for multi-day events. Null defaults to [dateIso]. */
+    val endDateIso: String? = null,
+) {
+    fun resolvedEndDate(startDate: AgendaDate): AgendaDate {
+        val parsed = AgendaDate.parse(endDateIso)
+        return if (parsed != null && parsed >= startDate) parsed else startDate
+    }
+}
+
+/**
+ * Returns the inclusive `(startDate, endDate)` span of a cached calendar event,
+ * safely handling UTC midnight-to-midnight exclusive end dates on all-day events.
+ */
+fun AgendaCalendarEventCacheEntity.inclusiveDateSpan(): Pair<AgendaDate, AgendaDate> {
+    return if (allDay) {
+        val start = AgendaDate.fromEpochDay(startEpochMs / 86_400_000L)
+        val exclusiveEnd = AgendaDate.fromEpochDay(endEpochMs / 86_400_000L)
+        val inclusiveEnd = exclusiveEnd.minusDays(1)
+        start to if (inclusiveEnd >= start) inclusiveEnd else start
+    } else {
+        val start = AgendaDate.fromEpochMillisToLocalDateTime(startEpochMs).date
+        val rawEnd = AgendaDate.fromEpochMillisToLocalDateTime(endEpochMs).date
+        start to if (rawEnd >= start) rawEnd else start
+    }
+}
+
+fun AgendaCalendarEventCacheEntity.spanDayCount(): Int {
+    val (start, end) = inclusiveDateSpan()
+    return (end.toEpochDay() - start.toEpochDay() + 1L).toInt().coerceAtLeast(1)
+}
 
 data class CalendarEventsPage(
     val events: List<GoogleCalendarEvent>,
@@ -275,6 +305,7 @@ class GoogleCalendarClient(
     ): GoogleCalendarEvent {
         val encodedCal = calendarId.encodeURLPathPart()
         val date = AgendaDate.parse(draft.dateIso) ?: error("Invalid dateIso: ${draft.dateIso}")
+        val endDate = draft.resolvedEndDate(date)
         val payload = buildEventPayloadJson(draft)
         val (method, url) = if (existingEventId != null && !existingEventId.startsWith("local:")) {
             HttpMethod.Patch to "$CALENDAR_BASE_URL/calendars/$encodedCal/events/${existingEventId.encodeURLPathPart()}"
@@ -289,7 +320,7 @@ class GoogleCalendarClient(
                 calendarId = calendarId,
                 title = draft.title,
                 startEpochMs = if (draft.allDay) date.toEpochDay() * 86_400_000L else date.toLocalEpochMillis(draft.startHour, draft.startMinute),
-                endEpochMs = if (draft.allDay) date.plusDays(1).toEpochDay() * 86_400_000L else date.toLocalEpochMillis(draft.endHour, draft.endMinute),
+                endEpochMs = if (draft.allDay) endDate.plusDays(1).toEpochDay() * 86_400_000L else endDate.toLocalEpochMillis(draft.endHour, draft.endMinute),
                 allDay = draft.allDay,
             )
     }
@@ -347,15 +378,16 @@ class GoogleCalendarClient(
 
 internal fun buildEventPayloadJson(draft: GoogleCalendarEventDraft): String {
     val date = AgendaDate.parse(draft.dateIso) ?: error("Invalid dateIso: ${draft.dateIso}")
+    val endDate = draft.resolvedEndDate(date)
     val payload = buildJsonObject {
         put("summary", draft.title.trim())
         if (!draft.location.isNullOrBlank()) put("location", draft.location.trim())
         if (draft.allDay) {
             put("start", buildJsonObject { put("date", date.toIso()) })
-            put("end", buildJsonObject { put("date", date.plusDays(1).toIso()) })
+            put("end", buildJsonObject { put("date", endDate.plusDays(1).toIso()) })
         } else {
             val startMs = date.toLocalEpochMillis(draft.startHour, draft.startMinute)
-            var endMs = date.toLocalEpochMillis(draft.endHour, draft.endMinute)
+            var endMs = endDate.toLocalEpochMillis(draft.endHour, draft.endMinute)
             if (endMs <= startMs) endMs = startMs + 3_600_000L
             val tz = localTimeZoneId()
             put("start", buildJsonObject {

@@ -2533,4 +2533,9 @@
     <string name="agenda_day_zone_task_singular">Задача</string>
     <string name="agenda_day_zone_subtask_singular">Подзадача</string>
     <string name="agenda_day_zone_subtasks_plural">Подзадачи</string>
+    <string name="agenda_event_date_from">С</string>
+    <string name="agenda_event_date_to">По</string>
+    <string name="agenda_event_days_count">%1$d дн.</string>
+    <string name="agenda_event_prev_month_a11y">Предыдущий месяц</string>
+    <string name="agenda_event_next_month_a11y">Следующий месяц</string>
 </resources>

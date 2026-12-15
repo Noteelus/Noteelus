@@ -51,6 +51,7 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.melanoxy.noteelus.data.agenda.AgendaCalendarEventView
 import com.melanoxy.noteelus.data.agenda.AgendaDate
+import com.melanoxy.noteelus.data.agenda.inclusiveDateSpan
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.ui.icons.noteIconVector
@@ -59,6 +60,7 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import kotlinx.coroutines.delay
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.agenda_all_day
+import noteelus.composeapp.generated.resources.agenda_event_days_count
 import org.jetbrains.compose.resources.stringResource
 
 internal object AgendaHoverInfoLook {
@@ -153,7 +155,22 @@ internal fun AgendaEventHoverCardContent(
     stripeColor: Color,
 ) {
     val ev = eventView.event
-    val timeLabel = if (ev.allDay) {
+    val (spanStart, spanEnd) = remember(ev.startEpochMs, ev.endEpochMs, ev.allDay) {
+        ev.inclusiveDateSpan()
+    }
+    val spanDays = (spanEnd.toEpochDay() - spanStart.toEpochDay() + 1L).toInt().coerceAtLeast(1)
+    val timeLabel = if (spanDays > 1) {
+        val showYear = spanStart.year != spanEnd.year
+        val startStr = "${spanStart.day} ${monthShortLabel(spanStart.month)}${if (showYear) " ${spanStart.year}" else ""}"
+        val endStr = "${spanEnd.day} ${monthShortLabel(spanEnd.month)}${if (showYear) " ${spanEnd.year}" else ""}"
+        if (ev.allDay) {
+            "$startStr → $endStr · ${stringResource(Res.string.agenda_event_days_count, spanDays)}"
+        } else {
+            val sTime = AgendaDate.startTimeShort(ev.startEpochMs, false)
+            val eTime = AgendaDate.startTimeShort(ev.endEpochMs, false)
+            "$startStr $sTime → $endStr $eTime"
+        }
+    } else if (ev.allDay) {
         stringResource(Res.string.agenda_all_day)
     } else {
         AgendaDate.formatTimeRange(ev.startEpochMs, ev.endEpochMs, ev.allDay)

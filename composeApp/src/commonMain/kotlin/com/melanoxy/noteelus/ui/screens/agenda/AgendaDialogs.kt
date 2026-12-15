@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.HorizontalDivider
@@ -74,6 +75,7 @@ import com.melanoxy.noteelus.data.agenda.AgendaResolvedEventInfo
 import com.melanoxy.noteelus.data.agenda.AgendaResolvedTaskInfo
 import com.melanoxy.noteelus.data.agenda.GoogleCalendarEventDraft
 import com.melanoxy.noteelus.data.agenda.defaultGoogleCalendarReminders
+import com.melanoxy.noteelus.data.agenda.inclusiveDateSpan
 import com.melanoxy.noteelus.data.agenda.toggleDayBit
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
@@ -156,12 +158,17 @@ import noteelus.composeapp.generated.resources.agenda_detail_dialog_hint
 import noteelus.composeapp.generated.resources.agenda_detail_dialog_title
 import noteelus.composeapp.generated.resources.agenda_event_all_day_label
 import noteelus.composeapp.generated.resources.agenda_event_calendar_label
+import noteelus.composeapp.generated.resources.agenda_event_date_from
+import noteelus.composeapp.generated.resources.agenda_event_date_to
+import noteelus.composeapp.generated.resources.agenda_event_days_count
 import noteelus.composeapp.generated.resources.agenda_event_delete
 import noteelus.composeapp.generated.resources.agenda_event_dialog_edit
 import noteelus.composeapp.generated.resources.agenda_event_dialog_new
 import noteelus.composeapp.generated.resources.agenda_event_link_note_placeholder
 import noteelus.composeapp.generated.resources.agenda_event_location_placeholder
+import noteelus.composeapp.generated.resources.agenda_event_next_month_a11y
 import noteelus.composeapp.generated.resources.agenda_event_open_note
+import noteelus.composeapp.generated.resources.agenda_event_prev_month_a11y
 import noteelus.composeapp.generated.resources.agenda_event_recurrence_daily
 import noteelus.composeapp.generated.resources.agenda_event_recurrence_label
 import noteelus.composeapp.generated.resources.agenda_event_recurrence_monthly
@@ -229,6 +236,11 @@ data class AgendaWritableCalendarOption(
     val colorHex: String?,
 )
 
+private enum class EventDatePickerTarget {
+    Start,
+    End,
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AgendaEventDialog(
@@ -248,10 +260,12 @@ fun AgendaEventDialog(
     onDelete: (() -> Unit)? = null,
     onOpenNote: ((Long) -> Unit)? = null,
 ) {
-    val startParts = existingEvent?.let {
+    val today = remember { AgendaDate.today() }
+    val existingSpan = existingEvent?.inclusiveDateSpan()
+    val startParts = existingEvent?.takeUnless { it.allDay }?.let {
         AgendaDate.fromEpochMillisToLocalDateTime(it.startEpochMs)
     }
-    val endParts = existingEvent?.let {
+    val endParts = existingEvent?.takeUnless { it.allDay }?.let {
         AgendaDate.fromEpochMillisToLocalDateTime(it.endEpochMs)
     }
 
@@ -259,9 +273,17 @@ fun AgendaEventDialog(
     val defaultStartStr = "${safeStartHour.toString().padStart(2, '0')}:00"
     val defaultEndStr = if (safeStartHour >= 23) "23:59" else "${(safeStartHour + 1).toString().padStart(2, '0')}:00"
 
+    val initialStartDate = existingSpan?.first ?: AgendaDate.parse(initialDateIso) ?: today
+    val initialEndDate = existingSpan?.second ?: initialStartDate
+
     var title by remember { mutableStateOf(existingEvent?.title ?: initialTitle) }
-    var dateIso by remember { mutableStateOf(startParts?.date?.toIso() ?: initialDateIso) }
+    var dateIso by remember { mutableStateOf(initialStartDate.toIso()) }
+    var endDateIso by remember { mutableStateOf(initialEndDate.toIso()) }
     var allDay by remember { mutableStateOf(existingEvent?.allDay ?: false) }
+    var userTouchedAllDay by remember { mutableStateOf(existingEvent != null) }
+    var activeDatePicker by remember { mutableStateOf<EventDatePickerTarget?>(null) }
+    var pickerYear by remember { mutableStateOf(initialStartDate.year) }
+    var pickerMonth by remember { mutableStateOf(initialStartDate.month) }
     var startTime by remember {
         mutableStateOf(
             startParts?.let { "${it.hour.toString().padStart(2, '0')}:${it.minute.toString().padStart(2, '0')}" }
@@ -282,6 +304,15 @@ fun AgendaEventDialog(
         mutableStateOf(defaultGoogleRemindersEnabled)
     }
     var showNotePicker by remember { mutableStateOf(false) }
+
+    val startDate = remember(dateIso) { AgendaDate.parse(dateIso) ?: initialStartDate }
+    val endDate = remember(endDateIso, startDate) {
+        val parsed = AgendaDate.parse(endDateIso)
+        if (parsed != null && parsed >= startDate) parsed else startDate
+    }
+    val spanDays = remember(startDate, endDate) {
+        (endDate.toEpochDay() - startDate.toEpochDay() + 1L).toInt().coerceAtLeast(1)
+    }
 
     val spaceById = remember(spaces) { spaces.associateBy { it.id } }
     val selectedNote = remember(linkableNotes, selectedNoteUuid) {
@@ -308,7 +339,7 @@ fun AgendaEventDialog(
             onSave(
                 GoogleCalendarEventDraft(
                     title = title.trim(),
-                    dateIso = dateIso,
+                    dateIso = startDate.toIso(),
                     startHour = sh,
                     startMinute = sm,
                     endHour = eh,
@@ -325,6 +356,7 @@ fun AgendaEventDialog(
                     } else {
                         null
                     },
+                    endDateIso = endDate.toIso(),
                 ),
                 selectedNoteUuid,
                 if (existingEvent == null) selectedCalendar else null,
@@ -364,7 +396,7 @@ fun AgendaEventDialog(
                     }
                 }
 
-                // Date & Time card (single-row 7-day strip + compact time range & all-day pill switch)
+                // Date & Time card (7-day quick strip + Du -> Au date-range selector + inline month picker + time/all-day)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -372,51 +404,200 @@ fun AgendaEventDialog(
                         .background(Notee.colors.insetBg)
                         .border(0.5.dp, Notee.colors.cardBorder, sectionShape),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        weekDays.forEach { d ->
-                            val iso = d.toIso()
-                            val selected = iso == dateIso
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(7.dp))
-                                    .background(if (selected) Notee.colors.accent else Notee.colors.cardBg)
-                                    .border(
-                                        0.5.dp,
-                                        if (selected) Notee.colors.accent else Notee.colors.cardBorder,
-                                        RoundedCornerShape(7.dp),
+                    if (activeDatePicker == null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            weekDays.forEach { d ->
+                                val iso = d.toIso()
+                                val isEndpoint = d == startDate || d == endDate
+                                val isInRange = d > startDate && d < endDate
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(7.dp))
+                                        .background(
+                                            when {
+                                                isEndpoint -> Notee.colors.accent
+                                                isInRange -> Notee.colors.accent.copy(alpha = 0.16f)
+                                                else -> Notee.colors.cardBg
+                                            }
+                                        )
+                                        .border(
+                                            0.5.dp,
+                                            when {
+                                                isEndpoint -> Notee.colors.accent
+                                                isInRange -> Notee.colors.accent.copy(alpha = 0.45f)
+                                                else -> Notee.colors.cardBorder
+                                            },
+                                            RoundedCornerShape(7.dp),
+                                        )
+                                        .pointerHoverIcon(PointerIcon.Hand)
+                                        .clickable {
+                                            dateIso = iso
+                                            endDateIso = iso
+                                        }
+                                        .padding(vertical = 5.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(1.dp),
+                                ) {
+                                    Text(
+                                        text = weekdayShortLabel(d.dayOfWeek),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        style = NoteeStyle().copy(
+                                            fontSize = 10.sp,
+                                            color = when {
+                                                isEndpoint -> Notee.colors.onAccent.copy(alpha = 0.85f)
+                                                isInRange -> Notee.colors.accent
+                                                else -> Notee.colors.textMuted
+                                            },
+                                        ),
                                     )
-                                    .pointerHoverIcon(PointerIcon.Hand)
-                                    .clickable { dateIso = iso }
-                                    .padding(vertical = 5.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(1.dp),
+                                    Text(
+                                        text = d.day.toString(),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        style = NoteeStyle().copy(
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = when {
+                                                isEndpoint -> Notee.colors.onAccent
+                                                isInRange -> Notee.colors.accent
+                                                else -> Notee.colors.text
+                                            },
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Multi-day range bar (Du [date] -> Au [date] · N j)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                start = 8.dp,
+                                end = 8.dp,
+                                top = if (activeDatePicker != null) 8.dp else 0.dp,
+                                bottom = 8.dp,
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        val showYear = startDate.year != today.year || endDate.year != today.year
+                        AgendaDateRangePill(
+                            prefix = stringResource(Res.string.agenda_event_date_from),
+                            dateLabel = formatEventCompactDate(startDate, includeYear = showYear),
+                            active = activeDatePicker == EventDatePickerTarget.Start,
+                            onClick = {
+                                if (activeDatePicker == EventDatePickerTarget.Start) {
+                                    activeDatePicker = null
+                                } else {
+                                    pickerYear = startDate.year
+                                    pickerMonth = startDate.month
+                                    activeDatePicker = EventDatePickerTarget.Start
+                                }
+                            },
+                            modifier = Modifier.weight(1f).testTag("agenda_event_start_date_pill"),
+                        )
+                        Text(
+                            text = "→",
+                            style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textHint),
+                        )
+                        AgendaDateRangePill(
+                            prefix = stringResource(Res.string.agenda_event_date_to),
+                            dateLabel = formatEventCompactDate(endDate, includeYear = showYear),
+                            active = activeDatePicker == EventDatePickerTarget.End,
+                            onClick = {
+                                if (activeDatePicker == EventDatePickerTarget.End) {
+                                    activeDatePicker = null
+                                } else {
+                                    pickerYear = endDate.year
+                                    pickerMonth = endDate.month
+                                    activeDatePicker = EventDatePickerTarget.End
+                                }
+                            },
+                            modifier = Modifier.weight(1f).testTag("agenda_event_end_date_pill"),
+                        )
+                        if (spanDays > 1) {
+                            Box(
+                                modifier = Modifier
+                                    .testTag("agenda_event_days_badge")
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Notee.colors.accent.copy(alpha = 0.14f))
+                                    .padding(horizontal = 6.dp, vertical = 4.dp),
                             ) {
                                 Text(
-                                    text = weekdayShortLabel(d.dayOfWeek),
+                                    text = stringResource(Res.string.agenda_event_days_count, spanDays),
                                     maxLines = 1,
                                     softWrap = false,
                                     style = NoteeStyle().copy(
-                                        fontSize = 10.sp,
-                                        color = if (selected) Notee.colors.onAccent.copy(alpha = 0.85f) else Notee.colors.textMuted,
-                                    ),
-                                )
-                                Text(
-                                    text = d.day.toString(),
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    style = NoteeStyle().copy(
-                                        fontSize = 12.5.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = if (selected) Notee.colors.onAccent else Notee.colors.text,
+                                        color = Notee.colors.accent,
                                     ),
                                 )
                             }
                         }
                     }
+
+                    if (activeDatePicker != null) {
+                        HorizontalDivider(thickness = 0.5.dp, color = Notee.colors.divider)
+                        AgendaInlineDateRangeCalendar(
+                            year = pickerYear,
+                            month = pickerMonth,
+                            today = today,
+                            startDate = startDate,
+                            endDate = endDate,
+                            onPrevMonth = {
+                                if (pickerMonth == 1) {
+                                    pickerMonth = 12
+                                    pickerYear -= 1
+                                } else {
+                                    pickerMonth -= 1
+                                }
+                            },
+                            onNextMonth = {
+                                if (pickerMonth == 12) {
+                                    pickerMonth = 1
+                                    pickerYear += 1
+                                } else {
+                                    pickerMonth += 1
+                                }
+                            },
+                            onSelectDate = { clicked ->
+                                when (activeDatePicker) {
+                                    EventDatePickerTarget.Start -> {
+                                        dateIso = clicked.toIso()
+                                        if (clicked > endDate) {
+                                            endDateIso = clicked.toIso()
+                                        } else if (endDate > clicked && !userTouchedAllDay) {
+                                            allDay = true
+                                        }
+                                        activeDatePicker = EventDatePickerTarget.End
+                                    }
+                                    EventDatePickerTarget.End -> {
+                                        if (clicked < startDate) {
+                                            dateIso = clicked.toIso()
+                                            endDateIso = clicked.toIso()
+                                            activeDatePicker = EventDatePickerTarget.End
+                                        } else {
+                                            endDateIso = clicked.toIso()
+                                            if (clicked > startDate && !userTouchedAllDay) {
+                                                allDay = true
+                                            }
+                                            activeDatePicker = null
+                                        }
+                                    }
+                                    null -> Unit
+                                }
+                            },
+                        )
+                    }
+
                     HorizontalDivider(thickness = 0.5.dp, color = Notee.colors.divider)
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
@@ -449,9 +630,13 @@ fun AgendaEventDialog(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(7.dp),
                             modifier = Modifier
+                                .testTag("agenda_event_all_day_toggle")
                                 .clip(RoundedCornerShape(6.dp))
                                 .pointerHoverIcon(PointerIcon.Hand)
-                                .clickable { allDay = !allDay }
+                                .clickable {
+                                    userTouchedAllDay = true
+                                    allDay = !allDay
+                                }
                                 .padding(horizontal = 4.dp, vertical = 2.dp),
                         ) {
                             Text(
@@ -824,6 +1009,214 @@ fun AgendaEventDialog(
                 showNotePicker = false
             },
         )
+    }
+}
+
+@Composable
+private fun formatEventCompactDate(date: AgendaDate, includeYear: Boolean): String {
+    val monthLabel = monthShortLabel(date.month)
+    return if (includeYear) {
+        "${date.day} $monthLabel ${date.year}"
+    } else {
+        "${date.day} $monthLabel"
+    }
+}
+
+@Composable
+private fun AgendaDateRangePill(
+    prefix: String,
+    dateLabel: String,
+    active: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val pillShape = RoundedCornerShape(7.dp)
+    Row(
+        modifier = modifier
+            .clip(pillShape)
+            .background(if (active) Notee.colors.accent.copy(alpha = 0.14f) else Notee.colors.cardBg)
+            .border(
+                width = if (active) 1.dp else 0.5.dp,
+                color = if (active) Notee.colors.accent else Notee.colors.cardBorder,
+                shape = pillShape,
+            )
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Text(
+            text = prefix,
+            maxLines = 1,
+            softWrap = false,
+            style = NoteeStyle().copy(
+                fontSize = 10.5.sp,
+                color = if (active) Notee.colors.accent else Notee.colors.textMuted,
+            ),
+        )
+        Text(
+            text = dateLabel,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = NoteeStyle().copy(
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (active) Notee.colors.accent else Notee.colors.text,
+            ),
+        )
+    }
+}
+
+@Composable
+private fun AgendaInlineDateRangeCalendar(
+    year: Int,
+    month: Int,
+    today: AgendaDate,
+    startDate: AgendaDate,
+    endDate: AgendaDate,
+    onPrevMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    onSelectDate: (AgendaDate) -> Unit,
+) {
+    val monthGrid = remember(year, month) { buildCalendarMonthGrid(year, month) }
+    val monthHeader = "${monthFullLabel(month).replaceFirstChar { it.uppercase() }} $year"
+
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(26.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Notee.colors.cardBg)
+                    .border(0.5.dp, Notee.colors.cardBorder, RoundedCornerShape(6.dp))
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .testTag("agenda_event_cal_prev_month")
+                    .clickable(onClick = onPrevMonth),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                    contentDescription = stringResource(Res.string.agenda_event_prev_month_a11y),
+                    tint = Notee.colors.textMuted,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+            Text(
+                text = monthHeader,
+                maxLines = 1,
+                softWrap = false,
+                style = NoteeStyle().copy(
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Notee.colors.text,
+                ),
+            )
+            Box(
+                modifier = Modifier
+                    .size(26.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Notee.colors.cardBg)
+                    .border(0.5.dp, Notee.colors.cardBorder, RoundedCornerShape(6.dp))
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .testTag("agenda_event_cal_next_month")
+                    .clickable(onClick = onNextMonth),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = stringResource(Res.string.agenda_event_next_month_a11y),
+                    tint = Notee.colors.textMuted,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+
+        // Weekday labels (Mon..Sun)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            for (dow in 1..7) {
+                Text(
+                    text = weekdayShortLabel(dow).take(1).uppercase(),
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.weight(1f),
+                    style = NoteeStyle().copy(
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Notee.colors.textHint,
+                    ),
+                )
+            }
+        }
+
+        // 6-week calendar grid
+        monthGrid.forEach { week ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                week.forEach { day ->
+                    val inDisplayedMonth = day.month == month && day.year == year
+                    val isStart = day == startDate
+                    val isEnd = day == endDate
+                    val isEndpoint = isStart || isEnd
+                    val isInRange = day > startDate && day < endDate
+                    val isToday = day == today
+                    val cellShape = RoundedCornerShape(6.dp)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(26.dp)
+                            .clip(cellShape)
+                            .background(
+                                when {
+                                    isEndpoint -> Notee.colors.accent
+                                    isInRange -> Notee.colors.accent.copy(alpha = 0.16f)
+                                    else -> Color.Transparent
+                                }
+                            )
+                            .then(
+                                if (isToday && !isEndpoint) {
+                                    Modifier.border(1.dp, Notee.colors.accent.copy(alpha = 0.6f), cellShape)
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .testTag("agenda_event_cal_day_${day.toIso()}")
+                            .clickable { onSelectDate(day) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = day.day.toString(),
+                            maxLines = 1,
+                            softWrap = false,
+                            style = NoteeStyle().copy(
+                                fontSize = 11.5.sp,
+                                fontWeight = if (isEndpoint || isToday) FontWeight.SemiBold else FontWeight.Normal,
+                                color = when {
+                                    isEndpoint -> Notee.colors.onAccent
+                                    isInRange -> Notee.colors.accent
+                                    inDisplayedMonth -> Notee.colors.text
+                                    else -> Notee.colors.textHint.copy(alpha = 0.6f)
+                                },
+                            ),
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

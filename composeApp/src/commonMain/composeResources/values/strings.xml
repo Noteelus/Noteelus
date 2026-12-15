@@ -2475,4 +2475,9 @@
     <string name="agenda_day_zone_task_singular">Task</string>
     <string name="agenda_day_zone_subtask_singular">Subtask</string>
     <string name="agenda_day_zone_subtasks_plural">Subtasks</string>
+    <string name="agenda_event_date_from">From</string>
+    <string name="agenda_event_date_to">To</string>
+    <string name="agenda_event_days_count">%1$d d</string>
+    <string name="agenda_event_prev_month_a11y">Previous month</string>
+    <string name="agenda_event_next_month_a11y">Next month</string>
 </resources>
