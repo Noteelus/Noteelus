@@ -2009,6 +2009,13 @@
     <string name="agenda_board_subtask_edit_a11y">Изменить подзадачу</string>
     <string name="agenda_board_subtask_delete_a11y">Удалить подзадачу</string>
     <string name="agenda_board_subtask_toggle_expand">Показать или скрыть подзадачи</string>
+    <string name="agenda_board_subtask_link_note_a11y">Привязать заметку</string>
+    <string name="agenda_board_subtask_unlink_note_a11y">Отвязать заметку</string>
+    <string name="agenda_board_subtask_clear_date_a11y">Убрать дату</string>
+    <string name="agenda_board_subtask_remove_from_day">Убрать с этого дня</string>
+    <string name="agenda_board_subtask_move_up_a11y">Поднять подзадачу</string>
+    <string name="agenda_board_subtask_move_down_a11y">Опустить подзадачу</string>
+    <string name="agenda_board_subtask_scheduled_count">Запланировано: %1$d</string>
     <string name="agenda_board_collapsed_summary">Сделать: %1$d · Ожидание: %2$d</string>
     <string name="agenda_board_a11y_toggle_urgent">Переключить срочность</string>
     <string name="agenda_board_a11y_add_in_col">Добавить задачу</string>

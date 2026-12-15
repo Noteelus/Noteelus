@@ -75,6 +75,8 @@ data class AgendaSubtask(
     val id: String,
     val title: String,
     val done: Boolean = false,
+    val dueDateIso: String? = null,
+    val linkedNoteUuid: String? = null,
 )
 
 object AgendaSubtaskCodec {
@@ -93,7 +95,15 @@ object AgendaSubtaskCodec {
     fun encode(items: List<AgendaSubtask>): String? {
         val cleaned = items.mapNotNull { item ->
             val trimmed = item.title.trim()
-            if (trimmed.isEmpty()) null else item.copy(title = trimmed)
+            if (trimmed.isEmpty()) {
+                null
+            } else {
+                item.copy(
+                    title = trimmed,
+                    dueDateIso = item.dueDateIso?.trim()?.takeIf { it.isNotEmpty() },
+                    linkedNoteUuid = item.linkedNoteUuid?.trim()?.takeIf { it.isNotEmpty() },
+                )
+            }
         }
         if (cleaned.isEmpty()) return null
         return json.encodeToString(ListSerializer(AgendaSubtask.serializer()), cleaned)
@@ -103,6 +113,37 @@ object AgendaSubtaskCodec {
         if (items.isEmpty()) return null
         val doneCount = items.count { it.done }
         return ((doneCount * 100f) / items.size).roundToInt().coerceIn(0, 100)
+    }
+
+    fun reorderByIds(items: List<AgendaSubtask>, orderedIds: List<String>): List<AgendaSubtask> {
+        if (items.size <= 1 || orderedIds.isEmpty()) return items
+        val byId = items.associateBy { it.id }
+        val seen = HashSet<String>(items.size)
+        val result = ArrayList<AgendaSubtask>(items.size)
+        for (id in orderedIds) {
+            val item = byId[id] ?: continue
+            if (seen.add(id)) result += item
+        }
+        for (item in items) {
+            if (seen.add(item.id)) result += item
+        }
+        return result
+    }
+
+    fun reorderByInsertionSlot(
+        items: List<AgendaSubtask>,
+        subtaskId: String,
+        insertionSlot: Int,
+    ): List<AgendaSubtask> {
+        val fromIndex = items.indexOfFirst { it.id == subtaskId }
+        if (fromIndex < 0) return items
+        val clampedSlot = insertionSlot.coerceIn(0, items.size)
+        if (clampedSlot == fromIndex || clampedSlot == fromIndex + 1) return items
+        val targetIndex = if (clampedSlot > fromIndex) clampedSlot - 1 else clampedSlot
+        val mutable = items.toMutableList()
+        val moved = mutable.removeAt(fromIndex)
+        mutable.add(targetIndex, moved)
+        return mutable
     }
 }
 

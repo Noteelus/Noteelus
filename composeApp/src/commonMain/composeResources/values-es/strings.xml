@@ -1953,6 +1953,13 @@
     <string name="agenda_board_subtask_edit_a11y">Editar subpaso</string>
     <string name="agenda_board_subtask_delete_a11y">Eliminar subpaso</string>
     <string name="agenda_board_subtask_toggle_expand">Mostrar u ocultar subpasos</string>
+    <string name="agenda_board_subtask_link_note_a11y">Vincular nota</string>
+    <string name="agenda_board_subtask_unlink_note_a11y">Desvincular nota</string>
+    <string name="agenda_board_subtask_clear_date_a11y">Quitar fecha</string>
+    <string name="agenda_board_subtask_remove_from_day">Quitar de este día</string>
+    <string name="agenda_board_subtask_move_up_a11y">Subir subpaso</string>
+    <string name="agenda_board_subtask_move_down_a11y">Bajar subpaso</string>
+    <string name="agenda_board_subtask_scheduled_count">%1$d programadas</string>
     <string name="agenda_board_collapsed_summary">%1$d por hacer · %2$d en espera</string>
     <string name="agenda_board_a11y_toggle_urgent">Alternar urgente</string>
     <string name="agenda_board_a11y_add_in_col">Añadir tarea</string>

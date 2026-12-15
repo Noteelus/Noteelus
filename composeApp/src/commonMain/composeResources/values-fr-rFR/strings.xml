@@ -1948,6 +1948,13 @@
     <string name="agenda_board_subtask_edit_a11y">Modifier la sous-étape</string>
     <string name="agenda_board_subtask_delete_a11y">Supprimer la sous-étape</string>
     <string name="agenda_board_subtask_toggle_expand">Afficher ou masquer les sous-étapes</string>
+    <string name="agenda_board_subtask_link_note_a11y">Lier une note</string>
+    <string name="agenda_board_subtask_unlink_note_a11y">Retirer la note</string>
+    <string name="agenda_board_subtask_clear_date_a11y">Retirer la date</string>
+    <string name="agenda_board_subtask_remove_from_day">Retirer de ce jour</string>
+    <string name="agenda_board_subtask_move_up_a11y">Monter la sous-étape</string>
+    <string name="agenda_board_subtask_move_down_a11y">Descendre la sous-étape</string>
+    <string name="agenda_board_subtask_scheduled_count">%1$d planifiées</string>
     <string name="agenda_board_collapsed_summary">%1$d à faire · %2$d en attente</string>
     <string name="agenda_board_a11y_toggle_urgent">Basculer urgent</string>
     <string name="agenda_board_a11y_add_in_col">Ajouter une tâche</string>
