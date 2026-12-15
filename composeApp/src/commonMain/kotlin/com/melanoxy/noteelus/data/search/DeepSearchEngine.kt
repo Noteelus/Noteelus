@@ -6,7 +6,9 @@ import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.holdsItsText
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.SpacesTree
+import com.melanoxy.noteelus.notee.cleanNoteeBoardBodyLineForSearch
 import com.melanoxy.noteelus.notee.isNoteeSpace
+import com.melanoxy.noteelus.notee.noteeBoardKindOf
 import com.melanoxy.noteelus.notee.noteeEmbedSpansOf
 import com.melanoxy.noteelus.notee.noteeMapKindOf
 import com.melanoxy.noteelus.notee.trimNoteeSpaces
@@ -212,6 +214,7 @@ private fun splitLinesWithOffsets(content: String, fileNamesByStoredName: Map<St
     val seenStoredNames = HashSet<String>()
 
     var inMapFence = false
+    var inBoardFence = false
     var fenceTicks = 0
     var pos = 0
     var lineNum = 1
@@ -227,7 +230,7 @@ private fun splitLinesWithOffsets(content: String, fileNamesByStoredName: Map<St
         var lineAttachments = emptyList<DeepSearchAttachment>()
         val hiddenRanges = mutableListOf<IntRange>()
 
-        if (!inMapFence) {
+        if (!inMapFence && !inBoardFence) {
             if (trimmedStart.startsWith("```")) {
                 var ticks = 0
                 while (ticks < trimmedStart.length && trimmedStart[ticks] == '`') ticks++
@@ -236,6 +239,14 @@ private fun splitLinesWithOffsets(content: String, fileNamesByStoredName: Map<St
                 if (noteeMapKindOf(lang) != null) {
                     inMapFence = true
                     fenceTicks = ticks
+                } else if (noteeBoardKindOf(lang) != null) {
+                    inBoardFence = true
+                    fenceTicks = ticks
+                    val braceIdx = line.indexOf('{')
+                    if (braceIdx >= 0) {
+                        hiddenRanges += braceIdx until line.length
+                    }
+                    hiddenRanges += 0 until (leadingSpaces + ticks + lang.length).coerceAtMost(line.length)
                 }
             }
             if ("![" in line) {
@@ -265,6 +276,75 @@ private fun splitLinesWithOffsets(content: String, fileNamesByStoredName: Map<St
                         }
                     }
                     lineAttachments = found
+                }
+            }
+        } else if (inBoardFence) {
+            if (trimmedStart.startsWith("```")) {
+                var ticks = 0
+                while (ticks < trimmedStart.length && trimmedStart[ticks] == '`') ticks++
+                if (ticks >= fenceTicks && trimmedStart.substring(ticks).trimNoteeSpaces().isEmpty()) {
+                    inBoardFence = false
+                    hiddenRanges += 0 until line.length
+                }
+            } else {
+                // Hide `- [elemId] ` prefix or `- @note[...](uuid)` / `- ![...](uuid)` structural syntax while keeping visible text searchable
+                val bulletIdx = line.indexOf("- ", startIndex = leadingSpaces).takeIf { it == leadingSpaces }
+                    ?: line.indexOf("* ", startIndex = leadingSpaces).takeIf { it == leadingSpaces }
+                if (bulletIdx != null) {
+                    val bodyStart = bulletIdx + 2
+                    val body = line.substring(bodyStart).trimStart()
+                    val bodyAbs = line.indexOf(body, startIndex = bodyStart).coerceAtLeast(bodyStart)
+                    when {
+                        body.startsWith("[") -> {
+                            val closeBracket = body.indexOf(']')
+                            if (closeBracket > 0) {
+                                var textStart = bodyAbs + closeBracket + 1
+                                while (textStart < line.length && line[textStart].isNoteeSpace()) textStart++
+                                hiddenRanges += 0 until textStart
+                            } else {
+                                hiddenRanges += 0 until bodyAbs
+                            }
+                        }
+                        body.startsWith("@note[") -> {
+                            val closeBracket = body.indexOf("](")
+                            if (closeBracket > 6) {
+                                hiddenRanges += 0 until (bodyAbs + 6)
+                                hiddenRanges += (bodyAbs + closeBracket) until line.length
+                            } else {
+                                hiddenRanges += 0 until line.length
+                            }
+                        }
+                        body.startsWith("![") -> {
+                            val spans = noteeEmbedSpansOf(trimmedStart)
+                            if (spans != null) {
+                                val found = mutableListOf<DeepSearchAttachment>()
+                                for (span in spans) {
+                                    val dest = span.embed.dest
+                                    if (!STORED_NAME.matches(dest)) continue
+                                    val absStart = leadingSpaces + span.start
+                                    val destStart = line.indexOf(dest, startIndex = leadingSpaces + span.altEnd)
+                                    if (destStart >= 0) {
+                                        hiddenRanges += destStart until (destStart + dest.length)
+                                    }
+                                    if (seenStoredNames.add(dest)) {
+                                        val legend = span.embed.alt.takeIf { it.isNotBlank() }
+                                        val displayName = fileNamesByStoredName[dest] ?: legend ?: dest
+                                        val att = DeepSearchAttachment(
+                                            storedName = dest,
+                                            displayName = displayName,
+                                            legend = legend,
+                                            lineNumber = lineNum,
+                                            offsetInNote = pos + absStart,
+                                            lengthInNote = span.end - span.start,
+                                        )
+                                        found += att
+                                        allAttachments += att
+                                    }
+                                }
+                                lineAttachments = found
+                            }
+                        }
+                    }
                 }
             }
         } else {
@@ -629,7 +709,7 @@ object DeepSearchEngine {
                     pathLabel = doc.pathLabel,
                     isUnlockedEncrypted = doc.isUnlockedEncrypted,
                     lineNumber = slice.lineNumber,
-                    snippet = buildSnippet(slice.text, rangeInLine),
+                    snippet = buildVisibleSnippet(slice, rangeInLine),
                     matchOffsetInNote = slice.startOffset + rangeInLine.first,
                     matchLengthInNote = (rangeInLine.last - rangeInLine.first + 1).coerceAtLeast(1),
                     previewLines = preview,
@@ -737,6 +817,17 @@ object DeepSearchEngine {
             findAccentInsensitiveHighlightRanges(slice.text, rawQuery)
         }
         return candidateRanges.filter { !isInsideHiddenRange(it, slice.hiddenRangesInLine) }
+    }
+
+    private fun buildVisibleSnippet(slice: LineSlice, matchRangeInLine: IntRange): String {
+        val clean = cleanNoteeBoardBodyLineForSearch(slice.text)
+        if (clean != null) {
+            val (visibleText, visibleOffset) = clean
+            val adjStart = (matchRangeInLine.first - visibleOffset).coerceIn(0, visibleText.length)
+            val adjEnd = (matchRangeInLine.last - visibleOffset).coerceIn(adjStart, visibleText.length)
+            return buildSnippet(visibleText, adjStart..adjEnd)
+        }
+        return buildSnippet(slice.text, matchRangeInLine)
     }
 
     private fun buildSnippet(lineText: String, matchRangeInLine: IntRange): String {

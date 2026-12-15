@@ -7,6 +7,7 @@ import com.melanoxy.noteelus.data.local.domain.model.noteIconOf
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.tablerOutline
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.whiteboard_label
 import noteelus.composeapp.generated.resources.note_icon_alert
 import noteelus.composeapp.generated.resources.note_icon_anchor
 import noteelus.composeapp.generated.resources.note_icon_archive
@@ -1526,6 +1527,7 @@ fun noteIconVector(icon: NoteIcon?): ImageVector = when (icon) {
     NoteIcon.Calculator -> NoteIcons.Calculator
     NoteIcon.Language -> NoteIcons.Language
     NoteIcon.Palette -> NoteIcons.Palette
+    NoteIcon.Whiteboard -> WhiteboardIcons.Whiteboard
     NoteIcon.Feather -> NoteIcons.Feather
     NoteIcon.Headphones -> NoteIcons.Headphones
     NoteIcon.Microphone -> NoteIcons.Microphone
@@ -1678,6 +1680,7 @@ fun noteIconLabelResource(icon: NoteIcon?): StringResource = when (icon) {
     NoteIcon.Calculator -> Res.string.note_icon_calculator
     NoteIcon.Language -> Res.string.note_icon_language
     NoteIcon.Palette -> Res.string.note_icon_palette
+    NoteIcon.Whiteboard -> Res.string.whiteboard_label
     NoteIcon.Feather -> Res.string.note_icon_feather
     NoteIcon.Headphones -> Res.string.note_icon_headphones
     NoteIcon.Microphone -> Res.string.note_icon_microphone

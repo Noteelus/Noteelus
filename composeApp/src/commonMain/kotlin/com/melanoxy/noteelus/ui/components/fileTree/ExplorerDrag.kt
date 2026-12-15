@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -216,6 +217,10 @@ class ExplorerDrag {
     var activeSpaceId: Long? = null
     var onDrop: (List<ExplorerElement>, ExplorerDrop) -> Unit = { _, _ -> }
     var onDropToSpace: (List<ExplorerElement>, Long) -> Unit = { _, _ -> }
+    var externalCanvasCoords: LayoutCoordinates? = null
+    var onDropToExternalCanvas: ((List<ExplorerElement>, Offset) -> Unit)? = null
+    var externalCanvasLocalDropPos: Offset? by mutableStateOf(null)
+        private set
     // The rows a drag started on this one carries: the selection when the row is in it
     var carriedFrom: (Node<ExplorerElement>) -> List<ExplorerElement> = { listOf(it.content) }
 
@@ -276,6 +281,19 @@ class ExplorerDrag {
             }
         }
         targetSpaceId = null
+        val extCoords = externalCanvasCoords?.takeIf { it.isAttached }
+        val extHandler = onDropToExternalCanvas
+        if (extCoords != null && extHandler != null) {
+            val rootPointer = listCoords.localToRoot(pointer)
+            val bounds = extCoords.boundsInRoot()
+            if (bounds.contains(rootPointer) && carried.any { it is NoteElement && it.container?.isKeychain != true }) {
+                val origin = extCoords.localToRoot(Offset.Zero)
+                externalCanvasLocalDropPos = Offset(rootPointer.x - origin.x, rootPointer.y - origin.y)
+                drop = null
+                return
+            }
+        }
+        externalCanvasLocalDropPos = null
         val nodes = tree?.nodes ?: return
         val height = listCoords.size.height.toFloat()
         val width = listCoords.size.width.toFloat()
@@ -288,9 +306,13 @@ class ExplorerDrag {
         val rows = carried
         val landing = drop
         val dropSpace = targetSpaceId
+        val extDropPos = externalCanvasLocalDropPos
+        val extHandler = onDropToExternalCanvas
         val isDragging = dragged != null
         end()
-        if (isDragging && rows.isNotEmpty() && dropSpace != null) {
+        if (isDragging && rows.isNotEmpty() && extDropPos != null && extHandler != null) {
+            extHandler(rows, extDropPos)
+        } else if (isDragging && rows.isNotEmpty() && dropSpace != null) {
             onDropToSpace(rows, dropSpace)
         } else if (isDragging && rows.isNotEmpty() && landing != null) {
             onDrop(rows, landing)
@@ -303,10 +325,13 @@ class ExplorerDrag {
         carried = emptyList()
         drop = null
         targetSpaceId = null
+        externalCanvasLocalDropPos = null
         pin?.release()
         pin = null
     }
 }
+
+val LocalExplorerDrag = compositionLocalOf<ExplorerDrag?> { null }
 
 // The list the rows are measured from, which takes Esc while a row is dragged, and the selection's
 // keys otherwise. It takes the focus when a click on a row does not take the user into a note

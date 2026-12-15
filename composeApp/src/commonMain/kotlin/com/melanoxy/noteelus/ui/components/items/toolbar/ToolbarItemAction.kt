@@ -19,6 +19,8 @@ sealed class ToolbarItemAction {
     object OnCodeButtonClicked : ToolbarItemAction()
     object OnGraphButtonClicked : ToolbarItemAction()
     object OnMapButtonClicked : ToolbarItemAction()
+    object OnInsertNewWhiteboardClicked : ToolbarItemAction()
+    object OnEmbedExistingWhiteboardClicked : ToolbarItemAction()
     object OnTableButtonClicked : ToolbarItemAction()
     object OnFieldButtonClicked : ToolbarItemAction()
     object OnLinkButtonClicked : ToolbarItemAction()

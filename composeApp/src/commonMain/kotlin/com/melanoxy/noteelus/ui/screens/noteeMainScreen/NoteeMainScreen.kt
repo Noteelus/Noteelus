@@ -64,8 +64,16 @@ import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.SortMode
 import com.melanoxy.noteelus.data.local.domain.model.toShortcut
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
+import com.melanoxy.noteelus.data.services.WhiteboardStorageService
+import com.melanoxy.noteelus.notee.isStandaloneWhiteboardNote
+import com.melanoxy.noteelus.ui.components.fileTree.LocalExplorerDrag
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWhiteboard.LocalWhiteboardPeekHost
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWhiteboard.WhiteboardPeekHost
+import com.melanoxy.noteelus.ui.components.items.whiteboard.StandaloneWhiteboardWorkspace
+import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardPeekNote
 import com.melanoxy.noteelus.ui.screens.settings.SettingsScreen
 import com.melanoxy.noteelus.ui.components.items.lock.LocalKeptScroll
 import com.melanoxy.noteelus.ui.components.items.LeftRightSide
@@ -341,6 +349,140 @@ fun NoteeMainScreen(
     }
 
     val noteSnapshotter = currentKoinScope().get<NoteSnapshotter>()
+    val noteRepository = currentKoinScope().get<NoteRepository>()
+    val whiteboardStorageService = currentKoinScope().getOrNull<WhiteboardStorageService>()
+    val sharedDriveService = currentKoinScope().getOrNull<com.melanoxy.noteelus.data.drive.SharedDriveService>()
+    val coroutineScope = rememberCoroutineScope()
+    val rootExplorerDrag = remember { ExplorerDrag() }
+
+    val openEditorState by editorViewModel.editorUiState.editorStateFlow.collectAsStateWithLifecycle()
+    val openTabs by editorViewModel.editorUiState.noteeTabUiState.tabListStateFlow.collectAsStateWithLifecycle()
+    val isOpenReadOnly by editorViewModel.editorUiState.isReadOnlyStateFlow.collectAsStateWithLifecycle()
+    val pendingWhiteboardFocus by editorViewModel.editorUiState.pendingWhiteboardFocusFlow.collectAsStateWithLifecycle()
+
+    val isStandaloneWhiteboard = isStandaloneWhiteboardNote(openEditorState.textFieldValue.text)
+    LaunchedEffect(pendingWhiteboardFocus, isStandaloneWhiteboard) {
+        val focus = pendingWhiteboardFocus ?: return@LaunchedEffect
+        if (!isStandaloneWhiteboard) {
+            compositionViewModel.focusWhiteboardElement(focus.first, focus.second)
+            editorViewModel.editorUiState.onConsumeWhiteboardFocus()
+        }
+    }
+
+    val whiteboardPeekHost = remember(noteRepository, containerVault, sharedDriveService, coroutineScope) {
+        object : WhiteboardPeekHost {
+            override suspend fun loadNote(noteUuid: String): WhiteboardPeekNote? {
+                val cleanUuid = noteUuid.lowercase()
+                val lockedInfo = containerVault?.lockedNoteOf(cleanUuid)
+                val spacesTree = runCatching { noteRepository.getSpacesTreeFlow().first() }.getOrNull()
+                var foundNote: com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity? = null
+                var containerColor: com.melanoxy.noteelus.data.local.domain.model.ContainerColor? = null
+                var containerLocked = lockedInfo != null
+                if (spacesTree != null) {
+                    outer@ for (spaceBranch in spacesTree.spaces) {
+                        for (c in spaceBranch.tree.containers) {
+                            if (c.container.isKeychain) continue
+                            for (f in c.folders) {
+                                val match = f.notes.firstOrNull { it.uuid.equals(cleanUuid, ignoreCase = true) }
+                                if (match != null) {
+                                    foundNote = match
+                                    containerColor = c.container.color
+                                    containerLocked = containerLocked || c.isLocked
+                                    break@outer
+                                }
+                            }
+                            val directMatch = c.notes.firstOrNull { it.uuid.equals(cleanUuid, ignoreCase = true) }
+                            if (directMatch != null) {
+                                foundNote = directMatch
+                                containerColor = c.container.color
+                                containerLocked = containerLocked || c.isLocked
+                                break@outer
+                            }
+                        }
+                        for (f in spaceBranch.tree.folders) {
+                            val match = f.notes.firstOrNull { it.uuid.equals(cleanUuid, ignoreCase = true) }
+                            if (match != null) {
+                                foundNote = match
+                                break@outer
+                            }
+                        }
+                    }
+                }
+                if (foundNote == null) {
+                    foundNote = runCatching {
+                        noteRepository.getNotesByUuidsFlow(listOf(cleanUuid)).first().firstOrNull()
+                    }.getOrNull()
+                }
+                val note = foundNote ?: return null
+                if (note.deletedAt != null) return null
+                val roIds = runCatching { sharedDriveService?.readOnlyNoteIdsFlow?.first() }.getOrNull() ?: emptySet()
+                return WhiteboardPeekNote(
+                    noteId = note.id,
+                    noteUuid = note.uuid,
+                    title = note.title,
+                    content = if (containerLocked) "" else note.content,
+                    iconRaw = note.icon,
+                    containerColor = containerColor,
+                    isLocked = containerLocked,
+                    isReadOnly = note.id in roIds,
+                )
+            }
+
+            override fun saveNoteContent(noteId: Long, content: String) {
+                coroutineScope.launch {
+                    noteRepository.transformNoteContent(noteId) { content }
+                }
+            }
+
+            override fun openFullNote(noteUuid: String) {
+                coroutineScope.launch {
+                    val target = runCatching {
+                        noteRepository.getNotesByUuidsFlow(listOf(noteUuid)).first().firstOrNull()
+                    }.getOrNull()
+                    if (target != null && target.deletedAt == null) {
+                        noteRepository.openNoteAcrossSpaces(target.id)
+                    }
+                }
+            }
+        }
+    }
+
+    val selectedTab = openTabs.firstOrNull { it.selected }
+    val openNoteUuid by paneUiState.openNoteUuidStateFlow.collectAsStateWithLifecycle()
+    val whiteboardSinglePane: (@Composable () -> Unit)? = if (
+        isStandaloneWhiteboard &&
+        !isAgendaOpen &&
+        !isNotesMapOpen &&
+        activeKeychain == null
+    ) {
+        {
+            StandaloneWhiteboardWorkspace(
+                noteId = openEditorState.noteId,
+                noteUuid = openNoteUuid,
+                bufferId = openEditorState.bufferId,
+                noteTitle = selectedTab?.title.orEmpty(),
+                noteContent = openEditorState.textFieldValue.text,
+                openPlace = openEditorState.place,
+                isReadOnly = isOpenReadOnly,
+                noteeTabUiState = editorViewModel.editorUiState.noteeTabUiState,
+                onTabMenuAction = { noteId, action -> actionBarUiState.onActionClick(action.forNote(noteId)) },
+                onRenameNote = { noteId, newTitle ->
+                    actionBarUiState.onActionClick(ActionBarAction.RenameNoteDirectly(noteId, newTitle))
+                },
+                onWriteNoteContent = { bufId, newContent ->
+                    noteRepository.noteEditorSession.edit(bufId, EditKind.Step) {
+                        TextFieldValue(newContent, TextRange(0))
+                    }
+                },
+                storageService = whiteboardStorageService,
+                noteRepository = noteRepository,
+                vault = containerVault,
+                peekHost = whiteboardPeekHost,
+                focusedElementId = pendingWhiteboardFocus?.takeIf { it.first == openEditorState.noteId }?.second,
+                onConsumeFocusedElement = editorViewModel.editorUiState.onConsumeWhiteboardFocus,
+            )
+        }
+    } else null
     val userPreferencesRepository = currentKoinScope().get<UserPreferencesRepository>()
     val userPreferences by remember(userPreferencesRepository) {
         userPreferencesRepository.userPreferencesFlow
@@ -693,7 +835,11 @@ fun NoteeMainScreen(
             onDispose { topBarSlot.content = null }
         }
     }
-    CompositionLocalProvider(LocalDragKeys provides dragKeys) {
+    CompositionLocalProvider(
+        LocalDragKeys provides dragKeys,
+        LocalExplorerDrag provides rootExplorerDrag,
+        LocalWhiteboardPeekHost provides whiteboardPeekHost,
+    ) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -763,7 +909,7 @@ fun NoteeMainScreen(
                     )
                 },
             ),
-            singlePaneContent = agendaSinglePane ?: notesMapSinglePane ?: keychainSinglePane,
+            singlePaneContent = agendaSinglePane ?: notesMapSinglePane ?: keychainSinglePane ?: whiteboardSinglePane,
             topBar = if (platformIsDesktop() && topBarSlot == null && keychainSinglePane == null) {
                 {
                     DesktopPureTopBar(
@@ -822,6 +968,8 @@ fun NoteeMainScreen(
                 notesMapSinglePane()
             } else if (keychainSinglePane != null) {
                 keychainSinglePane()
+            } else if (whiteboardSinglePane != null) {
+                whiteboardSinglePane()
             } else {
                 WithTextScale(textScale) {
                     CompositionScreen(compositionUiState = compositionUiState)
@@ -1139,7 +1287,7 @@ fun ExplorerContent(
     }
 
     val isTouch = com.melanoxy.noteelus.ui.screens.composition.LocalPaneIsTouch.current ?: !platformIsDesktop()
-    val sharedDrag = remember { ExplorerDrag() }
+    val sharedDrag = LocalExplorerDrag.current ?: remember { ExplorerDrag() }
 
     val explorerInsetShape = RoundedCornerShape(12.dp)
     Column(

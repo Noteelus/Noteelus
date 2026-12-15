@@ -278,3 +278,14 @@ internal fun propStringMap(description: String): JsonObject = buildJsonObject {
     put("description", description)
     put("additionalProperties", buildJsonObject { put("type", "string") })
 }
+
+internal fun propObject(description: String): JsonObject = buildJsonObject {
+    put("type", "object")
+    put("description", description)
+}
+
+internal fun propObjectArray(description: String): JsonObject = buildJsonObject {
+    put("type", "array")
+    put("description", description)
+    put("items", buildJsonObject { put("type", "object") })
+}

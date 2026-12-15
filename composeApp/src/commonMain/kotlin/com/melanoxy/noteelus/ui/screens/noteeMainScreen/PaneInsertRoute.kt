@@ -24,6 +24,7 @@ internal fun insertFromThePane(
         // line written under the block
         kind == PaneInsertKind.File -> pane.placeAfter(itemKey)?.let(editor::joinAnyFilesAsABlock)
         kind == PaneInsertKind.NoteLink -> pane.placeAfter(itemKey)?.let(editor::linkNoteAsABlock)
+        kind == PaneInsertKind.Whiteboard -> pane.placeAfter(itemKey)?.let(editor::insertWhiteboardAsABlock)
         // The pane alone stays as it is: the new block's text takes the caret there, a phone's
         // keyboard up, as the editor out of sight could not show it
         kind.startsWithText && isThePaneAlone -> pane.insertInPane(itemKey, kind)

@@ -188,6 +188,39 @@ fun TextAndSelection.insertMap(title: String): TextAndSelection {
     return TextAndSelection(ins.newText, TextRange(titleStart, titleEnd))
 }
 
+fun TextAndSelection.insertWhiteboard(title: String, storedFileName: String): TextAndSelection {
+    val min = selection.min.coerceIn(0, text.length)
+    val nl = detectNewline(text)
+    val block = com.melanoxy.noteelus.notee.formatNoteeBoardFence(
+        isStandalone = false,
+        title = title,
+        storedFileName = storedFileName,
+        linkedNoteUuid = null,
+        heightDp = com.melanoxy.noteelus.data.whiteboard.WHITEBOARD_DEFAULT_HEIGHT_DP,
+        newline = nl,
+    )
+    val ins = insertBlockUnderCursor(text, min, block)
+    val titleStart = ins.blockStartOffset + "```board ".length
+    val titleEnd = titleStart + title.length
+    return TextAndSelection(ins.newText, TextRange(titleStart, titleEnd))
+}
+
+fun TextAndSelection.insertLinkedWhiteboard(title: String, noteUuid: String): TextAndSelection {
+    val min = selection.min.coerceIn(0, text.length)
+    val nl = detectNewline(text)
+    val block = com.melanoxy.noteelus.notee.formatNoteeBoardFence(
+        isStandalone = false,
+        title = title,
+        storedFileName = null,
+        linkedNoteUuid = noteUuid,
+        heightDp = com.melanoxy.noteelus.data.whiteboard.WHITEBOARD_DEFAULT_HEIGHT_DP,
+        newline = nl,
+    )
+    val ins = insertBlockUnderCursor(text, min, block)
+    val endPos = (ins.blockStartOffset + block.length).coerceIn(0, ins.newText.length)
+    return TextAndSelection(ins.newText, TextRange(endPos, endPos))
+}
+
 // -----------------------------------------------------------------------------
 // 3. insertField
 // -----------------------------------------------------------------------------

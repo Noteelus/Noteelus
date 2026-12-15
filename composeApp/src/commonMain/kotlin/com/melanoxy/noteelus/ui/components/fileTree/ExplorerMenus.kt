@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.local.domain.entities.note.mediaStorageMode
 import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
 import com.melanoxy.noteelus.ui.icons.KeychainIcons
+import com.melanoxy.noteelus.ui.icons.WhiteboardIcons
+import noteelus.composeapp.generated.resources.whiteboard_insert_inline
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Box
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cloud
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.CloudDownload
@@ -345,6 +347,11 @@ fun explorerMenuEntries(
         if (element.container?.isKeychain == true) KeychainIcons.ShieldKey else NoteeIconPack.FilePlus2,
         onClick = on(ActionBarAction.CreateNewNoteIn(element.notePlace)),
     )
+    val newWhiteboard: NoteeMenuEntry? = if (element.container?.isKeychain == true) null else NoteeMenuEntry.Action(
+        stringResource(Res.string.whiteboard_insert_inline),
+        WhiteboardIcons.Whiteboard,
+        onClick = on(ActionBarAction.CreateNewWhiteboardIn(element.notePlace)),
+    )
     val clipboard = listOf(
         NoteeMenuEntry.Action(stringResource(Res.string.explorer_tool_copy), ActionbarIconPack.Files, onClick = on(ActionBarAction.CopyExplorerSelectedItem)),
         NoteeMenuEntry.Action(stringResource(Res.string.explorer_tool_cut), ActionbarIconPack.Cut, onClick = on(ActionBarAction.CutExplorerSelectedItem)),
@@ -406,8 +413,9 @@ fun explorerMenuEntries(
             NoteeMenuEntry.Divider,
             NoteeMenuEntry.Action(stringResource(Res.string.explorer_tool_new_folder), ActionbarIconPack.FolderPlus, onClick = on(ActionBarAction.CreateNewFolder)),
             newNote,
+            newWhiteboard,
         )
-        is FolderElement -> listOfNotNull(rename, linkBrowserEntry, NoteeMenuEntry.Divider, newNote)
+        is FolderElement -> listOfNotNull(rename, linkBrowserEntry, NoteeMenuEntry.Divider, newNote, newWhiteboard)
         // Dupliquer: a copy of the note beside it, in one go
         is NoteElement -> buildList {
             add(rename)
@@ -563,6 +571,11 @@ private fun encryptedContainerMenuEntries(
             onClick = on(ActionBarAction.CreateNewNoteIn(element.notePlace)),
         )
     }
+    val newWhiteboardItem: NoteeMenuEntry? = if (element.isKeychain) null else NoteeMenuEntry.Action(
+        stringResource(Res.string.whiteboard_insert_inline),
+        WhiteboardIcons.Whiteboard,
+        onClick = on(ActionBarAction.CreateNewWhiteboardIn(element.notePlace)),
+    )
     val keychainTools = if (element.isKeychain) listOf(
         NoteeMenuEntry.Divider,
         NoteeMenuEntry.Action(
@@ -591,6 +604,7 @@ private fun encryptedContainerMenuEntries(
         NoteeMenuEntry.Divider,
         NoteeMenuEntry.Action(stringResource(Res.string.explorer_tool_new_folder), ActionbarIconPack.FolderPlus, onClick = on(ActionBarAction.CreateNewFolder)),
         newEntryItem,
+        newWhiteboardItem,
         NoteeMenuEntry.Divider,
         NoteeMenuEntry.Action(stringResource(Res.string.explorer_tool_cut), ActionbarIconPack.Cut, onClick = on(ActionBarAction.CutExplorerSelectedItem)),
         NoteeMenuEntry.Action(

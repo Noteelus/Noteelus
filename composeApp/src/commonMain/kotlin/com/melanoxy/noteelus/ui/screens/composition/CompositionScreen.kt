@@ -454,6 +454,7 @@ fun CompositionScreen(
         val itemMenuState = remember { ItemMenuState() }
         val graphPanels = remember { PaneGraphPanels() }
         val mapPanels = remember { PaneMapPanels() }
+        val whiteboardPanels = remember { PaneWhiteboardPanels() }
         LocalPaneBlocksTaker.current?.invoke(paneBlocks)
         paneBlocks.onMove = compositionUiState.onMoveBlock
         paneBlocks.onMovePiece = compositionUiState.onMovePiece
@@ -472,6 +473,7 @@ fun CompositionScreen(
         paneBlocks.onDelete = { key ->
             if (graphPanels.openKey == key) graphPanels.openKey = null
             if (mapPanels.openKey == key) mapPanels.openKey = null
+            if (whiteboardPanels.openKey == key) whiteboardPanels.openKey = null
             paneSelection.clear()
             compositionUiState.onDeleteBlock(key)
         }
@@ -683,6 +685,7 @@ fun CompositionScreen(
             LocalPaneBlocks provides paneBlocks.takeIf { canMoveBlocks },
             LocalPaneGraphPanels provides graphPanels,
             LocalPaneMapPanels provides mapPanels,
+            LocalPaneWhiteboardPanels provides whiteboardPanels,
             LocalPaneFieldDialogs provides fieldDialogs,
             LocalNoteeLargeViewer provides largeViewer,
             LocalPaneSearch provides searchBarEditorUiState,
@@ -1002,6 +1005,10 @@ private fun NoteeCompositionItemContent(
             PaneMap(item = item, onEditInEditor = onEditInEditor)
         }
 
+        is CompositionItem.Whiteboard -> CompositionLocalProvider(LocalPaneLineSpacing provides EDITOR_LINE_SPACING_DEFAULT) {
+            PaneWhiteboard(item = item, onEditInEditor = onEditInEditor)
+        }
+
         is CompositionItem.Variable -> CompositionLocalProvider(LocalPaneLineSpacing provides EDITOR_LINE_SPACING_DEFAULT) {
             NoteeVariable(
                 modifier = Modifier,
@@ -1222,6 +1229,7 @@ private val CompositionItem.isNonTextBlock: Boolean
         is CompositionItem.Table,
         is CompositionItem.Graph,
         is CompositionItem.Map,
+        is CompositionItem.Whiteboard,
         is CompositionItem.Variable,
         is CompositionItem.NoteLink,
         is CompositionItem.Api,
@@ -1238,6 +1246,7 @@ private val CompositionItem.isClickSelectableNonTextBlock: Boolean
         is CompositionItem.Divider,
         is CompositionItem.Graph,
         is CompositionItem.Map,
+        is CompositionItem.Whiteboard,
         is CompositionItem.Variable,
         is CompositionItem.NoteLink,
         is CompositionItem.Api,

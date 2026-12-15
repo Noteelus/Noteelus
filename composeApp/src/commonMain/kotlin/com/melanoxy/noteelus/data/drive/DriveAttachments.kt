@@ -20,6 +20,7 @@ import com.melanoxy.noteelus.data.services.pinnedLocalFiles
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.SealedFiles
 import com.melanoxy.noteelus.data.vault.uuidPartOf
+import com.melanoxy.noteelus.notee.noteeBoardAttachmentNamesOf
 import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
 import com.melanoxy.noteelus.notee.readNoteeEmbeds
 import com.melanoxy.noteelus.ui.screens.composition.FileType
@@ -59,16 +60,22 @@ enum class AttachmentTransfer {
 // The stored names of the files a note's embeds use, ![légende](nom.ext): only names as the app
 // stores them, never an address, a path or another file of the data folder
 fun attachmentNamesOf(content: String): Set<String> {
-    if ("![" !in content) return emptySet()
+    val hasBoard = "```board" in content.lowercase()
+    if ("![" !in content && !hasBoard) return emptySet()
     val names = mutableSetOf<String>()
-    for (line in content.lineSequence()) {
-        if ("![" !in line) continue
-        readNoteeEmbeds(line.removeSuffix("\r"))?.forEach { embed ->
+    if ("![" in content) {
+        for (line in content.lineSequence()) {
+            if ("![" !in line) continue
+            readNoteeEmbeds(line.removeSuffix("\r"))?.forEach { embed ->
+                if (STORED_NAME.matches(embed.dest)) names += embed.dest
+            }
+        }
+        noteeMapEmbedsIn(content).forEach { embed ->
             if (STORED_NAME.matches(embed.dest)) names += embed.dest
         }
     }
-    noteeMapEmbedsIn(content).forEach { embed ->
-        if (STORED_NAME.matches(embed.dest)) names += embed.dest
+    if (hasBoard) {
+        names += noteeBoardAttachmentNamesOf(content)
     }
     return names
 }

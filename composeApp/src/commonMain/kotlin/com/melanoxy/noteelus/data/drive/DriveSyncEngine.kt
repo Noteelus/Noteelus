@@ -22,6 +22,7 @@ import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_LOCAL
 import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_ONLINE_ONLY
+import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
 import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.noteMediaStorageOf
@@ -31,6 +32,8 @@ import com.melanoxy.noteelus.data.local.domain.model.folderId
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.data.services.NoteSnapshotReason
 import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
+import com.melanoxy.noteelus.notee.isStandaloneWhiteboardNote
+import com.melanoxy.noteelus.utils.randomUUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -1908,6 +1911,10 @@ internal class DriveSyncEngine(
     // Both texts in the note, out of the Corbeille, as one step that Annuler takes back. The
     // conflict stays, and sync leaves the note alone while a marker line is left
     private suspend fun mergeByHand(conflict: DriveConflictEntity, local: SyncedNoteRow) {
+        if (isStandaloneWhiteboardNote(local.content) || isStandaloneWhiteboardNote(conflict.driveText)) {
+            keepBothWhiteboards(conflict, local)
+            return
+        }
         var beforeTitle = local.title
         var beforeContent = local.content
         var beforeUpdated = local.updatedInstant
@@ -1947,5 +1954,31 @@ internal class DriveSyncEngine(
             setRowToDriveSide(conflict)
         }
         dao.upsertConflict(conflict.copy(mergingByHand = true))
+    }
+
+    private suspend fun keepBothWhiteboards(conflict: DriveConflictEntity, local: SyncedNoteRow) {
+        val current = dao.note(local.uuid) ?: local
+        val baseTitle = conflict.driveTitle.ifBlank { current.title }.ifBlank { "Whiteboard" }
+        val dupTitle = "$baseTitle (conflit)"
+        val cachedRemote = conflict.driveFileId?.let { dao.remoteFile(it)?.toDriveFile() }
+        val place = current.place
+        val ts = now()
+        dao.insertNote(
+            NoteEntity(
+                folderId = place.folderId,
+                containerId = place.containerId,
+                title = dupTitle,
+                content = conflict.driveText,
+                uuid = randomUUID,
+                creationInstant = Instant.fromEpochMilliseconds(ts),
+                updatedInstant = Instant.fromEpochMilliseconds(ts),
+                position = dao.nextNotePosition(place),
+                mediaStorage = cachedRemote?.mediaStorage ?: current.mediaStorage,
+                icon = cachedRemote?.noteIcon ?: current.icon ?: NoteIcon.Whiteboard.wireValue,
+                iconColor = cachedRemote?.noteIconColor ?: current.iconColor,
+            )
+        )
+        dao.restoreFoldersOfLiveNotes(ts)
+        keepThisDevice(conflict)
     }
 }

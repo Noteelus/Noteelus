@@ -51,6 +51,7 @@ import com.melanoxy.noteelus.notee.NoteeEditorResults
 import kotlinx.coroutines.flow.StateFlow
 import com.melanoxy.noteelus.ui.components.items.editorSuggestions.EditorSuggestionChips
 import com.melanoxy.noteelus.ui.components.items.editorSuggestions.rememberEditorSuggestions
+import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardNotePickerDialog
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabContent
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteTabMenuAction
 import com.melanoxy.noteelus.ui.components.items.toolbar.DefaultResponsiveToolbarStyle
@@ -89,6 +90,15 @@ fun EditorFilePicker(editorUiState: EditorUiState) {
                 EditorEvent.OpenPickerMediaToEdit -> mediaToEditPicker.launch()
             }
         }
+    }
+    val whiteboardPicker by editorUiState.whiteboardPickerRequestFlow.collectAsStateWithLifecycle()
+    whiteboardPicker?.let { req ->
+        WhiteboardNotePickerDialog(
+            boardsOnly = true,
+            candidates = req.candidates,
+            onPick = req.onPick,
+            onDismiss = req.onDismiss,
+        )
     }
 }
 

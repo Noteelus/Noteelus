@@ -91,7 +91,21 @@ import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.NoteFilesLibra
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.NoteFilesGalleryState
 import com.melanoxy.noteelus.notee.format.insertField
 import com.melanoxy.noteelus.notee.format.insertGraph
+import com.melanoxy.noteelus.notee.format.insertLinkedWhiteboard
 import com.melanoxy.noteelus.notee.format.insertMap
+import com.melanoxy.noteelus.notee.format.insertWhiteboard
+import com.melanoxy.noteelus.notee.noteeBoardElementIdAtOffset
+import com.melanoxy.noteelus.data.services.WhiteboardStorageService
+import com.melanoxy.noteelus.data.whiteboard.WhiteboardDocument
+import com.melanoxy.noteelus.ui.components.items.whiteboard.whiteboardPickableNotesOf
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.WhiteboardIcons
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileSymlink
+import com.melanoxy.noteelus.utils.randomUUID
+import noteelus.composeapp.generated.resources.whiteboard_insert_inline
+import noteelus.composeapp.generated.resources.whiteboard_insert_link_existing
+import noteelus.composeapp.generated.resources.whiteboard_insert_toolbar_tooltip
+import noteelus.composeapp.generated.resources.whiteboard_label
 import com.melanoxy.noteelus.notee.format.linkEdit
 import com.melanoxy.noteelus.notee.format.withLinkField
 import com.melanoxy.noteelus.notee.format.insertTableOrRow
@@ -283,6 +297,9 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private val noteEditorSession = noteRepository.noteEditorSession
     private val sharedDriveService = getKoin().getOrNull<com.melanoxy.noteelus.data.drive.SharedDriveService>()
     private val lanSpaceService = getKoin().getOrNull<LanSpaceService>()
+    private val whiteboardStorageService = getKoin().getOrNull<WhiteboardStorageService>()
+    private val whiteboardPickerMutableStateFlow = MutableStateFlow<WhiteboardEmbedPickerRequest?>(null)
+    private val pendingWhiteboardFocusMutableStateFlow = MutableStateFlow<Pair<Long, String>?>(null)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val openNoteRemoteCursorsStateFlow: StateFlow<List<LanRemoteCursor>> = combine(
@@ -647,6 +664,22 @@ class EditorViewModel : ViewModel(), KoinComponent {
             action = { onToolbarItemAction(ToolbarItemAction.OnMapButtonClicked) }
         ),
         ToolbarItem(
+            icon = WhiteboardIcons.Whiteboard,
+            labelResourceId = Res.string.whiteboard_insert_toolbar_tooltip,
+            dropdownItems = listOf(
+                DropDownItem(
+                    icon = WhiteboardIcons.Whiteboard,
+                    labelResourceId = Res.string.whiteboard_insert_inline,
+                    action = { onToolbarItemAction(ToolbarItemAction.OnInsertNewWhiteboardClicked) },
+                ),
+                DropDownItem(
+                    icon = ActionbarIconPack.FileSymlink,
+                    labelResourceId = Res.string.whiteboard_insert_link_existing,
+                    action = { onToolbarItemAction(ToolbarItemAction.OnEmbedExistingWhiteboardClicked) },
+                ),
+            ),
+        ),
+        ToolbarItem(
             icon = ToolbarIconPack.TableRow,
             labelResourceId = Res.string.toolbar_table,
             action = { onToolbarItemAction(ToolbarItemAction.OnTableButtonClicked) }
@@ -757,6 +790,9 @@ class EditorViewModel : ViewModel(), KoinComponent {
         onSyncReadOnly = ::syncOpenReadOnlyNote,
         onFieldValueChange = ::onEditorFieldValueChange,
         remoteCursorsStateFlow = openNoteRemoteCursorsStateFlow,
+        whiteboardPickerRequestFlow = whiteboardPickerMutableStateFlow.asStateFlow(),
+        pendingWhiteboardFocusFlow = pendingWhiteboardFocusMutableStateFlow.asStateFlow(),
+        onConsumeWhiteboardFocus = { pendingWhiteboardFocusMutableStateFlow.value = null },
         ).also { uiState ->
             noteEditorSession.searchBarEditorUiState = uiState.searchBarEditorUiState
             viewModelScope.launch {
@@ -1472,6 +1508,12 @@ class EditorViewModel : ViewModel(), KoinComponent {
             } ?: return@launch
 
             val text = loaded.textFieldValue.text
+            if (matchOffset != null) {
+                val elemId = noteeBoardElementIdAtOffset(text, matchOffset)
+                if (elemId != null) {
+                    pendingWhiteboardFocusMutableStateFlow.value = noteId to elemId
+                }
+            }
             val trimmed = query.trim()
             if (trimmed.isBlank()) return@launch
 
@@ -1700,6 +1742,8 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 formatWithWords(Res.string.toolbar_word_title) { (title) -> insertGraph(title) }
             ToolbarItemAction.OnMapButtonClicked ->
                 formatWithWords(Res.string.toolbar_word_title) { (title) -> insertMap(title) }
+            ToolbarItemAction.OnInsertNewWhiteboardClicked -> insertWhiteboardAtCursorOrPaneFocus()
+            ToolbarItemAction.OnEmbedExistingWhiteboardClicked -> openEmbedWhiteboardPicker()
             ToolbarItemAction.OnCollapsedSectionButtonClicked ->
                 formatWithWords(Res.string.toolbar_word_title) { (title) -> toggleDetailsSection(title) }
             ToolbarItemAction.OnTableButtonClicked ->
@@ -1838,6 +1882,79 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     // « Lier une note » of the pane's Insérer: the toolbar's picker, and the line goes at that place
     fun linkNoteAsABlock(place: PanePlace) = openNoteLinkPicker(place)
+
+    fun insertWhiteboardAsABlock(place: PanePlace) = insertNewWhiteboard(place)
+
+    private fun insertWhiteboardAtCursorOrPaneFocus() {
+        val open = editorStateFlow.value
+        if (isNoteeOfANewerVersion(open.textFieldValue.text)) {
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_toolbar_newer_version))
+            return
+        }
+        val pane = paneFocus()
+        viewModelScope.launch {
+            val defaultTitle = getString(Res.string.whiteboard_label)
+            val storedName = whiteboardStorageService?.saveBoard(
+                noteId = open.noteId,
+                draftPlace = open.place,
+                openText = open.textFieldValue.text,
+                boardTitle = defaultTitle,
+                doc = WhiteboardDocument(),
+            ) ?: "${randomUUID}.noteeboard"
+            val write: (TextAndSelection) -> TextAndSelection = { it.insertWhiteboard(defaultTitle, storedName) }
+            if (pane != null) pane.insertAfter(write) else format(open.bufferId, write)
+        }
+    }
+
+    private fun insertNewWhiteboard(place: PanePlace) {
+        val open = editorStateFlow.value
+        if (isNoteeOfANewerVersion(open.textFieldValue.text)) {
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_toolbar_newer_version))
+            return
+        }
+        viewModelScope.launch {
+            val defaultTitle = getString(Res.string.whiteboard_label)
+            val storedName = whiteboardStorageService?.saveBoard(
+                noteId = open.noteId,
+                draftPlace = open.place,
+                openText = open.textFieldValue.text,
+                boardTitle = defaultTitle,
+                doc = WhiteboardDocument(),
+            ) ?: "${randomUUID}.noteeboard"
+            val write: (TextAndSelection) -> TextAndSelection = { it.insertWhiteboard(defaultTitle, storedName) }
+            if (place.bufferId != open.bufferId || !noteEditorSession.writePaneInsert(place, write)) {
+                format(open.bufferId, write)
+            }
+        }
+    }
+
+    private fun openEmbedWhiteboardPicker(place: PanePlace? = null) {
+        val open = editorStateFlow.value
+        if (isNoteeOfANewerVersion(open.textFieldValue.text)) {
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_toolbar_newer_version))
+            return
+        }
+        val pane = if (place == null) paneFocus() else null
+        viewModelScope.launch {
+            val spacesTree = noteRepository.getSpacesTreeFlow().first()
+            val candidates = whiteboardPickableNotesOf(spacesTree, excludeNoteId = open.noteId)
+            val defaultTitle = getString(Res.string.whiteboard_label)
+            whiteboardPickerMutableStateFlow.value = WhiteboardEmbedPickerRequest(
+                candidates = candidates,
+                onPick = { picked ->
+                    whiteboardPickerMutableStateFlow.value = null
+                    val title = picked.title.ifBlank { defaultTitle }
+                    val write: (TextAndSelection) -> TextAndSelection = { it.insertLinkedWhiteboard(title, picked.noteUuid) }
+                    when {
+                        place != null && place.bufferId == open.bufferId && noteEditorSession.writePaneInsert(place, write) -> Unit
+                        pane != null -> pane.insertAfter(write)
+                        else -> format(open.bufferId, write)
+                    }
+                },
+                onDismiss = { whiteboardPickerMutableStateFlow.value = null },
+            )
+        }
+    }
 
     // « Lier une note »: the notes of this device but the open one, under their folders as in the
     // explorer, those of the Corbeille left out. The note picked is written as one ::note line at

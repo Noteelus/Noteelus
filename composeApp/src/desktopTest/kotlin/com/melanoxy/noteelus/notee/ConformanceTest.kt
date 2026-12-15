@@ -1341,6 +1341,7 @@ class ConformanceTest {
             "[${items.shownAll().joinToString(" · ")}]"
         is CompositionItem.WebClip -> "WebClip(${uiState.meta.mode.wireValue} '${uiState.meta.title}' ${uiState.meta.url})" +
             "[${items.shownAll().joinToString(" · ")}]"
+        is CompositionItem.Whiteboard -> "Whiteboard('${uiState.title}' els=${uiState.document.elements.size})"
         is CompositionItem.Graph -> with(uiState) {
             val colors = graphItems.map { it.color }.distinct()
             val series = graphItems.map { series ->

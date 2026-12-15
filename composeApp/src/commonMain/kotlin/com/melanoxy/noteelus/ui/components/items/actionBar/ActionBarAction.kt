@@ -39,6 +39,7 @@ sealed class ActionBarAction {
     // « Carte des notes »: 2D semantic & link constellation of accessible notes
     object OpenNotesMap : ActionBarAction()
     object CreateNewNote : ActionBarAction()
+    object CreateNewWhiteboard : ActionBarAction()
     object BookmarkCurrentNote : ActionBarAction()
     object DownloadCurrentFolder : ActionBarAction()
     object DownloadCurrentNote : ActionBarAction()
@@ -52,6 +53,7 @@ sealed class ActionBarAction {
     object CreateNewContainer : ActionBarAction()
     // A row's menu: a new note in that folder or container
     data class CreateNewNoteIn(val place: NotePlace) : ActionBarAction()
+    data class CreateNewWhiteboardIn(val place: NotePlace) : ActionBarAction()
     // What a tab's menu does to its note, which need not be the open one: the explorer's own
     // rename and delete, the favourite, and showing it in the explorer
     data class RenameNote(val noteId: Long) : ActionBarAction()

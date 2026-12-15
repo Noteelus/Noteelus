@@ -56,8 +56,10 @@ import com.melanoxy.noteelus.notee.NOTEE_SECTION_OPEN
 import com.melanoxy.noteelus.notee.NoteeSuggestion
 import com.melanoxy.noteelus.notee.NoteeSuggestionKind
 import com.melanoxy.noteelus.notee.NoteeSuggestionPlace
+import com.melanoxy.noteelus.ui.icons.WhiteboardIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import noteelus.composeapp.generated.resources.whiteboard_label
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import androidx.compose.foundation.layout.widthIn
@@ -431,6 +433,7 @@ private fun lookOf(suggestions: EditorSuggestions, choice: NoteeSuggestion): Cho
     NoteeSuggestionKind.Section -> ChoiceLook(ToolbarIconPack.CollapsedSection, Res.string.editor_suggestion_section)
     NoteeSuggestionKind.Graph -> ChoiceLook(ToolbarIconPack.ChartDots, Res.string.editor_suggestion_graph)
     NoteeSuggestionKind.Map -> ChoiceLook(ToolbarIconPack.World, Res.string.editor_suggestion_map)
+    NoteeSuggestionKind.Board -> ChoiceLook(WhiteboardIcons.Whiteboard, Res.string.whiteboard_label)
     NoteeSuggestionKind.MapPlace -> ChoiceLook(ToolbarIconPack.World, Res.string.editor_suggestion_map_place)
     NoteeSuggestionKind.MapKey -> ChoiceLook(ToolbarIconPack.World, Res.string.editor_suggestion_map_key)
     NoteeSuggestionKind.MapTransport -> ChoiceLook(ToolbarIconPack.World, Res.string.editor_suggestion_map_mode)
@@ -451,6 +454,7 @@ private fun lookOf(suggestions: EditorSuggestions, choice: NoteeSuggestion): Cho
             NoteeConstruct.Picture, NoteeConstruct.Video -> ToolbarIconPack.Polaroid
             NoteeConstruct.Section -> ToolbarIconPack.CollapsedSection
             NoteeConstruct.Map -> ToolbarIconPack.World
+            NoteeConstruct.Board -> WhiteboardIcons.Whiteboard
             NoteeConstruct.Field, null -> ToolbarIconPack.Variable
         },
         hint = when (choice.label) {

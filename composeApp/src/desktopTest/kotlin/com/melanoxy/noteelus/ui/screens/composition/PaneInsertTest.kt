@@ -366,6 +366,7 @@ class PaneInsertTest {
         PaneInsertKind.Table -> block is NoteeBlock.Table && block.columns.size == 2
         PaneInsertKind.Graph -> block is NoteeBlock.Code && block.language.startsWith("graph")
         PaneInsertKind.Map -> block is NoteeBlock.Code && block.language.startsWith("map")
+        PaneInsertKind.Whiteboard -> block is NoteeBlock.Code && block.language.startsWith("board")
         PaneInsertKind.Field -> block is NoteeBlock.Directive && block.name.startsWith("var")
         PaneInsertKind.Section -> block is NoteeBlock.Container && block.name == "details"
         PaneInsertKind.Divider -> block is NoteeBlock.Divider
@@ -461,6 +462,8 @@ class PaneInsertTest {
         ToolbarItemAction.OnTableButtonClicked -> listOf(PaneInsertKind.Table)
         ToolbarItemAction.OnGraphButtonClicked -> listOf(PaneInsertKind.Graph)
         ToolbarItemAction.OnMapButtonClicked -> listOf(PaneInsertKind.Map)
+        ToolbarItemAction.OnInsertNewWhiteboardClicked -> listOf(PaneInsertKind.Whiteboard)
+        ToolbarItemAction.OnEmbedExistingWhiteboardClicked -> emptyList()
         ToolbarItemAction.OnFieldButtonClicked -> listOf(PaneInsertKind.Field)
         ToolbarItemAction.OnMediaButtonClicked -> listOf(PaneInsertKind.Picture)
         ToolbarItemAction.OnJoinFileButtonClicked -> listOf(PaneInsertKind.File)

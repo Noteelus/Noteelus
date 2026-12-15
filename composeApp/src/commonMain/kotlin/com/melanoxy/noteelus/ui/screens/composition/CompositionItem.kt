@@ -94,6 +94,11 @@ sealed class CompositionItem {
         val uiState: NoteeMapUiState
     ) : CompositionItem ()
 
+    data class Whiteboard(
+        override val key: String,
+        val uiState: com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWhiteboard.NoteeWhiteboardUiState
+    ) : CompositionItem ()
+
     data class Variable(
         override val key: String,
         val uiState: NoteeVariableUiState
@@ -182,7 +187,7 @@ sealed class CompositionItem {
 internal val CompositionItem.isTallBlock: Boolean
     get() = when (this) {
         is CompositionItem.Attachment -> uiState.kind == NoteeAttachmentKind.Gallery || uiState.isVideoCard
-        is CompositionItem.Graph, is CompositionItem.Map, is CompositionItem.Table, is CompositionItem.Details, is CompositionItem.WebClip -> true
+        is CompositionItem.Graph, is CompositionItem.Map, is CompositionItem.Whiteboard, is CompositionItem.Table, is CompositionItem.Details, is CompositionItem.WebClip -> true
         else -> false
     }
 
