@@ -156,6 +156,9 @@ actual fun platformModule() = module {
     single<com.melanoxy.noteelus.data.agenda.CalendarApiClient> {
         com.melanoxy.noteelus.data.agenda.GoogleCalendarClient(driveHttpClient(Java), get())
     }
+    single<com.melanoxy.noteelus.data.agenda.GoogleTasksApiClient> {
+        com.melanoxy.noteelus.data.agenda.GoogleTasksClient(driveHttpClient(Java), get())
+    }
     // The lock's own keychain service. The self-test and the tests say noteelus.lock=memory: a lock
     // the owner set on this machine never meets them, and theirs never reaches his keychain
     single<SystemUnlock> {

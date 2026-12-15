@@ -16,6 +16,7 @@ const val AGENDA_WEEK_META_TABLE = "agenda_week_meta"
 const val AGENDA_PINNED_NOTE_TABLE = "agenda_pinned_note"
 const val AGENDA_CALENDAR_EVENT_CACHE_TABLE = "agenda_calendar_event_cache"
 const val AGENDA_EVENT_NOTE_LINK_TABLE = "agenda_event_note_link"
+const val AGENDA_GOOGLE_TASK_SYNC_TABLE = "agenda_google_task_sync"
 
 @Entity(
     tableName = AGENDA_MAGNET_TEMPLATE_TABLE,
@@ -282,4 +283,27 @@ data class AgendaEventNoteLinkEntity(
     val noteUuid: String,
     val updatedAt: Long = 0L,
     val deletedAt: Long? = null,
+)
+
+@Entity(
+    tableName = AGENDA_GOOGLE_TASK_SYNC_TABLE,
+    primaryKeys = ["accountEmail", "localKey"],
+    indices = [
+        Index(value = ["accountEmail", "googleTaskId"]),
+        Index(value = ["spaceId"]),
+    ],
+)
+data class AgendaGoogleTaskSyncEntity(
+    val accountEmail: String,
+    val localKey: String,
+    val spaceId: Long,
+    val taskUuid: String,
+    val subtaskId: String? = null,
+    val taskListId: String = "@default",
+    val googleTaskId: String,
+    val lastSyncedTitle: String = "",
+    val lastSyncedDueIso: String? = null,
+    val lastSyncedDone: Boolean = false,
+    val lastSyncedLocalUpdatedAt: Long = 0L,
+    val lastSyncedRemoteUpdatedAt: Long = 0L,
 )

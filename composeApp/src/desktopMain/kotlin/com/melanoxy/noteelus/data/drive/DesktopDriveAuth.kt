@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.data.agenda.CALENDAR_EVENTS_SCOPE
 import com.melanoxy.noteelus.data.agenda.CALENDAR_LIST_READONLY_SCOPE
+import com.melanoxy.noteelus.data.agenda.GOOGLE_TASKS_SCOPE
 import com.melanoxy.noteelus.data.services.NoteeKeyStore
 import com.melanoxy.noteelus.data.services.desktopNoteeKeyStore
 import com.melanoxy.noteelus.data.services.isOnThePath
@@ -273,7 +274,7 @@ class DesktopDriveAuth(
             pendingSignIn.getAndSet(receiver)?.replace()
             try {
                 val scopes = if (onCalendarGrant != null) {
-                    listOf(DRIVE_FILE_SCOPE, CALENDAR_EVENTS_SCOPE, CALENDAR_LIST_READONLY_SCOPE)
+                    listOf(DRIVE_FILE_SCOPE, CALENDAR_EVENTS_SCOPE, CALENDAR_LIST_READONLY_SCOPE, GOOGLE_TASKS_SCOPE)
                 } else {
                     listOf(DRIVE_FILE_SCOPE)
                 }

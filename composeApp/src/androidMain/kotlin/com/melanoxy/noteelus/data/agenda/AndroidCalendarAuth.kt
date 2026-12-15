@@ -38,7 +38,8 @@ class AndroidCalendarAuth(
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences(CAL_PREFS, Context.MODE_PRIVATE)
     private val client = Identity.getAuthorizationClient(appContext)
-    private val scopes = listOf(Scope(CALENDAR_EVENTS_SCOPE), Scope(CALENDAR_LIST_READONLY_SCOPE))
+    private val calendarOnlyScopes = listOf(Scope(CALENDAR_EVENTS_SCOPE), Scope(CALENDAR_LIST_READONLY_SCOPE))
+    private val scopes = calendarOnlyScopes + Scope(GOOGLE_TASKS_SCOPE)
 
     private val mutex = Mutex()
     private val tokenByEmail = linkedMapOf<String, Pair<String, Long>>()
@@ -71,17 +72,35 @@ class AndroidCalendarAuth(
             return@withLock cached.first
         }
 
-        val request = AuthorizationRequest.builder()
-            .setRequestedScopes(scopes)
-            .setAccount(Account(currentState.email, "com.google"))
-            .build()
-        val result = try {
-            client.authorize(request).await()
+        var result = try {
+            client.authorize(
+                AuthorizationRequest.builder()
+                    .setRequestedScopes(scopes)
+                    .setAccount(Account(currentState.email, "com.google"))
+                    .build()
+            ).await()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (e: ApiException) {
             if (e.statusCode in OFFLINE_CODES) throw DriveException.Offline()
             return@withLock null
+        }
+
+        if (result.hasResolution() || result.accessToken == null) {
+            // Fall back to Calendar-only scopes so existing users keep Calendar sync active until reconnecting for Tasks.
+            result = try {
+                client.authorize(
+                    AuthorizationRequest.builder()
+                        .setRequestedScopes(calendarOnlyScopes)
+                        .setAccount(Account(currentState.email, "com.google"))
+                        .build()
+                ).await()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: ApiException) {
+                if (e.statusCode in OFFLINE_CODES) throw DriveException.Offline()
+                return@withLock null
+            }
         }
 
         if (result.hasResolution() || result.accessToken == null) {

@@ -2117,6 +2117,8 @@ fun AgendaNotePickerDialog(
     val trimmedAttachmentQuery = attachmentQuery.trim()
     val trimmedEventTaskQuery = eventTaskQuery.trim()
     val trimmedTargetNoteQuery = targetNoteQuery.trim()
+    val monthFullLabels = (1..12).map { monthFullLabel(it) }
+    val monthShortLabels = (1..12).map { monthShortLabel(it) }
     val spaceById = remember(spaces) { spaces.associateBy { it.id } }
     val initialSelectedSpaceId = remember(spaces, destinations, initialSpaceId, lastSpaceId) {
         lastSpaceId?.takeIf { sid -> destinations.any { it.spaceId == sid } }
@@ -2160,13 +2162,21 @@ fun AgendaNotePickerDialog(
                 (spaceById[att.spaceId]?.name?.contains(trimmedAttachmentQuery, ignoreCase = true) == true)
         }
     }
-    val filteredEvents = remember(events, spaceById, trimmedEventTaskQuery, onPickEvent) {
+    val normalizedEventTaskQuery = remember(trimmedEventTaskQuery) { normalizeAgendaSearchText(trimmedEventTaskQuery) }
+    val filteredEvents = remember(events, spaceById, normalizedEventTaskQuery, monthFullLabels, monthShortLabels, onPickEvent) {
         if (onPickEvent == null) emptyList()
-        else if (trimmedEventTaskQuery.isEmpty()) events
+        else if (normalizedEventTaskQuery.isEmpty()) events
         else events.filter { ev ->
-            ev.title.contains(trimmedEventTaskQuery, ignoreCase = true) ||
-                ev.dateIso.contains(trimmedEventTaskQuery, ignoreCase = true) ||
-                (spaceById[ev.spaceId]?.name?.contains(trimmedEventTaskQuery, ignoreCase = true) == true)
+            val parsedDate = AgendaDate.parse(ev.dateIso)
+            val dateText = if (parsedDate != null) {
+                "${parsedDate.day} ${monthFullLabels[parsedDate.month - 1]} ${monthShortLabels[parsedDate.month - 1]} ${parsedDate.year}"
+            } else {
+                ""
+            }
+            normalizeAgendaSearchText(ev.title).contains(normalizedEventTaskQuery) ||
+                normalizeAgendaSearchText(ev.dateIso).contains(normalizedEventTaskQuery) ||
+                normalizeAgendaSearchText(dateText).contains(normalizedEventTaskQuery) ||
+                (spaceById[ev.spaceId]?.name?.let(::normalizeAgendaSearchText)?.contains(normalizedEventTaskQuery) == true)
         }
     }
     val filteredTasks = remember(tasks, excludeTaskUuid, spaceById, trimmedEventTaskQuery, onPickTask) {
@@ -3929,6 +3939,24 @@ fun AgendaMagnetManagerDialog(
             }
         },
     )
+}
+
+private fun normalizeAgendaSearchText(raw: String): String = buildString(raw.length) {
+    for (ch in raw.lowercase()) {
+        append(
+            when (ch) {
+                'á', 'à', 'â', 'ä', 'ã', 'å' -> 'a'
+                'é', 'è', 'ê', 'ë' -> 'e'
+                'í', 'ì', 'î', 'ï' -> 'i'
+                'ó', 'ò', 'ô', 'ö', 'õ' -> 'o'
+                'ú', 'ù', 'û', 'ü' -> 'u'
+                'ç' -> 'c'
+                'ñ' -> 'n'
+                'ý', 'ÿ' -> 'y'
+                else -> ch
+            }
+        )
+    }
 }
 
 private fun parseHourMinute(raw: String, defaultHour: Int, defaultMin: Int): Pair<Int, Int> {

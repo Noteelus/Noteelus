@@ -135,6 +135,7 @@ import noteelus.composeapp.generated.resources.agenda_goal_label
 import noteelus.composeapp.generated.resources.agenda_goal_placeholder
 import noteelus.composeapp.generated.resources.agenda_google_calendar_none
 import noteelus.composeapp.generated.resources.agenda_google_calendar_title
+import noteelus.composeapp.generated.resources.agenda_google_tasks_reconnect_pill
 import noteelus.composeapp.generated.resources.agenda_magnet_add_hover
 import noteelus.composeapp.generated.resources.agenda_magnet_new_pill
 import noteelus.composeapp.generated.resources.agenda_magnet_note_label
@@ -236,6 +237,7 @@ data class AgendaUiCallbacks(
     val onOpenAttachment: (AgendaResolvedAttachmentInfo) -> Unit = {},
     val onOpenLinkedEvent: (AgendaResolvedEventInfo) -> Unit = {},
     val onOpenLinkedTask: (AgendaResolvedTaskInfo) -> Unit = {},
+    val onReconnectGoogleTasks: () -> Unit = {},
 )
 
 private data class ExpandedTasksSnapshot(
@@ -257,6 +259,7 @@ fun AgendaDesktopContent(
     syncStatus: AgendaCalendarSyncStatus,
     isCalendarConnected: Boolean,
     callbacks: AgendaUiCallbacks,
+    tasksNeedsReconnect: Boolean = false,
     nowMillis: Long? = null,
     boardHeightDp: Float = DEFAULT_AGENDA_BOARD_HEIGHT_DP,
     onBoardHeightChange: (Float) -> Unit = {},
@@ -439,6 +442,7 @@ fun AgendaDesktopContent(
                 viewMode = viewMode,
                 selectedDateIso = selectedDateIso,
                 availableWidth = this@BoxWithConstraints.maxWidth,
+                tasksNeedsReconnect = tasksNeedsReconnect,
                 callbacks = callbacks,
             )
 
@@ -822,6 +826,7 @@ private fun AgendaDesktopHeader(
     viewMode: AgendaDesktopViewMode,
     selectedDateIso: String,
     availableWidth: Dp,
+    tasksNeedsReconnect: Boolean = false,
     callbacks: AgendaUiCallbacks,
 ) {
     val displayDate = remember(snapshot.weekStart, selectedDateIso, today) {
@@ -932,6 +937,31 @@ private fun AgendaDesktopHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (tasksNeedsReconnect) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .height(28.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Notee.colors.accent.copy(alpha = 0.12f))
+                        .border(0.75.dp, Notee.colors.accent.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .testTag("agenda_tasks_reconnect_pill")
+                        .clickable(onClick = callbacks.onReconnectGoogleTasks)
+                        .padding(horizontal = 9.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.agenda_google_tasks_reconnect_pill),
+                        maxLines = 1,
+                        softWrap = false,
+                        style = NoteeStyle().copy(
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Notee.colors.accent,
+                        ),
+                    )
+                }
+            }
             // Segmented Colonnes | Liste (hidden when side pane narrows Agenda into automatic list)
             if (availableWidth >= 680.dp) {
                 Row(

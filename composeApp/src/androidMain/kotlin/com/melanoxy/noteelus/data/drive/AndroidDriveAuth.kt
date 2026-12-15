@@ -15,6 +15,7 @@ import com.google.android.gms.common.api.Scope
 import com.google.android.gms.tasks.Task
 import com.melanoxy.noteelus.data.agenda.CALENDAR_EVENTS_SCOPE
 import com.melanoxy.noteelus.data.agenda.CALENDAR_LIST_READONLY_SCOPE
+import com.melanoxy.noteelus.data.agenda.GOOGLE_TASKS_SCOPE
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -55,7 +56,12 @@ class AndroidDriveAuth(
     private val client = Identity.getAuthorizationClient(appContext)
     private val driveScopes = listOf(Scope(DRIVE_FILE_SCOPE))
     private val signInScopes = if (onCalendarGrant != null) {
-        listOf(Scope(DRIVE_FILE_SCOPE), Scope(CALENDAR_EVENTS_SCOPE), Scope(CALENDAR_LIST_READONLY_SCOPE))
+        listOf(
+            Scope(DRIVE_FILE_SCOPE),
+            Scope(CALENDAR_EVENTS_SCOPE),
+            Scope(CALENDAR_LIST_READONLY_SCOPE),
+            Scope(GOOGLE_TASKS_SCOPE),
+        )
     } else {
         driveScopes
     }

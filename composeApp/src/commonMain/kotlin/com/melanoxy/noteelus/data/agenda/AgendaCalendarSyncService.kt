@@ -78,6 +78,7 @@ class AgendaCalendarSyncService(
     suspend fun syncForSpaces(
         spaces: List<SpaceEntity>,
         centerDate: AgendaDate = AgendaDate.today(clock),
+        forceFullRefresh: Boolean = false,
     ) = syncMutex.withLock {
         val liveSpaces = spaces.filterNot { it.isLanSpace }
         if (liveSpaces.isEmpty()) return@withLock
@@ -101,8 +102,9 @@ class AgendaCalendarSyncService(
         }
 
         syncStateFlow.value = AgendaCalendarSyncStatus.Syncing
-        val timeMinMs = centerDate.minusDays(28).toLocalEpochMillis(0, 0)
-        val timeMaxMs = centerDate.plusDays(84).toLocalEpochMillis(23, 59)
+        var syncedCalendars = 0
+        var totalCalendars = 0
+        var lastCalendarError: Exception? = null
 
         try {
             for ((email, defaultSpaceId) in accountsToSync.values) {
@@ -142,18 +144,34 @@ class AgendaCalendarSyncService(
                         preferences.setCalendarSyncToken(email, cachedCalId, null)
                     }
                 }
+                if (forceFullRefresh) {
+                    preferences.clearAllCalendarSyncState(email, visibleCalendars.map { it.id })
+                }
 
                 for (cal in visibleCalendars) {
-                    pullCalendar(
-                        accountEmail = email,
-                        calendar = cal,
-                        targetSpaceId = defaultSpaceId,
-                        timeMinMs = timeMinMs,
-                        timeMaxMs = timeMaxMs,
-                    )
+                    totalCalendars += 1
+                    try {
+                        pullCalendar(
+                            accountEmail = email,
+                            calendar = cal,
+                            targetSpaceId = defaultSpaceId,
+                            centerDate = centerDate,
+                        )
+                        syncedCalendars += 1
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (offline: DriveException.Offline) {
+                        throw offline
+                    } catch (e: Exception) {
+                        lastCalendarError = e
+                    }
                 }
             }
-            syncStateFlow.value = AgendaCalendarSyncStatus.Synced(clock.now().toEpochMilliseconds())
+            if (totalCalendars > 0 && syncedCalendars == 0 && lastCalendarError != null) {
+                syncStateFlow.value = AgendaCalendarSyncStatus.Error(lastCalendarError.message ?: "Calendar sync error")
+            } else {
+                syncStateFlow.value = AgendaCalendarSyncStatus.Synced(clock.now().toEpochMilliseconds())
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: DriveException.Offline) {
@@ -286,33 +304,109 @@ class AgendaCalendarSyncService(
         accountEmail: String,
         calendar: GoogleCalendarInfo,
         targetSpaceId: Long,
-        timeMinMs: Long,
-        timeMaxMs: Long,
+        centerDate: AgendaDate,
     ): List<GoogleCalendarEvent> {
-        var token = preferences.calendarSyncToken(accountEmail, calendar.id)
-        val page = try {
-            api.listEvents(
-                accountEmail = accountEmail,
-                calendarId = calendar.id,
-                timeMinMs = timeMinMs,
-                timeMaxMs = timeMaxMs,
-                syncToken = token,
-            )
-        } catch (_: SyncTokenExpiredException) {
+        val fetchMinDate = centerDate.minusDays(90)
+        val fetchMaxDate = centerDate.plusDays(180)
+        val fetchMinDay = fetchMinDate.toEpochDay()
+        val fetchMaxDay = fetchMaxDate.toEpochDay()
+        val fetchMinMs = fetchMinDate.toLocalEpochMillis(0, 0)
+        val fetchMaxMs = fetchMaxDate.toLocalEpochMillis(23, 59)
+        val requiredMinDay = centerDate.minusDays(14).toEpochDay()
+        val requiredMaxDay = centerDate.plusDays(28).toEpochDay()
+
+        val token = preferences.calendarSyncToken(accountEmail, calendar.id)
+        val syncedWindow = preferences.calendarSyncedWindow(accountEmail, calendar.id)
+
+        if (token == null || syncedWindow == null) {
             preferences.setCalendarSyncToken(accountEmail, calendar.id, null)
-            token = null
-            api.listEvents(
+            val fullPage = api.listEvents(
                 accountEmail = accountEmail,
                 calendarId = calendar.id,
-                timeMinMs = timeMinMs,
-                timeMaxMs = timeMaxMs,
+                timeMinMs = fetchMinMs,
+                timeMaxMs = fetchMaxMs,
                 syncToken = null,
             )
+            upsertPulledEvents(accountEmail, calendar, targetSpaceId, fullPage.events)
+            fullPage.nextSyncToken?.let { preferences.setCalendarSyncToken(accountEmail, calendar.id, it) }
+            preferences.setCalendarSyncedWindow(accountEmail, calendar.id, fetchMinDay, fetchMaxDay)
+            return fullPage.events
         }
 
+        val collected = mutableListOf<GoogleCalendarEvent>()
+        var windowMin = syncedWindow.first
+        var windowMax = syncedWindow.second
+
+        if (requiredMinDay < windowMin) {
+            val backMaxMs = AgendaDate.fromEpochDay(windowMin).toLocalEpochMillis(23, 59)
+            val backPage = api.listEvents(
+                accountEmail = accountEmail,
+                calendarId = calendar.id,
+                timeMinMs = fetchMinMs,
+                timeMaxMs = backMaxMs,
+                syncToken = null,
+            )
+            upsertPulledEvents(accountEmail, calendar, targetSpaceId, backPage.events)
+            collected += backPage.events
+            windowMin = minOf(windowMin, fetchMinDay)
+        }
+        if (requiredMaxDay > windowMax) {
+            val fwdMinMs = AgendaDate.fromEpochDay(windowMax).toLocalEpochMillis(0, 0)
+            val fwdPage = api.listEvents(
+                accountEmail = accountEmail,
+                calendarId = calendar.id,
+                timeMinMs = fwdMinMs,
+                timeMaxMs = fetchMaxMs,
+                syncToken = null,
+            )
+            upsertPulledEvents(accountEmail, calendar, targetSpaceId, fwdPage.events)
+            collected += fwdPage.events
+            windowMax = maxOf(windowMax, fetchMaxDay)
+        }
+        if (windowMin != syncedWindow.first || windowMax != syncedWindow.second) {
+            preferences.setCalendarSyncedWindow(accountEmail, calendar.id, windowMin, windowMax)
+        }
+
+        val incrementalPage = try {
+            api.listEvents(
+                accountEmail = accountEmail,
+                calendarId = calendar.id,
+                timeMinMs = fetchMinMs,
+                timeMaxMs = fetchMaxMs,
+                syncToken = token,
+            )
+        } catch (e: Exception) {
+            val resetNeeded = e is SyncTokenExpiredException || (e is DriveException.Http && e.status == 400)
+            if (!resetNeeded) throw e
+            preferences.setCalendarSyncToken(accountEmail, calendar.id, null)
+            val resetPage = api.listEvents(
+                accountEmail = accountEmail,
+                calendarId = calendar.id,
+                timeMinMs = fetchMinMs,
+                timeMaxMs = fetchMaxMs,
+                syncToken = null,
+            )
+            upsertPulledEvents(accountEmail, calendar, targetSpaceId, resetPage.events)
+            resetPage.nextSyncToken?.let { preferences.setCalendarSyncToken(accountEmail, calendar.id, it) }
+            preferences.setCalendarSyncedWindow(accountEmail, calendar.id, fetchMinDay, fetchMaxDay)
+            return collected + resetPage.events
+        }
+
+        upsertPulledEvents(accountEmail, calendar, targetSpaceId, incrementalPage.events)
+        incrementalPage.nextSyncToken?.let { preferences.setCalendarSyncToken(accountEmail, calendar.id, it) }
+        collected += incrementalPage.events
+        return collected
+    }
+
+    private suspend fun upsertPulledEvents(
+        accountEmail: String,
+        calendar: GoogleCalendarInfo,
+        targetSpaceId: Long,
+        events: List<GoogleCalendarEvent>,
+    ) {
         val now = clock.now().toEpochMilliseconds()
         val upserts = mutableListOf<AgendaCalendarEventCacheEntity>()
-        for (ev in page.events) {
+        for (ev in events) {
             if (ev.cancelled) {
                 agendaDao.deleteCalendarEventByKey(accountEmail, calendar.id, ev.id)
             } else {
@@ -340,8 +434,6 @@ class AgendaCalendarSyncService(
         if (upserts.isNotEmpty()) {
             agendaDao.upsertCalendarEvents(upserts)
         }
-        page.nextSyncToken?.let { preferences.setCalendarSyncToken(accountEmail, calendar.id, it) }
-        return page.events
     }
 
     suspend fun createOrUpdateEvent(
@@ -482,8 +574,7 @@ class AgendaCalendarSyncService(
                         accountEmail = email,
                         calendar = targetCal,
                         targetSpaceId = existingEvent?.spaceId ?: space.id,
-                        timeMinMs = date.minusDays(28).toLocalEpochMillis(0, 0),
-                        timeMaxMs = date.plusDays(84).toLocalEpochMillis(23, 59),
+                        centerDate = date,
                     )
                 }.getOrDefault(emptyList())
                 val expandedInstances = pulled.filter { !it.cancelled && it.id.startsWith("${remote.id}_") }
@@ -531,6 +622,12 @@ class AgendaCalendarSyncService(
     }
 
     suspend fun disconnectAndClearAccount(email: String) {
+        val knownCalIds = buildSet {
+            add("primary")
+            agendaDao.calendarEventsForAccount(email).forEach { add(it.calendarId) }
+            calendarsByAccountFlow.value[email.lowercase()].orEmpty().forEach { add(it.id) }
+        }
+        preferences.clearAllCalendarSyncState(email, knownCalIds)
         calendarAuth.disconnect(email)
         agendaDao.deleteAllCalendarEventsForAccount(email)
         calendarsByAccountFlow.value = calendarsByAccountFlow.value - email.lowercase()

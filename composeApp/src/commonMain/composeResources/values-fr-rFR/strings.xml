@@ -2116,6 +2116,8 @@
     <string name="agenda_event_link_note_placeholder">Lier une note…</string>
     <string name="agenda_event_open_note">Ouvrir</string>
     <string name="agenda_settings_reconnect">Reconnecter</string>
+    <string name="agenda_google_tasks_reconnect_pill">Reconnecter Google Tasks</string>
+    <string name="agenda_settings_tasks_reconnect_hint">Google Tasks · Reconnexion requise</string>
     <string name="agenda_settings_disconnect">Déconnecter</string>
     <string name="agenda_settings_sync_now">Synchroniser</string>
     <string name="agenda_settings_connected_badge">Agenda connecté</string>

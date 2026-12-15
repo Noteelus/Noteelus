@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.data.agenda.CALENDAR_EVENTS_SCOPE
 import com.melanoxy.noteelus.data.agenda.CALENDAR_LIST_READONLY_SCOPE
+import com.melanoxy.noteelus.data.agenda.GOOGLE_TASKS_SCOPE
 import com.melanoxy.noteelus.data.agenda.CalendarAccountState
 import com.melanoxy.noteelus.data.agenda.DesktopCalendarAuth
 import com.melanoxy.noteelus.data.services.MacFileNoteeKeyStore
@@ -443,7 +444,7 @@ class DesktopDriveAuthTest {
             now = { clock },
         )
         tokenAnswer = {
-            json("""{"access_token":"$ACCESS","expires_in":3599,"refresh_token":"$REFRESH","scope":"$DRIVE_FILE_SCOPE $CALENDAR_EVENTS_SCOPE $CALENDAR_LIST_READONLY_SCOPE","token_type":"Bearer"}""")
+            json("""{"access_token":"$ACCESS","expires_in":3599,"refresh_token":"$REFRESH","scope":"$DRIVE_FILE_SCOPE $CALENDAR_EVENTS_SCOPE $CALENDAR_LIST_READONLY_SCOPE $GOOGLE_TASKS_SCOPE","token_type":"Bearer"}""")
         }
         val driveAuth = auth(onCalendarGrant = { email, refresh, access, expires ->
             calendarAuth.adoptGrant(email, refresh, access, expires)
@@ -453,7 +454,7 @@ class DesktopDriveAuthTest {
 
         val requestedScopes = queryOf(URI(opened.single()).rawQuery)["scope"]?.split(' ').orEmpty().toSet()
         assertEquals(
-            setOf(DRIVE_FILE_SCOPE, CALENDAR_EVENTS_SCOPE, CALENDAR_LIST_READONLY_SCOPE),
+            setOf(DRIVE_FILE_SCOPE, CALENDAR_EVENTS_SCOPE, CALENDAR_LIST_READONLY_SCOPE, GOOGLE_TASKS_SCOPE),
             requestedScopes,
         )
         assertEquals(DriveAccount.SignedIn(EMAIL), driveAuth.account.value)

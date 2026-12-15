@@ -16,6 +16,7 @@ import com.melanoxy.noteelus.data.agenda.AgendaCalendarSyncService
 import com.melanoxy.noteelus.data.agenda.AgendaCalendarSyncStatus
 import com.melanoxy.noteelus.data.agenda.AgendaDate
 import com.melanoxy.noteelus.data.agenda.AgendaDesktopViewMode
+import com.melanoxy.noteelus.data.agenda.AgendaGoogleTasksSyncService
 import com.melanoxy.noteelus.data.agenda.AgendaMagnetInstanceView
 import com.melanoxy.noteelus.data.agenda.AgendaMobileMode
 import com.melanoxy.noteelus.data.agenda.AgendaPreferences
@@ -61,6 +62,7 @@ fun AgendaScreen(
     preferences: AgendaPreferences = currentKoinScope().get(),
     calendarSync: AgendaCalendarSyncService = currentKoinScope().get(),
     calendarAuth: CalendarAuth? = currentKoinScope().getOrNull(),
+    tasksSync: AgendaGoogleTasksSyncService? = currentKoinScope().getOrNull(),
     noteRepository: NoteRepository = currentKoinScope().get(),
     fileStorage: FileStorageManager? = currentKoinScope().getOrNull(),
     fileOpener: FileOpener? = currentKoinScope().getOrNull(),
@@ -80,6 +82,7 @@ fun AgendaScreen(
     val stripOpen by preferences.stripOpenFlow.collectAsState()
     val boardHeightDp by preferences.boardHeightDpFlow.collectAsState()
     val syncStatus by calendarSync.syncState.collectAsState()
+    val tasksNeedsReconnectEmails by (tasksSync?.needsReconnectEmails ?: MutableStateFlow(emptySet())).collectAsState()
     val calAccounts by (calendarAuth?.accounts ?: MutableStateFlow(emptyMap())).collectAsState()
     val calendarsByAccount by calendarSync.calendarsByAccount.collectAsState()
     val selectionRevision by preferences.selectedCalendarsRevisionFlow.collectAsState()
@@ -135,6 +138,12 @@ fun AgendaScreen(
     LaunchedEffect(connectedCalendarEmails, weekStart) {
         if (connectedCalendarEmails.isNotEmpty()) {
             calendarSync.syncForSpaces(liveSpaces, weekStart.plusDays(3))
+        }
+    }
+
+    LaunchedEffect(connectedCalendarEmails) {
+        if (connectedCalendarEmails.isNotEmpty()) {
+            tasksSync?.syncForSpaces(liveSpaces)
         }
     }
 
@@ -418,7 +427,26 @@ fun AgendaScreen(
             onSelectDay = { iso -> selectedDateIso = iso },
             onSetDesktopViewMode = preferences::setDesktopViewMode,
             onToggleStripOpen = { preferences.setStripOpen(!stripOpen) },
-            onSyncCalendar = { scope.launch { calendarSync.syncForSpaces(liveSpaces, weekStart.plusDays(3)) } },
+            onSyncCalendar = {
+                scope.launch {
+                    calendarSync.syncForSpaces(liveSpaces, weekStart.plusDays(3), forceFullRefresh = true)
+                    tasksSync?.syncForSpaces(liveSpaces)
+                }
+            },
+            onReconnectGoogleTasks = {
+                val targetEmail = tasksNeedsReconnectEmails.firstOrNull() ?: connectedCalendarEmails.firstOrNull()
+                if (targetEmail != null && calendarAuth != null) {
+                    scope.launch {
+                        if (calendarAuth.connect(targetEmail)) {
+                            tasksSync?.clearNeedsReconnect(targetEmail)
+                            calendarSync.syncForSpaces(liveSpaces, weekStart.plusDays(3), forceFullRefresh = true)
+                            tasksSync?.syncForSpaces(liveSpaces)
+                        }
+                    }
+                } else {
+                    onOpenCalendarSettings()
+                }
+            },
             onOpenCalendarSettings = onOpenCalendarSettings,
             onOpenNewEvent = { dateIso ->
                 editingEventView = null
@@ -557,6 +585,7 @@ fun AgendaScreen(
                 syncStatus = syncStatus,
                 isCalendarConnected = isCalendarConnected,
                 callbacks = callbacks,
+                tasksNeedsReconnect = tasksNeedsReconnectEmails.isNotEmpty(),
                 boardHeightDp = boardHeightDp,
                 onBoardHeightChange = preferences::setBoardHeightDp,
                 modifier = Modifier.fillMaxSize(),
@@ -572,6 +601,7 @@ fun AgendaScreen(
                 activeSpace = activeSpace,
                 defaultAccent = defaultAccent,
                 callbacks = callbacks,
+                tasksNeedsReconnect = tasksNeedsReconnectEmails.isNotEmpty(),
                 modifier = Modifier.fillMaxSize(),
             )
         }
