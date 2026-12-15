@@ -15,13 +15,15 @@ import java.io.File
 import java.nio.FloatBuffer
 import java.nio.LongBuffer
 
-private const val IDLE_UNLOAD_MILLIS = 5L * 60 * 1000L
+private const val TEXT_IDLE_UNLOAD_MILLIS = 2L * 60 * 1000L
+private const val MEDIA_ENCODER_IDLE_UNLOAD_MILLIS = 20L * 1000L
 private const val BACKBONE_HIDDEN_DIM = 512L
 
 /**
  * Thread-safe lazy ONNX Runtime inference engine for EmbeddingGemma 2 (`q4` modular packs).
- * Releases ONNX sessions and tokenizer cache automatically after [IDLE_UNLOAD_MILLIS] of inactivity
- * so resting RAM returns to 0 MB.
+ * Releases heavy Vision/Audio encoders quickly after media bursts ([MEDIA_ENCODER_IDLE_UNLOAD_MILLIS]
+ * or explicitly when indexing finishes) and unloads the text backbone after [TEXT_IDLE_UNLOAD_MILLIS]
+ * of inactivity so resting RAM returns to 0 MB.
  */
 class OnnxEmbeddingGemmaEngine(
     private val modelDirProvider: () -> File?,
@@ -29,10 +31,14 @@ class OnnxEmbeddingGemmaEngine(
     private val audioAllowedProvider: () -> Boolean,
     private val scope: CoroutineScope,
     private val onWarmStateChanged: (Boolean) -> Unit = {},
+    private val textIdleUnloadMillis: Long = TEXT_IDLE_UNLOAD_MILLIS,
+    private val mediaIdleUnloadMillis: Long = MEDIA_ENCODER_IDLE_UNLOAD_MILLIS,
 ) : AutoCloseable {
 
     private val mutex = Mutex()
-    private var idleJob: Job? = null
+    private var textIdleJob: Job? = null
+    private var visionIdleJob: Job? = null
+    private var audioIdleJob: Job? = null
 
     private var loadedDirPath: String? = null
     private var env: OrtEnvironment? = null
@@ -63,7 +69,7 @@ class OnnxEmbeddingGemmaEngine(
                 audioFeatures = null,
             ).also {
                 loadedDirPath = dir.absolutePath
-                touchIdleTimer()
+                touchTextIdleTimer()
             }
         }
     }
@@ -88,7 +94,10 @@ class OnnxEmbeddingGemmaEngine(
                 imageFeatures = imageFeatures,
                 videoFeatures = null,
                 audioFeatures = null,
-            ).also { touchIdleTimer() }
+            ).also {
+                touchTextIdleTimer()
+                touchVisionIdleTimer()
+            }
         }
     }
 
@@ -115,7 +124,10 @@ class OnnxEmbeddingGemmaEngine(
                 imageFeatures = null,
                 videoFeatures = videoFeatures,
                 audioFeatures = null,
-            ).also { touchIdleTimer() }
+            ).also {
+                touchTextIdleTimer()
+                touchVisionIdleTimer()
+            }
         }
     }
 
@@ -161,7 +173,8 @@ class OnnxEmbeddingGemmaEngine(
                     audioFeatures = audioFeatures,
                 )
             }
-            touchIdleTimer()
+            touchTextIdleTimer()
+            touchAudioIdleTimer()
             out
         }
     }
@@ -172,23 +185,51 @@ class OnnxEmbeddingGemmaEngine(
         }
     }
 
+    suspend fun unloadVision() {
+        mutex.withLock {
+            visionIdleJob?.cancel()
+            visionIdleJob = null
+            runCatching { visionSession?.close() }
+            visionSession = null
+        }
+    }
+
+    suspend fun unloadAudio() {
+        mutex.withLock {
+            audioIdleJob?.cancel()
+            audioIdleJob = null
+            runCatching { audioSession?.close() }
+            audioSession = null
+        }
+    }
+
+    /**
+     * Releases heavy multimodal encoder sessions (Vision/Audio) while keeping the text backbone warm.
+     */
+    suspend fun unloadMediaEncoders() {
+        mutex.withLock {
+            visionIdleJob?.cancel()
+            visionIdleJob = null
+            audioIdleJob?.cancel()
+            audioIdleJob = null
+            runCatching { visionSession?.close() }
+            runCatching { audioSession?.close() }
+            visionSession = null
+            audioSession = null
+        }
+    }
+
     override fun close() {
-        idleJob?.cancel()
-        idleJob = null
-        runCatching { textSession?.close() }
-        runCatching { visionSession?.close() }
-        runCatching { audioSession?.close() }
-        textSession = null
-        visionSession = null
-        audioSession = null
-        tokenizer = null
-        loadedDirPath = null
-        onWarmStateChanged(false)
+        unloadLocked()
     }
 
     private fun unloadLocked() {
-        idleJob?.cancel()
-        idleJob = null
+        textIdleJob?.cancel()
+        textIdleJob = null
+        visionIdleJob?.cancel()
+        visionIdleJob = null
+        audioIdleJob?.cancel()
+        audioIdleJob = null
         runCatching { textSession?.close() }
         runCatching { visionSession?.close() }
         runCatching { audioSession?.close() }
@@ -214,7 +255,7 @@ class OnnxEmbeddingGemmaEngine(
         if (textSession == null) {
             val modelFile = File(dir, "onnx/model_q4.onnx")
             require(modelFile.isFile) { "Missing onnx/model_q4.onnx in ${dir.absolutePath}" }
-            textSession = createCpuSession(ortEnv, modelFile)
+            textSession = createCpuSession(ortEnv, modelFile, enableCpuArena = true)
             loadedDirPath = dir.absolutePath
             onWarmStateChanged(true)
         }
@@ -227,7 +268,7 @@ class OnnxEmbeddingGemmaEngine(
         val dir = ensureTextLoaded()
         val modelFile = File(dir, "onnx/vision_encoder_q4.onnx")
         require(modelFile.isFile) { "Missing onnx/vision_encoder_q4.onnx" }
-        return createCpuSession(requireNotNull(env), modelFile).also { visionSession = it }
+        return createCpuSession(requireNotNull(env), modelFile, enableCpuArena = false).also { visionSession = it }
     }
 
     private fun ensureAudioLoaded(): OrtSession {
@@ -236,14 +277,16 @@ class OnnxEmbeddingGemmaEngine(
         val dir = ensureTextLoaded()
         val modelFile = File(dir, "onnx/audio_encoder_q4.onnx")
         require(modelFile.isFile) { "Missing onnx/audio_encoder_q4.onnx" }
-        return createCpuSession(requireNotNull(env), modelFile).also { audioSession = it }
+        return createCpuSession(requireNotNull(env), modelFile, enableCpuArena = false).also { audioSession = it }
     }
 
-    private fun createCpuSession(ortEnv: OrtEnvironment, modelFile: File): OrtSession {
+    private fun createCpuSession(ortEnv: OrtEnvironment, modelFile: File, enableCpuArena: Boolean): OrtSession {
         return OrtSession.SessionOptions().use { opts ->
             val threads = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
             opts.setIntraOpNumThreads(threads)
             opts.setInterOpNumThreads(1)
+            opts.setMemoryPatternOptimization(false)
+            opts.setCPUArenaAllocator(enableCpuArena)
             opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
             ortEnv.createSession(modelFile.absolutePath, opts)
         }
@@ -384,11 +427,27 @@ class OnnxEmbeddingGemmaEngine(
         }
     }
 
-    private fun touchIdleTimer() {
-        idleJob?.cancel()
-        idleJob = scope.launch {
-            delay(IDLE_UNLOAD_MILLIS)
+    private fun touchTextIdleTimer() {
+        textIdleJob?.cancel()
+        textIdleJob = scope.launch {
+            delay(textIdleUnloadMillis)
             unload()
+        }
+    }
+
+    private fun touchVisionIdleTimer() {
+        visionIdleJob?.cancel()
+        visionIdleJob = scope.launch {
+            delay(mediaIdleUnloadMillis)
+            unloadVision()
+        }
+    }
+
+    private fun touchAudioIdleTimer() {
+        audioIdleJob?.cancel()
+        audioIdleJob = scope.launch {
+            delay(mediaIdleUnloadMillis)
+            unloadAudio()
         }
     }
 }
