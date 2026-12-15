@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free Offline Password-Protected Notes App (Windows, Mac, Android) · Noteelus</title>
+<meta name="description" content="Keep private notes locked locally with client-side authenticated encryption, recovery key, and zero developer servers. Free offline password-protected notes app for Windows, macOS, and Android.">
+<link rel="canonical" href="https://noteelus.github.io/compare/password-protected-notes-app/">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<meta name="theme-color" content="#FAF9F5">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Noteelus">
+<meta property="og:title" content="Free Offline Password-Protected Notes App (Windows, Mac, Android) · Noteelus">
+<meta property="og:description" content="Local-first notes app with password-locked encrypted folders, zero tracking, zero ads, and optional encrypted sync via your own Google Drive.">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=6">
+<meta property="og:url" content="https://noteelus.github.io/compare/password-protected-notes-app/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Free Offline Password-Protected Notes App (Windows, Mac, Android) · Noteelus">
+<meta name="twitter:description" content="Local-first notes app with password-locked encrypted folders, zero tracking, zero ads, and optional encrypted sync via your own Google Drive.">
+<meta name="twitter:image" content="https://noteelus.github.io/assets/og.png?v=6">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Noteelus",
+  "applicationCategory": "ProductivityApplication",
+  "operatingSystem": "macOS, Windows, Android",
+  "description": "Free offline password-protected notes app for Windows, macOS, and Android with client-side authenticated encryption and zero analytics or developer servers.",
+  "url": "https://noteelus.github.io/",
+  "downloadUrl": "https://noteelus.github.io/download/",
+  "image": "https://noteelus.github.io/assets/icon-512.png?v=3",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "author": { "@type": "Organization", "name": "Noteelus", "url": "https://noteelus.github.io/" }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "How do password-locked folders work in Noteelus?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "You can create encrypted containers protected by your own password. Note titles, text, folder names, and attached files are sealed client-side with authenticated encryption before local storage or optional Google Drive upload."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does Noteelus send any analytics, telemetry, or crash reports to a server?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. There is no Noteelus server and no Noteelus account. Crash logs and notes stay on your own devices."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Are attached photos and PDFs encrypted inside a locked vault too?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. Attachments saved inside an encrypted container are sealed alongside the note text."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What happens if I forget a locked folder password?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "When you create a lock, Noteelus shows a personal recovery key so you can regain access. Neither Google nor the developer holds your password or recovery key."
+      }
+    }
+  ]
+}
+</script>
+<script>
+(function(){var d=false;try{var s=localStorage.getItem("noteelus_theme");d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);}catch(_){d=!!(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);}if(d)document.documentElement.setAttribute("data-theme","dark");})();
+</script>
+<link rel="stylesheet" href="/assets/site.css?v=25">
+<link rel="stylesheet" href="/assets/compare.css?v=1">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="/">
+        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <span>Noteelus</span>
+      </a>
+      <nav class="topbar-nav" aria-label="Primary">
+        <a class="nav-link" href="/guide/" data-i18n-aria="nav.guide" aria-label="Guide" title="Guide">
+          <svg class="guide-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.5h4.2A1.8 1.8 0 0 1 8 5.3v7.7a1.5 1.5 0 0 0-1.5-1.3H2V3.5z"/><path d="M14 3.5H9.8A1.8 1.8 0 0 0 8 5.3v7.7a1.5 1.5 0 0 1 1.5-1.3H14V3.5z"/></svg>
+          <span data-i18n="nav.guide">Guide</span>
+        </a>
+        <a class="nav-link" href="/community/" data-i18n-aria="nav.community" aria-label="Community" title="Community">
+          <svg class="com-nav-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.8A1.8 1.8 0 0 1 4.3 2h7.4a1.8 1.8 0 0 1 1.8 1.8v5.4a1.8 1.8 0 0 1-1.8 1.8H6.6L3.4 13.7V11A1.8 1.8 0 0 1 2.5 9.2V3.8z"/></svg>
+          <span data-i18n="nav.community">Community</span>
+        </a>
+        <a class="nav-link top-coffee" href="https://ko-fi.com/noteelus" target="_blank" rel="noopener noreferrer" data-i18n-aria="foot.coffee" aria-label="Buy me a coffee" title="Buy me a coffee">
+          <svg class="coffee-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5h8.5v4.2a3.3 3.3 0 0 1-3.3 3.3H5.8a3.3 3.3 0 0 1-3.3-3.3V5.5z"/><path d="M11 6.5h1.5a1.8 1.8 0 0 1 0 3.6H11"/><path d="M5.2 2.4c0 .9.6 1 .6 1.8M7.8 2.4c0 .9.6 1 .6 1.8"/></svg>
+          <span data-coffee-label data-i18n="foot.coffee">Buy me a coffee</span>
+        </a>
+      </nav>
+    </div>
+    <div class="tools">
+      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="Dark" title="Toggle Light / Dark">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
+      </button>
+      <div class="lang-menu" data-lang-menu>
+        <button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Language" title="Language">
+          <svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg>
+          <span class="lang-name-full" data-lang-full>English</span>
+          <span class="lang-name-short" data-lang-short>EN</span>
+          <svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg>
+        </button>
+        <div class="lang-popover" data-lang-popover role="listbox" aria-label="Language" hidden>
+          <button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="true"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button>
+          <button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="false"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button>
+          <button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="false"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button>
+          <button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="false"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button>
+          <button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="false"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button>
+          <button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="false"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button>
+          <button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="false"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button>
+        </div>
+      </div>
+      <span class="tools-sep" aria-hidden="true"></span>
+      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+    </div>
+  </div>
+</header>
+
+<main class="cmp-wrap">
+  <section class="cmp-hero">
+    <span class="cmp-pill">Local-First Privacy</span>
+    <h1>A free, offline password-protected notes app with encrypted vaults.</h1>
+    <p class="cmp-lede">
+      Store everyday notes locally with zero accounts or telemetry, and lock sensitive documents, passport copies, financial numbers, or journals behind password-protected encrypted folders on macOS, Windows, and Android.
+    </p>
+    <div class="actions">
+      <a class="btn accent" href="/download/">Download Noteelus Free</a>
+      <a class="btn outline" href="/privacy.html">Read Privacy Policy</a>
+    </div>
+  </section>
+
+  <section class="cmp-section" aria-labelledby="pv-features-heading">
+    <h2 id="pv-features-heading">Privacy design built in from day one</h2>
+    <p class="cmp-section-sub">Your notebooks live inside private app storage on your own devices rather than on a vendor cloud.</p>
+
+    <div class="cmp-features">
+      <article class="cmp-feat">
+        <h3>Client-side encrypted folders</h3>
+        <p>Create encrypted containers locked with your own password. Note titles, bodies, subfolder names, and attached files are encrypted before touching disk.</p>
+        <a class="quiet-link" href="/guide/privacy-and-vaults/">Read Vaults Guide</a>
+      </article>
+
+      <article class="cmp-feat">
+        <h3>Zero accounts, zero analytics</h3>
+        <p>Noteelus never asks for an email address, runs no analytics scripts, displays no ads, and sends no telemetry or crash logs off your computer or phone.</p>
+        <a class="quiet-link" href="/privacy.html">Read Privacy Policy</a>
+      </article>
+
+      <article class="cmp-feat">
+        <h3>Optional encrypted Drive sync</h3>
+        <p>If you choose to connect Google Drive (using only the restricted <code>drive.file</code> scope), locked folders remain sealed client-side before upload.</p>
+        <a class="quiet-link" href="/guide/phone-and-sync/">Read Sync Guide</a>
+      </article>
+
+      <article class="cmp-feat">
+        <h3>Separate Keychain &amp; recovery key</h3>
+        <p>Each lock generates a recovery key shown once at setup so you stay in control if you forget a password, with zero third-party backdoors.</p>
+        <a class="quiet-link" href="/guide/keychain/">Read Keychain Guide</a>
+      </article>
+    </div>
+  </section>
+
+  <section class="cmp-section" aria-labelledby="pv-table-heading">
+    <h2 id="pv-table-heading">How Noteelus compares on privacy</h2>
+    <p class="cmp-section-sub">Local storage plus encrypted folders, compared against cloud note tools and standard plain-folder notebooks.</p>
+
+    <div class="cmp-table-wrap">
+      <table class="cmp-table">
+        <thead>
+          <tr>
+            <th scope="col">Privacy property</th>
+            <th scope="col" class="cmp-col-highlight">Noteelus</th>
+            <th scope="col">Cloud note apps</th>
+            <th scope="col">Standard plain-file notebooks</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Works offline without an account</th>
+            <td class="cmp-col-highlight cmp-yes">Yes, local-first by default</td>
+            <td class="cmp-no">Account and cloud required</td>
+            <td class="cmp-yes">Local files</td>
+          </tr>
+          <tr>
+            <th scope="row">Password-locked folders &amp; attachments</th>
+            <td class="cmp-col-highlight cmp-yes">Built-in authenticated encryption</td>
+            <td class="cmp-no">Usually server-side account lock only</td>
+            <td class="cmp-no">Plain files on disk unless extra plugins used</td>
+          </tr>
+          <tr>
+            <th scope="row">Analytics, tracking, or ads</th>
+            <td class="cmp-col-highlight cmp-yes">None</td>
+            <td class="cmp-no">Usage telemetry common</td>
+            <td class="cmp-no">Varies by plugins</td>
+          </tr>
+          <tr>
+            <th scope="row">AI training on your notes</th>
+            <td class="cmp-col-highlight cmp-yes">Never (no vendor server sees notes)</td>
+            <td class="cmp-no">Server-hosted content policies apply</td>
+            <td class="cmp-yes">Local files unless synced to third-party AI</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="cmp-section" aria-labelledby="pv-visuals-heading">
+    <h2 id="pv-visuals-heading">Unlock only what you need</h2>
+    <p class="cmp-section-sub">Everyday Spaces stay fast and open locally, while private containers stay locked behind your password.</p>
+
+    <div class="cmp-media-grid">
+      <figure class="cmp-media-item">
+        <div class="frame">
+          <img class="theme-light" src="/assets/comp-vault.jpg?v=4" width="1400" height="936" loading="lazy" decoding="async" alt="Locked private folder and password unlock dialog in Noteelus in Light Paper mode.">
+          <img class="theme-dark" src="/assets/comp-vault-dark.jpg?v=4" width="1400" height="936" loading="lazy" decoding="async" alt="Locked private folder and password unlock dialog in Noteelus in Dark Ink mode.">
+        </div>
+        <figcaption><strong>Password-locked private vault</strong> encrypting titles, notes, folders, and attachments locally.</figcaption>
+      </figure>
+
+      <figure class="cmp-media-item">
+        <div class="frame">
+          <img class="theme-light" src="/assets/hero-window.png" width="1440" height="874" loading="lazy" decoding="async" alt="Noteelus main window in Light Paper mode with clean editor and pretty preview.">
+          <img class="theme-dark" src="/assets/hero-window-dark.png" width="1440" height="874" loading="lazy" decoding="async" alt="Noteelus main window in Dark Ink mode with clean editor and pretty preview.">
+        </div>
+        <figcaption><strong>Clean everyday workspace</strong> in Light Paper or Dark Ink with full offline speed.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="cmp-section" aria-labelledby="pv-faq-heading">
+    <h2 id="pv-faq-heading">Frequently asked questions</h2>
+    <div class="qa-list">
+      <details>
+        <summary>How do password-locked folders work in Noteelus?</summary>
+        <p>When you create an encrypted container, Noteelus encrypts note titles, body text, folders, and attached files on your device before storing them locally or syncing through your optional Google Drive.</p>
+      </details>
+      <details>
+        <summary>Does Noteelus send any analytics, telemetry, or crash reports to a server?</summary>
+        <p>No. Noteelus has zero analytics, zero ads, and zero developer servers.</p>
+      </details>
+      <details>
+        <summary>Are attached photos and PDFs encrypted inside a locked vault too?</summary>
+        <p>Yes. Attachments stored inside a locked container are encrypted along with your text notes.</p>
+      </details>
+      <details>
+        <summary>What happens if I forget a locked folder password?</summary>
+        <p>You can unlock it with the recovery key displayed when you set up the lock. Nobody else can reset or read your vault.</p>
+      </details>
+    </div>
+  </section>
+
+  <section class="cmp-cta-bar">
+    <h2>Keep private notes truly private</h2>
+    <p>Free for macOS, Windows, and Android. iPhone coming soon.</p>
+    <a class="btn accent" href="/download/">Download Noteelus</a>
+  </section>
+
+  <nav class="cmp-related" aria-label="More comparisons">
+    <h2>More guides and comparisons</h2>
+    <div class="cmp-related-links">
+      <a class="cmp-related-link" href="/compare/notion-alternative/">Simple Notion Alternative</a>
+      <a class="cmp-related-link" href="/compare/obsidian-alternative/">Obsidian Alternative</a>
+      <a class="cmp-related-link" href="/compare/math-charts-notes-app/">Math &amp; Charts Notes</a>
+      <a class="cmp-related-link" href="/compare/offline-travel-planner-app/">Offline Travel Planner</a>
+      <a class="cmp-related-link" href="/privacy.html">Privacy Policy</a>
+    </div>
+  </nav>
+</main>
+
+<footer class="site-footer">
+  <nav class="foot-links">
+    <a href="/guide/" data-i18n="nav.guide">Guide</a>
+    <a href="/community/" data-i18n="nav.community">Community</a>
+    <a href="/download/" data-i18n="nav.download">Download</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
+    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="/THIRD_PARTY_NOTICES.md" data-i18n="foot.notices">Third-Party Notices</a>
+    <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
+    <a class="coffee-link" href="https://ko-fi.com/noteelus" target="_blank" rel="noopener noreferrer"><svg class="coffee-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5h8.5v4.2a3.3 3.3 0 0 1-3.3 3.3H5.8a3.3 3.3 0 0 1-3.3-3.3V5.5z"/><path d="M11 6.5h1.5a1.8 1.8 0 0 1 0 3.6H11"/><path d="M5.2 2.4c0 .9.6 1 .6 1.8M7.8 2.4c0 .9.6 1 .6 1.8"/></svg><span data-i18n="foot.coffee">Buy me a coffee</span></a>
+    <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
+  </nav>
+  <nav class="foot-links" aria-label="Comparisons">
+    <a href="/compare/notion-alternative/">Simple Notion Alternative</a>
+    <a href="/compare/obsidian-alternative/">Obsidian Alternative</a>
+    <a href="/compare/math-charts-notes-app/">Math &amp; Charts Notes</a>
+    <a href="/compare/offline-travel-planner-app/">Offline Travel Planner</a>
+    <a href="/compare/password-protected-notes-app/">Password-Protected Notes</a>
+    <a href="/fr/alternative-notion/">Alternative Notion (FR)</a>
+    <a href="/fr/application-notes-hors-ligne/">Notes hors-ligne (FR)</a>
+  </nav>
+  <div>© 2026 Noteelus</div>
+</footer>
+
+<script src="/assets/i18n.js?v=19" defer></script>
+<script src="/assets/site.js?v=14" defer></script>
+</body>
+</html>
