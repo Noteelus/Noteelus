@@ -418,3 +418,27 @@ val MIGRATION_25_26 = object : Migration(25, 26) {
         connection.execSQL("ALTER TABLE `agenda_task` ADD COLUMN `linkedTaskUuid` TEXT")
     }
 }
+
+val MIGRATION_26_27 = object : Migration(26, 27) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `agenda_google_task_sync` (" +
+                "`accountEmail` TEXT NOT NULL, " +
+                "`localKey` TEXT NOT NULL, " +
+                "`spaceId` INTEGER NOT NULL, " +
+                "`taskUuid` TEXT NOT NULL, " +
+                "`subtaskId` TEXT, " +
+                "`taskListId` TEXT NOT NULL, " +
+                "`googleTaskId` TEXT NOT NULL, " +
+                "`lastSyncedTitle` TEXT NOT NULL, " +
+                "`lastSyncedDueIso` TEXT, " +
+                "`lastSyncedDone` INTEGER NOT NULL, " +
+                "`lastSyncedLocalUpdatedAt` INTEGER NOT NULL, " +
+                "`lastSyncedRemoteUpdatedAt` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`accountEmail`, `localKey`)" +
+            ")"
+        )
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_agenda_google_task_sync_accountEmail_googleTaskId` ON `agenda_google_task_sync` (`accountEmail`, `googleTaskId`)")
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_agenda_google_task_sync_spaceId` ON `agenda_google_task_sync` (`spaceId`)")
+    }
+}

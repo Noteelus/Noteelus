@@ -40,6 +40,7 @@ internal const val MIN_AGENDA_SIDE_NOTE_SPLIT_RATIO = 0.35f
 internal const val MAX_AGENDA_SIDE_NOTE_SPLIT_RATIO = 0.75f
 private const val KEY_SELECTED_CALENDARS_PREFIX = "agenda.selected_calendars."
 private const val KEY_CALENDAR_SYNC_TOKEN_PREFIX = "agenda.calendar_sync_token."
+private const val KEY_CALENDAR_SYNCED_WINDOW_PREFIX = "agenda.calendar_synced_window."
 private const val KEY_LAST_NOTE_SPACE_ID = "agenda.note.last_space_id"
 private const val KEY_LAST_NOTE_PLACE_KIND = "agenda.note.last_place_kind"
 private const val KEY_LAST_NOTE_PLACE_ID = "agenda.note.last_place_id"
@@ -130,6 +131,40 @@ class AgendaPreferences(private val settings: DeviceSettings) {
 
     fun setCalendarSyncToken(accountEmail: String, calendarId: String, token: String?) {
         settings.setString(syncTokenKey(accountEmail, calendarId), token.orEmpty())
+        if (token.isNullOrEmpty()) {
+            setCalendarSyncedWindow(accountEmail, calendarId, null, null)
+        }
+    }
+
+    fun calendarSyncedWindow(accountEmail: String, calendarId: String): Pair<Long, Long>? {
+        val raw = settings.string(syncedWindowKey(accountEmail, calendarId))?.takeIf { it.isNotEmpty() }
+            ?: return null
+        val sep = raw.indexOf(':')
+        if (sep <= 0 || sep >= raw.lastIndex) return null
+        val minDay = raw.substring(0, sep).toLongOrNull() ?: return null
+        val maxDay = raw.substring(sep + 1).toLongOrNull() ?: return null
+        if (maxDay < minDay) return null
+        return minDay to maxDay
+    }
+
+    fun setCalendarSyncedWindow(
+        accountEmail: String,
+        calendarId: String,
+        minEpochDay: Long?,
+        maxEpochDay: Long?,
+    ) {
+        val value = if (minEpochDay != null && maxEpochDay != null && maxEpochDay >= minEpochDay) {
+            "$minEpochDay:$maxEpochDay"
+        } else {
+            ""
+        }
+        settings.setString(syncedWindowKey(accountEmail, calendarId), value)
+    }
+
+    fun clearAllCalendarSyncState(accountEmail: String, calendarIds: Collection<String>) {
+        for (calId in calendarIds) {
+            setCalendarSyncToken(accountEmail, calId, null)
+        }
     }
 
     fun lastNoteSpaceId(): Long? = settings.long(KEY_LAST_NOTE_SPACE_ID)?.takeIf { it > 0L }
@@ -160,4 +195,6 @@ class AgendaPreferences(private val settings: DeviceSettings) {
     private fun selectedKey(email: String) = "$KEY_SELECTED_CALENDARS_PREFIX${email.lowercase()}"
     private fun syncTokenKey(email: String, calendarId: String) =
         "$KEY_CALENDAR_SYNC_TOKEN_PREFIX${email.lowercase()}|$calendarId"
+    private fun syncedWindowKey(email: String, calendarId: String) =
+        "$KEY_CALENDAR_SYNCED_WINDOW_PREFIX${email.lowercase()}|$calendarId"
 }

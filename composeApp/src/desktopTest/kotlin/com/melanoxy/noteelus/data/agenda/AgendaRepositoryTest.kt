@@ -5,6 +5,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import com.melanoxy.noteelus.data.local.database.MIGRATION_24_25
 import com.melanoxy.noteelus.data.local.database.MIGRATION_25_26
+import com.melanoxy.noteelus.data.local.database.MIGRATION_26_27
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
@@ -804,6 +805,23 @@ class AgendaRepositoryTest {
                     assertTrue(st.isNull(2))
                     assertTrue(st.isNull(3))
                     assertTrue(st.isNull(4))
+                }
+
+                // Verify MIGRATION_26_27 creates agenda_google_task_sync without losing rows
+                MIGRATION_26_27.migrate(conn)
+                conn.execSQL(
+                    "INSERT INTO `agenda_google_task_sync` (" +
+                        "`accountEmail`, `localKey`, `spaceId`, `taskUuid`, `subtaskId`, " +
+                        "`taskListId`, `googleTaskId`, `lastSyncedTitle`, `lastSyncedDueIso`, " +
+                        "`lastSyncedDone`, `lastSyncedLocalUpdatedAt`, `lastSyncedRemoteUpdatedAt`" +
+                    ") VALUES ('perso@example.com', 'task:v25-t1', 1, 'v25-t1', NULL, '@default', 'g1', 'Tâche v25', '2026-12-16', 0, 100, 200)"
+                )
+                conn.prepare(
+                    "SELECT `googleTaskId`, `lastSyncedDueIso` FROM `agenda_google_task_sync` WHERE `accountEmail` = 'perso@example.com' AND `localKey` = 'task:v25-t1'"
+                ).use { st ->
+                    assertTrue(st.step())
+                    assertEquals("g1", st.getText(0))
+                    assertEquals("2026-12-16", st.getText(1))
                 }
             } finally {
                 conn.close()

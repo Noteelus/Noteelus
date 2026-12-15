@@ -2093,6 +2093,8 @@
     <string name="agenda_event_link_note_placeholder">关联笔记…</string>
     <string name="agenda_event_open_note">打开</string>
     <string name="agenda_settings_reconnect">重新连接</string>
+    <string name="agenda_google_tasks_reconnect_pill">重新连接 Google Tasks</string>
+    <string name="agenda_settings_tasks_reconnect_hint">Google Tasks · 需要重新连接</string>
     <string name="agenda_settings_disconnect">断开连接</string>
     <string name="agenda_settings_sync_now">立即同步</string>
     <string name="agenda_settings_connected_badge">日历已连接</string>

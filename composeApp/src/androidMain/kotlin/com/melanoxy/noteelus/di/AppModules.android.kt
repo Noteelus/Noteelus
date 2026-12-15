@@ -108,6 +108,9 @@ actual fun platformModule(
     single<com.melanoxy.noteelus.data.agenda.CalendarApiClient> {
         com.melanoxy.noteelus.data.agenda.GoogleCalendarClient(driveHttpClient(OkHttp), get())
     }
+    single<com.melanoxy.noteelus.data.agenda.GoogleTasksApiClient> {
+        com.melanoxy.noteelus.data.agenda.GoogleTasksClient(driveHttpClient(OkHttp), get())
+    }
     single<SystemUnlock> { AndroidSystemUnlock(androidContext()) }
     single { VaultBiometricKeyStore(AndroidNoteeKeyStore(androidContext(), preferencesName = "noteelus_vault_bio", alias = "noteelus-vault-bio")) }
     // The lock's item in preferences and under an AndroidKeyStore key of its own, apart from the api keys

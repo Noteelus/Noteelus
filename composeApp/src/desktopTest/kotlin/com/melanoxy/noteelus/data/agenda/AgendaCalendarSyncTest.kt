@@ -64,6 +64,9 @@ class AgendaCalendarSyncTest {
         var nextId = 1
         var calendarsOverride: ((String) -> List<GoogleCalendarInfo>)? = null
         var expandRecurringOnPull = false
+        var filterByTimeWindowWhenNoSyncToken = false
+        var listCalls: MutableList<Pair<String, String?>> = mutableListOf()
+        var calendarFailureOverride: ((calendarId: String, syncToken: String?) -> Exception?)? = null
 
         override suspend fun listCalendars(accountEmail: String): List<GoogleCalendarInfo> {
             if (offline) throw DriveException.Offline()
@@ -80,7 +83,11 @@ class AgendaCalendarSyncTest {
         ): CalendarEventsPage {
             if (offline) throw DriveException.Offline()
             syncedAccounts += accountEmail
-            val accountEvents = if (accountEmail == "work@example.com") {
+            listCalls += calendarId to syncToken
+            calendarFailureOverride?.invoke(calendarId, syncToken)?.let { throw it }
+            val accountEvents = if (syncToken != null && filterByTimeWindowWhenNoSyncToken) {
+                emptyList()
+            } else if (accountEmail == "work@example.com") {
                 listOf(
                     GoogleCalendarEvent(
                         id = "work-1",
@@ -120,10 +127,14 @@ class AgendaCalendarSyncTest {
                     }
                 }
             } else {
-                remoteEvents.values.filter { it.calendarId == calendarId || it.calendarId == "primary" }
+                remoteEvents.values
+                    .filter { it.calendarId == calendarId || it.calendarId == "primary" }
+                    .filter { ev ->
+                        !filterByTimeWindowWhenNoSyncToken || (ev.endEpochMs >= timeMinMs && ev.startEpochMs <= timeMaxMs)
+                    }
                     .map { it.copy(calendarId = calendarId) }
             }
-            return CalendarEventsPage(accountEvents, nextSyncToken = "sync-2")
+            return CalendarEventsPage(accountEvents, nextSyncToken = "sync-${listCalls.size}")
         }
 
         override suspend fun upsertEvent(
@@ -449,5 +460,105 @@ class AgendaCalendarSyncTest {
         prefs.setSelectedCalendarIds("perso@example.com", setOf("perso@example.com"))
         syncService.syncForSpaces(listOf(space), targetDate)
         assertEquals(0, db.agendaDao().calendarEventsForCalendar("perso@example.com", "holidays@group.calendar.google.com").size)
+    }
+
+    @Test
+    fun navigatingOutsideSyncedWindowBackfillsMissingDecemberEvent() = runTest {
+        val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        val space = db.spaceDao().spaceById(spaceId)!!
+        fakeApi.filterByTimeWindowWhenNoSyncToken = true
+
+        val decDate = AgendaDate(2026, 12, 18)
+        fakeApi.remoteEvents["rdv-dec"] = GoogleCalendarEvent(
+            id = "rdv-dec",
+            calendarId = "primary",
+            title = "RDV Décembre",
+            startEpochMs = decDate.toLocalEpochMillis(14, 0),
+            endEpochMs = decDate.toLocalEpochMillis(15, 0),
+            allDay = false,
+        )
+
+        // Initial sync in April misses December (> 180 days ahead)
+        val aprilDate = AgendaDate(2026, 4, 1)
+        syncService.syncForSpaces(listOf(space), aprilDate)
+        assertNull(db.agendaDao().calendarEventByKey("perso@example.com", "primary", "rdv-dec"))
+
+        // Navigating to December triggers targeted window backfill even though syncToken already exists
+        syncService.syncForSpaces(listOf(space), decDate)
+        val decEvent = db.agendaDao().calendarEventByKey("perso@example.com", "primary", "rdv-dec")
+        assertEquals("RDV Décembre", decEvent?.title)
+    }
+
+    @Test
+    fun legacyTokenWithoutSyncedWindowTriggersFreshFullPull() = runTest {
+        val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        val space = db.spaceDao().spaceById(spaceId)!!
+        fakeApi.filterByTimeWindowWhenNoSyncToken = true
+
+        val decDate = AgendaDate(2026, 12, 20)
+        fakeApi.remoteEvents["rdv-dec"] = GoogleCalendarEvent(
+            id = "rdv-dec",
+            calendarId = "primary",
+            title = "Réunion Fin d'Année",
+            startEpochMs = decDate.toLocalEpochMillis(10, 0),
+            endEpochMs = decDate.toLocalEpochMillis(11, 0),
+            allDay = false,
+        )
+        // Simulate upgraded user with old syncToken but no recorded synced window
+        prefs.setCalendarSyncToken("perso@example.com", "primary", "legacy-token")
+        prefs.setCalendarSyncedWindow("perso@example.com", "primary", null, null)
+
+        syncService.syncForSpaces(listOf(space), decDate)
+        assertEquals("Réunion Fin d'Année", db.agendaDao().calendarEventByKey("perso@example.com", "primary", "rdv-dec")?.title)
+        assertTrue(prefs.calendarSyncedWindow("perso@example.com", "primary") != null)
+    }
+
+    @Test
+    fun perCalendarFailureDoesNotBlockOthersAndHttp400ResetsSyncToken() = runTest {
+        val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        val space = db.spaceDao().spaceById(spaceId)!!
+        val decDate = AgendaDate(2026, 12, 15)
+
+        fakeApi.calendarsOverride = {
+            listOf(
+                GoogleCalendarInfo("broken@cal", "Cassé", primary = false, writable = false),
+                GoogleCalendarInfo("primary", "Principal", primary = true, writable = true),
+            )
+        }
+        fakeApi.remoteEvents["ev-1"] = GoogleCalendarEvent(
+            id = "ev-1",
+            calendarId = "primary",
+            title = "Dentiste",
+            startEpochMs = decDate.toLocalEpochMillis(9, 0),
+            endEpochMs = decDate.toLocalEpochMillis(10, 0),
+            allDay = false,
+        )
+        prefs.setCalendarSyncToken("perso@example.com", "primary", "bad-token")
+        prefs.setCalendarSyncedWindow("perso@example.com", "primary", decDate.minusDays(90).toEpochDay(), decDate.plusDays(180).toEpochDay())
+
+        fakeApi.calendarFailureOverride = { calId, token ->
+            when {
+                calId == "broken@cal" -> DriveException.Http(500, "boom")
+                calId == "primary" && token == "bad-token" -> DriveException.Http(400, "invalid_sync_token")
+                else -> null
+            }
+        }
+
+        syncService.syncForSpaces(listOf(space), decDate)
+        assertEquals("Dentiste", db.agendaDao().calendarEventByKey("perso@example.com", "primary", "ev-1")?.title)
+        assertTrue(syncService.syncState.value is AgendaCalendarSyncStatus.Synced)
+    }
+
+    @Test
+    fun forceFullRefreshClearsTokensAndPullsAgain() = runTest {
+        val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        val space = db.spaceDao().spaceById(spaceId)!!
+        val targetDate = AgendaDate(2026, 12, 15)
+
+        syncService.syncForSpaces(listOf(space), targetDate)
+        fakeApi.listCalls.clear()
+
+        syncService.syncForSpaces(listOf(space), targetDate, forceFullRefresh = true)
+        assertEquals(listOf<Pair<String, String?>>("primary" to null), fakeApi.listCalls)
     }
 }

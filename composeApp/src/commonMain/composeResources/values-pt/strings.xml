@@ -2121,6 +2121,8 @@
     <string name="agenda_event_link_note_placeholder">Vincular uma nota…</string>
     <string name="agenda_event_open_note">Abrir</string>
     <string name="agenda_settings_reconnect">Religar</string>
+    <string name="agenda_google_tasks_reconnect_pill">Religar Google Tasks</string>
+    <string name="agenda_settings_tasks_reconnect_hint">Google Tasks · Religação necessária</string>
     <string name="agenda_settings_disconnect">Desligar</string>
     <string name="agenda_settings_sync_now">Sincronizar</string>
     <string name="agenda_settings_connected_badge">Calendário ligado</string>

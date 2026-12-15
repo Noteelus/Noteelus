@@ -5,6 +5,7 @@ import androidx.room3.Query
 import androidx.room3.Upsert
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AGENDA_CALENDAR_EVENT_CACHE_TABLE
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AGENDA_EVENT_NOTE_LINK_TABLE
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AGENDA_GOOGLE_TASK_SYNC_TABLE
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AGENDA_MAGNET_INSTANCE_TABLE
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AGENDA_MAGNET_TEMPLATE_TABLE
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AGENDA_PINNED_NOTE_TABLE
@@ -12,6 +13,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.agenda.AGENDA_TASK_TABLE
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AGENDA_WEEK_META_TABLE
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaEventNoteLinkEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaGoogleTaskSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetInstanceEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetTemplateEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaPinnedNoteEntity
@@ -273,4 +275,20 @@ interface AgendaDao {
 
     @Query("DELETE FROM $AGENDA_EVENT_NOTE_LINK_TABLE WHERE spaceId = :spaceId AND deletedAt IS NOT NULL AND deletedAt < :cutoffMs")
     suspend fun purgeDeletedEventNoteLinks(spaceId: Long, cutoffMs: Long)
+
+    // ---- Google Tasks Sync Mapping ----
+    @Query("SELECT * FROM $AGENDA_GOOGLE_TASK_SYNC_TABLE WHERE accountEmail = :accountEmail")
+    suspend fun googleTaskSyncsForAccount(accountEmail: String): List<AgendaGoogleTaskSyncEntity>
+
+    @Upsert
+    suspend fun upsertGoogleTaskSync(item: AgendaGoogleTaskSyncEntity)
+
+    @Upsert
+    suspend fun upsertGoogleTaskSyncs(items: List<AgendaGoogleTaskSyncEntity>)
+
+    @Query("DELETE FROM $AGENDA_GOOGLE_TASK_SYNC_TABLE WHERE accountEmail = :accountEmail AND localKey = :localKey")
+    suspend fun deleteGoogleTaskSync(accountEmail: String, localKey: String)
+
+    @Query("DELETE FROM $AGENDA_GOOGLE_TASK_SYNC_TABLE WHERE accountEmail = :accountEmail")
+    suspend fun deleteGoogleTaskSyncsForAccount(accountEmail: String)
 }

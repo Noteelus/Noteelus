@@ -41,10 +41,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -71,6 +74,7 @@ import noteelus.composeapp.generated.resources.agenda_day_summary_counts
 import noteelus.composeapp.generated.resources.agenda_day_tasks_title
 import noteelus.composeapp.generated.resources.agenda_google_calendar_none
 import noteelus.composeapp.generated.resources.agenda_google_calendar_title
+import noteelus.composeapp.generated.resources.agenda_google_tasks_reconnect_pill
 import noteelus.composeapp.generated.resources.agenda_magnet_new_pill
 import noteelus.composeapp.generated.resources.agenda_magnet_note_label
 import noteelus.composeapp.generated.resources.agenda_magnets_day_title
@@ -97,6 +101,7 @@ fun AgendaMobileContent(
     activeSpace: SpaceEntity?,
     defaultAccent: AccentColor,
     callbacks: AgendaUiCallbacks,
+    tasksNeedsReconnect: Boolean = false,
     nowMillis: Long? = null,
     initialDatePickerOpen: Boolean = false,
     modifier: Modifier = Modifier,
@@ -243,6 +248,34 @@ fun AgendaMobileContent(
                     label = stringResource(Res.string.agenda_mobile_week),
                     selected = mobileMode == AgendaMobileMode.Week,
                     onClick = { onMobileModeChange(AgendaMobileMode.Week) },
+                )
+            }
+        }
+
+        if (tasksNeedsReconnect) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .padding(horizontal = 10.dp)
+                    .padding(bottom = 4.dp)
+                    .height(26.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Notee.colors.accent.copy(alpha = 0.12f))
+                    .border(0.75.dp, Notee.colors.accent.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .testTag("agenda_tasks_reconnect_pill")
+                    .clickable(onClick = callbacks.onReconnectGoogleTasks)
+                    .padding(horizontal = 10.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.agenda_google_tasks_reconnect_pill),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = NoteeStyle().copy(
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Notee.colors.accent,
+                    ),
                 )
             }
         }

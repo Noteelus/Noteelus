@@ -20,6 +20,7 @@ import com.melanoxy.noteelus.data.local.dao.TrashDao
 import com.melanoxy.noteelus.data.local.dao.UserPreferencesDao
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaEventNoteLinkEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaGoogleTaskSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetInstanceEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetTemplateEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaPinnedNoteEntity
@@ -76,6 +77,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPref
         AgendaPinnedNoteEntity::class,
         AgendaCalendarEventCacheEntity::class,
         AgendaEventNoteLinkEntity::class,
+        AgendaGoogleTaskSyncEntity::class,
         SemanticVectorEntity::class,
     ],
     // 11: Spaces above containers + multi-account Drive sync scoping, migrated forward from v10 via MIGRATION_10_11.
@@ -94,7 +96,8 @@ import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPref
     // 24: Local & synced semantic search vectors (`semantic_vector`), migrated via MIGRATION_23_24.
     // 25: Task linked attachment (`agenda_task.linkedAttachmentName`), migrated via MIGRATION_24_25.
     // 26: Task linked event/task (`agenda_task.linkedEventCalendarId`, `linkedEventId`, `linkedTaskUuid`), migrated via MIGRATION_25_26.
-    version = 26,
+    // 27: Google Tasks sync mapping (`agenda_google_task_sync`), migrated via MIGRATION_26_27.
+    version = 27,
 )
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class NoteeDatabase : RoomDatabase() {

@@ -185,7 +185,7 @@ class DesktopCalendarAuth(
                 state = state,
                 loginHint = loginHint,
                 selectAccount = selectAccount,
-                scopes = listOf(CALENDAR_EVENTS_SCOPE, CALENDAR_LIST_READONLY_SCOPE),
+                scopes = listOf(CALENDAR_EVENTS_SCOPE, CALENDAR_LIST_READONLY_SCOPE, GOOGLE_TASKS_SCOPE),
                 includeGrantedScopes = expectedEmail != null,
             )
             if (!openBrowser(url)) return@withContext null

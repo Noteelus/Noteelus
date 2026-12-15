@@ -2121,6 +2121,8 @@
     <string name="agenda_event_link_note_placeholder">Not bağla…</string>
     <string name="agenda_event_open_note">Aç</string>
     <string name="agenda_settings_reconnect">Yeniden bağla</string>
+    <string name="agenda_google_tasks_reconnect_pill">Google Tasks’ı yeniden bağla</string>
+    <string name="agenda_settings_tasks_reconnect_hint">Google Tasks · Yeniden bağlanma gerekli</string>
     <string name="agenda_settings_disconnect">Bağlantıyı kes</string>
     <string name="agenda_settings_sync_now">Şimdi eşitle</string>
     <string name="agenda_settings_connected_badge">Takvim bağlı</string>

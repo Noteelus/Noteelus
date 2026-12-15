@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.agenda.AgendaCalendarSyncService
+import com.melanoxy.noteelus.data.agenda.AgendaGoogleTasksSyncService
 import com.melanoxy.noteelus.data.agenda.AgendaPreferences
 import com.melanoxy.noteelus.data.agenda.CalendarAccountState
 import com.melanoxy.noteelus.data.agenda.CalendarAuth
@@ -68,6 +69,7 @@ import noteelus.composeapp.generated.resources.agenda_settings_disconnected_badg
 import noteelus.composeapp.generated.resources.agenda_settings_no_calendars
 import noteelus.composeapp.generated.resources.agenda_settings_reconnect
 import noteelus.composeapp.generated.resources.agenda_settings_sync_now
+import noteelus.composeapp.generated.resources.agenda_settings_tasks_reconnect_hint
 import noteelus.composeapp.generated.resources.drive_sync_now
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.currentKoinScope
@@ -77,9 +79,11 @@ class AgendaCalendarSettingsState(
     private val scope: CoroutineScope,
     private val calendarAuth: CalendarAuth,
     private val calendarSync: AgendaCalendarSyncService?,
+    private val tasksSync: AgendaGoogleTasksSyncService?,
     private val preferences: AgendaPreferences?,
     private val calStates: Map<String, CalendarAccountState>,
     private val calendarsByAccount: Map<String, List<GoogleCalendarInfo>>,
+    val tasksNeedsReconnectEmails: Set<String> = emptySet(),
     @Suppress("unused") private val selectionRevision: Int,
 ) {
     fun stateFor(email: String): CalendarAccountState =
@@ -110,7 +114,9 @@ class AgendaCalendarSettingsState(
     fun connect(email: String) {
         scope.launch {
             if (calendarAuth.connect(email)) {
-                calendarSync?.syncForSpaces(spaces)
+                tasksSync?.clearNeedsReconnect(email)
+                calendarSync?.syncForSpaces(spaces, forceFullRefresh = true)
+                tasksSync?.syncForSpaces(spaces)
             }
         }
     }
@@ -119,21 +125,25 @@ class AgendaCalendarSettingsState(
         scope.launch {
             val added = calendarAuth.connectNewAccount()
             if (added != null) {
+                tasksSync?.clearNeedsReconnect(added)
                 calendarSync?.refreshCalendarsForAccount(added)
-                calendarSync?.syncForSpaces(spaces)
+                calendarSync?.syncForSpaces(spaces, forceFullRefresh = true)
+                tasksSync?.syncForSpaces(spaces)
             }
         }
     }
 
     fun syncNow() {
         scope.launch {
-            calendarSync?.syncForSpaces(spaces)
+            calendarSync?.syncForSpaces(spaces, forceFullRefresh = true)
+            tasksSync?.syncForSpaces(spaces)
         }
     }
 
     fun disconnect(email: String) {
         scope.launch {
             calendarSync?.disconnectAndClearAccount(email)
+            tasksSync?.clearAccount(email)
         }
     }
 
@@ -151,6 +161,7 @@ fun rememberAgendaCalendarSettingsState(
     spaces: List<SpaceEntity>,
     calendarAuth: CalendarAuth? = currentKoinScope().getOrNull(),
     calendarSync: AgendaCalendarSyncService? = currentKoinScope().getOrNull(),
+    tasksSync: AgendaGoogleTasksSyncService? = currentKoinScope().getOrNull(),
     preferences: AgendaPreferences? = currentKoinScope().getOrNull(),
 ): AgendaCalendarSettingsState? {
     if (calendarAuth == null || !calendarAuth.isAvailable) return null
@@ -158,6 +169,9 @@ fun rememberAgendaCalendarSettingsState(
     val calStates by remember(calendarAuth) { calendarAuth.accounts }.collectAsState()
     val calendarsByAccount by remember(calendarSync) {
         calendarSync?.calendarsByAccount ?: MutableStateFlow(emptyMap())
+    }.collectAsState()
+    val tasksNeedsReconnectEmails by remember(tasksSync) {
+        tasksSync?.needsReconnectEmails ?: MutableStateFlow(emptySet())
     }.collectAsState()
     val selectionRevision by remember(preferences) {
         preferences?.selectedCalendarsRevisionFlow ?: MutableStateFlow(0)
@@ -177,15 +191,17 @@ fun rememberAgendaCalendarSettingsState(
         }
     }
 
-    return remember(spaces, calendarAuth, calendarSync, preferences, calStates, calendarsByAccount, selectionRevision) {
+    return remember(spaces, calendarAuth, calendarSync, tasksSync, preferences, calStates, calendarsByAccount, tasksNeedsReconnectEmails, selectionRevision) {
         AgendaCalendarSettingsState(
             spaces = spaces,
             scope = scope,
             calendarAuth = calendarAuth,
             calendarSync = calendarSync,
+            tasksSync = tasksSync,
             preferences = preferences,
             calStates = calStates,
             calendarsByAccount = calendarsByAccount,
+            tasksNeedsReconnectEmails = tasksNeedsReconnectEmails,
             selectionRevision = selectionRevision,
         )
     }
@@ -247,6 +263,22 @@ fun AccountCalendarSubSection(
                                 text = "$selectedCount/${accountCalendars.size}",
                                 style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textHint),
                             )
+                        }
+                    }
+                    if (email.lowercase() in state.tasksNeedsReconnectEmails) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.agenda_settings_tasks_reconnect_hint),
+                                style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.accent),
+                                modifier = Modifier.weight(1f),
+                            )
+                            SettingsAction(stringResource(Res.string.agenda_settings_reconnect)) {
+                                state.connect(email)
+                            }
                         }
                     }
                     if (expanded) {

@@ -1,0 +1,252 @@
+package com.melanoxy.noteelus.data.agenda
+
+import androidx.room3.Room
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import com.melanoxy.noteelus.data.drive.DriveAccount
+import com.melanoxy.noteelus.data.drive.DriveAuth
+import com.melanoxy.noteelus.data.drive.DriveException
+import com.melanoxy.noteelus.data.local.database.NoteeDatabase
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
+import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.test.runTest
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Instant
+
+class AgendaGoogleTasksSyncTest {
+
+    private lateinit var db: NoteeDatabase
+    private lateinit var calAuth: FakeCalendarAuth
+    private lateinit var driveAuth: FakeDriveAuth
+    private lateinit var fakeApi: FakeGoogleTasksApi
+    private lateinit var serviceScope: CoroutineScope
+    private lateinit var syncService: AgendaGoogleTasksSyncService
+    private lateinit var repo: AgendaRepository
+    private var nowMs = 1_797_343_800_000L // 2026-12-15
+    private var localUpdatedCount = 0
+
+    private class FakeCalendarAuth : CalendarAuth {
+        private val map = MutableStateFlow<Map<String, CalendarAccountState>>(
+            mapOf("perso@example.com" to CalendarAccountState.Connected("perso@example.com"))
+        )
+        override val accounts: StateFlow<Map<String, CalendarAccountState>> = map.asStateFlow()
+        override suspend fun connect(email: String): Boolean = true
+        override suspend fun disconnect(email: String) {
+            map.value = map.value - email.lowercase()
+        }
+        override suspend fun accessToken(email: String, forceRefresh: Boolean): String? = "token"
+    }
+
+    private class FakeDriveAuth : DriveAuth {
+        override val account = MutableStateFlow<DriveAccount>(DriveAccount.SignedIn("perso@example.com"))
+        override suspend fun accessToken(forceRefresh: Boolean): String = "drive-token"
+        override suspend fun signIn() {}
+        override suspend fun signOut() {}
+    }
+
+    private inner class FakeGoogleTasksApi : GoogleTasksApiClient {
+        val remoteById = linkedMapOf<String, GoogleTaskItem>()
+        var nextId = 1
+        var throwScopeMissing = false
+
+        override suspend fun listTasks(accountEmail: String, taskListId: String): List<GoogleTaskItem> {
+            if (throwScopeMissing) throw TasksScopeMissingException()
+            return remoteById.values.toList()
+        }
+
+        override suspend fun insertTask(
+            accountEmail: String,
+            draft: GoogleTaskDraft,
+            taskListId: String,
+        ): GoogleTaskItem {
+            if (throwScopeMissing) throw TasksScopeMissingException()
+            val id = "gtask-${nextId++}"
+            nowMs += 1_000L
+            val item = GoogleTaskItem(
+                id = id,
+                title = draft.title,
+                notes = draft.notes,
+                dueIso = draft.dueIso,
+                completed = draft.completed,
+                updatedMs = nowMs,
+            )
+            remoteById[id] = item
+            return item
+        }
+
+        override suspend fun patchTask(
+            accountEmail: String,
+            googleTaskId: String,
+            draft: GoogleTaskDraft,
+            taskListId: String,
+        ): GoogleTaskItem {
+            if (throwScopeMissing) throw TasksScopeMissingException()
+            nowMs += 1_000L
+            val item = GoogleTaskItem(
+                id = googleTaskId,
+                title = draft.title,
+                notes = draft.notes,
+                dueIso = draft.dueIso,
+                completed = draft.completed,
+                updatedMs = nowMs,
+            )
+            remoteById[googleTaskId] = item
+            return item
+        }
+
+        override suspend fun deleteTask(accountEmail: String, googleTaskId: String, taskListId: String) {
+            if (throwScopeMissing) throw TasksScopeMissingException()
+            remoteById[googleTaskId]?.let {
+                remoteById[googleTaskId] = it.copy(deleted = true, updatedMs = nowMs + 1_000L)
+            }
+        }
+    }
+
+    private fun testClock() = object : Clock {
+        override fun now(): Instant = Instant.fromEpochMilliseconds(nowMs)
+    }
+
+    @BeforeTest
+    fun setUp() {
+        db = Room.inMemoryDatabaseBuilder<NoteeDatabase>()
+            .setDriver(BundledSQLiteDriver())
+            .setQueryCoroutineContext(Dispatchers.IO)
+            .build()
+        calAuth = FakeCalendarAuth()
+        driveAuth = FakeDriveAuth()
+        fakeApi = FakeGoogleTasksApi()
+        serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        localUpdatedCount = 0
+        val clock = testClock()
+        syncService = AgendaGoogleTasksSyncService(
+            calendarAuth = calAuth,
+            driveAuth = driveAuth,
+            api = fakeApi,
+            agendaDao = db.agendaDao(),
+            spaceDao = db.spaceDao(),
+            scope = serviceScope,
+            clock = clock,
+            onLocalUpdated = { localUpdatedCount++ },
+            debounceMillis = 10L,
+        )
+        repo = AgendaRepository(
+            agendaDao = db.agendaDao(),
+            noteDao = db.noteDao(),
+            folderDao = db.folderDao(),
+            containerDao = db.containerDao(),
+            clock = clock,
+        )
+    }
+
+    @AfterTest
+    fun tearDown() {
+        serviceScope.cancel()
+        db.close()
+    }
+
+    @Test
+    fun pushesTopLevelTaskAndDatedSubtaskAndDeletesRemoteWhenUnscheduled() = runTest {
+        val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        val space = db.spaceDao().spaceById(spaceId)!!
+
+        val taskUuid = repo.addBoardTask(spaceId, "Carte d'identité", dueDateIso = "2026-12-20")
+        val subId = repo.addTaskSubtask(taskUuid, "Photos d'identité")
+        repo.setTaskSubtaskDueDate(taskUuid, subId, "2026-12-16")
+
+        nowMs += 500L
+        syncService.syncForSpaces(listOf(space))
+
+        assertEquals(2, fakeApi.remoteById.size)
+        val pushedParent = fakeApi.remoteById.values.first { it.title == "Carte d'identité" }
+        assertEquals("2026-12-20", pushedParent.dueIso)
+        assertNull(pushedParent.notes)
+
+        val pushedSub = fakeApi.remoteById.values.first { it.title == "Photos d'identité" }
+        assertEquals("2026-12-16", pushedSub.dueIso)
+        assertEquals("Carte d'identité", pushedSub.notes)
+
+        // Unscheduling the subtask deletes only the subtask's Google Task
+        nowMs += 5_000L
+        repo.setTaskSubtaskDueDate(taskUuid, subId, null)
+        syncService.syncForSpaces(listOf(space))
+
+        assertTrue(fakeApi.remoteById[pushedSub.id]?.deleted == true)
+        assertFalse(fakeApi.remoteById[pushedParent.id]?.deleted == true)
+    }
+
+    @Test
+    fun pullsRemoteUpdatesAndImportsNewGoogleTasksWithoutDuplication() = runTest {
+        val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        val space = db.spaceDao().spaceById(spaceId)!!
+
+        val taskUuid = repo.addBoardTask(spaceId, "Appeler plombier", dueDateIso = "2026-12-16")
+        syncService.syncForSpaces(listOf(space))
+        val mapped = db.agendaDao().googleTaskSyncsForAccount("perso@example.com").single()
+
+        // Remote user marks it done, edits title/due, and creates another Google Task
+        nowMs += 5_000L
+        fakeApi.remoteById[mapped.googleTaskId] = fakeApi.remoteById[mapped.googleTaskId]!!.copy(
+            title = "Plombier OK",
+            dueIso = "2026-12-17",
+            completed = true,
+            updatedMs = nowMs,
+        )
+        fakeApi.remoteById["gtask-remote-99"] = GoogleTaskItem(
+            id = "gtask-remote-99",
+            title = "Acheter timbres",
+            dueIso = "2026-12-18",
+            completed = false,
+            updatedMs = nowMs,
+        )
+
+        syncService.syncForSpaces(listOf(space))
+
+        val updatedLocal = db.agendaDao().taskByUuid(taskUuid)!!
+        assertEquals("Plombier OK", updatedLocal.title)
+        assertEquals("2026-12-17", updatedLocal.dueDateIso)
+        assertTrue(updatedLocal.done)
+        assertEquals(AgendaBoardStatus.DONE.wire, updatedLocal.boardStatus)
+
+        val imported = db.agendaDao().allTasksForSpace(spaceId).filter { it.deletedAt == null && it.uuid != taskUuid }
+        assertEquals(1, imported.size)
+        assertEquals("Acheter timbres", imported.single().title)
+        assertEquals("2026-12-18", imported.single().dueDateIso)
+        assertTrue(localUpdatedCount > 0)
+
+        // Second sync creates zero duplicates
+        syncService.syncForSpaces(listOf(space))
+        val allActive = db.agendaDao().allTasksForSpace(spaceId).filter { it.deletedAt == null }
+        assertEquals(2, allActive.size)
+    }
+
+    @Test
+    fun missingTasksScopeMarksNeedsReconnectWithoutFailing() = runTest {
+        val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        val space = db.spaceDao().spaceById(spaceId)!!
+        fakeApi.throwScopeMissing = true
+
+        syncService.syncForSpaces(listOf(space))
+
+        assertTrue("perso@example.com" in syncService.needsReconnectEmails.value)
+        assertEquals(AgendaGoogleTasksSyncStatus.NeedsReconnect, syncService.syncState.value)
+
+        // Reconnect clears flag on next sync
+        fakeApi.throwScopeMissing = false
+        syncService.syncForSpaces(listOf(space))
+        assertTrue(syncService.needsReconnectEmails.value.isEmpty())
+        assertTrue(syncService.syncState.value is AgendaGoogleTasksSyncStatus.Synced)
+    }
+}
