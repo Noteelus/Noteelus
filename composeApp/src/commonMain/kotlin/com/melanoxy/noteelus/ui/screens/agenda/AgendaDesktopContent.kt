@@ -1341,16 +1341,16 @@ private fun AgendaDayColumnCard(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(10.dp))
                         .background(zoneBg)
-                        .border(0.75.dp, zoneBorder, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 4.dp, vertical = 5.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                        .border(0.75.dp, zoneBorder, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 5.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 2.dp),
+                            .padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
@@ -1370,6 +1370,11 @@ private fun AgendaDayColumnCard(
                                 softWrap = false,
                                 style = NoteeStyle().copy(
                                     fontSize = 9.5.sp,
+                                    lineHeight = 12.sp,
+                                    lineHeightStyle = LineHeightStyle(
+                                        alignment = LineHeightStyle.Alignment.Center,
+                                        trim = LineHeightStyle.Trim.None,
+                                    ),
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 0.5.sp,
                                     color = headerTint,
@@ -1382,6 +1387,11 @@ private fun AgendaDayColumnCard(
                             softWrap = false,
                             style = NoteeStyle().copy(
                                 fontSize = 9.5.sp,
+                                lineHeight = 12.sp,
+                                lineHeightStyle = LineHeightStyle(
+                                    alignment = LineHeightStyle.Alignment.Center,
+                                    trim = LineHeightStyle.Trim.None,
+                                ),
                                 fontWeight = FontWeight.SemiBold,
                                 color = headerTint.copy(alpha = 0.85f),
                             ),
@@ -1671,13 +1681,13 @@ private fun AgendaListDayRow(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                     modifier = Modifier
                         .alpha(if (done) 0.72f else 1f)
-                        .clip(RoundedCornerShape(7.dp))
+                        .clip(RoundedCornerShape(6.dp))
                         .background(pillBg)
-                        .border(0.75.dp, pillBorder, RoundedCornerShape(7.dp))
+                        .border(0.75.dp, pillBorder, RoundedCornerShape(6.dp))
                         .agendaTaskLeftRail(color = railColor, dashed = false)
                         .pointerHoverIcon(PointerIcon.Hand)
                         .clickable { callbacks.onToggleTaskDone(tv.task.uuid) }
-                        .padding(start = 8.5.dp, end = 7.dp, top = 4.dp, bottom = 4.dp),
+                        .padding(start = 10.5.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
                 ) {
                     AgendaCheckboxBox(done = tv.task.done, priority = tv.task.priority)
                     Text(
@@ -1712,13 +1722,13 @@ private fun AgendaListDayRow(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                     modifier = Modifier
                         .alpha(if (done) 0.72f else 1f)
-                        .clip(RoundedCornerShape(7.dp))
+                        .clip(RoundedCornerShape(6.dp))
                         .background(pillBg)
-                        .border(0.75.dp, pillBorder, RoundedCornerShape(7.dp))
+                        .border(0.75.dp, pillBorder, RoundedCornerShape(6.dp))
                         .agendaTaskLeftRail(color = railColor, dashed = true)
                         .pointerHoverIcon(PointerIcon.Hand)
                         .clickable { callbacks.onToggleBoardSubtask(item.parentTaskUuid, sub.id) }
-                        .padding(start = 8.5.dp, end = 7.dp, top = 4.dp, bottom = 4.dp),
+                        .padding(start = 10.5.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
                 ) {
                     AgendaSubtaskCheckbox(checked = sub.done, size = 12.dp, cornerRadius = 3.dp, accentOutline = true)
                     Text(
@@ -2215,7 +2225,7 @@ fun AgendaTaskRow(
     var editingSubtaskDraft by remember(task.uuid) { mutableStateOf(TextFieldValue("")) }
     var rowCoords by remember(task.uuid) { mutableStateOf<LayoutCoordinates?>(null) }
     val currentSubstepsOpen by rememberUpdatedState(substepsOpen)
-    val showTrailingBadges = spaceDotColor != null || task.boardStatus != null || (task.priority && !task.done)
+    val showTrailingBadges = spaceDotColor != null || (task.priority && !task.done)
 
     val toggleSubsteps = {
         if (onToggleExpanded != null) {
@@ -2262,6 +2272,7 @@ fun AgendaTaskRow(
         hoveredOrMenu = hovered || menuOpen,
     )
 
+    val cardShape = RoundedCornerShape(6.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -2272,31 +2283,34 @@ fun AgendaTaskRow(
                 }
             }
             .alpha(if (task.done) 0.72f else 1f)
-            .clip(RoundedCornerShape(7.dp))
+            .clip(cardShape)
             .background(cardStyle.bg)
             .border(
                 width = if ((task.priority && !task.done) || substepsOpen || hovered || menuOpen) 1.dp else 0.75.dp,
                 color = cardStyle.border,
-                shape = RoundedCornerShape(7.dp),
+                shape = cardShape,
             )
             .agendaTaskLeftRail(color = cardStyle.railColor, dashed = false)
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(interactionSource = interaction, indication = null, onClick = onToggleDone)
-            .padding(start = 8.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
+            .padding(start = 10.5.dp, end = 7.dp, top = 6.dp, bottom = 6.dp),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 18.dp),
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Box(modifier = Modifier.height(18.dp), contentAlignment = Alignment.Center) {
-                AgendaCheckboxBox(done = task.done, priority = task.priority)
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 16.dp),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(modifier = Modifier.height(16.dp), contentAlignment = Alignment.Center) {
+                    AgendaCheckboxBox(done = task.done, priority = task.priority)
+                }
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.Top,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
@@ -2332,14 +2346,6 @@ fun AgendaTaskRow(
                             if (spaceDotColor != null) {
                                 Box(Modifier.size(6.dp).clip(CircleShape).background(spaceDotColor))
                             }
-                            if (task.boardStatus != null) {
-                                Box(
-                                    Modifier
-                                        .size(5.dp)
-                                        .clip(RoundedCornerShape(1.5.dp))
-                                        .background(Notee.colors.accent.copy(alpha = if (task.done) 0.35f else 0.7f)),
-                                )
-                            }
                             if (task.priority && !task.done) {
                                 Icon(
                                     imageVector = AgendaIconUrgent,
@@ -2351,7 +2357,20 @@ fun AgendaTaskRow(
                         }
                     }
                 }
-                if (subtaskPercent != null) {
+            }
+            val directAttachment = taskView.linkedAttachment
+            val hasTaskDetails = subtaskPercent != null ||
+                (substepsOpen && subtaskViews.isNotEmpty()) ||
+                allNotes.isNotEmpty() || directAttachment != null ||
+                allEvents.isNotEmpty() || allTasks.isNotEmpty()
+            if (hasTaskDetails) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (subtaskPercent != null) {
                     val subtaskRowInteraction = remember { MutableInteractionSource() }
                     Row(
                         modifier = Modifier
@@ -2434,7 +2453,6 @@ fun AgendaTaskRow(
                         }
                     }
                 }
-                val directAttachment = taskView.linkedAttachment
                 if (allNotes.isNotEmpty() || directAttachment != null || allEvents.isNotEmpty() || allTasks.isNotEmpty()) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -2528,6 +2546,7 @@ fun AgendaTaskRow(
                         }
                     }
                 }
+            }
             }
         }
         if (hovered || menuOpen) {
@@ -2641,17 +2660,18 @@ fun AgendaScheduledSubtaskRow(
         hoveredOrMenu = hovered || menuOpen,
     )
 
+    val subCardShape = RoundedCornerShape(6.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .onGloballyPositioned { rowCoords = it }
             .alpha(if (st.done) 0.72f else 1f)
-            .clip(RoundedCornerShape(7.dp))
+            .clip(subCardShape)
             .background(cardStyle.bg)
             .border(
                 width = if (hovered || menuOpen) 1.dp else 0.75.dp,
                 color = cardStyle.border,
-                shape = RoundedCornerShape(7.dp),
+                shape = subCardShape,
             )
             .agendaTaskLeftRail(color = cardStyle.railColor, dashed = true)
             .testTag("agenda_day_scheduled_subtask_${st.id}")
@@ -2698,20 +2718,20 @@ fun AgendaScheduledSubtaskRow(
                     }
                 } else Modifier
             )
-            .padding(start = 8.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
+            .padding(start = 10.5.dp, end = 7.dp, top = 6.dp, bottom = 6.dp),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 18.dp)
+                .heightIn(min = 16.dp)
                 .padding(end = if (alwaysShowActions) 20.dp else 0.dp),
             verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Box(modifier = Modifier.height(18.dp), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.height(16.dp), contentAlignment = Alignment.Center) {
                 AgendaSubtaskCheckbox(checked = st.done, size = 13.dp, cornerRadius = 3.5.dp, accentOutline = true)
             }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.5.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = st.title,
                     maxLines = 2,
@@ -2719,6 +2739,10 @@ fun AgendaScheduledSubtaskRow(
                     style = NoteeStyle().copy(
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
+                        lineHeightStyle = LineHeightStyle(
+                            alignment = LineHeightStyle.Alignment.Center,
+                            trim = LineHeightStyle.Trim.None,
+                        ),
                         fontWeight = if (st.done) FontWeight.Normal else FontWeight.Medium,
                         textDecoration = if (st.done) TextDecoration.LineThrough else TextDecoration.None,
                         color = if (st.done) Notee.colors.textMuted else Notee.colors.text,
@@ -2730,6 +2754,11 @@ fun AgendaScheduledSubtaskRow(
                     overflow = TextOverflow.Ellipsis,
                     style = NoteeStyle().copy(
                         fontSize = 10.5.sp,
+                        lineHeight = 14.sp,
+                        lineHeightStyle = LineHeightStyle(
+                            alignment = LineHeightStyle.Alignment.Center,
+                            trim = LineHeightStyle.Trim.None,
+                        ),
                         color = Notee.colors.textMuted,
                     ),
                 )
@@ -3205,8 +3234,8 @@ private fun Modifier.agendaTaskLeftRail(
     dashed: Boolean,
 ): Modifier = drawBehind {
     val railW = 2.5.dp.toPx()
-    val insetX = 2.5.dp.toPx()
-    val insetY = 5.dp.toPx()
+    val insetX = 3.5.dp.toPx()
+    val insetY = 5.5.dp.toPx()
     val availH = (size.height - insetY * 2f).coerceAtLeast(0f)
     if (availH <= 0.5f) return@drawBehind
     val corner = CornerRadius(railW / 2f, railW / 2f)
@@ -3218,21 +3247,17 @@ private fun Modifier.agendaTaskLeftRail(
             cornerRadius = corner,
         )
     } else {
-        val dashH = 4.dp.toPx()
         val gapH = 3.dp.toPx()
-        var y = insetY
-        val bottom = insetY + availH
-        while (y < bottom) {
-            val h = (bottom - y).coerceAtMost(dashH)
-            if (h >= 1.5f) {
-                drawRoundRect(
-                    color = color,
-                    topLeft = Offset(insetX, y),
-                    size = Size(railW, h),
-                    cornerRadius = corner,
-                )
-            }
-            y += dashH + gapH
+        val targetDashH = 5.dp.toPx()
+        val count = ((availH + gapH) / (targetDashH + gapH) + 0.5f).toInt().coerceAtLeast(2)
+        val dashH = ((availH - gapH * (count - 1)) / count).coerceAtLeast(2f)
+        for (i in 0 until count) {
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(insetX, insetY + i * (dashH + gapH)),
+                size = Size(railW, dashH),
+                cornerRadius = corner,
+            )
         }
     }
 }

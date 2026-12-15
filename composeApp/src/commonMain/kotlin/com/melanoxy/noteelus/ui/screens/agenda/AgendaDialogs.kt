@@ -28,13 +28,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,6 +55,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -102,6 +99,7 @@ import com.melanoxy.noteelus.ui.components.fileKit.core.FileKit
 import com.melanoxy.noteelus.ui.components.fileKit.core.PickerMode
 import com.melanoxy.noteelus.ui.components.fileKit.core.PickerType
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
+import com.melanoxy.noteelus.ui.components.items.NoteeDialogTextField
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.noteIconPicker.NoteIconPickerContent
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
@@ -113,6 +111,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Folder
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
+import com.melanoxy.noteelus.ui.icons.noteeiconpack.Search
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Paperclip
 import com.melanoxy.noteelus.ui.icons.noteIconVector
@@ -122,6 +121,7 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.accentColorOf
 import com.melanoxy.noteelus.ui.theme.containerSwatchOf
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.a11y_search_clear
 import noteelus.composeapp.generated.resources.agenda_a11y_delete_magnet_template
 import noteelus.composeapp.generated.resources.agenda_add_task_hint
 import noteelus.composeapp.generated.resources.agenda_add_task_priority
@@ -835,13 +835,12 @@ fun AgendaTaskDialog(
     var pickingNoteForSubtaskId by remember { mutableStateOf<String?>(null) }
     val canPickForSubtask = linkableNotes.isNotEmpty() || linkableAttachments.isNotEmpty() ||
         linkableEvents.isNotEmpty() || linkableTasks.isNotEmpty() || destinations.isNotEmpty()
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = Notee.colors.accent,
-        unfocusedBorderColor = Notee.colors.border,
-        focusedTextColor = Notee.colors.text,
-        unfocusedTextColor = Notee.colors.text,
-        cursorColor = Notee.colors.accent,
-    )
+    val confirmTask: () -> Unit = {
+        if (title.isNotBlank()) {
+            val finalSubtasks = appendPendingSubtask(subtasks, subtaskDraft)
+            onSave(title.trim(), priority, finalSubtasks)
+        }
+    }
 
     NoteeDialogBox(
         topCenterImageVector = null,
@@ -852,10 +851,7 @@ fun AgendaTaskDialog(
         onDismissRequest = onDismiss,
         confirmTextResourceId = Res.string.agenda_save,
         isConfirmEnabled = title.isNotBlank(),
-        onConfirmation = {
-            val finalSubtasks = appendPendingSubtask(subtasks, subtaskDraft)
-            onSave(title.trim(), priority, finalSubtasks)
-        },
+        onConfirmation = confirmTask,
         additionalButtonTextResourceId = null,
         onAdditionalButtonClicked = {},
         additionalContent = {
@@ -864,15 +860,17 @@ fun AgendaTaskDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 420.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 3.dp, vertical = 2.dp),
             ) {
-                OutlinedTextField(
+                NoteeDialogTextField(
                     value = title,
-                    onValueChange = { title = it },
-                    label = { Text(stringResource(Res.string.agenda_add_task_hint), fontSize = 12.sp) },
-                    singleLine = true,
-                    colors = fieldColors,
-                    modifier = Modifier.fillMaxWidth(),
+                    onValueChange = { title = it.replace('\n', ' ') },
+                    label = stringResource(Res.string.agenda_add_task_hint),
+                    placeholder = stringResource(Res.string.agenda_add_task_hint),
+                    singleLine = false,
+                    maxLines = 3,
+                    onEnter = confirmTask,
                 )
                 AgendaSubtasksEditor(
                     subtasks = subtasks,
@@ -935,20 +933,10 @@ fun AgendaTaskDialog(
                     onOpenEvent = onOpenEvent,
                     onOpenTask = onOpenTask,
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().clickable { priority = !priority },
-                ) {
-                    Checkbox(
-                        checked = priority,
-                        onCheckedChange = { priority = it },
-                        colors = CheckboxDefaults.colors(checkedColor = Notee.colors.accent),
-                    )
-                    Text(
-                        text = stringResource(Res.string.agenda_add_task_priority),
-                        style = NoteeStyle().copy(fontSize = 13.sp, color = Notee.colors.text),
-                    )
-                }
+                AgendaPriorityToggleRow(
+                    checked = priority,
+                    onToggle = { priority = !priority },
+                )
             }
         },
     )
@@ -1015,18 +1003,16 @@ fun AgendaBoardTaskDialog(
     val canPickForSubtask = linkableNotes.isNotEmpty() || linkableAttachments.isNotEmpty() ||
         linkableEvents.isNotEmpty() || linkableTasks.isNotEmpty() || destinations.isNotEmpty()
 
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = Notee.colors.accent,
-        unfocusedBorderColor = Notee.colors.border,
-        focusedTextColor = Notee.colors.text,
-        unfocusedTextColor = Notee.colors.text,
-        cursorColor = Notee.colors.accent,
-    )
-
     val todayIso = today.toIso()
     val tomorrowIso = today.plusDays(1).toIso()
     val weekEndIso = today.weekStartMonday().plusDays(4).toIso()
     val nextWeekIso = today.plusDays(7).toIso()
+    val confirmBoardTask: () -> Unit = {
+        if (title.isNotBlank()) {
+            val finalSubtasks = appendPendingSubtask(subtasks, subtaskDraft)
+            onSave(title.trim(), priority, status, dueDateIso, finalSubtasks)
+        }
+    }
 
     NoteeDialogBox(
         topCenterImageVector = null,
@@ -1037,10 +1023,7 @@ fun AgendaBoardTaskDialog(
         onDismissRequest = onDismiss,
         confirmTextResourceId = Res.string.agenda_save,
         isConfirmEnabled = title.isNotBlank(),
-        onConfirmation = {
-            val finalSubtasks = appendPendingSubtask(subtasks, subtaskDraft)
-            onSave(title.trim(), priority, status, dueDateIso, finalSubtasks)
-        },
+        onConfirmation = confirmBoardTask,
         additionalButtonTextResourceId = null,
         onAdditionalButtonClicked = {},
         additionalContent = {
@@ -1049,15 +1032,17 @@ fun AgendaBoardTaskDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 460.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 3.dp, vertical = 2.dp),
             ) {
-                OutlinedTextField(
+                NoteeDialogTextField(
                     value = title,
-                    onValueChange = { title = it },
-                    label = { Text(stringResource(Res.string.agenda_add_task_hint), fontSize = 12.sp) },
-                    singleLine = true,
-                    colors = fieldColors,
-                    modifier = Modifier.fillMaxWidth(),
+                    onValueChange = { title = it.replace('\n', ' ') },
+                    label = stringResource(Res.string.agenda_add_task_hint),
+                    placeholder = stringResource(Res.string.agenda_add_task_hint),
+                    singleLine = false,
+                    maxLines = 3,
+                    onEnter = confirmBoardTask,
                 )
 
                 // Status selector
@@ -1233,20 +1218,10 @@ fun AgendaBoardTaskDialog(
                 )
 
                 // Urgent toggle
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().clickable { priority = !priority },
-                ) {
-                    Checkbox(
-                        checked = priority,
-                        onCheckedChange = { priority = it },
-                        colors = CheckboxDefaults.colors(checkedColor = Notee.colors.accent),
-                    )
-                    Text(
-                        text = stringResource(Res.string.agenda_add_task_priority),
-                        style = NoteeStyle().copy(fontSize = 13.sp, color = Notee.colors.text),
-                    )
-                }
+                AgendaPriorityToggleRow(
+                    checked = priority,
+                    onToggle = { priority = !priority },
+                )
             }
         },
     )
@@ -1906,19 +1881,95 @@ private fun AgendaSubtasksEditor(
 }
 
 @Composable
+private fun AgendaPriorityToggleRow(
+    checked: Boolean,
+    onToggle: () -> Unit,
+) {
+    val shape = RoundedCornerShape(8.dp)
+    val bg = if (checked) Notee.colors.accent.copy(alpha = 0.10f) else Notee.colors.insetBg
+    val borderColor = if (checked) Notee.colors.accent.copy(alpha = 0.45f) else Notee.colors.cardBorder
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(bg)
+            .border(0.75.dp, borderColor, shape)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(role = Role.Checkbox, onClick = onToggle)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+    ) {
+        AgendaSubtaskCheckbox(
+            checked = checked,
+            size = 15.dp,
+            cornerRadius = 4.dp,
+            accentOutline = true,
+        )
+        Text(
+            text = stringResource(Res.string.agenda_add_task_priority),
+            style = NoteeStyle().copy(
+                fontSize = 12.5.sp,
+                fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (checked) Notee.colors.accent else Notee.colors.text,
+            ),
+            modifier = Modifier.weight(1f),
+        )
+        if (checked) {
+            Icon(
+                imageVector = AgendaIconUrgent,
+                contentDescription = null,
+                tint = Notee.colors.accent,
+                modifier = Modifier.size(14.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun AgendaPickerSearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+) {
+    NoteeDialogTextField(
+        value = value,
+        onValueChange = onValueChange,
+        placeholder = placeholder,
+        singleLine = true,
+        textStyle = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.Normal),
+        leadingIcon = {
+            Icon(
+                imageVector = NoteeIconPack.Search,
+                contentDescription = null,
+                tint = Notee.colors.textMuted,
+                modifier = Modifier.size(14.dp),
+            )
+        },
+        trailingIcon = if (value.isNotEmpty()) {
+            {
+                NoteeIconButton(
+                    icon = NoteeIconPack.X,
+                    onClick = { onValueChange("") },
+                    tooltip = Res.string.a11y_search_clear,
+                    size = 20.dp,
+                    iconSize = 11.dp,
+                    tint = Notee.colors.textMuted,
+                )
+            }
+        } else null,
+        modifier = modifier,
+    )
+}
+
+@Composable
 fun AgendaDetailDialog(
     initialDetail: String,
     onDismiss: () -> Unit,
     onSave: (String) -> Unit,
 ) {
     var detail by remember { mutableStateOf(initialDetail) }
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = Notee.colors.accent,
-        unfocusedBorderColor = Notee.colors.border,
-        focusedTextColor = Notee.colors.text,
-        unfocusedTextColor = Notee.colors.text,
-        cursorColor = Notee.colors.accent,
-    )
 
     NoteeDialogBox(
         topCenterImageVector = null,
@@ -1932,13 +1983,14 @@ fun AgendaDetailDialog(
         additionalButtonTextResourceId = null,
         onAdditionalButtonClicked = {},
         additionalContent = {
-            OutlinedTextField(
+            NoteeDialogTextField(
                 value = detail,
-                onValueChange = { detail = it },
-                label = { Text(stringResource(Res.string.agenda_detail_dialog_hint), fontSize = 12.sp) },
-                singleLine = true,
-                colors = fieldColors,
-                modifier = Modifier.fillMaxWidth(),
+                onValueChange = { detail = it.replace('\n', ' ') },
+                label = stringResource(Res.string.agenda_detail_dialog_hint),
+                placeholder = stringResource(Res.string.agenda_detail_dialog_hint),
+                singleLine = false,
+                maxLines = 3,
+                onEnter = { onSave(detail.trim()) },
             )
         },
     )
@@ -1951,13 +2003,6 @@ fun AgendaWeeklyGoalDialog(
     onSave: (String) -> Unit,
 ) {
     var goal by remember { mutableStateOf(initialGoal) }
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = Notee.colors.accent,
-        unfocusedBorderColor = Notee.colors.border,
-        focusedTextColor = Notee.colors.text,
-        unfocusedTextColor = Notee.colors.text,
-        cursorColor = Notee.colors.accent,
-    )
 
     NoteeDialogBox(
         topCenterImageVector = null,
@@ -1971,14 +2016,13 @@ fun AgendaWeeklyGoalDialog(
         additionalButtonTextResourceId = null,
         onAdditionalButtonClicked = {},
         additionalContent = {
-            OutlinedTextField(
+            NoteeDialogTextField(
                 value = goal,
                 onValueChange = { goal = it },
-                label = { Text(stringResource(Res.string.agenda_goal_placeholder), fontSize = 12.sp) },
+                placeholder = stringResource(Res.string.agenda_goal_placeholder),
                 singleLine = false,
-                maxLines = 3,
-                colors = fieldColors,
-                modifier = Modifier.fillMaxWidth(),
+                minLines = 2,
+                maxLines = 4,
             )
         },
     )
@@ -2538,15 +2582,6 @@ fun AgendaNotePickerDialog(
             baseTasks.filter { it.uuid !in suggestedKeys }.map { AgendaRankedItem(it) }
         }
     }
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedTextColor = Notee.colors.text,
-        unfocusedTextColor = Notee.colors.text,
-        cursorColor = Notee.colors.accent,
-        focusedBorderColor = Notee.colors.accent,
-        unfocusedBorderColor = Notee.colors.border,
-        focusedLabelColor = Notee.colors.accent,
-        unfocusedLabelColor = Notee.colors.textMuted,
-    )
 
     val launchLocalFilePicker: () -> Unit = {
         scope.launch {
@@ -2744,13 +2779,10 @@ fun AgendaNotePickerDialog(
                 when (activeTab) {
                     AgendaPickerTab.Notes -> {
                         if (!creatingNewNote || !allowCreate) {
-                            OutlinedTextField(
+                            AgendaPickerSearchField(
                                 value = query,
                                 onValueChange = { query = it },
-                                placeholder = { Text(stringResource(Res.string.agenda_note_picker_search_existing), fontSize = 12.5.sp) },
-                                singleLine = true,
-                                colors = fieldColors,
-                                modifier = Modifier.fillMaxWidth(),
+                                placeholder = stringResource(Res.string.agenda_note_picker_search_existing),
                             )
                             if (allowCreate) {
                                 Row(
@@ -2892,7 +2924,6 @@ fun AgendaNotePickerDialog(
                                 selectedDestination = selectedDestination,
                                 onSelectDestination = { selectedDestination = it },
                                 defaultAccent = defaultAccent,
-                                fieldColors = fieldColors,
                                 destinationsMaxHeight = 175.dp,
                             )
                         }
@@ -2900,13 +2931,11 @@ fun AgendaNotePickerDialog(
                     AgendaPickerTab.Attachments -> {
                         val chosenFile = pendingAttachment
                         if (chosenFile == null) {
-                            OutlinedTextField(
+                            AgendaPickerSearchField(
                                 value = attachmentQuery,
                                 onValueChange = { attachmentQuery = it },
-                                placeholder = { Text(stringResource(Res.string.agenda_note_picker_search_attachments), fontSize = 12.5.sp) },
-                                singleLine = true,
-                                colors = fieldColors,
-                                modifier = Modifier.fillMaxWidth().testTag("agenda_picker_search_attachments"),
+                                placeholder = stringResource(Res.string.agenda_note_picker_search_attachments),
+                                modifier = Modifier.testTag("agenda_picker_search_attachments"),
                             )
                             if (onImportAttachment != null && (notes.isNotEmpty() || allowImportToNewNote)) {
                                 Row(
@@ -3089,13 +3118,10 @@ fun AgendaNotePickerDialog(
                             }
 
                             if (!attachmentToNewNote && notes.isNotEmpty()) {
-                                OutlinedTextField(
+                                AgendaPickerSearchField(
                                     value = targetNoteQuery,
                                     onValueChange = { targetNoteQuery = it },
-                                    placeholder = { Text(stringResource(Res.string.agenda_note_picker_search_existing), fontSize = 12.5.sp) },
-                                    singleLine = true,
-                                    colors = fieldColors,
-                                    modifier = Modifier.fillMaxWidth(),
+                                    placeholder = stringResource(Res.string.agenda_note_picker_search_existing),
                                 )
                                 LazyColumn(
                                     modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp),
@@ -3156,20 +3182,17 @@ fun AgendaNotePickerDialog(
                                     selectedDestination = selectedDestination,
                                     onSelectDestination = { selectedDestination = it },
                                     defaultAccent = defaultAccent,
-                                    fieldColors = fieldColors,
                                     destinationsMaxHeight = 150.dp,
                                 )
                             }
                         }
                     }
                     AgendaPickerTab.EventsTasks -> {
-                        OutlinedTextField(
+                        AgendaPickerSearchField(
                             value = eventTaskQuery,
                             onValueChange = { eventTaskQuery = it },
-                            placeholder = { Text(stringResource(Res.string.agenda_note_picker_search_events_tasks), fontSize = 12.5.sp) },
-                            singleLine = true,
-                            colors = fieldColors,
-                            modifier = Modifier.fillMaxWidth().testTag("agenda_picker_search_events_tasks"),
+                            placeholder = stringResource(Res.string.agenda_note_picker_search_events_tasks),
+                            modifier = Modifier.testTag("agenda_picker_search_events_tasks"),
                         )
                         if (onCreateEvent != null) {
                             Row(
@@ -3750,17 +3773,15 @@ private fun AgendaNoteCreationForm(
     selectedDestination: AgendaNoteDestination?,
     onSelectDestination: (AgendaNoteDestination) -> Unit,
     defaultAccent: AccentColor,
-    fieldColors: androidx.compose.material3.TextFieldColors,
     destinationsMaxHeight: androidx.compose.ui.unit.Dp,
 ) {
-    OutlinedTextField(
+    NoteeDialogTextField(
         value = title,
         onValueChange = onTitleChange,
-        label = { Text(stringResource(Res.string.agenda_note_picker_new_title_label), fontSize = 12.sp) },
-        placeholder = { Text(stringResource(Res.string.agenda_note_picker_new_title_hint), fontSize = 12.5.sp) },
+        label = stringResource(Res.string.agenda_note_picker_new_title_label),
+        placeholder = stringResource(Res.string.agenda_note_picker_new_title_hint),
         singleLine = true,
-        colors = fieldColors,
-        modifier = Modifier.fillMaxWidth().testTag("agenda_picker_new_note_title"),
+        modifier = Modifier.testTag("agenda_picker_new_note_title"),
     )
     if (spaces.size >= 2) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -3904,14 +3925,6 @@ fun AgendaMagnetManagerDialog(
     var iconSearchQuery by remember { mutableStateOf("") }
     val isTouch = getPlatform().platformCategory == PlatformCategory.MOBILE
 
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = Notee.colors.accent,
-        unfocusedBorderColor = Notee.colors.border,
-        focusedTextColor = Notee.colors.text,
-        unfocusedTextColor = Notee.colors.text,
-        cursorColor = Notee.colors.accent,
-    )
-
     NoteeDialogBox(
         topCenterImageVector = null,
         dialogTitleResourceId = if (editingUuid == null) Res.string.agenda_magnet_create_title else Res.string.agenda_magnet_edit_title,
@@ -3945,7 +3958,8 @@ fun AgendaMagnetManagerDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 520.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 3.dp, vertical = 2.dp),
             ) {
                 if (templates.isNotEmpty()) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -4061,13 +4075,12 @@ fun AgendaMagnetManagerDialog(
                             )
                         }
                     }
-                    OutlinedTextField(
+                    NoteeDialogTextField(
                         value = label,
                         onValueChange = { label = it },
-                        label = { Text(stringResource(Res.string.agenda_magnet_name_label), fontSize = 12.sp) },
+                        label = stringResource(Res.string.agenda_magnet_name_label),
+                        placeholder = stringResource(Res.string.agenda_magnet_name_label),
                         singleLine = true,
-                        colors = fieldColors,
-                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
 

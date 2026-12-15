@@ -57,10 +57,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.ui.icons.noteIconVector
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.agenda_all_day
 import kotlinx.coroutines.delay
-import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -249,7 +246,7 @@ fun AgendaDayHourlyTimeline(
                         ) {
                             Box(Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(999.dp)).background(stripe))
                             Text(
-                                text = "${stringResource(Res.string.agenda_all_day)} · ${evView.event.title}",
+                                text = evView.event.title,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),

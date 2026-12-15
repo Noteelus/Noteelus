@@ -11,17 +11,22 @@ import com.melanoxy.noteelus.data.agenda.AgendaDesktopViewMode
 import com.melanoxy.noteelus.data.agenda.AgendaMagnetInstanceView
 import com.melanoxy.noteelus.data.agenda.AgendaMobileMode
 import com.melanoxy.noteelus.data.agenda.AgendaPinnedNoteView
+import com.melanoxy.noteelus.data.agenda.AgendaScheduledSubtaskView
+import com.melanoxy.noteelus.data.agenda.AgendaSubtaskView
 import com.melanoxy.noteelus.data.agenda.AgendaTaskView
 import com.melanoxy.noteelus.data.agenda.AgendaWeekSnapshot
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetInstanceEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetTemplateEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaPinnedNoteEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaTaskEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.ui.screens.agenda.AgendaBoardTaskDialog
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaDesktopContent
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaMobileContent
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaUiCallbacks
@@ -281,6 +286,164 @@ class AgendaPreviewCaptureTest {
                     val bytes = scene.pngAtTheClock()
                     assertTrue(bytes.isNotEmpty())
                     dir?.let { File(it, "agenda-mobile-picker-$suffix.png").writeBytes(bytes) }
+                }
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun renderTaskDialogAndSubtaskPreviews() {
+        val writeToDisk = System.getenv("NOTEELUS_CAPTURE_AGENDA") == "1"
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.FRANCE)
+        try {
+            val spaces = sampleSpaces()
+            val (today, baseSnapshot) = sampleSnapshot()
+            val previewNowMillis = today.toLocalEpochMillis(14, 25)
+            val callbacks = noopCallbacks()
+            val dir = if (writeToDisk) outDir() else null
+
+            // Mirror real-world side-by-side scheduled subtask + long multi-line task in day columns
+            val subtaskSnapshot = baseSnapshot.copy(
+                dayTasksByDay = mapOf(
+                    "2026-12-10" to listOf(
+                        AgendaTaskView(
+                            task = AgendaTaskEntity(
+                                uuid = "tk-oauth",
+                                spaceId = 1L,
+                                dateIso = "2026-12-10",
+                                weekIso = "2026-W50",
+                                title = "Vérifier validation Branding Google OAuth (Noteelus) + soumettre vidéo démo",
+                                done = false,
+                                priority = false,
+                                boardStatus = AgendaBoardStatus.TODO.wire,
+                            ),
+                            linkedNoteId = null,
+                            linkedNoteTitle = null,
+                        ),
+                    ),
+                ),
+                daySubtasksByDay = mapOf(
+                    "2026-12-09" to listOf(
+                        AgendaScheduledSubtaskView(
+                            parentTaskUuid = "tk-id",
+                            parentTaskTitle = "Carte d'identité renouvellement",
+                            parentTaskPriority = false,
+                            parentTaskBoardStatus = AgendaBoardStatus.TODO.wire,
+                            subtaskView = AgendaSubtaskView(
+                                subtask = AgendaSubtask("sub-1", "Photos d'identité", done = false, dueDateIso = "2026-12-09"),
+                                linkedNoteId = null,
+                                linkedNoteTitle = null,
+                            ),
+                        ),
+                    ),
+                ),
+                eventsByDay = baseSnapshot.eventsByDay + mapOf(
+                    "2026-12-09" to listOf(
+                        AgendaCalendarEventView(
+                            event = AgendaCalendarEventCacheEntity(
+                                accountEmail = "perso@example.com",
+                                calendarId = "holidays",
+                                eventId = "ev-allday-1",
+                                spaceId = 1L,
+                                title = "Adelaide, Alice",
+                                startEpochMs = AgendaDate(2026, 12, 9).toLocalEpochMillis(0, 0),
+                                endEpochMs = AgendaDate(2026, 12, 10).toLocalEpochMillis(0, 0),
+                                allDay = true,
+                                colorHex = "#999999",
+                            ),
+                            linkedNoteId = null,
+                            linkedNoteTitle = null,
+                        ),
+                    ),
+                    "2026-12-11" to listOf(
+                        AgendaCalendarEventView(
+                            event = AgendaCalendarEventCacheEntity(
+                                accountEmail = "perso@example.com",
+                                calendarId = "holidays",
+                                eventId = "ev-allday-2",
+                                spaceId = 1L,
+                                title = "Jour de l'an",
+                                startEpochMs = AgendaDate(2026, 12, 11).toLocalEpochMillis(0, 0),
+                                endEpochMs = AgendaDate(2026, 12, 12).toLocalEpochMillis(0, 0),
+                                allDay = true,
+                                colorHex = "#34A853",
+                            ),
+                            linkedNoteId = null,
+                            linkedNoteTitle = null,
+                        ),
+                    ),
+                ),
+            )
+
+            listOf("light" to ThemeMode.Light, "dark" to ThemeMode.Dark).forEach { (suffix, mode) ->
+                // Day columns with scheduled subtask + long task
+                TestScene(width = 2560, height = 1600, density = 2f) {
+                    NoteeTheme(themeMode = mode, darkBackground = DarkBackground.Graphite) {
+                        Box(Modifier.fillMaxSize().background(Notee.colors.windowBg)) {
+                            AgendaDesktopContent(
+                                snapshot = subtaskSnapshot,
+                                today = today,
+                                selectedDateIso = today.toIso(),
+                                viewMode = AgendaDesktopViewMode.Columns,
+                                stripOpen = true,
+                                spaces = spaces,
+                                activeSpace = spaces.first(),
+                                defaultAccent = AccentColor.Coral,
+                                syncStatus = AgendaCalendarSyncStatus.Synced(0L),
+                                isCalendarConnected = true,
+                                callbacks = callbacks,
+                                nowMillis = previewNowMillis,
+                            )
+                        }
+                    }
+                }.use { scene ->
+                    val bytes = scene.png()
+                    assertTrue(bytes.isNotEmpty())
+                    dir?.let { File(it, "agenda-tasks-subtasks-$suffix.png").writeBytes(bytes) }
+                }
+
+                // Restyled AgendaBoardTaskDialog (unfocused + focused)
+                TestScene(width = 1040, height = 1360, density = 2f) {
+                    NoteeTheme(themeMode = mode, darkBackground = DarkBackground.Graphite) {
+                        Box(Modifier.fillMaxSize().background(Notee.colors.windowBg)) {
+                            AgendaBoardTaskDialog(
+                                isEdit = true,
+                                today = today,
+                                weekDays = today.weekStartMonday().weekDays(),
+                                initialTitle = "Vérifier validation Branding Google OAuth (Noteelus) + soumettre vidéo démo",
+                                initialPriority = false,
+                                initialStatus = AgendaBoardStatus.TODO,
+                                initialDueDateIso = "2026-12-10",
+                                initialSubtasks = listOf(
+                                    AgendaSubtask("s1", "Vérifier écran de consentement", done = true),
+                                    AgendaSubtask("s2", "Enregistrer vidéo démo OAuth", done = false, dueDateIso = "2026-12-10"),
+                                ),
+                                onDismiss = {},
+                                onSave = { _, _, _, _, _ -> },
+                            )
+                        }
+                    }
+                }.use { scene ->
+                    repeat(4) {
+                        scene.clockMillis += 1_000
+                        scene.renderFrame()
+                    }
+                    val bytesUnfocused = scene.pngAtTheClock()
+                    assertTrue(bytesUnfocused.isNotEmpty())
+                    dir?.let { File(it, "agenda-dialog-task-$suffix.png").writeBytes(bytesUnfocused) }
+
+                    // Click into the title field so we also capture the focused Swiss Sheet accent ring & halo
+                    scene.clickAt(520f, 340f)
+                    repeat(3) {
+                        scene.clockMillis += 200
+                        scene.renderFrame()
+                    }
+                    val bytesFocused = scene.pngAtTheClock()
+                    assertTrue(bytesFocused.isNotEmpty())
+                    dir?.let { File(it, "agenda-dialog-task-focused-$suffix.png").writeBytes(bytesFocused) }
                 }
             }
         } finally {
