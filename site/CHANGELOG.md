@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.206] - 2026-12-15
+- Hardened Android ICU regex compatibility across shared syntax highlighting and semantic preprocessing (`LangCosmeticNotee`, `NotesMapEngine`, `SemanticTextChunker`) with a codebase-wide regression guard, and updated crash report formatting to attribute crashes to the version recorded in the crash log when reported after an upgrade.
+- Simplified **NoteeGraph** and **PaneGraph** into a cleaner minimalist layout without card or pill frames, and moved the **Align** submenu below **Insert** in the media controls menu.
+
 ## [1.0.205] - 2026-12-15
 - Added anisotropy-corrected semantic similarity (`u_mu` mean-direction removal) to **Notes Map** (default threshold `0.62`, cluster threshold `0.64`) and lightened raw code/syntax-example fences (` ```notee `, ` ```markdown `, ` ```md `, and capped code blocks) in **Semantic Search** so graph links reflect true topic similarity rather than shared document cone or syntax boilerplate.
 - Made **Semantic Search** media indexing Drive-friendly: automatically triggers incremental indexing when **Google Drive** or **LAN** downloads attachments (`localMediaVersion`), falls back to locally cached video posters (`video-posters/` and sealed posters) for `ONLINE_ONLY` videos, and removes the 50 MB RAM limit for plain local videos and audio files via streaming disk fingerprinting and `ffmpeg`.
