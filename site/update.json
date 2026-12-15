@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.218",
+  "version": "1.0.220",
   "publishedAt": "2026-12-15",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.218",
-  "summary": "- Improved **Google Tasks** OAuth reconnect on Desktop by requesting offline consent (`access_type=offline`, `prompt=consent`) and keeping the fallback refresh token when reconnecting an existing account. - Distinguished missing OAuth scopes from API-disabled HTTP `403` errors in **Google Tasks** sync and surfaced task sync errors directly in **Settings > Agenda**.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.220",
+  "summary": "- Fixed a Desktop release crash (`VerifyError` in `AgendaTaskRow` caused by ProGuard stackmap preverification on local inline `Color` slots) and added full JVM bytecode verification of all packaged classes to the release self-test.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.218-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.218/Noteelus-1.0.218-mac-apple-silicon.pkg",
-      "size": 149765695,
-      "sha256": "cdd553f16adf6ba5945e39b67827766f381aa1fa470db503e43547a9b2e964b4"
+      "name": "Noteelus-1.0.220-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.220/Noteelus-1.0.220-mac-apple-silicon.pkg",
+      "size": 149796375,
+      "sha256": "5443a5ec5e4fedf58d43cae7f707972b7009b8a176b4ded9571bab2c24cc1638"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.218-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.218/Noteelus-1.0.218-mac-intel.pkg",
-      "size": 163055221,
-      "sha256": "e40cf7697fbc979a47f066188b53f96655e1e3bbf963580c4abe40ec6d549193"
+      "name": "Noteelus-1.0.220-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.220/Noteelus-1.0.220-mac-intel.pkg",
+      "size": 163088228,
+      "sha256": "648799b6810c89ffc0cfd4ad82f24f206fb67e517457ee747cbf05ae25bbc5ac"
     },
     "windows": {
-      "name": "Noteelus-1.0.218-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.218/Noteelus-1.0.218-windows.exe",
-      "size": 112847510,
-      "sha256": "98adfd2641504061a160ddf0502a76e8cdd11fc9cfb28dca8c061a7209555bda"
+      "name": "Noteelus-1.0.220-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.220/Noteelus-1.0.220-windows.exe",
+      "size": 112889554,
+      "sha256": "dff8b8373cf2b0264d692aa6f4ba45b39141f97c9ed12e8ce776a1fc55865c42"
     },
     "android": {
-      "name": "Noteelus-1.0.218-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.218/Noteelus-1.0.218-android.apk",
+      "name": "Noteelus-1.0.220-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.220/Noteelus-1.0.220-android.apk",
       "size": 16693682,
-      "sha256": "b5a9717cee09e18cb7b6582d1eae09ab55a3b627b0b67d315ac3d887d43e2ca9"
+      "sha256": "4675f32e5ed9e7abc3e0c05992fc12de2cfed5f094568de8af46da903bae6b7b"
     }
   }
 }
