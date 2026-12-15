@@ -1,7 +1,20 @@
 package com.melanoxy.noteelus.data.semantic
 
 import com.melanoxy.noteelus.data.drive.STORED_NAME
+import com.melanoxy.noteelus.notee.NoteeBlock
+import com.melanoxy.noteelus.notee.NoteeNoteLink
+import com.melanoxy.noteelus.notee.NoteeShownValue
+import com.melanoxy.noteelus.notee.NoteeValueKind
+import com.melanoxy.noteelus.notee.noteeApiNameOf
 import com.melanoxy.noteelus.notee.noteeEmbedSpansOf
+import com.melanoxy.noteelus.notee.noteeGraphKindOf
+import com.melanoxy.noteelus.notee.noteeGraphTitleOf
+import com.melanoxy.noteelus.notee.noteeMapKindOf
+import com.melanoxy.noteelus.notee.noteeMapTitleOf
+import com.melanoxy.noteelus.notee.parseNoteeBlocks
+import com.melanoxy.noteelus.notee.parseNoteeInline
+import com.melanoxy.noteelus.notee.readNoteeNoteLink
+import com.melanoxy.noteelus.notee.withoutNoteeSettings
 
 data class SemanticTextChunk(
     val chunkIndex: Int,
@@ -17,6 +30,27 @@ object SemanticTextChunker {
     const val MAX_CHUNKS_PER_NOTE = 24
     private const val MAX_SNIPPET_CHARS = 140
 
+    private val INLINE_EMBED_RE = Regex("""!\[([^\]]*)\]\(([^)\s]+)\)(?:\{[^}]*\})?""")
+    private val BARE_URL_RE = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
+    private val MULTI_SPACE_RE = Regex(""" {2,}""")
+    private val QUOTED_STR_RE = Regex(""""([^"]+)"""")
+    private val MAP_COORDS_RE = Regex("""^\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*$""")
+    private val MAP_ISO_COUNTRY_RE = Regex("""^[A-Z]{2}$""")
+    private val MAP_ISO_DATE_RE = Regex("""^\d{4}-\d{2}-\d{2}$""")
+    private val MAP_TRANSPORT_TOKENS = setOf(
+        "auto", "flight", "plane", "avion", "air", "land", "car", "train", "bus",
+        "voiture", "route", "road", "rail", "boat", "ferry", "ship", "bateau", "sea",
+        "walk", "hike", "foot", "marche", "pied", "bike", "velo", "vélo",
+    )
+    private val MAP_META_KEYS = setOf(
+        "date", "mode", "transport", "coords", "coord", "gps", "latlon", "pays", "country", "iso",
+    )
+    private val MAP_PROSE_KEYS = setOf("note", "desc", "description")
+    private val VAR_SETTING_KEYS = setOf(
+        "min", "max", "step", "options", "format", "unit", "readonly", "ro",
+        "default", "placeholder", "align", "color", "width", "height", "kind", "type", "v",
+    )
+
     /**
      * Official EmbeddingGemma 2 asymmetric query instruction prefix.
      */
@@ -31,68 +65,314 @@ object SemanticTextChunker {
     }
 
     /**
-     * Strips Notee 1 internal attachment UUIDs and non-semantic fence boilerplate while preserving
-     * titles, prose, checklists, code blocks, table values, webclip titles, and attachment legends.
+     * Extracts plain human text from Notee 1 and Markdown syntax via the real [parseNoteeBlocks] and
+     * [parseNoteeInline] AST parsers so structural delimiters, directives, formulas, coordinates, and
+     * attachment UUIDs do not dilute semantic embeddings or concept extraction.
      */
     fun cleanNoteeText(rawContent: String): List<Pair<Int, String>> {
         if (rawContent.isBlank()) return emptyList()
-        val lines = rawContent.lines()
-        val out = ArrayList<Pair<Int, String>>(lines.size)
-        var inApiOrRawFence = false
-        for (idx in lines.indices) {
-            val lineNum = idx + 1
-            var line = lines[idx]
-            val trimmed = line.trim()
-            if (!inApiOrRawFence && trimmed.startsWith("```")) {
-                val lang = trimmed.removePrefix("```").trim().lowercase()
-                if (lang.startsWith("api") && "{" in trimmed) {
-                    // Keep api URL/query header line lightly, skip raw JSON body blocks inside api fences if huge
-                }
-                if (lang == "geojson" || lang == "kml" || lang == "gpx") {
-                    inApiOrRawFence = true
-                    continue
-                }
-            } else if (inApiOrRawFence) {
-                if (trimmed.startsWith("```")) {
-                    inApiOrRawFence = false
-                }
-                continue
-            }
+        val lineStarts = computeLineStarts(rawContent)
+        val out = ArrayList<Pair<Int, String>>(rawContent.count { it == '\n' } + 1)
+        walkBlocks(parseNoteeBlocks(rawContent), rawContent, lineStarts, out)
+        return out
+    }
 
-            if ("![" in line) {
-                val spans = noteeEmbedSpansOf(line)
-                if (!spans.isNullOrEmpty()) {
-                    val sb = StringBuilder(line.length)
-                    var cursor = 0
-                    for (span in spans) {
-                        if (span.start > cursor) sb.append(line, cursor, span.start)
-                        val legend = span.embed.alt.trim()
-                        if (legend.isNotEmpty() && !STORED_NAME.matches(legend)) {
-                            sb.append(legend)
-                        }
-                        cursor = span.end
+    private fun walkBlocks(
+        blocks: List<NoteeBlock>,
+        rawContent: String,
+        lineStarts: IntArray,
+        out: MutableList<Pair<Int, String>>,
+    ) {
+        for (block in blocks) {
+            when (block) {
+                is NoteeBlock.Title -> {
+                    val cleaned = cleanInlineText(block.text)
+                    if (cleaned.isNotEmpty()) {
+                        out += lineNumberAt(lineStarts, block.start) to cleaned
                     }
-                    if (cursor < line.length) sb.append(line, cursor, line.length)
-                    line = sb.toString()
                 }
-            }
-
-            // Strip standalone :::webclip{...} attributes while keeping title inside [...]
-            if (trimmed.startsWith(":::webclip[")) {
-                val closeBracket = trimmed.indexOf(']')
-                if (closeBracket > 11) {
-                    line = trimmed.substring(11, closeBracket)
+                is NoteeBlock.Quote -> {
+                    val baseLine = lineNumberAt(lineStarts, block.start)
+                    block.text.lineSequence().forEachIndexed { idx, line ->
+                        val cleaned = cleanInlineText(line)
+                        if (cleaned.isNotEmpty()) {
+                            out += (baseLine + idx) to cleaned
+                        }
+                    }
                 }
-            } else if (trimmed == ":::") {
-                continue
-            }
-
-            val normalized = line.trimEnd()
-            if (normalized.isNotBlank()) {
-                out += lineNum to normalized
+                is NoteeBlock.ItemList -> {
+                    for (item in block.items) {
+                        val baseLine = lineNumberAt(lineStarts, item.start)
+                        item.text.lineSequence().forEachIndexed { idx, line ->
+                            val cleaned = cleanInlineText(line)
+                            if (cleaned.isNotEmpty()) {
+                                out += (baseLine + idx) to cleaned
+                            }
+                        }
+                    }
+                }
+                is NoteeBlock.Paragraph -> {
+                    val slice = safeSlice(rawContent, block.start, block.end)
+                    val baseLine = lineNumberAt(lineStarts, block.start)
+                    slice.lineSequence().forEachIndexed { idx, line ->
+                        val spans = if ("![" in line) noteeEmbedSpansOf(line) else null
+                        val cleaned = if (!spans.isNullOrEmpty()) {
+                            spans.mapNotNull { span ->
+                                val legend = span.embed.alt.trim()
+                                legend.takeIf { it.isNotEmpty() && !STORED_NAME.matches(it) }?.let(::cleanInlineText)
+                            }.filter { it.isNotEmpty() }.joinToString(" ")
+                        } else {
+                            cleanInlineText(line)
+                        }
+                        if (cleaned.isNotEmpty()) {
+                            out += (baseLine + idx) to cleaned
+                        }
+                    }
+                }
+                is NoteeBlock.Table -> {
+                    val tableLine = lineNumberAt(lineStarts, block.start)
+                    val caption = block.caption?.text?.let { cleanInlineText(it.withoutNoteeSettings()) }.orEmpty()
+                    if (caption.isNotEmpty()) {
+                        out += tableLine to caption
+                    }
+                    val headers = block.columns
+                        .mapNotNull { col ->
+                            cleanInlineText(col.header.text.withoutNoteeSettings()).takeIf { it.isNotEmpty() }
+                        }
+                    if (headers.isNotEmpty()) {
+                        out += tableLine to headers.joinToString(", ")
+                    }
+                    for (row in block.rows) {
+                        val rowLine = lineNumberAt(lineStarts, row.start)
+                        val vals = row.cells
+                            .filter { !it.isFormula }
+                            .mapNotNull { cell -> cleanInlineText(cell.text).takeIf { it.isNotEmpty() } }
+                        if (vals.isNotEmpty()) {
+                            out += rowLine to vals.joinToString(" · ")
+                        }
+                    }
+                }
+                is NoteeBlock.Directive -> {
+                    val lineNum = lineNumberAt(lineStarts, block.start)
+                    val text = extractDirectiveText(block)
+                    if (text.isNotEmpty()) {
+                        out += lineNum to text
+                    }
+                }
+                is NoteeBlock.Container -> {
+                    val label = block.label?.let(::cleanInlineText).orEmpty()
+                    if (label.isNotEmpty()) {
+                        out += lineNumberAt(lineStarts, block.start) to label
+                    }
+                    walkBlocks(block.blocks, rawContent, lineStarts, out)
+                }
+                is NoteeBlock.ContainerCard -> {
+                    val rawLine = safeSlice(rawContent, block.start, block.end).trim()
+                    if (rawLine.startsWith(":::webclip[", ignoreCase = true) || rawLine.startsWith(":::details[", ignoreCase = true)) {
+                        val open = rawLine.indexOf('[')
+                        val close = rawLine.indexOf(']', startIndex = (open + 1).coerceAtLeast(0))
+                        if (open >= 0 && close > open + 1) {
+                            val label = cleanInlineText(rawLine.substring(open + 1, close))
+                            if (label.isNotEmpty()) {
+                                out += lineNumberAt(lineStarts, block.start) to label
+                            }
+                        }
+                    }
+                }
+                is NoteeBlock.Code -> {
+                    val baseLine = lineNumberAt(lineStarts, block.start)
+                    extractCodeBlockLines(block, baseLine, out)
+                }
+                is NoteeBlock.Divider,
+                is NoteeBlock.Blank,
+                is NoteeBlock.DirectiveError,
+                is NoteeBlock.UnclosedFence -> Unit
             }
         }
-        return out
+    }
+
+    private fun extractDirectiveText(block: NoteeBlock.Directive): String {
+        val name = block.name.lowercase()
+        if (name == "notee") return ""
+        if (name == "note") {
+            val linkLabel = (readNoteeNoteLink(block) as? NoteeNoteLink)?.label
+            return (linkLabel ?: block.label)?.let(::cleanInlineText).orEmpty()
+        }
+        if (name == "var" || name.startsWith("var-")) {
+            val label = block.label?.let(::cleanInlineText)?.takeIf { it.isNotEmpty() }
+            val attrVal = block.attributes.firstNotNullOfOrNull { attr ->
+                if (attr.name.lowercase() in VAR_SETTING_KEYS) return@firstNotNullOfOrNull null
+                val v = attr.value ?: return@firstNotNullOfOrNull null
+                if (v.kind == NoteeValueKind.Computed || v.kind == NoteeValueKind.Empty) return@firstNotNullOfOrNull null
+                val t = v.text.trim()
+                when {
+                    t.isEmpty() -> null
+                    t.equals("true", ignoreCase = true) || t.equals("false", ignoreCase = true) -> null
+                    STORED_NAME.matches(t) -> null
+                    else -> cleanInlineText(t).takeIf { it.isNotEmpty() }
+                }
+            }
+            return when {
+                label != null && attrVal != null -> "$label: $attrVal"
+                label != null -> label
+                attrVal != null -> attrVal
+                else -> ""
+            }
+        }
+        return block.label?.let(::cleanInlineText).orEmpty()
+    }
+
+    private fun extractCodeBlockLines(
+        block: NoteeBlock.Code,
+        baseLine: Int,
+        out: MutableList<Pair<Int, String>>,
+    ) {
+        val lang = block.language.trim().lowercase()
+        if (lang == "geojson" || lang == "kml" || lang == "gpx") return
+
+        if (lang == "api") {
+            val apiName = noteeApiNameOf(block.title)?.trim().orEmpty()
+            if (apiName.isNotEmpty()) {
+                out += baseLine to apiName
+            }
+            return
+        }
+
+        if (noteeGraphKindOf(lang) != null) {
+            val title = cleanInlineText(noteeGraphTitleOf(block.title))
+            if (title.isNotEmpty()) {
+                out += baseLine to title
+            }
+            block.code.lineSequence().forEachIndexed { idx, line ->
+                val trimmed = line.trim()
+                if (trimmed.startsWith("x:", ignoreCase = true)) {
+                    val labels = QUOTED_STR_RE.findAll(trimmed.substring(2))
+                        .mapNotNull { m -> cleanInlineText(m.groupValues[1]).takeIf { it.isNotEmpty() } }
+                        .toList()
+                    if (labels.isNotEmpty()) {
+                        out += (baseLine + 1 + idx) to labels.joinToString(", ")
+                    }
+                }
+            }
+            return
+        }
+
+        if (noteeMapKindOf(lang) != null) {
+            val title = cleanInlineText(noteeMapTitleOf(block.title))
+            if (title.isNotEmpty()) {
+                out += baseLine to title
+            }
+            block.code.lineSequence().forEachIndexed { idx, line ->
+                val cleaned = cleanMapLine(line)
+                if (cleaned.isNotEmpty()) {
+                    out += (baseLine + 1 + idx) to cleaned
+                }
+            }
+            return
+        }
+
+        val fenceTitle = cleanInlineText(block.title.withoutNoteeSettings())
+        if (fenceTitle.isNotEmpty()) {
+            out += baseLine to fenceTitle
+        }
+        block.code.lineSequence().forEachIndexed { idx, line ->
+            val trimmed = line.trimEnd()
+            if (trimmed.isNotBlank()) {
+                out += (baseLine + 1 + idx) to trimmed
+            }
+        }
+    }
+
+    private fun cleanMapLine(rawLine: String): String {
+        val trimmed = rawLine.trim()
+        if (trimmed.isEmpty()) return ""
+        val isIndented = rawLine.firstOrNull()?.let { it == ' ' || it == '\t' } == true
+        if (!isIndented && '|' in trimmed) {
+            val parts = trimmed.split('|')
+                .mapIndexedNotNull { idx, segment ->
+                    var seg = segment.trim()
+                    if (idx == 0) seg = seg.removePrefix("-").removePrefix("*").trim()
+                    if (isMapMetadataToken(seg)) null
+                    else cleanInlineText(seg).takeIf { it.isNotEmpty() }
+                }
+            return parts.joinToString(" · ")
+        }
+        val colon = trimmed.indexOf(':')
+        if (colon > 0) {
+            val key = trimmed.substring(0, colon).trim().lowercase()
+            if (key in MAP_META_KEYS) return ""
+            if (key in MAP_PROSE_KEYS) {
+                return cleanInlineText(trimmed.substring(colon + 1))
+            }
+        }
+        val strippedBullet = trimmed.removePrefix("-").removePrefix("*").trim()
+        if (isMapMetadataToken(strippedBullet)) return ""
+        return cleanInlineText(strippedBullet)
+    }
+
+    private fun isMapMetadataToken(seg: String): Boolean {
+        if (seg.isEmpty()) return true
+        val lower = seg.lowercase()
+        return MAP_COORDS_RE.matches(seg) ||
+            MAP_ISO_COUNTRY_RE.matches(seg) ||
+            MAP_ISO_DATE_RE.matches(seg) ||
+            lower in MAP_TRANSPORT_TOKENS
+    }
+
+    internal fun cleanInlineText(raw: String): String {
+        if (raw.isBlank()) return ""
+        val noEmbeds = if ("![" in raw) {
+            INLINE_EMBED_RE.replace(raw) { match ->
+                val alt = match.groupValues[1].trim()
+                if (alt.isNotEmpty() && !STORED_NAME.matches(alt)) alt else ""
+            }
+        } else {
+            raw
+        }
+        val shown = parseNoteeInline(noEmbeds) { NoteeShownValue("", isChip = false) }.text
+        val noUrls = if ("http" in shown.lowercase()) {
+            BARE_URL_RE.replace(shown) { match -> extractUrlHost(match.value) }
+        } else {
+            shown
+        }
+        return noUrls
+            .replace(MULTI_SPACE_RE, " ")
+            .trim()
+    }
+
+    private fun extractUrlHost(rawUrl: String): String {
+        val afterProto = rawUrl.substringAfter("://", rawUrl)
+        val authority = afterProto.substringBefore('/').substringBefore('?').substringBefore('#')
+        val hostPort = authority.substringAfterLast('@')
+        val host = hostPort.substringBefore(':').lowercase()
+        return host.removePrefix("www.")
+    }
+
+    private fun computeLineStarts(text: String): IntArray {
+        val starts = ArrayList<Int>(text.count { it == '\n' } + 1)
+        starts += 0
+        for (i in text.indices) {
+            if (text[i] == '\n' && i + 1 <= text.length) {
+                starts += i + 1
+            }
+        }
+        return starts.toIntArray()
+    }
+
+    private fun lineNumberAt(lineStarts: IntArray, offset: Int): Int {
+        var lo = 0
+        var hi = lineStarts.lastIndex
+        while (lo <= hi) {
+            val mid = (lo + hi) ushr 1
+            if (lineStarts[mid] <= offset) lo = mid + 1 else hi = mid - 1
+        }
+        return hi.coerceAtLeast(0) + 1
+    }
+
+    private fun safeSlice(text: String, start: Int, end: Int): String {
+        val s = start.coerceIn(0, text.length)
+        val e = end.coerceIn(s, text.length)
+        return text.substring(s, e)
     }
 
     /**
@@ -107,7 +387,7 @@ object SemanticTextChunker {
     ): List<SemanticTextChunk> {
         val cleanedLines = cleanNoteeText(rawContent)
         if (cleanedLines.isEmpty()) {
-            val cleanTitle = title.trim()
+            val cleanTitle = cleanInlineText(title)
             if (cleanTitle.isEmpty()) return emptyList()
             return listOf(
                 SemanticTextChunk(

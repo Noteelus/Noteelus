@@ -125,7 +125,7 @@ class NotesMapEngine(
         const val MIN_STORED_SIMILARITY = 0.45f
         const val MAX_SEMANTIC_NEIGHBORS = 6
         private const val FINGERPRINT_BUCKETS = 64
-        private const val CLUSTER_LINK_THRESHOLD = 0.60f
+        private const val CLUSTER_LINK_THRESHOLD = 0.66f
         private const val MAX_CHUNKS_PER_NODE = 12
         private const val MAX_CONCEPTS_PER_NODE = 5
         private const val PCA_POWER_ITERATIONS = 25
@@ -845,7 +845,10 @@ class NotesMapEngine(
 
     private fun stripMarkupForConcepts(raw: String): String {
         if (raw.isBlank()) return ""
-        return raw
+        val cleanText = SemanticTextChunker.cleanNoteeText(raw)
+            .joinToString(" ") { it.second }
+            .ifBlank { raw }
+        return cleanText
             .replace(URL_RE, " ")
             .replace(NOTEE_DIRECTIVE_RE, " ")
             .replace(FILE_EXT_RE, " ")
@@ -1135,7 +1138,7 @@ fun filterLocalNeighborhood(
     graph: NotesMapGraph,
     centerNodeId: String,
     hops: Int = 1,
-    minSemanticSimilarity: Float = 0.58f,
+    minSemanticSimilarity: Float = 0.65f,
     includeExplicit: Boolean = true,
     includeSemantic: Boolean = true,
     includeMedia: Boolean = true,

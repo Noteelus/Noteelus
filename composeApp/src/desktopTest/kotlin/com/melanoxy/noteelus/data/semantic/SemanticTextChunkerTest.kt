@@ -51,4 +51,61 @@ class SemanticTextChunkerTest {
         assertTrue(chunks[1].lineNumber <= chunks.size * 6)
         assertTrue(chunks.all { it.snippet.isNotBlank() && it.snippet.length <= 140 })
     }
+
+    @Test
+    fun cleanNoteeTextStripsDirectivesTablesGraphsMapsApisAndInlineMarkup() {
+        val raw = """
+            ::notee{v=1}
+            # Titre principal
+            > Citation importante
+            - [x] **Urgent** :red[appeler] [Mairie](https://mairie.fr/contact?x=1) ${'$'}budget ${'$'}{sum(a)}
+            ::var[Budget]{budget=80 min=0 max=500}
+            ::note[Réservations]{ref=550e8400-e29b-41d4-a716-446655440000}
+            :::details[Détails]{open}
+            Table: Dépenses
+            | Poste | Montant {bg=yellow} |
+            |---|---|
+            | Transport | 120 € |
+            | Total | =sum(depenses.montant) |
+            :::
+            ```graph-pie Dépenses{height=260}
+            x: ["Loyer", "Courses"]
+            y: t.prix
+            ```
+            ```map Japon{style=wireframe}
+            - Kyoto | 35.0116, 135.7681 | JP | 2026-04-07 | land | Fushimi Inari | ![Torii](f47ac10b-58cc-4372-a567-0e02b2c3d479.jpg)
+            - Okinawa
+              date: 2026-04-09
+              mode: flight
+              ![Plage](123e4567-e89b-12d3-a456-426614174000.png)
+            ```
+            ```api meteo
+            GET https://api.open-meteo.com/v1/forecast
+            Authorization: Bearer {{key}}
+            ```
+        """.trimIndent()
+
+        val cleaned = SemanticTextChunker.cleanNoteeText(raw)
+        val joined = cleaned.joinToString("\n") { it.second }
+
+        val kept = listOf(
+            "Titre principal", "Citation importante", "Urgent", "appeler", "Mairie",
+            "Budget", "80", "Réservations", "Détails", "Transport", "120 €", "Total",
+            "Dépenses", "Loyer", "Courses", "Japon", "Kyoto", "Fushimi Inari",
+            "Torii", "Okinawa", "Plage", "meteo",
+        )
+        for (expected in kept) {
+            assertTrue(expected in joined, "Expected '$expected' in cleaned output:\n$joined")
+        }
+
+        val stripped = listOf(
+            "::notee", "::var", "::note", "550e8400", ":::details", "bg=yellow",
+            "|---|", "=sum", "graph-pie", "wireframe", "35.0116", "f47ac10b",
+            "123e4567", "open-meteo", "Bearer", "{{key}}", "**", ":red[",
+            "${'$'}budget", "${'$'}{sum", "mairie.fr/contact", "height=260",
+        )
+        for (noise in stripped) {
+            assertFalse(noise in joined, "Did not expect '$noise' in cleaned output:\n$joined")
+        }
+    }
 }
