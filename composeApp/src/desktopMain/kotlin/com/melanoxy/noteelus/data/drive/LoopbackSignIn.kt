@@ -41,6 +41,7 @@ internal fun authorizationUrl(
     selectAccount: Boolean = false,
     scopes: List<String> = listOf(DRIVE_FILE_SCOPE),
     includeGrantedScopes: Boolean = false,
+    forceConsent: Boolean = false,
 ): String {
     val parameters = buildList {
         add("client_id" to clientId)
@@ -51,7 +52,12 @@ internal fun authorizationUrl(
         add("code_challenge_method" to "S256")
         add("state" to state)
         loginHint?.let { add("login_hint" to it) }
-        if (selectAccount && loginHint == null) add("prompt" to "select_account")
+        if (forceConsent) {
+            add("access_type" to "offline")
+            add("prompt" to if (selectAccount && loginHint == null) "select_account consent" else "consent")
+        } else if (selectAccount && loginHint == null) {
+            add("prompt" to "select_account")
+        }
         if (includeGrantedScopes) add("include_granted_scopes" to "true")
     }
     return AUTHORIZATION_URL + "?" + parameters.joinToString("&") { (name, value) ->

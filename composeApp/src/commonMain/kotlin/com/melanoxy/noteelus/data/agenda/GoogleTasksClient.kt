@@ -191,7 +191,13 @@ class GoogleTasksClient(
                     ?: throw DriveException.Http(401, "tasks_reauth_required")
                 return@repeat
             }
-            if (status == 403) throw TasksScopeMissingException()
+            if (status == 403) {
+                val errorBody = runCatching { response.bodyAsText() }.getOrDefault("")
+                if (isInsufficientScope403(errorBody)) {
+                    throw TasksScopeMissingException()
+                }
+                throw DriveException.Http(403, parseGoogleErrorDetail(errorBody))
+            }
             throw DriveException.Http(status, null)
         }
         throw DriveException.Http(401, "tasks_unauthorized")
@@ -216,6 +222,39 @@ class GoogleTasksClient(
 }
 
 private val tasksJson = Json { ignoreUnknownKeys = true }
+
+internal fun isInsufficientScope403(body: String): Boolean =
+    body.contains("insufficientPermissions", ignoreCase = true) ||
+        body.contains("ACCESS_TOKEN_SCOPE_INSUFFICIENT", ignoreCase = true) ||
+        body.contains("Insufficient Permission", ignoreCase = true) ||
+        body.contains("insufficient_scope", ignoreCase = true)
+
+internal fun parseGoogleErrorDetail(body: String): String? {
+    val err = runCatching { tasksJson.decodeFromString<GoogleApiErrorEnvelope>(body).error }.getOrNull() ?: return null
+    val reason = err.errors.firstOrNull()?.reason?.takeIf { it.isNotBlank() }
+    val msg = err.message?.takeIf { it.isNotBlank() }
+    return when {
+        reason != null && msg != null -> "$reason: $msg"
+        msg != null -> msg
+        else -> reason
+    }
+}
+
+@Serializable
+private class GoogleApiErrorEnvelope(
+    val error: GoogleApiErrorBody? = null,
+)
+
+@Serializable
+private class GoogleApiErrorBody(
+    val message: String? = null,
+    val errors: List<GoogleApiErrorItem> = emptyList(),
+)
+
+@Serializable
+private class GoogleApiErrorItem(
+    val reason: String? = null,
+)
 
 @Serializable
 private class TasksListResponse(

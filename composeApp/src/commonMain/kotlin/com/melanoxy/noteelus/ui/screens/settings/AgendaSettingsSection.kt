@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.agenda.AgendaCalendarSyncService
 import com.melanoxy.noteelus.data.agenda.AgendaGoogleTasksSyncService
+import com.melanoxy.noteelus.data.agenda.AgendaGoogleTasksSyncStatus
 import com.melanoxy.noteelus.data.agenda.AgendaPreferences
 import com.melanoxy.noteelus.data.agenda.CalendarAccountState
 import com.melanoxy.noteelus.data.agenda.CalendarAuth
@@ -84,6 +85,7 @@ class AgendaCalendarSettingsState(
     private val calStates: Map<String, CalendarAccountState>,
     private val calendarsByAccount: Map<String, List<GoogleCalendarInfo>>,
     val tasksNeedsReconnectEmails: Set<String> = emptySet(),
+    val tasksErrorMessage: String? = null,
     @Suppress("unused") private val selectionRevision: Int,
 ) {
     fun stateFor(email: String): CalendarAccountState =
@@ -173,6 +175,10 @@ fun rememberAgendaCalendarSettingsState(
     val tasksNeedsReconnectEmails by remember(tasksSync) {
         tasksSync?.needsReconnectEmails ?: MutableStateFlow(emptySet())
     }.collectAsState()
+    val tasksSyncState by remember(tasksSync) {
+        tasksSync?.syncState ?: MutableStateFlow(AgendaGoogleTasksSyncStatus.Idle)
+    }.collectAsState()
+    val tasksErrorMessage = (tasksSyncState as? AgendaGoogleTasksSyncStatus.Error)?.message
     val selectionRevision by remember(preferences) {
         preferences?.selectedCalendarsRevisionFlow ?: MutableStateFlow(0)
     }.collectAsState()
@@ -191,7 +197,7 @@ fun rememberAgendaCalendarSettingsState(
         }
     }
 
-    return remember(spaces, calendarAuth, calendarSync, tasksSync, preferences, calStates, calendarsByAccount, tasksNeedsReconnectEmails, selectionRevision) {
+    return remember(spaces, calendarAuth, calendarSync, tasksSync, preferences, calStates, calendarsByAccount, tasksNeedsReconnectEmails, tasksSyncState, selectionRevision) {
         AgendaCalendarSettingsState(
             spaces = spaces,
             scope = scope,
@@ -202,6 +208,7 @@ fun rememberAgendaCalendarSettingsState(
             calStates = calStates,
             calendarsByAccount = calendarsByAccount,
             tasksNeedsReconnectEmails = tasksNeedsReconnectEmails,
+            tasksErrorMessage = tasksErrorMessage,
             selectionRevision = selectionRevision,
         )
     }
@@ -280,6 +287,12 @@ fun AccountCalendarSubSection(
                                 state.connect(email)
                             }
                         }
+                    } else if (!state.tasksErrorMessage.isNullOrBlank()) {
+                        Text(
+                            text = state.tasksErrorMessage,
+                            style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.error),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
+                        )
                     }
                     if (expanded) {
                         if (accountCalendars.isEmpty()) {
