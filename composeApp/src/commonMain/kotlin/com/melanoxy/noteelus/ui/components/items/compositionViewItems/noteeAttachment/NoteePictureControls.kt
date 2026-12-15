@@ -101,6 +101,7 @@ import com.melanoxy.noteelus.ui.screens.composition.PaneBlockDragger
 import com.melanoxy.noteelus.ui.screens.composition.PaneGalleryTarget
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteeMosaicArrangement
 import com.melanoxy.noteelus.ui.components.items.mediaEditor.ScissorsIcon
+import com.melanoxy.noteelus.ui.screens.composition.LocalPaneItemInsert
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneItemMenuEntries
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneMenuScope
 import com.melanoxy.noteelus.ui.screens.composition.LocalPictureLoads
@@ -905,8 +906,8 @@ internal fun NoteeRoundControl(
     }
 }
 
-// The menu of one picture, the same from its « ··· » and from a right click: Aligner, Pivoter, Rogner,
-// Réinitialiser, then Modifier la légende, then what its block's menu does, then Supprimer. Size and
+// The menu of one picture, the same from its « ··· » and from a right click: Pivoter, Rogner,
+// Réinitialiser, then Modifier la légende, then what its block's menu does (with Aligner below Insérer), then Supprimer. Size and
 // side are written on the first picture of a gallery, which holds them for all of it (4.14)
 @Composable
 internal fun noteePictureMenuEntries(controls: NoteePictureControls, file: NoteeAttachedFile): List<NoteeMenuEntry> {
@@ -1022,7 +1023,7 @@ internal fun noteePictureMenuEntries(controls: NoteePictureControls, file: Notee
         )
         else -> null
     }
-    val looks = if (isVideo) listOfNotNull(align, choosePoster, editVideo, reset) else listOfNotNull(align, rotate, crop, frame, ratio, reset)
+    val looks = if (isVideo) listOfNotNull(choosePoster, editVideo, reset) else listOfNotNull(rotate, crop, frame, ratio, reset)
     val gallery = listOfNotNull(addBeside, takeOut)
     val caption = uiState.onEditCaption?.let { onEditCaption ->
         listOf(NoteeMenuEntry.Action(label = stringResource(Res.string.composition_menu_edit_caption), icon = ActionbarIconPack.Pencil, onClick = { onEditCaption(file) }))
@@ -1038,5 +1039,24 @@ internal fun noteePictureMenuEntries(controls: NoteePictureControls, file: Notee
     }.orEmpty()
     val delete = uiState.onDelete?.let { onDelete -> listOf(paneDeleteEntry { onDelete(file) }) }.orEmpty()
     // Supprimer comes last, under what its block's menu does, as in every menu of the pane
-    return groupedMenuEntries(looks, gallery, caption + saveCopy, LocalPaneItemMenuEntries.current, delete)
+    val blockEntries = withAlignBelowInsert(
+        itemEntries = LocalPaneItemMenuEntries.current,
+        insertEntry = LocalPaneItemInsert.current?.entry,
+        align = align,
+    )
+    return groupedMenuEntries(looks, gallery, caption + saveCopy, blockEntries, delete)
+}
+
+private fun withAlignBelowInsert(
+    itemEntries: List<NoteeMenuEntry>,
+    insertEntry: NoteeMenuEntry.SubMenu?,
+    align: NoteeMenuEntry.SubMenu,
+): List<NoteeMenuEntry> {
+    val insertIndex = insertEntry?.let { itemEntries.indexOf(it) } ?: -1
+    if (insertIndex >= 0) {
+        val before = itemEntries.subList(0, insertIndex + 1)
+        val after = itemEntries.subList(insertIndex + 1, itemEntries.size).dropWhile { it == NoteeMenuEntry.Divider }
+        return groupedMenuEntries(before, listOf(align), after)
+    }
+    return groupedMenuEntries(listOf(align), itemEntries)
 }
