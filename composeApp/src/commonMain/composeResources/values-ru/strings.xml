@@ -2151,6 +2151,7 @@
     <string name="agenda_note_picker_search_events_tasks">Фильтровать встречи или задачи…</string>
     <string name="agenda_note_picker_events_tasks_empty">Нет доступных встреч или задач в этих Spaces.</string>
     <string name="agenda_note_picker_events_section">Встречи</string>
+    <string name="agenda_picker_suggested_section">Рекомендуемые</string>
     <string name="agenda_note_picker_tasks_section">Задачи</string>
     <string name="agenda_note_picker_create_event">+ Новая встреча…</string>
     <string name="agenda_menu_detach_day_note">Открепить от дня</string>

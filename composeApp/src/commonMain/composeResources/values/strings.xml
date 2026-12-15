@@ -2095,6 +2095,7 @@
     <string name="agenda_note_picker_search_events_tasks">Filter events or tasks…</string>
     <string name="agenda_note_picker_events_tasks_empty">No events or tasks available in these Spaces.</string>
     <string name="agenda_note_picker_events_section">Events</string>
+    <string name="agenda_picker_suggested_section">Suggested</string>
     <string name="agenda_note_picker_tasks_section">Tasks</string>
     <string name="agenda_note_picker_create_event">+ New event…</string>
     <string name="agenda_menu_detach_day_note">Remove from day</string>

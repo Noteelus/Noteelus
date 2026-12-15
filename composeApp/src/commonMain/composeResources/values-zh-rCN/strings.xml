@@ -2067,6 +2067,7 @@
     <string name="agenda_note_picker_search_events_tasks">筛选日程或任务…</string>
     <string name="agenda_note_picker_events_tasks_empty">这些 Space 中没有可用的日程或任务。</string>
     <string name="agenda_note_picker_events_section">日程</string>
+    <string name="agenda_picker_suggested_section">推荐</string>
     <string name="agenda_note_picker_tasks_section">任务</string>
     <string name="agenda_note_picker_create_event">+ 新建日程…</string>
     <string name="agenda_menu_detach_day_note">从此日移除</string>

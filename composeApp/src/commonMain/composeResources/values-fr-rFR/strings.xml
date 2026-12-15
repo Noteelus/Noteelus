@@ -2090,6 +2090,7 @@
     <string name="agenda_note_picker_search_events_tasks">Filtrer les rendez-vous ou tâches…</string>
     <string name="agenda_note_picker_events_tasks_empty">Aucun rendez-vous ni aucune tâche disponible dans ces Spaces.</string>
     <string name="agenda_note_picker_events_section">Rendez-vous</string>
+    <string name="agenda_picker_suggested_section">Suggérés</string>
     <string name="agenda_note_picker_tasks_section">Tâches</string>
     <string name="agenda_note_picker_create_event">+ Nouveau rendez-vous…</string>
     <string name="agenda_menu_detach_day_note">Retirer du jour</string>

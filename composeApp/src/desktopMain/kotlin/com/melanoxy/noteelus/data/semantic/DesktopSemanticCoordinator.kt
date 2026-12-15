@@ -112,6 +112,13 @@ class DesktopSemanticCoordinator(
         embedQuery = { q -> engine.embedQuery(q) },
     )
 
+    private val agendaSemanticRanker = DesktopAgendaSemanticRanker(
+        vectorDao = vectorDao,
+        extractRowPayload = ::extractRowPayload,
+        embedQuery = { q -> engine.embedQuery(q) },
+        embedDocument = { text -> engine.embedDocument(null, text) },
+    )
+
     private val _lastErrorFlow = MutableStateFlow<String?>(null)
     private val _settings = MutableStateFlow(SemanticSettingsSnapshot(isDesktopEngineSupported = true))
     override val settingsFlow: StateFlow<SemanticSettingsSnapshot> = _settings.asStateFlow()
@@ -174,6 +181,7 @@ class DesktopSemanticCoordinator(
         updateJob?.cancel()
         indexer.stop()
         clipboardIndex.stop()
+        agendaSemanticRanker.clear()
         engine.close()
         SemanticSearchBridge.detach(this)
     }
@@ -294,6 +302,32 @@ class DesktopSemanticCoordinator(
         return settingsSemanticIndex.search(query, version, cacheFingerprint, documents)
     }
 
+    override suspend fun rankAgendaPickerItems(
+        query: String,
+        noteUuids: Set<String>,
+        attachmentStoredNames: Set<String>,
+        attachmentHostNoteUuids: Map<String, List<String>>,
+        eventCandidates: List<AgendaSemanticCandidate>,
+        taskCandidates: List<AgendaSemanticCandidate>,
+        minScore: Float,
+        limitPerKind: Int,
+    ): AgendaSemanticScores {
+        val snap = _settings.value
+        if (!snap.isTextReady) return AgendaSemanticScores()
+        val version = snap.installedVersion ?: return AgendaSemanticScores()
+        return agendaSemanticRanker.rank(
+            modelVersion = version,
+            query = query,
+            noteUuids = noteUuids,
+            attachmentStoredNames = attachmentStoredNames,
+            attachmentHostNoteUuids = attachmentHostNoteUuids,
+            eventCandidates = eventCandidates,
+            taskCandidates = taskCandidates,
+            minScore = minScore,
+            limitPerKind = limitPerKind,
+        )
+    }
+
     override fun setEnabled(enabled: Boolean) {
         _lastErrorFlow.value = null
         settingsStore.setEnabled(enabled)
@@ -384,6 +418,7 @@ class DesktopSemanticCoordinator(
     override fun updateModelNow() {
         updateJob?.cancel()
         updateJob = scope.launch(Dispatchers.IO) {
+            agendaSemanticRanker.clear()
             engine.unload()
             val res = modelManager.updateInstalledPacks()
             res.onFailure { _lastErrorFlow.value = it.message }
@@ -399,18 +434,11 @@ class DesktopSemanticCoordinator(
         indexer.scheduleIndex(immediate = true, forceRebuild = true)
     }
 
-    private data class ExtractedRow(
-        val vectorBytes: ByteArray,
-        val modality: SemanticModality,
-        val snippet: String?,
-        val lineNumber: Int?,
-    )
-
-    private suspend fun extractRowPayload(row: SemanticVectorEntity): ExtractedRow? {
+    private suspend fun extractRowPayload(row: SemanticVectorEntity): ExtractedSemanticRow? {
         if (row.containerUuid == null) {
             val vec = row.vectorBytes ?: return null
             val mod = SemanticModality.fromWire(row.modality) ?: SemanticModality.TEXT
-            return ExtractedRow(vec, mod, row.snippet, row.lineNumber)
+            return ExtractedSemanticRow(vec, mod, row.snippet, row.lineNumber)
         }
         val vaultRef = vault ?: return null
         if (!vaultRef.isOpen(row.containerUuid)) return null
@@ -422,7 +450,7 @@ class DesktopSemanticCoordinator(
         ) ?: return null
         return try {
             val decoded = SemanticVectorCodec.decodeSealedPayload(plain) ?: return null
-            ExtractedRow(decoded.vectorBytes, decoded.modality, decoded.snippet, decoded.lineNumber)
+            ExtractedSemanticRow(decoded.vectorBytes, decoded.modality, decoded.snippet, decoded.lineNumber)
         } finally {
             plain.fill(0)
         }
