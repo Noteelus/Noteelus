@@ -2,6 +2,13 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.222] - 2026-12-15
+- Updated **Agenda** navigation so clicking linked events, linked tasks, or scheduled dates jumps directly to and highlights the target item in the calendar, while explicit pencil controls open the task/subtask/event editors.
+- Added non-interactive hover info cards across compact and truncated **Agenda** items (events, day tasks, scheduled subtasks, day notes, magnets, and board tasks) so full details stay readable on hover without overlapping inner badge tooltips.
+- Configured default **Google Calendar** day-before and same-day notification + email alerts for newly created events and scheduled tasks/subtasks (synced as transparent task reminders without duplicating events in Noteelus).
+- Added native **Noteelus** day-before and same-day Agenda reminders across Desktop (floating clickable card + system notifications), Android (WorkManager + notification channel), and iOS (`UNUserNotificationCenter`), with Settings toggles and AppLock privacy support.
+- Updated the **Desktop** clipboard tray popover and palette so clicking a row copies to the clipboard while the orange `+` button inserts directly at the cursor in any active application (including Noteelus itself).
+
 ## [1.0.221] - 2026-12-15
 - Polished **Agenda** day task and scheduled subtask cards with balanced inset spacing around the rounded accent rail, symmetrical equal-length rounded dashes on subtasks, centered line-1 checkbox alignment, and cleaner trailing layout.
 - Removed the redundant `All day ·` / `Journée ·` prefix from **Agenda** timeline all-day event pills so full event titles remain readable across day columns.
