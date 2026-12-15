@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.223] - 2026-12-15
+- Added multi-day date range creation and editing (`From` → `To`) in **Agenda** events with an inline cross-month calendar picker, automatic all-day switching when spanning multiple days, full **Google Calendar** and offline sync preservation, per-day span indicators (`1/N`), and full-range hover cards.
+- Updated the **Agenda** day task zone header to show `Subtask` / `Subtasks` (`Sous-tâche` / `Sous-tâches`) when a day only contains scheduled subtasks, and made hover info cards dismiss immediately on click.
+
 ## [1.0.222] - 2026-12-15
 - Updated **Agenda** navigation so clicking linked events, linked tasks, or scheduled dates jumps directly to and highlights the target item in the calendar, while explicit pencil controls open the task/subtask/event editors.
 - Added non-interactive hover info cards across compact and truncated **Agenda** items (events, day tasks, scheduled subtasks, day notes, magnets, and board tasks) so full details stay readable on hover without overlapping inner badge tooltips.
