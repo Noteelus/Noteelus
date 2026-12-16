@@ -265,6 +265,256 @@ internal object CapturePopoverIcons {
             }
         }
     }
+
+    // ---- Annotation Editor Toolbar Icons (24dp outline, Lucide style) ----
+
+    val AnnotateSelect: ImageVector by lazy {
+        strokeIcon("AnnotateSelect") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.9f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(5.5f, 4f)
+                lineTo(19f, 10.5f)
+                lineTo(12.8f, 12.6f)
+                lineTo(10.5f, 19f)
+                close()
+            }
+        }
+    }
+
+    val AnnotateAddCapture: ImageVector by lazy {
+        strokeIcon("AnnotateAddCapture") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.85f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                // Frame open at bottom-right for the '+' badge
+                moveTo(11f, 19f)
+                horizontalLineTo(5.5f)
+                quadTo(4f, 19f, 4f, 17.5f)
+                verticalLineTo(6.5f)
+                quadTo(4f, 5f, 5.5f, 5f)
+                horizontalLineTo(16.5f)
+                quadTo(18f, 5f, 18f, 6.5f)
+                verticalLineTo(11f)
+                // Inner landscape hint
+                moveTo(4.5f, 15.5f)
+                lineTo(8.5f, 11.5f)
+                lineTo(11.5f, 14.5f)
+                // Plus badge at bottom-right
+                moveTo(17f, 14f)
+                verticalLineTo(20f)
+                moveTo(14f, 17f)
+                horizontalLineTo(20f)
+            }
+        }
+    }
+
+    val AnnotateArrow: ImageVector by lazy {
+        strokeIcon("AnnotateArrow") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.9f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(5.5f, 18.5f)
+                lineTo(18.5f, 5.5f)
+                moveTo(10.5f, 5.5f)
+                horizontalLineTo(18.5f)
+                verticalLineTo(13.5f)
+            }
+        }
+    }
+
+    val AnnotateRectangle: ImageVector by lazy {
+        strokeIcon("AnnotateRectangle") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.9f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(5.5f, 5.5f)
+                horizontalLineTo(18.5f)
+                quadTo(20f, 5.5f, 20f, 7f)
+                verticalLineTo(17f)
+                quadTo(20f, 18.5f, 18.5f, 18.5f)
+                horizontalLineTo(5.5f)
+                quadTo(4f, 18.5f, 4f, 17f)
+                verticalLineTo(7f)
+                quadTo(4f, 5.5f, 5.5f, 5.5f)
+                close()
+            }
+        }
+    }
+
+    val AnnotateHighlighter: ImageVector by lazy {
+        strokeIcon("AnnotateHighlighter") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.85f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                // Chisel tip
+                moveTo(9f, 11f)
+                lineTo(15f, 5f)
+                lineTo(19f, 9f)
+                lineTo(13f, 15f)
+                close()
+                // Marker nib
+                moveTo(9f, 11f)
+                lineTo(6.5f, 13.5f)
+                lineTo(6.5f, 16.5f)
+                lineTo(9.5f, 16.5f)
+                lineTo(13f, 15f)
+                // Highlight underline
+                moveTo(4f, 20f)
+                horizontalLineTo(17f)
+            }
+        }
+    }
+
+    val AnnotateBlur: ImageVector by lazy {
+        strokeIcon("AnnotateBlur") {
+            // Crisp 3x3 pixelate/mosaic grid (alternating filled & outlined squares)
+            path(fill = SolidColor(Color.Black)) {
+                // Row 1: col 1 & col 3
+                moveTo(4.5f, 4.5f); horizontalLineTo(9f); verticalLineTo(9f); horizontalLineTo(4.5f); close()
+                moveTo(15f, 4.5f); horizontalLineTo(19.5f); verticalLineTo(9f); horizontalLineTo(15f); close()
+                // Row 2: col 2
+                moveTo(9.75f, 9.75f); horizontalLineTo(14.25f); verticalLineTo(14.25f); horizontalLineTo(9.75f); close()
+                // Row 3: col 1 & col 3
+                moveTo(4.5f, 15f); horizontalLineTo(9f); verticalLineTo(19.5f); horizontalLineTo(4.5f); close()
+                moveTo(15f, 15f); horizontalLineTo(19.5f); verticalLineTo(19.5f); horizontalLineTo(15f); close()
+            }
+            path(
+                fill = SolidColor(Color.Black),
+                fillAlpha = 0.32f,
+            ) {
+                // Alternating softer squares for mosaic feel
+                moveTo(9.75f, 4.5f); horizontalLineTo(14.25f); verticalLineTo(9f); horizontalLineTo(9.75f); close()
+                moveTo(4.5f, 9.75f); horizontalLineTo(9f); verticalLineTo(14.25f); horizontalLineTo(4.5f); close()
+                moveTo(15f, 9.75f); horizontalLineTo(19.5f); verticalLineTo(14.25f); horizontalLineTo(15f); close()
+                moveTo(9.75f, 15f); horizontalLineTo(14.25f); verticalLineTo(19.5f); horizontalLineTo(9.75f); close()
+            }
+        }
+    }
+
+    val AnnotateText: ImageVector by lazy {
+        strokeIcon("AnnotateText") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.9f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(5.5f, 7.5f)
+                verticalLineTo(5.5f)
+                horizontalLineTo(18.5f)
+                verticalLineTo(7.5f)
+                moveTo(12f, 5.5f)
+                verticalLineTo(18.5f)
+                moveTo(9f, 18.5f)
+                horizontalLineTo(15f)
+            }
+        }
+    }
+
+    val AnnotateStepBadge: ImageVector by lazy {
+        strokeIcon("AnnotateStepBadge") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.85f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                // Rounded square badge
+                moveTo(6.5f, 4f)
+                horizontalLineTo(17.5f)
+                quadTo(20f, 4f, 20f, 6.5f)
+                verticalLineTo(17.5f)
+                quadTo(20f, 20f, 17.5f, 20f)
+                horizontalLineTo(6.5f)
+                quadTo(4f, 20f, 4f, 17.5f)
+                verticalLineTo(6.5f)
+                quadTo(4f, 4f, 6.5f, 4f)
+                close()
+                // Crisp numeral "1" inside
+                moveTo(10.2f, 9.8f)
+                lineTo(12.2f, 8.2f)
+                verticalLineTo(15.8f)
+                moveTo(10.2f, 15.8f)
+                horizontalLineTo(14.2f)
+            }
+        }
+    }
+
+    val AnnotateUndo: ImageVector by lazy {
+        strokeIcon("AnnotateUndo") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.9f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(9f, 14f)
+                lineTo(4.5f, 9.5f)
+                lineTo(9f, 5f)
+                moveTo(5f, 9.5f)
+                horizontalLineTo(14.5f)
+                curveTo(17.5f, 9.5f, 19.5f, 11.5f, 19.5f, 14.3f)
+                curveTo(19.5f, 17.1f, 17.5f, 19f, 14.5f, 19f)
+                horizontalLineTo(11f)
+            }
+        }
+    }
+
+    val AnnotateRedo: ImageVector by lazy {
+        strokeIcon("AnnotateRedo") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.9f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(15f, 14f)
+                lineTo(19.5f, 9.5f)
+                lineTo(15f, 5f)
+                moveTo(19f, 9.5f)
+                horizontalLineTo(9.5f)
+                curveTo(6.5f, 9.5f, 4.5f, 11.5f, 4.5f, 14.3f)
+                curveTo(4.5f, 17.1f, 6.5f, 19f, 9.5f, 19f)
+                horizontalLineTo(13f)
+            }
+        }
+    }
+
+    val AnnotateCrop: ImageVector by lazy {
+        strokeIcon("AnnotateCrop") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.9f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(7f, 3.5f)
+                verticalLineTo(15.5f)
+                quadTo(7f, 17f, 8.5f, 17f)
+                horizontalLineTo(20.5f)
+                moveTo(3.5f, 7f)
+                horizontalLineTo(15.5f)
+                quadTo(17f, 7f, 17f, 8.5f)
+                verticalLineTo(20.5f)
+            }
+        }
+    }
 }
 
 private inline fun strokeIcon(name: String, block: ImageVector.Builder.() -> Unit): ImageVector =
