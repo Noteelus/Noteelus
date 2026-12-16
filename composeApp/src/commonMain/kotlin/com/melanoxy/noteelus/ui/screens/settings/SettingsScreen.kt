@@ -385,7 +385,7 @@ fun SettingsScreen(
     initialExpandedSections: Set<SettingsSection> = emptySet(),
     initialSearchQuery: String = "",
 ) {
-    SuppressAppUpdateBanner()
+    SuppressAppUpdateBanner(active = !platformIsDesktop())
     val coroutineScope = rememberCoroutineScope()
     var isPhoneGuideOpen by remember { mutableStateOf(false) }
     var isUpdateDialogOpen by remember { mutableStateOf(false) }
@@ -675,13 +675,6 @@ fun SettingsScreen(
                             onSelect = ::jumpToSearchResult,
                         )
                     }
-                }
-
-                if (appUpdater != null && !isSearching) {
-                    SettingsUpdateCalloutCard(
-                        appUpdater = appUpdater,
-                        onOpenUpdate = { isUpdateDialogOpen = true },
-                    )
                 }
 
                 // Group 1: Général + Google Drive & Agenda

@@ -1495,11 +1495,6 @@
     <string name="update_pill_downloading">Обновление %1$d%</string>
     <string name="update_pill_downloading_indeterminate">Обновление…</string>
     <string name="update_pill_tooltip">Доступно обновление</string>
-    <string name="update_drawer_title">Доступно обновление %1$s</string>
-    <string name="update_drawer_ready">Обновление %1$s готово</string>
-    <string name="update_drawer_action">Обновить</string>
-    <string name="update_settings_card_title_available">Доступно обновление</string>
-    <string name="update_settings_card_title_ready">Обновление готово к установке</string>
     <string name="share_drive_submenu">Поделиться на Drive</string>
     <string name="share_drive_public_link">Noteelus (только чтение)</string>
     <string name="share_drive_write_link">Noteelus (совместный)</string>

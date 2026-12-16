@@ -54,15 +54,10 @@ import noteelus.composeapp.generated.resources.update_banner_ready
 import noteelus.composeapp.generated.resources.update_banner_ready_manual
 import noteelus.composeapp.generated.resources.update_banner_restart
 import noteelus.composeapp.generated.resources.update_banner_title
-import noteelus.composeapp.generated.resources.update_drawer_action
-import noteelus.composeapp.generated.resources.update_drawer_ready
-import noteelus.composeapp.generated.resources.update_drawer_title
 import noteelus.composeapp.generated.resources.update_pill_available
 import noteelus.composeapp.generated.resources.update_pill_downloading
 import noteelus.composeapp.generated.resources.update_pill_install
 import noteelus.composeapp.generated.resources.update_pill_ready
-import noteelus.composeapp.generated.resources.update_settings_card_title_available
-import noteelus.composeapp.generated.resources.update_settings_card_title_ready
 import org.jetbrains.compose.resources.getString
 import java.io.File
 import java.util.Locale
@@ -197,7 +192,7 @@ class AppUpdateAdvertisingTest {
     }
 
     @Test
-    fun titleBarPillDrawerCardAndSettingsCardRenderAndRespondToClicks() = runBlocking {
+    fun titleBarPillRendersAndRespondsToClicks() = runBlocking {
         val update = sampleUpdate("1.0.97")
         val pillAvailable = getString(Res.string.update_pill_available, update.version)
         val pillDownloading = getString(Res.string.update_pill_downloading, 64)
@@ -242,64 +237,6 @@ class AppUpdateAdvertisingTest {
             assertTrue(scene.texts.any { it.first == pillInstall })
             scene.clickText(pillAvailable)
             assertEquals(1, pillClicks.get())
-        }
-
-        val drawerTitle = getString(Res.string.update_drawer_title, update.version)
-        val drawerAction = getString(Res.string.update_drawer_action)
-        val drawerReady = getString(Res.string.update_drawer_ready, update.version)
-        val drawerClicks = AtomicInteger(0)
-
-        TestScene(340, 160) {
-            NoteeTheme {
-                Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AppUpdateDrawerCardContent(
-                        state = AppUpdateState.Available(update, isDismissed = true),
-                        currentVersion = "1.0.96",
-                        onOpenUpdate = { drawerClicks.incrementAndGet() },
-                    )
-                    AppUpdateDrawerCardContent(
-                        state = AppUpdateState.ReadyToInstall(update, "/tmp/u.apk", isSilentInstallReady = false),
-                        currentVersion = "1.0.96",
-                        onOpenUpdate = {},
-                    )
-                }
-            }
-        }.use { scene ->
-            scene.renderFrame()
-            assertTrue(scene.texts.any { it.first == drawerTitle })
-            assertTrue(scene.texts.any { it.first == drawerReady })
-            scene.clickText(drawerAction)
-            assertEquals(1, drawerClicks.get())
-        }
-
-        val settingsAvailableTitle = getString(Res.string.update_settings_card_title_available)
-        val settingsReadyTitle = getString(Res.string.update_settings_card_title_ready)
-        val settingsAction = getString(Res.string.update_banner_restart)
-        val settingsPrimary = AtomicInteger(0)
-
-        TestScene(340, 320) {
-            NoteeTheme {
-                Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SettingsUpdateCalloutCardContent(
-                        currentVersion = "1.0.96",
-                        state = AppUpdateState.Available(update, isDismissed = true),
-                        onOpenUpdate = {},
-                        onPrimaryAction = {},
-                    )
-                    SettingsUpdateCalloutCardContent(
-                        currentVersion = "1.0.96",
-                        state = AppUpdateState.ReadyToInstall(update, "/tmp/u.pkg", isSilentInstallReady = true),
-                        onOpenUpdate = {},
-                        onPrimaryAction = { settingsPrimary.incrementAndGet() },
-                    )
-                }
-            }
-        }.use { scene ->
-            scene.renderFrame()
-            assertTrue(scene.texts.any { it.first == settingsAvailableTitle })
-            assertTrue(scene.texts.any { it.first == settingsReadyTitle })
-            scene.clickText(settingsAction)
-            assertEquals(1, settingsPrimary.get())
         }
     }
 
@@ -350,38 +287,21 @@ class AppUpdateAdvertisingTest {
     }
 
     @Test
-    fun floatingBannerIsSuppressedWhileInlineUpdateSurfaceIsVisible() = runBlocking {
+    fun floatingBannerIsSuppressedWhileOverlayIsOpen() = runBlocking {
         val update = sampleUpdate("1.0.97")
         val bannerTitle = getString(Res.string.update_banner_title, update.version)
-        val drawerTitle = getString(Res.string.update_drawer_title, update.version)
-        val settingsTitle = getString(Res.string.update_settings_card_title_available)
 
         val bannerHost = AppUpdateBannerHostState()
         var isDrawerOpen by mutableStateOf(false)
         var isSettingsOpen by mutableStateOf(false)
 
-        TestScene(420, 480) {
+        TestScene(420, 200) {
             NoteeTheme {
                 CompositionLocalProvider(LocalAppUpdateBannerHost provides bannerHost) {
                     Box(Modifier.fillMaxSize().padding(8.dp)) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SuppressAppUpdateBanner(active = isDrawerOpen)
-                            if (isDrawerOpen) {
-                                AppUpdateDrawerCardContent(
-                                    state = AppUpdateState.Available(update, isDismissed = false),
-                                    currentVersion = "1.0.96",
-                                    onOpenUpdate = {},
-                                )
-                            }
-                            if (isSettingsOpen) {
-                                SuppressAppUpdateBanner()
-                                SettingsUpdateCalloutCardContent(
-                                    currentVersion = "1.0.96",
-                                    state = AppUpdateState.Available(update, isDismissed = false),
-                                    onOpenUpdate = {},
-                                    onPrimaryAction = {},
-                                )
-                            }
+                        SuppressAppUpdateBanner(active = isDrawerOpen)
+                        if (isSettingsOpen) {
+                            SuppressAppUpdateBanner()
                         }
                         if (!bannerHost.isSuppressed) {
                             AppUpdateBanner(
@@ -397,18 +317,17 @@ class AppUpdateAdvertisingTest {
                 }
             }
         }.use { scene ->
-            // Main screen: only the floating banner is visible
+            // Main screen: floating banner is visible
             scene.renderFrame()
             assertFalse(bannerHost.isSuppressed)
             assertTrue(scene.texts.any { it.first == bannerTitle })
 
-            // Mobile drawer opens: floating banner hides, only drawer card is visible
+            // Mobile drawer opens: floating banner hides so it does not cover the drawer header
             isDrawerOpen = true
             scene.renderFrame()
             scene.renderFrame()
             assertTrue(bannerHost.isSuppressed)
             assertFalse(scene.texts.any { it.first == bannerTitle })
-            assertTrue(scene.texts.any { it.first == drawerTitle })
 
             // Transition drawer -> Settings: both active momentarily, then drawer closes; banner stays hidden
             isSettingsOpen = true
@@ -420,7 +339,6 @@ class AppUpdateAdvertisingTest {
             scene.renderFrame()
             assertTrue(bannerHost.isSuppressed)
             assertFalse(scene.texts.any { it.first == bannerTitle })
-            assertTrue(scene.texts.any { it.first == settingsTitle })
 
             // Settings closes: floating banner reappears cleanly
             isSettingsOpen = false
@@ -428,7 +346,6 @@ class AppUpdateAdvertisingTest {
             scene.renderFrame()
             assertFalse(bannerHost.isSuppressed)
             assertTrue(scene.texts.any { it.first == bannerTitle })
-            assertFalse(scene.texts.any { it.first == settingsTitle })
         }
     }
 
@@ -527,46 +444,6 @@ class AppUpdateAdvertisingTest {
                             summary = update.summary,
                             currentVersion = "1.0.96",
                             modifier = Modifier.width(366.dp),
-                        )
-                    }
-                }
-
-                Column(
-                    modifier = Modifier.width(300.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    PreviewSection("Mobile Drawer Card (300dp)") {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Notee.colors.drawerBg)
-                                .border(0.5.dp, Notee.colors.border, RoundedCornerShape(10.dp))
-                                .padding(10.dp),
-                        ) {
-                            AppUpdateDrawerCardContent(
-                                state = AppUpdateState.Available(update, isDismissed = true),
-                                currentVersion = "1.0.96",
-                                onOpenUpdate = {},
-                            )
-                        }
-                    }
-
-                    PreviewSection("Settings Top Card (300dp sidebar)") {
-                        SettingsUpdateCalloutCardContent(
-                            currentVersion = "1.0.96",
-                            state = AppUpdateState.Available(update, isDismissed = true),
-                            onOpenUpdate = {},
-                            onPrimaryAction = {},
-                        )
-                    }
-
-                    PreviewSection("Settings Top Card — Downloading") {
-                        SettingsUpdateCalloutCardContent(
-                            currentVersion = "1.0.96",
-                            state = AppUpdateState.Downloading(update, 64_000_000L, 124_000_000L),
-                            onOpenUpdate = {},
-                            onPrimaryAction = {},
                         )
                     }
                 }
