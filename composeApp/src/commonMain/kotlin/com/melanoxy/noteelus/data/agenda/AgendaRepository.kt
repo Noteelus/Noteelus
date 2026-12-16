@@ -922,6 +922,109 @@ class AgendaRepository(
         }
     }
 
+    /**
+     * Soft-deletes bare local duplicate tasks, phantom top-level tasks mirroring an active subtask,
+     * and bare clones older than a tombstone with the same title across the given live spaces.
+     * Rich tasks (subtasks, linked notes/attachments/events/tasks) and tasks with distinct due dates
+     * are never removed.
+     */
+    suspend fun cleanupDuplicateTasks(allSpaceIds: List<Long>) {
+        val validSpaceIds = allSpaceIds.filter { it > 0L }.distinct()
+        if (validSpaceIds.isEmpty()) return
+        val allTasks = validSpaceIds.flatMap { agendaDao.allTasksForSpace(it) }
+        if (allTasks.isEmpty()) return
+
+        fun AgendaTaskEntity.hasRichData(): Boolean =
+            AgendaSubtaskCodec.decode(subtasksJson).isNotEmpty() ||
+                linkedNoteUuid != null ||
+                linkedAttachmentName != null ||
+                linkedEventId != null ||
+                linkedTaskUuid != null
+
+        fun AgendaTaskEntity.isBare(): Boolean = !hasRichData() && !priority
+
+        val now = nowMs()
+        val deletedUuids = HashSet<String>()
+        val toDelete = mutableListOf<AgendaTaskEntity>()
+
+        fun markDeleted(task: AgendaTaskEntity) {
+            if (deletedUuids.add(task.uuid)) {
+                toDelete += task.copy(deletedAt = now, updatedAt = now)
+            }
+        }
+
+        val activeTasks = allTasks.filter { it.deletedAt == null }
+
+        // 1. Bare top-level tasks mirroring any active subtask title
+        val activeSubtaskTitles = activeTasks.asSequence()
+            .flatMap { AgendaSubtaskCodec.decode(it.subtasksJson).asSequence() }
+            .map { it.title.trim().lowercase() }
+            .filter { it.isNotEmpty() }
+            .toHashSet()
+        for (task in activeTasks) {
+            if (task.isBare() && task.title.trim().lowercase() in activeSubtaskTitles) {
+                markDeleted(task)
+            }
+        }
+
+        // 2. Bare duplicates sharing the same normalized title across live spaces (same due or undated)
+        val remainingByTitle = activeTasks
+            .filter { it.uuid !in deletedUuids && it.title.isNotBlank() }
+            .groupBy { it.title.trim().lowercase() }
+        for ((_, group) in remainingByTitle) {
+            if (group.size <= 1) continue
+            val ranked = group.sortedWith(
+                compareByDescending<AgendaTaskEntity> { it.hasRichData() }
+                    .thenByDescending { AgendaSubtaskCodec.decode(it.subtasksJson).size }
+                    .thenByDescending { it.priority }
+                    .thenByDescending { it.done || AgendaBoardStatus.fromWire(it.boardStatus) != AgendaBoardStatus.TODO }
+                    .thenByDescending { (it.dueDateIso ?: it.dateIso) != null }
+                    .thenBy { it.uuid }
+            )
+            val survivors = mutableListOf<AgendaTaskEntity>()
+            for (candidate in ranked) {
+                val candDone = candidate.done || AgendaBoardStatus.fromWire(candidate.boardStatus) == AgendaBoardStatus.DONE
+                val candDue = candidate.dueDateIso ?: candidate.dateIso
+                val isDuplicate = candidate.isBare() && survivors.any { winner ->
+                    val winDone = winner.done || AgendaBoardStatus.fromWire(winner.boardStatus) == AgendaBoardStatus.DONE
+                    val winDue = winner.dueDateIso ?: winner.dateIso
+                    val stateCompatible = candDone == winDone || (winner.hasRichData() && !candDone)
+                    val dueCompatible = candDue == winDue || candDue == null || winDue == null
+                    stateCompatible && dueCompatible
+                }
+                if (isDuplicate) {
+                    markDeleted(candidate)
+                } else {
+                    survivors.add(candidate)
+                }
+            }
+        }
+
+        // 3. Bare clones older than a tombstone for the same normalized title
+        val latestTombstoneByTitle = linkedMapOf<String, Long>()
+        for (task in allTasks) {
+            val deletedAt = task.deletedAt ?: continue
+            val normTitle = task.title.trim().lowercase()
+            if (normTitle.isEmpty()) continue
+            val prev = latestTombstoneByTitle[normTitle]
+            if (prev == null || deletedAt > prev) {
+                latestTombstoneByTitle[normTitle] = deletedAt
+            }
+        }
+        for (task in activeTasks) {
+            if (task.uuid in deletedUuids || !task.isBare()) continue
+            val tombstoneDeletedAt = latestTombstoneByTitle[task.title.trim().lowercase()] ?: continue
+            if (task.updatedAt in 1L..tombstoneDeletedAt) {
+                markDeleted(task)
+            }
+        }
+
+        if (toDelete.isNotEmpty()) {
+            agendaDao.upsertTasks(toDelete)
+            onMutated()
+        }
+    }
+
     // ---- Magnet Instance CRUD ----
     suspend fun placeMagnet(
         spaceId: Long,

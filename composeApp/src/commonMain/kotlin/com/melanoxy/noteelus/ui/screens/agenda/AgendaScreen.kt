@@ -138,20 +138,21 @@ fun AgendaScreen(
         if (primarySpaceId > 0L) {
             repository.ensureDefaultTemplates(primarySpaceId)
             repository.cleanupDuplicateDefaultTemplates(allSpaceIds, primarySpaceId)
+            repository.cleanupDuplicateTasks(allSpaceIds)
         }
         for (sid in allSpaceIds) {
             repository.ensureRecurringMagnetsForWeek(sid, weekStart)
         }
     }
 
-    LaunchedEffect(connectedCalendarEmails, weekStart) {
-        if (connectedCalendarEmails.isNotEmpty()) {
+    LaunchedEffect(connectedCalendarEmails, allSpaceIds, weekStart) {
+        if (connectedCalendarEmails.isNotEmpty() && liveSpaces.isNotEmpty()) {
             calendarSync.syncForSpaces(liveSpaces, weekStart.plusDays(3))
         }
     }
 
-    LaunchedEffect(connectedCalendarEmails) {
-        if (connectedCalendarEmails.isNotEmpty()) {
+    LaunchedEffect(connectedCalendarEmails, allSpaceIds) {
+        if (connectedCalendarEmails.isNotEmpty() && liveSpaces.isNotEmpty()) {
             tasksSync?.syncForSpaces(liveSpaces)
         }
     }

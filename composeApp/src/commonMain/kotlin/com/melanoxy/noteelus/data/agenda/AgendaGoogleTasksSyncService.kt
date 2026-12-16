@@ -305,11 +305,11 @@ class AgendaGoogleTasksSyncService(
         }
 
         // Phase 0c: Clean up bare local tasks that duplicate another active task with the same title
-        // in the same space (same due date or at least one undated; distinct dated tasks are kept).
-        val activeBySpaceAndTitle = workingTasksByUuid.values
+        // across this account's spaces (same due date or at least one undated; distinct dated tasks are kept).
+        val activeByTitle = workingTasksByUuid.values
             .filter { it.deletedAt == null && it.title.isNotBlank() }
-            .groupBy { it.spaceId to it.title.trim().lowercase() }
-        for ((_, group) in activeBySpaceAndTitle) {
+            .groupBy { it.title.trim().lowercase() }
+        for ((_, group) in activeByTitle) {
             if (group.size <= 1) continue
             val ranked = group.sortedWith(
                 compareByDescending<AgendaTaskEntity> { it.hasRichNoteelusData() }
@@ -346,26 +346,29 @@ class AgendaGoogleTasksSyncService(
 
         // Phase 0d: Clean up bare local clones resurrected from a remote Google Task older than
         // a local tombstone for the same title (e.g. deleted on Desktop before Android synced Drive).
-        val latestTombstoneBySpaceAndTitle = linkedMapOf<Pair<Long, String>, Long>()
+        val latestTombstoneByTitle = linkedMapOf<String, Long>()
         for (task in workingTasksByUuid.values) {
             val deletedAt = task.deletedAt ?: continue
             val normTitle = task.title.trim().lowercase()
             if (normTitle.isEmpty()) continue
-            val key = task.spaceId to normTitle
-            val prev = latestTombstoneBySpaceAndTitle[key]
+            val prev = latestTombstoneByTitle[normTitle]
             if (prev == null || deletedAt > prev) {
-                latestTombstoneBySpaceAndTitle[key] = deletedAt
+                latestTombstoneByTitle[normTitle] = deletedAt
             }
         }
         for (task in workingTasksByUuid.values.toList()) {
             if (task.deletedAt != null || !task.isBareTask()) continue
             val normTitle = task.title.trim().lowercase()
-            val tombstoneDeletedAt = latestTombstoneBySpaceAndTitle[task.spaceId to normTitle] ?: continue
-            val mapping = mappingsByLocalKey["task:${task.uuid}"] ?: continue
-            val remoteUpdatedMs = remoteById[mapping.googleTaskId]?.updatedMs
-                ?.takeIf { it > 0L }
-                ?: mapping.lastSyncedRemoteUpdatedAt
-            if (remoteUpdatedMs in 1L..tombstoneDeletedAt) {
+            val tombstoneDeletedAt = latestTombstoneByTitle[normTitle] ?: continue
+            val mapping = mappingsByLocalKey["task:${task.uuid}"]
+            val remoteUpdatedMs = mapping?.let { m ->
+                remoteById[m.googleTaskId]?.updatedMs
+                    ?.takeIf { it > 0L }
+                    ?: m.lastSyncedRemoteUpdatedAt
+            } ?: 0L
+            val isStaleLocal = task.updatedAt in 1L..tombstoneDeletedAt
+            val isStaleRemote = remoteUpdatedMs in 1L..tombstoneDeletedAt
+            if (isStaleLocal || isStaleRemote) {
                 softDeleteDuplicateTask(task, preserveRemoteForPhase2 = false)
             }
         }
