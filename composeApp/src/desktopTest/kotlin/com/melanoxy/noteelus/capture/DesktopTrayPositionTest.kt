@@ -17,6 +17,8 @@ import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
+import com.melanoxy.noteelus.ui.capture.CaptureOverlayPurpose
+import com.melanoxy.noteelus.ui.capture.SelectionSubMode
 import com.melanoxy.noteelus.ui.capture.computeGlobalSelectionRect
 import com.melanoxy.noteelus.ui.capture.computeHoverPreviewPosition
 import com.melanoxy.noteelus.ui.capture.computePopoverPositionForBounds
@@ -24,6 +26,7 @@ import com.melanoxy.noteelus.ui.capture.estimatePreviewSizeDp
 import com.melanoxy.noteelus.ui.capture.isPointerInHoverPreviewOrBridge
 import com.melanoxy.noteelus.ui.capture.pickScreenForAnchor
 import com.melanoxy.noteelus.ui.capture.resolveOverlayScreens
+import com.melanoxy.noteelus.ui.capture.toggleAreaWindowSubMode
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
@@ -227,6 +230,40 @@ class DesktopTrayPositionTest {
         assertEquals(-980.0, negRect[1])
         assertEquals(300.0, negRect[2])
         assertEquals(200.0, negRect[3])
+    }
+
+    @Test
+    fun spaceToggleSwitchesBetweenAreaAndWindowWhenIdle() {
+        assertEquals(
+            SelectionSubMode.WINDOW,
+            toggleAreaWindowSubMode(SelectionSubMode.AREA, CaptureOverlayPurpose.SCREENSHOT, isDragging = false),
+        )
+        assertEquals(
+            SelectionSubMode.AREA,
+            toggleAreaWindowSubMode(SelectionSubMode.WINDOW, CaptureOverlayPurpose.SCREENSHOT, isDragging = false),
+        )
+        assertEquals(
+            SelectionSubMode.WINDOW,
+            toggleAreaWindowSubMode(SelectionSubMode.AREA, CaptureOverlayPurpose.VIDEO, isDragging = false),
+        )
+        // Must not switch mode mid-drag (Space while dragging pans the selection rectangle)
+        assertEquals(
+            SelectionSubMode.AREA,
+            toggleAreaWindowSubMode(SelectionSubMode.AREA, CaptureOverlayPurpose.SCREENSHOT, isDragging = true),
+        )
+        // Must not switch mode for area-only capture purposes
+        assertEquals(
+            SelectionSubMode.AREA,
+            toggleAreaWindowSubMode(SelectionSubMode.AREA, CaptureOverlayPurpose.OCR, isDragging = false),
+        )
+        assertEquals(
+            SelectionSubMode.AREA,
+            toggleAreaWindowSubMode(SelectionSubMode.AREA, CaptureOverlayPurpose.SCROLL_MANUAL, isDragging = false),
+        )
+        assertEquals(
+            SelectionSubMode.AREA,
+            toggleAreaWindowSubMode(SelectionSubMode.AREA, CaptureOverlayPurpose.WEBCLIP_EASEL, isDragging = false),
+        )
     }
 
     @Test

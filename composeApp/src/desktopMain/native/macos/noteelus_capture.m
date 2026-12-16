@@ -1451,6 +1451,8 @@ typedef NS_ENUM(NSInteger, NcapChipAction) {
                 screenCgFrame:(CGRect)cgFrame
                   topBarInset:(CGFloat)topInset
                   frozenImage:(CGImageRef)frozenImg;
+- (BOOL)isPointOverToolbar:(NSPoint)localPt;
+- (NSCursor *)desiredCursorForLocalPoint:(NSPoint)localPt;
 - (void)updateOverlayLayers;
 - (void)animateScrimIn;
 @end
@@ -1464,6 +1466,7 @@ typedef NS_ENUM(NSInteger, NcapChipAction) {
 @property (nonatomic, assign) ncap_selector_result_cb callback;
 @property (nonatomic, assign) BOOL finished;
 @property (nonatomic, assign) BOOL spacePressed;
+@property (nonatomic, assign) BOOL spaceKeyHeld;
 @property (nonatomic, assign) NSUInteger activeScreenIndex;
 @property (nonatomic, strong) NSMutableArray<NcapSelectorPanel *> *panels;
 @property (nonatomic, strong) NSMutableArray<NcapSelectorView *> *views;
@@ -1472,6 +1475,14 @@ typedef NS_ENUM(NSInteger, NcapChipAction) {
 @property (nonatomic, strong) NSArray<NSDictionary *> *cachedWindowInfos;
 @property (nonatomic, strong) id keyDownMonitor;
 @property (nonatomic, strong) id keyUpMonitor;
+@property (nonatomic, assign) EventHotKeyRef spaceHotKeyRef;
+@property (nonatomic, assign) EventHandlerRef spaceEventHandlerRef;
+- (BOOL)supportsWindowMode;
+- (BOOL)isAnyViewDragging;
+- (void)handleSpaceKeyDown;
+- (void)handleSpaceKeyUp;
+- (void)setSubModeAndRefresh:(int32_t)newSubMode;
+- (void)refreshPointerHoverOnMain;
 - (void)handleChipAction:(NcapChipAction)action;
 - (void)setActiveScreen:(NSUInteger)index;
 - (void)updateWindowHoverAtGlobalCgPoint:(NSPoint)globalPt inView:(NcapSelectorView *)view;
@@ -1484,6 +1495,99 @@ typedef NS_ENUM(NSInteger, NcapChipAction) {
 static NcapSelectorSession *gActiveSelectorSession = nil;
 static uint64_t gNextSelectorToken = 1;
 static ncap_selector_result_cb gPendingSelectorCb = NULL;
+
+static NSCursor *ncap_window_capture_cursor(void) {
+    static NSCursor *cursor = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        NSImage *symbol = nil;
+        if (@available(macOS 11.0, *)) {
+            symbol = [NSImage imageWithSystemSymbolName:@"camera.fill" accessibilityDescription:nil];
+        }
+        if (symbol) {
+            NSSize imgSize = NSMakeSize(28.0, 24.0);
+            NSImage *rendered = [NSImage imageWithSize:imgSize flipped:NO drawingHandler:^BOOL(NSRect dstRect) {
+                NSImageSymbolConfiguration *cfg = [NSImageSymbolConfiguration configurationWithPointSize:16.0 weight:NSFontWeightMedium];
+                NSImage *sized = [symbol imageWithSymbolConfiguration:cfg] ?: symbol;
+                NSSize symSz = sized.size;
+                CGFloat sw = symSz.width > 0.0 ? symSz.width : 18.0;
+                CGFloat sh = symSz.height > 0.0 ? symSz.height : 15.0;
+                NSRect symRect = NSMakeRect(
+                    floor((dstRect.size.width - sw) * 0.5),
+                    floor((dstRect.size.height - sh) * 0.5),
+                    sw,
+                    sh
+                );
+
+                NSImage *(^tintedSymbol)(NSColor *) = ^NSImage *(NSColor *color) {
+                    return [NSImage imageWithSize:symRect.size flipped:NO drawingHandler:^BOOL(NSRect r) {
+                        [sized drawInRect:r fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1.0];
+                        [color set];
+                        NSRectFillUsingOperation(r, NSCompositingOperationSourceAtop);
+                        return YES;
+                    }];
+                };
+
+                NSImage *whiteSym = tintedSymbol([NSColor whiteColor]);
+                NSImage *darkSym = tintedSymbol([NSColor colorWithRed:0.11 green:0.12 blue:0.14 alpha:1.0]);
+
+                [NSGraphicsContext saveGraphicsState];
+                NSShadow *shadow = [[NSShadow alloc] init];
+                shadow.shadowOffset = NSMakeSize(0.0, -1.0);
+                shadow.shadowBlurRadius = 2.0;
+                shadow.shadowColor = [NSColor colorWithWhite:0.0 alpha:0.45];
+                [shadow set];
+                const CGFloat offsets[8][2] = {
+                    {-1.5, 0.0}, {1.5, 0.0}, {0.0, -1.5}, {0.0, 1.5},
+                    {-1.1, -1.1}, {1.1, -1.1}, {-1.1, 1.1}, {1.1, 1.1}
+                };
+                for (int i = 0; i < 8; i++) {
+                    NSRect r = NSOffsetRect(symRect, offsets[i][0], offsets[i][1]);
+                    [whiteSym drawInRect:r fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1.0];
+                }
+                [NSGraphicsContext restoreGraphicsState];
+
+                [darkSym drawInRect:symRect fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1.0];
+                return YES;
+            }];
+            cursor = [[NSCursor alloc] initWithImage:rendered hotSpot:NSMakePoint(14.0, 12.0)];
+        } else {
+            cursor = [NSCursor pointingHandCursor];
+        }
+    });
+    return cursor;
+}
+
+static OSStatus ncap_selector_space_hotkey_handler(EventHandlerCallRef nextHandler, EventRef event, void *userData) {
+    (void)nextHandler;
+    (void)userData;
+    EventHotKeyID hkId = {0, 0};
+    OSStatus status = GetEventParameter(
+        event,
+        kEventParamDirectObject,
+        typeEventHotKeyID,
+        NULL,
+        sizeof(hkId),
+        NULL,
+        &hkId
+    );
+    if (status != noErr || hkId.signature != 'NTLS' || hkId.id != 1) {
+        return eventNotHandledErr;
+    }
+    NcapSelectorSession *sess = gActiveSelectorSession;
+    if (!sess || sess.finished) {
+        return eventNotHandledErr;
+    }
+    UInt32 kind = GetEventKind(event);
+    if (kind == kEventHotKeyPressed) {
+        [sess handleSpaceKeyDown];
+        return noErr;
+    } else if (kind == kEventHotKeyReleased) {
+        [sess handleSpaceKeyUp];
+        return noErr;
+    }
+    return eventNotHandledErr;
+}
 
 static CGRect ncap_screen_to_cg_rect(NSScreen *screen) {
     NSScreen *primary = [NSScreen screens].firstObject;
@@ -1680,7 +1784,7 @@ static void ncap_capture_screens_async(
 
     if (sess.purpose == NCAP_PURPOSE_SCREENSHOT || sess.purpose == NCAP_PURPOSE_VIDEO) {
         addChip(@"Zone", NcapChipModeArea, sess.subMode == NCAP_SUBMODE_AREA);
-        addChip(@"Fenêtre", NcapChipModeWindow, sess.subMode == NCAP_SUBMODE_WINDOW);
+        addChip(@"Fenêtre (Espace)", NcapChipModeWindow, sess.subMode == NCAP_SUBMODE_WINDOW);
         addChip(@"Plein écran", NcapChipModeFullscreen, sess.subMode == NCAP_SUBMODE_FULLSCREEN);
     }
 
@@ -1814,7 +1918,10 @@ static void ncap_capture_screens_async(
 - (BOOL)acceptsFirstResponder { return YES; }
 
 - (void)resetCursorRects {
-    [self addCursorRect:self.bounds cursor:[NSCursor crosshairCursor]];
+    NSCursor *cursor = (self.session.subMode == NCAP_SUBMODE_WINDOW)
+        ? ncap_window_capture_cursor()
+        : [NSCursor crosshairCursor];
+    [self addCursorRect:self.bounds cursor:cursor];
 }
 
 - (void)updateTrackingAreas {
@@ -1977,13 +2084,19 @@ static void ncap_capture_screens_async(
     [CATransaction commit];
 }
 
+- (NSCursor *)desiredCursorForLocalPoint:(NSPoint)localPt {
+    if ([self isPointOverToolbar:localPt]) {
+        return [NSCursor arrowCursor];
+    }
+    if (self.session.subMode == NCAP_SUBMODE_WINDOW) {
+        return ncap_window_capture_cursor();
+    }
+    return [NSCursor crosshairCursor];
+}
+
 - (void)cursorUpdate:(NSEvent *)event {
     NSPoint local = [self convertPoint:event.locationInWindow fromView:nil];
-    if ([self isPointOverToolbar:local]) {
-        [[NSCursor arrowCursor] set];
-    } else {
-        [[NSCursor crosshairCursor] set];
-    }
+    [[self desiredCursorForLocalPoint:local] set];
 }
 
 - (void)mouseEntered:(NSEvent *)event {
@@ -1992,7 +2105,11 @@ static void ncap_capture_screens_async(
     self.pointerLocal = local;
     [self.session setActiveScreen:self.screenIndex];
     if (self.session.subMode == NCAP_SUBMODE_WINDOW) {
-        [self.session updateWindowHoverAtGlobalCgPoint:[self localPointToGlobalCg:local] inView:self];
+        if ([self isPointOverToolbar:local]) {
+            self.hasHoveredWindow = NO;
+        } else {
+            [self.session updateWindowHoverAtGlobalCgPoint:[self localPointToGlobalCg:local] inView:self];
+        }
     }
     [self cursorUpdate:event];
     [self updateOverlayLayers];
@@ -2010,7 +2127,11 @@ static void ncap_capture_screens_async(
     self.pointerLocal = local;
     [self.session setActiveScreen:self.screenIndex];
     if (self.session.subMode == NCAP_SUBMODE_WINDOW) {
-        [self.session updateWindowHoverAtGlobalCgPoint:[self localPointToGlobalCg:local] inView:self];
+        if ([self isPointOverToolbar:local]) {
+            self.hasHoveredWindow = NO;
+        } else {
+            [self.session updateWindowHoverAtGlobalCgPoint:[self localPointToGlobalCg:local] inView:self];
+        }
     }
     [self cursorUpdate:event];
     [self updateOverlayLayers];
@@ -2089,14 +2210,17 @@ static void ncap_capture_screens_async(
 - (void)keyDown:(NSEvent *)event {
     if (event.keyCode == 53) { // Escape
         [self.session cancel];
-    } else if (event.keyCode == 49) { // Space
-        self.session.spacePressed = YES;
+    } else if (event.keyCode == 49 && !event.isARepeat) { // Space
+        NSEventModifierFlags mods = event.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagControl | NSEventModifierFlagOption | NSEventModifierFlagShift);
+        if (mods == 0) {
+            [self.session handleSpaceKeyDown];
+        }
     }
 }
 
 - (void)keyUp:(NSEvent *)event {
     if (event.keyCode == 49) {
-        self.session.spacePressed = NO;
+        [self.session handleSpaceKeyUp];
     }
 }
 
@@ -2115,6 +2239,14 @@ static void ncap_capture_screens_async(
 }
 
 - (void)teardownUiOnMain {
+    if (self.spaceHotKeyRef) {
+        UnregisterEventHotKey(self.spaceHotKeyRef);
+        self.spaceHotKeyRef = NULL;
+    }
+    if (self.spaceEventHandlerRef) {
+        RemoveEventHandler(self.spaceEventHandlerRef);
+        self.spaceEventHandlerRef = NULL;
+    }
     if (self.keyDownMonitor) {
         [NSEvent removeMonitor:self.keyDownMonitor];
         self.keyDownMonitor = nil;
@@ -2137,6 +2269,83 @@ static void ncap_capture_screens_async(
     if (gActiveSelectorSession == self) {
         gActiveSelectorSession = nil;
     }
+}
+
+- (BOOL)supportsWindowMode {
+    return self.purpose == NCAP_PURPOSE_SCREENSHOT || self.purpose == NCAP_PURPOSE_VIDEO;
+}
+
+- (BOOL)isAnyViewDragging {
+    for (NcapSelectorView *v in self.views) {
+        if (v.isDragging) return YES;
+    }
+    return NO;
+}
+
+- (void)handleSpaceKeyDown {
+    if (self.finished || self.spaceKeyHeld) return;
+    self.spaceKeyHeld = YES;
+    if ([self isAnyViewDragging]) {
+        self.spacePressed = YES;
+        return;
+    }
+    if ([self supportsWindowMode]) {
+        int32_t nextMode = (self.subMode == NCAP_SUBMODE_WINDOW) ? NCAP_SUBMODE_AREA : NCAP_SUBMODE_WINDOW;
+        [self setSubModeAndRefresh:nextMode];
+    }
+}
+
+- (void)handleSpaceKeyUp {
+    self.spaceKeyHeld = NO;
+    self.spacePressed = NO;
+}
+
+- (void)refreshPointerHoverOnMain {
+    NSPoint mouse = [NSEvent mouseLocation];
+    NSScreen *primary = [NSScreen screens].firstObject;
+    CGFloat primaryH = primary ? primary.frame.size.height : 1080.0;
+    NSPoint globalCg = NSMakePoint(mouse.x, primaryH - mouse.y);
+    for (NSUInteger i = 0; i < self.panels.count && i < self.views.count; i++) {
+        NcapSelectorPanel *p = self.panels[i];
+        NcapSelectorView *v = self.views[i];
+        BOOL inside = NSPointInRect(mouse, p.frame);
+        if (inside) {
+            NSPoint local = NSMakePoint(mouse.x - p.frame.origin.x, mouse.y - p.frame.origin.y);
+            v.hasPointer = YES;
+            v.pointerLocal = local;
+            [self setActiveScreen:i];
+            if (self.subMode == NCAP_SUBMODE_WINDOW && ![v isPointOverToolbar:local]) {
+                [self updateWindowHoverAtGlobalCgPoint:globalCg inView:v];
+            } else {
+                v.hasHoveredWindow = NO;
+            }
+            [[v desiredCursorForLocalPoint:local] set];
+        } else {
+            v.hasPointer = NO;
+            v.hasHoveredWindow = NO;
+        }
+        [p invalidateCursorRectsForView:v];
+        [v updateOverlayLayers];
+    }
+}
+
+- (void)setSubModeAndRefresh:(int32_t)newSubMode {
+    if (self.finished) return;
+    self.subMode = newSubMode;
+    if (newSubMode == NCAP_SUBMODE_WINDOW) {
+        [self ensureWindowListLoaded];
+    }
+    if (self.toolbarView) {
+        [self.toolbarView rebuild];
+        NSUInteger idx = self.activeScreenIndex < self.views.count ? self.activeScreenIndex : 0;
+        if (idx < self.views.count) {
+            NcapSelectorView *v = self.views[idx];
+            CGFloat x = floor((v.bounds.size.width - self.toolbarView.frame.size.width) * 0.5);
+            CGFloat y = v.bounds.size.height - v.topBarInset - self.toolbarView.frame.size.height;
+            self.toolbarView.frame = NSMakeRect(x, fmax(16.0, y), self.toolbarView.frame.size.width, self.toolbarView.frame.size.height);
+        }
+    }
+    [self refreshPointerHoverOnMain];
 }
 
 - (void)setActiveScreen:(NSUInteger)index {
@@ -2167,7 +2376,11 @@ static void ncap_capture_screens_async(
             NSNumber *wid = info[(id)kCGWindowNumber];
             if (!wid || [self.excludedWindowNumbers containsObject:wid]) continue;
             NSInteger layer = [info[(id)kCGWindowLayer] integerValue];
-            if (layer != 0) continue;
+            if (layer != 0 && layer != 3 && layer != 8) continue;
+            NSNumber *alphaNum = info[(id)kCGWindowAlpha];
+            if (alphaNum && alphaNum.doubleValue <= 0.01) continue;
+            NSString *owner = info[(id)kCGWindowOwnerName] ?: @"";
+            if ([owner isEqualToString:@"Window Server"]) continue;
             NSDictionary *boundsDict = info[(id)kCGWindowBounds];
             CGRect rect = CGRectZero;
             if (!CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)boundsDict, &rect)) continue;
@@ -2217,12 +2430,11 @@ static void ncap_capture_screens_async(
     if (self.finished) return;
     switch (action) {
         case NcapChipModeArea:
-            self.subMode = NCAP_SUBMODE_AREA;
-            break;
+            [self setSubModeAndRefresh:NCAP_SUBMODE_AREA];
+            return;
         case NcapChipModeWindow:
-            self.subMode = NCAP_SUBMODE_WINDOW;
-            [self ensureWindowListLoaded];
-            break;
+            [self setSubModeAndRefresh:NCAP_SUBMODE_WINDOW];
+            return;
         case NcapChipModeFullscreen: {
             self.subMode = NCAP_SUBMODE_FULLSCREEN;
             NSUInteger idx = self.activeScreenIndex < self.views.count ? self.activeScreenIndex : 0;
@@ -2264,10 +2476,7 @@ static void ncap_capture_screens_async(
             self.toolbarView.frame = NSMakeRect(x, fmax(16.0, y), self.toolbarView.frame.size.width, self.toolbarView.frame.size.height);
         }
     }
-    for (NcapSelectorView *v in self.views) {
-        v.hasHoveredWindow = NO;
-        [v updateOverlayLayers];
-    }
+    [self refreshPointerHoverOnMain];
 }
 
 - (void)cancel {
@@ -2330,7 +2539,8 @@ static void ncap_capture_screens_async(
             NSError *capErr = nil;
             if (windowId > 0) {
                 cropped = ncap_capture_window_cgimage_sync(windowId, &capErr);
-            } else if (retainedFrozen) {
+            }
+            if (!cropped && retainedFrozen) {
                 size_t imgW = CGImageGetWidth(retainedFrozen);
                 size_t imgH = CGImageGetHeight(retainedFrozen);
                 if (imgW > 0 && imgH > 0) {
@@ -2351,7 +2561,7 @@ static void ncap_capture_screens_async(
                     CGRect pxRect = CGRectMake((CGFloat)px, (CGFloat)py, (CGFloat)(pr - px), (CGFloat)(pb - py));
                     cropped = CGImageCreateWithImageInRect(retainedFrozen, pxRect);
                 }
-            } else {
+            } else if (!cropped) {
                 cropped = ncap_capture_rect_cgimage_sync(globalCgRect, YES, excludedWinNums, NO, &capErr);
             }
 
@@ -2589,6 +2799,25 @@ static void ncap_show_selector_panels_on_main(
         [v animateScrimIn];
     }
 
+    EventTargetRef appTarget = GetApplicationEventTarget();
+    if (appTarget) {
+        EventTypeSpec spaceSpecs[2] = {
+            { kEventClassKeyboard, kEventHotKeyPressed },
+            { kEventClassKeyboard, kEventHotKeyReleased },
+        };
+        EventHandlerRef handlerRef = NULL;
+        if (InstallEventHandler(appTarget, ncap_selector_space_hotkey_handler, 2, spaceSpecs, NULL, &handlerRef) == noErr) {
+            EventHotKeyID hkId = { 'NTLS', 1 };
+            EventHotKeyRef hkRef = NULL;
+            if (RegisterEventHotKey(kVK_Space, 0, hkId, appTarget, 0, &hkRef) == noErr) {
+                sess.spaceEventHandlerRef = handlerRef;
+                sess.spaceHotKeyRef = hkRef;
+            } else {
+                RemoveEventHandler(handlerRef);
+            }
+        }
+    }
+
     __weak NcapSelectorSession *weakSess = sess;
     sess.keyDownMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown handler:^NSEvent *(NSEvent *ev) {
         NcapSelectorSession *s = weakSess;
@@ -2598,8 +2827,13 @@ static void ncap_show_selector_panels_on_main(
             return nil;
         }
         if (ev.keyCode == 49) { // Space
-            s.spacePressed = YES;
-            return nil;
+            NSEventModifierFlags mods = ev.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagControl | NSEventModifierFlagOption | NSEventModifierFlagShift);
+            if (mods == 0) {
+                if (!ev.isARepeat) {
+                    [s handleSpaceKeyDown];
+                }
+                return nil;
+            }
         }
         return ev;
     }];
@@ -2607,7 +2841,7 @@ static void ncap_show_selector_panels_on_main(
         NcapSelectorSession *s = weakSess;
         if (!s || s.finished) return ev;
         if (ev.keyCode == 49) {
-            s.spacePressed = NO;
+            [s handleSpaceKeyUp];
             return nil;
         }
         return ev;
