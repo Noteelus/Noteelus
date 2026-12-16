@@ -370,4 +370,50 @@ class ScrollStitcherTest {
             "Expected total height near $expected1x (±2px), got ${stitcher.currentTotalHeight}",
         )
     }
+
+    @Test
+    fun healsDirtyBottomEdgeAndForcesOpaquePngAlpha() {
+        val w = 200
+        val viewportH = 180
+        val doc = makeVirtualDocument(w, 600)
+        val stitcher = ScrollStitcher()
+
+        fun frameWithCorruptedBottomRow(offset: Int): ScrollFrame {
+            val base = sliceViewport(doc, w, scrollOffset = offset, viewportHeight = viewportH)
+            val bgra = ByteArray(w * viewportH * 4)
+            for (i in base.pixels.indices) {
+                val p = base.pixels[i]
+                val o = i * 4
+                bgra[o] = (p and 0xFF).toByte()
+                bgra[o + 1] = ((p ushr 8) and 0xFF).toByte()
+                bgra[o + 2] = ((p ushr 16) and 0xFF).toByte()
+                bgra[o + 3] = 0xFF.toByte()
+            }
+            // Corrupt the very last row (y = viewportH - 1) as transparent black (simulating SCK letterbox)
+            val lastRowOff = (viewportH - 1) * w * 4
+            for (i in 0 until w * 4) bgra[lastRowOff + i] = 0
+            return ScrollFrame.fromBgraBytes(w, viewportH, bgra)
+        }
+
+        for (offset in listOf(0, 30, 65, 105, 145)) {
+            stitcher.addFrame(frameWithCorruptedBottomRow(offset))
+        }
+
+        val combined = stitcher.buildCombinedPixels()!!
+        val totalH = stitcher.currentTotalHeight
+        assertEquals(viewportH + 145, totalH)
+
+        // Every interior row (all rows before the very last bottom row of the final frame) must match doc cleanly
+        // with zero horizontal stripe artifacts and 100% opaque alpha.
+        for (y in 0 until totalH - 1) {
+            for (x in 0 until w) {
+                val p = combined[y * w + x]
+                assertEquals(0xFF, (p ushr 24) and 0xFF, "Pixel ($x,$y) must be opaque")
+                assertEquals(doc[y * w + x], p, "Interior row $y should be healed of bottom-edge stripe")
+            }
+        }
+        val png = stitcher.renderPngBytes()
+        assertNotNull(png)
+        assertTrue(png.isNotEmpty())
+    }
 }

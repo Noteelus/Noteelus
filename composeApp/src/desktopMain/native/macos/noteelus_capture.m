@@ -965,7 +965,7 @@ static CGImageRef ncap_capture_rect_cgimage_sync(
                     reqRect.size.height
                 );
                 CGRect dispBounds = CGRectMake(0.0, 0.0, picked.frame.size.width, picked.frame.size.height);
-                CGRect clamped = CGRectIntersection(rel, dispBounds);
+                CGRect clamped = CGRectIntersection(CGRectIntegral(rel), dispBounds);
                 if (CGRectIsEmpty(clamped) || clamped.size.width < 1.0 || clamped.size.height < 1.0) {
                     return NULL;
                 }
@@ -990,7 +990,7 @@ static CGImageRef ncap_capture_rect_cgimage_sync(
                 cfg.width = (size_t)fmax(1.0, llround(clamped.size.width * scale));
                 cfg.height = (size_t)fmax(1.0, llround(clamped.size.height * scale));
                 cfg.showsCursor = NO;
-                cfg.preservesAspectRatio = YES;
+                cfg.preservesAspectRatio = NO;
                 cfg.captureResolution = bestResolution ? SCCaptureResolutionBest : SCCaptureResolutionNominal;
 
                 NSError *shotErr = nil;
@@ -1085,16 +1085,21 @@ int32_t ncap_capture_rect_bgra(
         8,
         (size_t)(iw * 4),
         cs,
-        kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little
+        kCGImageAlphaNoneSkipFirst | kCGBitmapByteOrder32Little
     );
     CGColorSpaceRelease(cs);
     if (!ctx) {
         CGImageRelease(cgImg);
         return 0;
     }
+    CGContextSetBlendMode(ctx, kCGBlendModeCopy);
     CGContextDrawImage(ctx, CGRectMake(0, 0, iw, ih), cgImg);
     CGContextRelease(ctx);
     CGImageRelease(cgImg);
+    // Guarantee opaque alpha byte (0xFF) on every pixel for downstream BGRA consumers
+    for (int32_t i = 3; i < needed; i += 4) {
+        outBgra[i] = 0xFF;
+    }
     return needed;
 }
 
