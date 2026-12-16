@@ -3,9 +3,6 @@ package com.melanoxy.noteelus.ui.screens.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,10 +46,6 @@ import com.melanoxy.noteelus.data.update.AvailableUpdate
 import com.melanoxy.noteelus.data.update.DOWNLOAD_PAGE_URL
 import com.melanoxy.noteelus.data.update.UpdateErrorKind
 import com.melanoxy.noteelus.data.update.UpdatePlatformKey
-import com.melanoxy.noteelus.data.update.advertisedUpdate
-import com.melanoxy.noteelus.data.update.isReadyToInstallManual
-import com.melanoxy.noteelus.data.update.isReadyToRestart
-import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
@@ -96,12 +89,6 @@ import noteelus.composeapp.generated.resources.update_error_download
 import noteelus.composeapp.generated.resources.update_error_install
 import noteelus.composeapp.generated.resources.update_error_integrity
 import noteelus.composeapp.generated.resources.update_error_untrusted
-import noteelus.composeapp.generated.resources.update_pill_available
-import noteelus.composeapp.generated.resources.update_pill_downloading
-import noteelus.composeapp.generated.resources.update_pill_downloading_indeterminate
-import noteelus.composeapp.generated.resources.update_pill_install
-import noteelus.composeapp.generated.resources.update_pill_ready
-import noteelus.composeapp.generated.resources.update_pill_tooltip
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -523,82 +510,6 @@ fun AppUpdateBanner(
                 contentDescription = stringResource(Res.string.settings_close),
                 tint = Notee.colors.textMuted,
                 modifier = Modifier.size(14.dp),
-            )
-        }
-    }
-}
-
-@Composable
-fun AppUpdateTitleBarPill(
-    modifier: Modifier = Modifier,
-    appUpdater: AppUpdater? = LocalAppUpdater.current,
-) {
-    if (appUpdater == null) return
-    val state by appUpdater.state.collectAsState()
-    AppUpdateTitleBarPillContent(
-        state = state,
-        onClick = { appUpdater.requestOpenDialog() },
-        modifier = modifier,
-    )
-}
-
-@Composable
-fun AppUpdateTitleBarPillContent(
-    state: AppUpdateState,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val update = state.advertisedUpdate ?: return
-    val label = when {
-        state.isReadyToRestart -> stringResource(Res.string.update_pill_ready, update.version)
-        state.isReadyToInstallManual -> stringResource(Res.string.update_pill_install, update.version)
-        state is AppUpdateState.Downloading -> {
-            val total = state.totalBytes
-            if (total != null && total > 0L) {
-                val pct = ((state.downloadedBytes.toDouble() / total.toDouble()) * 100.0).roundToInt().coerceIn(0, 100)
-                stringResource(Res.string.update_pill_downloading, pct)
-            } else {
-                stringResource(Res.string.update_pill_downloading_indeterminate)
-            }
-        }
-        else -> stringResource(Res.string.update_pill_available, update.version)
-    }
-
-    val interactionSource = remember { MutableInteractionSource() }
-    val isHovered by interactionSource.collectIsHoveredAsState()
-    val baseAlpha = if (Notee.colors.isDark) 0.24f else 0.14f
-    val bgAlpha = if (isHovered) baseAlpha + 0.10f else baseAlpha
-    val borderAlpha = if (isHovered) 0.72f else 0.48f
-    val shape = RoundedCornerShape(11.dp)
-
-    NoteeTooltip(labelResourceId = Res.string.update_pill_tooltip) {
-        Row(
-            modifier = modifier
-                .height(22.dp)
-                .clip(shape)
-                .background(Notee.colors.accent.copy(alpha = bgAlpha))
-                .border(1.dp, Notee.colors.accent.copy(alpha = borderAlpha), shape)
-                .hoverable(interactionSource)
-                .pointerHoverIcon(PointerIcon.Hand)
-                .clickable(interactionSource = interactionSource, indication = null, role = Role.Button, onClick = onClick)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Icon(
-                imageVector = ActionbarIconPack.CircleArrowUp,
-                contentDescription = null,
-                tint = Notee.colors.accent,
-                modifier = Modifier.size(13.dp),
-            )
-            Text(
-                text = label,
-                maxLines = 1,
-                style = NoteeStyle().copy(
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Notee.colors.accent,
-                ),
             )
         }
     }

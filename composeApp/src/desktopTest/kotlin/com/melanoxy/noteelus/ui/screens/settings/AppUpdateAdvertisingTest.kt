@@ -54,10 +54,6 @@ import noteelus.composeapp.generated.resources.update_banner_ready
 import noteelus.composeapp.generated.resources.update_banner_ready_manual
 import noteelus.composeapp.generated.resources.update_banner_restart
 import noteelus.composeapp.generated.resources.update_banner_title
-import noteelus.composeapp.generated.resources.update_pill_available
-import noteelus.composeapp.generated.resources.update_pill_downloading
-import noteelus.composeapp.generated.resources.update_pill_install
-import noteelus.composeapp.generated.resources.update_pill_ready
 import org.jetbrains.compose.resources.getString
 import java.io.File
 import java.util.Locale
@@ -192,58 +188,8 @@ class AppUpdateAdvertisingTest {
     }
 
     @Test
-    fun titleBarPillRendersAndRespondsToClicks() = runBlocking {
-        val update = sampleUpdate("1.0.97")
-        val pillAvailable = getString(Res.string.update_pill_available, update.version)
-        val pillDownloading = getString(Res.string.update_pill_downloading, 64)
-        val pillReady = getString(Res.string.update_pill_ready, update.version)
-        val pillInstall = getString(Res.string.update_pill_install, update.version)
-        val pillClicks = AtomicInteger(0)
-
-        TestScene(600, 60) {
-            NoteeTheme {
-                Row(
-                    Modifier.fillMaxSize().padding(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    AppUpdateTitleBarPillContent(
-                        state = AppUpdateState.Available(update, isDismissed = true),
-                        onClick = { pillClicks.incrementAndGet() },
-                    )
-                    AppUpdateTitleBarPillContent(
-                        state = AppUpdateState.Downloading(update, 64L, 100L),
-                        onClick = {},
-                    )
-                    AppUpdateTitleBarPillContent(
-                        state = AppUpdateState.ReadyToInstall(update, "/tmp/u.pkg", isSilentInstallReady = true),
-                        onClick = {},
-                    )
-                    AppUpdateTitleBarPillContent(
-                        state = AppUpdateState.ReadyToInstall(update, "/tmp/u.apk", isSilentInstallReady = false),
-                        onClick = {},
-                    )
-                    AppUpdateTitleBarPillContent(
-                        state = AppUpdateState.UpToDate(0L),
-                        onClick = {},
-                    )
-                }
-            }
-        }.use { scene ->
-            scene.renderFrame()
-            assertTrue(scene.texts.any { it.first == pillAvailable })
-            assertTrue(scene.texts.any { it.first == pillDownloading })
-            assertTrue(scene.texts.any { it.first == pillReady })
-            assertTrue(scene.texts.any { it.first == pillInstall })
-            scene.clickText(pillAvailable)
-            assertEquals(1, pillClicks.get())
-        }
-    }
-
-    @Test
     fun desktopTabBarOmitsUpdatePillEvenWhenUpdateIsAvailable() = runBlocking {
         val update = sampleUpdate("1.0.97")
-        val pillAvailable = getString(Res.string.update_pill_available, update.version)
         val updater = AppUpdater(
             currentVersion = "1.0.96",
             fetcher = {
@@ -282,7 +228,7 @@ class AppUpdateAdvertisingTest {
             }
         }.use { scene ->
             scene.renderFrame()
-            assertFalse(scene.texts.any { it.first == pillAvailable })
+            assertFalse(scene.texts.any { it.first.contains(update.version) })
         }
     }
 
@@ -382,30 +328,6 @@ class AppUpdateAdvertisingTest {
                 text = "Noteelus Update Advertising Preview",
                 style = NoteeStyle().copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
             )
-
-            PreviewSection("Desktop Title-Bar Pills (Available / Downloading / Ready)") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Notee.colors.cardBg)
-                        .border(0.5.dp, Notee.colors.border, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    AppUpdateTitleBarPillContent(state = AppUpdateState.Available(update, isDismissed = true), onClick = {})
-                    AppUpdateTitleBarPillContent(state = AppUpdateState.Downloading(update, 64L, 100L), onClick = {})
-                    AppUpdateTitleBarPillContent(
-                        state = AppUpdateState.ReadyToInstall(update, "/tmp/u.pkg", isSilentInstallReady = true),
-                        onClick = {},
-                    )
-                    AppUpdateTitleBarPillContent(
-                        state = AppUpdateState.ReadyToInstall(update, "/tmp/u.apk", isSilentInstallReady = false),
-                        onClick = {},
-                    )
-                }
-            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),

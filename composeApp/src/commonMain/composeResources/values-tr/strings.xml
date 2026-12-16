@@ -1433,12 +1433,6 @@
     <string name="update_banner_restart">Yeniden başlat</string>
     <string name="update_banner_install">Yükle</string>
     <string name="update_banner_ready_manual">Noteelus %1$s yüklenmeye hazır</string>
-    <string name="update_pill_available">Güncelle %1$s</string>
-    <string name="update_pill_ready">Yeniden başlat · %1$s</string>
-    <string name="update_pill_install">Yükle · %1$s</string>
-    <string name="update_pill_downloading">Güncelleniyor %1$d%</string>
-    <string name="update_pill_downloading_indeterminate">Güncelleniyor…</string>
-    <string name="update_pill_tooltip">Güncelleme mevcut</string>
     <string name="share_drive_submenu">Drive’da paylaş</string>
     <string name="share_drive_public_link">Noteelus (salt okunur)</string>
     <string name="share_drive_write_link">Noteelus (ortak çalışma)</string>

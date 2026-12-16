@@ -215,16 +215,6 @@ class AgendaGoogleTasksSyncService(
         var localChanged = false
         var mappingsChanged = false
 
-        fun AgendaTaskEntity.hasRichNoteelusData(): Boolean =
-            AgendaSubtaskCodec.decode(subtasksJson).isNotEmpty() ||
-                linkedNoteUuid != null ||
-                linkedAttachmentName != null ||
-                linkedEventId != null ||
-                linkedTaskUuid != null
-
-        fun AgendaTaskEntity.isBareTask(): Boolean =
-            !hasRichNoteelusData() && !priority
-
         fun hasLiveRemoteMapping(localKey: String): Boolean {
             val mapping = mappingsByLocalKey[localKey] ?: return false
             val remote = remoteById[mapping.googleTaskId] ?: return false
@@ -279,98 +269,19 @@ class AgendaGoogleTasksSyncService(
             }
         }
 
-        // Phase 0b: Clean up bare top-level phantom tasks that mirror an existing active subtask.
-        val activeSubtasksByNormTitle = linkedMapOf<String, MutableList<Pair<AgendaTaskEntity, String>>>()
-        for (task in workingTasksByUuid.values) {
-            if (task.deletedAt != null) continue
-            for (sub in AgendaSubtaskCodec.decode(task.subtasksJson)) {
-                val normSubTitle = sub.title.trim().lowercase()
-                if (normSubTitle.isNotEmpty()) {
-                    val subKey = "sub:${task.uuid}:${sub.id}"
-                    activeSubtasksByNormTitle.getOrPut(normSubTitle) { mutableListOf() }.add(task to subKey)
-                }
-            }
-        }
-        for (task in workingTasksByUuid.values.toList()) {
-            if (task.deletedAt != null || !task.isBareTask()) continue
-            val normTitle = task.title.trim().lowercase()
-            val matchingSubs = activeSubtasksByNormTitle[normTitle].orEmpty()
-            if (matchingSubs.isEmpty()) continue
-            val anyDatedSubNeedsMapping = matchingSubs.any { (parent, subKey) ->
-                val subId = subKey.substringAfterLast(':')
-                val sub = AgendaSubtaskCodec.decode(parent.subtasksJson).firstOrNull { it.id == subId }
-                sub?.dueDateIso != null && !hasLiveRemoteMapping(subKey)
-            }
-            softDeleteDuplicateTask(task, preserveRemoteForPhase2 = anyDatedSubNeedsMapping)
-        }
-
-        // Phase 0c: Clean up bare local tasks that duplicate another active task with the same title
-        // across this account's spaces (same due date or at least one undated; distinct dated tasks are kept).
-        val activeByTitle = workingTasksByUuid.values
-            .filter { it.deletedAt == null && it.title.isNotBlank() }
-            .groupBy { it.title.trim().lowercase() }
-        for ((_, group) in activeByTitle) {
-            if (group.size <= 1) continue
-            val ranked = group.sortedWith(
-                compareByDescending<AgendaTaskEntity> { it.hasRichNoteelusData() }
-                    .thenByDescending { AgendaSubtaskCodec.decode(it.subtasksJson).size }
-                    .thenByDescending { it.priority }
-                    .thenByDescending { it.done || AgendaBoardStatus.fromWire(it.boardStatus) != AgendaBoardStatus.TODO }
-                    .thenByDescending { (it.dueDateIso ?: it.dateIso) != null }
-                    .thenByDescending { hasLiveRemoteMapping("task:${it.uuid}") }
-                    .thenBy { it.uuid }
-            )
-            val survivors = mutableListOf<AgendaTaskEntity>()
-            for (candidate in ranked) {
-                val candDone = candidate.done || AgendaBoardStatus.fromWire(candidate.boardStatus) == AgendaBoardStatus.DONE
-                val candDue = candidate.dueDateIso ?: candidate.dateIso
-                val matchingWinner = if (candidate.isBareTask()) {
-                    survivors.firstOrNull { winner ->
-                        val winDone = winner.done || AgendaBoardStatus.fromWire(winner.boardStatus) == AgendaBoardStatus.DONE
-                        val winDue = winner.dueDateIso ?: winner.dateIso
-                        val stateCompatible = candDone == winDone || (winner.hasRichNoteelusData() && !candDone)
-                        val dueCompatible = candDue == winDue || candDue == null || winDue == null
-                        stateCompatible && dueCompatible
-                    }
-                } else {
-                    null
-                }
-                if (matchingWinner != null) {
-                    val winnerNeedsRemote = !hasLiveRemoteMapping("task:${matchingWinner.uuid}")
-                    softDeleteDuplicateTask(candidate, preserveRemoteForPhase2 = winnerNeedsRemote)
-                } else {
-                    survivors.add(candidate)
-                }
-            }
-        }
-
-        // Phase 0d: Clean up bare local clones resurrected from a remote Google Task older than
-        // a local tombstone for the same title (e.g. deleted on Desktop before Android synced Drive).
-        val latestTombstoneByTitle = linkedMapOf<String, Long>()
-        for (task in workingTasksByUuid.values) {
-            val deletedAt = task.deletedAt ?: continue
-            val normTitle = task.title.trim().lowercase()
-            if (normTitle.isEmpty()) continue
-            val prev = latestTombstoneByTitle[normTitle]
-            if (prev == null || deletedAt > prev) {
-                latestTombstoneByTitle[normTitle] = deletedAt
-            }
-        }
-        for (task in workingTasksByUuid.values.toList()) {
-            if (task.deletedAt != null || !task.isBareTask()) continue
-            val normTitle = task.title.trim().lowercase()
-            val tombstoneDeletedAt = latestTombstoneByTitle[normTitle] ?: continue
-            val mapping = mappingsByLocalKey["task:${task.uuid}"]
-            val remoteUpdatedMs = mapping?.let { m ->
-                remoteById[m.googleTaskId]?.updatedMs
-                    ?.takeIf { it > 0L }
-                    ?: m.lastSyncedRemoteUpdatedAt
-            } ?: 0L
-            val isStaleLocal = task.updatedAt in 1L..tombstoneDeletedAt
-            val isStaleRemote = remoteUpdatedMs in 1L..tombstoneDeletedAt
-            if (isStaleLocal || isStaleRemote) {
-                softDeleteDuplicateTask(task, preserveRemoteForPhase2 = false)
-            }
+        // Phase 0b: Clean up bare top-level phantom subtasks, duplicate tasks, and stale tombstoned clones.
+        val localDuplicates = findDuplicateBareTasks(
+            allTasks = workingTasksByUuid.values,
+            hasLiveRemoteMapping = ::hasLiveRemoteMapping,
+            remoteUpdatedMsForTask = { taskUuid ->
+                val mapping = mappingsByLocalKey["task:$taskUuid"]
+                mapping?.let { m ->
+                    remoteById[m.googleTaskId]?.updatedMs?.takeIf { it > 0L } ?: m.lastSyncedRemoteUpdatedAt
+                } ?: 0L
+            },
+        )
+        for (candidate in localDuplicates) {
+            softDeleteDuplicateTask(candidate.task, preserveRemoteForPhase2 = candidate.preserveRemoteForPhase2)
         }
 
         val existingMappings = mappingsByLocalKey.values.toList()
@@ -555,12 +466,7 @@ class AgendaGoogleTasksSyncService(
                 val parent = workingTasksByUuid[mapping.taskUuid]
                 if (parent != null && parent.deletedAt == null) {
                     if (mapping.subtaskId == null) {
-                        val hasRichNoteelusData = AgendaSubtaskCodec.decode(parent.subtasksJson).isNotEmpty() ||
-                            parent.linkedNoteUuid != null ||
-                            parent.linkedAttachmentName != null ||
-                            parent.linkedEventId != null ||
-                            parent.linkedTaskUuid != null
-                        if (!hasRichNoteelusData) {
+                        if (!parent.hasRichNoteelusData()) {
                             val deleted = parent.copy(deletedAt = now, updatedAt = now)
                             agendaDao.upsertTask(deleted)
                             workingTasksByUuid[parent.uuid] = deleted

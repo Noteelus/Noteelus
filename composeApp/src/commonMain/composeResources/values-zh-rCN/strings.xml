@@ -1405,12 +1405,6 @@
     <string name="update_banner_restart">重启</string>
     <string name="update_banner_install">安装</string>
     <string name="update_banner_ready_manual">Noteelus %1$s 已准备好安装</string>
-    <string name="update_pill_available">更新 %1$s</string>
-    <string name="update_pill_ready">重启 · %1$s</string>
-    <string name="update_pill_install">安装 · %1$s</string>
-    <string name="update_pill_downloading">正在更新 %1$d%</string>
-    <string name="update_pill_downloading_indeterminate">正在更新…</string>
-    <string name="update_pill_tooltip">有可用更新</string>
     <string name="share_drive_submenu">通过 Drive 分享</string>
     <string name="share_drive_public_link">Noteelus（只读）</string>
     <string name="share_drive_write_link">Noteelus（协作）</string>
