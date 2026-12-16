@@ -285,6 +285,86 @@ int32_t nav_available(void) {
     return 1;
 }
 
+static BOOL nav_is_recoverable_poster_error(NSError *error) {
+    if (!error) return YES;
+    if (![error.domain isEqualToString:AVFoundationErrorDomain]) return NO;
+    return error.code == AVErrorNoImageAtTime ||
+        error.code == AVErrorDecodeFailed ||
+        error.code == AVErrorInvalidSourceMedia ||
+        error.code == AVErrorUnknown;
+}
+
+static void nav_nearest_video_time(
+    AVAssetTrack *videoTrack,
+    CMTime requestedTime,
+    CMTime *outSnappedTime,
+    CMTimeRange *outActiveRange
+) {
+    CMTime snapped = requestedTime;
+    CMTimeRange activeRange = kCMTimeRangeInvalid;
+    if (videoTrack) {
+        BOOL matchedSegment = NO;
+        BOOL hasFirstAfter = NO;
+        CMTime firstAfterStart = kCMTimeInvalid;
+        CMTimeRange firstAfterRange = kCMTimeRangeInvalid;
+        BOOL hasLastBefore = NO;
+        CMTime lastBeforeTime = kCMTimeInvalid;
+        CMTimeRange lastBeforeRange = kCMTimeRangeInvalid;
+
+        for (AVAssetTrackSegment *seg in videoTrack.segments) {
+            if (seg.isEmpty) continue;
+            CMTimeRange targetRange = seg.timeMapping.target;
+            if (!CMTIMERANGE_IS_VALID(targetRange) || !CMTIME_IS_NUMERIC(targetRange.start) || !CMTIME_IS_NUMERIC(targetRange.duration)) {
+                continue;
+            }
+            if (CMTimeGetSeconds(targetRange.duration) <= 0.0) continue;
+            if (CMTimeRangeContainsTime(targetRange, requestedTime)) {
+                snapped = requestedTime;
+                activeRange = targetRange;
+                matchedSegment = YES;
+                break;
+            }
+            if (CMTimeCompare(targetRange.start, requestedTime) > 0) {
+                if (!hasFirstAfter || CMTimeCompare(targetRange.start, firstAfterStart) < 0) {
+                    hasFirstAfter = YES;
+                    firstAfterStart = targetRange.start;
+                    firstAfterRange = targetRange;
+                }
+            } else {
+                CMTime segEnd = CMTimeRangeGetEnd(targetRange);
+                CMTime candidate = CMTimeSubtract(segEnd, CMTimeMakeWithSeconds(0.05, 600));
+                if (CMTimeCompare(candidate, targetRange.start) < 0) {
+                    candidate = targetRange.start;
+                }
+                if (!hasLastBefore || CMTimeCompare(candidate, lastBeforeTime) > 0) {
+                    hasLastBefore = YES;
+                    lastBeforeTime = candidate;
+                    lastBeforeRange = targetRange;
+                }
+            }
+        }
+        if (!matchedSegment) {
+            if (hasFirstAfter) {
+                snapped = firstAfterStart;
+                activeRange = firstAfterRange;
+            } else if (hasLastBefore) {
+                snapped = lastBeforeTime;
+                activeRange = lastBeforeRange;
+            } else {
+                CMTimeRange trackRange = videoTrack.timeRange;
+                if (CMTIMERANGE_IS_VALID(trackRange) && CMTIME_IS_NUMERIC(trackRange.start)) {
+                    activeRange = trackRange;
+                    if (CMTimeCompare(requestedTime, trackRange.start) < 0) {
+                        snapped = trackRange.start;
+                    }
+                }
+            }
+        }
+    }
+    if (outSnappedTime) *outSnappedTime = snapped;
+    if (outActiveRange) *outActiveRange = activeRange;
+}
+
 int64_t nav_poster_create_at(
     const char *urlUtf8,
     int32_t maxWidth,
@@ -326,6 +406,12 @@ int64_t nav_poster_create_at(
         if (durMs > 0 && targetMs > durMs) targetMs = durMs;
         if (durMs > 100 && targetMs >= durMs) targetMs = durMs - 50;
 
+        AVAssetTrack *videoTrack = [asset tracksWithMediaType:AVMediaTypeVideo].firstObject;
+        CMTime requestedTime = targetMs > 0 ? CMTimeMakeWithSeconds((double)targetMs / 1000.0, 600) : kCMTimeZero;
+        CMTime snappedTime = requestedTime;
+        CMTimeRange activeRange = kCMTimeRangeInvalid;
+        nav_nearest_video_time(videoTrack, requestedTime, &snappedTime, &activeRange);
+
         AVAssetImageGenerator *gen = [AVAssetImageGenerator assetImageGeneratorWithAsset:asset];
         gen.appliesPreferredTrackTransform = YES;
         if (maxWidth > 0 && dispW > maxWidth) {
@@ -336,20 +422,53 @@ int64_t nav_poster_create_at(
         NSError *imgErr = nil;
         CGImageRef cgImg = NULL;
         if (targetMs > 0) {
-            CMTime targetTime = CMTimeMakeWithSeconds((double)targetMs / 1000.0, 600);
             gen.requestedTimeToleranceBefore = kCMTimeZero;
             gen.requestedTimeToleranceAfter = kCMTimeZero;
-            cgImg = [gen copyCGImageAtTime:targetTime actualTime:NULL error:&imgErr];
-            if (!cgImg) {
+            cgImg = [gen copyCGImageAtTime:snappedTime actualTime:NULL error:&imgErr];
+            if (!cgImg && nav_is_recoverable_poster_error(imgErr)) {
                 imgErr = nil;
                 gen.requestedTimeToleranceBefore = CMTimeMakeWithSeconds(1.0, 600);
                 gen.requestedTimeToleranceAfter = CMTimeMakeWithSeconds(2.0, 600);
-                cgImg = [gen copyCGImageAtTime:targetTime actualTime:NULL error:&imgErr];
+                cgImg = [gen copyCGImageAtTime:snappedTime actualTime:NULL error:&imgErr];
             }
         } else {
             gen.requestedTimeToleranceBefore = CMTimeMakeWithSeconds(1.0, 600);
             gen.requestedTimeToleranceAfter = CMTimeMakeWithSeconds(2.0, 600);
-            cgImg = [gen copyCGImageAtTime:kCMTimeZero actualTime:NULL error:&imgErr];
+            cgImg = [gen copyCGImageAtTime:snappedTime actualTime:NULL error:&imgErr];
+        }
+        if (!cgImg && nav_is_recoverable_poster_error(imgErr)) {
+            imgErr = nil;
+            gen.requestedTimeToleranceBefore = kCMTimePositiveInfinity;
+            gen.requestedTimeToleranceAfter = kCMTimePositiveInfinity;
+            cgImg = [gen copyCGImageAtTime:snappedTime actualTime:NULL error:&imgErr];
+        }
+        if (!cgImg && nav_is_recoverable_poster_error(imgErr)) {
+            double rangeStartSec = 0.0;
+            double rangeDurSec = (double)durMs / 1000.0;
+            if (CMTIMERANGE_IS_VALID(activeRange) && CMTIME_IS_NUMERIC(activeRange.start) && CMTIME_IS_NUMERIC(activeRange.duration)) {
+                double s = CMTimeGetSeconds(activeRange.start);
+                double d = CMTimeGetSeconds(activeRange.duration);
+                if (isfinite(s) && isfinite(d) && d > 0.0) {
+                    rangeStartSec = s;
+                    rangeDurSec = d;
+                }
+            }
+            if (rangeDurSec > 0.05) {
+                double snappedSec = CMTIME_IS_NUMERIC(snappedTime) ? CMTimeGetSeconds(snappedTime) : 0.0;
+                double probes[2] = {
+                    rangeStartSec + fmin(0.5, rangeDurSec * 0.25),
+                    rangeStartSec + rangeDurSec * 0.5,
+                };
+                gen.requestedTimeToleranceBefore = kCMTimePositiveInfinity;
+                gen.requestedTimeToleranceAfter = kCMTimePositiveInfinity;
+                for (int i = 0; i < 2 && !cgImg && nav_is_recoverable_poster_error(imgErr); i++) {
+                    if (fabs(probes[i] - snappedSec) < 0.02) continue;
+                    if (i > 0 && fabs(probes[i] - probes[i - 1]) < 0.02) continue;
+                    imgErr = nil;
+                    CMTime probeTime = CMTimeMakeWithSeconds(probes[i], 600);
+                    cgImg = [gen copyCGImageAtTime:probeTime actualTime:NULL error:&imgErr];
+                }
+            }
         }
         if (!cgImg) {
             nav_write_err(imgErr, "Could not decode frame", errBuf, errBufLen);
