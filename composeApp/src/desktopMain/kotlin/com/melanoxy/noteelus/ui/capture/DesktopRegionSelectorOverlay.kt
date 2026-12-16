@@ -115,6 +115,19 @@ internal fun resolveOverlayScreens(
     return screens to activeIdx
 }
 
+internal fun toggleAreaWindowSubMode(
+    current: SelectionSubMode,
+    purpose: CaptureOverlayPurpose,
+    isDragging: Boolean,
+): SelectionSubMode {
+    val allowWindow = purpose == CaptureOverlayPurpose.SCREENSHOT || purpose == CaptureOverlayPurpose.VIDEO
+    if (!allowWindow || isDragging) return current
+    return when (current) {
+        SelectionSubMode.WINDOW -> SelectionSubMode.AREA
+        SelectionSubMode.AREA, SelectionSubMode.FULLSCREEN -> SelectionSubMode.WINDOW
+    }
+}
+
 internal fun computeGlobalSelectionRect(
     originX: Double,
     originY: Double,
@@ -159,27 +172,6 @@ internal fun DesktopRegionSelectorOverlay(
         }
     }
 
-    val currentOnCancel by rememberUpdatedState(onCancel)
-    DisposableEffect(visible) {
-        val dispatcher = KeyEventDispatcher { event ->
-            if (event.id == AwtKeyEvent.KEY_PRESSED && event.keyCode == AwtKeyEvent.VK_ESCAPE) {
-                currentOnCancel()
-                true
-            } else {
-                false
-            }
-        }
-        val manager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
-        manager.addKeyEventDispatcher(dispatcher)
-        val stopGlobalEsc = DesktopGlobalHotkeyRegistry.registerEscapeKeyListener {
-            currentOnCancel()
-        }
-        onDispose {
-            stopGlobalEsc()
-            manager.removeKeyEventDispatcher(dispatcher)
-        }
-    }
-
     var activeScreenIndex by remember(visible, initialActiveIndex) { mutableIntStateOf(initialActiveIndex) }
     var subMode by remember(visible, purpose) {
         mutableStateOf(
@@ -192,10 +184,93 @@ internal fun DesktopRegionSelectorOverlay(
     var dragEnd by remember(visible) { mutableStateOf<Offset?>(null) }
     var hoverScreenIndex by remember(visible) { mutableStateOf<Int?>(null) }
     var hoverPos by remember(visible) { mutableStateOf<Offset?>(null) }
+    var hoverGlobalPoint by remember(visible) {
+        mutableStateOf(runCatching { java.awt.MouseInfo.getPointerInfo()?.location }.getOrNull())
+    }
     var videoFormat by remember(visible, initialVideoFormat) { mutableStateOf(initialVideoFormat) }
     var audioSource by remember(visible, initialAudioSource) { mutableStateOf(initialAudioSource) }
 
     val allowWindowAndFull = purpose == CaptureOverlayPurpose.SCREENSHOT || purpose == CaptureOverlayPurpose.VIDEO
+
+    val currentOnCancel by rememberUpdatedState(onCancel)
+    val currentOnToggleSpace by rememberUpdatedState(
+        newValue = {
+            val next = toggleAreaWindowSubMode(
+                current = subMode,
+                purpose = purpose,
+                isDragging = dragScreenIndex != null,
+            )
+            if (next != subMode) {
+                subMode = next
+                val ptr = runCatching { java.awt.MouseInfo.getPointerInfo()?.location }.getOrNull()
+                if (ptr != null) {
+                    hoverGlobalPoint = ptr
+                    val idx = resolvedScreens.indexOfFirst { it.bounds.contains(ptr) }
+                    if (idx >= 0) {
+                        activeScreenIndex = idx
+                        hoverScreenIndex = idx
+                    }
+                }
+            }
+        }
+    )
+    DisposableEffect(visible, allowWindowAndFull) {
+        var spaceKeyHeld = false
+        var lastSpaceToggleMs = 0L
+        fun triggerSpaceToggleDebounced() {
+            val now = System.currentTimeMillis()
+            if (now - lastSpaceToggleMs < 60L) return
+            lastSpaceToggleMs = now
+            currentOnToggleSpace()
+        }
+        val dispatcher = KeyEventDispatcher { event ->
+            when {
+                event.id == AwtKeyEvent.KEY_PRESSED && event.keyCode == AwtKeyEvent.VK_ESCAPE -> {
+                    currentOnCancel()
+                    true
+                }
+                allowWindowAndFull && event.id == AwtKeyEvent.KEY_PRESSED && event.keyCode == AwtKeyEvent.VK_SPACE -> {
+                    val hasMods = (event.modifiersEx and (
+                        AwtKeyEvent.CTRL_DOWN_MASK or
+                            AwtKeyEvent.ALT_DOWN_MASK or
+                            AwtKeyEvent.META_DOWN_MASK or
+                            AwtKeyEvent.SHIFT_DOWN_MASK
+                        )) != 0
+                    if (!hasMods) {
+                        if (!spaceKeyHeld) {
+                            spaceKeyHeld = true
+                            triggerSpaceToggleDebounced()
+                        }
+                        true
+                    } else {
+                        false
+                    }
+                }
+                event.id == AwtKeyEvent.KEY_RELEASED && event.keyCode == AwtKeyEvent.VK_SPACE -> {
+                    spaceKeyHeld = false
+                    allowWindowAndFull
+                }
+                else -> false
+            }
+        }
+        val manager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
+        manager.addKeyEventDispatcher(dispatcher)
+        val stopGlobalEsc = DesktopGlobalHotkeyRegistry.registerEscapeKeyListener {
+            currentOnCancel()
+        }
+        val stopGlobalSpace = if (allowWindowAndFull) {
+            DesktopGlobalHotkeyRegistry.registerSpaceKeyListener {
+                triggerSpaceToggleDebounced()
+            }
+        } else {
+            {}
+        }
+        onDispose {
+            stopGlobalSpace()
+            stopGlobalEsc()
+            manager.removeKeyEventDispatcher(dispatcher)
+        }
+    }
 
     resolvedScreens.forEachIndexed { screenIndex, screenEntry ->
         val screenBounds = screenEntry.bounds
@@ -257,13 +332,18 @@ internal fun DesktopRegionSelectorOverlay(
                     return (loc?.x ?: screenBounds.x).toDouble() to (loc?.y ?: screenBounds.y).toDouble()
                 }
 
-                val hoveredWindow = remember(hoverScreenIndex, hoverPos, windows, subMode, screenBounds, density) {
-                    if (subMode != SelectionSubMode.WINDOW || hoverScreenIndex != screenIndex) null
+                val hoveredWindow = remember(hoverScreenIndex, activeScreenIndex, hoverPos, hoverGlobalPoint, windows, subMode, screenBounds, density) {
+                    if (subMode != SelectionSubMode.WINDOW || (hoverScreenIndex != screenIndex && activeScreenIndex != screenIndex)) null
                     else {
-                        val p = hoverPos ?: return@remember null
-                        val (ox, oy) = currentOrigin()
-                        val globalX = ox + (p.x / density)
-                        val globalY = oy + (p.y / density)
+                        val p = if (hoverScreenIndex == screenIndex) hoverPos else null
+                        val (globalX, globalY) = if (p != null) {
+                            val (ox, oy) = currentOrigin()
+                            (ox + (p.x / density)) to (oy + (p.y / density))
+                        } else {
+                            val gp = hoverGlobalPoint ?: return@remember null
+                            if (!screenBounds.contains(gp)) return@remember null
+                            gp.x.toDouble() to gp.y.toDouble()
+                        }
                         windows.firstOrNull { w ->
                             globalX >= w.x && globalX <= w.x + w.w && globalY >= w.y && globalY <= w.y + w.h
                         }
@@ -281,7 +361,7 @@ internal fun DesktopRegionSelectorOverlay(
                             val e = dragEnd!!
                             Rect(min(s.x, e.x), min(s.y, e.y), max(s.x, e.x), max(s.y, e.y))
                         }
-                        subMode == SelectionSubMode.WINDOW && hoverScreenIndex == screenIndex && hoveredWindow != null -> {
+                        subMode == SelectionSubMode.WINDOW && hoveredWindow != null -> {
                             val (ox, oy) = currentOrigin()
                             Rect(
                                 ((hoveredWindow.x - ox) * density).toFloat(),
@@ -297,7 +377,14 @@ internal fun DesktopRegionSelectorOverlay(
                         modifier = Modifier
                             .fillMaxSize()
                             .focusable()
-                            .pointerHoverIcon(PointerIcon(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR)))
+                            .pointerHoverIcon(
+                                PointerIcon(
+                                    Cursor.getPredefinedCursor(
+                                        if (subMode == SelectionSubMode.WINDOW) Cursor.HAND_CURSOR
+                                        else Cursor.CROSSHAIR_CURSOR
+                                    )
+                                )
+                            )
                             .onPreviewKeyEvent { ev ->
                                 if (ev.type == KeyEventType.KeyDown && ev.key == Key.Escape) {
                                     onCancel()
@@ -469,7 +556,7 @@ internal fun DesktopRegionSelectorOverlay(
                                 )
                                 if (allowWindowAndFull) {
                                     SmallActionChip("Zone", subMode == SelectionSubMode.AREA) { subMode = SelectionSubMode.AREA }
-                                    SmallActionChip("Fenêtre", subMode == SelectionSubMode.WINDOW) { subMode = SelectionSubMode.WINDOW }
+                                    SmallActionChip("Fenêtre (Espace)", subMode == SelectionSubMode.WINDOW) { subMode = SelectionSubMode.WINDOW }
                                     SmallActionChip("Plein écran", subMode == SelectionSubMode.FULLSCREEN) {
                                         subMode = SelectionSubMode.FULLSCREEN
                                         onSelected(
