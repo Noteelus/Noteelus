@@ -377,6 +377,65 @@ class NotesMapPreviewRenderTest {
     }
 
     @Test
+    fun filtersPanelAndOpenNoteInspectorDoNotOverlap() {
+        val graph = sampleGraph()
+        val spaces = listOf(
+            NotesMapSpaceOption(1L, "Travail", AccentColor.Blue),
+            NotesMapSpaceOption(2L, "Perso", AccentColor.Coral),
+            NotesMapSpaceOption(3L, "Maison", AccentColor.Green),
+        )
+        val snapshot = SemanticSettingsSnapshot(isDesktopEngineSupported = true, enabled = true, indexedNoteVectors = 30)
+        var latestFilter = NotesMapFilterState(showFiltersPopover = true)
+
+        TestScene(width = 1100, height = 760, density = 1f) {
+            NoteeTheme(themeMode = ThemeMode.Light, darkBackground = DarkBackground.Graphite, accent = AccentColor.Coral) {
+                var filter by remember { mutableStateOf(latestFilter) }
+                NotesMapContent(
+                    graph = graph,
+                    filterState = filter,
+                    onFilterChange = {
+                        filter = it
+                        latestFilter = it
+                    },
+                    spaces = spaces,
+                    openNoteId = 1L,
+                    selectedNodeId = "n5",
+                    onSelectNode = {},
+                    semanticSnapshot = snapshot,
+                    defaultAccent = AccentColor.Coral,
+                    labels = frenchLabels(),
+                    onOpenNote = {},
+                    onOpenSettings = {},
+                    onReindexNow = {},
+                    onClose = {},
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }.use { scene ->
+            scene.renderFrame()
+
+            val lastFilterRow = scene.texts.firstOrNull { it.first == "Notes non indexées (anneau externe)" }?.second
+            val inspectorTitle = scene.texts.firstOrNull { it.first == "Escapade Lisbonne" }?.second
+            val inspectorOpenBtn = scene.texts.firstOrNull { it.first == "Ouvrir la note" }?.second
+
+            assertTrue(lastFilterRow != null, "Filters panel must be visible alongside the inspector")
+            assertTrue(inspectorTitle != null, "Inspector title must be visible alongside the filters panel")
+            assertTrue(inspectorOpenBtn != null, "Inspector action button must be visible alongside the filters panel")
+            assertTrue(
+                lastFilterRow.bottom < inspectorTitle.top,
+                "Filters panel (bottom=${lastFilterRow.bottom}) must sit strictly above the inspector (top=${inspectorTitle.top})",
+            )
+
+            // Verify clicking a filter row is NOT blocked by the inspector
+            assertTrue(latestFilter.showSemanticEdges)
+            val semanticRow = scene.texts.first { it.first == "Liens sémantiques" }.second
+            scene.clickAt(semanticRow.center.x, semanticRow.center.y)
+            scene.renderFrame()
+            assertFalse(latestFilter.showSemanticEdges, "Filter checkbox must remain clickable while inspector is open")
+        }
+    }
+
+    @Test
     fun renderLightDarkAndLocalRadarPreviewsWithSideRailPlacesCapsule() {
         val outPath = System.getProperty("noteelus.previewOutDir")?.takeIf { it.isNotBlank() }
             ?: System.getenv("NOTEELUS_PREVIEW_OUT_DIR")?.takeIf { it.isNotBlank() }

@@ -2297,7 +2297,7 @@
     <string name="notes_map_diag_reindex">Yeniden dizinle</string>
     <string name="notes_map_diag_open_settings">Anlamsal aramayı etkinleştir</string>
     <string name="notes_map_diag_mobile_hint">Google Drive üzerinden masaüstünden otomatik senkronize edilir.</string>
-    <string name="notes_map_filter_similarity">Anlamsal eşik: %% %1$d</string>
+    <string name="notes_map_filter_similarity">Anlamsal eşik: % %1$d</string>
     <string name="notes_map_filter_semantic">Anlamsal bağlantılar</string>
     <string name="notes_map_filter_explicit">Açık ::note bağlantıları</string>
     <string name="notes_map_filter_media">Ekli medya düğümleri</string>
