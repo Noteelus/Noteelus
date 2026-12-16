@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.225",
+  "version": "1.0.227",
   "publishedAt": "2026-12-16",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.225",
-  "summary": "- Fixed **Google Tasks** sync so deleting a duplicate remote task rebinds to the surviving copy (with canonical smallest-ID convergence across devices) and never soft-deletes local **Agenda** tasks that hold subtasks or Noteelus links. - Removed legacy and backward-compatibility sync workarounds from **Google Tasks**, **Google Calendar** task reminders, and **Agenda Drive** sync for a simpler, direct pipeline. - Added optional `subtasks` support to the **Noteelus MCP** `add_agenda_task` and `update_agenda_task` tools.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.227",
+  "summary": "- Displayed the next undone subtask directly beneath the progress bar on collapsed **Agenda** task cards (Desktop and Mobile) with a one-click completion checkbox and clickable due date. - Scaled up **Agenda** mobile typography, spacing, and touch targets across both **Week** and **Day** views (header controls, Kanban tabs, 2-line task cards, pinned notes, 7-day overview with today highlight, hourly timeline, and magnet quick-tray) without changing Desktop density.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.225-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.225/Noteelus-1.0.225-mac-apple-silicon.pkg",
-      "size": 150300230,
-      "sha256": "f112b94729a6e3a0a59ab2cdd4870fdfc3ee9407efb75171e1f94c3cb81bc938"
+      "name": "Noteelus-1.0.227-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.227/Noteelus-1.0.227-mac-apple-silicon.pkg",
+      "size": 150319774,
+      "sha256": "96fb53941931c0b043f1cc7815044f29b2a8a0db3d4138a6197e1a63bb4be3ce"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.225-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.225/Noteelus-1.0.225-mac-intel.pkg",
-      "size": 163585260,
-      "sha256": "a582baa33d08bcd56236aa17fa442474238a0cf37573a4bd97641392b2eec992"
+      "name": "Noteelus-1.0.227-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.227/Noteelus-1.0.227-mac-intel.pkg",
+      "size": 163612027,
+      "sha256": "6bfe1fe723c65ca8737b91b18676b39f72446f982218fd69ab98516a325f0118"
     },
     "windows": {
-      "name": "Noteelus-1.0.225-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.225/Noteelus-1.0.225-windows.exe",
-      "size": 113385868,
-      "sha256": "925a287aea0882e22ac21d23fbed9e2ba07cb6bb15bf40b3abef06b3b9e4b86a"
+      "name": "Noteelus-1.0.227-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.227/Noteelus-1.0.227-windows.exe",
+      "size": 113407925,
+      "sha256": "b806b9e62798ed4c62afce79f45f4c5cf0df7729ed3354611abaf8fceeb736ca"
     },
     "android": {
-      "name": "Noteelus-1.0.225-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.225/Noteelus-1.0.225-android.apk",
-      "size": 16795826,
-      "sha256": "b9858fad360ce84c05b189d9b7078ba4d0a4ce7a3b056ac5e235f28cc41733bf"
+      "name": "Noteelus-1.0.227-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.227/Noteelus-1.0.227-android.apk",
+      "size": 16795814,
+      "sha256": "cfb614bed2d9602dfc9ee078021dcbd50d4c09ec78060039a91b1340205b9b55"
     }
   }
 }
