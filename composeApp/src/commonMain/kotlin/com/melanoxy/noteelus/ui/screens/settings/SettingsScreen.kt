@@ -385,6 +385,7 @@ fun SettingsScreen(
     initialExpandedSections: Set<SettingsSection> = emptySet(),
     initialSearchQuery: String = "",
 ) {
+    SuppressAppUpdateBanner()
     val coroutineScope = rememberCoroutineScope()
     var isPhoneGuideOpen by remember { mutableStateOf(false) }
     var isUpdateDialogOpen by remember { mutableStateOf(false) }

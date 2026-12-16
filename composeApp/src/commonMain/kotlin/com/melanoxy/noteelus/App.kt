@@ -52,7 +52,9 @@ import com.melanoxy.noteelus.data.update.AvailableUpdate
 import com.melanoxy.noteelus.data.update.isReadyToInstallManual
 import com.melanoxy.noteelus.data.update.isReadyToRestart
 import com.melanoxy.noteelus.ui.screens.settings.AppUpdateBanner
+import com.melanoxy.noteelus.ui.screens.settings.AppUpdateBannerHostState
 import com.melanoxy.noteelus.ui.screens.settings.AppUpdateDialog
+import com.melanoxy.noteelus.ui.screens.settings.LocalAppUpdateBannerHost
 import com.melanoxy.noteelus.ui.screens.settings.LocalAppUpdater
 import kotlinx.coroutines.delay
 import com.melanoxy.noteelus.ui.screens.settings.CrashReportDialog
@@ -387,10 +389,12 @@ fun App(
                 LockScreen(appLock, Modifier.background(MaterialTheme.colorScheme.surfaceVariant).safeDrawingPadding())
             } else {
             // The gifs read Réglages' « Animer les GIF » themselves, so that nothing here composes again for it
+            val updateBannerHost = remember { AppUpdateBannerHostState() }
             CompositionLocalProvider(
                 LocalKeptScroll provides keptScroll,
                 LocalNoteeAnimatesGifs provides userPreferencesRepository.animateGifsFlow,
                 LocalAppUpdater provides appUpdater,
+                LocalAppUpdateBannerHost provides updateBannerHost,
             ) {
             ProvideDriveConflictQueue(driveConflictQueue) {
             val busyMessage by noteeManager.busySnackBarStateFlow.collectAsState()
@@ -514,7 +518,7 @@ fun App(
                         lastReadyToRestart = updateState.isReadyToRestart
                         lastReadyToInstallManual = updateState.isReadyToInstallManual
                     }
-                    val showBanner = bannerUpdate != null && !isUpdateDialogOpen
+                    val showBanner = bannerUpdate != null && !isUpdateDialogOpen && !updateBannerHost.isSuppressed
                     val isDesktop = platformIsDesktop()
                     Box(
                         modifier = Modifier
