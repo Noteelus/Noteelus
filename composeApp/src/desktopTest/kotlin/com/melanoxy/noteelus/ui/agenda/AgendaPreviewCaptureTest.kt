@@ -450,4 +450,181 @@ class AgendaPreviewCaptureTest {
             Locale.setDefault(prevLocale)
         }
     }
+
+    @Test
+    fun renderMobileAgendaComfortablePreviews() {
+        val writeToDisk = System.getenv("NOTEELUS_CAPTURE_AGENDA") == "1"
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.FRANCE)
+        try {
+            val spaces = sampleSpaces()
+            val (today, baseSnapshot) = sampleSnapshot()
+            val previewNowMillis = today.toLocalEpochMillis(12, 52)
+            val callbacks = noopCallbacks()
+            val dir = if (writeToDisk) outDir() else null
+
+            val richBoardTask = AgendaTaskView(
+                task = AgendaTaskEntity(
+                    uuid = "board-id",
+                    spaceId = 1L,
+                    dateIso = null,
+                    weekIso = null,
+                    title = "Carte d'identité renouvellement",
+                    done = false,
+                    priority = false,
+                    boardStatus = AgendaBoardStatus.TODO.wire,
+                    subtasksJson = com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec.encode(
+                        listOf(
+                            AgendaSubtask("s1", "Pré-inscription", done = true),
+                            AgendaSubtask("s2", "Photos d'identité", done = false, dueDateIso = today.toIso()),
+                            AgendaSubtask("s3", "Imprimer justificatif domicile", done = false, linkedNoteUuid = "n-id"),
+                            AgendaSubtask("s4", "RDV Mairie St Cloud", done = false, linkedEventCalendarId = "primary", linkedEventId = "ev-mairie", linkedEventTitle = "Mairie de Saint-Cloud"),
+                            AgendaSubtask("s5", "Récupérer carte ?", done = false),
+                        )
+                    ),
+                ),
+                linkedNoteId = null,
+                linkedNoteTitle = null,
+                resolvedSubtaskNotesByUuid = mapOf(
+                    "n-id" to com.melanoxy.noteelus.data.agenda.AgendaResolvedNoteInfo(10L, "Renouvellement carte d'identitée"),
+                ),
+                resolvedSubtaskEventsById = mapOf(
+                    "primary|ev-mairie" to com.melanoxy.noteelus.data.agenda.AgendaResolvedEventInfo(
+                        calendarId = "primary",
+                        eventId = "ev-mairie",
+                        title = "Mairie de Saint-Cloud",
+                        dateIso = today.toIso(),
+                        colorHex = "#4F9D54",
+                    ),
+                ),
+            )
+            val longBoardTask = AgendaTaskView(
+                task = AgendaTaskEntity(
+                    uuid = "board-oauth",
+                    spaceId = 1L,
+                    dateIso = null,
+                    weekIso = null,
+                    title = "Vérifier validation Branding Google OAuth (Noteelus) + soumettre vidéo démo",
+                    done = false,
+                    priority = false,
+                    boardStatus = AgendaBoardStatus.TODO.wire,
+                    dueDateIso = today.plusDays(1).toIso(),
+                ),
+                linkedNoteId = null,
+                linkedNoteTitle = null,
+            )
+            val waitingTask = AgendaTaskView(
+                task = AgendaTaskEntity(
+                    uuid = "board-wait",
+                    spaceId = 1L,
+                    dateIso = null,
+                    weekIso = null,
+                    title = "Attente retour mairie",
+                    done = false,
+                    priority = false,
+                    boardStatus = AgendaBoardStatus.WAITING.wire,
+                    dueDateIso = today.plusDays(2).toIso(),
+                ),
+                linkedNoteId = null,
+                linkedNoteTitle = null,
+            )
+            val mobileSnapshot = baseSnapshot.copy(
+                boardTodoTasks = listOf(richBoardTask, longBoardTask),
+                boardWaitingTasks = listOf(waitingTask),
+                daySubtasksByDay = mapOf(
+                    today.toIso() to listOf(
+                        AgendaScheduledSubtaskView(
+                            parentTaskUuid = "board-id",
+                            parentTaskTitle = "Carte d'identité renouvellement",
+                            parentTaskPriority = false,
+                            parentTaskBoardStatus = AgendaBoardStatus.TODO.wire,
+                            subtaskView = AgendaSubtaskView(
+                                subtask = AgendaSubtask("s2", "Photos d'identité", done = false, dueDateIso = today.toIso()),
+                                linkedNoteId = null,
+                                linkedNoteTitle = null,
+                            ),
+                        )
+                    ),
+                ),
+            )
+
+            listOf("light" to ThemeMode.Light, "dark" to ThemeMode.Dark).forEach { (suffix, mode) ->
+                // Mobile Semaine (390x844dp at 2x)
+                TestScene(width = 780, height = 1688, density = 2f) {
+                    NoteeTheme(themeMode = mode, darkBackground = DarkBackground.Graphite) {
+                        Box(Modifier.fillMaxSize().background(Notee.colors.windowBg)) {
+                            AgendaMobileContent(
+                                snapshot = mobileSnapshot,
+                                today = today,
+                                selectedDateIso = today.toIso(),
+                                mobileMode = AgendaMobileMode.Week,
+                                onMobileModeChange = {},
+                                spaces = spaces,
+                                activeSpace = spaces.first(),
+                                defaultAccent = AccentColor.Coral,
+                                callbacks = callbacks,
+                                nowMillis = previewNowMillis,
+                            )
+                        }
+                    }
+                }.use { scene ->
+                    val bytes = scene.png()
+                    assertTrue(bytes.isNotEmpty())
+                    dir?.let { File(it, "agenda-mobile-week-$suffix.png").writeBytes(bytes) }
+                }
+
+                // Mobile Jour (390x844dp at 2x)
+                TestScene(width = 780, height = 1688, density = 2f) {
+                    NoteeTheme(themeMode = mode, darkBackground = DarkBackground.Graphite) {
+                        Box(Modifier.fillMaxSize().background(Notee.colors.windowBg)) {
+                            AgendaMobileContent(
+                                snapshot = mobileSnapshot,
+                                today = today,
+                                selectedDateIso = today.toIso(),
+                                mobileMode = AgendaMobileMode.Day,
+                                onMobileModeChange = {},
+                                spaces = spaces,
+                                activeSpace = spaces.first(),
+                                defaultAccent = AccentColor.Coral,
+                                callbacks = callbacks,
+                                nowMillis = previewNowMillis,
+                            )
+                        }
+                    }
+                }.use { scene ->
+                    val bytes = scene.png()
+                    assertTrue(bytes.isNotEmpty())
+                    dir?.let { File(it, "agenda-mobile-day-comfort-$suffix.png").writeBytes(bytes) }
+                }
+
+                // Desktop Board collapsed card with next undone subtask (900x240dp at 2x)
+                TestScene(width = 1800, height = 480, density = 2f) {
+                    NoteeTheme(themeMode = mode, darkBackground = DarkBackground.Graphite) {
+                        Box(Modifier.fillMaxSize().background(Notee.colors.windowBg)) {
+                            com.melanoxy.noteelus.ui.screens.agenda.AgendaBoardPanel(
+                                snapshot = mobileSnapshot,
+                                today = today,
+                                stripOpen = true,
+                                boardHeightDp = 240f,
+                                onBoardHeightChange = {},
+                                hoveredDropStatus = null,
+                                onColumnCoordinatesKnown = { _, _ -> },
+                                onTaskDragStart = { _, _, _ -> },
+                                onTaskDragMove = { _, _ -> },
+                                onTaskDragEnd = {},
+                                onTaskDragCancel = {},
+                                callbacks = callbacks,
+                            )
+                        }
+                    }
+                }.use { scene ->
+                    val bytes = scene.png()
+                    assertTrue(bytes.isNotEmpty())
+                    dir?.let { File(it, "agenda-board-next-subtask-$suffix.png").writeBytes(bytes) }
+                }
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
 }

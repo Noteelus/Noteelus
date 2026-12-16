@@ -213,6 +213,7 @@ fun AgendaDayHourlyTimeline(
     nowMillis: Long? = null,
     focusTarget: AgendaCalendarFocusTarget? = null,
     hoverDelayMillis: Long = AgendaHoverInfoLook.DelayMillis,
+    comfortable: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val effectiveNowMillis = rememberAgendaNowMillis(nowMillis)
@@ -232,7 +233,11 @@ fun AgendaDayHourlyTimeline(
     }
     val totalHours = layout.endHour - layout.startHour
     val totalHeight = hourHeight * totalHours
-    val gutterWidth = if (compact) 26.dp else 40.dp
+    val gutterWidth = when {
+        compact -> 26.dp
+        comfortable -> 46.dp
+        else -> 40.dp
+    }
     val gutterGap = if (compact) 6.dp else 8.dp
     val startBaseMin = layout.startHour * 60
     val endBaseMin = layout.endHour * 60
@@ -287,24 +292,31 @@ fun AgendaDayHourlyTimeline(
                                     .fillMaxWidth()
                                     .height(IntrinsicSize.Min)
                                     .testTag("agenda_timeline_event_${ev.eventId}")
-                                    .clip(RoundedCornerShape(7.dp))
+                                    .clip(RoundedCornerShape(if (comfortable) 9.dp else 7.dp))
                                     .background(stripe.copy(alpha = if (focused) 0.28f else if (isHovered) 0.22f else 0.14f))
                                     .border(
                                         width = if (focused) 1.75.dp else 0.75.dp,
                                         color = if (focused) Notee.colors.accent else stripe.copy(alpha = if (isHovered) 0.70f else 0.35f),
-                                        shape = RoundedCornerShape(7.dp),
+                                        shape = RoundedCornerShape(if (comfortable) 9.dp else 7.dp),
                                     )
                                     .pointerHoverIcon(PointerIcon.Hand)
                                     .clickable(interactionSource = interaction, indication = null) { onEditEvent(evView) }
-                                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                                    .padding(
+                                        horizontal = if (comfortable) 10.dp else 8.dp,
+                                        vertical = if (comfortable) 8.dp else 5.dp,
+                                    ),
                             ) {
-                                Box(Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(999.dp)).background(stripe))
+                                Box(Modifier.width(if (comfortable) 3.5.dp else 3.dp).fillMaxHeight().clip(RoundedCornerShape(999.dp)).background(stripe))
                                 Text(
                                     text = evView.event.title,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     onTextLayout = { titleTruncated = it.hasVisualOverflow },
-                                    style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
+                                    style = NoteeStyle().copy(
+                                        fontSize = if (comfortable) 13.5.sp else 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Notee.colors.text,
+                                    ),
                                     modifier = Modifier.weight(1f),
                                 )
                                 if (spanDays > 1) {
@@ -313,7 +325,7 @@ fun AgendaDayHourlyTimeline(
                                         maxLines = 1,
                                         softWrap = false,
                                         style = NoteeStyle().copy(
-                                            fontSize = 9.5.sp,
+                                            fontSize = if (comfortable) 11.5.sp else 9.5.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = Notee.colors.textMuted,
                                         ),
@@ -384,7 +396,11 @@ fun AgendaDayHourlyTimeline(
                                 softWrap = false,
                                 textAlign = TextAlign.End,
                                 style = NoteeStyle().copy(
-                                    fontSize = if (compact) 9.5.sp else 10.5.sp,
+                                    fontSize = when {
+                                        compact -> 9.5.sp
+                                        comfortable -> 12.sp
+                                        else -> 10.5.sp
+                                    },
                                     fontWeight = if (isSlotHovered) FontWeight.Medium else FontWeight.Normal,
                                     color = if (isSlotHovered) Notee.colors.text else Notee.colors.textHint.copy(alpha = 0.78f),
                                 ),
@@ -578,7 +594,7 @@ fun AgendaDayHourlyTimeline(
                                             overflow = TextOverflow.Ellipsis,
                                             onTextLayout = { titleTruncated = it.hasVisualOverflow },
                                             style = NoteeStyle().copy(
-                                                fontSize = 10.5.sp,
+                                                fontSize = if (comfortable) 12.5.sp else 10.5.sp,
                                                 fontWeight = FontWeight.Medium,
                                                 color = Notee.colors.text,
                                             ),
@@ -607,7 +623,11 @@ fun AgendaDayHourlyTimeline(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             style = NoteeStyle().copy(
-                                                fontSize = if (compact) 9.5.sp else 10.5.sp,
+                                                fontSize = when {
+                                                    compact -> 9.5.sp
+                                                    comfortable -> 12.sp
+                                                    else -> 10.5.sp
+                                                },
                                                 fontWeight = FontWeight.Medium,
                                                 color = Notee.colors.textMuted,
                                             ),
@@ -639,7 +659,11 @@ fun AgendaDayHourlyTimeline(
                                         overflow = TextOverflow.Ellipsis,
                                         onTextLayout = { titleTruncated = it.hasVisualOverflow },
                                         style = NoteeStyle().copy(
-                                            fontSize = if (compact) 11.sp else 12.sp,
+                                            fontSize = when {
+                                                compact -> 11.sp
+                                                comfortable -> 14.sp
+                                                else -> 12.sp
+                                            },
                                             fontWeight = FontWeight.SemiBold,
                                             color = Notee.colors.text,
                                         ),
@@ -681,8 +705,16 @@ fun AgendaDayHourlyTimeline(
                         softWrap = false,
                         textAlign = TextAlign.End,
                         style = NoteeStyle().copy(
-                            fontSize = if (compact) 8.5.sp else 9.5.sp,
-                            lineHeight = if (compact) 9.sp else 10.sp,
+                            fontSize = when {
+                                compact -> 8.5.sp
+                                comfortable -> 11.sp
+                                else -> 9.5.sp
+                            },
+                            lineHeight = when {
+                                compact -> 9.sp
+                                comfortable -> 12.sp
+                                else -> 10.sp
+                            },
                             lineHeightStyle = LineHeightStyle(
                                 alignment = LineHeightStyle.Alignment.Center,
                                 trim = LineHeightStyle.Trim.Both,
