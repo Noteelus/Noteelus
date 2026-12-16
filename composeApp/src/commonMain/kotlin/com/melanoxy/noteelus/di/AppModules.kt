@@ -403,6 +403,9 @@ val repositoryModule = module {
             agendaDao = get(),
             spaceDao = get(),
             scope = get(),
+            beforeSync = {
+                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaDriveSyncService>()?.syncAllAccounts()
+            },
             onLocalUpdated = {
                 koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaDriveSyncService>()?.scheduleSync()
                 koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaCalendarSyncService>()?.scheduleTaskReminderSync()
