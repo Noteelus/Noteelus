@@ -1382,6 +1382,17 @@ class AgendaRepository(
         onMutated()
     }
 
+    suspend fun setTaskSubtasks(taskUuid: String, subtasks: List<AgendaSubtask>) {
+        val current = agendaDao.taskByUuid(taskUuid) ?: return
+        agendaDao.upsertTask(
+            current.copy(
+                subtasksJson = AgendaSubtaskCodec.encode(subtasks),
+                updatedAt = nowMs(),
+            )
+        )
+        onMutated()
+    }
+
     suspend fun reorderTaskSubtasks(taskUuid: String, orderedSubtaskIds: List<String>) {
         val current = agendaDao.taskByUuid(taskUuid) ?: return
         val existing = AgendaSubtaskCodec.decode(current.subtasksJson)

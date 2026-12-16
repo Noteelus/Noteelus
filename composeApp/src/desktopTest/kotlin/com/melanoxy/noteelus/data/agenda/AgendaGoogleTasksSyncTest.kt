@@ -291,25 +291,21 @@ class AgendaGoogleTasksSyncTest {
     }
 
     @Test
-    fun deduplicatesRemoteGoogleTasksAndHealsPhantomTopLevelSubtask() = runTest {
+    fun deduplicatesRemoteGoogleTasksUsingCanonicalSmallestId() = runTest {
         val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
         val space = db.spaceDao().spaceById(spaceId)!!
 
         val parentUuid = repo.addBoardTask(spaceId, "Carte d'identité renouvellement", dueDateIso = null)
         val subId = repo.addTaskSubtask(parentUuid, "Photos d'identité")
         repo.setTaskSubtaskDueDate(parentUuid, subId, "2026-12-16")
-        val waitUuid = repo.addBoardTask(spaceId, "Vérifier validation Branding Google OAuth", dueDateIso = "2026-12-17")
-        // Simulate a stray top-level task previously imported by an older sync from a duplicate remote Google Task
-        val phantomUuid = repo.addBoardTask(spaceId, "Photos d'identité", dueDateIso = "2026-12-16")
-
-        // Remote Google Tasks already contains 2 duplicate entries for BOTH items
-        fakeApi.remoteById["gt-sub-1"] = GoogleTaskItem(
-            id = "gt-sub-1",
-            title = "Photos d'identité",
-            notes = "Carte d'identité renouvellement",
-            dueIso = "2026-12-16",
-            updatedMs = nowMs - 2_000L,
+        val waitUuid = repo.addBoardTask(
+            spaceId,
+            "Vérifier validation Branding Google OAuth",
+            status = AgendaBoardStatus.WAITING,
+            dueDateIso = "2026-12-17",
         )
+
+        // Remote Google Tasks contains 2 duplicate entries for both items
         fakeApi.remoteById["gt-sub-2"] = GoogleTaskItem(
             id = "gt-sub-2",
             title = "Photos d'identité",
@@ -317,11 +313,11 @@ class AgendaGoogleTasksSyncTest {
             dueIso = "2026-12-16",
             updatedMs = nowMs - 1_000L,
         )
-        fakeApi.remoteById["gt-wait-1"] = GoogleTaskItem(
-            id = "gt-wait-1",
-            title = "Vérifier validation Branding Google OAuth",
-            notes = null,
-            dueIso = "2026-12-17",
+        fakeApi.remoteById["gt-sub-1"] = GoogleTaskItem(
+            id = "gt-sub-1",
+            title = "Photos d'identité",
+            notes = "Carte d'identité renouvellement",
+            dueIso = "2026-12-16",
             updatedMs = nowMs - 2_000L,
         )
         fakeApi.remoteById["gt-wait-2"] = GoogleTaskItem(
@@ -331,26 +327,114 @@ class AgendaGoogleTasksSyncTest {
             dueIso = "2026-12-17",
             updatedMs = nowMs - 1_000L,
         )
+        fakeApi.remoteById["gt-wait-1"] = GoogleTaskItem(
+            id = "gt-wait-1",
+            title = "Vérifier validation Branding Google OAuth",
+            notes = null,
+            dueIso = "2026-12-17",
+            updatedMs = nowMs - 2_000L,
+        )
 
         syncService.syncForSpaces(listOf(space))
 
-        // Phantom standalone task matching the active subtask must be soft-deleted locally
         val activeLocalTasks = db.agendaDao().allActiveTasksForSpace(spaceId)
         assertEquals(setOf(parentUuid, waitUuid), activeLocalTasks.map { it.uuid }.toSet())
-        assertTrue(db.agendaDao().taskByUuid(phantomUuid)?.deletedAt != null)
+        assertEquals(AgendaBoardStatus.WAITING.wire, db.agendaDao().taskByUuid(waitUuid)?.boardStatus)
 
-        // Remote Google Tasks must keep ONLY ONE active item per task/subtask (extras deleted, never re-imported)
         val activeRemote = fakeApi.remoteById.values.filter { !it.deleted }
-        assertEquals(1, activeRemote.count { it.title == "Photos d'identité" })
-        assertEquals(1, activeRemote.count { it.title == "Vérifier validation Branding Google OAuth" })
+        assertEquals(listOf("gt-sub-1"), activeRemote.filter { it.title == "Photos d'identité" }.map { it.id })
+        assertEquals(listOf("gt-wait-1"), activeRemote.filter { it.title == "Vérifier validation Branding Google OAuth" }.map { it.id })
         assertEquals(1, activeRemote.count { it.title == "Carte d'identité renouvellement" })
 
-        // Second sync remains completely idempotent with zero new duplicates
+        // Second sync remains idempotent with zero duplicates
         syncService.syncForSpaces(listOf(space))
         assertEquals(setOf(parentUuid, waitUuid), db.agendaDao().allActiveTasksForSpace(spaceId).map { it.uuid }.toSet())
-        val activeRemoteAfter = fakeApi.remoteById.values.filter { !it.deleted }
-        assertEquals(1, activeRemoteAfter.count { it.title == "Photos d'identité" })
-        assertEquals(1, activeRemoteAfter.count { it.title == "Vérifier validation Branding Google OAuth" })
+        assertEquals(3, fakeApi.remoteById.values.count { !it.deleted })
+    }
+
+    @Test
+    fun rebindsWhenMappedRemoteDeletedWhileDuplicateSurvivesAndProtectsRichTasks() = runTest {
+        val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        val space = db.spaceDao().spaceById(spaceId)!!
+
+        val richUuid = repo.addBoardTask(spaceId, "Carte d'identité renouvellement", dueDateIso = null)
+        val sub1 = repo.addTaskSubtask(richUuid, "Pré-inscription")
+        repo.toggleTaskSubtask(richUuid, sub1)
+        val sub2 = repo.addTaskSubtask(richUuid, "Photos d'identité")
+        repo.setTaskSubtaskDueDate(richUuid, sub2, "2026-12-16")
+        val waitUuid = repo.addBoardTask(
+            spaceId,
+            "Vérifier validation Branding Google OAuth",
+            status = AgendaBoardStatus.WAITING,
+            dueDateIso = "2026-12-17",
+        )
+        val bareUuid = repo.addBoardTask(spaceId, "Acheter timbres", dueDateIso = "2026-12-18")
+
+        syncService.syncForSpaces(listOf(space))
+        val mappingsBefore = db.agendaDao().googleTaskSyncsForAccount("perso@example.com").associateBy { it.localKey }
+        val richRemoteId = mappingsBefore["task:$richUuid"]!!.googleTaskId
+        val waitRemoteId = mappingsBefore["task:$waitUuid"]!!.googleTaskId
+        val bareRemoteId = mappingsBefore["task:$bareUuid"]!!.googleTaskId
+
+        // Simulate remote deletions:
+        // - richUuid's Google Task is deleted with NO duplicate -> must NEVER destroy the rich task or its subtasks!
+        // - waitUuid's mapped Google Task is deleted while a duplicate remote copy survives -> must rebind and preserve WAITING!
+        // - bareUuid's Google Task is deleted with NO duplicate -> soft-deleted normally
+        nowMs += 5_000L
+        fakeApi.remoteById[richRemoteId] = fakeApi.remoteById[richRemoteId]!!.copy(deleted = true, updatedMs = nowMs)
+        fakeApi.remoteById[waitRemoteId] = fakeApi.remoteById[waitRemoteId]!!.copy(deleted = true, updatedMs = nowMs)
+        fakeApi.remoteById["gt-wait-survivor"] = GoogleTaskItem(
+            id = "gt-wait-survivor",
+            title = "Vérifier validation Branding Google OAuth",
+            dueIso = "2026-12-17",
+            updatedMs = nowMs,
+        )
+        fakeApi.remoteById[bareRemoteId] = fakeApi.remoteById[bareRemoteId]!!.copy(deleted = true, updatedMs = nowMs)
+
+        syncService.syncForSpaces(listOf(space))
+
+        val richAfter = db.agendaDao().taskByUuid(richUuid)!!
+        assertNull(richAfter.deletedAt, "Rich task with subtasks must never be soft-deleted by Google Tasks")
+        val subtasksAfter = com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec.decode(richAfter.subtasksJson)
+        assertEquals(listOf("Pré-inscription", "Photos d'identité"), subtasksAfter.map { it.title })
+
+        val waitAfter = db.agendaDao().taskByUuid(waitUuid)!!
+        assertNull(waitAfter.deletedAt, "Task with surviving remote duplicate must be rebound, not deleted")
+        assertEquals(AgendaBoardStatus.WAITING.wire, waitAfter.boardStatus)
+        val waitMappingAfter = db.agendaDao().googleTaskSyncsForAccount("perso@example.com")
+            .single { it.localKey == "task:$waitUuid" }
+        assertEquals("gt-wait-survivor", waitMappingAfter.googleTaskId)
+
+        assertTrue(db.agendaDao().taskByUuid(bareUuid)?.deletedAt != null, "Bare task deleted remotely with no survivor should be soft-deleted")
+        assertEquals(setOf(richUuid, waitUuid), db.agendaDao().allActiveTasksForSpace(spaceId).map { it.uuid }.toSet())
+    }
+
+    @Test
+    fun phase2RebindsToSmallerCanonicalIdAndDeletesLargerMappedDuplicate() = runTest {
+        val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        val space = db.spaceDao().spaceById(spaceId)!!
+
+        val taskUuid = repo.addBoardTask(spaceId, "Vérifier OAuth", status = AgendaBoardStatus.WAITING, dueDateIso = "2026-12-17")
+        syncService.syncForSpaces(listOf(space))
+
+        val mappedBefore = db.agendaDao().googleTaskSyncsForAccount("perso@example.com").single()
+        val largerId = mappedBefore.googleTaskId // e.g. "gtask-1"
+        val smallerId = "aa-canonical-1" // lexicographically smaller than "gtask-1"
+        fakeApi.remoteById[smallerId] = GoogleTaskItem(
+            id = smallerId,
+            title = "Vérifier OAuth",
+            dueIso = "2026-12-17",
+            updatedMs = nowMs,
+        )
+
+        syncService.syncForSpaces(listOf(space))
+
+        val mappedAfter = db.agendaDao().googleTaskSyncsForAccount("perso@example.com").single()
+        assertEquals(smallerId, mappedAfter.googleTaskId)
+        assertTrue(fakeApi.remoteById[largerId]?.deleted == true)
+        assertFalse(fakeApi.remoteById[smallerId]?.deleted == true)
+        assertEquals(AgendaBoardStatus.WAITING.wire, db.agendaDao().taskByUuid(taskUuid)?.boardStatus)
+        assertEquals(listOf(taskUuid), db.agendaDao().allActiveTasksForSpace(spaceId).map { it.uuid })
     }
 
     @Test

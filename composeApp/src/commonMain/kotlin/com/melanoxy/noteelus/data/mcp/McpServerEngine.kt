@@ -9,6 +9,7 @@ import com.melanoxy.noteelus.data.drive.mimeTypeOf
 import com.melanoxy.noteelus.data.local.dao.ContainerDao
 import com.melanoxy.noteelus.data.local.dao.DocumentFileDao
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
@@ -1334,14 +1335,17 @@ class McpServerEngine(
         if (dueDateIso != null && AgendaDate.parse(dueDateIso) == null) {
             return@withAgenda McpToolCallResult.error("Invalid ISO due_date '$dueDateIso'.", code = "INVALID_PARAMS")
         }
+        val (parsedSubtasks, subtasksErr) = parseMcpSubtasks(args, tree)
+        if (subtasksErr != null) return@withAgenda subtasksErr
+        val subtasks = parsedSubtasks ?: emptyList()
 
         val taskUuid = when {
-            dateIso != null -> repo.addDayTask(branch.space.id, dateIso, title, priority, linkedNoteUuid)
-            boardStatusRaw != null || dueDateIso != null -> {
+            dateIso != null -> repo.addDayTask(branch.space.id, dateIso, title, priority, linkedNoteUuid, subtasks = subtasks)
+            boardStatusRaw != null || dueDateIso != null || subtasks.isNotEmpty() -> {
                 val status = AgendaBoardStatus.fromWire(boardStatusRaw) ?: AgendaBoardStatus.TODO
-                repo.addBoardTask(branch.space.id, title, status, priority, dueDateIso, linkedNoteUuid)
+                repo.addBoardTask(branch.space.id, title, status, priority, dueDateIso, linkedNoteUuid, subtasks = subtasks)
             }
-            else -> repo.addWeeklyTask(branch.space.id, weekIso ?: AgendaDate.today(clock).isoWeekKey(), title, linkedNoteUuid)
+            else -> repo.addWeeklyTask(branch.space.id, weekIso ?: AgendaDate.today(clock).isoWeekKey(), title, linkedNoteUuid, subtasks = subtasks)
         }
         McpToolCallResult.json(buildJsonObject {
             put("ok", true)
@@ -1359,6 +1363,8 @@ class McpServerEngine(
         if (tree.spaces.none { it.space.id == taskSpace }) {
             return@withAgenda McpToolCallResult.error("Agenda task belongs to a Space not allowed by MCP settings.", code = "SPACE_FORBIDDEN")
         }
+        val (parsedSubtasks, subtasksErr) = parseMcpSubtasks(args, tree)
+        if (subtasksErr != null) return@withAgenda subtasksErr
         args.str("title")?.trim()?.takeIf { it.isNotEmpty() }?.let { repo.updateTaskTitle(taskUuid, it) }
         args.str("board_status")?.trim()?.uppercase()?.let { raw ->
             val status = AgendaBoardStatus.fromWire(raw)
@@ -1381,7 +1387,52 @@ class McpServerEngine(
             }
             repo.linkNoteToTask(taskUuid, raw.takeIf { it.isNotEmpty() })
         }
+        if (parsedSubtasks != null) {
+            repo.setTaskSubtasks(taskUuid, parsedSubtasks)
+        }
         McpToolCallResult.json(buildJsonObject { put("ok", true); put("task_uuid", taskUuid) })
+    }
+
+    private suspend fun parseMcpSubtasks(
+        args: JsonObject,
+        tree: SpacesTree,
+    ): Pair<List<AgendaSubtask>?, McpToolCallResult?> {
+        if ("subtasks" !in args) return null to null
+        val arr = args["subtasks"] as? JsonArray
+            ?: return null to McpToolCallResult.error("subtasks must be an array of objects.", code = "INVALID_PARAMS")
+        val result = ArrayList<AgendaSubtask>(arr.size)
+        for (el in arr) {
+            val obj = el as? JsonObject
+                ?: return null to McpToolCallResult.error("Each subtask must be a JSON object.", code = "INVALID_PARAMS")
+            val title = obj.str("title")?.trim().orEmpty()
+            if (title.isEmpty()) {
+                return null to McpToolCallResult.error("Subtask title must not be empty.", code = "INVALID_PARAMS")
+            }
+            val dueDate = obj.str("due_date")?.trim()?.takeIf { it.isNotEmpty() }
+            if (dueDate != null && AgendaDate.parse(dueDate) == null) {
+                return null to McpToolCallResult.error("Invalid subtask ISO due_date '$dueDate'.", code = "INVALID_PARAMS")
+            }
+            val linkedNoteUuid = obj.str("linked_note_uuid")?.trim()?.takeIf { it.isNotEmpty() }
+            if (linkedNoteUuid != null && resolveAccessibleNote(linkedNoteUuid, null, tree) == null) {
+                return null to McpToolCallResult.error("Subtask linked_note_uuid '$linkedNoteUuid' not found or not accessible.", code = "NOTE_NOT_FOUND")
+            }
+            result += AgendaSubtask(
+                id = obj.str("id")?.trim()?.takeIf { it.isNotEmpty() } ?: Uuid.random().toString(),
+                title = title,
+                done = obj.bool("done") ?: false,
+                dueDateIso = dueDate,
+                linkedNoteUuid = linkedNoteUuid,
+                linkedAttachmentName = obj.str("linked_attachment_name")?.trim()?.takeIf { it.isNotEmpty() },
+                linkedAttachmentLabel = obj.str("linked_attachment_label")?.trim()?.takeIf { it.isNotEmpty() },
+                linkedEventCalendarId = obj.str("linked_event_calendar_id")?.trim()?.takeIf { it.isNotEmpty() },
+                linkedEventId = obj.str("linked_event_id")?.trim()?.takeIf { it.isNotEmpty() },
+                linkedEventTitle = obj.str("linked_event_title")?.trim()?.takeIf { it.isNotEmpty() },
+                linkedTaskUuid = obj.str("linked_task_uuid")?.trim()?.takeIf { it.isNotEmpty() },
+                linkedTaskTitle = obj.str("linked_task_title")?.trim()?.takeIf { it.isNotEmpty() },
+                remindersEnabled = obj.bool("reminders_enabled") ?: false,
+            )
+        }
+        return result to null
     }
 
     private suspend fun toolDeleteAgendaTask(args: JsonObject): McpToolCallResult = withAgenda { repo, tree ->

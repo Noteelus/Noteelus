@@ -179,8 +179,8 @@ class AgendaCalendarSyncService(
                 calendarsByAccountFlow.value = calendarsByAccountFlow.value + (email.lowercase() to calendars)
                 val primaryCal = calendars.firstOrNull { it.primary }
                 if (primaryCal != null && primaryCal.id != "primary") {
-                    val legacyPrimaryRows = agendaDao.calendarEventsForCalendar(email, "primary")
-                    for (row in legacyPrimaryRows) {
+                    val primaryAliasRows = agendaDao.calendarEventsForCalendar(email, "primary")
+                    for (row in primaryAliasRows) {
                         agendaDao.deleteCalendarEventByKey(email, "primary", row.eventId)
                         val existingReal = agendaDao.calendarEventByKey(email, primaryCal.id, row.eventId)
                         if (existingReal == null || row.dirtyOp != null) {
@@ -833,9 +833,8 @@ class AgendaCalendarSyncService(
                     task.deletedAt == null && !task.done && task.boardStatus != AgendaBoardStatus.DONE.wire
                 }
             }
-            val coveredTitleDates = HashSet<Pair<String, String>>()
 
-            // Pass 1: scheduled subtasks with reminders explicitly opted-in (never retroactive for legacy items)
+            // Scheduled subtasks with reminders explicitly enabled
             for (task in activeTasks) {
                 val taskTitle = task.title.trim()
                 val subtasks = AgendaSubtaskCodec.decode(task.subtasksJson)
@@ -845,9 +844,6 @@ class AgendaCalendarSyncService(
                     if (subDate < today) continue
                     val subTitle = sub.title.trim()
                     if (subTitle.isEmpty()) continue
-                    val dateIso = subDate.toIso()
-                    val sig = subTitle.lowercase() to dateIso
-                    if (!coveredTitleDates.add(sig)) continue
                     val summary = if (taskTitle.isNotEmpty()) {
                         "☑ $subTitle ($taskTitle)"
                     } else {
@@ -855,12 +851,12 @@ class AgendaCalendarSyncService(
                     }
                     desired["sub:${task.uuid}:${sub.id}"] = DesiredTaskReminder(
                         summary = summary.take(MAX_TASK_REMINDER_TITLE_LEN),
-                        dateIso = dateIso,
+                        dateIso = subDate.toIso(),
                     )
                 }
             }
 
-            // Pass 2: top-level scheduled tasks with reminders explicitly opted-in (skipping subtask duplicates)
+            // Top-level scheduled tasks with reminders explicitly enabled
             for (task in activeTasks) {
                 if (!task.remindersEnabled) continue
                 val taskTitle = task.title.trim()
@@ -869,12 +865,9 @@ class AgendaCalendarSyncService(
                     ?: task.dateIso?.takeIf { it.isNotBlank() }
                 val taskDate = AgendaDate.parse(taskDateIso) ?: continue
                 if (taskDate < today) continue
-                val dateIso = taskDate.toIso()
-                val sig = taskTitle.lowercase() to dateIso
-                if (!coveredTitleDates.add(sig)) continue
                 desired["task:${task.uuid}"] = DesiredTaskReminder(
                     summary = "☑ $taskTitle".take(MAX_TASK_REMINDER_TITLE_LEN),
-                    dateIso = dateIso,
+                    dateIso = taskDate.toIso(),
                 )
             }
         }
@@ -885,21 +878,10 @@ class AgendaCalendarSyncService(
         val remoteByKey = linkedMapOf<String, GoogleCalendarTaskReminderEvent>()
         val deleteIds = linkedSetOf<String>()
         for (remote in remoteItems) {
-            if (remote.taskKey.isBlank() || remote.taskKey !in desired) {
-                deleteIds += remote.eventId
-                continue
-            }
-            val current = remoteByKey[remote.taskKey]
-            if (current == null) {
+            if (remote.taskKey in desired && remote.eventId == deterministicTaskReminderEventId(remote.taskKey)) {
                 remoteByKey[remote.taskKey] = remote
             } else {
-                val deterministicId = deterministicTaskReminderEventId(remote.taskKey)
-                if (remote.eventId == deterministicId && current.eventId != deterministicId) {
-                    deleteIds += current.eventId
-                    remoteByKey[remote.taskKey] = remote
-                } else {
-                    deleteIds += remote.eventId
-                }
+                deleteIds += remote.eventId
             }
         }
 
@@ -925,7 +907,7 @@ class AgendaCalendarSyncService(
                             NOTEELUS_EXT_KIND_KEY to NOTEELUS_EXT_KIND_TASK_REMINDER,
                             NOTEELUS_EXT_TASK_KEY to taskKey,
                         ),
-                        deterministicEventId = if (existing == null) deterministicTaskReminderEventId(taskKey) else null,
+                        deterministicEventId = deterministicTaskReminderEventId(taskKey),
                     ),
                 )
             }

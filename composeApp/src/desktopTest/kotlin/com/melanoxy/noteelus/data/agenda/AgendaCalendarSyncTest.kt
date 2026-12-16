@@ -893,7 +893,7 @@ class AgendaCalendarSyncTest {
     }
 
     @Test
-    fun syncTaskRemindersUsesDeterministicIdsDeduplicatesSubtaskCollisionsAndCleansUpWhenDisabled() = runTest {
+    fun syncTaskRemindersUsesDeterministicIdsDeletesNonDeterministicAndCleansUpWhenDisabled() = runTest {
         val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
         val space = db.spaceDao().spaceById(spaceId)!!
         val repo = AgendaRepository(db.agendaDao(), db.noteDao(), db.folderDao(), db.containerDao())
@@ -908,25 +908,30 @@ class AgendaCalendarSyncTest {
                 AgendaSubtask(id = "sub-1", title = "Photos d'identité", dueDateIso = targetDate.toIso(), remindersEnabled = true),
             ),
         )
-        // Even if a stray bare top-level task shares the exact same title & date, only 1 shadow event must exist
-        repo.addBoardTask(
+        // A separate task with the same short subtask title under a different parent keeps its own independent reminder
+        val otherParentUuid = repo.addBoardTask(
             spaceId = spaceId,
-            title = "Photos d'identité",
-            dueDateIso = targetDate.toIso(),
+            title = "Passeport",
+            dueDateIso = null,
             remindersEnabled = true,
+            subtasks = listOf(
+                AgendaSubtask(id = "sub-2", title = "Photos d'identité", dueDateIso = targetDate.toIso(), remindersEnabled = true),
+            ),
         )
 
         val subKey = "sub:$parentUuid:sub-1"
+        val otherSubKey = "sub:$otherParentUuid:sub-2"
         val detId = deterministicTaskReminderEventId(subKey)
+        val otherDetId = deterministicTaskReminderEventId(otherSubKey)
         assertTrue(detId.length in 5..1024)
         assertTrue(detId.all { it in '0'..'9' || it in 'a'..'v' }, "Must be valid RFC 2938 base32hex: $detId")
 
-        // Pre-seed a stale orphan bare task shadow event + a duplicate same-key shadow event on Google Calendar
+        // Pre-seed an obsolete orphan shadow event + a non-deterministic duplicate for subKey
         fakeApi.taskReminderEvents["orphan-bare-id"] = GoogleCalendarTaskReminderEvent(
             eventId = "orphan-bare-id",
             calendarId = "primary",
-            taskKey = "task:old-phantom",
-            title = "☑ Photos d'identité",
+            taskKey = "task:removed",
+            title = "☑ Ancienne tâche",
             dateIso = targetDate.toIso(),
             hasDefaultReminders = true,
         )
@@ -949,9 +954,10 @@ class AgendaCalendarSyncTest {
 
         syncService.syncForSpaces(listOf(space), targetDate)
 
-        // Only the single deterministic subtask shadow event remains; both the bare orphan and the random duplicate are deleted
-        assertEquals(listOf(detId), fakeApi.taskReminderEvents.keys.toList())
+        // Only the deterministic shadow events remain; orphan and non-deterministic duplicate are deleted
+        assertEquals(setOf(detId, otherDetId), fakeApi.taskReminderEvents.keys)
         assertEquals("☑ Photos d'identité (Carte d'identité renouvellement)", fakeApi.taskReminderEvents[detId]?.title)
+        assertEquals("☑ Photos d'identité (Passeport)", fakeApi.taskReminderEvents[otherDetId]?.title)
         assertTrue("orphan-bare-id" in fakeApi.deletedIds)
         assertTrue("dup-random-id" in fakeApi.deletedIds)
 
@@ -960,6 +966,7 @@ class AgendaCalendarSyncTest {
         syncService.syncTaskRemindersForSpaces(listOf(space))
         assertEquals(0, fakeApi.taskReminderEvents.size)
         assertTrue(detId in fakeApi.deletedIds)
+        assertTrue(otherDetId in fakeApi.deletedIds)
     }
 
     @Test
