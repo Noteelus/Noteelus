@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.229] - 2026-12-16
+- Fixed **Agenda** Google Tasks sync creating duplicate tasks, phantom top-level copies of subtasks, and resurrecting deleted tasks across devices by always pulling Google Drive `agenda.json` before reconciling with Google Tasks and automatically cleaning up bare local/remote duplicates.
+
 ## [1.0.228] - 2026-12-16
 - Simplified in-app update notifications to a single dismissible floating banner (plus subtle indicator dots and the **Settings > About** update row) by removing the duplicate update cards from **Settings** and the mobile drawer, and hiding the floating banner while mobile overlays or the update dialog are open.
 
