@@ -322,4 +322,52 @@ class ScrollStitcherTest {
         assertEquals(28, r40.dy)
         assertEquals(viewportH + 40, stitcher.currentTotalHeight)
     }
+
+    /**
+     * Simulates a 2x Retina webpage downscaled to 1x (as `captureRectBgra` delivers on macOS)
+     * with fractional 0.5px scroll offsets (odd Retina pixels) plus rapid 60%-viewport steps.
+     */
+    @Test
+    fun handlesSubPixelRetinaScrollPhaseShiftsAndFastScroll() {
+        val w2x = 600
+        val h2x = 2400
+        val doc2x = makeWhiteTextWebpage(w2x, h2x, topBlankRows = 40)
+
+        fun captureDownscaled1x(scrollOffset2x: Int, viewportH1x: Int): ScrollFrame {
+            val w1x = w2x / 2
+            val out = IntArray(w1x * viewportH1x)
+            for (y in 0 until viewportH1x) {
+                val y2 = scrollOffset2x + y * 2
+                for (x in 0 until w1x) {
+                    val x2 = x * 2
+                    val p00 = doc2x[y2 * w2x + x2]
+                    val p01 = doc2x[y2 * w2x + x2 + 1]
+                    val p10 = doc2x[(y2 + 1) * w2x + x2]
+                    val p11 = doc2x[(y2 + 1) * w2x + x2 + 1]
+                    val r = (((p00 ushr 16) and 0xFF) + ((p01 ushr 16) and 0xFF) + ((p10 ushr 16) and 0xFF) + ((p11 ushr 16) and 0xFF) + 2) ushr 2
+                    val g = (((p00 ushr 8) and 0xFF) + ((p01 ushr 8) and 0xFF) + ((p10 ushr 8) and 0xFF) + ((p11 ushr 8) and 0xFF) + 2) ushr 2
+                    val b = ((p00 and 0xFF) + (p01 and 0xFF) + (p10 and 0xFF) + (p11 and 0xFF) + 2) ushr 2
+                    out[y * w1x + x] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+                }
+            }
+            return ScrollFrame(w1x, viewportH1x, out)
+        }
+
+        val viewportH1x = 220
+        val stitcher = ScrollStitcher()
+        // Mix of odd Retina offsets (0.5px phase shifts at 1x) + fast jumps (~130px = ~60% viewport) + back-and-forth
+        val offsets2x = listOf(0, 61, 137, 295, 541, 413, 541, 799, 1045)
+        for ((idx, off2x) in offsets2x.withIndex()) {
+            val res = stitcher.addFrame(captureDownscaled1x(off2x, viewportH1x))
+            assertTrue(
+                res !is StitchStepResult.NoMatch,
+                "Step #$idx (offset2x=$off2x) unexpectedly lost tracking: $res",
+            )
+        }
+        val expected1x = viewportH1x + (1045 / 2)
+        assertTrue(
+            kotlin.math.abs(stitcher.currentTotalHeight - expected1x) <= 2,
+            "Expected total height near $expected1x (±2px), got ${stitcher.currentTotalHeight}",
+        )
+    }
 }

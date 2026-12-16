@@ -418,6 +418,7 @@ static BOOL ncap_is_capture_window_title(NSString *title) {
             @"Aperçu presse-papiers étendu",
             @"Noteelus Webclip",
             @"Noteelus Scroll Capture",
+            @"Noteelus Scroll Border",
             nil
         ];
     });
@@ -601,6 +602,11 @@ void ncap_configure_overlay_window(const char *windowTitleUtf8, int32_t levelKin
                 if (levelKind == 0) {
                     win.animationBehavior = NSWindowAnimationBehaviorNone;
                     win.hasShadow = NO;
+                }
+                if ([target isEqualToString:@"Noteelus Scroll Border"]) {
+                    win.hasShadow = NO;
+                    win.ignoresMouseEvents = YES;
+                    win.sharingType = NSWindowSharingNone;
                 }
                 [win orderFrontRegardless];
             }
