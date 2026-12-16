@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.227] - 2026-12-16
+- Displayed the next undone subtask directly beneath the progress bar on collapsed **Agenda** task cards (Desktop and Mobile) with a one-click completion checkbox and clickable due date.
+- Scaled up **Agenda** mobile typography, spacing, and touch targets across both **Week** and **Day** views (header controls, Kanban tabs, 2-line task cards, pinned notes, 7-day overview with today highlight, hourly timeline, and magnet quick-tray) without changing Desktop density.
+
 ## [1.0.226] - 2026-12-16
 - Fixed **Notes Map** canvas clipping so panning the graph never draws nodes or edges over the left sidebar, action bar, or top bar.
 - Fixed **Notes Map** right-rail layout so the **Filters** panel stacks cleanly above the open note inspector without overlapping, and fixed the duplicate `%%` in the similarity threshold label.
