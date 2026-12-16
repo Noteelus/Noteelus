@@ -422,7 +422,7 @@ class AgendaPreviewCaptureTest {
                                     AgendaSubtask("s2", "Enregistrer vidéo démo OAuth", done = false, dueDateIso = "2026-12-10"),
                                 ),
                                 onDismiss = {},
-                                onSave = { _, _, _, _, _ -> },
+                                onSave = { _, _, _, _, _, _ -> },
                             )
                         }
                     }

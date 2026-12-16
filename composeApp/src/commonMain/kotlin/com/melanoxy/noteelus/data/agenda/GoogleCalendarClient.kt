@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.data.agenda
 
 import com.melanoxy.noteelus.data.drive.DriveException
+import com.melanoxy.noteelus.data.drive.sha256Hex
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
 import com.melanoxy.noteelus.data.services.localTimeZoneId
 import io.ktor.client.HttpClient
@@ -27,6 +28,14 @@ private const val CALENDAR_BASE_URL = "https://www.googleapis.com/calendar/v3"
 internal const val NOTEELUS_EXT_KIND_KEY = "noteelusKind"
 internal const val NOTEELUS_EXT_KIND_TASK_REMINDER = "task_reminder"
 internal const val NOTEELUS_EXT_TASK_KEY = "noteelusTaskKey"
+internal const val NOTEELUS_EXT_REMIND_KEY = "noteelusRemind"
+
+/**
+ * Deterministic Google Calendar v3 event ID (RFC 2938 base32hex `[a-v0-9]`, 36 chars)
+ * for a Noteelus shadow task-reminder event, preventing concurrent multi-device duplicates.
+ */
+internal fun deterministicTaskReminderEventId(taskKey: String): String =
+    "ntls" + sha256Hex("noteelus:task_reminder:$taskKey").take(32)
 private const val GOOGLE_CALENDAR_MAX_REMINDER_MINUTES = 40_320
 private const val GOOGLE_CALENDAR_MAX_REMINDER_OVERRIDES = 5
 private const val ALL_DAY_BEFORE_0900_MINUTES = 900 // 15h before 00:00 of start.date (= J-1 at 09:00)
@@ -96,6 +105,8 @@ data class GoogleCalendarEvent(
     val etag: String? = null,
     val recurrenceRule: String? = null,
     val cancelled: Boolean = false,
+    /** Explicit opt-in/out flag synced via `extendedProperties.private.noteelusRemind` (null = external/legacy event). */
+    val noteelusRemindersEnabled: Boolean? = null,
 )
 
 enum class AgendaEventRecurrence(val rrule: String?) {
@@ -144,6 +155,10 @@ data class GoogleCalendarEventDraft(
     val privateExtendedProperties: Map<String, String> = emptyMap(),
     /** Optional inclusive end date (`YYYY-MM-DD`) for multi-day events. Null defaults to [dateIso]. */
     val endDateIso: String? = null,
+    /** Optional deterministic base32hex event ID used on POST (falls back to PATCH on HTTP 409). */
+    val deterministicEventId: String? = null,
+    /** Explicit Noteelus reminder opt-in for this event (null = inherit existing on edit, or default on create). */
+    val remindersEnabled: Boolean? = null,
 ) {
     fun resolvedEndDate(startDate: AgendaDate): AgendaDate {
         val parsed = AgendaDate.parse(endDateIso)
@@ -306,13 +321,40 @@ class GoogleCalendarClient(
         val encodedCal = calendarId.encodeURLPathPart()
         val date = AgendaDate.parse(draft.dateIso) ?: error("Invalid dateIso: ${draft.dateIso}")
         val endDate = draft.resolvedEndDate(date)
-        val payload = buildEventPayloadJson(draft)
-        val (method, url) = if (existingEventId != null && !existingEventId.startsWith("local:")) {
-            HttpMethod.Patch to "$CALENDAR_BASE_URL/calendars/$encodedCal/events/${existingEventId.encodeURLPathPart()}"
+        val isPatch = existingEventId != null && !existingEventId.startsWith("local:")
+        val deterministicId = draft.deterministicEventId?.takeIf { it.isNotBlank() && !isPatch }
+        val body = if (isPatch) {
+            val payload = buildEventPayloadJson(draft, includeId = false, forceConfirmedStatus = false)
+            authorizedCall(
+                accountEmail,
+                HttpMethod.Patch,
+                "$CALENDAR_BASE_URL/calendars/$encodedCal/events/${existingEventId.encodeURLPathPart()}",
+                payload,
+            )
+        } else if (deterministicId != null) {
+            val postPayload = buildEventPayloadJson(draft, includeId = true, forceConfirmedStatus = false)
+            try {
+                authorizedCall(
+                    accountEmail,
+                    HttpMethod.Post,
+                    "$CALENDAR_BASE_URL/calendars/$encodedCal/events",
+                    postPayload,
+                )
+            } catch (e: DriveException.Http) {
+                if (e.status != 409) throw e
+                // Event ID already exists (concurrent device create or previously cancelled tombstone): revive/update it.
+                val patchPayload = buildEventPayloadJson(draft, includeId = false, forceConfirmedStatus = true)
+                authorizedCall(
+                    accountEmail,
+                    HttpMethod.Patch,
+                    "$CALENDAR_BASE_URL/calendars/$encodedCal/events/${deterministicId.encodeURLPathPart()}",
+                    patchPayload,
+                )
+            }
         } else {
-            HttpMethod.Post to "$CALENDAR_BASE_URL/calendars/$encodedCal/events"
+            val payload = buildEventPayloadJson(draft, includeId = false, forceConfirmedStatus = false)
+            authorizedCall(accountEmail, HttpMethod.Post, "$CALENDAR_BASE_URL/calendars/$encodedCal/events", payload)
         }
-        val body = authorizedCall(accountEmail, method, url, payload)
         val parsed = calJson.decodeFromString<EventItem>(body)
         return parseEventItem(calendarId, parsed)
             ?: GoogleCalendarEvent(
@@ -329,7 +371,12 @@ class GoogleCalendarClient(
         if (eventId.startsWith("local:")) return
         val encodedCal = calendarId.encodeURLPathPart()
         val encodedEv = eventId.encodeURLPathPart()
-        authorizedCall(accountEmail, HttpMethod.Delete, "$CALENDAR_BASE_URL/calendars/$encodedCal/events/$encodedEv")
+        try {
+            authorizedCall(accountEmail, HttpMethod.Delete, "$CALENDAR_BASE_URL/calendars/$encodedCal/events/$encodedEv")
+        } catch (e: DriveException.Http) {
+            if (e.status == 404 || e.status == 410) return
+            throw e
+        }
     }
 
     private suspend fun authorizedCall(
@@ -376,10 +423,20 @@ class GoogleCalendarClient(
         parseGoogleCalendarEventItem(calendarId, item)
 }
 
-internal fun buildEventPayloadJson(draft: GoogleCalendarEventDraft): String {
+internal fun buildEventPayloadJson(
+    draft: GoogleCalendarEventDraft,
+    includeId: Boolean = false,
+    forceConfirmedStatus: Boolean = false,
+): String {
     val date = AgendaDate.parse(draft.dateIso) ?: error("Invalid dateIso: ${draft.dateIso}")
     val endDate = draft.resolvedEndDate(date)
     val payload = buildJsonObject {
+        if (includeId && !draft.deterministicEventId.isNullOrBlank()) {
+            put("id", draft.deterministicEventId)
+        }
+        if (forceConfirmedStatus) {
+            put("status", "confirmed")
+        }
         put("summary", draft.title.trim())
         if (!draft.location.isNullOrBlank()) put("location", draft.location.trim())
         if (draft.allDay) {
@@ -483,6 +540,11 @@ private fun parseGoogleCalendarEventItem(calendarId: String, item: EventItem): G
         startMs = start.dateTime?.let(AgendaDate::parseRfc3339EpochMillis) ?: return null
         endMs = end.dateTime?.let(AgendaDate::parseRfc3339EpochMillis) ?: (startMs + 3_600_000L)
     }
+    val remindFlag = when (item.extendedProperties?.private?.get(NOTEELUS_EXT_REMIND_KEY)) {
+        "1" -> true
+        "0" -> false
+        else -> null
+    }
     return GoogleCalendarEvent(
         id = item.id,
         calendarId = calendarId,
@@ -495,6 +557,7 @@ private fun parseGoogleCalendarEventItem(calendarId: String, item: EventItem): G
         etag = item.etag,
         recurrenceRule = item.recurrence?.firstOrNull(),
         cancelled = false,
+        noteelusRemindersEnabled = remindFlag,
     )
 }
 
@@ -502,10 +565,10 @@ private fun parseTaskReminderItem(calendarId: String, item: EventItem): GoogleCa
     if (item.id.isBlank() || item.status == "cancelled") return null
     val priv = item.extendedProperties?.private ?: return null
     if (priv[NOTEELUS_EXT_KIND_KEY] != NOTEELUS_EXT_KIND_TASK_REMINDER) return null
-    val taskKey = priv[NOTEELUS_EXT_TASK_KEY]?.takeIf { it.isNotBlank() } ?: return null
+    val taskKey = priv[NOTEELUS_EXT_TASK_KEY]?.trim().orEmpty()
     val dateIso = item.start?.date?.takeIf { AgendaDate.parse(it) != null }
         ?: item.start?.dateTime?.let(AgendaDate::parseRfc3339EpochMillis)?.let { AgendaDate.fromEpochMillisToLocalDateTime(it).date.toIso() }
-        ?: return null
+        ?: ""
     val expected = defaultGoogleCalendarReminders(allDay = true)
         .map { it.method.wire to it.minutes }
         .toSet()

@@ -197,4 +197,56 @@ class AgendaDriveSyncTest {
         assertEquals("task-sub-target", decoded.single().linkedTaskUuid)
         assertEquals("Préparer devis", decoded.single().linkedTaskTitle)
     }
+
+    @Test
+    fun googleTaskMappingsMergeAcrossDevicesCaseInsensitivelyByFresherTimestamp() {
+        val merged = mergeAgendaPayloads(
+            local = AgendaDrivePayload(
+                googleTaskMappings = listOf(
+                    AgendaGoogleTaskMappingDto(
+                        accountEmail = "Perso@Example.com",
+                        localKey = "sub:t1:s1",
+                        taskUuid = "t1",
+                        subtaskId = "s1",
+                        googleTaskId = "gt-old",
+                        lastSyncedTitle = "Photos",
+                        lastSyncedDueIso = "2026-12-15",
+                        lastSyncedLocalUpdatedAt = 100L,
+                        lastSyncedRemoteUpdatedAt = 200L,
+                    )
+                ),
+            ),
+            remote = AgendaDrivePayload(
+                googleTaskMappings = listOf(
+                    AgendaGoogleTaskMappingDto(
+                        accountEmail = "perso@example.com",
+                        localKey = "sub:t1:s1",
+                        taskUuid = "t1",
+                        subtaskId = "s1",
+                        googleTaskId = "gt-new",
+                        lastSyncedTitle = "Photos d'identité",
+                        lastSyncedDueIso = "2026-12-16",
+                        lastSyncedLocalUpdatedAt = 300L,
+                        lastSyncedRemoteUpdatedAt = 400L,
+                    ),
+                    AgendaGoogleTaskMappingDto(
+                        accountEmail = "perso@example.com",
+                        localKey = "task:t2",
+                        taskUuid = "t2",
+                        googleTaskId = "gt-task-2",
+                        lastSyncedTitle = "Vérifier OAuth",
+                        lastSyncedDueIso = "2026-12-17",
+                        lastSyncedLocalUpdatedAt = 350L,
+                        lastSyncedRemoteUpdatedAt = 350L,
+                    ),
+                ),
+            ),
+        )
+        assertEquals(2, merged.googleTaskMappings.size)
+        val subMapping = merged.googleTaskMappings.single { it.localKey == "sub:t1:s1" }
+        assertEquals("perso@example.com", subMapping.accountEmail)
+        assertEquals("gt-new", subMapping.googleTaskId)
+        assertEquals("2026-12-16", subMapping.lastSyncedDueIso)
+        assertEquals("gt-task-2", merged.googleTaskMappings.single { it.localKey == "task:t2" }.googleTaskId)
+    }
 }

@@ -2465,7 +2465,7 @@
     <string name="agenda_reminder_more_count">+%1$d daha</string>
     <string name="agenda_reminder_open_action">Aç</string>
     <string name="agenda_reminder_dismiss_a11y">Hatırlatıcıyı kapat</string>
-    <string name="agenda_event_reminders_toggle">Google Takvim uyarıları (bir gün önce ve aynı gün: bildirim + e-posta)</string>
+    <string name="agenda_event_reminders_toggle">Hatırlatmalar (bir gün önce ve aynı gün: bildirim + e-posta)</string>
     <string name="agenda_settings_app_reminders_title">Noteelus ajanda hatırlatıcıları</string>
     <string name="agenda_settings_app_reminders_desc">Planlanan görev ve etkinlikler için 1 gün önce ve aynı gün bildir</string>
     <string name="agenda_settings_google_reminders_title">Varsayılan Google Takvim uyarıları (bildirim + e-posta)</string>

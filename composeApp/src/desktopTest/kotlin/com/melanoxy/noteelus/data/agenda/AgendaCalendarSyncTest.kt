@@ -11,6 +11,14 @@ import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
+import io.ktor.http.headersOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -156,7 +164,9 @@ class AgendaCalendarSyncTest {
         ): GoogleCalendarEvent {
             if (offline) throw DriveException.Offline()
             val isTaskReminder = draft.privateExtendedProperties[NOTEELUS_EXT_KIND_KEY] == NOTEELUS_EXT_KIND_TASK_REMINDER
-            val id = existingEventId ?: if (isTaskReminder) "grem-${nextReminderId++}" else "gcal-${nextId++}"
+            val id = existingEventId
+                ?: draft.deterministicEventId?.takeIf { it.isNotBlank() }
+                ?: if (isTaskReminder) "grem-${nextReminderId++}" else "gcal-${nextId++}"
             lastDraftById[id] = draft
             val d = AgendaDate.parse(draft.dateIso)!!
             val endDate = draft.resolvedEndDate(d)
@@ -307,7 +317,7 @@ class AgendaCalendarSyncTest {
         val repo = AgendaRepository(db.agendaDao(), db.noteDao(), db.folderDao(), db.containerDao())
         repo.linkNoteToCalendarEvent(spaceId, saved.calendarId, saved.eventId, note.uuid)
 
-        val snap = repo.observeWeekSnapshot(listOf(spaceId), spaceId, targetDate.weekStartMonday()).first()
+        val snap = repo.observeWeekSnapshot(listOf(spaceId), spaceId, targetDate.weekStartMonday(), today = targetDate).first()
         val evView = snap.eventsByDay[targetDate.toIso()].orEmpty().single()
         assertEquals(noteId, evView.linkedNoteId)
         assertEquals("Devis Plombier", evView.linkedNoteTitle)
@@ -410,7 +420,7 @@ class AgendaCalendarSyncTest {
         assertEquals("#6ab04c", cachedRows.single().colorHex)
         assertNull(db.agendaDao().calendarEventByKey("perso@example.com", "primary", "gcal-1"))
 
-        val snap = repo.observeWeekSnapshot(listOf(spaceId), spaceId, targetDate.weekStartMonday()).first()
+        val snap = repo.observeWeekSnapshot(listOf(spaceId), spaceId, targetDate.weekStartMonday(), today = targetDate).first()
         val dayEvents = snap.eventsByDay[targetDate.toIso()].orEmpty()
         assertEquals(1, dayEvents.size)
         assertEquals("Plombier", dayEvents.single().event.title)
@@ -454,7 +464,7 @@ class AgendaCalendarSyncTest {
         assertEquals("gcal-1", edited.eventId)
         assertNull(db.agendaDao().calendarEventByKey("", "local", localSaved.eventId))
 
-        val snap = repo.observeWeekSnapshot(listOf(spaceId), spaceId, targetDate.weekStartMonday()).first()
+        val snap = repo.observeWeekSnapshot(listOf(spaceId), spaceId, targetDate.weekStartMonday(), today = targetDate).first()
         val dayEvents = snap.eventsByDay[targetDate.toIso()].orEmpty()
         assertEquals(1, dayEvents.size)
         assertEquals(noteId, dayEvents.single().linkedNoteId)
@@ -750,15 +760,19 @@ class AgendaCalendarSyncTest {
             spaceId = spaceId,
             title = "Carte d'identité",
             dueDateIso = futureTaskDate.toIso(),
+            remindersEnabled = true,
             subtasks = listOf(
-                AgendaSubtask(id = "sub-1", title = "Photo d'identité", dueDateIso = futureSubDate.toIso()),
-                AgendaSubtask(id = "sub-2", title = "Sans date", dueDateIso = null),
+                AgendaSubtask(id = "sub-1", title = "Photo d'identité", dueDateIso = futureSubDate.toIso(), remindersEnabled = true),
+                AgendaSubtask(id = "sub-2", title = "Sans date", dueDateIso = null, remindersEnabled = true),
+                AgendaSubtask(id = "sub-legacy", title = "Ancienne sous-tâche sans rappel", dueDateIso = futureSubDate.toIso(), remindersEnabled = false),
             ),
         )
+        // Legacy/opted-out scheduled task must NOT retroactively create a Google Calendar shadow reminder
+        repo.addBoardTask(spaceId = spaceId, title = "Ancienne tâche", dueDateIso = futureTaskDate.toIso(), remindersEnabled = false)
         // Unscheduled task should not create a Google Calendar shadow reminder
-        repo.addBoardTask(spaceId = spaceId, title = "Idée sans date", dueDateIso = null)
+        repo.addBoardTask(spaceId = spaceId, title = "Idée sans date", dueDateIso = null, remindersEnabled = true)
         // Completed task should not create a shadow reminder
-        val doneUuid = repo.addBoardTask(spaceId = spaceId, title = "Déjà fait", dueDateIso = futureTaskDate.toIso())
+        val doneUuid = repo.addBoardTask(spaceId = spaceId, title = "Déjà fait", dueDateIso = futureTaskDate.toIso(), remindersEnabled = true)
         repo.toggleTaskDone(doneUuid)
 
         syncService.syncForSpaces(listOf(space), futureTaskDate)
@@ -876,5 +890,121 @@ class AgendaCalendarSyncTest {
         assertEquals(5, synced.spanDayCount())
         assertNull(synced.dirtyOp)
         assertTrue(synced.eventId != saved.eventId)
+    }
+
+    @Test
+    fun syncTaskRemindersUsesDeterministicIdsDeduplicatesSubtaskCollisionsAndCleansUpWhenDisabled() = runTest {
+        val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        val space = db.spaceDao().spaceById(spaceId)!!
+        val repo = AgendaRepository(db.agendaDao(), db.noteDao(), db.folderDao(), db.containerDao())
+
+        val targetDate = AgendaDate(2026, 12, 18)
+        val parentUuid = repo.addBoardTask(
+            spaceId = spaceId,
+            title = "Carte d'identité renouvellement",
+            dueDateIso = null,
+            remindersEnabled = true,
+            subtasks = listOf(
+                AgendaSubtask(id = "sub-1", title = "Photos d'identité", dueDateIso = targetDate.toIso(), remindersEnabled = true),
+            ),
+        )
+        // Even if a stray bare top-level task shares the exact same title & date, only 1 shadow event must exist
+        repo.addBoardTask(
+            spaceId = spaceId,
+            title = "Photos d'identité",
+            dueDateIso = targetDate.toIso(),
+            remindersEnabled = true,
+        )
+
+        val subKey = "sub:$parentUuid:sub-1"
+        val detId = deterministicTaskReminderEventId(subKey)
+        assertTrue(detId.length in 5..1024)
+        assertTrue(detId.all { it in '0'..'9' || it in 'a'..'v' }, "Must be valid RFC 2938 base32hex: $detId")
+
+        // Pre-seed a stale orphan bare task shadow event + a duplicate same-key shadow event on Google Calendar
+        fakeApi.taskReminderEvents["orphan-bare-id"] = GoogleCalendarTaskReminderEvent(
+            eventId = "orphan-bare-id",
+            calendarId = "primary",
+            taskKey = "task:old-phantom",
+            title = "☑ Photos d'identité",
+            dateIso = targetDate.toIso(),
+            hasDefaultReminders = true,
+        )
+        fakeApi.taskReminderEvents["dup-random-id"] = GoogleCalendarTaskReminderEvent(
+            eventId = "dup-random-id",
+            calendarId = "primary",
+            taskKey = subKey,
+            title = "☑ Photos d'identité (Carte d'identité renouvellement)",
+            dateIso = targetDate.toIso(),
+            hasDefaultReminders = true,
+        )
+        fakeApi.taskReminderEvents[detId] = GoogleCalendarTaskReminderEvent(
+            eventId = detId,
+            calendarId = "primary",
+            taskKey = subKey,
+            title = "☑ Photos d'identité (Carte d'identité renouvellement)",
+            dateIso = targetDate.toIso(),
+            hasDefaultReminders = true,
+        )
+
+        syncService.syncForSpaces(listOf(space), targetDate)
+
+        // Only the single deterministic subtask shadow event remains; both the bare orphan and the random duplicate are deleted
+        assertEquals(listOf(detId), fakeApi.taskReminderEvents.keys.toList())
+        assertEquals("☑ Photos d'identité (Carte d'identité renouvellement)", fakeApi.taskReminderEvents[detId]?.title)
+        assertTrue("orphan-bare-id" in fakeApi.deletedIds)
+        assertTrue("dup-random-id" in fakeApi.deletedIds)
+
+        // Disabling Google Calendar default reminders cleans up existing shadow events on next sync
+        prefs.setGoogleRemindersEnabled(false)
+        syncService.syncTaskRemindersForSpaces(listOf(space))
+        assertEquals(0, fakeApi.taskReminderEvents.size)
+        assertTrue(detId in fakeApi.deletedIds)
+    }
+
+    @Test
+    fun deterministicUpsertFallsBackToConfirmedPatchOnHttp409() = runTest {
+        val methods = mutableListOf<HttpMethod>()
+        val urls = mutableListOf<String>()
+        val bodies = mutableListOf<String>()
+        val detId = deterministicTaskReminderEventId("sub:abc:1")
+        val client = GoogleCalendarClient(
+            http = HttpClient(MockEngine { request ->
+                methods += request.method
+                urls += request.url.encodedPath
+                bodies += (request.body as TextContent).text
+                if (request.method == HttpMethod.Post) {
+                    respond(
+                        content = """{"error":{"code":409,"message":"The requested identifier already exists."}}""",
+                        status = HttpStatusCode.Conflict,
+                        headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
+                } else {
+                    respond(
+                        content = """{"id":"$detId","summary":"☑ Photos d'identité","start":{"date":"2026-12-18"},"end":{"date":"2026-12-19"}}""",
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
+                }
+            }),
+            auth = calAuth,
+        )
+
+        val res = client.upsertEvent(
+            accountEmail = "perso@example.com",
+            calendarId = "primary",
+            existingEventId = null,
+            draft = GoogleCalendarEventDraft(
+                title = "☑ Photos d'identité",
+                dateIso = "2026-12-18",
+                allDay = true,
+                deterministicEventId = detId,
+            ),
+        )
+        assertEquals(detId, res.id)
+        assertEquals(listOf(HttpMethod.Post, HttpMethod.Patch), methods)
+        assertTrue(urls[1].endsWith("/events/$detId"))
+        assertTrue(bodies[0].contains("\"id\":\"$detId\""))
+        assertTrue(bodies[1].contains("\"status\":\"confirmed\""))
     }
 }

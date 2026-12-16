@@ -442,3 +442,10 @@ val MIGRATION_26_27 = object : Migration(26, 27) {
         connection.execSQL("CREATE INDEX IF NOT EXISTS `index_agenda_google_task_sync_spaceId` ON `agenda_google_task_sync` (`spaceId`)")
     }
 }
+
+val MIGRATION_27_28 = object : Migration(27, 28) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `agenda_task` ADD COLUMN `remindersEnabled` INTEGER NOT NULL DEFAULT 0")
+        connection.execSQL("ALTER TABLE `agenda_calendar_event_cache` ADD COLUMN `remindersEnabled` INTEGER NOT NULL DEFAULT 0")
+    }
+}

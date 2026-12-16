@@ -2436,7 +2436,7 @@
     <string name="agenda_reminder_more_count">还有 %1$d 项</string>
     <string name="agenda_reminder_open_action">打开</string>
     <string name="agenda_reminder_dismiss_a11y">关闭提醒</string>
-    <string name="agenda_event_reminders_toggle">Google 日历提醒（提前一天和当天：通知 + 邮件）</string>
+    <string name="agenda_event_reminders_toggle">提醒（提前一天和当天：通知 + 邮件）</string>
     <string name="agenda_settings_app_reminders_title">Noteelus 日程提醒</string>
     <string name="agenda_settings_app_reminders_desc">针对已安排的任务和日程，提前 1 天和当天发送提醒</string>
     <string name="agenda_settings_google_reminders_title">默认 Google 日历提醒（通知 + 邮件）</string>

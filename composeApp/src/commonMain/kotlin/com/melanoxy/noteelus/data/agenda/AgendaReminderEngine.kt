@@ -81,30 +81,32 @@ object AgendaReminderEngine {
         val maxTargetDate = today.plusDays(UPCOMING_HORIZON_DAYS + 1)
         val candidates = mutableListOf<AgendaReminderItem>()
 
-        // 1. Active tasks and scheduled subtasks
+        // 1. Active tasks and scheduled subtasks with reminders explicitly opted-in (never retroactive)
         for (task in tasks) {
             if (task.deletedAt != null || task.done || task.boardStatus == AgendaBoardStatus.DONE.wire) continue
             val cleanTitle = task.title.trim()
 
-            val targetDateIso = task.dueDateIso?.takeIf { it.isNotBlank() }
-                ?: task.dateIso?.takeIf { it.isNotBlank() }
-            val targetDate = AgendaDate.parse(targetDateIso)
-            if (targetDate != null && targetDate >= today && targetDate <= maxTargetDate && cleanTitle.isNotEmpty()) {
-                val iso = targetDate.toIso()
-                addDayBeforeAndSameDayAllDay(
-                    target = candidates,
-                    keyPrefix = "task:${task.uuid}|$iso",
-                    kind = AgendaReminderKind.TASK,
-                    title = cleanTitle,
-                    subtitle = null,
-                    targetDate = targetDate,
-                    taskUuid = task.uuid,
-                )
+            if (task.remindersEnabled) {
+                val targetDateIso = task.dueDateIso?.takeIf { it.isNotBlank() }
+                    ?: task.dateIso?.takeIf { it.isNotBlank() }
+                val targetDate = AgendaDate.parse(targetDateIso)
+                if (targetDate != null && targetDate >= today && targetDate <= maxTargetDate && cleanTitle.isNotEmpty()) {
+                    val iso = targetDate.toIso()
+                    addDayBeforeAndSameDayAllDay(
+                        target = candidates,
+                        keyPrefix = "task:${task.uuid}|$iso",
+                        kind = AgendaReminderKind.TASK,
+                        title = cleanTitle,
+                        subtitle = null,
+                        targetDate = targetDate,
+                        taskUuid = task.uuid,
+                    )
+                }
             }
 
             val subtasks = AgendaSubtaskCodec.decode(task.subtasksJson)
             for (sub in subtasks) {
-                if (sub.done) continue
+                if (sub.done || !sub.remindersEnabled) continue
                 val subDate = AgendaDate.parse(sub.dueDateIso) ?: continue
                 if (subDate < today || subDate > maxTargetDate) continue
                 val subTitle = sub.title.trim()
@@ -123,8 +125,8 @@ object AgendaReminderEngine {
             }
         }
 
-        // 2. Active calendar events (including local recurring occurrences)
-        val liveEvents = events.filter { it.dirtyOp != "DELETE" }
+        // 2. Active calendar events with reminders explicitly opted-in (never retroactive for pulled/legacy events)
+        val liveEvents = events.filter { it.dirtyOp != "DELETE" && it.remindersEnabled }
         val expandedPrefixes = buildSet {
             for (ev in liveEvents) {
                 val idx = ev.eventId.indexOf('_')

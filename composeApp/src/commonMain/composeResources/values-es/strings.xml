@@ -2465,7 +2465,7 @@
     <string name="agenda_reminder_more_count">+%1$d más</string>
     <string name="agenda_reminder_open_action">Abrir</string>
     <string name="agenda_reminder_dismiss_a11y">Descartar recordatorio</string>
-    <string name="agenda_event_reminders_toggle">Alertas de Google Calendar (víspera y mismo día: notif + correo)</string>
+    <string name="agenda_event_reminders_toggle">Recordatorios (víspera y mismo día: notif + correo)</string>
     <string name="agenda_settings_app_reminders_title">Recordatorios de agenda en Noteelus</string>
     <string name="agenda_settings_app_reminders_desc">Avisar 1 día antes y el mismo día para tareas y eventos programados</string>
     <string name="agenda_settings_google_reminders_title">Alertas de Google Calendar por defecto (notif + correo)</string>

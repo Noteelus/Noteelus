@@ -6,6 +6,7 @@ import androidx.sqlite.execSQL
 import com.melanoxy.noteelus.data.local.database.MIGRATION_24_25
 import com.melanoxy.noteelus.data.local.database.MIGRATION_25_26
 import com.melanoxy.noteelus.data.local.database.MIGRATION_26_27
+import com.melanoxy.noteelus.data.local.database.MIGRATION_27_28
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
@@ -822,6 +823,29 @@ class AgendaRepositoryTest {
                     assertTrue(st.step())
                     assertEquals("g1", st.getText(0))
                     assertEquals("2026-12-16", st.getText(1))
+                }
+
+                // Verify MIGRATION_27_28 adds remindersEnabled=0 (non-retroactive) to tasks & calendar events without losing rows
+                conn.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `agenda_calendar_event_cache` (" +
+                        "`accountEmail` TEXT NOT NULL, `calendarId` TEXT NOT NULL, `eventId` TEXT NOT NULL, " +
+                        "`spaceId` INTEGER NOT NULL, `title` TEXT NOT NULL, `startEpochMs` INTEGER NOT NULL, " +
+                        "`endEpochMs` INTEGER NOT NULL, `allDay` INTEGER NOT NULL DEFAULT 0, `timeZone` TEXT NOT NULL, " +
+                        "`colorHex` TEXT, `location` TEXT, `etag` TEXT, `dirtyOp` TEXT, `updatedAt` INTEGER NOT NULL, " +
+                        "`recurrenceRule` TEXT, PRIMARY KEY(`accountEmail`, `calendarId`, `eventId`))"
+                )
+                conn.execSQL(
+                    "INSERT INTO `agenda_calendar_event_cache` (`accountEmail`, `calendarId`, `eventId`, `spaceId`, `title`, `startEpochMs`, `endEpochMs`, `allDay`, `timeZone`, `updatedAt`) " +
+                        "VALUES ('perso@example.com', 'primary', 'ev-v27', 1, 'Ancien RDV', 1000, 2000, 0, 'UTC', 100)"
+                )
+                MIGRATION_27_28.migrate(conn)
+                conn.prepare("SELECT `remindersEnabled` FROM `agenda_task` WHERE `uuid` = 'v25-t1'").use { st ->
+                    assertTrue(st.step())
+                    assertEquals(0L, st.getLong(0))
+                }
+                conn.prepare("SELECT `remindersEnabled` FROM `agenda_calendar_event_cache` WHERE `eventId` = 'ev-v27'").use { st ->
+                    assertTrue(st.step())
+                    assertEquals(0L, st.getLong(0))
                 }
             } finally {
                 conn.close()
