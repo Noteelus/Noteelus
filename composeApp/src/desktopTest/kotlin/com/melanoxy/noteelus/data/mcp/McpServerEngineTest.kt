@@ -560,6 +560,40 @@ class McpServerEngineTest {
         )
         assertFalse(updErr2)
 
+        val (boardSubErr, boardSubRes) = h.callTool(
+            "add_agenda_task",
+            buildJsonObject {
+                put("title", "Renouvellement carte")
+                put("board_status", "TODO")
+                put(
+                    "subtasks",
+                    kotlinx.serialization.json.buildJsonArray {
+                        add(buildJsonObject {
+                            put("title", "Pré-inscription")
+                            put("done", true)
+                        })
+                        add(buildJsonObject {
+                            put("title", "Photos d'identité")
+                            put("due_date", todayIso)
+                            put("linked_note_uuid", noteUuid)
+                        })
+                    },
+                )
+            },
+        )
+        assertFalse(boardSubErr, "add_agenda_task with subtasks failed: $boardSubRes")
+        val boardSubUuid = boardSubRes["task_uuid"]!!.jsonPrimitive.content
+        val (checkSubWeekErr, checkSubWeekRes) = h.callTool("get_agenda_week", buildJsonObject { put("date", todayIso) })
+        assertFalse(checkSubWeekErr)
+        val boardTodoItem = checkSubWeekRes["board"]!!.jsonObject["todo"]!!.jsonArray
+            .first { it.jsonObject["uuid"]!!.jsonPrimitive.content == boardSubUuid }.jsonObject
+        val roundTrippedSubtasks = boardTodoItem["subtasks"]!!.jsonArray
+        assertEquals(2, roundTrippedSubtasks.size)
+        assertTrue(roundTrippedSubtasks[0].jsonObject["done"]!!.jsonPrimitive.boolean)
+        assertEquals(noteUuid, roundTrippedSubtasks[1].jsonObject["linked_note_uuid"]!!.jsonPrimitive.content)
+        val (delBoardSubErr, _) = h.callTool("delete_agenda_task", buildJsonObject { put("task_uuid", boardSubUuid) })
+        assertFalse(delBoardSubErr)
+
         // Place an agenda magnet without weekly_recurring -> defaults to false (matching schema)
         val (preWeekErr, preWeekRes) = h.callTool("get_agenda_week", buildJsonObject { put("date", todayIso) })
         assertFalse(preWeekErr)

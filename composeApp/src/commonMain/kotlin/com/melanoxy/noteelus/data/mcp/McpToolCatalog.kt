@@ -264,12 +264,13 @@ object McpToolCatalog {
                 put("due_date", propString("Optional ISO due date 'YYYY-MM-DD' for a board task."))
                 put("priority", propBool("Mark task as high priority (default false)."))
                 put("linked_note_uuid", propString("Optional UUID of a note to link to this task."))
+                put("subtasks", propObjectArray("Optional ordered subtasks array: {title, done?, due_date?, id?, linked_note_uuid?, linked_event_calendar_id?, linked_event_id?, linked_event_title?, linked_task_uuid?, linked_task_title?, linked_attachment_name?, linked_attachment_label?, reminders_enabled?}."))
             },
             annotations = McpToolAnnotations(title = "Add Agenda Task", readOnlyHint = false),
         ),
         McpToolDefinition(
             name = "update_agenda_task",
-            description = "Update an existing agenda task (done state, board status, title, priority, due date, linked note).",
+            description = "Update an existing agenda task (done state, board status, title, priority, due date, linked note, subtasks).",
             inputSchema = schemaObject(required = listOf("task_uuid")) {
                 put("task_uuid", propString("UUID of the agenda task."))
                 put("done", propBool("Set completion state."))
@@ -278,6 +279,7 @@ object McpToolCatalog {
                 put("priority", propBool("Set priority flag."))
                 put("due_date", propString("Set ISO due date 'YYYY-MM-DD', or empty string to clear."))
                 put("linked_note_uuid", propString("Set linked note UUID, or empty string to unlink."))
+                put("subtasks", propObjectArray("Replace task subtasks list: {title, done?, due_date?, id?, linked_note_uuid?, linked_event_calendar_id?, linked_event_id?, linked_event_title?, linked_task_uuid?, linked_task_title?, linked_attachment_name?, linked_attachment_label?, reminders_enabled?}."))
             },
             annotations = McpToolAnnotations(title = "Update Agenda Task", readOnlyHint = false, idempotentHint = true),
         ),

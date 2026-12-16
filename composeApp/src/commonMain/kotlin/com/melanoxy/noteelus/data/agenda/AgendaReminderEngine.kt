@@ -125,7 +125,7 @@ object AgendaReminderEngine {
             }
         }
 
-        // 2. Active calendar events with reminders explicitly opted-in (never retroactive for pulled/legacy events)
+        // 2. Active calendar events with reminders explicitly opted-in (never retroactive for externally pulled events)
         val liveEvents = events.filter { it.dirtyOp != "DELETE" && it.remindersEnabled }
         val expandedPrefixes = buildSet {
             for (ev in liveEvents) {

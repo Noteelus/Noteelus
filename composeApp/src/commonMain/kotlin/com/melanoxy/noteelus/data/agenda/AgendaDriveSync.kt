@@ -10,7 +10,6 @@ import com.melanoxy.noteelus.data.drive.DriveClient
 import com.melanoxy.noteelus.data.drive.DriveFile
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaEventNoteLinkEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaGoogleTaskSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetInstanceEntity
@@ -489,16 +488,6 @@ class AgendaDriveSyncService(
         if (payload.tasks.isNotEmpty()) {
             agendaDao.upsertTasks(
                 payload.tasks.map {
-                    val normalizedBoardStatus = when {
-                        it.boardStatus != null -> it.boardStatus
-                        it.dateIso == null -> if (it.done) AgendaBoardStatus.DONE.wire else AgendaBoardStatus.TODO.wire
-                        else -> null
-                    }
-                    val normalizedCompletedAt = when {
-                        it.completedAt != null -> it.completedAt
-                        it.done && normalizedBoardStatus != null -> it.updatedAt
-                        else -> null
-                    }
                     AgendaTaskEntity(
                         uuid = it.uuid,
                         spaceId = spaceId,
@@ -515,9 +504,9 @@ class AgendaDriveSyncService(
                         position = it.position,
                         updatedAt = it.updatedAt,
                         deletedAt = it.deletedAt,
-                        boardStatus = normalizedBoardStatus,
+                        boardStatus = it.boardStatus,
                         dueDateIso = it.dueDateIso,
-                        completedAt = normalizedCompletedAt,
+                        completedAt = it.completedAt,
                         subtasksJson = it.subtasksJson,
                         remindersEnabled = it.remindersEnabled,
                     )

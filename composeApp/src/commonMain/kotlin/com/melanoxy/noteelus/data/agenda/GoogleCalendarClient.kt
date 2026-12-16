@@ -105,7 +105,7 @@ data class GoogleCalendarEvent(
     val etag: String? = null,
     val recurrenceRule: String? = null,
     val cancelled: Boolean = false,
-    /** Explicit opt-in/out flag synced via `extendedProperties.private.noteelusRemind` (null = external/legacy event). */
+    /** Explicit opt-in/out flag synced via `extendedProperties.private.noteelusRemind` (null = external event). */
     val noteelusRemindersEnabled: Boolean? = null,
 )
 
