@@ -1,12 +1,36 @@
+@file:OptIn(androidx.compose.ui.InternalComposeUiApi::class)
+
 package com.melanoxy.noteelus.capture
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.data.capture.AnnotationStrokeSize
+import com.melanoxy.noteelus.data.capture.AnnotationTool
 import com.melanoxy.noteelus.data.capture.ScreenshotAnnotation
 import com.melanoxy.noteelus.data.capture.ScreenshotAnnotationRenderer
+import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
+import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.ui.capture.AnnotationEditorToolbar
+import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.Paint
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.Surface
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -14,21 +38,44 @@ import kotlin.test.assertTrue
 
 class ScreenshotAnnotationRendererTest {
 
-    @Test
-    fun rendersArrowsRectanglesHighlightsBlurAndTextToPng() {
-        val surface = Surface.makeRasterN32Premul(200, 120)
+    private fun makeSolidPng(width: Int, height: Int, argb: Int): ByteArray {
+        val surface = Surface.makeRasterN32Premul(width, height)
         surface.canvas.drawRect(
-            Rect.makeXYWH(0f, 0f, 200f, 120f),
-            Paint().apply { color = 0xFFFFFFFF.toInt() },
+            Rect.makeXYWH(0f, 0f, width.toFloat(), height.toFloat()),
+            Paint().apply { color = argb },
         )
-        val basePng = surface.makeImageSnapshot().encodeToData(EncodedImageFormat.PNG)!!.bytes
+        return surface.makeImageSnapshot().encodeToData(EncodedImageFormat.PNG)!!.bytes
+    }
+
+    @Test
+    fun rendersArrowsRectanglesHighlightsBlurTextAndStepBadgesToPng() {
+        val basePng = makeSolidPng(320, 200, 0xFF1E222A.toInt())
 
         val annotations = listOf(
-            ScreenshotAnnotation.Arrow(0.1f, 0.1f, 0.7f, 0.5f),
-            ScreenshotAnnotation.Rectangle(0.2f, 0.2f, 0.8f, 0.8f),
+            ScreenshotAnnotation.Arrow(
+                0.1f, 0.1f, 0.7f, 0.5f,
+                strokeRatio = AnnotationStrokeSize.THICK.strokeRatioFor(AnnotationTool.ARROW),
+            ),
+            ScreenshotAnnotation.Rectangle(
+                0.2f, 0.2f, 0.8f, 0.8f,
+                strokeRatio = AnnotationStrokeSize.THIN.strokeRatioFor(AnnotationTool.RECTANGLE),
+            ),
             ScreenshotAnnotation.Highlight(0.1f, 0.8f, 0.9f, 0.9f),
-            ScreenshotAnnotation.Blur(0.5f, 0.1f, 0.9f, 0.4f),
+            ScreenshotAnnotation.Blur(
+                0.5f, 0.1f, 0.9f, 0.4f,
+                strokeRatio = AnnotationStrokeSize.EXTRA.strokeRatioFor(AnnotationTool.BLUR),
+            ),
             ScreenshotAnnotation.TextLabel(0.15f, 0.35f, "Bug here"),
+            ScreenshotAnnotation.StepBadge(
+                id = 1L, x = 0.2f, y = 0.25f, number = 1,
+                colorArgb = 0xFFE53935.toInt(),
+                strokeRatio = AnnotationStrokeSize.MEDIUM.strokeRatioFor(AnnotationTool.STEP_BADGE),
+            ),
+            ScreenshotAnnotation.StepBadge(
+                id = 2L, x = 0.75f, y = 0.65f, number = 2,
+                colorArgb = 0xFFFFC107.toInt(),
+                strokeRatio = AnnotationStrokeSize.THICK.strokeRatioFor(AnnotationTool.STEP_BADGE),
+            ),
         )
 
         val outPng = ScreenshotAnnotationRenderer.renderToPng(basePng, annotations)
@@ -36,7 +83,141 @@ class ScreenshotAnnotationRendererTest {
         assertFalse(basePng.contentEquals(outPng))
 
         val decoded = Image.makeFromEncoded(outPng)
-        assertEquals(200, decoded.width)
-        assertEquals(120, decoded.height)
+        assertEquals(320, decoded.width)
+        assertEquals(200, decoded.height)
+    }
+
+    @Test
+    fun expandsCanvasCleanlyForSideBySideMontageAndOutOfBoundsStepBadges() {
+        val basePng = makeSolidPng(200, 160, 0xFF22262E.toInt())
+        val overlayPng = makeSolidPng(140, 120, 0xFF2196F3.toInt())
+
+        // Place second screenshot strictly to the right of base image + badge #1 on left margin
+        val annotations = listOf(
+            ScreenshotAnnotation.ImageOverlay(
+                id = 10L,
+                pngBytes = overlayPng,
+                imageWidth = 140,
+                imageHeight = 120,
+                left = 1.10f,
+                top = 0.10f,
+                right = 1.80f,
+                bottom = 0.85f,
+            ),
+            ScreenshotAnnotation.StepBadge(
+                id = 11L,
+                x = -0.15f,
+                y = 0.50f,
+                number = 1,
+                colorArgb = 0xFFE53935.toInt(),
+                strokeRatio = AnnotationStrokeSize.MEDIUM.strokeRatioFor(AnnotationTool.STEP_BADGE),
+            ),
+            ScreenshotAnnotation.Arrow(
+                startX = 0.5f,
+                startY = 0.5f,
+                endX = 1.25f,
+                endY = 0.45f,
+                colorArgb = 0xFFFFC107.toInt(),
+                strokeRatio = AnnotationStrokeSize.THICK.strokeRatioFor(AnnotationTool.ARROW),
+            ),
+        )
+
+        val outPng = ScreenshotAnnotationRenderer.renderToPng(basePng, annotations)
+        val decoded = Image.makeFromEncoded(outPng)
+        assertTrue(decoded.width > 360, "Expected expanded montage width > 360, got ${decoded.width}")
+        assertTrue(decoded.height >= 160, "Expected montage height >= 160, got ${decoded.height}")
+
+        val montageOut = System.getenv("NOTEELUS_MONTAGE_PREVIEW_OUT")
+        if (!montageOut.isNullOrBlank()) {
+            val f = File(montageOut)
+            f.parentFile?.mkdirs()
+            f.writeBytes(outPng)
+        }
+    }
+
+    @Test
+    fun rendersLightAndDarkAnnotationToolbarPreview() {
+        val scene = ImageComposeScene(width = 1760, height = 340, density = Density(2f)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(androidx.compose.ui.graphics.Color(0xFF888D96))
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                NoteeTheme(
+                    themeMode = ThemeMode.Dark,
+                    darkBackground = DarkBackground.Ink,
+                    accent = AccentColor.Coral,
+                ) {
+                    val shape = RoundedCornerShape(12.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(shape)
+                            .background(Notee.colors.cardBg)
+                            .border(1.dp, Notee.colors.borderSoft, shape)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                    ) {
+                        AnnotationEditorToolbar(
+                            activeTool = AnnotationTool.ARROW,
+                            onSelectTool = {},
+                            activeStrokeSize = AnnotationStrokeSize.MEDIUM,
+                            onSelectStrokeSize = {},
+                            activeColorArgb = 0xFFE53935.toInt(),
+                            onSelectColor = {},
+                            canUndo = true,
+                            canRedo = false,
+                            onAddScreenshot = {},
+                            onUndo = {},
+                            onRedo = {},
+                            onCrop = {},
+                        )
+                    }
+                }
+                NoteeTheme(
+                    themeMode = ThemeMode.Light,
+                    darkBackground = DarkBackground.Ink,
+                    accent = AccentColor.Coral,
+                ) {
+                    val shape = RoundedCornerShape(12.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(shape)
+                            .background(Notee.colors.cardBg)
+                            .border(1.dp, Notee.colors.borderSoft, shape)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                    ) {
+                        AnnotationEditorToolbar(
+                            activeTool = AnnotationTool.STEP_BADGE,
+                            onSelectTool = {},
+                            activeStrokeSize = AnnotationStrokeSize.THICK,
+                            onSelectStrokeSize = {},
+                            activeColorArgb = 0xFFFFC107.toInt(),
+                            onSelectColor = {},
+                            canUndo = true,
+                            canRedo = true,
+                            onAddScreenshot = {},
+                            onUndo = {},
+                            onRedo = {},
+                            onCrop = {},
+                        )
+                    }
+                }
+            }
+        }
+        val rendered = scene.render()
+        val pngBytes = rendered.encodeToData(EncodedImageFormat.PNG)!!.bytes
+        assertTrue(pngBytes.isNotEmpty())
+        scene.close()
+
+        val outPath = System.getenv("NOTEELUS_ANNOTATION_PREVIEW_OUT")
+            ?: System.getProperty("noteelus.annotationPreviewOut")
+        if (!outPath.isNullOrBlank()) {
+            val outFile = File(outPath)
+            outFile.parentFile?.mkdirs()
+            outFile.writeBytes(pngBytes)
+        }
     }
 }

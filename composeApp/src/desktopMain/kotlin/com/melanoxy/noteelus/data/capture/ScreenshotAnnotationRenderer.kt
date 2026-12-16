@@ -5,6 +5,8 @@ import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.Color
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Font
+import org.jetbrains.skia.FontMgr
+import org.jetbrains.skia.FontStyle
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.Paint
 import org.jetbrains.skia.PaintMode
@@ -12,9 +14,14 @@ import org.jetbrains.skia.PaintStrokeCap
 import org.jetbrains.skia.PaintStrokeJoin
 import org.jetbrains.skia.RRect
 import org.jetbrains.skia.Rect
+import org.jetbrains.skia.SamplingMode
 import org.jetbrains.skia.Surface
+import org.jetbrains.skia.TextLine
+import org.jetbrains.skia.Typeface
 import kotlin.math.atan2
+import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -22,25 +29,67 @@ import kotlin.math.sin
 
 object ScreenshotAnnotationRenderer {
 
+    private const val MAX_OUTPUT_DIM = 16_000
+
     fun renderToPng(basePngBytes: ByteArray, annotations: List<ScreenshotAnnotation>): ByteArray {
         if (annotations.isEmpty()) return basePngBytes
         val baseImage = Image.makeFromEncoded(basePngBytes)
         val w = baseImage.width.coerceAtLeast(1)
         val h = baseImage.height.coerceAtLeast(1)
-        val surface = Surface.makeRasterN32Premul(w, h)
-        val canvas = surface.canvas
-        canvas.drawImage(baseImage, 0f, 0f)
 
-        val baseBitmap = Bitmap.makeFromImage(baseImage)
+        // Compute union bounding box of the base image [0..w, 0..h], all ImageOverlays, and any out-of-bounds StepBadges
+        // (allows side-by-side, stacked, or overlapping montages without clipping).
         val minDim = min(w, h).toFloat()
+        var minX = 0
+        var minY = 0
+        var maxX = w
+        var maxY = h
+        for (ann in annotations) {
+            when (ann) {
+                is ScreenshotAnnotation.ImageOverlay -> {
+                    val l = floor(min(ann.left, ann.right) * w).toInt()
+                    val t = floor(min(ann.top, ann.bottom) * h).toInt()
+                    val r = ceil(max(ann.left, ann.right) * w).toInt()
+                    val b = ceil(max(ann.top, ann.bottom) * h).toInt()
+                    if (l < minX) minX = l
+                    if (t < minY) minY = t
+                    if (r > maxX) maxX = r
+                    if (b > maxY) maxY = b
+                }
+                is ScreenshotAnnotation.StepBadge -> {
+                    val half = ceil(stepBadgeSizePx(minDim, ann.strokeRatio) * 0.55f).toInt()
+                    val cx = (ann.x * w).roundToInt()
+                    val cy = (ann.y * h).roundToInt()
+                    if (cx - half < minX) minX = cx - half
+                    if (cy - half < minY) minY = cy - half
+                    if (cx + half > maxX) maxX = cx + half
+                    if (cy + half > maxY) maxY = cy + half
+                }
+                else -> Unit
+            }
+        }
+        val outW = (maxX - minX).coerceIn(1, MAX_OUTPUT_DIM)
+        val outH = (maxY - minY).coerceIn(1, MAX_OUTPUT_DIM)
+        val offsetX = (-minX).toFloat()
+        val offsetY = (-minY).toFloat()
+
+        val surface = Surface.makeRasterN32Premul(outW, outH)
+        val canvas = surface.canvas
+        canvas.drawImage(baseImage, offsetX, offsetY)
 
         for (ann in annotations) {
             when (ann) {
-                is ScreenshotAnnotation.Blur -> drawPixelatedBlur(canvas, baseBitmap, w, h, ann)
-                is ScreenshotAnnotation.Highlight -> drawHighlight(canvas, w, h, ann)
-                is ScreenshotAnnotation.Rectangle -> drawRectangle(canvas, w, h, minDim, ann)
-                is ScreenshotAnnotation.Arrow -> drawArrow(canvas, w, h, minDim, ann)
-                is ScreenshotAnnotation.TextLabel -> drawTextLabel(canvas, w, h, minDim, ann)
+                is ScreenshotAnnotation.ImageOverlay -> drawImageOverlay(canvas, w, h, offsetX, offsetY, ann)
+                is ScreenshotAnnotation.Blur -> {
+                    val snapshot = surface.makeImageSnapshot()
+                    val bmp = Bitmap.makeFromImage(snapshot)
+                    drawPixelatedBlur(canvas, bmp, w, h, outW, outH, offsetX, offsetY, ann)
+                }
+                is ScreenshotAnnotation.Highlight -> drawHighlight(canvas, w, h, offsetX, offsetY, ann)
+                is ScreenshotAnnotation.Rectangle -> drawRectangle(canvas, w, h, minDim, offsetX, offsetY, ann)
+                is ScreenshotAnnotation.Arrow -> drawArrow(canvas, w, h, minDim, offsetX, offsetY, ann)
+                is ScreenshotAnnotation.TextLabel -> drawTextLabel(canvas, w, h, outW, outH, minDim, offsetX, offsetY, ann)
+                is ScreenshotAnnotation.StepBadge -> drawStepBadge(canvas, w, h, minDim, offsetX, offsetY, ann)
             }
         }
 
@@ -48,17 +97,49 @@ object ScreenshotAnnotationRenderer {
         return resultImage.encodeToData(EncodedImageFormat.PNG)?.bytes ?: basePngBytes
     }
 
+    private fun drawImageOverlay(
+        canvas: Canvas,
+        w: Int,
+        h: Int,
+        offsetX: Float,
+        offsetY: Float,
+        ann: ScreenshotAnnotation.ImageOverlay,
+    ) {
+        val img = runCatching { Image.makeFromEncoded(ann.pngBytes) }.getOrNull() ?: return
+        val dst = normalizedRect(ann.left, ann.top, ann.right, ann.bottom, w, h, offsetX, offsetY)
+        val src = Rect.makeWH(img.width.toFloat(), img.height.toFloat())
+        val radius = min(8f, min(dst.width, dst.height) * 0.08f)
+        val rrect = RRect.makeLTRB(dst.left, dst.top, dst.right, dst.bottom, radius)
+
+        canvas.save()
+        canvas.clipRRect(rrect, antiAlias = true)
+        canvas.drawImageRect(img, src, dst, SamplingMode.MITCHELL, null, strict = true)
+        canvas.restore()
+
+        val borderPaint = Paint().apply {
+            mode = PaintMode.STROKE
+            color = Color.makeARGB(90, 255, 255, 255)
+            strokeWidth = 1.5f
+            isAntiAlias = true
+        }
+        canvas.drawRRect(rrect, borderPaint)
+    }
+
     private fun drawPixelatedBlur(
         canvas: Canvas,
         bitmap: Bitmap,
         w: Int,
         h: Int,
+        outW: Int,
+        outH: Int,
+        offsetX: Float,
+        offsetY: Float,
         ann: ScreenshotAnnotation.Blur,
     ) {
-        val x0 = (min(ann.left, ann.right) * w).roundToInt().coerceIn(0, w - 1)
-        val y0 = (min(ann.top, ann.bottom) * h).roundToInt().coerceIn(0, h - 1)
-        val x1 = (max(ann.left, ann.right) * w).roundToInt().coerceIn(x0 + 1, w)
-        val y1 = (max(ann.top, ann.bottom) * h).roundToInt().coerceIn(y0 + 1, h)
+        val x0 = (min(ann.left, ann.right) * w + offsetX).roundToInt().coerceIn(0, outW - 1)
+        val y0 = (min(ann.top, ann.bottom) * h + offsetY).roundToInt().coerceIn(0, outH - 1)
+        val x1 = (max(ann.left, ann.right) * w + offsetX).roundToInt().coerceIn(x0 + 1, outW)
+        val y1 = (max(ann.top, ann.bottom) * h + offsetY).roundToInt().coerceIn(y0 + 1, outH)
         val block = max(8, (min(w, h) * ann.strokeRatio).roundToInt())
         val paint = Paint().apply { mode = PaintMode.FILL }
         var py = y0
@@ -67,8 +148,8 @@ object ScreenshotAnnotationRenderer {
             var px = x0
             while (px < x1) {
                 val bw = min(block, x1 - px)
-                val sampleX = (px + bw / 2).coerceIn(0, w - 1)
-                val sampleY = (py + bh / 2).coerceIn(0, h - 1)
+                val sampleX = (px + bw / 2).coerceIn(0, outW - 1)
+                val sampleY = (py + bh / 2).coerceIn(0, outH - 1)
                 paint.color = bitmap.getColor(sampleX, sampleY)
                 canvas.drawRect(Rect.makeXYWH(px.toFloat(), py.toFloat(), bw.toFloat(), bh.toFloat()), paint)
                 px += block
@@ -77,8 +158,15 @@ object ScreenshotAnnotationRenderer {
         }
     }
 
-    private fun drawHighlight(canvas: Canvas, w: Int, h: Int, ann: ScreenshotAnnotation.Highlight) {
-        val r = normalizedRect(ann.left, ann.top, ann.right, ann.bottom, w, h)
+    private fun drawHighlight(
+        canvas: Canvas,
+        w: Int,
+        h: Int,
+        offsetX: Float,
+        offsetY: Float,
+        ann: ScreenshotAnnotation.Highlight,
+    ) {
+        val r = normalizedRect(ann.left, ann.top, ann.right, ann.bottom, w, h, offsetX, offsetY)
         val rgb = ann.colorArgb and 0x00FFFFFF
         val paint = Paint().apply {
             mode = PaintMode.FILL
@@ -87,24 +175,40 @@ object ScreenshotAnnotationRenderer {
         canvas.drawRRect(RRect.makeXYWH(r.left, r.top, r.width, r.height, 6f), paint)
     }
 
-    private fun drawRectangle(canvas: Canvas, w: Int, h: Int, minDim: Float, ann: ScreenshotAnnotation.Rectangle) {
-        val r = normalizedRect(ann.left, ann.top, ann.right, ann.bottom, w, h)
+    private fun drawRectangle(
+        canvas: Canvas,
+        w: Int,
+        h: Int,
+        minDim: Float,
+        offsetX: Float,
+        offsetY: Float,
+        ann: ScreenshotAnnotation.Rectangle,
+    ) {
+        val r = normalizedRect(ann.left, ann.top, ann.right, ann.bottom, w, h, offsetX, offsetY)
         val paint = Paint().apply {
             mode = PaintMode.STROKE
             color = ann.colorArgb
-            strokeWidth = (minDim * ann.strokeRatio).coerceIn(2f, 24f)
+            strokeWidth = (minDim * ann.strokeRatio).coerceIn(1.5f, 32f)
             strokeJoin = PaintStrokeJoin.ROUND
             isAntiAlias = true
         }
         canvas.drawRRect(RRect.makeXYWH(r.left, r.top, r.width, r.height, 8f), paint)
     }
 
-    private fun drawArrow(canvas: Canvas, w: Int, h: Int, minDim: Float, ann: ScreenshotAnnotation.Arrow) {
-        val sx = ann.startX * w
-        val sy = ann.startY * h
-        val ex = ann.endX * w
-        val ey = ann.endY * h
-        val stroke = (minDim * ann.strokeRatio).coerceIn(2.5f, 26f)
+    private fun drawArrow(
+        canvas: Canvas,
+        w: Int,
+        h: Int,
+        minDim: Float,
+        offsetX: Float,
+        offsetY: Float,
+        ann: ScreenshotAnnotation.Arrow,
+    ) {
+        val sx = ann.startX * w + offsetX
+        val sy = ann.startY * h + offsetY
+        val ex = ann.endX * w + offsetX
+        val ey = ann.endY * h + offsetY
+        val stroke = (minDim * ann.strokeRatio).coerceIn(2f, 34f)
         val linePaint = Paint().apply {
             mode = PaintMode.STROKE
             color = ann.colorArgb
@@ -125,13 +229,23 @@ object ScreenshotAnnotationRenderer {
         canvas.drawLine(ex, ey, p2x, p2y, linePaint)
     }
 
-    private fun drawTextLabel(canvas: Canvas, w: Int, h: Int, minDim: Float, ann: ScreenshotAnnotation.TextLabel) {
+    private fun drawTextLabel(
+        canvas: Canvas,
+        w: Int,
+        h: Int,
+        outW: Int,
+        outH: Int,
+        minDim: Float,
+        offsetX: Float,
+        offsetY: Float,
+        ann: ScreenshotAnnotation.TextLabel,
+    ) {
         if (ann.text.isBlank()) return
         val fontSize = (minDim * ann.strokeRatio).coerceIn(14f, 64f)
         val font = Font(null, fontSize)
         val bounds = font.measureText(ann.text)
-        val x = (ann.x * w).coerceIn(8f, (w - bounds.width - 16f).coerceAtLeast(8f))
-        val y = (ann.y * h).coerceIn(fontSize + 8f, (h - 8f).coerceAtLeast(fontSize + 8f))
+        val x = (ann.x * w + offsetX).coerceIn(8f, (outW - bounds.width - 16f).coerceAtLeast(8f))
+        val y = (ann.y * h + offsetY).coerceIn(fontSize + 8f, (outH - 8f).coerceAtLeast(fontSize + 8f))
         val bgPaint = Paint().apply {
             mode = PaintMode.FILL
             color = Color.makeARGB(210, 20, 22, 26)
@@ -151,11 +265,99 @@ object ScreenshotAnnotationRenderer {
         canvas.drawString(ann.text, x, y, font, textPaint)
     }
 
-    private fun normalizedRect(l: Float, t: Float, r: Float, b: Float, w: Int, h: Int): Rect {
-        val x0 = min(l, r) * w
-        val y0 = min(t, b) * h
-        val x1 = max(l, r) * w
-        val y1 = max(t, b) * h
+    internal fun stepBadgeSizePx(minDim: Float, strokeRatio: Float): Float =
+        (minDim * strokeRatio).coerceIn(24f, 88f)
+
+    internal fun contrastingTextColorArgb(bgArgb: Int): Int {
+        val r = (bgArgb ushr 16) and 0xFF
+        val g = (bgArgb ushr 8) and 0xFF
+        val b = bgArgb and 0xFF
+        val luminance = (0.299 * r + 0.587 * g + 0.114 * b)
+        return if (luminance > 175.0) 0xFF1A1D21.toInt() else 0xFFFFFFFF.toInt()
+    }
+
+    private val boldBadgeTypeface: Typeface? by lazy {
+        val candidates = listOf("Helvetica Neue", "SF Pro Display", "Arial", "Segoe UI", "DejaVu Sans", "Liberation Sans")
+        candidates.firstNotNullOfOrNull { family ->
+            runCatching { FontMgr.default.matchFamilyStyle(family, FontStyle.BOLD) }.getOrNull()
+        }
+    }
+
+    private fun drawStepBadge(
+        canvas: Canvas,
+        w: Int,
+        h: Int,
+        minDim: Float,
+        offsetX: Float,
+        offsetY: Float,
+        ann: ScreenshotAnnotation.StepBadge,
+    ) {
+        val label = ann.number.toString()
+        val boxH = stepBadgeSizePx(minDim, ann.strokeRatio)
+        val fontSize = boxH * (if (label.length >= 2) 0.52f else 0.58f)
+        val font = Font(boldBadgeTypeface, fontSize)
+        val textBounds = font.measureText(label)
+        val textW = if (textBounds.width > 0.5f) textBounds.width else font.measureTextWidth(label)
+        val boxW = max(boxH, textW + boxH * 0.45f)
+        val cx = ann.x * w + offsetX
+        val cy = ann.y * h + offsetY
+        val left = cx - boxW * 0.5f
+        val top = cy - boxH * 0.5f
+        val cornerRadius = boxH * 0.28f
+
+        // Subtle drop shadow for depth over any screenshot background
+        val shadowPaint = Paint().apply {
+            mode = PaintMode.FILL
+            color = Color.makeARGB(64, 0, 0, 0)
+            isAntiAlias = true
+        }
+        canvas.drawRRect(RRect.makeXYWH(left, top + boxH * 0.06f, boxW, boxH, cornerRadius), shadowPaint)
+
+        // Rounded square fill
+        val fillPaint = Paint().apply {
+            mode = PaintMode.FILL
+            color = ann.colorArgb
+            isAntiAlias = true
+        }
+        canvas.drawRRect(RRect.makeXYWH(left, top, boxW, boxH, cornerRadius), fillPaint)
+
+        // Crisp subtle highlight border
+        val borderPaint = Paint().apply {
+            mode = PaintMode.STROKE
+            color = Color.makeARGB(70, 255, 255, 255)
+            strokeWidth = max(1f, boxH * 0.035f)
+            isAntiAlias = true
+        }
+        canvas.drawRRect(RRect.makeXYWH(left, top, boxW, boxH, cornerRadius), borderPaint)
+
+        // Centered bold numeral
+        val textPaint = Paint().apply {
+            mode = PaintMode.FILL
+            color = contrastingTextColorArgb(ann.colorArgb)
+            isAntiAlias = true
+        }
+        TextLine.make(label, font).use { line ->
+            val tx = cx - line.width * 0.5f
+            val capH = if (textBounds.height > 0.5f) textBounds.height else fontSize * 0.72f
+            val ty = cy + capH * 0.5f
+            canvas.drawTextLine(line, tx, ty, textPaint)
+        }
+    }
+
+    private fun normalizedRect(
+        l: Float,
+        t: Float,
+        r: Float,
+        b: Float,
+        w: Int,
+        h: Int,
+        offsetX: Float,
+        offsetY: Float,
+    ): Rect {
+        val x0 = min(l, r) * w + offsetX
+        val y0 = min(t, b) * h + offsetY
+        val x1 = max(l, r) * w + offsetX
+        val y1 = max(t, b) * h + offsetY
         return Rect.makeLTRB(x0, y0, max(x0 + 2f, x1), max(y0 + 2f, y1))
     }
 }
