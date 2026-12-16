@@ -2465,7 +2465,7 @@
     <string name="agenda_reminder_more_count">+%1$d more</string>
     <string name="agenda_reminder_open_action">Open</string>
     <string name="agenda_reminder_dismiss_a11y">Dismiss reminder</string>
-    <string name="agenda_event_reminders_toggle">Google Calendar alerts (day before &amp; same day: notification + email)</string>
+    <string name="agenda_event_reminders_toggle">Reminders (day before &amp; same day: notification + email)</string>
     <string name="agenda_settings_app_reminders_title">Noteelus Agenda reminders</string>
     <string name="agenda_settings_app_reminders_desc">Notify 1 day before and on the day for scheduled tasks and events</string>
     <string name="agenda_settings_google_reminders_title">Default Google Calendar alerts (notification + email)</string>

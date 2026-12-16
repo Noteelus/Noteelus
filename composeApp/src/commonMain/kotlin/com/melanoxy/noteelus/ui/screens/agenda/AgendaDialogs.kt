@@ -301,8 +301,9 @@ fun AgendaEventDialog(
     var selectedNoteUuid by remember { mutableStateOf(initialNoteUuid) }
     var selectedCalendar by remember { mutableStateOf(writableCalendars.firstOrNull()) }
     var enableDefaultGoogleReminders by remember(existingEvent?.eventId, defaultGoogleRemindersEnabled) {
-        mutableStateOf(defaultGoogleRemindersEnabled)
+        mutableStateOf(existingEvent?.remindersEnabled ?: defaultGoogleRemindersEnabled)
     }
+    var userTouchedReminders by remember(existingEvent?.eventId) { mutableStateOf(false) }
     var showNotePicker by remember { mutableStateOf(false) }
 
     val startDate = remember(dateIso) { AgendaDate.parse(dateIso) ?: initialStartDate }
@@ -347,7 +348,7 @@ fun AgendaEventDialog(
                     allDay = allDay,
                     location = location.trim().takeIf { it.isNotEmpty() },
                     recurrence = recurrence,
-                    reminders = if (existingEvent == null) {
+                    reminders = if (existingEvent == null || userTouchedReminders) {
                         if (enableDefaultGoogleReminders) {
                             defaultGoogleCalendarReminders(allDay = allDay, startHour = sh, startMinute = sm)
                         } else {
@@ -357,6 +358,11 @@ fun AgendaEventDialog(
                         null
                     },
                     endDateIso = endDate.toIso(),
+                    remindersEnabled = if (existingEvent == null || userTouchedReminders) {
+                        enableDefaultGoogleReminders
+                    } else {
+                        existingEvent.remindersEnabled
+                    },
                 ),
                 selectedNoteUuid,
                 if (existingEvent == null) selectedCalendar else null,
@@ -763,47 +769,49 @@ fun AgendaEventDialog(
                         }
                     }
 
-                    if (existingEvent == null) {
-                        HorizontalDivider(thickness = 0.5.dp, color = Notee.colors.divider)
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .pointerHoverIcon(PointerIcon.Hand)
-                                .clickable { enableDefaultGoogleReminders = !enableDefaultGoogleReminders }
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                        ) {
-                            Icon(
-                                imageVector = noteIconVector(NoteIcon.Bell),
-                                contentDescription = null,
-                                tint = if (enableDefaultGoogleReminders) Notee.colors.accent else Notee.colors.textMuted,
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Text(
-                                text = stringResource(Res.string.agenda_event_reminders_toggle),
-                                modifier = Modifier.weight(1f),
-                                style = NoteeStyle().copy(
-                                    fontSize = 12.sp,
-                                    color = if (enableDefaultGoogleReminders) Notee.colors.text else Notee.colors.textMuted,
-                                ),
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .width(32.dp)
-                                    .height(18.dp)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(if (enableDefaultGoogleReminders) Notee.colors.accent else Notee.colors.cardBorder)
-                                    .padding(2.dp),
-                                contentAlignment = if (enableDefaultGoogleReminders) Alignment.CenterEnd else Alignment.CenterStart,
-                            ) {
-                                Box(
-                                    Modifier
-                                        .size(14.dp)
-                                        .clip(CircleShape)
-                                        .background(if (enableDefaultGoogleReminders) Notee.colors.onAccent else Notee.colors.cardBg),
-                                )
+                    HorizontalDivider(thickness = 0.5.dp, color = Notee.colors.divider)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("agenda_event_reminders_toggle")
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .clickable {
+                                userTouchedReminders = true
+                                enableDefaultGoogleReminders = !enableDefaultGoogleReminders
                             }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                    ) {
+                        Icon(
+                            imageVector = noteIconVector(NoteIcon.Bell),
+                            contentDescription = null,
+                            tint = if (enableDefaultGoogleReminders) Notee.colors.accent else Notee.colors.textMuted,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = stringResource(Res.string.agenda_event_reminders_toggle),
+                            modifier = Modifier.weight(1f),
+                            style = NoteeStyle().copy(
+                                fontSize = 12.sp,
+                                color = if (enableDefaultGoogleReminders) Notee.colors.text else Notee.colors.textMuted,
+                            ),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .width(32.dp)
+                                .height(18.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(if (enableDefaultGoogleReminders) Notee.colors.accent else Notee.colors.cardBorder)
+                                .padding(2.dp),
+                            contentAlignment = if (enableDefaultGoogleReminders) Alignment.CenterEnd else Alignment.CenterStart,
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(14.dp)
+                                    .clip(CircleShape)
+                                    .background(if (enableDefaultGoogleReminders) Notee.colors.onAccent else Notee.colors.cardBg),
+                            )
                         }
                     }
 
@@ -1263,6 +1271,8 @@ fun AgendaTaskDialog(
     initialTitle: String = "",
     initialPriority: Boolean = false,
     initialSubtasks: List<AgendaSubtask> = emptyList(),
+    initialRemindersEnabled: Boolean = false,
+    defaultRemindersEnabled: Boolean = true,
     linkableNotes: List<AgendaLinkableNote> = emptyList(),
     linkableAttachments: List<AgendaLinkableAttachment> = emptyList(),
     linkableEvents: List<AgendaLinkableEvent> = emptyList(),
@@ -1282,19 +1292,35 @@ fun AgendaTaskDialog(
     onCreateNoteForSubtask: (suspend (title: String, destination: AgendaNoteDestination) -> String?)? = null,
     onImportAttachmentForSubtask: (suspend (file: AgendaPickedLocalFile, target: AgendaAttachmentImportTarget) -> Pair<String, String>?)? = null,
     onDismiss: () -> Unit,
-    onSave: (title: String, priority: Boolean, subtasks: List<AgendaSubtask>) -> Unit,
+    onSave: (title: String, priority: Boolean, subtasks: List<AgendaSubtask>, remindersEnabled: Boolean) -> Unit,
 ) {
     var title by remember { mutableStateOf(initialTitle) }
     var priority by remember { mutableStateOf(initialPriority) }
     var subtasks by remember { mutableStateOf(initialSubtasks) }
     var subtaskDraft by remember { mutableStateOf("") }
     var pickingNoteForSubtaskId by remember { mutableStateOf<String?>(null) }
+    val initialSubtaskIds = remember(initialSubtasks) { initialSubtasks.mapTo(HashSet()) { it.id } }
+    val initialEffectiveReminders = if (isEdit) {
+        initialRemindersEnabled || initialSubtasks.any { it.remindersEnabled }
+    } else {
+        defaultRemindersEnabled
+    }
+    var remindersEnabled by remember { mutableStateOf(initialEffectiveReminders) }
+    var userTouchedReminders by remember { mutableStateOf(false) }
     val canPickForSubtask = linkableNotes.isNotEmpty() || linkableAttachments.isNotEmpty() ||
         linkableEvents.isNotEmpty() || linkableTasks.isNotEmpty() || destinations.isNotEmpty()
     val confirmTask: () -> Unit = {
         if (title.isNotBlank()) {
-            val finalSubtasks = appendPendingSubtask(subtasks, subtaskDraft)
-            onSave(title.trim(), priority, finalSubtasks)
+            val rawSubtasks = appendPendingSubtask(subtasks, subtaskDraft)
+            val finalSubtasks = if (!isEdit || userTouchedReminders) {
+                rawSubtasks.map { it.copy(remindersEnabled = remindersEnabled) }
+            } else {
+                rawSubtasks.map { sub ->
+                    if (sub.id !in initialSubtaskIds) sub.copy(remindersEnabled = initialEffectiveReminders) else sub
+                }
+            }
+            val finalReminders = if (!isEdit || userTouchedReminders) remindersEnabled else initialRemindersEnabled
+            onSave(title.trim(), priority, finalSubtasks, finalReminders)
         }
     }
 
@@ -1395,6 +1421,14 @@ fun AgendaTaskDialog(
                     checked = priority,
                     onToggle = { priority = !priority },
                 )
+                AgendaRemindersToggleRow(
+                    checked = remindersEnabled,
+                    onToggle = {
+                        userTouchedReminders = true
+                        remindersEnabled = !remindersEnabled
+                    },
+                    modifier = Modifier.testTag("agenda_task_reminders_toggle"),
+                )
             }
         },
     )
@@ -1431,6 +1465,8 @@ fun AgendaBoardTaskDialog(
     initialStatus: AgendaBoardStatus = AgendaBoardStatus.TODO,
     initialDueDateIso: String? = null,
     initialSubtasks: List<AgendaSubtask> = emptyList(),
+    initialRemindersEnabled: Boolean = false,
+    defaultRemindersEnabled: Boolean = true,
     linkableNotes: List<AgendaLinkableNote> = emptyList(),
     linkableAttachments: List<AgendaLinkableAttachment> = emptyList(),
     linkableEvents: List<AgendaLinkableEvent> = emptyList(),
@@ -1451,7 +1487,7 @@ fun AgendaBoardTaskDialog(
     onCreateNoteForSubtask: (suspend (title: String, destination: AgendaNoteDestination) -> String?)? = null,
     onImportAttachmentForSubtask: (suspend (file: AgendaPickedLocalFile, target: AgendaAttachmentImportTarget) -> Pair<String, String>?)? = null,
     onDismiss: () -> Unit,
-    onSave: (title: String, priority: Boolean, status: AgendaBoardStatus, dueDateIso: String?, subtasks: List<AgendaSubtask>) -> Unit,
+    onSave: (title: String, priority: Boolean, status: AgendaBoardStatus, dueDateIso: String?, subtasks: List<AgendaSubtask>, remindersEnabled: Boolean) -> Unit,
 ) {
     var title by remember { mutableStateOf(initialTitle) }
     var priority by remember { mutableStateOf(initialPriority) }
@@ -1460,6 +1496,14 @@ fun AgendaBoardTaskDialog(
     var subtasks by remember { mutableStateOf(initialSubtasks) }
     var subtaskDraft by remember { mutableStateOf("") }
     var pickingNoteForSubtaskId by remember { mutableStateOf<String?>(null) }
+    val initialSubtaskIds = remember(initialSubtasks) { initialSubtasks.mapTo(HashSet()) { it.id } }
+    val initialEffectiveReminders = if (isEdit) {
+        initialRemindersEnabled || initialSubtasks.any { it.remindersEnabled }
+    } else {
+        defaultRemindersEnabled
+    }
+    var remindersEnabled by remember { mutableStateOf(initialEffectiveReminders) }
+    var userTouchedReminders by remember { mutableStateOf(false) }
     val canPickForSubtask = linkableNotes.isNotEmpty() || linkableAttachments.isNotEmpty() ||
         linkableEvents.isNotEmpty() || linkableTasks.isNotEmpty() || destinations.isNotEmpty()
 
@@ -1469,8 +1513,16 @@ fun AgendaBoardTaskDialog(
     val nextWeekIso = today.plusDays(7).toIso()
     val confirmBoardTask: () -> Unit = {
         if (title.isNotBlank()) {
-            val finalSubtasks = appendPendingSubtask(subtasks, subtaskDraft)
-            onSave(title.trim(), priority, status, dueDateIso, finalSubtasks)
+            val rawSubtasks = appendPendingSubtask(subtasks, subtaskDraft)
+            val finalSubtasks = if (!isEdit || userTouchedReminders) {
+                rawSubtasks.map { it.copy(remindersEnabled = remindersEnabled) }
+            } else {
+                rawSubtasks.map { sub ->
+                    if (sub.id !in initialSubtaskIds) sub.copy(remindersEnabled = initialEffectiveReminders) else sub
+                }
+            }
+            val finalReminders = if (!isEdit || userTouchedReminders) remindersEnabled else initialRemindersEnabled
+            onSave(title.trim(), priority, status, dueDateIso, finalSubtasks, finalReminders)
         }
     }
 
@@ -1683,6 +1735,16 @@ fun AgendaBoardTaskDialog(
                 AgendaPriorityToggleRow(
                     checked = priority,
                     onToggle = { priority = !priority },
+                )
+
+                // Reminders toggle (ON by default at creation, removable before saving)
+                AgendaRemindersToggleRow(
+                    checked = remindersEnabled,
+                    onToggle = {
+                        userTouchedReminders = true
+                        remindersEnabled = !remindersEnabled
+                    },
+                    modifier = Modifier.testTag("agenda_board_task_reminders_toggle"),
                 )
             }
         },
@@ -2408,6 +2470,60 @@ private fun AgendaPriorityToggleRow(
                 contentDescription = null,
                 tint = Notee.colors.accent,
                 modifier = Modifier.size(14.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun AgendaRemindersToggleRow(
+    checked: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(8.dp)
+    val bg = if (checked) Notee.colors.accent.copy(alpha = 0.08f) else Notee.colors.insetBg
+    val borderColor = if (checked) Notee.colors.accent.copy(alpha = 0.35f) else Notee.colors.cardBorder
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(bg)
+            .border(0.75.dp, borderColor, shape)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(role = Role.Switch, onClick = onToggle)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+    ) {
+        Icon(
+            imageVector = noteIconVector(NoteIcon.Bell),
+            contentDescription = null,
+            tint = if (checked) Notee.colors.accent else Notee.colors.textMuted,
+            modifier = Modifier.size(14.dp),
+        )
+        Text(
+            text = stringResource(Res.string.agenda_event_reminders_toggle),
+            modifier = Modifier.weight(1f),
+            style = NoteeStyle().copy(
+                fontSize = 12.sp,
+                color = if (checked) Notee.colors.text else Notee.colors.textMuted,
+            ),
+        )
+        Box(
+            modifier = Modifier
+                .width(32.dp)
+                .height(18.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(if (checked) Notee.colors.accent else Notee.colors.cardBorder)
+                .padding(2.dp),
+            contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
+        ) {
+            Box(
+                Modifier
+                    .size(14.dp)
+                    .clip(CircleShape)
+                    .background(if (checked) Notee.colors.onAccent else Notee.colors.cardBg),
             )
         }
     }

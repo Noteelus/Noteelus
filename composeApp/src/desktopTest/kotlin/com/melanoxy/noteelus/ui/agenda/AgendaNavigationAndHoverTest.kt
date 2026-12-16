@@ -36,6 +36,7 @@ import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaBoardTaskChip
+import com.melanoxy.noteelus.ui.screens.agenda.AgendaBoardTaskDialog
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaCalendarFocusTarget
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaDesktopContent
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaEventDialog
@@ -936,6 +937,118 @@ class AgendaNavigationAndHoverTest {
                     "Expected full multi-day range in $hoverTexts",
                 )
             }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun newEventAndBoardTaskDefaultRemindersOnCanOptOutBeforeSaveAndNeverEnableRetroactivelyOnEdit() {
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.FRANCE)
+        try {
+            val today = AgendaDate(2026, 12, 16)
+            val weekDays = today.weekStartMonday().weekDays()
+
+            // 1) New event: reminders start ON, user toggles OFF before saving -> reminders = emptyList(), remindersEnabled = false
+            val savedEventDrafts = mutableListOf<GoogleCalendarEventDraft>()
+            TestScene(width = 960, height = 840, density = 1f) {
+                NoteeTheme(themeMode = ThemeMode.Dark, darkBackground = DarkBackground.Graphite, accent = AccentColor.Coral) {
+                    AgendaEventDialog(
+                        weekDays = weekDays,
+                        initialDateIso = "2026-12-18",
+                        existingEvent = null,
+                        initialTitle = "Déjeuner",
+                        linkableNotes = emptyList(),
+                        defaultGoogleRemindersEnabled = true,
+                        onDismiss = {},
+                        onSave = { draft, _, _ -> savedEventDrafts += draft },
+                    )
+                }
+            }.use { scene ->
+                scene.renderFrame()
+                val toggle = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_event_reminders_toggle" },
+                )
+                scene.clickAt(toggle.center.x, toggle.center.y)
+                scene.renderFrame()
+                val saveBtn = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == "Enregistrer" } == true },
+                )
+                scene.clickAt(saveBtn.center.x, saveBtn.center.y)
+                scene.renderFrame()
+            }
+            assertEquals(1, savedEventDrafts.size)
+            assertEquals(false, savedEventDrafts.single().remindersEnabled)
+            assertEquals(emptyList(), savedEventDrafts.single().reminders)
+
+            // 2) New board task: reminders start ON, user toggles OFF before saving -> task & subtask remindersEnabled = false
+            var savedNewTaskReminders: Boolean? = null
+            var savedNewSubtasks: List<AgendaSubtask> = emptyList()
+            TestScene(width = 960, height = 840, density = 1f) {
+                NoteeTheme(themeMode = ThemeMode.Dark, darkBackground = DarkBackground.Graphite, accent = AccentColor.Coral) {
+                    AgendaBoardTaskDialog(
+                        isEdit = false,
+                        today = today,
+                        weekDays = weekDays,
+                        initialTitle = "Préparer voyage",
+                        initialDueDateIso = "2026-12-20",
+                        initialSubtasks = listOf(AgendaSubtask(id = "s1", title = "Valise", dueDateIso = "2026-12-19")),
+                        defaultRemindersEnabled = true,
+                        onDismiss = {},
+                        onSave = { _, _, _, _, subs, rem ->
+                            savedNewSubtasks = subs
+                            savedNewTaskReminders = rem
+                        },
+                    )
+                }
+            }.use { scene ->
+                scene.renderFrame()
+                val toggle = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_task_reminders_toggle" },
+                )
+                scene.clickAt(toggle.center.x, toggle.center.y)
+                scene.renderFrame()
+                val saveBtn = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == "Enregistrer" } == true },
+                )
+                scene.clickAt(saveBtn.center.x, saveBtn.center.y)
+                scene.renderFrame()
+            }
+            assertEquals(false, savedNewTaskReminders)
+            assertEquals(false, savedNewSubtasks.single().remindersEnabled)
+
+            // 3) Editing a pre-existing task (remindersEnabled = false) without touching toggle keeps reminders OFF
+            var savedEditedTaskReminders: Boolean? = null
+            var savedEditedSubtasks: List<AgendaSubtask> = emptyList()
+            TestScene(width = 960, height = 840, density = 1f) {
+                NoteeTheme(themeMode = ThemeMode.Dark, darkBackground = DarkBackground.Graphite, accent = AccentColor.Coral) {
+                    AgendaBoardTaskDialog(
+                        isEdit = true,
+                        today = today,
+                        weekDays = weekDays,
+                        initialTitle = "Ancienne tâche",
+                        initialDueDateIso = "2026-12-20",
+                        initialRemindersEnabled = false,
+                        initialSubtasks = listOf(AgendaSubtask(id = "s1", title = "Ancienne sous-tâche", dueDateIso = "2026-12-19", remindersEnabled = false)),
+                        defaultRemindersEnabled = true,
+                        onDismiss = {},
+                        onSave = { _, _, _, _, subs, rem ->
+                            savedEditedSubtasks = subs
+                            savedEditedTaskReminders = rem
+                        },
+                    )
+                }
+            }.use { scene ->
+                scene.renderFrame()
+                val saveBtn = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == "Enregistrer" } == true },
+                )
+                scene.clickAt(saveBtn.center.x, saveBtn.center.y)
+                scene.renderFrame()
+            }
+            assertEquals(false, savedEditedTaskReminders)
+            assertEquals(false, savedEditedSubtasks.single().remindersEnabled)
         } finally {
             Locale.setDefault(prevLocale)
         }

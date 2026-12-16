@@ -97,7 +97,8 @@ import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPref
     // 25: Task linked attachment (`agenda_task.linkedAttachmentName`), migrated via MIGRATION_24_25.
     // 26: Task linked event/task (`agenda_task.linkedEventCalendarId`, `linkedEventId`, `linkedTaskUuid`), migrated via MIGRATION_25_26.
     // 27: Google Tasks sync mapping (`agenda_google_task_sync`), migrated via MIGRATION_26_27.
-    version = 27,
+    // 28: Explicit per-item reminder opt-in (`agenda_task.remindersEnabled`, `agenda_calendar_event_cache.remindersEnabled`), migrated via MIGRATION_27_28.
+    version = 28,
 )
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class NoteeDatabase : RoomDatabase() {

@@ -289,4 +289,95 @@ class AgendaGoogleTasksSyncTest {
             scopeClient.listTasks("perso@example.com")
         }
     }
+
+    @Test
+    fun deduplicatesRemoteGoogleTasksAndHealsPhantomTopLevelSubtask() = runTest {
+        val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        val space = db.spaceDao().spaceById(spaceId)!!
+
+        val parentUuid = repo.addBoardTask(spaceId, "Carte d'identité renouvellement", dueDateIso = null)
+        val subId = repo.addTaskSubtask(parentUuid, "Photos d'identité")
+        repo.setTaskSubtaskDueDate(parentUuid, subId, "2026-12-16")
+        val waitUuid = repo.addBoardTask(spaceId, "Vérifier validation Branding Google OAuth", dueDateIso = "2026-12-17")
+        // Simulate a stray top-level task previously imported by an older sync from a duplicate remote Google Task
+        val phantomUuid = repo.addBoardTask(spaceId, "Photos d'identité", dueDateIso = "2026-12-16")
+
+        // Remote Google Tasks already contains 2 duplicate entries for BOTH items
+        fakeApi.remoteById["gt-sub-1"] = GoogleTaskItem(
+            id = "gt-sub-1",
+            title = "Photos d'identité",
+            notes = "Carte d'identité renouvellement",
+            dueIso = "2026-12-16",
+            updatedMs = nowMs - 2_000L,
+        )
+        fakeApi.remoteById["gt-sub-2"] = GoogleTaskItem(
+            id = "gt-sub-2",
+            title = "Photos d'identité",
+            notes = null,
+            dueIso = "2026-12-16",
+            updatedMs = nowMs - 1_000L,
+        )
+        fakeApi.remoteById["gt-wait-1"] = GoogleTaskItem(
+            id = "gt-wait-1",
+            title = "Vérifier validation Branding Google OAuth",
+            notes = null,
+            dueIso = "2026-12-17",
+            updatedMs = nowMs - 2_000L,
+        )
+        fakeApi.remoteById["gt-wait-2"] = GoogleTaskItem(
+            id = "gt-wait-2",
+            title = "Vérifier validation Branding Google OAuth",
+            notes = null,
+            dueIso = "2026-12-17",
+            updatedMs = nowMs - 1_000L,
+        )
+
+        syncService.syncForSpaces(listOf(space))
+
+        // Phantom standalone task matching the active subtask must be soft-deleted locally
+        val activeLocalTasks = db.agendaDao().allActiveTasksForSpace(spaceId)
+        assertEquals(setOf(parentUuid, waitUuid), activeLocalTasks.map { it.uuid }.toSet())
+        assertTrue(db.agendaDao().taskByUuid(phantomUuid)?.deletedAt != null)
+
+        // Remote Google Tasks must keep ONLY ONE active item per task/subtask (extras deleted, never re-imported)
+        val activeRemote = fakeApi.remoteById.values.filter { !it.deleted }
+        assertEquals(1, activeRemote.count { it.title == "Photos d'identité" })
+        assertEquals(1, activeRemote.count { it.title == "Vérifier validation Branding Google OAuth" })
+        assertEquals(1, activeRemote.count { it.title == "Carte d'identité renouvellement" })
+
+        // Second sync remains completely idempotent with zero new duplicates
+        syncService.syncForSpaces(listOf(space))
+        assertEquals(setOf(parentUuid, waitUuid), db.agendaDao().allActiveTasksForSpace(spaceId).map { it.uuid }.toSet())
+        val activeRemoteAfter = fakeApi.remoteById.values.filter { !it.deleted }
+        assertEquals(1, activeRemoteAfter.count { it.title == "Photos d'identité" })
+        assertEquals(1, activeRemoteAfter.count { it.title == "Vérifier validation Branding Google OAuth" })
+    }
+
+    @Test
+    fun subtaskWithDriftedDateMatchesByParentNotesWithoutDuplicating() = runTest {
+        val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        val space = db.spaceDao().spaceById(spaceId)!!
+
+        val parentUuid = repo.addBoardTask(spaceId, "Carte d'identité renouvellement", dueDateIso = null)
+        val subId = repo.addTaskSubtask(parentUuid, "Photos d'identité")
+        repo.setTaskSubtaskDueDate(parentUuid, subId, "2026-12-15")
+
+        // Another device already pushed the same subtask with a newer date (2026-12-16) and parent title in notes
+        fakeApi.remoteById["gt-other-device"] = GoogleTaskItem(
+            id = "gt-other-device",
+            title = "Photos d'identité",
+            notes = "Carte d'identité renouvellement",
+            dueIso = "2026-12-16",
+            updatedMs = nowMs - 1_000L,
+        )
+
+        syncService.syncForSpaces(listOf(space))
+
+        // Must match the existing remote subtask instead of importing a duplicate top-level task & inserting a 2nd remote
+        val activeLocal = db.agendaDao().allActiveTasksForSpace(spaceId)
+        assertEquals(listOf(parentUuid), activeLocal.map { it.uuid })
+        val activeRemotePhotos = fakeApi.remoteById.values.filter { !it.deleted && it.title == "Photos d'identité" }
+        assertEquals(1, activeRemotePhotos.size)
+        assertEquals("gt-other-device", activeRemotePhotos.single().id)
+    }
 }

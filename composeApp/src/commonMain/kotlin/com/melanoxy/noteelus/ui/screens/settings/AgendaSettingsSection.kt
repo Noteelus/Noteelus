@@ -511,7 +511,7 @@ fun agendaReminderSettingsRows(
                 checked = googleRemindersEnabled,
                 onCheckedChange = { enabled ->
                     prefs.setGoogleRemindersEnabled(enabled)
-                    if (enabled) calendarSync?.scheduleTaskReminderSync()
+                    calendarSync?.scheduleTaskReminderSync()
                 },
             )
         }

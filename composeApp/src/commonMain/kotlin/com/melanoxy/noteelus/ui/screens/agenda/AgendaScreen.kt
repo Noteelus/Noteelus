@@ -90,6 +90,8 @@ fun AgendaScreen(
     val calendarsByAccount by calendarSync.calendarsByAccount.collectAsState()
     val selectionRevision by preferences.selectedCalendarsRevisionFlow.collectAsState()
     val defaultGoogleRemindersEnabled by preferences.googleRemindersEnabledFlow.collectAsState()
+    val appRemindersEnabled by preferences.appRemindersEnabledFlow.collectAsState()
+    val defaultItemRemindersEnabled = defaultGoogleRemindersEnabled || appRemindersEnabled
     val pendingReminderNav by remember(reminderService) {
         reminderService?.pendingNavigation ?: MutableStateFlow(null)
     }.collectAsState()
@@ -625,7 +627,14 @@ fun AgendaScreen(
             onOpenNote = onOpenNote,
             onQuickAddBoardTask = { title, status ->
                 if (primarySpaceId > 0L) {
-                    scope.launch { repository.addBoardTask(primarySpaceId, title, status = status) }
+                    scope.launch {
+                        repository.addBoardTask(
+                            spaceId = primarySpaceId,
+                            title = title,
+                            status = status,
+                            remindersEnabled = defaultItemRemindersEnabled,
+                        )
+                    }
                 }
             },
             onOpenAddBoardTask = { status -> addBoardTaskStatus = status },
@@ -735,6 +744,7 @@ fun AgendaScreen(
     val dialogTargetSpace = activeSpace ?: homeSpace
     showDayTaskDialogForDate?.let { targetDateIso ->
         AgendaTaskDialog(
+            defaultRemindersEnabled = defaultItemRemindersEnabled,
             linkableNotes = linkableNotes,
             linkableAttachments = linkableAttachments,
             linkableEvents = linkableEvents,
@@ -756,7 +766,7 @@ fun AgendaScreen(
             },
             onImportAttachmentForSubtask = { file, target -> importAgendaAttachment(file, target) },
             onDismiss = { showDayTaskDialogForDate = null },
-            onSave = { title, priority, subtasks ->
+            onSave = { title, priority, subtasks, remindersEnabled ->
                 showDayTaskDialogForDate = null
                 if (primarySpaceId > 0L) {
                     scope.launch {
@@ -766,6 +776,7 @@ fun AgendaScreen(
                             title = title,
                             priority = priority,
                             subtasks = subtasks,
+                            remindersEnabled = remindersEnabled,
                         )
                     }
                 }
@@ -779,6 +790,8 @@ fun AgendaScreen(
             initialTitle = tv.task.title,
             initialPriority = tv.task.priority,
             initialSubtasks = tv.subtasks,
+            initialRemindersEnabled = tv.task.remindersEnabled,
+            defaultRemindersEnabled = defaultItemRemindersEnabled,
             linkableNotes = linkableNotes,
             linkableAttachments = linkableAttachments,
             linkableEvents = linkableEvents,
@@ -800,7 +813,7 @@ fun AgendaScreen(
             },
             onImportAttachmentForSubtask = { file, target -> importAgendaAttachment(file, target) },
             onDismiss = { editingDayTask = null },
-            onSave = { title, priority, subtasks ->
+            onSave = { title, priority, subtasks, remindersEnabled ->
                 editingDayTask = null
                 scope.launch {
                     repository.updateDayTask(
@@ -808,6 +821,7 @@ fun AgendaScreen(
                         title = title,
                         priority = priority,
                         subtasks = subtasks,
+                        remindersEnabled = remindersEnabled,
                     )
                 }
             },
@@ -816,6 +830,7 @@ fun AgendaScreen(
 
     if (showWeeklyTaskDialog) {
         AgendaTaskDialog(
+            defaultRemindersEnabled = defaultItemRemindersEnabled,
             linkableNotes = linkableNotes,
             linkableAttachments = linkableAttachments,
             linkableEvents = linkableEvents,
@@ -837,7 +852,7 @@ fun AgendaScreen(
             },
             onImportAttachmentForSubtask = { file, target -> importAgendaAttachment(file, target) },
             onDismiss = { showWeeklyTaskDialog = false },
-            onSave = { title, _, subtasks ->
+            onSave = { title, _, subtasks, remindersEnabled ->
                 showWeeklyTaskDialog = false
                 if (primarySpaceId > 0L) {
                     scope.launch {
@@ -846,6 +861,7 @@ fun AgendaScreen(
                             weekIso = weekStart.isoWeekKey(),
                             title = title,
                             subtasks = subtasks,
+                            remindersEnabled = remindersEnabled,
                         )
                     }
                 }
@@ -859,6 +875,7 @@ fun AgendaScreen(
             today = today,
             weekDays = weekStart.weekDays(),
             initialStatus = initialStatus,
+            defaultRemindersEnabled = defaultItemRemindersEnabled,
             linkableNotes = linkableNotes,
             linkableAttachments = linkableAttachments,
             linkableEvents = linkableEvents,
@@ -880,7 +897,7 @@ fun AgendaScreen(
             },
             onImportAttachmentForSubtask = { file, target -> importAgendaAttachment(file, target) },
             onDismiss = { addBoardTaskStatus = null },
-            onSave = { title, priority, status, dueDateIso, subtasks ->
+            onSave = { title, priority, status, dueDateIso, subtasks, remindersEnabled ->
                 addBoardTaskStatus = null
                 if (primarySpaceId > 0L) {
                     scope.launch {
@@ -891,6 +908,7 @@ fun AgendaScreen(
                             priority = priority,
                             dueDateIso = dueDateIso,
                             subtasks = subtasks,
+                            remindersEnabled = remindersEnabled,
                         )
                     }
                 }
@@ -911,6 +929,8 @@ fun AgendaScreen(
             initialStatus = initialStatus,
             initialDueDateIso = task.dueDateIso,
             initialSubtasks = tv.subtasks,
+            initialRemindersEnabled = task.remindersEnabled,
+            defaultRemindersEnabled = defaultItemRemindersEnabled,
             linkableNotes = linkableNotes,
             linkableAttachments = linkableAttachments,
             linkableEvents = linkableEvents,
@@ -933,7 +953,7 @@ fun AgendaScreen(
             },
             onImportAttachmentForSubtask = { file, target -> importAgendaAttachment(file, target) },
             onDismiss = { editingBoardTask = null },
-            onSave = { title, priority, status, dueDateIso, subtasks ->
+            onSave = { title, priority, status, dueDateIso, subtasks, remindersEnabled ->
                 editingBoardTask = null
                 scope.launch {
                     repository.updateBoardTask(
@@ -943,6 +963,7 @@ fun AgendaScreen(
                         status = status,
                         dueDateIso = dueDateIso,
                         subtasks = subtasks,
+                        remindersEnabled = remindersEnabled,
                     )
                 }
             },
@@ -965,7 +986,7 @@ fun AgendaScreen(
             writableCalendars = writableCalendars,
             spaces = liveSpaces,
             defaultAccent = defaultAccent,
-            defaultGoogleRemindersEnabled = defaultGoogleRemindersEnabled,
+            defaultGoogleRemindersEnabled = defaultItemRemindersEnabled,
             onDismiss = {
                 showEventDialog = false
                 editingEventView = null

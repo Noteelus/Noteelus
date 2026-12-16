@@ -1127,6 +1127,7 @@ class AgendaRepository(
         priority: Boolean = false,
         linkedNoteUuid: String? = null,
         subtasks: List<AgendaSubtask> = emptyList(),
+        remindersEnabled: Boolean = false,
     ): String {
         val uuid = Uuid.random().toString()
         val weekIso = AgendaDate.parse(dateIso)?.isoWeekKey()
@@ -1144,6 +1145,7 @@ class AgendaRepository(
                 position = pos,
                 updatedAt = nowMs(),
                 subtasksJson = AgendaSubtaskCodec.encode(subtasks),
+                remindersEnabled = remindersEnabled,
             )
         )
         onMutated()
@@ -1156,6 +1158,7 @@ class AgendaRepository(
         title: String,
         linkedNoteUuid: String? = null,
         subtasks: List<AgendaSubtask> = emptyList(),
+        remindersEnabled: Boolean = false,
     ): String {
         val uuid = Uuid.random().toString()
         val pos = agendaDao.nextTaskPosition(spaceId)
@@ -1173,6 +1176,7 @@ class AgendaRepository(
                 updatedAt = nowMs(),
                 boardStatus = AgendaBoardStatus.TODO.wire,
                 subtasksJson = AgendaSubtaskCodec.encode(subtasks),
+                remindersEnabled = remindersEnabled,
             )
         )
         onMutated()
@@ -1187,6 +1191,7 @@ class AgendaRepository(
         dueDateIso: String? = null,
         linkedNoteUuid: String? = null,
         subtasks: List<AgendaSubtask> = emptyList(),
+        remindersEnabled: Boolean = false,
     ): String {
         val cleanTitle = title.trim()
         if (cleanTitle.isEmpty()) return ""
@@ -1210,6 +1215,7 @@ class AgendaRepository(
                 dueDateIso = dueDateIso,
                 completedAt = if (isDone) now else null,
                 subtasksJson = AgendaSubtaskCodec.encode(subtasks),
+                remindersEnabled = remindersEnabled,
             )
         )
         onMutated()
@@ -1258,6 +1264,7 @@ class AgendaRepository(
         title: String,
         priority: Boolean,
         subtasks: List<AgendaSubtask>? = null,
+        remindersEnabled: Boolean? = null,
     ) {
         val current = agendaDao.taskByUuid(taskUuid) ?: return
         val cleanTitle = title.trim()
@@ -1267,6 +1274,7 @@ class AgendaRepository(
                 title = cleanTitle,
                 priority = priority,
                 subtasksJson = if (subtasks != null) AgendaSubtaskCodec.encode(subtasks) else current.subtasksJson,
+                remindersEnabled = remindersEnabled ?: current.remindersEnabled,
                 updatedAt = nowMs(),
             )
         )
@@ -1280,6 +1288,7 @@ class AgendaRepository(
         status: AgendaBoardStatus,
         dueDateIso: String?,
         subtasks: List<AgendaSubtask>? = null,
+        remindersEnabled: Boolean? = null,
     ) {
         val current = agendaDao.taskByUuid(taskUuid) ?: return
         val cleanTitle = title.trim()
@@ -1295,6 +1304,7 @@ class AgendaRepository(
                 dueDateIso = dueDateIso,
                 completedAt = if (isDone) (current.completedAt ?: now) else null,
                 subtasksJson = if (subtasks != null) AgendaSubtaskCodec.encode(subtasks) else current.subtasksJson,
+                remindersEnabled = remindersEnabled ?: current.remindersEnabled,
                 updatedAt = now,
             )
         )
@@ -1323,7 +1333,12 @@ class AgendaRepository(
         val current = agendaDao.taskByUuid(taskUuid) ?: return ""
         val existing = AgendaSubtaskCodec.decode(current.subtasksJson)
         val id = Uuid.random().toString()
-        val updated = existing + AgendaSubtask(id = id, title = cleanTitle, done = false)
+        val updated = existing + AgendaSubtask(
+            id = id,
+            title = cleanTitle,
+            done = false,
+            remindersEnabled = current.remindersEnabled,
+        )
         agendaDao.upsertTask(
             current.copy(
                 subtasksJson = AgendaSubtaskCodec.encode(updated),

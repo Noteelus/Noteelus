@@ -89,8 +89,9 @@ class AgendaReminderTest {
             spaceId = 1L,
             title = "Carte d'identité",
             dueDateIso = targetDate.toIso(),
+            remindersEnabled = true,
             subtasksJson = AgendaSubtaskCodec.encode(
-                listOf(AgendaSubtask(id = "s-1", title = "Retirer à la mairie", dueDateIso = subDate.toIso()))
+                listOf(AgendaSubtask(id = "s-1", title = "Retirer à la mairie", dueDateIso = subDate.toIso(), remindersEnabled = true))
             ),
         )
         val doneTask = AgendaTaskEntity(
@@ -99,12 +100,23 @@ class AgendaReminderTest {
             title = "Terminée",
             dueDateIso = targetDate.toIso(),
             done = true,
+            remindersEnabled = true,
+        )
+        val legacyOptedOutTask = AgendaTaskEntity(
+            uuid = "t-legacy",
+            spaceId = 1L,
+            title = "Ancienne tâche sans rappel",
+            dueDateIso = targetDate.toIso(),
+            remindersEnabled = false,
+            subtasksJson = AgendaSubtaskCodec.encode(
+                listOf(AgendaSubtask(id = "s-legacy", title = "Ancienne sous-tâche", dueDateIso = subDate.toIso(), remindersEnabled = false))
+            ),
         )
 
         // Day before at 08:59 -> nothing due yet, next trigger is 09:00
         val beforeMorning = AgendaDate(2026, 12, 17).toLocalEpochMillis(8, 59)
         val evalBefore = AgendaReminderEngine.evaluate(
-            tasks = listOf(task, doneTask),
+            tasks = listOf(task, doneTask, legacyOptedOutTask),
             events = emptyList(),
             nowMs = beforeMorning,
             firedKeys = emptySet(),
@@ -112,10 +124,10 @@ class AgendaReminderTest {
         assertTrue(evalBefore.dueNow.isEmpty())
         assertEquals(AgendaDate(2026, 12, 17).toLocalEpochMillis(9, 0), evalBefore.nextTriggerEpochMs)
 
-        // Day before at 09:05 -> task DAY_BEFORE is due
+        // Day before at 09:05 -> ONLY opted-in task DAY_BEFORE is due (legacy task never triggers retroactively)
         val dayBeforeMorning = AgendaDate(2026, 12, 17).toLocalEpochMillis(9, 5)
         val evalDayBefore = AgendaReminderEngine.evaluate(
-            tasks = listOf(task, doneTask),
+            tasks = listOf(task, doneTask, legacyOptedOutTask),
             events = emptyList(),
             nowMs = dayBeforeMorning,
             firedKeys = emptySet(),
@@ -176,6 +188,7 @@ class AgendaReminderTest {
             startEpochMs = targetDate.toLocalEpochMillis(8, 0),
             endEpochMs = targetDate.toLocalEpochMillis(8, 45),
             allDay = false,
+            remindersEnabled = true,
         )
         val afternoonEvent = AgendaCalendarEventCacheEntity(
             accountEmail = "perso@example.com",
@@ -186,12 +199,24 @@ class AgendaReminderTest {
             startEpochMs = targetDate.toLocalEpochMillis(14, 0),
             endEpochMs = targetDate.toLocalEpochMillis(15, 0),
             allDay = false,
+            remindersEnabled = true,
+        )
+        val pulledLegacyEvent = AgendaCalendarEventCacheEntity(
+            accountEmail = "perso@example.com",
+            calendarId = "holidays",
+            eventId = "ev-saint",
+            spaceId = 1L,
+            title = "Adelaide, Alice",
+            startEpochMs = targetDate.toEpochDay() * 86_400_000L,
+            endEpochMs = targetDate.plusDays(1).toEpochDay() * 86_400_000L,
+            allDay = true,
+            remindersEnabled = false,
         )
 
-        // Same day at 07:05 -> early 08:00 event is already due (1h before), 14:00 event waits until 09:00
+        // Same day at 07:05 -> early 08:00 event is already due (1h before), 14:00 event waits until 09:00, legacy event ignored
         val eval0705 = AgendaReminderEngine.evaluate(
             tasks = emptyList(),
-            events = listOf(earlyEvent, afternoonEvent),
+            events = listOf(earlyEvent, afternoonEvent, pulledLegacyEvent),
             nowMs = targetDate.toLocalEpochMillis(7, 5),
             firedKeys = emptySet(),
         )
@@ -219,6 +244,7 @@ class AgendaReminderTest {
                 spaceId = spaceId,
                 title = "Envoyer dossier",
                 dueDateIso = targetDate.toIso(),
+                remindersEnabled = true,
             )
         )
         db.agendaDao().upsertCalendarEvent(
@@ -231,6 +257,7 @@ class AgendaReminderTest {
                 startEpochMs = targetDate.toLocalEpochMillis(11, 0),
                 endEpochMs = targetDate.toLocalEpochMillis(12, 0),
                 allDay = false,
+                remindersEnabled = true,
             )
         )
 

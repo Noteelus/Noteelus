@@ -85,6 +85,7 @@ data class AgendaSubtask(
     val linkedEventTitle: String? = null,
     val linkedTaskUuid: String? = null,
     val linkedTaskTitle: String? = null,
+    val remindersEnabled: Boolean = false,
 )
 
 object AgendaSubtaskCodec {
@@ -213,6 +214,8 @@ data class AgendaTaskEntity(
     val dueDateIso: String? = null,
     val completedAt: Long? = null,
     val subtasksJson: String? = null,
+    @ColumnInfo(defaultValue = "0")
+    val remindersEnabled: Boolean = false,
 )
 
 @Entity(
@@ -269,6 +272,8 @@ data class AgendaCalendarEventCacheEntity(
     val dirtyOp: String? = null,
     val updatedAt: Long = 0L,
     val recurrenceRule: String? = null,
+    @ColumnInfo(defaultValue = "0")
+    val remindersEnabled: Boolean = false,
 )
 
 @Entity(

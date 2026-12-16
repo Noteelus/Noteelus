@@ -12,6 +12,7 @@ import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaEventNoteLinkEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaGoogleTaskSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetInstanceEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetTemplateEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaPinnedNoteEntity
@@ -80,6 +81,7 @@ data class AgendaTaskDto(
     val dueDateIso: String? = null,
     val completedAt: Long? = null,
     val subtasksJson: String? = null,
+    val remindersEnabled: Boolean = false,
 )
 
 @Serializable
@@ -111,6 +113,21 @@ data class AgendaEventNoteLinkDto(
 )
 
 @Serializable
+data class AgendaGoogleTaskMappingDto(
+    val accountEmail: String,
+    val localKey: String,
+    val taskUuid: String,
+    val subtaskId: String? = null,
+    val taskListId: String = "@default",
+    val googleTaskId: String,
+    val lastSyncedTitle: String = "",
+    val lastSyncedDueIso: String? = null,
+    val lastSyncedDone: Boolean = false,
+    val lastSyncedLocalUpdatedAt: Long = 0L,
+    val lastSyncedRemoteUpdatedAt: Long = 0L,
+)
+
+@Serializable
 data class AgendaDrivePayload(
     val schemaVersion: Int = AGENDA_SCHEMA_VERSION,
     val templates: List<AgendaMagnetTemplateDto> = emptyList(),
@@ -119,6 +136,7 @@ data class AgendaDrivePayload(
     val weekMetas: List<AgendaWeekMetaDto> = emptyList(),
     val pinnedNotes: List<AgendaPinnedNoteDto> = emptyList(),
     val eventNoteLinks: List<AgendaEventNoteLinkDto> = emptyList(),
+    val googleTaskMappings: List<AgendaGoogleTaskMappingDto> = emptyList(),
 )
 
 /**
@@ -170,6 +188,13 @@ fun mergeAgendaPayloads(
         keyOf = { it.uuid },
         updatedAtOf = { it.updatedAt },
         isDeleted = { it.deletedAt != null },
+    ),
+    googleTaskMappings = mergeByKey(
+        local.googleTaskMappings.map { it.copy(accountEmail = it.accountEmail.lowercase()) },
+        remote.googleTaskMappings.map { it.copy(accountEmail = it.accountEmail.lowercase()) },
+        keyOf = { "${it.accountEmail.lowercase()}|${it.localKey}" },
+        updatedAtOf = { maxOf(it.lastSyncedRemoteUpdatedAt, it.lastSyncedLocalUpdatedAt) },
+        isDeleted = { false },
     ),
 )
 
@@ -319,85 +344,110 @@ class AgendaDriveSyncService(
         }
     }
 
-    private suspend fun readLocalPayload(spaceId: Long): AgendaDrivePayload = AgendaDrivePayload(
-        schemaVersion = AGENDA_SCHEMA_VERSION,
-        templates = agendaDao.allTemplatesForSpace(spaceId).map {
-            AgendaMagnetTemplateDto(
-                uuid = it.uuid,
-                label = it.label,
-                iconKey = it.iconKey,
-                color = it.color,
-                position = it.position,
-                defaultRecurrenceMask = it.defaultRecurrenceMask,
-                updatedAt = it.updatedAt,
-                deletedAt = it.deletedAt,
-            )
-        },
-        magnetInstances = agendaDao.allMagnetInstancesForSpace(spaceId).map {
-            AgendaMagnetInstanceDto(
-                uuid = it.uuid,
-                templateUuid = it.templateUuid,
-                dateIso = it.dateIso,
-                detail = it.detail,
-                done = it.done,
-                recurrenceMask = it.recurrenceMask,
-                promotedGoogleEventId = it.promotedGoogleEventId,
-                position = it.position,
-                updatedAt = it.updatedAt,
-                deletedAt = it.deletedAt,
-            )
-        },
-        tasks = agendaDao.allTasksForSpace(spaceId).map {
-            AgendaTaskDto(
-                uuid = it.uuid,
-                dateIso = it.dateIso,
-                weekIso = it.weekIso,
-                title = it.title,
-                done = it.done,
-                priority = it.priority,
-                linkedNoteUuid = it.linkedNoteUuid,
-                linkedAttachmentName = it.linkedAttachmentName,
-                linkedEventCalendarId = it.linkedEventCalendarId,
-                linkedEventId = it.linkedEventId,
-                linkedTaskUuid = it.linkedTaskUuid,
-                position = it.position,
-                updatedAt = it.updatedAt,
-                deletedAt = it.deletedAt,
-                boardStatus = it.boardStatus,
-                dueDateIso = it.dueDateIso,
-                completedAt = it.completedAt,
-                subtasksJson = it.subtasksJson,
-            )
-        },
-        weekMetas = agendaDao.allWeekMetasForSpace(spaceId).map {
-            AgendaWeekMetaDto(
-                weekIso = it.weekIso,
-                goalText = it.goalText,
-                rolloverDismissed = it.rolloverDismissed,
-                updatedAt = it.updatedAt,
-            )
-        },
-        pinnedNotes = agendaDao.allPinnedNotesForSpace(spaceId).map {
-            AgendaPinnedNoteDto(
-                uuid = it.uuid,
-                noteUuid = it.noteUuid,
-                dateIso = it.dateIso,
-                position = it.position,
-                updatedAt = it.updatedAt,
-                deletedAt = it.deletedAt,
-            )
-        },
-        eventNoteLinks = agendaDao.allEventNoteLinksForSpace(spaceId).map {
-            AgendaEventNoteLinkDto(
-                uuid = it.uuid,
-                calendarId = it.calendarId,
-                eventId = it.eventId,
-                noteUuid = it.noteUuid,
-                updatedAt = it.updatedAt,
-                deletedAt = it.deletedAt,
-            )
-        },
-    )
+    private suspend fun readLocalPayload(spaceId: Long): AgendaDrivePayload {
+        val localTasks = agendaDao.allTasksForSpace(spaceId)
+        val activeTaskUuids = localTasks.asSequence()
+            .filter { it.deletedAt == null }
+            .map { it.uuid }
+            .toHashSet()
+        return AgendaDrivePayload(
+            schemaVersion = AGENDA_SCHEMA_VERSION,
+            templates = agendaDao.allTemplatesForSpace(spaceId).map {
+                AgendaMagnetTemplateDto(
+                    uuid = it.uuid,
+                    label = it.label,
+                    iconKey = it.iconKey,
+                    color = it.color,
+                    position = it.position,
+                    defaultRecurrenceMask = it.defaultRecurrenceMask,
+                    updatedAt = it.updatedAt,
+                    deletedAt = it.deletedAt,
+                )
+            },
+            magnetInstances = agendaDao.allMagnetInstancesForSpace(spaceId).map {
+                AgendaMagnetInstanceDto(
+                    uuid = it.uuid,
+                    templateUuid = it.templateUuid,
+                    dateIso = it.dateIso,
+                    detail = it.detail,
+                    done = it.done,
+                    recurrenceMask = it.recurrenceMask,
+                    promotedGoogleEventId = it.promotedGoogleEventId,
+                    position = it.position,
+                    updatedAt = it.updatedAt,
+                    deletedAt = it.deletedAt,
+                )
+            },
+            tasks = localTasks.map {
+                AgendaTaskDto(
+                    uuid = it.uuid,
+                    dateIso = it.dateIso,
+                    weekIso = it.weekIso,
+                    title = it.title,
+                    done = it.done,
+                    priority = it.priority,
+                    linkedNoteUuid = it.linkedNoteUuid,
+                    linkedAttachmentName = it.linkedAttachmentName,
+                    linkedEventCalendarId = it.linkedEventCalendarId,
+                    linkedEventId = it.linkedEventId,
+                    linkedTaskUuid = it.linkedTaskUuid,
+                    position = it.position,
+                    updatedAt = it.updatedAt,
+                    deletedAt = it.deletedAt,
+                    boardStatus = it.boardStatus,
+                    dueDateIso = it.dueDateIso,
+                    completedAt = it.completedAt,
+                    subtasksJson = it.subtasksJson,
+                    remindersEnabled = it.remindersEnabled,
+                )
+            },
+            weekMetas = agendaDao.allWeekMetasForSpace(spaceId).map {
+                AgendaWeekMetaDto(
+                    weekIso = it.weekIso,
+                    goalText = it.goalText,
+                    rolloverDismissed = it.rolloverDismissed,
+                    updatedAt = it.updatedAt,
+                )
+            },
+            pinnedNotes = agendaDao.allPinnedNotesForSpace(spaceId).map {
+                AgendaPinnedNoteDto(
+                    uuid = it.uuid,
+                    noteUuid = it.noteUuid,
+                    dateIso = it.dateIso,
+                    position = it.position,
+                    updatedAt = it.updatedAt,
+                    deletedAt = it.deletedAt,
+                )
+            },
+            eventNoteLinks = agendaDao.allEventNoteLinksForSpace(spaceId).map {
+                AgendaEventNoteLinkDto(
+                    uuid = it.uuid,
+                    calendarId = it.calendarId,
+                    eventId = it.eventId,
+                    noteUuid = it.noteUuid,
+                    updatedAt = it.updatedAt,
+                    deletedAt = it.deletedAt,
+                )
+            },
+            googleTaskMappings = agendaDao.googleTaskSyncsForSpace(spaceId)
+                .filter { it.taskUuid in activeTaskUuids }
+                .map {
+                    AgendaGoogleTaskMappingDto(
+                        accountEmail = it.accountEmail.lowercase(),
+                        localKey = it.localKey,
+                        taskUuid = it.taskUuid,
+                        subtaskId = it.subtaskId,
+                        taskListId = it.taskListId,
+                        googleTaskId = it.googleTaskId,
+                        lastSyncedTitle = it.lastSyncedTitle,
+                        lastSyncedDueIso = it.lastSyncedDueIso,
+                        lastSyncedDone = it.lastSyncedDone,
+                        lastSyncedLocalUpdatedAt = it.lastSyncedLocalUpdatedAt,
+                        lastSyncedRemoteUpdatedAt = it.lastSyncedRemoteUpdatedAt,
+                    )
+                },
+        )
+    }
 
     private suspend fun writeMergedToLocal(spaceId: Long, payload: AgendaDrivePayload) {
         if (payload.templates.isNotEmpty()) {
@@ -469,6 +519,7 @@ class AgendaDriveSyncService(
                         dueDateIso = it.dueDateIso,
                         completedAt = normalizedCompletedAt,
                         subtasksJson = it.subtasksJson,
+                        remindersEnabled = it.remindersEnabled,
                     )
                 }
             )
@@ -516,6 +567,33 @@ class AgendaDriveSyncService(
                 }
             )
         }
+        if (payload.googleTaskMappings.isNotEmpty()) {
+            val activeTaskUuids = payload.tasks.asSequence()
+                .filter { it.deletedAt == null }
+                .map { it.uuid }
+                .toHashSet()
+            val validMappings = payload.googleTaskMappings
+                .filter { it.taskUuid in activeTaskUuids && it.googleTaskId.isNotBlank() }
+                .map {
+                    AgendaGoogleTaskSyncEntity(
+                        accountEmail = it.accountEmail.lowercase(),
+                        localKey = it.localKey,
+                        spaceId = spaceId,
+                        taskUuid = it.taskUuid,
+                        subtaskId = it.subtaskId,
+                        taskListId = it.taskListId,
+                        googleTaskId = it.googleTaskId,
+                        lastSyncedTitle = it.lastSyncedTitle,
+                        lastSyncedDueIso = it.lastSyncedDueIso,
+                        lastSyncedDone = it.lastSyncedDone,
+                        lastSyncedLocalUpdatedAt = it.lastSyncedLocalUpdatedAt,
+                        lastSyncedRemoteUpdatedAt = it.lastSyncedRemoteUpdatedAt,
+                    )
+                }
+            if (validMappings.isNotEmpty()) {
+                agendaDao.upsertGoogleTaskSyncs(validMappings)
+            }
+        }
     }
 
     private fun AgendaDrivePayload.isEmpty(): Boolean =
@@ -524,5 +602,6 @@ class AgendaDriveSyncService(
             tasks.isEmpty() &&
             weekMetas.isEmpty() &&
             pinnedNotes.isEmpty() &&
-            eventNoteLinks.isEmpty()
+            eventNoteLinks.isEmpty() &&
+            googleTaskMappings.isEmpty()
 }

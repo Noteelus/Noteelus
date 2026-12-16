@@ -30,6 +30,7 @@ import com.melanoxy.noteelus.data.local.database.MIGRATION_23_24
 import com.melanoxy.noteelus.data.local.database.MIGRATION_24_25
 import com.melanoxy.noteelus.data.local.database.MIGRATION_25_26
 import com.melanoxy.noteelus.data.local.database.MIGRATION_26_27
+import com.melanoxy.noteelus.data.local.database.MIGRATION_27_28
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.database.SealedRowsGuard
 import com.melanoxy.noteelus.data.local.database.SecureDeleteDriver
@@ -113,7 +114,7 @@ fun RoomDatabase.Builder<NoteeDatabase>.buildNoteeDatabase(): NoteeDatabase {
         // (do NOT add 10+ here; backward compatibility is not required). One from a newer app is
         // refused, never wiped
         .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2, 3, 4, 5, 6, 7, 8, 9)
-        .addMigrations(MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27)
+        .addMigrations(MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28)
         .addCallback(SealedRowsGuard)
         .build()
 }
@@ -406,6 +407,9 @@ val repositoryModule = module {
                 koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaDriveSyncService>()?.scheduleSync()
                 koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaCalendarSyncService>()?.scheduleTaskReminderSync()
                 koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaReminderService>()?.notifyDataChanged()
+            },
+            onMappingsChanged = {
+                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaDriveSyncService>()?.scheduleSync()
             },
         )
     }

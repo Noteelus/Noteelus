@@ -1324,7 +1324,7 @@ class AgendaDragDropTest {
                             AgendaSubtask("d2", "Timbre fiscal", done = true),
                         ),
                         onDismiss = {},
-                        onSave = { _, _, _, _, subs -> savedSubtasks = subs },
+                        onSave = { _, _, _, _, subs, _ -> savedSubtasks = subs },
                     )
                 }
             }.use { scene ->

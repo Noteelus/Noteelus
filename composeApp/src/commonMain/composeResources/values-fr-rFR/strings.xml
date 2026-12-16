@@ -2460,7 +2460,7 @@
     <string name="agenda_reminder_more_count">+%1$d autres</string>
     <string name="agenda_reminder_open_action">Ouvrir</string>
     <string name="agenda_reminder_dismiss_a11y">Fermer le rappel</string>
-    <string name="agenda_event_reminders_toggle">Alertes Google Agenda (veille et jour J : notif + e-mail)</string>
+    <string name="agenda_event_reminders_toggle">Rappels (veille et jour J : notif + e-mail)</string>
     <string name="agenda_settings_app_reminders_title">Rappels Noteelus de l’agenda</string>
     <string name="agenda_settings_app_reminders_desc">Prévenir la veille et le jour même pour les tâches et rendez-vous</string>
     <string name="agenda_settings_google_reminders_title">Alertes Google Agenda par défaut (notif + e-mail)</string>

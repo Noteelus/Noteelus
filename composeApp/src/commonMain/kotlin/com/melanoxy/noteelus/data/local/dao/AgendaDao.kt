@@ -284,8 +284,11 @@ interface AgendaDao {
     suspend fun purgeDeletedEventNoteLinks(spaceId: Long, cutoffMs: Long)
 
     // ---- Google Tasks Sync Mapping ----
-    @Query("SELECT * FROM $AGENDA_GOOGLE_TASK_SYNC_TABLE WHERE accountEmail = :accountEmail")
+    @Query("SELECT * FROM $AGENDA_GOOGLE_TASK_SYNC_TABLE WHERE LOWER(accountEmail) = LOWER(:accountEmail)")
     suspend fun googleTaskSyncsForAccount(accountEmail: String): List<AgendaGoogleTaskSyncEntity>
+
+    @Query("SELECT * FROM $AGENDA_GOOGLE_TASK_SYNC_TABLE WHERE spaceId = :spaceId")
+    suspend fun googleTaskSyncsForSpace(spaceId: Long): List<AgendaGoogleTaskSyncEntity>
 
     @Upsert
     suspend fun upsertGoogleTaskSync(item: AgendaGoogleTaskSyncEntity)
@@ -293,9 +296,9 @@ interface AgendaDao {
     @Upsert
     suspend fun upsertGoogleTaskSyncs(items: List<AgendaGoogleTaskSyncEntity>)
 
-    @Query("DELETE FROM $AGENDA_GOOGLE_TASK_SYNC_TABLE WHERE accountEmail = :accountEmail AND localKey = :localKey")
+    @Query("DELETE FROM $AGENDA_GOOGLE_TASK_SYNC_TABLE WHERE LOWER(accountEmail) = LOWER(:accountEmail) AND localKey = :localKey")
     suspend fun deleteGoogleTaskSync(accountEmail: String, localKey: String)
 
-    @Query("DELETE FROM $AGENDA_GOOGLE_TASK_SYNC_TABLE WHERE accountEmail = :accountEmail")
+    @Query("DELETE FROM $AGENDA_GOOGLE_TASK_SYNC_TABLE WHERE LOWER(accountEmail) = LOWER(:accountEmail)")
     suspend fun deleteGoogleTaskSyncsForAccount(accountEmail: String)
 }
