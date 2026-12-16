@@ -197,10 +197,13 @@ internal class AttachmentActions(
             val opened = withContext(Dispatchers.IO) {
                 var created: RandomAccessByteSource? = null
                 try {
-                    created = if (file.path.isEmpty()) {
+                    val currentVault = vault()
+                    val useRemoteStream = file.path.isEmpty() ||
+                        (currentVault != null && currentVault.isSealedPath(file.path) && !currentVault.isSealedFilePresent(file.path))
+                    created = if (useRemoteStream) {
                         openStream?.invoke(file.name, sealedUuid)
                     } else {
-                        vault()?.openSealedFileReader(file.path)?.asThreadSafeSource()
+                        currentVault?.openSealedFileReader(file.path)?.asThreadSafeSource()
                     }
                     if (created != null && !coroutineContext.isActive) {
                         withContext(NonCancellable) { runCatching { created.close() } }
@@ -322,7 +325,12 @@ internal class AttachmentActions(
                     videos().posterOfStream(file.name, oneShot, width, atMillis)
                 }
             } else {
-                videos().posterOf(file.path, width, atMillis)
+                val currentVault = vault()
+                if (currentVault != null && currentVault.isSealedPath(file.path) && !currentVault.isSealedFilePresent(file.path)) {
+                    null
+                } else {
+                    videos().posterOf(file.path, width, atMillis)
+                }
             }
         } catch (e: CancellationException) {
             throw e

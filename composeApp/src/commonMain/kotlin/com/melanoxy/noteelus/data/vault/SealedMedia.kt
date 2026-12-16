@@ -79,6 +79,7 @@ class SealedVideoPlayer(internal val player: VideoPlayer, private val vault: () 
         if (!playsItself(path)) return null
         val targetVault = vault()
         if (targetVault != null && targetVault.isSealedPath(path)) {
+            if (!targetVault.isSealedFilePresent(path)) return null
             if (player.supportsStreaming) {
                 val reader = targetVault.openSealedFileReader(path) ?: return null
                 val storedName = path.substringAfterLast('/').substringAfterLast('\\')
@@ -105,6 +106,7 @@ class SealedVideoPlayer(internal val player: VideoPlayer, private val vault: () 
         if (!playsItself(path) || timestampsMillis.isEmpty()) return emptyList()
         val targetVault = vault()
         if (targetVault != null && targetVault.isSealedPath(path)) {
+            if (!targetVault.isSealedFilePresent(path)) return emptyList()
             if (player.supportsStreaming) {
                 val reader = targetVault.openSealedFileReader(path) ?: return emptyList()
                 val storedName = path.substringAfterLast('/').substringAfterLast('\\')

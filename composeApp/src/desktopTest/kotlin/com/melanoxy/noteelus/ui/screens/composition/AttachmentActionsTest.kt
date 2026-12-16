@@ -585,4 +585,85 @@ class AttachmentActionsTest {
             AppDiagnostics.reset()
         }
     }
+
+    @Test
+    fun staleEvictedSealedVideoPathSkipsLocalPosterAndFallsBackToStreamOnScrubWithoutOpenReaderMissing() = runBlocking {
+        val storage = InMemoryFileStorageManager()
+        AppDiagnostics.install(storage) { false }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            VaultFixture().use { fixture ->
+                val containerId = fixture.container("Vault")
+                val noteId = fixture.note(NotePlace.Container(containerId), "N", "T")
+                fixture.encrypt(containerId)
+                val containerUuid = checkNotNull(fixture.database.sealedDao().container(containerId)).uuid
+                val storedName = checkNotNull(fixture.vault.sealNewFile(noteId, "clip.mp4", ByteArray(1024) { 3 }))
+                val fileUuid = storedName.substringBefore('.')
+                val staleShownPath = checkNotNull(fixture.vault.shownPathOf(containerUuid, storedName))
+
+                // Evict the local sealed file to online-only while NoteeAttachedFile still holds staleShownPath
+                fixture.files.markOnlineOnly(containerUuid, listOf(fileUuid))
+                fixture.files.delete(fixture.files.sealedFileOf(containerUuid, fileUuid))
+
+                val localPosterCalls = AtomicInteger(0)
+                val remoteStreamOpens = AtomicInteger(0)
+                val fakePicture = ImageBitmap(4, 4)
+
+                val actions = AttachmentActions(
+                    scope = scope,
+                    storage = { storage },
+                    opener = { object : FileOpener { override suspend fun open(path: String) {} } },
+                    player = { FakeSoundPlayer() },
+                    videos = {
+                        object : VideoPlayer {
+                            override fun playsItself(name: String): Boolean = true
+                            override val supportsStreaming: Boolean = true
+                            override suspend fun posterOf(path: String, maxWidth: Int, atMillis: Long): VideoPoster? {
+                                localPosterCalls.incrementAndGet()
+                                return null
+                            }
+                            override suspend fun posterOfStream(
+                                name: String,
+                                source: RandomAccessByteSource,
+                                maxWidth: Int,
+                                atMillis: Long,
+                            ): VideoPoster = VideoPoster(fakePicture, 640, 360, 10_000L)
+                            override suspend fun load(path: String): Video = error("unused")
+                        }
+                    },
+                    say = {},
+                    vault = { fixture.vault },
+                    currentSealedContainerUuid = { containerUuid },
+                    openStream = { _, _ ->
+                        remoteStreamOpens.incrementAndGet()
+                        object : RandomAccessByteSource {
+                            override val size: Long = 1024L
+                            override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int = -1
+                            override fun close() = Unit
+                        }
+                    },
+                )
+
+                val staleFile = NoteeAttachedFile(
+                    alt = "clip",
+                    name = storedName,
+                    path = staleShownPath,
+                    hasIgnoredAttributes = false,
+                )
+                assertNull(actions.posterOf(staleFile, 640))
+                assertEquals(0, localPosterCalls.get(), "Evicted sealed path must not invoke local posterOf")
+
+                val scrubbed = actions.posterAt(staleFile, 640, 5_000L)
+                assertEquals(640 to 360, scrubbed?.width to scrubbed?.height)
+                assertEquals(1, remoteStreamOpens.get(), "posterAt on evicted sealed path must fall back to remote stream")
+                assertTrue(
+                    storage.crashLog.none { "open_reader_missing" in it },
+                    "Evicted sealed video must not log open_reader_missing: ${storage.crashLog}",
+                )
+            }
+        } finally {
+            scope.cancel()
+            AppDiagnostics.reset()
+        }
+    }
 }

@@ -81,6 +81,10 @@ class MediaVideoPlayer(
     override val supportsStreaming: Boolean = true
 
     override suspend fun posterOf(path: String, maxWidth: Int, atMillis: Long): VideoPoster? {
+        val currentVault = vault()
+        if (currentVault != null && currentVault.isSealedPath(path) && !currentVault.isSealedFilePresent(path)) {
+            return null
+        }
         var retrieverError: Throwable? = null
         val retrieverPoster = withContext(Dispatchers.IO) {
             val dataSource = openSealedMediaDataSource(vault(), path)
@@ -170,6 +174,10 @@ class MediaVideoPlayer(
         maxWidth: Int,
     ): List<ImageBitmap?> {
         if (timestampsMillis.isEmpty()) return emptyList()
+        val currentVault = vault()
+        if (currentVault != null && currentVault.isSealedPath(path) && !currentVault.isSealedFilePresent(path)) {
+            return emptyList()
+        }
         var retrieverError: Throwable? = null
         val retrieverThumbs = withContext(Dispatchers.IO) {
             val dataSource = openSealedMediaDataSource(vault(), path)

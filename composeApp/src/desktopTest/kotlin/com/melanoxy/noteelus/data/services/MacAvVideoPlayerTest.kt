@@ -177,4 +177,80 @@ class MacAvVideoPlayerTest {
             AppDiagnostics.reset()
         }
     }
+
+    @Test
+    fun delayedVideoTrackWithLeadingEmptyEditDecodesPosterOverFileAndStream() = runBlocking<Unit> {
+        if (PlatformUtil.current != Platform.MacOS) return@runBlocking
+        assertTrue(MacAvVideoPlayer.isAvailable, "AVFoundation dylib must load on macOS")
+        val storage = InMemoryFileStorageManager()
+        AppDiagnostics.install(storage) { false }
+        try {
+            val delayedFile = copied("videos/delayed-start.mp4")
+            val filePoster = assertNotNull(
+                player.posterOf(delayedFile.path, 64, atMillis = 0L),
+                "File poster must decode past leading empty edit without AVErrorNoImageAtTime",
+            )
+            assertEquals(64 to 36, filePoster.width to filePoster.height)
+            val fileMap = assertNotNull(filePoster.picture).toPixelMap()
+            assertTrue(isBlue(fileMap[fileMap.width / 2, fileMap.height / 2].toArgb()))
+
+            val delayedBytes = delayedFile.readBytes()
+            val streamSource = object : RandomAccessByteSource {
+                override val size: Long = delayedBytes.size.toLong()
+                override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
+                    if (position >= delayedBytes.size || length <= 0) return -1
+                    val count = minOf(length, delayedBytes.size - position.toInt())
+                    delayedBytes.copyInto(buffer, offset, position.toInt(), position.toInt() + count)
+                    return count
+                }
+                override fun close() {}
+            }
+            val streamPoster = assertNotNull(
+                player.posterOfStream("delayed-start.mp4", streamSource, 64, atMillis = 0L),
+                "Stream poster must decode past leading empty edit without AVErrorNoImageAtTime",
+            )
+            assertEquals(64 to 36, streamPoster.width to streamPoster.height)
+            val streamMap = assertNotNull(streamPoster.picture).toPixelMap()
+            assertTrue(isBlue(streamMap[streamMap.width / 2, streamMap.height / 2].toArgb()))
+            assertTrue(
+                storage.crashLog.none { "poster_failed" in it },
+                "Delayed-start MP4 must not record poster_failed: ${storage.crashLog}",
+            )
+        } finally {
+            AppDiagnostics.reset()
+        }
+    }
+
+    @Test
+    fun onlineOnlyEvictedSealedVideoSkipsPosterWithoutOpenReaderMissing() = runBlocking<Unit> {
+        if (PlatformUtil.current != Platform.MacOS) return@runBlocking
+        val storage = InMemoryFileStorageManager()
+        AppDiagnostics.install(storage) { false }
+        try {
+            VaultFixture().use { app ->
+                val boxId = app.container("Coffre")
+                val noteId = app.note(NotePlace.Container(boxId), "VideoNote", "Clip")
+                app.encrypt(boxId)
+                val containerUuid = checkNotNull(app.database.sealedDao().container(boxId)).uuid
+                val videoBytes = copied("selftest/video.mp4").readBytes()
+                val stored = checkNotNull(app.vault.sealNewFile(noteId, "clip.mp4", videoBytes))
+                val fileUuid = stored.substringBefore('.')
+                val staleShownPath = checkNotNull(app.vault.shownPathOf(containerUuid, stored))
+
+                // Simulate Drive eviction to online-only while UI still holds staleShownPath
+                app.files.markOnlineOnly(containerUuid, listOf(fileUuid))
+                app.files.delete(app.files.sealedFileOf(containerUuid, fileUuid))
+
+                val sealedPlayer = SealedVideoPlayer(player) { app.vault }
+                assertNull(sealedPlayer.posterOf(staleShownPath, 64))
+                assertTrue(sealedPlayer.thumbnailsOf(staleShownPath, listOf(0L, 500L), 64).isEmpty())
+                assertTrue(
+                    storage.crashLog.none { "open_reader_missing" in it },
+                    "Evicted online-only sealed video must not log open_reader_missing: ${storage.crashLog}",
+                )
+            }
+        } finally {
+            AppDiagnostics.reset()
+        }
+    }
 }

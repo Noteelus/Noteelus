@@ -492,6 +492,8 @@ class CompositionViewModel(
     private val driveTransfers = driveSync?.attachments ?: kotlinx.coroutines.flow.MutableStateFlow(emptyMap())
     private val driveTempTransfers = driveSync?.tempTransfers ?: kotlinx.coroutines.flow.MutableStateFlow(emptyMap())
     private val driveLocalMediaVersion = driveSync?.localMediaVersion ?: kotlinx.coroutines.flow.MutableStateFlow(0L)
+    @kotlin.concurrent.Volatile
+    private var lastNotifiedDriveMediaVersion = driveLocalMediaVersion.value
     private val driveRemoteAttachments = driveSync?.remoteAttachments ?: kotlinx.coroutines.flow.MutableStateFlow(emptyMap())
     private val isDriveConnectedFlow = (driveSync?.state ?: kotlinx.coroutines.flow.MutableStateFlow(DriveSyncState.Off))
         .map { it !is DriveSyncState.Off }
@@ -501,6 +503,8 @@ class CompositionViewModel(
     private val lanSpaceService = getKoin().getOrNull<LanSpaceService>()
     private val lanTransfers = lanSpaceService?.attachmentTransfersFlow ?: kotlinx.coroutines.flow.MutableStateFlow(emptyMap())
     private val lanLocalMediaVersion = lanSpaceService?.localMediaVersionFlow ?: kotlinx.coroutines.flow.MutableStateFlow(0L)
+    @kotlin.concurrent.Volatile
+    private var lastNotifiedLanMediaVersion = lanLocalMediaVersion.value
     private val whiteboardStorageService = getKoin().getOrNull<WhiteboardStorageService>()
     private val whiteboardRefreshVersion = MutableStateFlow(0)
     private val pendingWhiteboardFocus = MutableStateFlow<Pair<Long, String>?>(null)
@@ -931,13 +935,19 @@ class CompositionViewModel(
             }
         }
         viewModelScope.launch {
-            driveLocalMediaVersion.drop(1).collect {
-                attachments.notifyExternalPosterChanged()
+            driveLocalMediaVersion.drop(1).collect { version ->
+                if (!isPaneBuilt.value && version != lastNotifiedDriveMediaVersion) {
+                    lastNotifiedDriveMediaVersion = version
+                    attachments.notifyExternalPosterChanged()
+                }
             }
         }
         viewModelScope.launch {
-            lanLocalMediaVersion.drop(1).collect {
-                attachments.notifyExternalPosterChanged()
+            lanLocalMediaVersion.drop(1).collect { version ->
+                if (!isPaneBuilt.value && version != lastNotifiedLanMediaVersion) {
+                    lastNotifiedLanMediaVersion = version
+                    attachments.notifyExternalPosterChanged()
+                }
             }
         }
     }
@@ -1168,6 +1178,17 @@ class CompositionViewModel(
                                             else -> Unit
                                         }
                                     }
+                                }
+                            }
+                            val driveVersion = driveLocalMediaVersion.value
+                            val lanVersion = lanLocalMediaVersion.value
+                            if (driveVersion != lastNotifiedDriveMediaVersion || lanVersion != lastNotifiedLanMediaVersion) {
+                                lastNotifiedDriveMediaVersion = driveVersion
+                                lastNotifiedLanMediaVersion = lanVersion
+                                // Notify after compositionItems emits updated attachment paths so evicted
+                                // sealed files do not trigger poster decoding against stale local paths.
+                                viewModelScope.launch(Dispatchers.Main) {
+                                    attachments.notifyExternalPosterChanged()
                                 }
                             }
                             itemsKept.keep(items, calls)
