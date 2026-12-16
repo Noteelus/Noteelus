@@ -59,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -397,6 +398,7 @@ fun NotesMapContent(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
+            .clipToBounds()
             .background(windowBg),
     ) {
         val useFloatingRightSheet = maxWidth >= 780.dp
@@ -935,6 +937,7 @@ private fun AtmosphericConstellationCanvas(
 
     Canvas(
         modifier = modifier
+            .clipToBounds()
             .pointerInput(Unit) {
                 detectTransformGestures { centroid, pan, gestureZoom, _ ->
                     val currentZoom = latestZoom
@@ -1110,6 +1113,7 @@ private fun AtmosphericConstellationCanvas(
                 var topMostY = Float.POSITIVE_INFINITY
                 var avgX = 0f
                 var memberCount = 0
+                var hasVisibleMember = false
 
                 for (memberId in cluster.nodeIds) {
                     val m = nodeById[memberId] ?: continue
@@ -1117,9 +1121,10 @@ private fun AtmosphericConstellationCanvas(
                     avgX += ms.x
                     memberCount++
                     if (ms.y < topMostY) topMostY = ms.y
+                    if (ms.x in 0f..w && ms.y in 0f..h) hasVisibleMember = true
                 }
 
-                if (cluster.label.isNotBlank() && memberCount > 0) {
+                if (cluster.label.isNotBlank() && memberCount > 0 && hasVisibleMember) {
                     val topicText = cluster.label.uppercase()
                     val labelColor = cColor.copy(alpha = if (isDark) 0.78f else 0.85f)
                     val measured = textMeasurer.measure(text = topicText, style = topicStyle.copy(color = labelColor))
@@ -1353,7 +1358,7 @@ private fun AtmosphericConstellationCanvas(
             if (!node.isIndexed && !isHero && !isNeighborOfFocus && zoom < 1.1f && node.explicitLinkCount == 0) continue
 
             val pos = toScreen(node)
-            if (pos.x < -20f || pos.x > maxLabelX + 20f || pos.y < 52.dp.toPx() || pos.y > h - 32.dp.toPx()) continue
+            if (pos.x < 0f || pos.x > maxLabelX || pos.y < 52.dp.toPx() || pos.y > h - 32.dp.toPx()) continue
 
             val truncated = if (node.title.length > 26) node.title.take(25) + "…" else node.title
             val textAlpha = when {
@@ -1455,7 +1460,11 @@ private fun AtmosphericConstellationCanvas(
                     val tooCloseToEnd = hypot(pt.x - cand.p1.x, pt.y - cand.p1.y) < endpointClearPx ||
                         hypot(pt.x - cand.p2.x, pt.y - cand.p2.y) < endpointClearPx
                     val overlapsText = placedLabelRects.any { it.overlaps(rect.inflate(3.dp.toPx())) }
-                    if (!tooCloseToEnd && !overlapsText) rect else null
+                    val insideViewport = rect.left >= 8.dp.toPx() &&
+                        rect.right <= maxLabelX &&
+                        rect.top >= 52.dp.toPx() &&
+                        rect.bottom <= h - 32.dp.toPx()
+                    if (insideViewport && !tooCloseToEnd && !overlapsText) rect else null
                 } ?: continue
 
                 placedLabelRects += chosenRect
