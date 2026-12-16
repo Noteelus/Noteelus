@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.227",
+  "version": "1.0.228",
   "publishedAt": "2026-12-16",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.227",
-  "summary": "- Displayed the next undone subtask directly beneath the progress bar on collapsed **Agenda** task cards (Desktop and Mobile) with a one-click completion checkbox and clickable due date. - Scaled up **Agenda** mobile typography, spacing, and touch targets across both **Week** and **Day** views (header controls, Kanban tabs, 2-line task cards, pinned notes, 7-day overview with today highlight, hourly timeline, and magnet quick-tray) without changing Desktop density.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.228",
+  "summary": "- Simplified in-app update notifications to a single dismissible floating banner (plus subtle indicator dots and the **Settings > About** update row) by removing the duplicate update cards from **Settings** and the mobile drawer, and hiding the floating banner while mobile overlays or the update dialog are open.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.227-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.227/Noteelus-1.0.227-mac-apple-silicon.pkg",
-      "size": 150319774,
-      "sha256": "96fb53941931c0b043f1cc7815044f29b2a8a0db3d4138a6197e1a63bb4be3ce"
+      "name": "Noteelus-1.0.228-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.228/Noteelus-1.0.228-mac-apple-silicon.pkg",
+      "size": 150307650,
+      "sha256": "6c1ae1fb3d08e4cd8d559ecd9bf96ff981c14629a4e54097ebc4a1d3f202716e"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.227-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.227/Noteelus-1.0.227-mac-intel.pkg",
-      "size": 163612027,
-      "sha256": "6bfe1fe723c65ca8737b91b18676b39f72446f982218fd69ab98516a325f0118"
+      "name": "Noteelus-1.0.228-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.228/Noteelus-1.0.228-mac-intel.pkg",
+      "size": 163601134,
+      "sha256": "ce7acd7e4a35bd6c725b007a0aa281d41f85f298ab5549ac359ebc8789b67e21"
     },
     "windows": {
-      "name": "Noteelus-1.0.227-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.227/Noteelus-1.0.227-windows.exe",
-      "size": 113407925,
-      "sha256": "b806b9e62798ed4c62afce79f45f4c5cf0df7729ed3354611abaf8fceeb736ca"
+      "name": "Noteelus-1.0.228-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.228/Noteelus-1.0.228-windows.exe",
+      "size": 113402184,
+      "sha256": "cd20f4e8b5a2f1563a9593e39e5d1e359cc42660758ba684c1dee2374d26a3de"
     },
     "android": {
-      "name": "Noteelus-1.0.227-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.227/Noteelus-1.0.227-android.apk",
-      "size": 16795814,
-      "sha256": "cfb614bed2d9602dfc9ee078021dcbd50d4c09ec78060039a91b1340205b9b55"
+      "name": "Noteelus-1.0.228-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.228/Noteelus-1.0.228-android.apk",
+      "size": 16795462,
+      "sha256": "160c505083ea459fdbcd5f2ad09783377d7587f638640ac3dd51b8563fd5a60c"
     }
   }
 }
