@@ -3,7 +3,9 @@ package com.melanoxy.noteelus.capture
 import com.melanoxy.noteelus.data.capture.ScrollFrame
 import com.melanoxy.noteelus.data.capture.ScrollStitcher
 import com.melanoxy.noteelus.data.capture.StitchStepResult
+import kotlin.random.Random
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -23,6 +25,42 @@ class ScrollStitcherTest {
         return pixels
     }
 
+    /**
+     * Simulates a realistic predominantly-white webpage (>90% white background) with distinct
+     * dark text lines separated by white margins and blank gaps between paragraphs.
+     */
+    private fun makeWhiteTextWebpage(width: Int, totalRows: Int, topBlankRows: Int = 44): IntArray {
+        val white = 0xFFFFFFFF.toInt()
+        val ink = 0xFF1A1D21.toInt()
+        val pixels = IntArray(width * totalRows) { white }
+        var lineIdx = 0
+        var y = topBlankRows
+        while (y + 12 < totalRows) {
+            val rng = Random(lineIdx * 7919 + 1337)
+            val lineLen = rng.nextInt(60, (width - 52).coerceAtLeast(61))
+            val startX = if (lineIdx % 5 == 0) 24 else 32
+            for (dy in 0 until 10) {
+                val rowOff = (y + dy) * width
+                var x = startX
+                while (x < (startX + lineLen).coerceAtMost(width - 28)) {
+                    val wordW = rng.nextInt(8, 26)
+                    for (wx in 0 until wordW) {
+                        val px = x + wx
+                        if (px >= width - 28) break
+                        if (rng.nextInt(3) == 0) {
+                            pixels[rowOff + px] = ink
+                        }
+                    }
+                    x += wordW + rng.nextInt(4, 10)
+                }
+            }
+            lineIdx++
+            // Extra blank gap every 5 lines (paragraph break)
+            y += if (lineIdx % 5 == 0) 34 else 18
+        }
+        return pixels
+    }
+
     private fun sliceViewport(
         doc: IntArray,
         width: Int,
@@ -30,8 +68,10 @@ class ScrollStitcherTest {
         viewportHeight: Int,
         stickyHeaderRows: Int = 0,
         stickyFooterRows: Int = 0,
+        scrollbarThumbTop: Int = -1,
     ): ScrollFrame {
         val frame = IntArray(width * viewportHeight)
+        val totalDocRows = doc.size / width
         for (y in 0 until viewportHeight) {
             when {
                 y < stickyHeaderRows -> {
@@ -46,7 +86,21 @@ class ScrollStitcherTest {
                 }
                 else -> {
                     val srcY = scrollOffset + (y - stickyHeaderRows)
-                    System.arraycopy(doc, srcY * width, frame, y * width, width)
+                    if (srcY in 0 until totalDocRows) {
+                        System.arraycopy(doc, srcY * width, frame, y * width, width)
+                    } else {
+                        // Overscroll gray background
+                        for (x in 0 until width) frame[y * width + x] = 0xFFE8EAED.toInt()
+                    }
+                }
+            }
+        }
+        if (scrollbarThumbTop >= 0) {
+            val thumbH = 36
+            val barLeft = (width - 10).coerceAtLeast(0)
+            for (y in scrollbarThumbTop until (scrollbarThumbTop + thumbH).coerceAtMost(viewportHeight)) {
+                for (x in barLeft until width - 2) {
+                    frame[y * width + x] = 0xFF666A70.toInt()
                 }
             }
         }
@@ -106,10 +160,166 @@ class ScrollStitcherTest {
         assertEquals(viewportH + 35, stitcher.currentTotalHeight)
 
         val combined = stitcher.buildCombinedPixels()!!
-        // Verify header appears once at row 0 and body row at header+0 matches doc[0]
         assertEquals((0xFF shl 24) or (0x20 shl 16) or (0x40 shl 8) or 0x80, combined[0])
         assertEquals(doc[0], combined[header * w])
-        // Verify footer appears at the very end
         assertEquals((0xFF shl 24) or (0x10 shl 16) or (0x20 shl 8) or 0x30, combined[(stitcher.currentTotalHeight - 1) * w])
+    }
+
+    @Test
+    fun backAndForthScrollingNeverDuplicatesContent() {
+        val w = 240
+        val viewportH = 220
+        val doc = makeWhiteTextWebpage(w, 900, topBlankRows = 36)
+        val stitcher = ScrollStitcher()
+
+        val sequence = listOf(
+            0, 45, 95, 160,
+            // Scroll back up repeatedly
+            120, 70, 25,
+            // Wiggle back and forth inside already-captured territory
+            65, 40, 110, 155,
+            // Finally advance past previous high-water mark (160)
+            210, 265,
+            // Scroll back up again and stop there
+            180,
+        )
+        for (offset in sequence) {
+            stitcher.addFrame(sliceViewport(doc, w, scrollOffset = offset, viewportHeight = viewportH))
+        }
+
+        val expectedHeight = viewportH + 265
+        assertEquals(expectedHeight, stitcher.currentTotalHeight)
+        val combined = stitcher.buildCombinedPixels()!!
+        val expectedPixels = doc.copyOfRange(0, expectedHeight * w)
+        assertContentEquals(expectedPixels, combined)
+    }
+
+    @Test
+    fun blankTopMarginOnWhiteWebpageIsNotMistakenForStickyHeader() {
+        val w = 320
+        val viewportH = 260
+        val doc = makeWhiteTextWebpage(w, 900, topBlankRows = 48)
+        val stitcher = ScrollStitcher()
+
+        stitcher.addFrame(sliceViewport(doc, w, scrollOffset = 0, viewportHeight = viewportH))
+        val r1 = stitcher.addFrame(sliceViewport(doc, w, scrollOffset = 30, viewportHeight = viewportH))
+        assertTrue(r1 is StitchStepResult.Appended, "Expected Appended, got $r1")
+        assertEquals(30, r1.dy)
+
+        val r2 = stitcher.addFrame(sliceViewport(doc, w, scrollOffset = 90, viewportHeight = viewportH))
+        assertTrue(r2 is StitchStepResult.Appended, "Expected Appended, got $r2")
+        assertEquals(60, r2.dy)
+
+        val expectedHeight = viewportH + 90
+        assertEquals(expectedHeight, stitcher.currentTotalHeight)
+        assertContentEquals(doc.copyOfRange(0, expectedHeight * w), stitcher.buildCombinedPixels()!!)
+    }
+
+    @Test
+    fun blinkingCursorBeforeFirstScrollDoesNotPoisonStickyMargins() {
+        val w = 240
+        val viewportH = 200
+        val doc = makeWhiteTextWebpage(w, 700, topBlankRows = 16)
+        val stitcher = ScrollStitcher()
+
+        val f0 = sliceViewport(doc, w, scrollOffset = 0, viewportHeight = viewportH)
+        stitcher.addFrame(f0)
+
+        // Simulate a blinking caret (2x14px black rectangle) in the middle of frame 0 without scrolling
+        val blinkedPixels = f0.pixels.copyOf()
+        for (y in 90 until 104) {
+            blinkedPixels[y * w + 100] = 0xFF000000.toInt()
+            blinkedPixels[y * w + 101] = 0xFF000000.toInt()
+        }
+        val blinkRes = stitcher.addFrame(ScrollFrame(w, viewportH, blinkedPixels))
+        assertTrue(blinkRes is StitchStepResult.Unchanged, "Expected Unchanged for blinking caret, got $blinkRes")
+
+        // Now scroll down cleanly — full viewport height should participate (no falsely locked 25% margins)
+        val r1 = stitcher.addFrame(sliceViewport(doc, w, scrollOffset = 50, viewportHeight = viewportH))
+        assertTrue(r1 is StitchStepResult.Appended, "Expected Appended after real scroll, got $r1")
+        assertEquals(50, r1.dy)
+        assertEquals(viewportH + 50, stitcher.currentTotalHeight)
+    }
+
+    @Test
+    fun movingRightEdgeScrollbarDoesNotCorruptAlignment() {
+        val w = 300
+        val viewportH = 220
+        val doc = makeWhiteTextWebpage(w, 800, topBlankRows = 20)
+        val stitcher = ScrollStitcher()
+
+        stitcher.addFrame(sliceViewport(doc, w, scrollOffset = 0, viewportHeight = viewportH, scrollbarThumbTop = 4))
+        val r1 = stitcher.addFrame(sliceViewport(doc, w, scrollOffset = 42, viewportHeight = viewportH, scrollbarThumbTop = 28))
+        assertTrue(r1 is StitchStepResult.Appended, "Expected Appended, got $r1")
+        assertEquals(42, r1.dy)
+
+        val r2 = stitcher.addFrame(sliceViewport(doc, w, scrollOffset = 90, viewportHeight = viewportH, scrollbarThumbTop = 58))
+        assertTrue(r2 is StitchStepResult.Appended, "Expected Appended, got $r2")
+        assertEquals(48, r2.dy)
+
+        assertEquals(viewportH + 90, stitcher.currentTotalHeight)
+    }
+
+    @Test
+    fun recoversCleanlyAfterTooFastScrollJumpWithoutDuplication() {
+        val w = 240
+        val viewportH = 200
+        val doc = makeWhiteTextWebpage(w, 1200, topBlankRows = 16)
+        val stitcher = ScrollStitcher()
+
+        stitcher.addFrame(sliceViewport(doc, w, scrollOffset = 0, viewportHeight = viewportH))
+        val r1 = stitcher.addFrame(sliceViewport(doc, w, scrollOffset = 60, viewportHeight = viewportH))
+        assertTrue(r1 is StitchStepResult.Appended)
+        assertEquals(60, r1.dy)
+
+        // Huge jump with zero overlap -> NoMatch, height stays untouched
+        val lost = stitcher.addFrame(sliceViewport(doc, w, scrollOffset = 500, viewportHeight = viewportH))
+        assertTrue(lost is StitchStepResult.NoMatch, "Expected NoMatch on huge jump, got $lost")
+        assertEquals(viewportH + 60, stitcher.currentTotalHeight)
+
+        // User scrolls back into overlap at offset = 110 -> stitcher recovers directly against canvas
+        val recovered = stitcher.addFrame(sliceViewport(doc, w, scrollOffset = 110, viewportHeight = viewportH))
+        assertTrue(recovered is StitchStepResult.Appended, "Expected recovery Appended, got $recovered")
+        assertEquals(50, recovered.dy)
+        assertEquals(viewportH + 110, stitcher.currentTotalHeight)
+
+        // Continue scrolling normally
+        val r3 = stitcher.addFrame(sliceViewport(doc, w, scrollOffset = 165, viewportHeight = viewportH))
+        assertTrue(r3 is StitchStepResult.Appended)
+        assertEquals(55, r3.dy)
+        assertEquals(viewportH + 165, stitcher.currentTotalHeight)
+        assertContentEquals(doc.copyOfRange(0, (viewportH + 165) * w), stitcher.buildCombinedPixels()!!)
+    }
+
+    @Test
+    fun topRubberBandOverscrollAndSlowStartWithStickyHeader() {
+        val w = 200
+        val viewportH = 180
+        val header = 22
+        val doc = makeVirtualDocument(w, 700)
+        val stitcher = ScrollStitcher()
+
+        stitcher.addFrame(sliceViewport(doc, w, scrollOffset = 0, viewportHeight = viewportH, stickyHeaderRows = header))
+
+        // Slow incremental steps at start (3px, 6px, 12px) should still cleanly detect sticky header
+        assertTrue(stitcher.addFrame(sliceViewport(doc, w, scrollOffset = 3, viewportHeight = viewportH, stickyHeaderRows = header)) is StitchStepResult.Unchanged)
+        assertTrue(stitcher.addFrame(sliceViewport(doc, w, scrollOffset = 6, viewportHeight = viewportH, stickyHeaderRows = header)) is StitchStepResult.Unchanged)
+        val r12 = stitcher.addFrame(sliceViewport(doc, w, scrollOffset = 12, viewportHeight = viewportH, stickyHeaderRows = header))
+        assertTrue(r12 is StitchStepResult.Appended, "Expected Appended at 12px, got $r12")
+        assertEquals(12, r12.dy)
+        assertEquals(viewportH + 12, stitcher.currentTotalHeight)
+
+        // Rubber-band bounce back above top (-15px) then return to 0 and continue to +40px
+        val bounce = stitcher.addFrame(sliceViewport(doc, w, scrollOffset = -15, viewportHeight = viewportH, stickyHeaderRows = header))
+        assertTrue(bounce is StitchStepResult.Rewound, "Expected Rewound on top bounce, got $bounce")
+        assertEquals(viewportH + 12, stitcher.currentTotalHeight)
+
+        stitcher.addFrame(sliceViewport(doc, w, scrollOffset = 0, viewportHeight = viewportH, stickyHeaderRows = header))
+        assertEquals(viewportH + 12, stitcher.currentTotalHeight)
+
+        val r40 = stitcher.addFrame(sliceViewport(doc, w, scrollOffset = 40, viewportHeight = viewportH, stickyHeaderRows = header))
+        assertTrue(r40 is StitchStepResult.Appended)
+        assertEquals(28, r40.dy)
+        assertEquals(viewportH + 40, stitcher.currentTotalHeight)
     }
 }

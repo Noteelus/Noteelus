@@ -16,7 +16,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,21 +39,31 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
 import com.melanoxy.noteelus.data.capture.DesktopCapturePlatform
+import com.melanoxy.noteelus.data.capture.DesktopGlobalHotkeyRegistry
 import com.melanoxy.noteelus.data.capture.ScrollFrame
 import com.melanoxy.noteelus.data.capture.ScrollStitcher
 import com.melanoxy.noteelus.data.capture.StitchStepResult
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
-import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.awt.Color as AwtColor
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.swing.JWindow
 import kotlin.math.roundToInt
+
+private enum class ScrollCaptureStatus {
+    TRACKING,
+    REWOUND,
+    LOST_TRACKING,
+    LIMIT_REACHED,
+    FINISHING,
+}
 
 /**
  * Strictly manual scroll capture overlay:
@@ -68,8 +81,22 @@ internal fun DesktopScrollCaptureOverlay(
     if (region == null) return
 
     val stitcher = remember(region) { ScrollStitcher() }
+    val isStopping = remember(region) { AtomicBoolean(false) }
+    val scope = rememberCoroutineScope()
     var totalHeight by remember(region) { mutableIntStateOf(region.height.roundToInt()) }
-    var frameCount by remember(region) { mutableIntStateOf(0) }
+    var status by remember(region) { mutableStateOf(ScrollCaptureStatus.TRACKING) }
+    val currentOnCancel by rememberUpdatedState(onCancel)
+    val currentOnFinished by rememberUpdatedState(onFinished)
+
+    // Global Escape cancels even though the floating bar is non-focusable
+    DisposableEffect(region) {
+        val stopEsc = DesktopGlobalHotkeyRegistry.registerEscapeKeyListener {
+            if (isStopping.compareAndSet(false, true)) {
+                currentOnCancel()
+            }
+        }
+        onDispose { stopEsc() }
+    }
 
     // 4 thin border windows around the capture region so the inside is completely untouched & clickable/scrollable
     DisposableEffect(region) {
@@ -106,43 +133,74 @@ internal fun DesktopScrollCaptureOverlay(
     // Periodic manual-scroll frame sampler (no simulated scroll input!)
     LaunchedEffect(region) {
         withContext(Dispatchers.IO) {
-            delay(120)
-            while (isActive) {
+            delay(100)
+            var consecutiveNoMatches = 0
+            while (isActive && !isStopping.get()) {
                 val frame = platform.captureRectBgra(region.x, region.y, region.width, region.height)
-                if (frame != null) {
+                if (frame != null && !isStopping.get()) {
                     val sf = ScrollFrame.fromBgraBytes(frame.width, frame.height, frame.bgra)
                     when (val res = stitcher.addFrame(sf)) {
                         is StitchStepResult.Initialized -> {
+                            consecutiveNoMatches = 0
                             totalHeight = res.totalHeight
-                            frameCount = 1
+                            status = ScrollCaptureStatus.TRACKING
                         }
                         is StitchStepResult.Appended -> {
+                            consecutiveNoMatches = 0
                             totalHeight = res.totalHeight
-                            frameCount += 1
+                            status = ScrollCaptureStatus.TRACKING
+                        }
+                        is StitchStepResult.Rewound -> {
+                            consecutiveNoMatches = 0
+                            totalHeight = res.totalHeight
+                            status = ScrollCaptureStatus.REWOUND
+                        }
+                        is StitchStepResult.Unchanged -> {
+                            consecutiveNoMatches = 0
+                            totalHeight = res.totalHeight
+                        }
+                        is StitchStepResult.NoMatch -> {
+                            consecutiveNoMatches += 1
+                            if (consecutiveNoMatches >= 4) {
+                                status = ScrollCaptureStatus.LOST_TRACKING
+                            }
                         }
                         is StitchStepResult.LimitReached -> {
                             totalHeight = res.totalHeight
+                            status = ScrollCaptureStatus.LIMIT_REACHED
                             break
                         }
-                        else -> Unit
                     }
                 }
-                delay(110)
+                delay(40)
             }
         }
     }
 
     fun finishAndEmit() {
-        val png = stitcher.renderPngBytes()
-        if (png != null && png.isNotEmpty()) onFinished(png)
-        else onCancel()
+        if (!isStopping.compareAndSet(false, true)) return
+        status = ScrollCaptureStatus.FINISHING
+        scope.launch {
+            val png = withContext(Dispatchers.IO) { stitcher.renderPngBytes() }
+            if (png != null && png.isNotEmpty()) currentOnFinished(png)
+            else currentOnCancel()
+        }
     }
 
-    val barWidth = 370
+    fun cancelCapture() {
+        if (isStopping.compareAndSet(false, true)) {
+            currentOnCancel()
+        }
+    }
+
+    val barWidth = 410
     val barHeight = 56
     val barX = (region.x + region.width / 2.0 - barWidth / 2.0)
         .roundToInt()
-        .coerceIn(region.displayBounds.x + 8, (region.displayBounds.x + region.displayBounds.width - barWidth - 8).coerceAtLeast(region.displayBounds.x + 8))
+        .coerceIn(
+            region.displayBounds.x + 8,
+            (region.displayBounds.x + region.displayBounds.width - barWidth - 8).coerceAtLeast(region.displayBounds.x + 8),
+        )
     val belowY = (region.y + region.height + 12).roundToInt()
     val aboveY = (region.y - barHeight - 12).roundToInt()
     val barY = if (belowY + barHeight < region.displayBounds.y + region.displayBounds.height - 8) belowY
@@ -154,7 +212,7 @@ internal fun DesktopScrollCaptureOverlay(
     )
 
     Window(
-        onCloseRequest = onCancel,
+        onCloseRequest = ::cancelCapture,
         visible = true,
         title = "Noteelus Scroll Capture",
         undecorated = true,
@@ -175,6 +233,18 @@ internal fun DesktopScrollCaptureOverlay(
             accent = appearance.accentColor,
         ) {
             val shape = RoundedCornerShape(12.dp)
+            val dotColor = when (status) {
+                ScrollCaptureStatus.TRACKING, ScrollCaptureStatus.FINISHING -> Color(0xFF3B99FC)
+                ScrollCaptureStatus.REWOUND -> Color(0xFF22C55E)
+                ScrollCaptureStatus.LOST_TRACKING, ScrollCaptureStatus.LIMIT_REACHED -> Color(0xFFF59E0B)
+            }
+            val labelText = when (status) {
+                ScrollCaptureStatus.TRACKING -> "Scrollez · ${totalHeight} px"
+                ScrollCaptureStatus.REWOUND -> "Déjà capturé · ${totalHeight} px"
+                ScrollCaptureStatus.LOST_TRACKING -> "Trop rapide · remontez un peu"
+                ScrollCaptureStatus.LIMIT_REACHED -> "Limite atteinte · ${totalHeight} px"
+                ScrollCaptureStatus.FINISHING -> "Finalisation…"
+            }
             Row(
                 modifier = Modifier
                     .fillMaxSize()
@@ -186,7 +256,7 @@ internal fun DesktopScrollCaptureOverlay(
                     .onPreviewKeyEvent { ev ->
                         if (ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                         when (ev.key) {
-                            Key.Escape -> { onCancel(); true }
+                            Key.Escape -> { cancelCapture(); true }
                             Key.Enter -> { finishAndEmit(); true }
                             else -> false
                         }
@@ -196,14 +266,14 @@ internal fun DesktopScrollCaptureOverlay(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF3B99FC)))
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(dotColor))
                     Text(
-                        text = "Scrollez · ${totalHeight}px ($frameCount)",
+                        text = labelText,
                         style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SmallActionChip(label = "Annuler", isActive = false, onClick = onCancel)
+                    SmallActionChip(label = "Annuler", isActive = false, onClick = ::cancelCapture)
                     SmallActionChip(label = "Arrêter", isActive = true, onClick = ::finishAndEmit)
                 }
             }
