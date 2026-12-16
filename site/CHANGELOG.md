@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.228] - 2026-12-16
+- Simplified in-app update notifications to a single dismissible floating banner (plus subtle indicator dots and the **Settings > About** update row) by removing the duplicate update cards from **Settings** and the mobile drawer, and hiding the floating banner while mobile overlays or the update dialog are open.
+
 ## [1.0.227] - 2026-12-16
 - Displayed the next undone subtask directly beneath the progress bar on collapsed **Agenda** task cards (Desktop and Mobile) with a one-click completion checkbox and clickable due date.
 - Scaled up **Agenda** mobile typography, spacing, and touch targets across both **Week** and **Day** views (header controls, Kanban tabs, 2-line task cards, pinned notes, 7-day overview with today highlight, hourly timeline, and magnet quick-tray) without changing Desktop density.
