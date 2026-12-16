@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.229",
+  "version": "1.0.230",
   "publishedAt": "2026-12-16",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.229",
-  "summary": "- Fixed **Agenda** Google Tasks sync creating duplicate tasks, phantom top-level copies of subtasks, and resurrecting deleted tasks across devices by always pulling Google Drive `agenda.json` before reconciling with Google Tasks and automatically cleaning up bare local/remote duplicates. - Added `Spacebar` shortcut in Desktop screenshot capture to toggle between **Area** and **Window** selection modes.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.230",
+  "summary": "- Fixed **Agenda** startup sync so Google Calendar and Google Tasks sync automatically trigger once Spaces finish loading from local storage, and added immediate local deduplication of bare duplicate tasks and phantom subtask copies whenever **Agenda** opens (including offline and cross-Space).",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.229-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.229/Noteelus-1.0.229-mac-apple-silicon.pkg",
-      "size": 150362040,
-      "sha256": "75cbfd0d23319d446ec99d5889bb131fcfcc5beb16d497dc2a099f6cae4bea63"
+      "name": "Noteelus-1.0.230-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.230/Noteelus-1.0.230-mac-apple-silicon.pkg",
+      "size": 150379038,
+      "sha256": "a8820aaaeb74b6e66b3f6a30339cf05688ff767be03b522d75fdd5c321576fdb"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.229-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.229/Noteelus-1.0.229-mac-intel.pkg",
-      "size": 163648890,
-      "sha256": "4793f136af384080035f03c5f1f334046eeabecd72a0b8cded8d1168aa49d265"
+      "name": "Noteelus-1.0.230-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.230/Noteelus-1.0.230-mac-intel.pkg",
+      "size": 163667892,
+      "sha256": "b3c80fc54514c45131f806e70173db0e2f40b3e7da0c528baa1055eb84bddf3d"
     },
     "windows": {
-      "name": "Noteelus-1.0.229-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.229/Noteelus-1.0.229-windows.exe",
-      "size": 113447152,
-      "sha256": "be7cf782e02ffd141454a8caaa5e8cb1fc7883d18373c59f7369ec6f0a239c0f"
+      "name": "Noteelus-1.0.230-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.230/Noteelus-1.0.230-windows.exe",
+      "size": 113462682,
+      "sha256": "d3a9554aa756ef4511509b0933b7fc97c97bbdd79f9ed2226a83fae47f4819bb"
     },
     "android": {
-      "name": "Noteelus-1.0.229-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.229/Noteelus-1.0.229-android.apk",
+      "name": "Noteelus-1.0.230-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.230/Noteelus-1.0.230-android.apk",
       "size": 16811846,
-      "sha256": "ca7833426ffa1585dacfbc1c8a9dc18ee17f571be7fb551d3c9e69b5d6a2706c"
+      "sha256": "2e1e857c6afd1a80ff16d009421c8ae3e26a83977ae0c9af54e616f9d72f74ca"
     }
   }
 }
