@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.225] - 2026-12-16
+- Fixed **Google Tasks** sync so deleting a duplicate remote task rebinds to the surviving copy (with canonical smallest-ID convergence across devices) and never soft-deletes local **Agenda** tasks that hold subtasks or Noteelus links.
+- Removed legacy and backward-compatibility sync workarounds from **Google Tasks**, **Google Calendar** task reminders, and **Agenda Drive** sync for a simpler, direct pipeline.
+- Added optional `subtasks` support to the **Noteelus MCP** `add_agenda_task` and `update_agenda_task` tools.
+
 ## [1.0.224] - 2026-12-16
 - Fixed **Google Tasks** and **Google Calendar** sync duplicating tasks and task-reminder alerts across devices by syncing Google Tasks mappings via Google Drive (`agenda.json`), automatically deduplicating and cleaning up duplicate remote Google Tasks and phantom top-level subtask imports, and using deterministic base32hex event IDs (with HTTP `409` fallback) for Google Calendar task reminders.
 - Stopped registering notifications retroactively on pre-existing **Agenda** tasks, subtasks, and synced Google Calendar events via Room schema v28 (`MIGRATION_27_28`): reminders are now enabled by default only when adding a new event, task, or subtask, with a toggle switch inside each dialog to turn them off before saving (and retroactive shadow reminders are cleaned up automatically on next sync).
