@@ -31,8 +31,7 @@ class ScrollFrame(
                 val b = bgra[o].toInt() and 0xFF
                 val g = bgra[o + 1].toInt() and 0xFF
                 val r = bgra[o + 2].toInt() and 0xFF
-                val a = bgra[o + 3].toInt() and 0xFF
-                ints[i] = (a shl 24) or (r shl 16) or (g shl 8) or b
+                ints[i] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
             }
             return ScrollFrame(width, height, ints)
         }
@@ -250,6 +249,19 @@ class ScrollStitcher(
 
         val allowedAppend = (maxTotalHeight - currentHeight).coerceAtMost(newRowCount)
         val firstNewDynRow = existingBottom - resolvedY
+        // Overwrite the previous bottom-edge rows (up to 8px) with the clean interior of the new frame
+        // so any 1-3px bottom edge shadow, rounded corner, or scaling artifact never leaves horizontal seams.
+        val seamHeal = min(8, min(firstNewDynRow, existingBottom))
+        if (seamHeal > 0) {
+            for (k in 1..seamHeal) {
+                val dstIdx = existingBottom - k
+                val srcY = dynStart + firstNewDynRow - k
+                if (dstIdx in bodyRows.indices && srcY in dynStart until (dynEnd - 1)) {
+                    bodyRows[dstIdx] = rowCopy(frame, srcY)
+                    bodySummaries[dstIdx] = currSum[srcY]
+                }
+            }
+        }
         for (i in 0 until allowedAppend) {
             val srcY = dynStart + firstNewDynRow + i
             if (srcY in dynStart until dynEnd) {
@@ -297,10 +309,10 @@ class ScrollStitcher(
             bgra[o] = (p and 0xFF).toByte()
             bgra[o + 1] = ((p ushr 8) and 0xFF).toByte()
             bgra[o + 2] = ((p ushr 16) and 0xFF).toByte()
-            bgra[o + 3] = ((p ushr 24) and 0xFF).toByte()
+            bgra[o + 3] = 0xFF.toByte()
         }
         val bitmap = Bitmap()
-        val info = ImageInfo(w, totalH, ColorType.BGRA_8888, ColorAlphaType.PREMUL)
+        val info = ImageInfo(w, totalH, ColorType.BGRA_8888, ColorAlphaType.OPAQUE)
         bitmap.allocPixels(info)
         bitmap.installPixels(info, bgra, w * 4)
         val image = Image.makeFromBitmap(bitmap)

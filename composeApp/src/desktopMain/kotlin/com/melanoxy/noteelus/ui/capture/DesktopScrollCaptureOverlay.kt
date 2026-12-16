@@ -150,11 +150,15 @@ internal fun DesktopScrollCaptureOverlay(
 
     // Periodic manual-scroll frame sampler (no simulated scroll input!)
     LaunchedEffect(region) {
+        val captureX = floor(region.x)
+        val captureY = floor(region.y)
+        val captureW = floor(region.width).coerceAtLeast(16.0)
+        val captureH = floor(region.height).coerceAtLeast(16.0)
         withContext(Dispatchers.IO) {
             delay(140)
             var consecutiveNoMatches = 0
             while (isActive && !isStopping.get()) {
-                val frame = platform.captureRectBgra(region.x, region.y, region.width, region.height)
+                val frame = platform.captureRectBgra(captureX, captureY, captureW, captureH)
                 if (frame != null && !isStopping.get()) {
                     val sf = ScrollFrame.fromBgraBytes(frame.width, frame.height, frame.bgra)
                     when (val res = stitcher.addFrame(sf)) {
