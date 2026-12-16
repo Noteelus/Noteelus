@@ -1422,12 +1422,6 @@
     <string name="update_banner_restart">Redémarrer</string>
     <string name="update_banner_install">Installer</string>
     <string name="update_banner_ready_manual">Noteelus %1$s prête à installer</string>
-    <string name="update_pill_available">MàJ %1$s</string>
-    <string name="update_pill_ready">Redémarrer · %1$s</string>
-    <string name="update_pill_install">Installer · %1$s</string>
-    <string name="update_pill_downloading">MàJ %1$d%</string>
-    <string name="update_pill_downloading_indeterminate">Mise à jour…</string>
-    <string name="update_pill_tooltip">Mise à jour disponible</string>
     <string name="share_drive_submenu">Partager sur Drive</string>
     <string name="share_drive_public_link">Noteelus (lecture seule)</string>
     <string name="share_drive_write_link">Noteelus (collaboratif)</string>

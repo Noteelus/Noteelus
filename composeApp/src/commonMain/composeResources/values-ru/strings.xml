@@ -1489,12 +1489,6 @@
     <string name="update_banner_restart">Перезапустить</string>
     <string name="update_banner_install">Установить</string>
     <string name="update_banner_ready_manual">Версия Noteelus %1$s готова к установке</string>
-    <string name="update_pill_available">Обновление %1$s</string>
-    <string name="update_pill_ready">Перезапуск · %1$s</string>
-    <string name="update_pill_install">Установка · %1$s</string>
-    <string name="update_pill_downloading">Обновление %1$d%</string>
-    <string name="update_pill_downloading_indeterminate">Обновление…</string>
-    <string name="update_pill_tooltip">Доступно обновление</string>
     <string name="share_drive_submenu">Поделиться на Drive</string>
     <string name="share_drive_public_link">Noteelus (только чтение)</string>
     <string name="share_drive_write_link">Noteelus (совместный)</string>
