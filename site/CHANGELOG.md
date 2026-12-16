@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.224] - 2026-12-16
+- Fixed **Google Tasks** and **Google Calendar** sync duplicating tasks and task-reminder alerts across devices by syncing Google Tasks mappings via Google Drive (`agenda.json`), automatically deduplicating and cleaning up duplicate remote Google Tasks and phantom top-level subtask imports, and using deterministic base32hex event IDs (with HTTP `409` fallback) for Google Calendar task reminders.
+- Stopped registering notifications retroactively on pre-existing **Agenda** tasks, subtasks, and synced Google Calendar events via Room schema v28 (`MIGRATION_27_28`): reminders are now enabled by default only when adding a new event, task, or subtask, with a toggle switch inside each dialog to turn them off before saving (and retroactive shadow reminders are cleaned up automatically on next sync).
+
 ## [1.0.223] - 2026-12-15
 - Added multi-day date range creation and editing (`From` → `To`) in **Agenda** events with an inline cross-month calendar picker, automatic all-day switching when spanning multiple days, full **Google Calendar** and offline sync preservation, per-day span indicators (`1/N`), and full-range hover cards.
 - Updated the **Agenda** day task zone header to show `Subtask` / `Subtasks` (`Sous-tâche` / `Sous-tâches`) when a day only contains scheduled subtasks, and made hover info cards dismiss immediately on click.
