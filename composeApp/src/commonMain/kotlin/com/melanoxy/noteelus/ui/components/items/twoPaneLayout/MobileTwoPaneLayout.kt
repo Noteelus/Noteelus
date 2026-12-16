@@ -44,6 +44,7 @@ import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.screens.settings.AppUpdateBadgeDot
 import com.melanoxy.noteelus.ui.screens.settings.AppUpdateDrawerCard
 import com.melanoxy.noteelus.ui.screens.settings.LocalAppUpdater
+import com.melanoxy.noteelus.ui.screens.settings.SuppressAppUpdateBanner
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionPanel
@@ -160,6 +161,7 @@ internal fun MobileTwoPaneLayout(
                     drawerState.targetValue != DrawerValue.Closed || drawerState.currentValue != DrawerValue.Closed
                 }
             }
+            SuppressAppUpdateBanner(active = isDrawerOpen)
             LaunchedEffect(index) {
                 if (index != 1) floatingBarState.collapse()
             }

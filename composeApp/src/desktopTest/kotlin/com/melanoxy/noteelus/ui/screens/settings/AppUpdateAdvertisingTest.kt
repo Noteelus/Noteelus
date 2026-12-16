@@ -14,6 +14,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -343,6 +346,89 @@ class AppUpdateAdvertisingTest {
         }.use { scene ->
             scene.renderFrame()
             assertFalse(scene.texts.any { it.first == pillAvailable })
+        }
+    }
+
+    @Test
+    fun floatingBannerIsSuppressedWhileInlineUpdateSurfaceIsVisible() = runBlocking {
+        val update = sampleUpdate("1.0.97")
+        val bannerTitle = getString(Res.string.update_banner_title, update.version)
+        val drawerTitle = getString(Res.string.update_drawer_title, update.version)
+        val settingsTitle = getString(Res.string.update_settings_card_title_available)
+
+        val bannerHost = AppUpdateBannerHostState()
+        var isDrawerOpen by mutableStateOf(false)
+        var isSettingsOpen by mutableStateOf(false)
+
+        TestScene(420, 480) {
+            NoteeTheme {
+                CompositionLocalProvider(LocalAppUpdateBannerHost provides bannerHost) {
+                    Box(Modifier.fillMaxSize().padding(8.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SuppressAppUpdateBanner(active = isDrawerOpen)
+                            if (isDrawerOpen) {
+                                AppUpdateDrawerCardContent(
+                                    state = AppUpdateState.Available(update, isDismissed = false),
+                                    currentVersion = "1.0.96",
+                                    onOpenUpdate = {},
+                                )
+                            }
+                            if (isSettingsOpen) {
+                                SuppressAppUpdateBanner()
+                                SettingsUpdateCalloutCardContent(
+                                    currentVersion = "1.0.96",
+                                    state = AppUpdateState.Available(update, isDismissed = false),
+                                    onOpenUpdate = {},
+                                    onPrimaryAction = {},
+                                )
+                            }
+                        }
+                        if (!bannerHost.isSuppressed) {
+                            AppUpdateBanner(
+                                version = update.version,
+                                onOpenUpdate = {},
+                                onDismiss = {},
+                                summary = update.summary,
+                                currentVersion = "1.0.96",
+                                modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
+                            )
+                        }
+                    }
+                }
+            }
+        }.use { scene ->
+            // Main screen: only the floating banner is visible
+            scene.renderFrame()
+            assertFalse(bannerHost.isSuppressed)
+            assertTrue(scene.texts.any { it.first == bannerTitle })
+
+            // Mobile drawer opens: floating banner hides, only drawer card is visible
+            isDrawerOpen = true
+            scene.renderFrame()
+            scene.renderFrame()
+            assertTrue(bannerHost.isSuppressed)
+            assertFalse(scene.texts.any { it.first == bannerTitle })
+            assertTrue(scene.texts.any { it.first == drawerTitle })
+
+            // Transition drawer -> Settings: both active momentarily, then drawer closes; banner stays hidden
+            isSettingsOpen = true
+            scene.renderFrame()
+            scene.renderFrame()
+            assertTrue(bannerHost.isSuppressed)
+            isDrawerOpen = false
+            scene.renderFrame()
+            scene.renderFrame()
+            assertTrue(bannerHost.isSuppressed)
+            assertFalse(scene.texts.any { it.first == bannerTitle })
+            assertTrue(scene.texts.any { it.first == settingsTitle })
+
+            // Settings closes: floating banner reappears cleanly
+            isSettingsOpen = false
+            scene.renderFrame()
+            scene.renderFrame()
+            assertFalse(bannerHost.isSuppressed)
+            assertTrue(scene.texts.any { it.first == bannerTitle })
+            assertFalse(scene.texts.any { it.first == settingsTitle })
         }
     }
 

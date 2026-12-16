@@ -22,9 +22,12 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -110,8 +113,42 @@ import kotlin.math.roundToInt
 
 val LocalAppUpdater = compositionLocalOf<AppUpdater?> { null }
 
+/**
+ * Tracks active inline update surfaces (such as Settings or the mobile navigation drawer) so the
+ * global floating [AppUpdateBanner] hides whenever another update callout is already on screen.
+ */
+@Stable
+class AppUpdateBannerHostState {
+    private val suppressors = mutableStateListOf<Any>()
+
+    val isSuppressed: Boolean
+        get() = suppressors.isNotEmpty()
+
+    internal fun addSuppressor(token: Any) {
+        if (token !in suppressors) suppressors.add(token)
+    }
+
+    internal fun removeSuppressor(token: Any) {
+        suppressors.remove(token)
+    }
+}
+
+val LocalAppUpdateBannerHost = compositionLocalOf<AppUpdateBannerHostState?> { null }
+
+@Composable
+fun SuppressAppUpdateBanner(active: Boolean = true) {
+    val host = LocalAppUpdateBannerHost.current ?: return
+    if (!active) return
+    val token = remember { Any() }
+    DisposableEffect(host, token) {
+        host.addSuppressor(token)
+        onDispose { host.removeSuppressor(token) }
+    }
+}
+
 @Composable
 fun AppUpdateDialog(updater: AppUpdater, onDismiss: () -> Unit) {
+    SuppressAppUpdateBanner()
     val state by updater.state.collectAsState()
     val uriHandler = LocalUriHandler.current
 
