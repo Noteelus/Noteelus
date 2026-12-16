@@ -897,4 +897,37 @@ class AgendaRepositoryTest {
         val matched = linkables.single { it.eventId == "ev-mairie" }
         assertEquals(evEntity, matched.eventEntity)
     }
+
+    @Test
+    fun cleanupDuplicateTasksRemovesBareDuplicatesPhantomSubtasksAndStaleClones() = runTest {
+        val space1 = db.spaceDao().insertLast(SpaceEntity(name = "MySpace"))
+        val space2 = db.spaceDao().insertLast(SpaceEntity(name = "Poubelle"))
+
+        val richIdCard = repo.addBoardTask(space1, "Carte d'identité renouvellement", linkedNoteUuid = "note-id")
+        repo.addTaskSubtask(richIdCard, "Photos d'identité")
+        val bareIdCardDup = repo.addBoardTask(space2, "Carte d'identité renouvellement")
+        val phantomPhotos1 = repo.addBoardTask(space1, "Photos d'identité")
+        val phantomPhotos2 = repo.addBoardTask(space2, "Photos d'identité")
+
+        // Two distinct dated tasks with the same title must BOTH survive
+        val call1 = repo.addBoardTask(space1, "Appeler maman", dueDateIso = "2026-12-16")
+        val call2 = repo.addBoardTask(space1, "Appeler maman", dueDateIso = "2026-12-23")
+
+        // Stale bare clone older than a tombstone for the same title
+        val staleClone = repo.addBoardTask(space1, "Vérifier Branding OAuth")
+        val tombstoneUuid = repo.addBoardTask(space1, "Vérifier Branding OAuth")
+        val tombstoneTime = db.agendaDao().taskByUuid(staleClone)!!.updatedAt + 5_000L
+        db.agendaDao().upsertTask(
+            db.agendaDao().taskByUuid(tombstoneUuid)!!.copy(deletedAt = tombstoneTime, updatedAt = tombstoneTime)
+        )
+
+        repo.cleanupDuplicateTasks(listOf(space1, space2))
+
+        val remaining = db.agendaDao().allActiveTasksForSpace(space1) + db.agendaDao().allActiveTasksForSpace(space2)
+        assertEquals(setOf(richIdCard, call1, call2), remaining.map { it.uuid }.toSet())
+        assertTrue(db.agendaDao().taskByUuid(bareIdCardDup)?.deletedAt != null)
+        assertTrue(db.agendaDao().taskByUuid(phantomPhotos1)?.deletedAt != null)
+        assertTrue(db.agendaDao().taskByUuid(phantomPhotos2)?.deletedAt != null)
+        assertTrue(db.agendaDao().taskByUuid(staleClone)?.deletedAt != null)
+    }
 }
