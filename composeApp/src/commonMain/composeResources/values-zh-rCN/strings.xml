@@ -1411,11 +1411,6 @@
     <string name="update_pill_downloading">正在更新 %1$d%</string>
     <string name="update_pill_downloading_indeterminate">正在更新…</string>
     <string name="update_pill_tooltip">有可用更新</string>
-    <string name="update_drawer_title">有可用更新 %1$s</string>
-    <string name="update_drawer_ready">更新 %1$s 已就绪</string>
-    <string name="update_drawer_action">更新</string>
-    <string name="update_settings_card_title_available">有可用更新</string>
-    <string name="update_settings_card_title_ready">更新已准备好安装</string>
     <string name="share_drive_submenu">通过 Drive 分享</string>
     <string name="share_drive_public_link">Noteelus（只读）</string>
     <string name="share_drive_write_link">Noteelus（协作）</string>

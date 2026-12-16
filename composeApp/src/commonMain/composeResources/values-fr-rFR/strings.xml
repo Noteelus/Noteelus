@@ -1428,11 +1428,6 @@
     <string name="update_pill_downloading">MàJ %1$d%</string>
     <string name="update_pill_downloading_indeterminate">Mise à jour…</string>
     <string name="update_pill_tooltip">Mise à jour disponible</string>
-    <string name="update_drawer_title">Mise à jour %1$s disponible</string>
-    <string name="update_drawer_ready">Mise à jour %1$s prête</string>
-    <string name="update_drawer_action">Mettre à jour</string>
-    <string name="update_settings_card_title_available">Mise à jour disponible</string>
-    <string name="update_settings_card_title_ready">Mise à jour prête à installer</string>
     <string name="share_drive_submenu">Partager sur Drive</string>
     <string name="share_drive_public_link">Noteelus (lecture seule)</string>
     <string name="share_drive_write_link">Noteelus (collaboratif)</string>

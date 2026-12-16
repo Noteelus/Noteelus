@@ -42,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.update.advertisedUpdate
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.screens.settings.AppUpdateBadgeDot
-import com.melanoxy.noteelus.ui.screens.settings.AppUpdateDrawerCard
 import com.melanoxy.noteelus.ui.screens.settings.LocalAppUpdater
 import com.melanoxy.noteelus.ui.screens.settings.SuppressAppUpdateBanner
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
@@ -310,17 +309,6 @@ internal fun ActionBarDrawerContent(
                     }
                 }
             }
-        }
-
-        if (!adaptToSoftKeyboard || LocalIsSoftKeyboardOpen.current != true) {
-            AppUpdateDrawerCard(
-                onBeforeOpen = { scope.launch { drawerState.close() } },
-                appUpdater = appUpdater,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = DefaultPadding)
-                    .padding(top = SmallPadding),
-            )
         }
 
         Spacer(modifier = Modifier.height(MediumPadding))

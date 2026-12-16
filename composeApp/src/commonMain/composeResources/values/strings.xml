@@ -1433,11 +1433,6 @@
     <string name="update_pill_downloading">Updating %1$d%</string>
     <string name="update_pill_downloading_indeterminate">Updating…</string>
     <string name="update_pill_tooltip">Update available</string>
-    <string name="update_drawer_title">Update %1$s available</string>
-    <string name="update_drawer_ready">Update %1$s ready</string>
-    <string name="update_drawer_action">Update</string>
-    <string name="update_settings_card_title_available">Update available</string>
-    <string name="update_settings_card_title_ready">Update ready to install</string>
     <string name="share_drive_submenu">Share on Drive</string>
     <string name="share_drive_public_link">Noteelus (read-only)</string>
     <string name="share_drive_write_link">Noteelus (collaborative)</string>

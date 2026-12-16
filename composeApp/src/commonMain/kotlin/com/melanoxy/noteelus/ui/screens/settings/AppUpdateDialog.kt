@@ -91,9 +91,6 @@ import noteelus.composeapp.generated.resources.update_dialog_restart_to_update
 import noteelus.composeapp.generated.resources.update_dialog_retry
 import noteelus.composeapp.generated.resources.update_dialog_title
 import noteelus.composeapp.generated.resources.update_dialog_version_transition
-import noteelus.composeapp.generated.resources.update_drawer_action
-import noteelus.composeapp.generated.resources.update_drawer_ready
-import noteelus.composeapp.generated.resources.update_drawer_title
 import noteelus.composeapp.generated.resources.update_error_check
 import noteelus.composeapp.generated.resources.update_error_download
 import noteelus.composeapp.generated.resources.update_error_install
@@ -105,8 +102,6 @@ import noteelus.composeapp.generated.resources.update_pill_downloading_indetermi
 import noteelus.composeapp.generated.resources.update_pill_install
 import noteelus.composeapp.generated.resources.update_pill_ready
 import noteelus.composeapp.generated.resources.update_pill_tooltip
-import noteelus.composeapp.generated.resources.update_settings_card_title_available
-import noteelus.composeapp.generated.resources.update_settings_card_title_ready
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -114,8 +109,9 @@ import kotlin.math.roundToInt
 val LocalAppUpdater = compositionLocalOf<AppUpdater?> { null }
 
 /**
- * Tracks active inline update surfaces (such as Settings or the mobile navigation drawer) so the
- * global floating [AppUpdateBanner] hides whenever another update callout is already on screen.
+ * Tracks active overlays (such as full-screen mobile Settings, the mobile navigation drawer, or
+ * [AppUpdateDialog]) where the global floating [AppUpdateBanner] should hide so it never overlaps
+ * top-bar controls or the update dialog itself.
  */
 @Stable
 class AppUpdateBannerHostState {
@@ -622,244 +618,6 @@ fun AppUpdateBadgeDot(
 }
 
 @Composable
-fun AppUpdateDrawerCard(
-    modifier: Modifier = Modifier,
-    appUpdater: AppUpdater? = LocalAppUpdater.current,
-    onBeforeOpen: () -> Unit = {},
-) {
-    if (appUpdater == null) return
-    val state by appUpdater.state.collectAsState()
-    AppUpdateDrawerCardContent(
-        state = state,
-        currentVersion = appUpdater.currentVersion,
-        onOpenUpdate = {
-            onBeforeOpen()
-            appUpdater.requestOpenDialog()
-        },
-        modifier = modifier,
-    )
-}
-
-@Composable
-fun AppUpdateDrawerCardContent(
-    state: AppUpdateState,
-    currentVersion: String?,
-    onOpenUpdate: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val update = state.advertisedUpdate ?: return
-    val shape = RoundedCornerShape(10.dp)
-    val tintAlpha = if (Notee.colors.isDark) 0.14f else 0.08f
-    val title = if (state is AppUpdateState.ReadyToInstall) {
-        stringResource(Res.string.update_drawer_ready, update.version)
-    } else {
-        stringResource(Res.string.update_drawer_title, update.version)
-    }
-    val subtitle = when (state) {
-        is AppUpdateState.Downloading -> downloadingLabel(state)
-        else -> currentVersion?.takeIf { it.isNotBlank() }?.let {
-            stringResource(Res.string.update_dialog_version_transition, it, update.version)
-        } ?: update.summary
-    }
-    val actionRes = when {
-        state.isReadyToRestart -> Res.string.update_banner_restart
-        state.isReadyToInstallManual -> Res.string.update_banner_install
-        else -> Res.string.update_drawer_action
-    }
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Notee.colors.cardBg)
-            .background(Notee.colors.accent.copy(alpha = tintAlpha))
-            .border(1.dp, Notee.colors.accent.copy(alpha = 0.50f), shape)
-            .pointerHoverIcon(PointerIcon.Hand)
-            .clickable(role = Role.Button, onClick = onOpenUpdate)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(28.dp)
-                .clip(CircleShape)
-                .background(Notee.colors.accent),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = ActionbarIconPack.CircleArrowUp,
-                contentDescription = null,
-                tint = Notee.colors.onAccent,
-                modifier = Modifier.size(16.dp),
-            )
-        }
-
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(1.dp),
-        ) {
-            Text(
-                text = title,
-                style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (!subtitle.isNullOrBlank()) {
-                Text(
-                    text = subtitle,
-                    style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-
-        UpdateSolidActionButton(
-            text = stringResource(actionRes),
-            onClick = onOpenUpdate,
-        )
-    }
-}
-
-@Composable
-fun SettingsUpdateCalloutCard(
-    appUpdater: AppUpdater,
-    onOpenUpdate: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val state by appUpdater.state.collectAsState()
-    SettingsUpdateCalloutCardContent(
-        currentVersion = appUpdater.currentVersion,
-        state = state,
-        onOpenUpdate = onOpenUpdate,
-        onPrimaryAction = {
-            if (state.isReadyToRestart || state.isReadyToInstallManual) {
-                appUpdater.installDownloaded()
-            } else {
-                onOpenUpdate()
-            }
-        },
-        modifier = modifier,
-    )
-}
-
-@Composable
-fun SettingsUpdateCalloutCardContent(
-    currentVersion: String,
-    state: AppUpdateState,
-    onOpenUpdate: () -> Unit,
-    onPrimaryAction: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val update = state.advertisedUpdate ?: return
-    val shape = RoundedCornerShape(10.dp)
-    val tintAlpha = if (Notee.colors.isDark) 0.14f else 0.08f
-    val titleRes = if (state is AppUpdateState.ReadyToInstall) {
-        Res.string.update_settings_card_title_ready
-    } else {
-        Res.string.update_settings_card_title_available
-    }
-    val actionRes = when {
-        state.isReadyToRestart -> Res.string.update_banner_restart
-        state.isReadyToInstallManual -> Res.string.update_banner_install
-        else -> Res.string.update_banner_action
-    }
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Notee.colors.cardBg)
-            .background(Notee.colors.accent.copy(alpha = tintAlpha))
-            .border(1.25.dp, Notee.colors.accent.copy(alpha = 0.55f), shape)
-            .pointerHoverIcon(PointerIcon.Hand)
-            .clickable(role = Role.Button, onClick = onOpenUpdate)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(Notee.colors.accent),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = ActionbarIconPack.CircleArrowUp,
-                    contentDescription = null,
-                    tint = Notee.colors.onAccent,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(1.dp),
-            ) {
-                Text(
-                    text = stringResource(titleRes),
-                    style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = stringResource(Res.string.update_dialog_version_transition, currentVersion, update.version),
-                    style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.accent),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-
-        update.summary?.let { summary ->
-            Text(
-                text = summary,
-                style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textMuted),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-
-        if (state is AppUpdateState.Downloading) {
-            val total = state.totalBytes
-            Text(
-                text = downloadingLabel(state),
-                style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textMuted),
-            )
-            if (total != null && total > 0L) {
-                LinearProgressIndicator(
-                    progress = { (state.downloadedBytes.toFloat() / total.toFloat()).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),
-                    color = Notee.colors.accent,
-                    trackColor = Notee.colors.border,
-                )
-            } else {
-                LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),
-                    color = Notee.colors.accent,
-                    trackColor = Notee.colors.border,
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-        ) {
-            UpdateSolidActionButton(
-                text = stringResource(actionRes),
-                onClick = onPrimaryAction,
-            )
-        }
-    }
-}
-
-@Composable
 private fun UpdateSolidActionButton(
     text: String,
     onClick: () -> Unit,
@@ -884,18 +642,6 @@ private fun UpdateSolidActionButton(
                 color = Notee.colors.onAccent,
             ),
         )
-    }
-}
-
-@Composable
-private fun downloadingLabel(state: AppUpdateState.Downloading): String {
-    val total = state.totalBytes
-    return if (total != null && total > 0L) {
-        val pct = ((state.downloadedBytes.toDouble() / total.toDouble()) * 100.0).roundToInt().coerceIn(0, 100)
-        val detail = "${formatMegabytes(state.downloadedBytes)} / ${formatMegabytes(total)} ($pct%)"
-        stringResource(Res.string.update_dialog_downloading, detail)
-    } else {
-        stringResource(Res.string.update_dialog_downloading_indeterminate)
     }
 }
 
