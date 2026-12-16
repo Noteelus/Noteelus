@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.223",
-  "publishedAt": "2026-12-15",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.223",
-  "summary": "- Added multi-day date range creation and editing (`From` \u2192 `To`) in **Agenda** events with an inline cross-month calendar picker, automatic all-day switching when spanning multiple days, full **Google Calendar** and offline sync preservation, per-day span indicators (`1/N`), and full-range hover cards. - Updated the **Agenda** day task zone header to show `Subtask` / `Subtasks` (`Sous-t\u00e2che` / `Sous-t\u00e2ches`) when a day only contains scheduled subtasks, and made hover info cards dismiss immediately on click.",
+  "version": "1.0.224",
+  "publishedAt": "2026-12-16",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.224",
+  "summary": "- Fixed **Google Tasks** and **Google Calendar** sync duplicating tasks and task-reminder alerts across devices by syncing Google Tasks mappings via Google Drive (`agenda.json`), automatically deduplicating and cleaning up duplicate remote Google Tasks and phantom top-level subtask imports, and using deterministic base32hex event IDs (with HTTP `409` fallback) for Google Calendar task reminders. - Stopped registering notifications retroactively on pre-existing **Agenda** tasks, subtasks, and synced Google Calendar events via Room schema v28 (`MIGRATION_27_28`): reminders are now enabled by default only when adding a new event, task, or subtask, with a toggle switch inside each dialog to turn them off before saving (and retroactive shadow reminders are cleaned up automatically on next sync).",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.223-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.223/Noteelus-1.0.223-mac-apple-silicon.pkg",
-      "size": 150231984,
-      "sha256": "684de6851c8b36c01237b09cda47d8a87645c095498a5a2a50f32338d3643595"
+      "name": "Noteelus-1.0.224-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.224/Noteelus-1.0.224-mac-apple-silicon.pkg",
+      "size": 150284606,
+      "sha256": "dcd9b41925c9874f84ad0432ac74f216c8d14fd4529958a66a022f10793e1799"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.223-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.223/Noteelus-1.0.223-mac-intel.pkg",
-      "size": 163519071,
-      "sha256": "877435263d1a64c1159c8d2ce6c7b6c1b471382d5bb4e92d2ad67a4165776eca"
+      "name": "Noteelus-1.0.224-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.224/Noteelus-1.0.224-mac-intel.pkg",
+      "size": 163568868,
+      "sha256": "84ac05bdd294dfdaea33d65a70ac79668257d9382f2e1ae5efbf93e12b69a003"
     },
     "windows": {
-      "name": "Noteelus-1.0.223-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.223/Noteelus-1.0.223-windows.exe",
-      "size": 113320824,
-      "sha256": "e011d0ad763f187375542149537f02b2ede47ec498c0f392a791dd1b591c0b30"
+      "name": "Noteelus-1.0.224-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.224/Noteelus-1.0.224-windows.exe",
+      "size": 113377451,
+      "sha256": "3fe5fec13665312dea9824bcc2658e2024b4e9148d874efa2fdbd22a2301e441"
     },
     "android": {
-      "name": "Noteelus-1.0.223-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.223/Noteelus-1.0.223-android.apk",
-      "size": 16779482,
-      "sha256": "7508aa812b21a8a43ef7af7883ecff9eabce78ac3150440f590512034c3aa412"
+      "name": "Noteelus-1.0.224-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.224/Noteelus-1.0.224-android.apk",
+      "size": 16795822,
+      "sha256": "e371fd7a43c9d0ec97815752b54d517ba5c5660273feb336e5adb64734e489e1"
     }
   }
 }
