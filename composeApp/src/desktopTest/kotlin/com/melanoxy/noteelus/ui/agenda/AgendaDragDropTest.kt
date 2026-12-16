@@ -492,16 +492,30 @@ class AgendaDragDropTest {
                 }
             }.use { scene ->
                 scene.renderFrame()
-                // Substeps stay collapsed at rest (no hover-expand)
-                assertEquals(null, scene.boundsOf(textEquals("Timbre fiscal")))
+                // Full checklist stays collapsed at rest (done subtask hidden), while next undone subtask preview is shown
+                assertEquals(null, scene.boundsOf(textEquals("Photos d'identité")))
+                assertEquals(null, scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_row_s2" })
+                assertNotNull(
+                    scene.boundsOf(textEquals("Timbre fiscal")),
+                    "Next undone subtask title should be visible while collapsed",
+                )
+                val quickCheckBounds = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_next_subtask_check_s2" },
+                    "Quick checkbox on next undone subtask preview",
+                )
+                scene.clickAt(quickCheckBounds.center.x, quickCheckBounds.center.y)
+                scene.renderFrame()
+                assertEquals(listOf("st-1" to "s2"), toggled)
+                toggled.clear()
 
-                // Clicking the percentage pill expands the checklist
+                // Clicking the percentage pill expands the full checklist
                 val pillBounds = assertNotNull(
                     scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtasks_pill_st-1" },
                     "Subtask percentage pill bounds",
                 )
                 scene.clickAt(pillBounds.center.x, pillBounds.center.y)
                 scene.renderFrame()
+                assertEquals(null, scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_next_subtask_check_s2" })
 
                 val rowBounds = assertNotNull(
                     scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_board_subtask_row_s2" },

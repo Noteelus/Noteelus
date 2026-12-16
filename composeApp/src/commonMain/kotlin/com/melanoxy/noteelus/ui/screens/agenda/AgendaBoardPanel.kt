@@ -966,6 +966,7 @@ internal fun AgendaSubtaskPercentPill(
     expanded: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    comfortable: Boolean = false,
 ) {
     val greenColor = if (Notee.colors.isDark) Color(0xFF4F9D54) else ForestGreenColor
     val toggleDesc = stringResource(Res.string.agenda_board_subtask_toggle_expand)
@@ -981,12 +982,15 @@ internal fun AgendaSubtaskPercentPill(
     }
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(5.dp))
+            .clip(RoundedCornerShape(if (comfortable) 7.dp else 5.dp))
             .background(bgColor)
             .pointerHoverIcon(PointerIcon.Hand)
             .semantics { contentDescription = toggleDesc }
             .clickable(onClick = onClick)
-            .padding(horizontal = 5.dp, vertical = 1.dp),
+            .padding(
+                horizontal = if (comfortable) 8.dp else 5.dp,
+                vertical = if (comfortable) 3.dp else 1.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -995,7 +999,7 @@ internal fun AgendaSubtaskPercentPill(
             maxLines = 1,
             softWrap = false,
             style = NoteeStyle().copy(
-                fontSize = 10.5.sp,
+                fontSize = if (comfortable) 12.sp else 10.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = textColor,
             ),
@@ -1025,6 +1029,95 @@ internal fun AgendaSubtaskProgressBar(
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(999.dp))
                     .background(if (percent >= 100) greenColor else Notee.colors.accent),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun AgendaNextSubtaskPreviewRow(
+    subtaskView: AgendaSubtaskView,
+    today: AgendaDate?,
+    showDueDate: Boolean,
+    onToggleDone: () -> Unit,
+    onJumpToDueDate: ((AgendaDate) -> Unit)? = null,
+    comfortable: Boolean = false,
+    tagPrefix: String,
+    parentTaskUuid: String,
+) {
+    val subtask = subtaskView.subtask
+    val dueIso = if (showDueDate) subtask.dueDateIso else null
+    val parsedDue = dueIso?.let(AgendaDate::parse)
+    val dueInfo = if (dueIso != null && today != null) formatBoardDueDate(dueIso, today) else null
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("${tagPrefix}_next_subtask_$parentTaskUuid")
+            .padding(top = if (comfortable) 1.dp else 0.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(if (comfortable) 6.dp else 5.dp),
+    ) {
+        Text(
+            text = "↳",
+            maxLines = 1,
+            softWrap = false,
+            style = NoteeStyle().copy(
+                fontSize = if (comfortable) 13.sp else 11.sp,
+                color = Notee.colors.textHint,
+            ),
+        )
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(4.dp))
+                .pointerHoverIcon(PointerIcon.Hand)
+                .testTag("${tagPrefix}_next_subtask_check_${subtask.id}")
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onToggleDone,
+                )
+                .padding(if (comfortable) 2.dp else 1.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            AgendaSubtaskCheckbox(
+                checked = subtask.done,
+                size = if (comfortable) 15.dp else 12.dp,
+                cornerRadius = if (comfortable) 4.dp else 3.dp,
+                accentOutline = true,
+            )
+        }
+        Text(
+            text = subtask.title,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = NoteeStyle().copy(
+                fontSize = if (comfortable) 13.sp else 11.5.sp,
+                lineHeight = if (comfortable) 18.sp else 15.sp,
+                color = Notee.colors.textMuted,
+            ),
+            modifier = Modifier.weight(1f),
+        )
+        if (dueInfo != null) {
+            val (label, isToday) = dueInfo
+            Text(
+                text = label,
+                maxLines = 1,
+                softWrap = false,
+                style = NoteeStyle().copy(
+                    fontSize = if (comfortable) 12.sp else 10.5.sp,
+                    fontWeight = if (isToday) FontWeight.Medium else FontWeight.Normal,
+                    color = if (isToday) Notee.colors.accent else Notee.colors.textHint,
+                ),
+                modifier = if (parsedDue != null && onJumpToDueDate != null) {
+                    Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .clickable { onJumpToDueDate(parsedDue) }
+                        .padding(horizontal = 2.dp, vertical = 1.dp)
+                } else {
+                    Modifier
+                },
             )
         }
     }
@@ -1073,6 +1166,7 @@ internal fun AgendaInlineSubtaskRow(
     verticalAlignment: Alignment.Vertical = Alignment.CenterVertically,
     checkboxContainerHeight: Dp? = null,
     onEditInputPositioned: (LayoutCoordinates) -> Unit = {},
+    comfortable: Boolean = false,
 ) {
     val subtask = subtaskView.subtask
     if (isEditing) {
@@ -1207,7 +1301,8 @@ internal fun AgendaInlineSubtaskRow(
         subtaskView.linkedEvent != null ||
         subtaskView.linkedTask != null
     val actionCount = (if (onLinkNote != null) 1 else 0) + 2
-    val reservedEndPadding = if (alwaysShowActions) (actionCount * 19).dp else 0.dp
+    val actionSlotDp = if (comfortable) 28 else 19
+    val reservedEndPadding = if (alwaysShowActions) (actionCount * actionSlotDp).dp else 0.dp
 
     Box(
         modifier = Modifier
@@ -1275,14 +1370,14 @@ internal fun AgendaInlineSubtaskRow(
                     }
                 } else Modifier
             )
-            .padding(vertical = 2.dp, horizontal = 2.dp),
+            .padding(vertical = if (comfortable) 5.dp else 2.dp, horizontal = if (comfortable) 4.dp else 2.dp),
     ) {
         Row(
             verticalAlignment = verticalAlignment,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (comfortable) 8.dp else 5.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 18.dp)
+                .heightIn(min = if (comfortable) 26.dp else 18.dp)
                 .padding(end = reservedEndPadding),
         ) {
             if (dragEnabled) {
@@ -1607,19 +1702,20 @@ internal fun AgendaInlineSubtaskRow(
             Row(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(RoundedCornerShape(6.dp))
                     .background(actionOverlayBg)
                     .padding(start = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(1.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (comfortable) 2.dp else 1.dp),
             ) {
+                val subActionBtnSize = if (comfortable) 26.dp else 18.dp
                 if (onLinkNote != null) {
                     NoteeIconButton(
                         icon = AgendaIconLink,
                         onClick = onLinkNote,
                         tooltip = Res.string.agenda_board_subtask_link_note_a11y,
-                        size = 18.dp,
-                        iconSize = 10.5.dp,
+                        size = subActionBtnSize,
+                        iconSize = if (comfortable) 14.dp else 10.5.dp,
                         tint = if (subtask.linkedNoteUuid != null ||
                             subtask.linkedAttachmentName != null ||
                             subtask.linkedEventId != null ||
@@ -1637,8 +1733,8 @@ internal fun AgendaInlineSubtaskRow(
                     icon = ActionbarIconPack.Pencil,
                     onClick = onStartEdit,
                     tooltip = Res.string.agenda_board_subtask_edit_a11y,
-                    size = 18.dp,
-                    iconSize = 11.dp,
+                    size = subActionBtnSize,
+                    iconSize = if (comfortable) 14.dp else 11.dp,
                     tint = Notee.colors.textMuted,
                     canFocus = false,
                     modifier = Modifier.testTag("${rowTagPrefix}_edit_${subtask.id}"),
@@ -1647,8 +1743,8 @@ internal fun AgendaInlineSubtaskRow(
                     icon = NoteeIconPack.X,
                     onClick = onDelete,
                     tooltip = Res.string.agenda_board_subtask_delete_a11y,
-                    size = 18.dp,
-                    iconSize = 10.dp,
+                    size = subActionBtnSize,
+                    iconSize = if (comfortable) 13.dp else 10.dp,
                     tint = Notee.colors.textMuted,
                     canFocus = false,
                     modifier = Modifier.testTag("${rowTagPrefix}_delete_${subtask.id}"),
@@ -1717,6 +1813,7 @@ fun AgendaBoardTaskChip(
     onSubtaskDragEnd: (() -> Unit)? = null,
     onSubtaskDragCancel: (() -> Unit)? = null,
     subtaskDragEnabled: Boolean = true,
+    comfortable: Boolean = false,
 ) {
     val task = taskView.task
     val done = task.done
@@ -1849,7 +1946,7 @@ fun AgendaBoardTaskChip(
                     onExpandedCardCoordinatesKnown(coords)
                 }
             }
-            .clip(RoundedCornerShape(9.dp))
+            .clip(RoundedCornerShape(if (comfortable) 12.dp else 9.dp))
             .background(if (isFocused) Notee.colors.accent.copy(alpha = 0.08f).compositeOver(Notee.colors.cardBg) else Notee.colors.cardBg)
             .border(
                 width = if (isFocused) 1.75.dp else if (substepsOpen || hovered || menuOpen || (task.priority && !done)) 1.dp else 0.75.dp,
@@ -1860,7 +1957,7 @@ fun AgendaBoardTaskChip(
                     task.priority && !done -> Notee.colors.accent.copy(alpha = 0.35f)
                     else -> Notee.colors.cardBorder
                 },
-                shape = RoundedCornerShape(9.dp),
+                shape = RoundedCornerShape(if (comfortable) 12.dp else 9.dp),
             )
             .hoverable(interaction)
             .then(
@@ -1925,14 +2022,17 @@ fun AgendaBoardTaskChip(
                     }
                 } else Modifier
             )
-            .padding(horizontal = 9.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp),
+            .padding(
+                horizontal = if (comfortable) 13.dp else 9.dp,
+                vertical = if (comfortable) 11.dp else 6.dp,
+            ),
+        verticalArrangement = Arrangement.spacedBy(if (comfortable) 8.dp else 5.dp),
     ) {
         val headerInteraction = remember { MutableInteractionSource() }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 18.dp)
+                .heightIn(min = if (comfortable) 26.dp else 18.dp)
                 .then(
                     if (substepsOpen) {
                         Modifier
@@ -1941,7 +2041,7 @@ fun AgendaBoardTaskChip(
                     } else Modifier
                 ),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (comfortable) 8.dp else 6.dp),
         ) {
             var isTitleTruncated by remember(task.uuid, task.title) { mutableStateOf(false) }
             AgendaHoverInfoBox(
@@ -1955,12 +2055,12 @@ fun AgendaBoardTaskChip(
             ) {
                 Text(
                     text = task.title,
-                    maxLines = 1,
+                    maxLines = if (comfortable) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                     onTextLayout = { isTitleTruncated = it.hasVisualOverflow },
                     style = NoteeStyle().copy(
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
+                        fontSize = if (comfortable) 14.5.sp else 12.sp,
+                        lineHeight = if (comfortable) 20.sp else 16.sp,
                         fontWeight = if (task.priority && !done) FontWeight.Medium else FontWeight.Normal,
                         textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None,
                         color = if (done) Notee.colors.textMuted else Notee.colors.text,
@@ -1970,8 +2070,12 @@ fun AgendaBoardTaskChip(
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (comfortable) 6.dp else 5.dp),
             ) {
+                val badgeIconSize = if (comfortable) 15.dp else 12.dp
+                val badgeCountSize = if (comfortable) 11.5.sp else 10.sp
+                val badgePadH = if (comfortable) 4.dp else 2.dp
+                val badgePadV = if (comfortable) 3.dp else 1.dp
                 if (allNotes.isNotEmpty()) {
                     val tooltipText = allNotes.joinToString(" · ") { it.title }
                     NoteeTooltip(
@@ -1982,7 +2086,7 @@ fun AgendaBoardTaskChip(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(2.dp),
                             modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
+                                .clip(RoundedCornerShape(5.dp))
                                 .testTag("agenda_board_notes_badge_${task.uuid}")
                                 .pointerHoverIcon(PointerIcon.Hand)
                                 .clickable {
@@ -1993,19 +2097,19 @@ fun AgendaBoardTaskChip(
                                         toggleExpanded()
                                     }
                                 }
-                                .padding(horizontal = 2.dp, vertical = 1.dp),
+                                .padding(horizontal = badgePadH, vertical = badgePadV),
                         ) {
                             Icon(
                                 imageVector = ActionbarIconPack.FileDescription,
                                 contentDescription = null,
                                 tint = Notee.colors.accent.copy(alpha = 0.85f),
-                                modifier = Modifier.size(12.dp),
+                                modifier = Modifier.size(badgeIconSize),
                             )
                             if (allNotes.size > 1) {
                                 Text(
                                     text = allNotes.size.toString(),
                                     style = NoteeStyle().copy(
-                                        fontSize = 10.sp,
+                                        fontSize = badgeCountSize,
                                         fontWeight = FontWeight.SemiBold,
                                         color = Notee.colors.accent,
                                     ),
@@ -2023,7 +2127,7 @@ fun AgendaBoardTaskChip(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(2.dp),
                             modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
+                                .clip(RoundedCornerShape(5.dp))
                                 .testTag("agenda_board_attachments_badge_${task.uuid}")
                                 .pointerHoverIcon(PointerIcon.Hand)
                                 .clickable {
@@ -2033,19 +2137,19 @@ fun AgendaBoardTaskChip(
                                         toggleExpanded()
                                     }
                                 }
-                                .padding(horizontal = 2.dp, vertical = 1.dp),
+                                .padding(horizontal = badgePadH, vertical = badgePadV),
                         ) {
                             Icon(
                                 imageVector = ToolbarIconPack.Paperclip,
                                 contentDescription = null,
                                 tint = Notee.colors.accent.copy(alpha = 0.85f),
-                                modifier = Modifier.size(12.dp),
+                                modifier = Modifier.size(badgeIconSize),
                             )
                             if (linkedAtts.size > 1) {
                                 Text(
                                     text = linkedAtts.size.toString(),
                                     style = NoteeStyle().copy(
-                                        fontSize = 10.sp,
+                                        fontSize = badgeCountSize,
                                         fontWeight = FontWeight.SemiBold,
                                         color = Notee.colors.accent,
                                     ),
@@ -2064,25 +2168,25 @@ fun AgendaBoardTaskChip(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(2.dp),
                             modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
+                                .clip(RoundedCornerShape(5.dp))
                                 .testTag("agenda_board_events_badge_${task.uuid}")
                                 .pointerHoverIcon(PointerIcon.Hand)
                                 .clickable {
                                     if (allEvents.size == 1) onOpenEvent(allEvents.first().event) else toggleExpanded()
                                 }
-                                .padding(horizontal = 2.dp, vertical = 1.dp),
+                                .padding(horizontal = badgePadH, vertical = badgePadV),
                         ) {
                             Icon(
                                 imageVector = AgendaIconCalendar,
                                 contentDescription = null,
                                 tint = firstEvTint.copy(alpha = 0.88f),
-                                modifier = Modifier.size(12.dp),
+                                modifier = Modifier.size(badgeIconSize),
                             )
                             if (allEvents.size > 1) {
                                 Text(
                                     text = allEvents.size.toString(),
                                     style = NoteeStyle().copy(
-                                        fontSize = 10.sp,
+                                        fontSize = badgeCountSize,
                                         fontWeight = FontWeight.SemiBold,
                                         color = firstEvTint,
                                     ),
@@ -2100,25 +2204,25 @@ fun AgendaBoardTaskChip(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(2.dp),
                             modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
+                                .clip(RoundedCornerShape(5.dp))
                                 .testTag("agenda_board_tasks_badge_${task.uuid}")
                                 .pointerHoverIcon(PointerIcon.Hand)
                                 .clickable {
                                     if (allTasks.size == 1) onOpenTask(allTasks.first().task) else toggleExpanded()
                                 }
-                                .padding(horizontal = 2.dp, vertical = 1.dp),
+                                .padding(horizontal = badgePadH, vertical = badgePadV),
                         ) {
                             Icon(
                                 imageVector = AgendaIconTaskLink,
                                 contentDescription = null,
                                 tint = Notee.colors.accent.copy(alpha = 0.85f),
-                                modifier = Modifier.size(12.dp),
+                                modifier = Modifier.size(badgeIconSize),
                             )
                             if (allTasks.size > 1) {
                                 Text(
                                     text = allTasks.size.toString(),
                                     style = NoteeStyle().copy(
-                                        fontSize = 10.sp,
+                                        fontSize = badgeCountSize,
                                         fontWeight = FontWeight.SemiBold,
                                         color = Notee.colors.accent,
                                     ),
@@ -2138,23 +2242,25 @@ fun AgendaBoardTaskChip(
                     Text(
                         text = "$label$countSuffix",
                         style = NoteeStyle().copy(
-                            fontSize = 11.sp,
+                            fontSize = if (comfortable) 12.5.sp else 11.sp,
                             fontWeight = if (isToday && !done) FontWeight.Medium else FontWeight.Normal,
                             color = if (isToday && !done) Notee.colors.accent else Notee.colors.textMuted,
                         ),
                     )
                 }
                 if (showHoverActions) {
+                    val chipActionSize = if (comfortable) 28.dp else 18.dp
+                    val chipIconSize = if (comfortable) 15.dp else 12.dp
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (comfortable) 3.dp else 2.dp),
                     ) {
                         NoteeIconButton(
                             icon = ActionbarIconPack.Pencil,
                             onClick = onEdit,
                             tooltip = Res.string.agenda_board_dialog_edit_title,
-                            size = 18.dp,
-                            iconSize = 11.5.dp,
+                            size = chipActionSize,
+                            iconSize = if (comfortable) 14.5.dp else 11.5.dp,
                             tint = Notee.colors.textMuted,
                             modifier = Modifier.testTag("agenda_board_edit_${task.uuid}"),
                         )
@@ -2162,8 +2268,8 @@ fun AgendaBoardTaskChip(
                             icon = AgendaIconUrgent,
                             onClick = onTogglePriority,
                             tooltip = Res.string.agenda_board_a11y_toggle_urgent,
-                            size = 18.dp,
-                            iconSize = 12.dp,
+                            size = chipActionSize,
+                            iconSize = chipIconSize,
                             tint = if (task.priority && !done) Notee.colors.accent else Notee.colors.textHint,
                         )
                         Box {
@@ -2171,8 +2277,8 @@ fun AgendaBoardTaskChip(
                                 icon = ActionbarIconPack.Dots,
                                 onClick = { menuOpen = true },
                                 tooltip = Res.string.agenda_a11y_task_options,
-                                size = 18.dp,
-                                iconSize = 12.dp,
+                                size = chipActionSize,
+                                iconSize = chipIconSize,
                                 tint = Notee.colors.textMuted,
                             )
                             if (menuOpen) {
@@ -2279,13 +2385,38 @@ fun AgendaBoardTaskChip(
             ) {
                 AgendaSubtaskProgressBar(
                     percent = subtaskPercent,
-                    height = 3.dp,
+                    height = if (comfortable) 4.5.dp else 3.dp,
                     modifier = Modifier.weight(1f),
                 )
                 AgendaSubtaskPercentPill(
                     percent = subtaskPercent,
                     expanded = substepsOpen,
                     onClick = toggleExpanded,
+                    comfortable = comfortable,
+                )
+            }
+            val nextSubtaskView = if (!done && !substepsOpen) {
+                subtaskViews.firstOrNull { !it.subtask.done }
+            } else {
+                null
+            }
+            if (nextSubtaskView != null) {
+                val nextSub = nextSubtaskView.subtask
+                AgendaNextSubtaskPreviewRow(
+                    subtaskView = nextSubtaskView,
+                    today = today,
+                    showDueDate = showHoverActions || nextSub.dueDateIso != effectiveHeaderDueIso,
+                    onToggleDone = { onToggleSubtask(nextSub.id) },
+                    onJumpToDueDate = { date ->
+                        if (onFocusInCalendar != null) {
+                            onFocusInCalendar(date.toIso(), nextSub.id)
+                        } else {
+                            onJumpToDate(date)
+                        }
+                    },
+                    comfortable = comfortable,
+                    tagPrefix = "agenda_board",
+                    parentTaskUuid = task.uuid,
                 )
             }
         }
@@ -2881,7 +3012,12 @@ fun AgendaBoardTaskChip(
                                 rowTagPrefix = "agenda_board_subtask",
                                 rowBaseBg = Notee.colors.cardBg,
                                 alwaysShowActions = !dragEnabled,
+                                checkboxSize = if (comfortable) 17.dp else 13.dp,
+                                checkboxCornerRadius = if (comfortable) 4.5.dp else 3.5.dp,
+                                fontSize = if (comfortable) 13.5.sp else 11.5.sp,
+                                lineHeight = if (comfortable) 19.sp else 15.sp,
                                 onEditInputPositioned = { editInputBoxCoords = it },
+                                comfortable = comfortable,
                             )
                         }
                     }
@@ -2979,7 +3115,7 @@ fun AgendaBoardTaskChip(
                 } else {
                     Text(
                         text = "+ ${stringResource(Res.string.agenda_board_subtask_placeholder)}",
-                        style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textHint),
+                        style = NoteeStyle().copy(fontSize = if (comfortable) 13.sp else 11.sp, color = Notee.colors.textHint),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(5.dp))
@@ -3266,6 +3402,7 @@ fun AgendaBoardCompactPanel(
     onSubtaskDragMove: ((LayoutCoordinates, Offset) -> Unit)? = null,
     onSubtaskDragEnd: (() -> Unit)? = null,
     onSubtaskDragCancel: (() -> Unit)? = null,
+    comfortable: Boolean = false,
 ) {
     var activeStatus by remember { mutableStateOf(AgendaBoardStatus.TODO) }
     LaunchedEffect(focusTarget?.nonce) {
@@ -3322,7 +3459,7 @@ fun AgendaBoardCompactPanel(
                     )
                 } else Modifier
             ),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(if (comfortable) 12.dp else 10.dp),
     ) {
         // Header
         Row(
@@ -3332,9 +3469,13 @@ fun AgendaBoardCompactPanel(
         ) {
             Text(
                 text = stringResource(Res.string.agenda_board_title),
-                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
+                style = NoteeStyle().copy(
+                    fontSize = if (comfortable) 15.5.sp else 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Notee.colors.text,
+                ),
             )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (comfortable) 10.dp else 8.dp)) {
                 if (expiredCount > 0 || archivedCount > 0) {
                     val drawerLabel = if (expiredCount > 0) {
                         stringResource(Res.string.agenda_board_expired_count, expiredCount)
@@ -3344,7 +3485,7 @@ fun AgendaBoardCompactPanel(
                     Text(
                         text = drawerLabel,
                         style = NoteeStyle().copy(
-                            fontSize = 11.5.sp,
+                            fontSize = if (comfortable) 13.sp else 11.5.sp,
                             color = if (expiredCount > 0) amberText else Notee.colors.textMuted,
                         ),
                         modifier = Modifier
@@ -3359,16 +3500,23 @@ fun AgendaBoardCompactPanel(
                 }
                 Text(
                     text = stringResource(Res.string.agenda_board_add_task),
-                    style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.accent),
+                    style = NoteeStyle().copy(
+                        fontSize = if (comfortable) 13.5.sp else 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Notee.colors.accent,
+                    ),
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Notee.colors.accent.copy(alpha = 0.12f))
+                        .clip(RoundedCornerShape(if (comfortable) 8.dp else 6.dp))
+                        .background(Notee.colors.accent.copy(alpha = 0.14f))
                         .pointerHoverIcon(PointerIcon.Hand)
                         .clickable {
                             val target = if (activeStatus == AgendaBoardStatus.DONE) AgendaBoardStatus.TODO else activeStatus
                             callbacks.onOpenAddBoardTask(target)
                         }
-                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                        .padding(
+                            horizontal = if (comfortable) 12.dp else 7.dp,
+                            vertical = if (comfortable) 7.dp else 3.dp,
+                        ),
                 )
             }
         }
@@ -3389,27 +3537,30 @@ fun AgendaBoardCompactPanel(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(9.dp))
+                .clip(RoundedCornerShape(if (comfortable) 11.dp else 9.dp))
                 .background(Notee.colors.insetBg)
-                .padding(3.dp),
+                .padding(if (comfortable) 4.dp else 3.dp),
         ) {
             SegmentedTabPill(
                 label = "${stringResource(Res.string.agenda_board_col_todo)} · ${snapshot.boardTodoTasks.size}",
                 selected = activeStatus == AgendaBoardStatus.TODO,
                 onClick = { activeStatus = AgendaBoardStatus.TODO },
                 modifier = Modifier.weight(1f),
+                comfortable = comfortable,
             )
             SegmentedTabPill(
                 label = "${stringResource(Res.string.agenda_board_col_waiting_short)} · ${snapshot.boardWaitingTasks.size}",
                 selected = activeStatus == AgendaBoardStatus.WAITING,
                 onClick = { activeStatus = AgendaBoardStatus.WAITING },
                 modifier = Modifier.weight(1f),
+                comfortable = comfortable,
             )
             SegmentedTabPill(
                 label = "${stringResource(Res.string.agenda_board_col_done)} · ${snapshot.boardDoneTasks.size}",
                 selected = activeStatus == AgendaBoardStatus.DONE,
                 onClick = { activeStatus = AgendaBoardStatus.DONE },
                 modifier = Modifier.weight(1f),
+                comfortable = comfortable,
             )
         }
 
@@ -3417,16 +3568,16 @@ fun AgendaBoardCompactPanel(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(if (comfortable) 13.dp else 10.dp))
                 .background(activeBg)
-                .padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(if (comfortable) 12.dp else 10.dp),
+            verticalArrangement = Arrangement.spacedBy(if (comfortable) 10.dp else 6.dp),
         ) {
             if (activeStatus == AgendaBoardStatus.DONE && activeItems.isNotEmpty()) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     Text(
                         text = stringResource(Res.string.agenda_board_clear_done),
-                        style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
+                        style = NoteeStyle().copy(fontSize = if (comfortable) 13.sp else 11.sp, color = Notee.colors.textMuted),
                         modifier = Modifier.pointerHoverIcon(PointerIcon.Hand).clickable { callbacks.onArchiveAllDoneTasks() },
                     )
                 }
@@ -3434,7 +3585,7 @@ fun AgendaBoardCompactPanel(
             if (activeItems.isEmpty()) {
                 Text(
                     text = stringResource(Res.string.agenda_board_empty_col),
-                    style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
+                    style = NoteeStyle().copy(fontSize = if (comfortable) 13.5.sp else 12.sp, color = Notee.colors.textHint),
                 )
             } else {
                 activeItems.forEach { tv ->
@@ -3496,6 +3647,7 @@ fun AgendaBoardCompactPanel(
                             onSubtaskDragMove = onSubtaskDragMove,
                             onSubtaskDragEnd = onSubtaskDragEnd,
                             onSubtaskDragCancel = onSubtaskDragCancel,
+                            comfortable = comfortable,
                         )
                     }
                 }
@@ -3506,10 +3658,10 @@ fun AgendaBoardCompactPanel(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(if (comfortable) 13.dp else 10.dp))
                 .background(Notee.colors.insetBg)
-                .padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(if (comfortable) 13.dp else 10.dp),
+            verticalArrangement = Arrangement.spacedBy(if (comfortable) 8.dp else 6.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -3518,27 +3670,46 @@ fun AgendaBoardCompactPanel(
             ) {
                 Text(
                     text = stringResource(Res.string.agenda_pinned_notes_label),
-                    style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
+                    style = NoteeStyle().copy(
+                        fontSize = if (comfortable) 13.5.sp else 11.5.sp,
+                        fontWeight = if (comfortable) FontWeight.SemiBold else FontWeight.Medium,
+                        color = Notee.colors.textMuted,
+                    ),
                 )
                 Text(
                     text = stringResource(Res.string.agenda_pin_note_button),
-                    style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.accent),
-                    modifier = Modifier.pointerHoverIcon(PointerIcon.Hand).clickable { callbacks.onOpenPinNotePicker() },
+                    style = NoteeStyle().copy(
+                        fontSize = if (comfortable) 13.5.sp else 11.5.sp,
+                        fontWeight = if (comfortable) FontWeight.SemiBold else FontWeight.Medium,
+                        color = Notee.colors.accent,
+                    ),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .clickable { callbacks.onOpenPinNotePicker() }
+                        .padding(
+                            horizontal = if (comfortable) 6.dp else 0.dp,
+                            vertical = if (comfortable) 3.dp else 0.dp,
+                        ),
                 )
             }
             if (snapshot.pinnedNotes.isEmpty()) {
                 Text(
                     text = stringResource(Res.string.agenda_pinned_notes_empty),
-                    style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
+                    style = NoteeStyle().copy(fontSize = if (comfortable) 13.5.sp else 12.sp, color = Notee.colors.textHint),
                 )
             } else {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(if (comfortable) 8.dp else 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (comfortable) 8.dp else 6.dp),
+                ) {
                     snapshot.pinnedNotes.forEach { pv ->
                         AgendaPinnedNoteChip(
                             view = pv,
                             spaceDotColor = null,
                             onOpen = { pv.noteId?.let(callbacks.onOpenNote) },
                             onUnpin = { callbacks.onUnpinNote(pv.pinned.uuid) },
+                            comfortable = comfortable,
                         )
                     }
                 }
