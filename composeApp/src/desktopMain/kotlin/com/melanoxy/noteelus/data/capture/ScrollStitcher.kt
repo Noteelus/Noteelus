@@ -9,6 +9,7 @@ import org.jetbrains.skia.ImageInfo
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sqrt
 
 class ScrollFrame(
     val width: Int,
@@ -53,8 +54,9 @@ sealed interface StitchStepResult {
  * Key invariants:
  * - Tracks the viewport's exact global row position [viewportY] inside the stitched dynamic canvas.
  * - Matches bidirectionally (downward AND upward scrolling) using a 2-stage coarse-to-fine search
- *   over the full overlapping region, weighting foreground/textured feature pixels so sparse text
- *   on uniform backgrounds cannot false-match.
+ *   over the full overlapping region with Zero-Mean Normalized Cross-Correlation (ZNCC) on
+ *   vertically [1,2,1]/4 smoothed RGB descriptors. This stays accurate even across 0.5px Retina
+ *   downscaled scroll phase shifts while decisively rejecting mismatched lines on white pages.
  * - Excludes the right scrollbar strip during matching so moving macOS/Windows scrollbars never
  *   corrupt alignment.
  * - Micro-refines and verifies against the stitched canvas itself to prevent cumulative drift and
@@ -82,13 +84,12 @@ class ScrollStitcher(
     private var stickyBottom: Int = 0
     private var stickyDetected: Boolean = false
 
-    // Stitched dynamic body rows (excluding stickyTop / stickyBottom once detected)
+    // Stitched dynamic body rows (unmodified original crisp pixels; excluding stickyTop / stickyBottom once detected)
     private val bodyRows = ArrayList<IntArray>()
     private val bodySummaries = ArrayList<RowSummary>()
 
     // Global Y index of prevFrame's dynamic top row inside bodyRows (may briefly be < 0 on top overscroll)
     private var viewportY: Int = 0
-    private var isTracking: Boolean = true
 
     val width: Int
         get() = synchronized(lock) { frameWidth }
@@ -114,7 +115,6 @@ class ScrollStitcher(
                 bodySummaries += summaries[y]
             }
             viewportY = 0
-            isTracking = true
             return StitchStepResult.Initialized(currentTotalHeightLocked())
         }
 
@@ -133,11 +133,12 @@ class ScrollStitcher(
 
         // Before sticky margins are confirmed, detect real scroll on the safe central core first
         if (!stickyDetected) {
-            val coreMargin = if (frameHeight >= 80) frameHeight / 5 else 0
+            val coreMargin = if (frameHeight >= 80) min(frameHeight / 8, 56) else 0
             val coreStart = coreMargin
             val coreEnd = frameHeight - coreMargin
             val coreHeight = coreEnd - coreStart
             if (coreHeight >= 24) {
+                val coreMinOverlap = minOverlapFor(coreHeight)
                 val coreMatch = findBestAlignment(
                     ref = prevSum,
                     refStart = coreStart,
@@ -145,13 +146,12 @@ class ScrollStitcher(
                     curr = currSum,
                     currStart = coreStart,
                     currLen = coreHeight,
-                    minPos = -(coreHeight - minOverlapFor(coreHeight)),
-                    maxPos = coreHeight - minOverlapFor(coreHeight),
-                    minOverlap = minOverlapFor(coreHeight),
+                    minPos = -(coreHeight - coreMinOverlap),
+                    maxPos = coreHeight - coreMinOverlap,
+                    minOverlap = coreMinOverlap,
                     preferPos = 0,
                 )
                 if (coreMatch == null) {
-                    // Couldn't confirm initial scroll yet (e.g. uniform animation or too-fast first jump)
                     return StitchStepResult.NoMatch(currentTotalHeightLocked())
                 }
                 if (abs(coreMatch.pos) < 8) {
@@ -178,34 +178,32 @@ class ScrollStitcher(
         var resolvedY: Int? = null
         var resolvedFromPrevZero = false
 
-        // 1. Try local bidirectional match against prevFrame when tracking is locked
-        if (isTracking) {
-            val localMatch = findBestAlignment(
-                ref = prevSum,
-                refStart = dynStart,
-                refLen = dynHeight,
-                curr = currSum,
-                currStart = dynStart,
-                currLen = dynHeight,
-                minPos = -maxDy,
-                maxPos = maxDy,
-                minOverlap = minOverlap,
-                preferPos = 0,
-            )
-            if (localMatch != null) {
-                if (localMatch.pos == 0) {
-                    resolvedFromPrevZero = true
-                    resolvedY = viewportY
-                } else {
-                    val candidateY = viewportY + localMatch.pos
-                    resolvedY = verifyAndRefineAgainstCanvas(
-                        candidateY = candidateY,
-                        currSum = currSum,
-                        dynStart = dynStart,
-                        dynHeight = dynHeight,
-                        minOverlap = minOverlap,
-                    )
-                }
+        // 1. Try local bidirectional match against prevFrame (anchored at viewportY)
+        val localMatch = findBestAlignment(
+            ref = prevSum,
+            refStart = dynStart,
+            refLen = dynHeight,
+            curr = currSum,
+            currStart = dynStart,
+            currLen = dynHeight,
+            minPos = -maxDy,
+            maxPos = maxDy,
+            minOverlap = minOverlap,
+            preferPos = 0,
+        )
+        if (localMatch != null) {
+            if (localMatch.pos == 0) {
+                resolvedFromPrevZero = true
+                resolvedY = viewportY
+            } else {
+                val candidateY = viewportY + localMatch.pos
+                resolvedY = verifyAndRefineAgainstCanvas(
+                    candidateY = candidateY,
+                    currSum = currSum,
+                    dynStart = dynStart,
+                    dynHeight = dynHeight,
+                    minOverlap = minOverlap,
+                )
             }
         }
 
@@ -220,7 +218,6 @@ class ScrollStitcher(
         }
 
         if (resolvedY == null) {
-            isTracking = false
             return StitchStepResult.NoMatch(currentTotalHeightLocked())
         }
 
@@ -232,7 +229,6 @@ class ScrollStitcher(
         viewportY = resolvedY
         prevFrame = frame
         prevSummaries = currSum
-        isTracking = true
 
         val existingBottom = bodyRows.size
         val newBottom = resolvedY + dynHeight
@@ -388,9 +384,7 @@ class ScrollStitcher(
         val canvasLen = bodySummaries.size
         val ovStart = max(0, -candidateY)
         val ovEnd = min(dynHeight, canvasLen - candidateY)
-        val overlapH = ovEnd - ovStart
-        if (overlapH < minOverlap) {
-            // Candidate has too little overlap with existing canvas (e.g. huge jump) -> reject
+        if (ovEnd - ovStart < minOverlap) {
             return null
         }
 
@@ -398,7 +392,7 @@ class ScrollStitcher(
         val refineRadius = 3
         var bestY = candidateY
         var bestMetrics: FineMetrics? = null
-        val canvasArray = bodySummaries
+        val canvasList = bodySummaries
 
         for (delta in -refineRadius..refineRadius) {
             val pos = candidateY + delta
@@ -406,22 +400,22 @@ class ScrollStitcher(
             val e = min(dynHeight, canvasLen - pos)
             if (e - s < minOverlap) continue
             val m = evaluateFineMatch(
-                refGet = { idx -> canvasArray[idx] },
+                refGet = { idx -> canvasList[idx] },
                 refOffset = pos,
                 currSum = currSum,
                 currStart = dynStart,
                 ovStart = s,
                 ovEnd = e,
             )
-            if (bestMetrics == null || m.combinedScore < bestMetrics.combinedScore) {
+            if (bestMetrics == null || m.loss < bestMetrics.loss) {
                 bestMetrics = m
                 bestY = pos
             }
         }
 
         val verified = bestMetrics ?: return null
-        if (verified.overallMad > MAX_OVERALL_MAD) return null
-        if (verified.featureCount >= MIN_FEATURE_SAMPLES && verified.featureMad > MAX_FEATURE_MAD) return null
+        if (!verified.zncc.isFinite()) return null
+        if (verified.zncc < CANVAS_VERIFY_MIN_ZNCC || verified.mad > CANVAS_VERIFY_MAX_MAD) return null
         return bestY
     }
 
@@ -436,7 +430,6 @@ class ScrollStitcher(
 
         val refArray = bodySummaries.toTypedArray()
         val maxPos = canvasLen - minOverlap
-        // Search recent tail first (last 2,500 rows) at full resolution; if not found, search older canvas
         val recentStart = (canvasLen - 2_500).coerceAtLeast(0)
         val recentMatch = findBestAlignment(
             ref = refArray,
@@ -478,15 +471,14 @@ class ScrollStitcher(
     )
 
     private data class FineMetrics(
-        val overallMad: Double,
-        val featureMad: Double,
-        val featureCount: Int,
+        val zncc: Double,
+        val mad: Double,
     ) {
-        val combinedScore: Double
-            get() = if (featureCount >= MIN_FEATURE_SAMPLES) {
-                0.35 * overallMad + 0.65 * featureMad
+        val loss: Double
+            get() = if (zncc.isFinite()) {
+                (1.0 - zncc) * 100.0 + mad * 0.4
             } else {
-                overallMad
+                Double.MAX_VALUE
             }
     }
 
@@ -505,7 +497,7 @@ class ScrollStitcher(
     ): AlignmentMatch? {
         if (minPos > maxPos || refLen < minOverlap || currLen < minOverlap) return null
 
-        // Check preferPos first for exact stationary frames (e.g. dy == 0)
+        // Check preferPos first for exact stationary frames (e.g. dy == 0 with blinking caret or hover)
         if (preferPos in minPos..maxPos) {
             val s0 = max(0, -preferPos)
             val e0 = min(currLen, refLen - preferPos)
@@ -518,9 +510,7 @@ class ScrollStitcher(
                     ovStart = s0,
                     ovEnd = e0,
                 )
-                if (m0.overallMad <= STATIONARY_OVERALL_MAD &&
-                    (m0.featureCount < MIN_FEATURE_SAMPLES || m0.featureMad <= STATIONARY_FEATURE_MAD)
-                ) {
+                if (m0.mad <= STATIONARY_MAX_MAD && (!m0.zncc.isFinite() || m0.zncc >= STATIONARY_MIN_ZNCC)) {
                     return AlignmentMatch(preferPos, m0)
                 }
             }
@@ -535,8 +525,8 @@ class ScrollStitcher(
             }
         }
 
-        // Stage 1: Exhaustive coarse scan across all positions using 8-bucket RGB signatures
-        val topK = 14
+        // Stage 1: Exhaustive coarse scan across all positions using 8-bucket smoothed RGB signatures
+        val topK = 16
         val topPos = IntArray(topK) { Int.MIN_VALUE }
         val topScore = DoubleArray(topK) { Double.MAX_VALUE }
         var topCount = 0
@@ -544,8 +534,7 @@ class ScrollStitcher(
         for (pos in minPos..maxPos) {
             val ovStart = max(0, -pos)
             val ovEnd = min(currLen, refLen - pos)
-            val ovH = ovEnd - ovStart
-            if (ovH < minOverlap) continue
+            if (ovEnd - ovStart < minOverlap) continue
 
             val score = coarseOverlapScore(
                 ref = ref,
@@ -590,7 +579,7 @@ class ScrollStitcher(
 
         if (topCount == 0) return null
 
-        // Stage 2: Fine RGB + foreground-feature verification on top candidates and ±2 neighbors
+        // Stage 2: Fine ZNCC + smoothed MAD verification on top candidates and ±2 neighbors
         val evaluated = HashMap<Int, FineMetrics>(topCount * 5)
         fun evalAt(pos: Int) {
             if (pos !in minPos..maxPos || evaluated.containsKey(pos)) return
@@ -616,11 +605,11 @@ class ScrollStitcher(
         var bestPos = Int.MIN_VALUE
         var bestMetrics: FineMetrics? = null
         for ((pos, m) in evaluated) {
+            if (!m.zncc.isFinite()) continue
             val curBest = bestMetrics
             if (curBest == null ||
-                m.combinedScore < curBest.combinedScore - 0.15 ||
-                (abs(m.combinedScore - curBest.combinedScore) <= 0.15 &&
-                    abs(pos - preferPos) < abs(bestPos - preferPos))
+                m.loss < curBest.loss - 0.15 ||
+                (abs(m.loss - curBest.loss) <= 0.15 && abs(pos - preferPos) < abs(bestPos - preferPos))
             ) {
                 bestPos = pos
                 bestMetrics = m
@@ -628,29 +617,25 @@ class ScrollStitcher(
         }
 
         val best = bestMetrics ?: return null
-        val maxOverall = if (requireHighConfidence) RECOVERY_OVERALL_MAD else MAX_OVERALL_MAD
-        val maxFeature = if (requireHighConfidence) RECOVERY_FEATURE_MAD else MAX_FEATURE_MAD
+        val minZncc = if (requireHighConfidence) RECOVERY_MIN_ZNCC else LOCAL_MIN_ZNCC
+        val maxMad = if (requireHighConfidence) RECOVERY_MAX_MAD else LOCAL_MAX_MAD
 
-        if (best.overallMad > maxOverall) return null
-        // Never accept a non-zero shift from an untextured/uniform blank overlap
-        if (bestPos != preferPos && best.featureCount < MIN_FEATURE_SAMPLES) return null
-        if (best.featureCount >= MIN_FEATURE_SAMPLES && best.featureMad > maxFeature) return null
+        if (best.zncc < minZncc || best.mad > maxMad) return null
 
         // Uniqueness check: reject ambiguous periodic/flat matches unless the peak clearly stands out
-        var secondBestScore = Double.MAX_VALUE
+        var secondBestZncc = Double.NEGATIVE_INFINITY
         for ((pos, m) in evaluated) {
-            if (abs(pos - bestPos) >= 4 && m.combinedScore < secondBestScore) {
-                secondBestScore = m.combinedScore
+            if (abs(pos - bestPos) >= 4 && m.zncc.isFinite() && m.zncc > secondBestZncc) {
+                secondBestZncc = m.zncc
             }
         }
 
-        if (bestPos != preferPos && secondBestScore < Double.MAX_VALUE) {
-            val margin = secondBestScore - best.combinedScore
-            val isNearExact = best.overallMad <= 1.8 && best.featureMad <= 6.0
+        if (bestPos != preferPos && secondBestZncc > Double.NEGATIVE_INFINITY) {
+            val margin = best.zncc - secondBestZncc
             val requiredMargin = when {
-                requireHighConfidence -> if (isNearExact) 4.0 else 10.0
-                isNearExact -> 1.8
-                else -> 6.0
+                requireHighConfidence -> if (best.zncc >= 0.95) 0.03 else 0.08
+                best.zncc >= 0.94 -> 0.015
+                else -> 0.05
             }
             if (margin < requiredMargin) return null
         }
@@ -673,7 +658,6 @@ class ScrollStitcher(
 
         // Sample up to 16 textured rows inside [ovStart, ovEnd)
         if (texturedCount > 0) {
-            // Binary search first textured row >= ovStart
             var lo = 0
             var hi = texturedCount
             while (lo < hi) {
@@ -723,46 +707,59 @@ class ScrollStitcher(
     ): FineMetrics {
         val ovH = ovEnd - ovStart
         val numCols = sampleCols.size
-        val step = max(1, ovH / 56)
+        val step = max(1, ovH / 64)
 
-        var totalDiff = 0L
-        var totalSamples = 0
-        var featureDiff = 0L
-        var featureSamples = 0
+        var sumA = 0.0
+        var sumB = 0.0
+        var sumA2 = 0.0
+        var sumB2 = 0.0
+        var sumAB = 0.0
+        var sumAbsDiff = 0L
+        var count = 0
 
         var r = ovStart
         while (r < ovEnd) {
-            val refRow = refGet(refOffset + r)
-            val currRow = currSum[currStart + r]
-            val rp = refRow.sampledPixels
-            val cp = currRow.sampledPixels
-            val rf = refRow.featureMask
-            val cf = currRow.featureMask
-
+            val rp = refGet(refOffset + r).smoothRgb
+            val cp = currSum[currStart + r].smoothRgb
             for (k in 0 until numCols) {
                 val pa = rp[k]
                 val pb = cp[k]
-                val d = abs(((pa ushr 16) and 0xFF) - ((pb ushr 16) and 0xFF)) +
-                    abs(((pa ushr 8) and 0xFF) - ((pb ushr 8) and 0xFF)) +
-                    abs((pa and 0xFF) - (pb and 0xFF))
-                totalDiff += d
-                totalSamples += 3
-                val bit = 1L shl k
-                if (((rf or cf) and bit) != 0L) {
-                    featureDiff += d
-                    featureSamples += 3
-                }
+                val ra = (pa ushr 16) and 0xFF
+                val ga = (pa ushr 8) and 0xFF
+                val ba = pa and 0xFF
+                val rb = (pb ushr 16) and 0xFF
+                val gb = (pb ushr 8) and 0xFF
+                val bb = pb and 0xFF
+
+                sumAbsDiff += abs(ra - rb) + abs(ga - gb) + abs(ba - bb)
+                sumA += (ra + ga + ba)
+                sumB += (rb + gb + bb)
+                sumA2 += (ra * ra + ga * ga + ba * ba)
+                sumB2 += (rb * rb + gb * gb + bb * bb)
+                sumAB += (ra * rb + ga * gb + ba * bb)
+                count += 3
             }
             r += step
         }
 
-        val overallMad = if (totalSamples == 0) Double.MAX_VALUE else totalDiff.toDouble() / totalSamples
-        val featureMad = if (featureSamples == 0) Double.MAX_VALUE else featureDiff.toDouble() / featureSamples
-        return FineMetrics(
-            overallMad = overallMad,
-            featureMad = featureMad,
-            featureCount = featureSamples / 3,
-        )
+        if (count == 0) return FineMetrics(Double.NaN, Double.MAX_VALUE)
+
+        val invN = 1.0 / count
+        val mad = sumAbsDiff * invN
+        val meanA = sumA * invN
+        val meanB = sumB * invN
+        val varA = max(0.0, sumA2 * invN - meanA * meanA)
+        val varB = max(0.0, sumB2 * invN - meanB * meanB)
+        val stdA = sqrt(varA)
+        val stdB = sqrt(varB)
+        val zncc = if (stdA >= MIN_STD && stdB >= MIN_STD) {
+            val cov = sumAB * invN - meanA * meanB
+            (cov / (stdA * stdB)).coerceIn(-1.0, 1.0)
+        } else {
+            Double.NaN
+        }
+
+        return FineMetrics(zncc = zncc, mad = mad)
     }
 
     private fun framesNearlyIdentical(
@@ -780,7 +777,7 @@ class ScrollStitcher(
             ovStart = 0,
             ovEnd = dynEnd - dynStart,
         )
-        return m.overallMad <= 0.5 && (m.featureCount == 0 || m.featureMad <= 2.0)
+        return m.mad <= 0.6 && (!m.zncc.isFinite() || m.zncc >= 0.992)
     }
 
     private fun rowsClose(a: ScrollFrame, ay: Int, b: ScrollFrame, by: Int): Boolean {
@@ -807,13 +804,12 @@ class ScrollStitcher(
     }
 
     private fun minOverlapFor(height: Int): Int =
-        max(24, min(height / 4, 80)).coerceAtMost((height - 4).coerceAtLeast(8))
+        max(20, min(height / 5, 64)).coerceAtMost((height - 4).coerceAtLeast(8))
 
     private class RowSummary(
         val coarseRgb: ByteArray,
-        val sampledPixels: IntArray,
-        /** Bitmask over up to 64 sampled columns marking pixels with local horizontal or vertical edge contrast. */
-        val featureMask: Long,
+        /** Vertically [1,2,1]/4 smoothed RGB samples across [sampleCols] (0x00RRGGBB). */
+        val smoothRgb: IntArray,
         val isTextured: Boolean,
     )
 
@@ -822,13 +818,18 @@ class ScrollStitcher(
         private const val COARSE_BYTES = COARSE_BUCKETS * 3
         private const val MAX_SAMPLE_COLS = 64
 
-        private const val STATIONARY_OVERALL_MAD = 2.0
-        private const val STATIONARY_FEATURE_MAD = 7.0
-        private const val MAX_OVERALL_MAD = 7.5
-        private const val MAX_FEATURE_MAD = 20.0
-        private const val RECOVERY_OVERALL_MAD = 5.5
-        private const val RECOVERY_FEATURE_MAD = 14.0
-        private const val MIN_FEATURE_SAMPLES = 16
+        private const val MIN_STD = 2.0
+        private const val STATIONARY_MAX_MAD = 1.8
+        private const val STATIONARY_MIN_ZNCC = 0.94
+
+        private const val LOCAL_MIN_ZNCC = 0.72
+        private const val LOCAL_MAX_MAD = 14.0
+
+        private const val CANVAS_VERIFY_MIN_ZNCC = 0.70
+        private const val CANVAS_VERIFY_MAX_MAD = 15.0
+
+        private const val RECOVERY_MIN_ZNCC = 0.80
+        private const val RECOVERY_MAX_MAD = 10.5
 
         private fun buildSampleColumns(width: Int): IntArray {
             // Exclude the right edge where macOS/Windows overlay scrollbars move in the opposite direction
@@ -846,16 +847,31 @@ class ScrollStitcher(
             val h = frame.height
             val w = frame.width
             val numCols = cols.size
-            val allSampled = Array(h) { IntArray(numCols) }
-            val allCoarse = Array(h) { ByteArray(COARSE_BYTES) }
-
-            for (y in 0 until h) {
+            val rawSampled = Array(h) { y ->
                 val off = y * w
-                val sp = allSampled[y]
-                val cr = allCoarse[y]
-                for (k in 0 until numCols) {
-                    sp[k] = frame.pixels[off + cols[k]]
+                IntArray(numCols) { k -> frame.pixels[off + cols[k]] }
+            }
+
+            // Apply 3-tap vertical smoothing [1, 2, 1]/4 for sub-pixel Retina scroll phase resilience
+            val smoothSampled = Array(h) { y ->
+                val prev = rawSampled[if (y > 0) y - 1 else 0]
+                val curr = rawSampled[y]
+                val next = rawSampled[if (y + 1 < h) y + 1 else h - 1]
+                IntArray(numCols) { k ->
+                    val p0 = prev[k]
+                    val p1 = curr[k]
+                    val p2 = next[k]
+                    val r = (((p0 ushr 16) and 0xFF) + 2 * ((p1 ushr 16) and 0xFF) + ((p2 ushr 16) and 0xFF) + 2) ushr 2
+                    val g = (((p0 ushr 8) and 0xFF) + 2 * ((p1 ushr 8) and 0xFF) + ((p2 ushr 8) and 0xFF) + 2) ushr 2
+                    val b = ((p0 and 0xFF) + 2 * (p1 and 0xFF) + (p2 and 0xFF) + 2) ushr 2
+                    (r shl 16) or (g shl 8) or b
                 }
+            }
+
+            return Array(h) { y ->
+                val sp = smoothSampled[y]
+                val prevSp = smoothSampled[if (y > 0) y - 1 else 0]
+                val cr = ByteArray(COARSE_BYTES)
                 for (b in 0 until COARSE_BUCKETS) {
                     val cStart = (b * numCols) / COARSE_BUCKETS
                     val cEnd = max(cStart + 1, ((b + 1) * numCols) / COARSE_BUCKETS)
@@ -875,26 +891,19 @@ class ScrollStitcher(
                     cr[o + 1] = (sumG / n).toByte()
                     cr[o + 2] = (sumB / n).toByte()
                 }
-            }
 
-            return Array(h) { y ->
-                val sp = allSampled[y]
-                val prevSp = if (y > 0) allSampled[y - 1] else sp
-                var mask = 0L
                 var featureBits = 0
                 for (k in 0 until numCols) {
                     val p = sp[k]
                     val hDiff = if (k > 0) rgbL1(p, sp[k - 1]) else 0
                     val vDiff = if (y > 0) rgbL1(p, prevSp[k]) else 0
-                    if (hDiff >= 36 || vDiff >= 36) {
-                        mask = mask or (1L shl k)
+                    if (hDiff >= 24 || vDiff >= 24) {
                         featureBits++
                     }
                 }
                 RowSummary(
-                    coarseRgb = allCoarse[y],
-                    sampledPixels = sp,
-                    featureMask = mask,
+                    coarseRgb = cr,
+                    smoothRgb = sp,
                     isTextured = featureBits >= 2,
                 )
             }

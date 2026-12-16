@@ -53,8 +53,11 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.awt.Color as AwtColor
+import java.awt.Dialog
 import java.util.concurrent.atomic.AtomicBoolean
-import javax.swing.JWindow
+import javax.swing.JDialog
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 private enum class ScrollCaptureStatus {
@@ -98,18 +101,26 @@ internal fun DesktopScrollCaptureOverlay(
         onDispose { stopEsc() }
     }
 
-    // 4 thin border windows around the capture region so the inside is completely untouched & clickable/scrollable
+    // 4 thin border windows placed strictly OUTSIDE the capture region (with shadow disabled and
+    // macOS NSWindowSharingNone) so neither the blue frame nor its shadow can ever leak into frames
+    // and scroll wheel / trackpad events pass directly through to the underlying window.
     DisposableEffect(region) {
+        val gap = 4
         val thickness = 3
-        val x = region.x.roundToInt()
-        val y = region.y.roundToInt()
-        val w = region.width.roundToInt().coerceAtLeast(16)
-        val h = region.height.roundToInt().coerceAtLeast(16)
+        val leftX = floor(region.x).toInt()
+        val topY = floor(region.y).toInt()
+        val rightX = ceil(region.x + region.width).toInt().coerceAtLeast(leftX + 16)
+        val bottomY = ceil(region.y + region.height).toInt().coerceAtLeast(topY + 16)
+        val spanW = rightX - leftX
+        val spanH = bottomY - topY
         val borderColor = AwtColor(0x3B, 0x99, 0xFC)
 
-        fun makeEdge(bx: Int, by: Int, bw: Int, bh: Int): JWindow = JWindow().apply {
+        fun makeEdge(bx: Int, by: Int, bw: Int, bh: Int): JDialog = JDialog(null as Dialog?, "Noteelus Scroll Border", false).apply {
+            isUndecorated = true
             isAlwaysOnTop = true
             focusableWindowState = false
+            isFocusable = false
+            rootPane.putClientProperty("Window.shadow", java.lang.Boolean.FALSE)
             background = borderColor
             contentPane.background = borderColor
             setBounds(bx, by, bw, bh)
@@ -118,22 +129,29 @@ internal fun DesktopScrollCaptureOverlay(
 
         val edges = runCatching {
             listOf(
-                makeEdge(x - thickness, y - thickness, w + thickness * 2, thickness), // top
-                makeEdge(x - thickness, y + h, w + thickness * 2, thickness), // bottom
-                makeEdge(x - thickness, y, thickness, h), // left
-                makeEdge(x + w, y, thickness, h), // right
+                makeEdge(leftX - gap - thickness, topY - gap - thickness, spanW + (gap + thickness) * 2, thickness), // top
+                makeEdge(leftX - gap - thickness, bottomY + gap, spanW + (gap + thickness) * 2, thickness), // bottom
+                makeEdge(leftX - gap - thickness, topY - gap, thickness, spanH + gap * 2), // left
+                makeEdge(rightX + gap, topY - gap, thickness, spanH + gap * 2), // right
             )
         }.getOrDefault(emptyList())
+
+        platform.configureOverlayWindow("Noteelus Scroll Border", isScreenOverlay = false)
 
         onDispose {
             edges.forEach { runCatching { it.dispose() } }
         }
     }
 
+    LaunchedEffect(region) {
+        delay(40L)
+        platform.configureOverlayWindow("Noteelus Scroll Border", isScreenOverlay = false)
+    }
+
     // Periodic manual-scroll frame sampler (no simulated scroll input!)
     LaunchedEffect(region) {
         withContext(Dispatchers.IO) {
-            delay(100)
+            delay(140)
             var consecutiveNoMatches = 0
             while (isActive && !isStopping.get()) {
                 val frame = platform.captureRectBgra(region.x, region.y, region.width, region.height)
@@ -161,7 +179,7 @@ internal fun DesktopScrollCaptureOverlay(
                         }
                         is StitchStepResult.NoMatch -> {
                             consecutiveNoMatches += 1
-                            if (consecutiveNoMatches >= 4) {
+                            if (consecutiveNoMatches >= 6) {
                                 status = ScrollCaptureStatus.LOST_TRACKING
                             }
                         }
@@ -172,7 +190,7 @@ internal fun DesktopScrollCaptureOverlay(
                         }
                     }
                 }
-                delay(40)
+                delay(25)
             }
         }
     }
