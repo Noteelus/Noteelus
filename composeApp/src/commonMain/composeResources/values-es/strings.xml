@@ -2297,7 +2297,7 @@
     <string name="notes_map_diag_reindex">Reindexar</string>
     <string name="notes_map_diag_open_settings">Activar búsqueda semántica</string>
     <string name="notes_map_diag_mobile_hint">Sincronizado automáticamente desde el escritorio vía Google Drive.</string>
-    <string name="notes_map_filter_similarity">Umbral semántico: %1$d%%</string>
+    <string name="notes_map_filter_similarity">Umbral semántico: %1$d%</string>
     <string name="notes_map_filter_semantic">Enlaces semánticos</string>
     <string name="notes_map_filter_explicit">Enlaces explícitos ::note</string>
     <string name="notes_map_filter_media">Medios adjuntos indexados</string>

@@ -2353,7 +2353,7 @@
     <string name="notes_map_diag_reindex">Переиндексировать</string>
     <string name="notes_map_diag_open_settings">Включить семантический поиск</string>
     <string name="notes_map_diag_mobile_hint">Автоматически синхронизируется с компьютера через Google Drive.</string>
-    <string name="notes_map_filter_similarity">Порог сходства: %1$d%%</string>
+    <string name="notes_map_filter_similarity">Порог сходства: %1$d%</string>
     <string name="notes_map_filter_semantic">Семантические связи</string>
     <string name="notes_map_filter_explicit">Явные ссылки ::note</string>
     <string name="notes_map_filter_media">Вложенные медиафайлы</string>

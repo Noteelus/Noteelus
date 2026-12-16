@@ -2292,7 +2292,7 @@
     <string name="notes_map_diag_reindex">Réindexer</string>
     <string name="notes_map_diag_open_settings">Activer la recherche sémantique</string>
     <string name="notes_map_diag_mobile_hint">Synchronisé automatiquement depuis l’ordinateur via Google Drive.</string>
-    <string name="notes_map_filter_similarity">Seuil sémantique : %1$d%%</string>
+    <string name="notes_map_filter_similarity">Seuil sémantique : %1$d%</string>
     <string name="notes_map_filter_semantic">Liens sémantiques</string>
     <string name="notes_map_filter_explicit">Liens explicites ::note</string>
     <string name="notes_map_filter_media">Médias joints indexés</string>

@@ -2297,7 +2297,7 @@
     <string name="notes_map_diag_reindex">Rebuild index</string>
     <string name="notes_map_diag_open_settings">Enable semantic search</string>
     <string name="notes_map_diag_mobile_hint">Synced automatically from Desktop via Google Drive.</string>
-    <string name="notes_map_filter_similarity">Semantic threshold: %1$d%%</string>
+    <string name="notes_map_filter_similarity">Semantic threshold: %1$d%</string>
     <string name="notes_map_filter_semantic">Semantic links</string>
     <string name="notes_map_filter_explicit">Explicit ::note links</string>
     <string name="notes_map_filter_media">Attached media nodes</string>

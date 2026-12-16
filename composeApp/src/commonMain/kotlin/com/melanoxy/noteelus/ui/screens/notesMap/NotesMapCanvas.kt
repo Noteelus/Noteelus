@@ -402,6 +402,7 @@ fun NotesMapContent(
             .background(windowBg),
     ) {
         val useFloatingRightSheet = maxWidth >= 780.dp
+        val stackFiltersAboveInspector = useFloatingRightSheet && maxHeight >= 440.dp
         val isCompactWidth = maxWidth < 720.dp
         val hasInspector = inspectorNode != null
         val animatedRightReservedDp by animateFloatAsState(
@@ -463,18 +464,14 @@ fun NotesMapContent(
         }
 
         // ---- 2. Floating Top Overlay Bar ----
-        Column(
+        Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
                 // Left glass capsule: Title + Coverage indicator
                 Surface(
                     modifier = Modifier.shadow(6.dp, RoundedCornerShape(11.dp), clip = false),
@@ -647,37 +644,6 @@ fun NotesMapContent(
                         }
                     }
                 }
-            }
-
-            // Popovers anchored neatly below top overlay
-            Box(modifier = Modifier.fillMaxWidth()) {
-                if (filterState.showDiagnosticsPopover) {
-                    DiagnosticsPopoverCard(
-                        coverage = graph.coverage,
-                        snapshot = semanticSnapshot,
-                        labels = labels,
-                        glassBorder = glassBorder,
-                        onReindexNow = {
-                            onFilterChange(filterState.copy(showDiagnosticsPopover = false))
-                            onReindexNow()
-                        },
-                        onOpenSettings = {
-                            onFilterChange(filterState.copy(showDiagnosticsPopover = false))
-                            onOpenSettings()
-                        },
-                        modifier = Modifier.align(Alignment.TopStart),
-                    )
-                }
-                if (filterState.showFiltersPopover) {
-                    FiltersPopoverCard(
-                        filterState = filterState,
-                        labels = labels,
-                        glassBorder = glassBorder,
-                        onFilterChange = onFilterChange,
-                        modifier = Modifier.align(Alignment.TopEnd),
-                    )
-                }
-            }
         }
 
         // ---- 3. Quiet Borderless Legend (Bottom-Left) ----
@@ -769,35 +735,12 @@ fun NotesMapContent(
             }
         }
 
-        // ---- 6. Floating Detached Frosted Inspector Sheet ----
-        AnimatedVisibility(
-            visible = inspectorNode != null,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = if (useFloatingRightSheet) {
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 58.dp, end = 14.dp, bottom = 14.dp)
-            } else {
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(horizontal = 12.dp, vertical = 12.dp)
-            },
-        ) {
+        // ---- 6. Floating Detached Frosted Inspector Sheet (stacked below Filters on desktop/tablet) ----
+        val renderInspectorCard: @Composable (Modifier) -> Unit = { surfaceModifier ->
             inspectorNode?.let { node ->
                 val neighborItems = rememberNeighborsOf(displayedGraph, nodeById, node.id)
                 Surface(
-                    modifier = if (useFloatingRightSheet) {
-                        Modifier
-                            .width(314.dp)
-                            .fillMaxHeight()
-                            .shadow(14.dp, RoundedCornerShape(16.dp), clip = false)
-                    } else {
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 360.dp)
-                            .shadow(14.dp, RoundedCornerShape(16.dp), clip = false)
-                    },
+                    modifier = surfaceModifier.shadow(14.dp, RoundedCornerShape(16.dp), clip = false),
                     shape = RoundedCornerShape(16.dp),
                     color = glassBg,
                     border = BorderStroke(0.6.dp, glassBorder),
@@ -829,6 +772,95 @@ fun NotesMapContent(
                                 onFilterChange(filterState.copy(viewMode = NotesMapViewMode.LOCAL))
                             }
                         },
+                    )
+                }
+            }
+        }
+
+        if (stackFiltersAboveInspector) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 58.dp, end = 14.dp, bottom = 14.dp)
+                    .width(314.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalAlignment = Alignment.End,
+            ) {
+                if (filterState.showFiltersPopover) {
+                    FiltersPopoverCard(
+                        filterState = filterState,
+                        labels = labels,
+                        glassBorder = glassBorder,
+                        onFilterChange = onFilterChange,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                AnimatedVisibility(
+                    visible = inspectorNode != null,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    modifier = if (inspectorNode != null) Modifier.weight(1f) else Modifier,
+                ) {
+                    renderInspectorCard(Modifier.fillMaxWidth().fillMaxHeight())
+                }
+            }
+        } else {
+            AnimatedVisibility(
+                visible = inspectorNode != null,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = if (useFloatingRightSheet) {
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 58.dp, end = 14.dp, bottom = 14.dp)
+                } else {
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 12.dp, vertical = 12.dp)
+                },
+            ) {
+                renderInspectorCard(
+                    if (useFloatingRightSheet) {
+                        Modifier.width(314.dp).fillMaxHeight()
+                    } else {
+                        Modifier.fillMaxWidth().heightIn(max = 360.dp)
+                    },
+                )
+            }
+        }
+
+        // ---- 7. Top-Most Floating Popovers (always rendered above Inspector) ----
+        if (filterState.showDiagnosticsPopover || (filterState.showFiltersPopover && !stackFiltersAboveInspector)) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .padding(top = 54.dp, start = 16.dp, end = 16.dp),
+            ) {
+                if (filterState.showDiagnosticsPopover) {
+                    DiagnosticsPopoverCard(
+                        coverage = graph.coverage,
+                        snapshot = semanticSnapshot,
+                        labels = labels,
+                        glassBorder = glassBorder,
+                        onReindexNow = {
+                            onFilterChange(filterState.copy(showDiagnosticsPopover = false))
+                            onReindexNow()
+                        },
+                        onOpenSettings = {
+                            onFilterChange(filterState.copy(showDiagnosticsPopover = false))
+                            onOpenSettings()
+                        },
+                        modifier = Modifier.align(Alignment.TopStart),
+                    )
+                }
+                if (filterState.showFiltersPopover && !stackFiltersAboveInspector) {
+                    FiltersPopoverCard(
+                        filterState = filterState,
+                        labels = labels,
+                        glassBorder = glassBorder,
+                        onFilterChange = onFilterChange,
+                        modifier = Modifier.align(Alignment.TopEnd),
                     )
                 }
             }
@@ -1858,7 +1890,7 @@ private fun FiltersPopoverCard(
     val pct = (filterState.similarityThreshold * 100f).roundToInt()
     Surface(
         modifier = modifier
-            .widthIn(min = 250.dp, max = 300.dp)
+            .widthIn(min = 250.dp, max = 314.dp)
             .shadow(12.dp, RoundedCornerShape(14.dp), clip = false),
         shape = RoundedCornerShape(14.dp),
         color = Notee.colors.menuBg,

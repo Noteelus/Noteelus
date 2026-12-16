@@ -2269,7 +2269,7 @@
     <string name="notes_map_diag_reindex">重建索引</string>
     <string name="notes_map_diag_open_settings">启用语义搜索</string>
     <string name="notes_map_diag_mobile_hint">通过 Google Drive 自动从桌面端同步。</string>
-    <string name="notes_map_filter_similarity">语义阈值：%1$d%%</string>
+    <string name="notes_map_filter_similarity">语义阈值：%1$d%</string>
     <string name="notes_map_filter_semantic">语义连线</string>
     <string name="notes_map_filter_explicit">显式 ::note 链接</string>
     <string name="notes_map_filter_media">已索引附件媒体</string>
