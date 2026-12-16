@@ -6,9 +6,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -19,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
@@ -291,6 +296,83 @@ class NotesMapPreviewRenderTest {
             scene.clickAt(500f, 357f)
             scene.renderFrame()
             assertEquals(10L, openedNoteId, "Rapid second click must trigger opening the note")
+        }
+    }
+
+    @Test
+    fun panningGraphDoesNotOverflowLeftSidebarOrTopBar() {
+        val sentinel = Color(0xFFFF00FF)
+        val graph = sampleGraph()
+        val spaces = listOf(
+            NotesMapSpaceOption(1L, "Travail", AccentColor.Blue),
+            NotesMapSpaceOption(2L, "Perso", AccentColor.Coral),
+            NotesMapSpaceOption(3L, "Maison", AccentColor.Green),
+        )
+        val snapshot = SemanticSettingsSnapshot(isDesktopEngineSupported = true, enabled = true, indexedNoteVectors = 30)
+
+        TestScene(width = 1000, height = 700, density = 1f) {
+            NoteeTheme(themeMode = ThemeMode.Light, darkBackground = DarkBackground.Graphite, accent = AccentColor.Coral) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    // Simulated left sidebar / ActionBar drawn before the NotesMap pane
+                    Box(
+                        modifier = Modifier
+                            .width(240.dp)
+                            .fillMaxHeight()
+                            .background(sentinel),
+                    )
+                    Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        // Simulated top bar drawn before the NotesMap pane
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .background(sentinel),
+                        )
+                        NotesMapContent(
+                            graph = graph,
+                            filterState = NotesMapFilterState(),
+                            onFilterChange = {},
+                            spaces = spaces,
+                            openNoteId = 1L,
+                            selectedNodeId = null,
+                            onSelectNode = {},
+                            semanticSnapshot = snapshot,
+                            defaultAccent = AccentColor.Coral,
+                            labels = frenchLabels(),
+                            onOpenNote = {},
+                            onOpenSettings = {},
+                            onReindexNow = {},
+                            onClose = {},
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+        }.use { scene ->
+            scene.renderFrame()
+            // Pan strongly left and up so nodes and edges cross past x < 0 and y < 0 of the map canvas
+            scene.touch(listOf(Offset(760f, 460f), Offset(280f, 120f)), steps = 16)
+            scene.renderFrame()
+
+            val bmp = Image.makeFromEncoded(scene.pngAtTheClock()).toComposeImageBitmap().toPixelMap()
+            for (y in 0 until bmp.height step 4) {
+                for (x in 0 until 240 step 4) {
+                    assertEquals(
+                        sentinel,
+                        bmp[x, y],
+                        "NotesMap canvas bled over left sidebar at ($x, $y)",
+                    )
+                }
+            }
+            for (y in 0 until 48 step 4) {
+                for (x in 240 until bmp.width step 4) {
+                    assertEquals(
+                        sentinel,
+                        bmp[x, y],
+                        "NotesMap canvas bled over top bar at ($x, $y)",
+                    )
+                }
+            }
         }
     }
 
