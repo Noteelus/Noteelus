@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.230] - 2026-12-16
+- Fixed **Agenda** startup sync so Google Calendar and Google Tasks sync automatically trigger once Spaces finish loading from local storage, and added immediate local deduplication of bare duplicate tasks and phantom subtask copies whenever **Agenda** opens (including offline and cross-Space).
+
 ## [1.0.229] - 2026-12-16
 - Fixed **Agenda** Google Tasks sync creating duplicate tasks, phantom top-level copies of subtasks, and resurrecting deleted tasks across devices by always pulling Google Drive `agenda.json` before reconciling with Google Tasks and automatically cleaning up bare local/remote duplicates.
 - Added `Spacebar` shortcut in Desktop screenshot capture to toggle between **Area** and **Window** selection modes.
