@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.242",
+  "version": "1.0.243",
   "publishedAt": "2026-12-17",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.242",
-  "summary": "- Refined the **Notes Map** Swiss Topographic Field: restored connectivity-scaled dot shapes with specular glints, original on-line borderless `%` similarity pills, and cluster-size-proportional contour relief (2 quiet rings for 2-node pairs up to 5\u20136 rings for larger clusters).",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.243",
+  "summary": "- Made **Notes Map** panning, zooming, hovering, and inspector transitions smooth by caching topographic cluster contours in world space, reusing edge geometry and text layouts across frames, and replacing the heavy graph-paper background grid with a single-call quiet micro-dot matrix.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.242-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.242/Noteelus-1.0.242-mac-apple-silicon.pkg",
-      "size": 150488669,
-      "sha256": "a96256929befcf00fbb5356f9b01dcee6b6ab2353093b3cc7b05be14221cdd2d"
+      "name": "Noteelus-1.0.243-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.243/Noteelus-1.0.243-mac-apple-silicon.pkg",
+      "size": 150487747,
+      "sha256": "07641dd387bafeebd91710dfc119073a642353ee4dfb593d80ed26a7a30f9de2"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.242-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.242/Noteelus-1.0.242-mac-intel.pkg",
-      "size": 163781408,
-      "sha256": "58071b606a211093b05e17202e58f3496fb6acd7b2c2ed607476fbfa60c9f341"
+      "name": "Noteelus-1.0.243-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.243/Noteelus-1.0.243-mac-intel.pkg",
+      "size": 163781346,
+      "sha256": "58dfe90c55946fe3ba640d408712c15ae127d1e25ef50213ee2f58526584c581"
     },
     "windows": {
-      "name": "Noteelus-1.0.242-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.242/Noteelus-1.0.242-windows.exe",
-      "size": 113587901,
-      "sha256": "981bff36c9c635d7569ed36561937e5c9fa254d32548426814a777ff0a53bcdd"
+      "name": "Noteelus-1.0.243-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.243/Noteelus-1.0.243-windows.exe",
+      "size": 113587379,
+      "sha256": "7ea42648d0fed6a52ebcfd9458787935dde31a262ca8c9cbeef3933b53db6796"
     },
     "android": {
-      "name": "Noteelus-1.0.242-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.242/Noteelus-1.0.242-android.apk",
-      "size": 16811454,
-      "sha256": "da63bc0648897ca9e8befd841d68e0fe6d92c4480f5302f8ced804e5b38f50cd"
+      "name": "Noteelus-1.0.243-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.243/Noteelus-1.0.243-android.apk",
+      "size": 16811450,
+      "sha256": "7a1a965933270c8c001247fb26905ad1f6f73bca15c58f193910b5203acd455a"
     }
   }
 }
