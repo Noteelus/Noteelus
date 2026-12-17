@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.240",
+  "version": "1.0.241",
   "publishedAt": "2026-12-17",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.240",
-  "summary": "- Redesigned the **Notes Map** embedding view with real-time multiplatform SkSL/AGSL GPU shaders (Desktop, iOS, and Android 13+ with Canvas fallback): ray-marched 3D glossy iridescent 4-point stars with spring-damped cursor tilt and selection spin on focused/local-hub notes, 3D liquid-glass jewel orbs for indexed notes, faceted 3D prism crystals for indexed media, a quarter-resolution IGN-dithered volumetric cluster light-field with an interactive pointer light-well, luminous optical filaments with traveling photon pulses, and a prismatic 256D vector fingerprint ribbon in the inspector. - Refined **Whiteboard** stroke thicknesses (including a new **XL** stroke width option) and fixed freehand tool selection. - Migrated **macOS** launch-at-login to `SMAppService.mainApp` to remove duplicate Login Items entries.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.241",
+  "summary": "- Redesigned the **Notes Map** canvas as a minimalist **Swiss Topographic Field** powered by a real-time multiplatform SkSL/AGSL elevation-contour shader (Desktop, iOS, and Android 13+ with Canvas fallback): crisp analytic-gradient Swisstopo contour hairlines with subtle plateau tint and outer glow around each semantic cluster, an adaptive `+` architectural survey grid, understated single-ring focus selection with curved directional similarity arrows and tucked `%` badges, and per-island texture caching for zero-cost panning and inspector transitions.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.240-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.240/Noteelus-1.0.240-mac-apple-silicon.pkg",
-      "size": 150510847,
-      "sha256": "b608a8da10fbd299e21df3abaebb28a4a315543304cdb75b9d0b303428bafb46"
+      "name": "Noteelus-1.0.241-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.241/Noteelus-1.0.241-mac-apple-silicon.pkg",
+      "size": 150493350,
+      "sha256": "dafe6954861dd14073dc9339c9782d9f6822ced9de3efef01a3ff6ebc783700b"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.240-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.240/Noteelus-1.0.240-mac-intel.pkg",
-      "size": 163797432,
-      "sha256": "57ee9ea2b7c37365c59b6e2b9db490c0b94a9218a99dbbdd051297290ea49ff2"
+      "name": "Noteelus-1.0.241-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.241/Noteelus-1.0.241-mac-intel.pkg",
+      "size": 163784151,
+      "sha256": "3f7f49b376d94022ee264082d00e90643ec47840e7f92717f3cfd9e1bb8307a9"
     },
     "windows": {
-      "name": "Noteelus-1.0.240-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.240/Noteelus-1.0.240-windows.exe",
-      "size": 113605179,
-      "sha256": "76ba69bf10ad5383490a790f04bfa9a3da9a8b43477fb8636ad9698fb9a370cd"
+      "name": "Noteelus-1.0.241-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.241/Noteelus-1.0.241-windows.exe",
+      "size": 113590796,
+      "sha256": "fc082ec526dc149207ad0dc52a96a4d7ebd0e561dde7f57e84da85476d5b0f74"
     },
     "android": {
-      "name": "Noteelus-1.0.240-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.240/Noteelus-1.0.240-android.apk",
-      "size": 16827838,
-      "sha256": "6ff5aba8bef5f530e51a69093e317c3fea292308b19d06cb137957344853151a"
+      "name": "Noteelus-1.0.241-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.241/Noteelus-1.0.241-android.apk",
+      "size": 16811454,
+      "sha256": "0396197ee36c43bca866b700d28a3c8ea1879d57b55eff6f03acfdc9714ef674"
     }
   }
 }
