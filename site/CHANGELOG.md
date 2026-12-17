@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.241] - 2026-12-17
+- Redesigned the **Notes Map** canvas as a minimalist **Swiss Topographic Field** powered by a real-time multiplatform SkSL/AGSL elevation-contour shader (Desktop, iOS, and Android 13+ with Canvas fallback): crisp analytic-gradient Swisstopo contour hairlines with subtle plateau tint and outer glow around each semantic cluster, an adaptive `+` architectural survey grid, understated single-ring focus selection with curved directional similarity arrows and tucked `%` badges, and per-island texture caching for zero-cost panning and inspector transitions.
+
 ## [1.0.240] - 2026-12-17
 - Redesigned the **Notes Map** embedding view with real-time multiplatform SkSL/AGSL GPU shaders (Desktop, iOS, and Android 13+ with Canvas fallback): ray-marched 3D glossy iridescent 4-point stars with spring-damped cursor tilt and selection spin on focused/local-hub notes, 3D liquid-glass jewel orbs for indexed notes, faceted 3D prism crystals for indexed media, a quarter-resolution IGN-dithered volumetric cluster light-field with an interactive pointer light-well, luminous optical filaments with traveling photon pulses, and a prismatic 256D vector fingerprint ribbon in the inspector.
 - Refined **Whiteboard** stroke thicknesses (including a new **XL** stroke width option) and fixed freehand tool selection.
