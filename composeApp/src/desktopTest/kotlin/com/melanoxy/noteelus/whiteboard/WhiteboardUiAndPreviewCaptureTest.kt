@@ -514,4 +514,92 @@ class WhiteboardUiAndPreviewCaptureTest {
             writeIfCapture("whiteboard-mobile-$suffix.png", bytes)
         }
     }
+
+    @Test
+    fun rendersAllStrokeWidthsDistinctly() {
+        val widths = listOf(BoardStrokeWidth.THIN, BoardStrokeWidth.MEDIUM, BoardStrokeWidth.THICK)
+        val elements = buildList {
+            widths.forEachIndexed { idx, w ->
+                val y = 80f + idx * 170f
+                add(
+                    BoardElement.Shape(
+                        id = "shape_$idx",
+                        zIndex = idx * 4,
+                        kind = BoardShapeKind.ROUNDED_RECT,
+                        x = 80f,
+                        y = y,
+                        width = 200f,
+                        height = 100f,
+                        strokeColor = BoardColor.BLUE,
+                        fillColor = BoardColor.BLUE,
+                        fillStyle = BoardFillStyle.TINT,
+                        strokeWidth = w,
+                        text = w.name,
+                    )
+                )
+                add(
+                    BoardElement.Connector(
+                        id = "conn_$idx",
+                        zIndex = idx * 4 + 1,
+                        start = BoardPoint(320f, y + 50f),
+                        end = BoardPoint(520f, y + 50f),
+                        endHead = BoardArrowHead.FILLED,
+                        strokeColor = BoardColor.DEFAULT,
+                        strokeWidth = w,
+                    )
+                )
+                add(
+                    BoardElement.Freehand(
+                        id = "pen_$idx",
+                        zIndex = idx * 4 + 2,
+                        isHighlighter = false,
+                        strokeColor = BoardColor.CORAL,
+                        strokeWidth = w,
+                        points = listOf(
+                            BoardPoint(560f, y + 75f),
+                            BoardPoint(620f, y + 25f),
+                            BoardPoint(690f, y + 75f),
+                            BoardPoint(760f, y + 25f),
+                        ),
+                    )
+                )
+                add(
+                    BoardElement.Freehand(
+                        id = "hi_$idx",
+                        zIndex = idx * 4 + 3,
+                        isHighlighter = true,
+                        strokeColor = BoardColor.GOLD,
+                        strokeWidth = w,
+                        points = listOf(
+                            BoardPoint(810f, y + 50f),
+                            BoardPoint(1040f, y + 50f),
+                        ),
+                    )
+                )
+            }
+        }
+        val doc = WhiteboardDocument(
+            backdrop = BoardBackdrop.DOTS,
+            camera = BoardCamera(panX = 280f, panY = 90f, zoom = 1f),
+            elements = elements,
+        )
+        val bytes = renderPngBytes(1440, 700, density = 2f, themeMode = ThemeMode.Light) {
+            val state = remember {
+                WhiteboardEditorState(doc).apply {
+                    selectedIds = setOf("shape_0")
+                }
+            }
+            val assets = rememberWhiteboardRenderAssets(emptyMap(), emptyMap())
+            WhiteboardEditor(
+                state = state,
+                title = "Thicknesses",
+                pickableNotes = emptyList(),
+                assets = assets,
+                forceShowChrome = true,
+            )
+        }
+        System.getenv("NOTEELUS_CAPTURE_THICKNESS_PATH")?.takeIf { it.isNotBlank() }?.let { path ->
+            File(path).apply { parentFile?.mkdirs() }.writeBytes(bytes)
+        }
+    }
 }

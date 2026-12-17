@@ -183,45 +183,57 @@ fun WhiteboardInspectorBody(
         WhiteboardTool.DIAMOND, WhiteboardTool.ELLIPSE, WhiteboardTool.PILL,
     ))
 
-    val activeStrokeColor = when (first) {
-        is BoardElement.Shape -> first.strokeColor
-        is BoardElement.Connector -> first.strokeColor
-        is BoardElement.Freehand -> first.strokeColor
-        is BoardElement.TextBlock -> first.color
-        is BoardElement.Frame -> first.tintColor
-        else -> state.defaultStrokeColor
-    }
-    val activeFillColor = when (first) {
-        is BoardElement.Shape -> first.fillColor
-        is BoardElement.StickyNote -> first.color
-        else -> if (state.activeTool == WhiteboardTool.STICKY) state.defaultStickyColor else state.defaultFillColor
-    }
-    val activeFillStyle = (first as? BoardElement.Shape)?.fillStyle ?: state.defaultFillStyle
-    val activeStrokeWidth = when (first) {
-        is BoardElement.Shape -> first.strokeWidth
-        is BoardElement.Connector -> first.strokeWidth
-        is BoardElement.Freehand -> first.strokeWidth
-        else -> state.defaultStrokeWidth
-    }
-    val activeStrokeStyle = when (first) {
-        is BoardElement.Shape -> first.strokeStyle
-        is BoardElement.Connector -> first.strokeStyle
-        else -> state.defaultStrokeStyle
-    }
-    val activeRouting = (first as? BoardElement.Connector)?.routing ?: state.defaultRouting
-    val activeEndHead = (first as? BoardElement.Connector)?.endHead ?: state.defaultEndHead
-    val activeTextSize = when (first) {
-        is BoardElement.Shape -> first.textSize
-        is BoardElement.TextBlock -> first.textSize
-        is BoardElement.StickyNote -> first.textSize
-        is BoardElement.Connector -> first.textSize
-        else -> state.defaultTextSize
-    }
-    val activeTextAlign = when (first) {
-        is BoardElement.Shape -> first.textAlign
-        is BoardElement.TextBlock -> first.textAlign
-        else -> state.defaultTextAlign
-    }
+    val activeStrokeColor = selected.firstNotNullOfOrNull { el ->
+        when (el) {
+            is BoardElement.Shape -> el.strokeColor
+            is BoardElement.Connector -> el.strokeColor
+            is BoardElement.Freehand -> el.strokeColor
+            is BoardElement.TextBlock -> el.color
+            is BoardElement.Frame -> el.tintColor
+            else -> null
+        }
+    } ?: state.defaultStrokeColor
+    val activeFillColor = selected.firstNotNullOfOrNull { el ->
+        when (el) {
+            is BoardElement.Shape -> el.fillColor
+            is BoardElement.StickyNote -> el.color
+            else -> null
+        }
+    } ?: if (state.activeTool == WhiteboardTool.STICKY) state.defaultStickyColor else state.defaultFillColor
+    val activeFillStyle = selected.firstNotNullOfOrNull { (it as? BoardElement.Shape)?.fillStyle } ?: state.defaultFillStyle
+    val activeStrokeWidth = selected.firstNotNullOfOrNull { el ->
+        when (el) {
+            is BoardElement.Shape -> el.strokeWidth
+            is BoardElement.Connector -> el.strokeWidth
+            is BoardElement.Freehand -> el.strokeWidth
+            else -> null
+        }
+    } ?: state.defaultStrokeWidth
+    val activeStrokeStyle = selected.firstNotNullOfOrNull { el ->
+        when (el) {
+            is BoardElement.Shape -> el.strokeStyle
+            is BoardElement.Connector -> el.strokeStyle
+            else -> null
+        }
+    } ?: state.defaultStrokeStyle
+    val activeRouting = selected.firstNotNullOfOrNull { (it as? BoardElement.Connector)?.routing } ?: state.defaultRouting
+    val activeEndHead = selected.firstNotNullOfOrNull { (it as? BoardElement.Connector)?.endHead } ?: state.defaultEndHead
+    val activeTextSize = selected.firstNotNullOfOrNull { el ->
+        when (el) {
+            is BoardElement.Shape -> el.textSize
+            is BoardElement.TextBlock -> el.textSize
+            is BoardElement.StickyNote -> el.textSize
+            is BoardElement.Connector -> el.textSize
+            else -> null
+        }
+    } ?: state.defaultTextSize
+    val activeTextAlign = selected.firstNotNullOfOrNull { el ->
+        when (el) {
+            is BoardElement.Shape -> el.textAlign
+            is BoardElement.TextBlock -> el.textAlign
+            else -> null
+        }
+    } ?: state.defaultTextAlign
     val activeOpacity = first?.opacity ?: state.defaultOpacity
 
     Column(
@@ -267,7 +279,7 @@ fun WhiteboardInspectorBody(
                         color = WhiteboardPalette.swatchColor(c, colors),
                         selected = activeFillColor == c,
                         onClick = {
-                            if (state.activeTool == WhiteboardTool.STICKY || first is BoardElement.StickyNote) {
+                            if (state.activeTool == WhiteboardTool.STICKY || (selected.isNotEmpty() && selected.all { it is BoardElement.StickyNote })) {
                                 state.defaultStickyColor = c
                             } else {
                                 state.defaultFillColor = c
@@ -287,7 +299,7 @@ fun WhiteboardInspectorBody(
                 }
             }
 
-            if (first is BoardElement.Shape || (selected.isEmpty() && state.activeTool != WhiteboardTool.STICKY)) {
+            if (selected.any { it is BoardElement.Shape } || (selected.isEmpty() && state.activeTool != WhiteboardTool.STICKY)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf(
                         BoardFillStyle.NONE to Res.string.whiteboard_style_fill_none,

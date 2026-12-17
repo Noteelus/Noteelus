@@ -836,7 +836,7 @@ private fun DrawScope.drawFreehandElement(
         colors,
     )
     val alpha = freehand.opacity * (if (freehand.isHighlighter) 0.34f else 1f)
-    val width = freehand.strokeWidth.px * (if (freehand.isHighlighter) 4.2f else 1f)
+    val width = freehand.strokeWidth.freehandPx(freehand.isHighlighter)
 
     if (pts.size == 1) {
         drawCircle(
@@ -899,10 +899,19 @@ private fun DrawScope.drawConnectorElement(
         }
     }
 
+    val hasPointedFilledHead = connector.startHead == BoardArrowHead.FILLED ||
+        connector.startHead == BoardArrowHead.DIAMOND ||
+        connector.endHead == BoardArrowHead.FILLED ||
+        connector.endHead == BoardArrowHead.DIAMOND
     drawPath(
         path = path,
         color = color,
-        style = Stroke(width = width, pathEffect = effect, cap = StrokeCap.Round, join = StrokeJoin.Round),
+        style = Stroke(
+            width = width,
+            pathEffect = effect,
+            cap = if (hasPointedFilledHead) StrokeCap.Butt else StrokeCap.Round,
+            join = StrokeJoin.Round,
+        ),
     )
 
     drawArrowHead(pts.first(), resolved.startTangentAngleRad + PI.toFloat(), connector.startHead, color, width)
