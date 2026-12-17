@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.semantic
 
+import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
 import com.melanoxy.noteelus.data.services.AppDiagnostics
@@ -13,6 +14,7 @@ import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -143,6 +145,32 @@ class DesktopSemanticIndexerSealedOnlineOnlyTest {
             } finally {
                 AppDiagnostics.reset()
             }
+        }
+    }
+
+    @Test
+    fun fastReaderFingerprintReadsOnlyHeadAndTailOnHugeVirtualReader() = runBlocking<Unit> {
+        VaultFixture().use { fixture ->
+            val storage = CrashRecordingStorage(fixture.folder)
+            val indexer = createIndexer(fixture, storage)
+            val virtualSize = 80L * 1024 * 1024 // 80 MiB without allocating 80 MiB in RAM
+            var totalBytesRead = 0L
+            val reader = object : RandomAccessByteSource {
+                override val size: Long = virtualSize
+                override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
+                    if (position < 0L || position >= size || length <= 0) return 0
+                    val take = minOf(length.toLong(), size - position).toInt()
+                    for (i in 0 until take) {
+                        buffer[offset + i] = ((position + i) % 251).toByte()
+                    }
+                    totalBytesRead += take
+                    return take
+                }
+                override fun close() = Unit
+            }
+            val fp = indexer.fastReaderFingerprint(reader)
+            assertTrue(fp.startsWith("$virtualSize:"))
+            assertEquals(131_072L, totalBytesRead)
         }
     }
 }

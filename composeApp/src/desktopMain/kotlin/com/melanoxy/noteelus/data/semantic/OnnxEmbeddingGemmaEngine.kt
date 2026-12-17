@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.data.semantic
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
+import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -145,13 +146,17 @@ class OnnxEmbeddingGemmaEngine(
         extension: String,
         allowTempFile: Boolean = true,
         sourceFile: File? = null,
+        randomAccessSource: RandomAccessByteSource? = null,
         maxWindows: Int = Gemma4AudioPreprocessor.MAX_AUDIO_WINDOWS,
     ): List<FloatArray> = withContext(Dispatchers.Default) {
+        val maxDurationSeconds = (maxWindows * (Gemma4AudioPreprocessor.MAX_SAMPLES / Gemma4AudioPreprocessor.SAMPLING_RATE)) + 1
         val waveform = Gemma4AudioPreprocessor.decodeTo16kMono(
             audioBytes = audioBytes,
             extension = extension,
             allowTempFile = allowTempFile,
             sourceFile = sourceFile,
+            randomAccessSource = randomAccessSource,
+            maxDurationSeconds = maxDurationSeconds,
         ) ?: return@withContext emptyList()
         val windows = Gemma4AudioPreprocessor.extractFeatureWindows(waveform, maxWindows = maxWindows)
         if (windows.isEmpty()) return@withContext emptyList()
