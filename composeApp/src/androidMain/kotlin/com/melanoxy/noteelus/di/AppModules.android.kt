@@ -49,6 +49,7 @@ import com.melanoxy.noteelus.data.vault.VaultBiometricKeyStore
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.AndroidDeviceSettings
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
 import com.melanoxy.noteelus.data.lan.AndroidLanTransport
+import com.melanoxy.noteelus.data.lan.LanRoomKeyStore
 import com.melanoxy.noteelus.data.lan.LanTransport
 import com.melanoxy.noteelus.data.update.AndroidAppUpdatePlatform
 import com.melanoxy.noteelus.data.update.AppUpdater
@@ -121,6 +122,11 @@ actual fun platformModule(
         AppLock(
             AndroidNoteeKeyStore(androidContext(), preferencesName = "noteelus_lock", alias = "noteelus-lock"), get(), get(),
             system = get(),
+        )
+    }
+    single {
+        LanRoomKeyStore(
+            AndroidNoteeKeyStore(androidContext(), preferencesName = "noteelus_lan_rooms", alias = "noteelus-lan-rooms")
         )
     }
     single {

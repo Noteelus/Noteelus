@@ -2469,4 +2469,25 @@
     <string name="agenda_event_days_count">%1$d g</string>
     <string name="agenda_event_prev_month_a11y">Önceki ay</string>
     <string name="agenda_event_next_month_a11y">Sonraki ay</string>
+    <string name="lan_space_create_title">Yeni LAN Alanı</string>
+    <string name="lan_space_create_with_peer_subtitle">Paylaşılan bir LAN alanı oluşturun ve %1$s cihazını davet edin.</string>
+    <string name="lan_space_password_optional_label">Erişim parolası (isteğe bağlı)</string>
+    <string name="lan_space_password_optional_placeholder">Açık LAN erişimi için boş bırakın</string>
+    <string name="lan_space_password_dialog_title">LAN Alanı parolası</string>
+    <string name="lan_space_password_dialog_text">Eşlerin bu LAN Alanına katılması veya eşitlemesi için bu parola gerekecektir.</string>
+    <string name="lan_space_set_password">Parola belirle…</string>
+    <string name="lan_space_change_password">Parolayı değiştir…</string>
+    <string name="lan_space_set_password_action">Parolayı kaydet</string>
+    <string name="lan_space_remove_password">Parolayı kaldır</string>
+    <string name="lan_space_password_saved_snackbar">LAN Alanı parolası güncellendi</string>
+    <string name="lan_space_password_removed_snackbar">LAN Alanı parolası kaldırıldı</string>
+    <string name="lan_space_enter_password">Parola girin…</string>
+    <string name="lan_space_password_required">Parola gerekli</string>
+    <string name="lan_space_join_password_title">Korumalı LAN Alanı</string>
+    <string name="lan_space_join_password_message">“%1$s” (%2$s) alanına katılmak için parolayı girin.</string>
+    <string name="lan_space_invite_password_message">%1$s sizi parola korumalı “%2$s” LAN Alanına davet etti.</string>
+    <string name="lan_space_unlock_title">LAN Alanının kilidini aç</string>
+    <string name="lan_space_unlock_message">Eşitlemeye devam etmek için “%1$s” için yeni parolayı girin.</string>
+    <string name="lan_space_wrong_password">Hatalı parola</string>
+    <string name="lan_space_peer_unreachable">Eş ağda erişilemiyor</string>
 </resources>

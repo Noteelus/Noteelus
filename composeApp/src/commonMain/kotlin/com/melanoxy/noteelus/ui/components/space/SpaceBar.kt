@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import com.melanoxy.noteelus.data.lan.LanPeer
 import com.melanoxy.noteelus.data.lan.LanRoomAnnouncement
+import com.melanoxy.noteelus.data.lan.LanRoomAuthRequired
 import com.melanoxy.noteelus.data.lan.LanRoomStatus
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.displayDriveAccountEmail
@@ -93,6 +94,8 @@ import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.LanWifi
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.LockOpen
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Palette
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
@@ -115,10 +118,15 @@ import noteelus.composeapp.generated.resources.a11y_space_new_with_lan
 import noteelus.composeapp.generated.resources.a11y_space_switch
 import noteelus.composeapp.generated.resources.a11y_space_switcher
 import noteelus.composeapp.generated.resources.lan_space_badge
+import noteelus.composeapp.generated.resources.lan_space_change_password
 import noteelus.composeapp.generated.resources.lan_space_connected_count
+import noteelus.composeapp.generated.resources.lan_space_create_generic
 import noteelus.composeapp.generated.resources.lan_space_create_with_peer
+import noteelus.composeapp.generated.resources.lan_space_enter_password
 import noteelus.composeapp.generated.resources.lan_space_join_room
 import noteelus.composeapp.generated.resources.lan_space_leave
+import noteelus.composeapp.generated.resources.lan_space_password_required
+import noteelus.composeapp.generated.resources.lan_space_set_password
 import noteelus.composeapp.generated.resources.lan_space_waiting
 import noteelus.composeapp.generated.resources.settings_accent_blue
 import noteelus.composeapp.generated.resources.settings_accent_coral
@@ -192,6 +200,10 @@ fun spaceMenuEntries(
     onDownloadZip: () -> Unit,
     onDelete: () -> Unit,
     onLeaveLanSpace: (() -> Unit)? = null,
+    isLanProtected: Boolean = false,
+    lanAuthRequired: Boolean = false,
+    onManageLanPassword: (() -> Unit)? = null,
+    onUnlockLanSpace: (() -> Unit)? = null,
     installedBrowsers: List<InstalledBrowser> = emptyList(),
     linkBrowserOverrides: Map<String, String> = emptyMap(),
     onSetLinkBrowser: ((LinkBrowserChoice) -> Unit)? = null,
@@ -229,7 +241,28 @@ fun spaceMenuEntries(
                 ),
             )
         )
-        if (!space.isLanSpace) {
+        if (space.isLanSpace) {
+            if (lanAuthRequired && onUnlockLanSpace != null) {
+                add(
+                    NoteeMenuEntry.Action(
+                        label = stringResource(Res.string.lan_space_enter_password),
+                        icon = ActionbarIconPack.LockOpen,
+                        onClick = onUnlockLanSpace,
+                    )
+                )
+            }
+            if (onManageLanPassword != null) {
+                add(
+                    NoteeMenuEntry.Action(
+                        label = stringResource(
+                            if (isLanProtected) Res.string.lan_space_change_password else Res.string.lan_space_set_password
+                        ),
+                        icon = ActionbarIconPack.Lock,
+                        onClick = onManageLanPassword,
+                    )
+                )
+            }
+        } else {
             add(
                 NoteeMenuEntry.SubMenu(
                     label = stringResource(Res.string.space_drive_account),
@@ -277,6 +310,10 @@ fun ExplorerSpaceHeader(
     onDelete: () -> Unit,
     lanStatus: LanRoomStatus? = null,
     onLeaveLanSpace: (() -> Unit)? = null,
+    isLanProtected: Boolean = false,
+    lanAuthRequired: LanRoomAuthRequired? = null,
+    onManageLanPassword: (() -> Unit)? = null,
+    onUnlockLanSpace: (() -> Unit)? = null,
     installedBrowsers: List<InstalledBrowser> = emptyList(),
     linkBrowserOverrides: Map<String, String> = emptyMap(),
     onSetLinkBrowser: ((LinkBrowserChoice) -> Unit)? = null,
@@ -309,7 +346,13 @@ fun ExplorerSpaceHeader(
                             interactionSource = pillInteraction,
                             indication = null,
                             role = Role.Button,
-                            onClick = { menuOpen = true },
+                            onClick = {
+                                if (lanAuthRequired != null && onUnlockLanSpace != null) {
+                                    onUnlockLanSpace()
+                                } else {
+                                    menuOpen = true
+                                }
+                            },
                         )
                         .padding(horizontal = 5.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -327,34 +370,49 @@ fun ExplorerSpaceHeader(
                         ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = if (displayEmail == null && !space.isLanSpace) Modifier.weight(1f, fill = false) else Modifier,
+                        modifier = if (displayEmail == null || space.isLanSpace) Modifier.weight(1f, fill = false) else Modifier,
                     )
                     if (space.isLanSpace) {
                         val peerCount = lanStatus?.connectedCount ?: 0
                         val lanLabel = stringResource(Res.string.lan_space_badge)
-                        val statusText = if (peerCount > 0) {
-                            stringResource(Res.string.lan_space_connected_count, peerCount)
-                        } else {
-                            stringResource(Res.string.lan_space_waiting)
+                        val needsAuth = lanAuthRequired != null
+                        val statusText = when {
+                            needsAuth -> stringResource(Res.string.lan_space_password_required)
+                            peerCount > 0 -> stringResource(Res.string.lan_space_connected_count, peerCount)
+                            else -> stringResource(Res.string.lan_space_waiting)
+                        }
+                        if (isLanProtected || needsAuth) {
+                            Spacer(Modifier.width(4.dp))
+                            Icon(
+                                imageVector = ActionbarIconPack.Lock,
+                                contentDescription = null,
+                                tint = if (needsAuth) Notee.colors.accent else Notee.colors.textMuted,
+                                modifier = Modifier.size(11.dp),
+                            )
                         }
                         Spacer(Modifier.width(5.dp))
                         Box(
                             Modifier
                                 .size(5.5.dp)
                                 .clip(CircleShape)
-                                .background(if (peerCount > 0) LanOnlineBlue else Notee.colors.textMuted.copy(alpha = 0.5f))
+                                .background(
+                                    when {
+                                        needsAuth -> Notee.colors.accent
+                                        peerCount > 0 -> LanOnlineBlue
+                                        else -> Notee.colors.textMuted.copy(alpha = 0.5f)
+                                    }
+                                )
                         )
                         Text(
                             text = " $lanLabel · $statusText",
                             style = NoteeStyle().copy(
                                 fontFamily = fontFamily,
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Normal,
-                                color = Notee.colors.textMuted,
+                                fontWeight = if (needsAuth) FontWeight.Medium else FontWeight.Normal,
+                                color = if (needsAuth) Notee.colors.accent else Notee.colors.textMuted,
                             ),
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
+                            softWrap = false,
                         )
                     } else displayEmail?.let { email ->
                         Text(
@@ -396,6 +454,10 @@ fun ExplorerSpaceHeader(
                         onDownloadZip = onDownloadZip,
                         onDelete = onDelete,
                         onLeaveLanSpace = onLeaveLanSpace,
+                        isLanProtected = isLanProtected,
+                        lanAuthRequired = lanAuthRequired != null,
+                        onManageLanPassword = onManageLanPassword,
+                        onUnlockLanSpace = onUnlockLanSpace,
                         installedBrowsers = installedBrowsers,
                         linkBrowserOverrides = linkBrowserOverrides,
                         onSetLinkBrowser = onSetLinkBrowser,
@@ -430,9 +492,13 @@ fun ExplorerSpaceStrip(
     onDeleteSpace: (Long) -> Unit,
     lanPeers: List<LanPeer> = emptyList(),
     lanRoomStatusByUuid: Map<String, LanRoomStatus> = emptyMap(),
+    lanProtectedRoomUuids: Set<String> = emptySet(),
+    lanRoomAuthRequiredByUuid: Map<String, LanRoomAuthRequired> = emptyMap(),
     onCreateLanSpace: (LanPeer?) -> Unit = {},
     onJoinLanRoom: (LanRoomAnnouncement, LanPeer) -> Unit = { _, _ -> },
     onLeaveLanSpace: (Long) -> Unit = {},
+    onManageLanPassword: (Long) -> Unit = {},
+    onUnlockLanSpace: (Long) -> Unit = {},
     installedBrowsers: List<InstalledBrowser> = emptyList(),
     linkBrowserOverrides: Map<String, String> = emptyMap(),
     onSetSpaceLinkBrowser: ((String, LinkBrowserChoice) -> Unit)? = null,
@@ -661,12 +727,28 @@ fun ExplorerSpaceStrip(
                         )
                         if (space.isLanSpace) {
                             val connected = (lanRoomStatusByUuid[space.uuid]?.connectedCount ?: 0) > 0
+                            val needsAuth = space.uuid in lanRoomAuthRequiredByUuid
+                            val isProtected = space.uuid in lanProtectedRoomUuids
                             Box(
                                 Modifier
                                     .size(if (isTouch) 5.5.dp else 4.5.dp)
                                     .clip(CircleShape)
-                                    .background(if (connected) LanOnlineBlue else Notee.colors.textMuted.copy(alpha = 0.45f))
+                                    .background(
+                                        when {
+                                            needsAuth -> Notee.colors.accent
+                                            connected -> LanOnlineBlue
+                                            else -> Notee.colors.textMuted.copy(alpha = 0.45f)
+                                        }
+                                    )
                             )
+                            if (isProtected || needsAuth) {
+                                Icon(
+                                    imageVector = ActionbarIconPack.Lock,
+                                    contentDescription = null,
+                                    tint = if (needsAuth) Notee.colors.accent else Notee.colors.textMuted,
+                                    modifier = Modifier.size(if (isTouch) 11.dp else 9.5.dp),
+                                )
+                            }
                             Text(
                                 text = stringResource(Res.string.lan_space_badge),
                                 style = NoteeStyle().copy(
@@ -708,6 +790,10 @@ fun ExplorerSpaceStrip(
                             onDownloadZip = { onDownloadSpaceZip(space.id) },
                             onDelete = { onDeleteSpace(space.id) },
                             onLeaveLanSpace = { onLeaveLanSpace(space.id) },
+                            isLanProtected = space.uuid in lanProtectedRoomUuids,
+                            lanAuthRequired = space.uuid in lanRoomAuthRequiredByUuid,
+                            onManageLanPassword = { onManageLanPassword(space.id) },
+                            onUnlockLanSpace = { onUnlockLanSpace(space.id) },
                             installedBrowsers = installedBrowsers,
                             linkBrowserOverrides = linkBrowserOverrides,
                             onSetLinkBrowser = onSetSpaceLinkBrowser?.let { cb -> { choice -> cb(space.uuid, choice) } },
@@ -789,7 +875,7 @@ fun ExplorerSpaceStrip(
                             add(
                                 NoteeMenuEntry.Action(
                                     label = stringResource(Res.string.lan_space_join_room, room.roomName, peer.deviceName),
-                                    icon = ActionbarIconPack.LanWifi,
+                                    icon = if (room.requiresPassword) ActionbarIconPack.Lock else ActionbarIconPack.LanWifi,
                                     onClick = { onJoinLanRoom(room, peer) },
                                 )
                             )
@@ -803,6 +889,13 @@ fun ExplorerSpaceStrip(
                                 )
                             )
                         }
+                        add(
+                            NoteeMenuEntry.Action(
+                                label = stringResource(Res.string.lan_space_create_generic),
+                                icon = ActionbarIconPack.LanWifi,
+                                onClick = { onCreateLanSpace(null) },
+                            )
+                        )
                     }
                 }
                 NoteeMenu(

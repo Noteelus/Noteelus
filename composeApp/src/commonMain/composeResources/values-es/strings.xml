@@ -2469,4 +2469,25 @@
     <string name="agenda_event_days_count">%1$d d</string>
     <string name="agenda_event_prev_month_a11y">Mes anterior</string>
     <string name="agenda_event_next_month_a11y">Mes siguiente</string>
+    <string name="lan_space_create_title">Nuevo espacio LAN</string>
+    <string name="lan_space_create_with_peer_subtitle">Crear un espacio LAN compartido e invitar a %1$s.</string>
+    <string name="lan_space_password_optional_label">Contraseña de acceso (opcional)</string>
+    <string name="lan_space_password_optional_placeholder">Dejar vacío para acceso LAN abierto</string>
+    <string name="lan_space_password_dialog_title">Contraseña del espacio LAN</string>
+    <string name="lan_space_password_dialog_text">Los pares necesitarán esta contraseña para unirse o sincronizar este espacio LAN.</string>
+    <string name="lan_space_set_password">Establecer contraseña…</string>
+    <string name="lan_space_change_password">Cambiar contraseña…</string>
+    <string name="lan_space_set_password_action">Guardar contraseña</string>
+    <string name="lan_space_remove_password">Quitar contraseña</string>
+    <string name="lan_space_password_saved_snackbar">Contraseña del espacio LAN actualizada</string>
+    <string name="lan_space_password_removed_snackbar">Contraseña del espacio LAN eliminada</string>
+    <string name="lan_space_enter_password">Introducir contraseña…</string>
+    <string name="lan_space_password_required">Contraseña requerida</string>
+    <string name="lan_space_join_password_title">Espacio LAN protegido</string>
+    <string name="lan_space_join_password_message">Introduce la contraseña para unirte a “%1$s” (%2$s).</string>
+    <string name="lan_space_invite_password_message">%1$s te invitó a unirte al espacio LAN protegido “%2$s”.</string>
+    <string name="lan_space_unlock_title">Desbloquear espacio LAN</string>
+    <string name="lan_space_unlock_message">Introduce la nueva contraseña de “%1$s” para reanudar la sincronización.</string>
+    <string name="lan_space_wrong_password">Contraseña incorrecta</string>
+    <string name="lan_space_peer_unreachable">Par inaccesible en la red</string>
 </resources>

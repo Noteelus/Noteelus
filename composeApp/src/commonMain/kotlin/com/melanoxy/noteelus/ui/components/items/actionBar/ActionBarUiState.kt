@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.ui.components.items.actionBar
 import androidx.compose.runtime.Composable
 import com.melanoxy.noteelus.data.drive.SharedWithMeTree
 import com.melanoxy.noteelus.data.lan.LanPeer
+import com.melanoxy.noteelus.data.lan.LanRoomAuthRequired
 import com.melanoxy.noteelus.data.lan.LanRoomStatus
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
@@ -58,6 +59,8 @@ data class ActionBarUiState(
     val sharingExplorerKeyStateFlow: StateFlow<String?> = MutableStateFlow(null),
     val lanPeersStateFlow: StateFlow<List<LanPeer>> = MutableStateFlow(emptyList()),
     val lanRoomStatusStateFlow: StateFlow<Map<String, LanRoomStatus>> = MutableStateFlow(emptyMap()),
+    val lanProtectedRoomUuidsStateFlow: StateFlow<Set<String>> = MutableStateFlow(emptySet()),
+    val lanRoomAuthRequiredStateFlow: StateFlow<Map<String, LanRoomAuthRequired>> = MutableStateFlow(emptyMap()),
     val installedBrowsersStateFlow: StateFlow<List<InstalledBrowser>> = MutableStateFlow(emptyList()),
     val linkBrowserOverridesStateFlow: StateFlow<Map<String, String>> = MutableStateFlow(emptyMap()),
     val deepSearchCorpusStateFlow: StateFlow<DeepSearchCorpus> = MutableStateFlow(DeepSearchCorpus()),

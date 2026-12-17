@@ -2527,4 +2527,25 @@
     <string name="agenda_event_days_count">%1$d дн.</string>
     <string name="agenda_event_prev_month_a11y">Предыдущий месяц</string>
     <string name="agenda_event_next_month_a11y">Следующий месяц</string>
+    <string name="lan_space_create_title">Новое LAN-пространство</string>
+    <string name="lan_space_create_with_peer_subtitle">Создать общее LAN-пространство и пригласить %1$s.</string>
+    <string name="lan_space_password_optional_label">Пароль доступа (необязательно)</string>
+    <string name="lan_space_password_optional_placeholder">Оставьте пустым для открытого доступа</string>
+    <string name="lan_space_password_dialog_title">Пароль LAN-пространства</string>
+    <string name="lan_space_password_dialog_text">Участникам потребуется этот пароль для подключения и синхронизации.</string>
+    <string name="lan_space_set_password">Задать пароль…</string>
+    <string name="lan_space_change_password">Изменить пароль…</string>
+    <string name="lan_space_set_password_action">Сохранить пароль</string>
+    <string name="lan_space_remove_password">Удалить пароль</string>
+    <string name="lan_space_password_saved_snackbar">Пароль LAN-пространства обновлён</string>
+    <string name="lan_space_password_removed_snackbar">Пароль LAN-пространства удалён</string>
+    <string name="lan_space_enter_password">Ввести пароль…</string>
+    <string name="lan_space_password_required">Требуется пароль</string>
+    <string name="lan_space_join_password_title">Защищённое LAN-пространство</string>
+    <string name="lan_space_join_password_message">Введите пароль, чтобы присоединиться к «%1$s» (%2$s).</string>
+    <string name="lan_space_invite_password_message">%1$s приглашает вас в защищённое LAN-пространство «%2$s».</string>
+    <string name="lan_space_unlock_title">Разблокировать LAN-пространство</string>
+    <string name="lan_space_unlock_message">Введите новый пароль для «%1$s», чтобы продолжить синхронизацию.</string>
+    <string name="lan_space_wrong_password">Неверный пароль</string>
+    <string name="lan_space_peer_unreachable">Устройство недоступно в сети</string>
 </resources>

@@ -67,6 +67,8 @@ import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSet
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.FileDeviceSettings
 import com.melanoxy.noteelus.data.services.appDataDirectory
 import com.melanoxy.noteelus.data.lan.DesktopLanTransport
+import com.melanoxy.noteelus.data.lan.LAN_ROOM_KEYCHAIN_SERVICE
+import com.melanoxy.noteelus.data.lan.LanRoomKeyStore
 import com.melanoxy.noteelus.data.lan.LanTransport
 import com.melanoxy.noteelus.data.lan.UnavailableLanTransport
 import com.melanoxy.noteelus.data.update.AppUpdater
@@ -186,6 +188,11 @@ actual fun platformModule() = module {
         val inMemory = System.getProperty(LOCK_STORE_SWITCH) == "memory" || keysStayInMemory()
         val store = if (inMemory) InMemoryLockStore() else desktopNoteeKeyStore(service = LOCK_KEYCHAIN_SERVICE)
         AppLock(store, get(), get(), system = get())
+    }
+    single {
+        val inMemory = System.getProperty(LOCK_STORE_SWITCH) == "memory" || keysStayInMemory()
+        val store = if (inMemory) InMemoryLockStore() else desktopNoteeKeyStore(service = LAN_ROOM_KEYCHAIN_SERVICE)
+        LanRoomKeyStore(store)
     }
     single {
         val updatesEnabled = System.getProperty(UPDATE_SWITCH) != "off"

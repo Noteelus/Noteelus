@@ -13,6 +13,7 @@ import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.allNotes
+import com.melanoxy.noteelus.data.lock.InMemoryLockStore
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
 import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
@@ -53,6 +54,20 @@ class FakeClock(var nowMillis: Long) : Clock {
 class InMemoryLanNetwork {
     private val transports = linkedMapOf<String, FakeLanTransport>()
     private val connections = mutableListOf<Pair<String, ChannelLanConnection>>()
+    private val recordedFrames = mutableListOf<ByteArray>()
+
+    @Synchronized
+    fun clearRecordedFrames() {
+        recordedFrames.clear()
+    }
+
+    @Synchronized
+    fun recordedFramesSnapshot(): List<ByteArray> = recordedFrames.toList()
+
+    @Synchronized
+    fun recordFrame(frame: ByteArray) {
+        recordedFrames += frame
+    }
 
     @Synchronized
     fun register(transport: FakeLanTransport) {
@@ -93,8 +108,8 @@ class InMemoryLanNetwork {
         if (!target.isStarted || target.tcpPort != port) return null
         val aToB = Channel<ByteArray>(Channel.UNLIMITED)
         val bToA = Channel<ByteArray>(Channel.UNLIMITED)
-        val clientSide = ChannelLanConnection("fake-$host", outbound = aToB, inbound = bToA)
-        val serverSide = ChannelLanConnection("fake-client", outbound = bToA, inbound = aToB)
+        val clientSide = ChannelLanConnection("fake-$host", outbound = aToB, inbound = bToA, onSend = ::recordFrame)
+        val serverSide = ChannelLanConnection("fake-client", outbound = bToA, inbound = aToB, onSend = ::recordFrame)
         connections += host to serverSide
         connections += host to clientSide
         target.acceptIncoming(serverSide)
@@ -105,9 +120,11 @@ class InMemoryLanNetwork {
         override val remoteHost: String,
         private val outbound: Channel<ByteArray>,
         private val inbound: Channel<ByteArray>,
+        private val onSend: (ByteArray) -> Unit = {},
     ) : LanConnection {
         override val incoming: Flow<ByteArray> = inbound.receiveAsFlow()
         override suspend fun send(frame: ByteArray) {
+            onSend(frame)
             outbound.send(frame)
         }
 
@@ -210,6 +227,7 @@ class LanSpaceSyncTest {
             spaceDao = db.spaceDao(),
         )
         val transport = FakeLanTransport(network, deviceId, name, port)
+        val keyStore = InMemoryLockStore()
         val service = LanSpaceService(
             transport = transport,
             database = db,
@@ -217,6 +235,8 @@ class LanSpaceSyncTest {
             scope = scope,
             storage = storage,
             clock = clock,
+            roomKeyStore = keyStore,
+            passwordIterations = 1_000,
         )
         service.start()
         return PeerNode(db, storage, repo, transport, service, scope).also { toClose += it }
@@ -1072,5 +1092,229 @@ class LanSpaceSyncTest {
         delay(200)
         assertFalse(bob.storage.fileExists("${bob.storage.getStoragePath()}/$secretFile"))
         assertNotNull(alice.db.noteDao().getNoteById(seedId).first())
+    }
+
+    @Test
+    fun renameLanSpaceSyncsAcrossPeersAndSurvivesReconnect(): Unit = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "dev-ren-a", "Mac", 5301)
+        val bob = createNode(network, "dev-ren-b", "Phone", 5302)
+
+        alice.repo.ensureDefaultSpace("Personal")
+        bob.repo.ensureDefaultSpace("Personal")
+        waitUntil { alice.service.discoveredPeersFlow.value.any { it.deviceId == "dev-ren-b" } }
+        val bobPeer = alice.service.discoveredPeersFlow.value.single { it.deviceId == "dev-ren-b" }
+
+        val aliceSpaceId = alice.service.createLanSpace("Initial LAN", invitePeer = bobPeer)
+        val aliceSpace = alice.db.spaceDao().spaceById(aliceSpaceId)!!
+        waitUntil { bob.service.pendingInvitesFlow.value.any { it.roomUuid == aliceSpace.uuid } }
+        val bobSpaceId = bob.service.acceptInvite(bob.service.pendingInvitesFlow.value.single())
+
+        waitUntil {
+            (alice.service.roomStatusByUuidFlow.value[aliceSpace.uuid]?.connectedCount ?: 0) == 1 &&
+                (bob.service.roomStatusByUuidFlow.value[aliceSpace.uuid]?.connectedCount ?: 0) == 1
+        }
+
+        // Alice renames the LAN Space -> Bob sees the new name & beacon updates
+        alice.repo.renameSpace(aliceSpaceId, "Renamed Studio")
+        waitUntil(
+            onTimeout = {
+                val aName = alice.db.spaceDao().spaceById(aliceSpaceId)?.name
+                val bName = bob.db.spaceDao().spaceById(bobSpaceId)?.name
+                val bRooms = bob.service.discoveredPeersFlow.value.flatMap { it.activeRooms }.map { it.roomUuid to it.roomName }
+                "aliceName=$aName bobName=$bName bobDiscoveredRooms=$bRooms"
+            }
+        ) {
+            bob.db.spaceDao().spaceById(bobSpaceId)?.name == "Renamed Studio" &&
+                bob.service.discoveredPeersFlow.value.any { peer ->
+                    peer.activeRooms.any { it.roomUuid == aliceSpace.uuid && it.roomName == "Renamed Studio" }
+                }
+        }
+
+        // Simulate disconnect and reconnect -> stale name must not return
+        network.dropAllConnections()
+        waitUntil {
+            (alice.service.roomStatusByUuidFlow.value[aliceSpace.uuid]?.connectedCount ?: 0) == 0
+        }
+        network.broadcastPeers()
+        waitUntil {
+            (alice.service.roomStatusByUuidFlow.value[aliceSpace.uuid]?.connectedCount ?: 0) == 1 &&
+                (bob.service.roomStatusByUuidFlow.value[aliceSpace.uuid]?.connectedCount ?: 0) == 1
+        }
+        delay(200)
+        assertEquals("Renamed Studio", alice.db.spaceDao().spaceById(aliceSpaceId)?.name)
+        assertEquals("Renamed Studio", bob.db.spaceDao().spaceById(bobSpaceId)?.name)
+    }
+
+    @Test
+    fun passwordProtectedLanSpaceRejectsWrongPasswordAndEncryptsTraffic(): Unit = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "dev-pwd-a", "Mac", 5401)
+        val bob = createNode(network, "dev-pwd-b", "Phone", 5402)
+        val mallory = createNode(network, "dev-pwd-m", "Mallory", 5403)
+
+        alice.repo.ensureDefaultSpace("Personal")
+        bob.repo.ensureDefaultSpace("Personal")
+        mallory.repo.ensureDefaultSpace("Personal")
+
+        val aliceSpaceId = alice.service.createLanSpace("Secret LAN", password = "correct-horse-battery")
+        val aliceSpace = alice.db.spaceDao().spaceById(aliceSpaceId)!!
+        assertTrue(alice.service.isRoomProtected(aliceSpace.uuid))
+
+        val aliceFolderId = alice.repo.getSpacesTreeFlow().first().spaces
+            .first { it.space.id == aliceSpaceId }.tree.folders.first().folder.id
+        alice.repo.createNote(
+            place = NotePlace.Folder(aliceFolderId),
+            title = "Classified",
+            content = "TOP_SECRET_MARKER_XYZ",
+            uuid = "note-secret-1",
+        )
+
+        waitUntil {
+            bob.service.discoveredPeersFlow.value.any { peer ->
+                peer.activeRooms.any { it.roomUuid == aliceSpace.uuid && it.requiresPassword }
+            }
+        }
+        val alicePeerForBob = bob.service.discoveredPeersFlow.value.single { it.deviceId == "dev-pwd-a" }
+        val room = alicePeerForBob.activeRooms.single { it.roomUuid == aliceSpace.uuid }
+
+        // Wrong password is rejected cleanly without creating a local space
+        val badResult = bob.service.verifyAndJoinLanRoom(room, alicePeerForBob, "wrong-password")
+        assertEquals(LanJoinResult.WrongPassword, badResult)
+        assertEquals(null, bob.db.spaceDao().spaceByUuid(aliceSpace.uuid))
+
+        // Unauthenticated downgrade Hello without password auth must never receive notes
+        val rawConn = mallory.transport.connect(alicePeerForBob.host, alicePeerForBob.port)!!
+        rawConn.send(
+            encodeLanMessage(
+                LanMessage.Hello(
+                    deviceId = "dev-pwd-m",
+                    deviceName = "Mallory",
+                    roomUuid = aliceSpace.uuid,
+                    roomName = "Secret LAN",
+                    tcpPort = 5403,
+                    requiresPassword = false,
+                )
+            )
+        )
+        val receivedMessages = mutableListOf<LanMessage>()
+        kotlinx.coroutines.withTimeoutOrNull(500) {
+            rawConn.incoming.collect { frame ->
+                decodeLanMessage(frame)?.let { receivedMessages += it }
+            }
+        }
+        assertTrue(receivedMessages.none { it is LanMessage.Snapshot || it is LanMessage.SpaceStructureDelta })
+        rawConn.close()
+
+        // Correct password joins, receives notes, and all note frames on the wire are AES-GCM encrypted
+        network.clearRecordedFrames()
+        val okResult = bob.service.verifyAndJoinLanRoom(room, alicePeerForBob, "correct-horse-battery")
+        assertTrue(okResult is LanJoinResult.Joined)
+        val bobSpaceId = okResult.spaceId
+
+        waitUntil {
+            bob.repo.getSpacesTreeFlow().first().spaces
+                .firstOrNull { it.space.id == bobSpaceId }?.tree?.allNotes()
+                ?.any { it.content == "TOP_SECRET_MARKER_XYZ" } == true
+        }
+        val wireText = network.recordedFramesSnapshot().joinToString("\n") { it.decodeToString() }
+        assertFalse("TOP_SECRET_MARKER_XYZ" in wireText, "Plaintext note content must not appear on the wire")
+
+        // Drop connections and verify Bob reconnects automatically using persisted keystore credential
+        network.dropAllConnections()
+        waitUntil {
+            (alice.service.roomStatusByUuidFlow.value[aliceSpace.uuid]?.connectedCount ?: 0) == 0
+        }
+        network.broadcastPeers()
+        waitUntil {
+            (alice.service.roomStatusByUuidFlow.value[aliceSpace.uuid]?.connectedCount ?: 0) == 1 &&
+                (bob.service.roomStatusByUuidFlow.value[aliceSpace.uuid]?.connectedCount ?: 0) == 1
+        }
+    }
+
+    @Test
+    fun changingAndRemovingLanSpacePasswordReauthenticatesAndUnlocksPeers(): Unit = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "dev-chg-a", "Mac", 5501)
+        val bob = createNode(network, "dev-chg-b", "Phone", 5502)
+
+        alice.repo.ensureDefaultSpace("Personal")
+        bob.repo.ensureDefaultSpace("Personal")
+
+        val aliceSpaceId = alice.service.createLanSpace("Team Room", password = "pw-1")
+        val aliceSpace = alice.db.spaceDao().spaceById(aliceSpaceId)!!
+        waitUntil {
+            bob.service.discoveredPeersFlow.value.any { p -> p.activeRooms.any { it.roomUuid == aliceSpace.uuid } }
+        }
+        val alicePeer = bob.service.discoveredPeersFlow.value.single { it.deviceId == "dev-chg-a" }
+        val room = alicePeer.activeRooms.single { it.roomUuid == aliceSpace.uuid }
+        val joined = bob.service.verifyAndJoinLanRoom(room, alicePeer, "pw-1")
+        assertTrue(joined is LanJoinResult.Joined)
+
+        waitUntil {
+            (alice.service.roomStatusByUuidFlow.value[aliceSpace.uuid]?.connectedCount ?: 0) == 1 &&
+                (bob.service.roomStatusByUuidFlow.value[aliceSpace.uuid]?.connectedCount ?: 0) == 1
+        }
+
+        // Advance time slightly so passwordUpdatedAtMillis is strictly newer than pw-1
+        delay(10)
+        assertTrue(alice.service.setLanSpacePassword(aliceSpaceId, "pw-2"))
+
+        // Bob is disconnected and prompted for the new password
+        waitUntil {
+            (bob.service.roomStatusByUuidFlow.value[aliceSpace.uuid]?.connectedCount ?: 0) == 0 &&
+                aliceSpace.uuid in bob.service.roomAuthRequiredByUuidFlow.value
+        }
+
+        assertEquals(LanJoinResult.WrongPassword, bob.service.unlockLanRoom(aliceSpace.uuid, "pw-1"))
+        val unlocked = bob.service.unlockLanRoom(aliceSpace.uuid, "pw-2")
+        assertTrue(unlocked is LanJoinResult.Joined)
+
+        waitUntil {
+            (alice.service.roomStatusByUuidFlow.value[aliceSpace.uuid]?.connectedCount ?: 0) == 1 &&
+                (bob.service.roomStatusByUuidFlow.value[aliceSpace.uuid]?.connectedCount ?: 0) == 1 &&
+                aliceSpace.uuid !in bob.service.roomAuthRequiredByUuidFlow.value
+        }
+
+        // Removing the password notifies Bob and restores open sync
+        assertTrue(alice.service.setLanSpacePassword(aliceSpaceId, null))
+        assertFalse(alice.service.isRoomProtected(aliceSpace.uuid))
+        waitUntil {
+            !bob.service.isRoomProtected(aliceSpace.uuid) &&
+                (alice.service.roomStatusByUuidFlow.value[aliceSpace.uuid]?.connectedCount ?: 0) == 1 &&
+                (bob.service.roomStatusByUuidFlow.value[aliceSpace.uuid]?.connectedCount ?: 0) == 1
+        }
+    }
+
+    @Test
+    fun passwordProtectedInviteFlowRequiresCorrectPassword(): Unit = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "dev-inv-a", "Mac", 5601)
+        val bob = createNode(network, "dev-inv-b", "Phone", 5602)
+
+        alice.repo.ensureDefaultSpace("Personal")
+        bob.repo.ensureDefaultSpace("Personal")
+        waitUntil { alice.service.discoveredPeersFlow.value.any { it.deviceId == "dev-inv-b" } }
+        val bobPeer = alice.service.discoveredPeersFlow.value.single { it.deviceId == "dev-inv-b" }
+
+        val aliceSpaceId = alice.service.createLanSpace("Invited Secret", invitePeer = bobPeer, password = "invite-pass")
+        val aliceSpace = alice.db.spaceDao().spaceById(aliceSpaceId)!!
+
+        waitUntil { bob.service.pendingInvitesFlow.value.any { it.roomUuid == aliceSpace.uuid } }
+        val invite = bob.service.pendingInvitesFlow.value.single { it.roomUuid == aliceSpace.uuid }
+        assertTrue(invite.requiresPassword)
+
+        // Wrong password leaves invite pending
+        assertEquals(LanJoinResult.WrongPassword, bob.service.acceptInviteWithPassword(invite, "nope"))
+        assertTrue(bob.service.pendingInvitesFlow.value.any { it.roomUuid == aliceSpace.uuid })
+
+        // Correct password accepts invite, clears prompt, and connects
+        val ok = bob.service.acceptInviteWithPassword(invite, "invite-pass")
+        assertTrue(ok is LanJoinResult.Joined)
+        assertFalse(bob.service.pendingInvitesFlow.value.any { it.roomUuid == aliceSpace.uuid })
+        waitUntil {
+            (alice.service.roomStatusByUuidFlow.value[aliceSpace.uuid]?.connectedCount ?: 0) == 1 &&
+                (bob.service.roomStatusByUuidFlow.value[aliceSpace.uuid]?.connectedCount ?: 0) == 1
+        }
     }
 }
