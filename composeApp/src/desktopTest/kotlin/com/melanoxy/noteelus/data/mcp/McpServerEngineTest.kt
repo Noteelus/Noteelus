@@ -679,6 +679,52 @@ class McpServerEngineTest {
         val (clipOkErr, clipOkRes) = h.callTool("search_clipboard", buildJsonObject { put("query", "noteelus") })
         assertFalse(clipOkErr)
         assertEquals(1, clipOkRes["count"]!!.jsonPrimitive.int)
+
+        // Large file (> 50 MiB): attach_file streams from disk and read_attachment returns metadata without loading it in RAM
+        val largeBin = File(h.tempDir, "large-clip.mp4")
+        val largeSize = 52L * 1024 * 1024
+        java.io.RandomAccessFile(largeBin, "rw").use { it.setLength(largeSize) }
+        val (largeAttErr, largeAttRes) = h.callTool(
+            "attach_file",
+            buildJsonObject {
+                put("uuid", noteUuid)
+                put("local_path", largeBin.absolutePath)
+                put("legend", "Big Clip")
+            },
+        )
+        assertFalse(largeAttErr, "attach_file >50 MiB failed: $largeAttRes")
+        val largeStoredName = largeAttRes["stored_name"]!!.jsonPrimitive.content
+        val (largeReadErr, largeReadRes) = h.callTool(
+            "read_attachment",
+            buildJsonObject {
+                put("uuid", noteUuid)
+                put("stored_name", largeStoredName)
+            },
+        )
+        assertFalse(largeReadErr, "read_attachment on >50 MiB binary failed: $largeReadRes")
+        assertEquals(largeSize, largeReadRes["size_bytes"]!!.jsonPrimitive.long)
+
+        // Large plain text file (> MAX_TEXT_EXTRACT_CHARS): read_attachment returns truncated prefix + full size
+        val longText = "ligne de journal importante\n".repeat(10_000)
+        val longTextFile = File(h.tempDir, "long.log").apply { writeText(longText) }
+        val (longAttErr, longAttRes) = h.callTool(
+            "attach_file",
+            buildJsonObject {
+                put("uuid", noteUuid)
+                put("local_path", longTextFile.absolutePath)
+            },
+        )
+        assertFalse(longAttErr)
+        val (longReadErr, longReadRes) = h.callTool(
+            "read_attachment",
+            buildJsonObject {
+                put("uuid", noteUuid)
+                put("stored_name", longAttRes["stored_name"]!!.jsonPrimitive.content)
+            },
+        )
+        assertFalse(longReadErr)
+        assertTrue(longReadRes["truncated"]!!.jsonPrimitive.boolean)
+        assertEquals(longText.encodeToByteArray().size.toLong(), longReadRes["size_bytes"]!!.jsonPrimitive.long)
     }
 
     @Test

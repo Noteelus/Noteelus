@@ -2889,28 +2889,29 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                     if ((runCatching { file.getSize() }.getOrNull() ?: Long.MAX_VALUE) >= ZIP_SAID_WORKING_FROM) {
                         noteeManager.triggerNoteeSnackBar(NativeText.StringText(getString(Res.string.import_zip_working, name)))
                     }
-                    val zip = importedZip(file, untitled)
-                    leftOutNames += zip.leftOut
-                    if (zip.refusal != null) containerLines += getString(zip.refusal, name, *listOfNotNull(zip.most).toTypedArray())
-                    if (zip.spacesManifest != null) {
-                        val multi = noteRepository.importMultiSpaceZip(zip.spacesManifest, zip.notesWithPaths, zip.folders)
-                        multiSpaceImportedNotes += multi.notesCount
-                        multi.sealedOutcomes.forEach { outcome ->
-                            containerLines += sealedImportLine(outcome)
-                            if (outcome is SealedImportOutcome.Imported) containersCameBack++
+                    importedZip(file, untitled).use { zip ->
+                        leftOutNames += zip.leftOut
+                        if (zip.refusal != null) containerLines += getString(zip.refusal, name, *listOfNotNull(zip.most).toTypedArray())
+                        if (zip.spacesManifest != null) {
+                            val multi = noteRepository.importMultiSpaceZip(zip.spacesManifest, zip.notesWithPaths, zip.folders)
+                            multiSpaceImportedNotes += multi.notesCount
+                            multi.sealedOutcomes.forEach { outcome ->
+                                containerLines += sealedImportLine(outcome)
+                                if (outcome is SealedImportOutcome.Imported) containersCameBack++
+                            }
+                            if (zip.refusal == null && multi.spacesCount == 0 && multi.notesCount == 0 && zip.leftOut.isEmpty() && multi.sealedOutcomes.isEmpty()) {
+                                leftOutNames += name
+                            }
+                        } else {
+                            notes += zip.notes
+                            val outcomes = if (zip.folders.isEmpty()) emptyList() else noteRepository.importSealedFolders(zip.folders)
+                            outcomes.forEach { outcome ->
+                                containerLines += sealedImportLine(outcome)
+                                if (outcome is SealedImportOutcome.Imported) containersCameBack++
+                            }
+                            // A zip with nothing to take is said, as a file with nothing in it is
+                            if (zip.refusal == null && zip.notes.isEmpty() && zip.leftOut.isEmpty() && zip.folders.isEmpty()) leftOutNames += name
                         }
-                        if (zip.refusal == null && multi.spacesCount == 0 && multi.notesCount == 0 && zip.leftOut.isEmpty() && multi.sealedOutcomes.isEmpty()) {
-                            leftOutNames += name
-                        }
-                    } else {
-                        notes += zip.notes
-                        val outcomes = if (zip.folders.isEmpty()) emptyList() else noteRepository.importSealedFolders(zip.folders)
-                        outcomes.forEach { outcome ->
-                            containerLines += sealedImportLine(outcome)
-                            if (outcome is SealedImportOutcome.Imported) containersCameBack++
-                        }
-                        // A zip with nothing to take is said, as a file with nothing in it is
-                        if (zip.refusal == null && zip.notes.isEmpty() && zip.leftOut.isEmpty() && zip.folders.isEmpty()) leftOutNames += name
                     }
                 } else {
                     when (val imported = importedNote(file, name, untitled, documents)) {
@@ -2951,24 +2952,33 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         val most: String? = null,
         val notesWithPaths: List<Triple<String, String, String>> = emptyList(),
         val spacesManifest: SpacesZipManifest? = null,
-    )
+        private val archive: ZipArchive? = null,
+    ) : AutoCloseable {
+        override fun close() {
+            runCatching { archive?.close() }
+        }
+    }
 
     // A zip too big for this device's memory: its line says how much it holds (the check of K6)
     private fun tooBigHere(most: Long) = ImportedZip(emptyList(), emptyList(), emptyList(), Res.string.import_zip_too_big_here, (most shr 20).toString())
 
 
     private suspend fun importedZip(file: PlatformFile, untitled: String): ImportedZip = withContext(Dispatchers.Default) {
+        var archive: ZipArchive? = null
         try {
-            // The zip in at most a third of the room left, and with the notes read whole from it (held
-            // together until they are written, and again as text) in at most half of it
+            val source = file.openRandomAccess()
+                ?: return@withContext ImportedZip(emptyList(), emptyList(), emptyList(), Res.string.import_zip_unreadable)
+            archive = ZipArchive.of(source)
+            val contents = archive.contents()
+            // The zip itself streams from disk; only the notes read whole into memory and the biggest
+            // non-.nfile sealed piece read whole must fit in half of the room left
             val room = memoryForAnImport()
-            val most = minOf(room / 3, Int.MAX_VALUE - 8L)
-            val bytes = zipBytesAtMost(file, most) ?: return@withContext tooBigHere(most)
-            val contents = ZipArchive.of(bytes).contents()
-            // and the biggest sealed piece read whole (a note, a folder, a key file, an index: one at a
-            // time, as bytes then as text), never a sealed file, which goes to the disk in pieces
+            val notesBytes = contents.notes.sumOf { it.size }
             val biggestPiece = contents.folders.maxOfOrNull { folder -> folder.pieces.filterKeys { !it.endsWith(".nfile") }.values.maxOfOrNull { it.size } ?: 0L } ?: 0L
-            if (bytes.size + 3 * contents.notes.sumOf { it.size } + 4 * biggestPiece > room / 2) return@withContext tooBigHere(most)
+            if (3 * notesBytes + 4 * biggestPiece > room / 2) {
+                runCatching { archive.close() }
+                return@withContext tooBigHere(room / 2)
+            }
             val notes = mutableListOf<Pair<String, String>>()
             val notesWithPaths = mutableListOf<Triple<String, String, String>>()
             val leftOut = mutableListOf<String>()
@@ -2988,10 +2998,12 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                     leftOut += entryName
                 }
             }
-            ImportedZip(notes, leftOut, contents.folders, null, notesWithPaths = notesWithPaths, spacesManifest = contents.spacesManifest)
+            ImportedZip(notes, leftOut, contents.folders, null, notesWithPaths = notesWithPaths, spacesManifest = contents.spacesManifest, archive = archive)
         } catch (e: CancellationException) {
+            runCatching { archive?.close() }
             throw e
         } catch (e: ZipProblem) {
+            runCatching { archive?.close() }
             val line = when (e.kind) {
                 ZipProblemKind.Unsafe -> Res.string.import_zip_unsafe
                 ZipProblemKind.TooBig -> Res.string.import_zip_too_big
@@ -2999,6 +3011,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             }
             ImportedZip(emptyList(), emptyList(), emptyList(), line)
         } catch (e: Throwable) { // gone since it was picked, too big for memory
+            runCatching { archive?.close() }
             ImportedZip(emptyList(), emptyList(), emptyList(), Res.string.import_zip_unreadable)
         }
     }

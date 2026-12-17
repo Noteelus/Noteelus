@@ -9,6 +9,7 @@ import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.data.services.appDataDirectory
+import com.melanoxy.noteelus.data.services.memoryForAnImport
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.uuidPartOf
 import com.melanoxy.noteelus.notee.noteeEscapedAlt
@@ -22,15 +23,19 @@ import org.jetbrains.skia.Rect
 import org.jetbrains.skia.SamplingMode
 import org.jetbrains.skia.Surface
 import java.io.File
+import java.io.FileInputStream
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
 import java.nio.charset.StandardCharsets
 import java.util.Base64
 
-private const val MAX_ATTACH_FILE_BYTES = 50L * 1024 * 1024 // 50 MiB
 private const val MAX_TEXT_EXTRACT_CHARS = 120_000
+private const val MAX_PLAIN_TEXT_READ_BYTES = (MAX_TEXT_EXTRACT_CHARS + 1) * 4
 private const val MAX_IMAGE_EDGE_PX = 1600
 private const val MAX_IMAGE_ENCODED_BYTES = 1_500_000
 
 private val IMAGE_EXTENSIONS = setOf("png", "jpg", "jpeg", "webp", "gif", "bmp")
+private val STRUCTURED_DOCUMENT_EXTENSIONS = setOf("pdf", "docx", "odt", "rtf", "html", "htm", "xhtml")
 private val DOCUMENT_TEXT_EXTENSIONS = setOf(
     "pdf", "docx", "odt", "rtf", "html", "htm", "xhtml",
     "txt", "md", "markdown", "json", "csv", "tsv", "xml", "yaml", "yml",
@@ -62,33 +67,93 @@ class DesktopMcpAttachmentPort(
     ): McpAttachmentReadResult = withContext(Dispatchers.IO) {
         val mime = mimeTypeOf(storedName)
         val ext = storedName.substringAfterLast('.', "").lowercase()
-        val bytes = readAttachmentBytes(storedName, encryptedContainerUuid)
-            ?: return@withContext McpAttachmentReadResult.Error("Attachment '$storedName' is not available locally or its container is locked.")
+        val isImage = ext in IMAGE_EXTENSIONS
+        val isStructuredDoc = ext in STRUCTURED_DOCUMENT_EXTENSIONS
+        val isPlainText = !isStructuredDoc && (ext in DOCUMENT_TEXT_EXTENSIONS || mime.startsWith("text/"))
 
+        if (!isImage && !isStructuredDoc && !isPlainText) {
+            val sizeBytes = openAttachmentSize(storedName, encryptedContainerUuid)
+                ?: return@withContext McpAttachmentReadResult.Error(
+                    "Attachment '$storedName' is not available locally or its container is locked."
+                )
+            val meta = McpAttachmentMeta(
+                storedName = storedName,
+                displayName = displayName,
+                legend = legend,
+                mimeType = mime,
+                sizeBytes = sizeBytes,
+                isEncrypted = encryptedContainerUuid != null,
+            )
+            return@withContext McpAttachmentReadResult.BinaryMetaOnly(
+                meta = meta,
+                note = "Binary attachment ($mime, $sizeBytes bytes). Direct content preview is only supported for text, PDF/DOCX/ODT/RTF/HTML documents, and images.",
+            )
+        }
+
+        if (isPlainText) {
+            val (totalSize, prefixBytes) = readAttachmentPrefix(storedName, encryptedContainerUuid, MAX_PLAIN_TEXT_READ_BYTES)
+                ?: return@withContext McpAttachmentReadResult.Error(
+                    "Attachment '$storedName' is not available locally or its container is locked."
+                )
+            val meta = McpAttachmentMeta(
+                storedName = storedName,
+                displayName = displayName,
+                legend = legend,
+                mimeType = mime,
+                sizeBytes = totalSize,
+                isEncrypted = encryptedContainerUuid != null,
+            )
+            val decoded = StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPLACE)
+                .onUnmappableCharacter(CodingErrorAction.REPLACE)
+                .decode(ByteBuffer.wrap(prefixBytes))
+                .toString()
+            val truncated = totalSize > prefixBytes.size.toLong() || decoded.length > MAX_TEXT_EXTRACT_CHARS
+            val clipped = if (decoded.length > MAX_TEXT_EXTRACT_CHARS) decoded.take(MAX_TEXT_EXTRACT_CHARS) else decoded
+            return@withContext McpAttachmentReadResult.TextContent(
+                meta = meta,
+                extractedText = clipped,
+                truncated = truncated,
+            )
+        }
+
+        val sizeBytes = openAttachmentSize(storedName, encryptedContainerUuid)
+            ?: return@withContext McpAttachmentReadResult.Error(
+                "Attachment '$storedName' is not available locally or its container is locked."
+            )
         val meta = McpAttachmentMeta(
             storedName = storedName,
             displayName = displayName,
             legend = legend,
             mimeType = mime,
-            sizeBytes = bytes.size.toLong(),
+            sizeBytes = sizeBytes,
             isEncrypted = encryptedContainerUuid != null,
         )
+        val maxInMemoryBytes = minOf(memoryForAnImport() / 3L, Int.MAX_VALUE - 8L)
+        if (sizeBytes > maxInMemoryBytes) {
+            return@withContext McpAttachmentReadResult.BinaryMetaOnly(
+                meta = meta,
+                note = "Attachment ($mime, $sizeBytes bytes) exceeds available memory for inline decoding.",
+            )
+        }
+        val bytes = readAttachmentBytes(storedName, encryptedContainerUuid, maxInMemoryBytes)
+            ?: return@withContext McpAttachmentReadResult.Error(
+                "Attachment '$storedName' is not available locally or its container is locked."
+            )
 
-        if (ext in IMAGE_EXTENSIONS) {
+        if (isImage) {
             return@withContext encodeImageForMcp(meta, bytes, mime)
         }
 
-        if (ext in DOCUMENT_TEXT_EXTENSIONS || mime.startsWith("text/")) {
-            val extracted = extractTextFromBytes(bytes, displayName.ifBlank { storedName }, ext)
-            if (extracted != null) {
-                val truncated = extracted.length > MAX_TEXT_EXTRACT_CHARS
-                val clipped = if (truncated) extracted.take(MAX_TEXT_EXTRACT_CHARS) else extracted
-                return@withContext McpAttachmentReadResult.TextContent(
-                    meta = meta,
-                    extractedText = clipped,
-                    truncated = truncated,
-                )
-            }
+        val extracted = extractTextFromBytes(bytes, displayName.ifBlank { storedName }, ext)
+        if (extracted != null) {
+            val truncated = extracted.length > MAX_TEXT_EXTRACT_CHARS
+            val clipped = if (truncated) extracted.take(MAX_TEXT_EXTRACT_CHARS) else extracted
+            return@withContext McpAttachmentReadResult.TextContent(
+                meta = meta,
+                extractedText = clipped,
+                truncated = truncated,
+            )
         }
 
         McpAttachmentReadResult.BinaryMetaOnly(
@@ -120,9 +185,6 @@ class DesktopMcpAttachmentPort(
         if (size <= 0L) {
             return@withContext McpAttachFileResult.Error("File is empty: ${file.name}")
         }
-        if (size > MAX_ATTACH_FILE_BYTES) {
-            return@withContext McpAttachFileResult.Error("File exceeds 50 MiB limit (${size / (1024 * 1024)} MiB).")
-        }
 
         val originalName = file.name
         val ext = originalName.substringAfterLast('.', "").lowercase()
@@ -141,15 +203,83 @@ class DesktopMcpAttachmentPort(
         )
     }
 
-    private suspend fun readAttachmentBytes(storedName: String, encryptedContainerUuid: String?): ByteArray? {
+    private suspend fun openAttachmentSize(storedName: String, encryptedContainerUuid: String?): Long? {
         if (encryptedContainerUuid != null) {
             val v = vault ?: return null
             val shownPath = v.shownPathOf(encryptedContainerUuid, storedName) ?: return null
-            // Open directly via chunk reader without writing plaintext to disk or buffering > MAX_ATTACH_FILE_BYTES
+            val reader = v.openSealedFileReader(shownPath) ?: return null
+            return try {
+                reader.use { it.size.takeIf { s -> s >= 0L } }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                null
+            }
+        }
+        return storage.fileSize("${storage.getStoragePath()}/$storedName")?.takeIf { it >= 0L }
+    }
+
+    private suspend fun readAttachmentPrefix(
+        storedName: String,
+        encryptedContainerUuid: String?,
+        maxBytes: Int,
+    ): Pair<Long, ByteArray>? {
+        if (encryptedContainerUuid != null) {
+            val v = vault ?: return null
+            val shownPath = v.shownPathOf(encryptedContainerUuid, storedName) ?: return null
             val reader = v.openSealedFileReader(shownPath) ?: return null
             return try {
                 reader.use { r ->
-                    if (r.size < 0L || r.size > MAX_ATTACH_FILE_BYTES) return null
+                    if (r.size < 0L) return null
+                    val take = minOf(r.size, maxBytes.toLong()).toInt()
+                    val out = ByteArray(take)
+                    var pos = 0
+                    while (pos < take) {
+                        val n = r.readAt(pos.toLong(), out, pos, minOf(65_536, take - pos))
+                        if (n <= 0) break
+                        pos += n
+                    }
+                    if (pos == take) r.size to out else null
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                null
+            }
+        }
+        val f = File("${storage.getStoragePath()}/$storedName")
+        if (!f.isFile) return null
+        val total = f.length()
+        val take = minOf(total, maxBytes.toLong()).toInt()
+        val out = ByteArray(take)
+        var pos = 0
+        return try {
+            FileInputStream(f).use { stream ->
+                while (pos < take) {
+                    val n = stream.read(out, pos, take - pos)
+                    if (n <= 0) break
+                    pos += n
+                }
+            }
+            if (pos == take) total to out else null
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private suspend fun readAttachmentBytes(
+        storedName: String,
+        encryptedContainerUuid: String?,
+        maxBytes: Long,
+    ): ByteArray? {
+        if (encryptedContainerUuid != null) {
+            val v = vault ?: return null
+            val shownPath = v.shownPathOf(encryptedContainerUuid, storedName) ?: return null
+            // Open directly via chunk reader without writing plaintext to disk or exceeding maxBytes
+            val reader = v.openSealedFileReader(shownPath) ?: return null
+            return try {
+                reader.use { r ->
+                    if (r.size < 0L || r.size > maxBytes) return null
                     val out = ByteArray(r.size.toInt())
                     var pos = 0
                     while (pos < out.size) {
@@ -165,7 +295,10 @@ class DesktopMcpAttachmentPort(
                 null
             }
         }
-        return storage.readFile("${storage.getStoragePath()}/$storedName")
+        val path = "${storage.getStoragePath()}/$storedName"
+        val size = storage.fileSize(path) ?: return null
+        if (size < 0L || size > maxBytes) return null
+        return storage.readFile(path)
     }
 
     private fun extractTextFromBytes(bytes: ByteArray, fileName: String, ext: String): String? =

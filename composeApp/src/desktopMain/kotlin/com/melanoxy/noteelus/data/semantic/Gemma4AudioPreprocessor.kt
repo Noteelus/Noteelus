@@ -1,10 +1,16 @@
 package com.melanoxy.noteelus.data.semantic
 
+import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
+import com.melanoxy.noteelus.data.services.LocalVideoStreamServer
 import com.melanoxy.noteelus.data.services.resolveDesktopBinary
 import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.Platform
 import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.PlatformUtil
+import java.io.BufferedInputStream
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileInputStream
+import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.TimeUnit
@@ -184,35 +190,71 @@ object Gemma4AudioPreprocessor {
     }
 
     /**
-     * Decodes audio bytes or a plain disk file (using in-memory pipe or JavaSound for sealed audio
-     * so sealed containers never touch disk, and direct disk path for plain files so non-faststart
-     * MP4/M4A containers seek cleanly via ffmpeg) into 16 kHz mono float samples in `[-1f, 1f]`.
+     * Decodes audio bytes, a plain disk file, or a [RandomAccessByteSource] (using a loopback
+     * HTTP Range server for encrypted audio/video so sealed containers never touch disk, and
+     * direct disk path for plain files so non-faststart MP4/M4A containers seek cleanly via ffmpeg)
+     * into 16 kHz mono float samples in `[-1f, 1f]`.
      */
     fun decodeTo16kMono(
         audioBytes: ByteArray,
         extension: String,
         allowTempFile: Boolean = true,
         sourceFile: File? = null,
+        randomAccessSource: RandomAccessByteSource? = null,
+        maxDurationSeconds: Int? = null,
     ): FloatArray? {
-        if (audioBytes.isEmpty() && (sourceFile == null || !sourceFile.isFile)) return null
+        if (audioBytes.isEmpty() && (sourceFile == null || !sourceFile.isFile) && randomAccessSource == null) return null
         val ext = extension.lowercase()
-        if (ext in setOf("wav", "wave", "aif", "aiff", "au") && audioBytes.isNotEmpty()) {
-            decodeViaJavaSound(audioBytes)?.let { return it }
+        if (ext in setOf("wav", "wave", "aif", "aiff", "au")) {
+            if (audioBytes.isNotEmpty()) {
+                decodeViaJavaSoundStream(ByteArrayInputStream(audioBytes), maxDurationSeconds)?.let { return it }
+            }
+            if (sourceFile != null && sourceFile.isFile) {
+                runCatching {
+                    BufferedInputStream(FileInputStream(sourceFile)).use { stream ->
+                        decodeViaJavaSoundStream(stream, maxDurationSeconds)
+                    }
+                }.getOrNull()?.let { return it }
+            }
+            if (randomAccessSource != null) {
+                runCatching {
+                    BufferedInputStream(RandomAccessInputStream(randomAccessSource)).use { stream ->
+                        decodeViaJavaSoundStream(stream, maxDurationSeconds)
+                    }
+                }.getOrNull()?.let { return it }
+            }
         }
         if (sourceFile != null && sourceFile.isFile) {
-            decodeViaFfmpegFile(sourceFile)?.let { return it }
+            decodeViaFfmpegInput(sourceFile.absolutePath, maxDurationSeconds)?.let { return it }
+        }
+        if (randomAccessSource != null && ffmpegPath != null) {
+            runCatching {
+                LocalVideoStreamServer(
+                    name = "audio.${ext.ifBlank { "bin" }}",
+                    source = NonClosingRandomAccessSource(randomAccessSource),
+                ).use { server ->
+                    decodeViaFfmpegInput(server.url, maxDurationSeconds)
+                }
+            }.getOrNull()?.let { return it }
         }
         if (audioBytes.isNotEmpty()) {
-            decodeViaFfmpegPipe(audioBytes)?.let { return it }
+            decodeViaFfmpegPipe(audioBytes, maxDurationSeconds)?.let { return it }
         }
-        if (allowTempFile && afconvertPath != null && audioBytes.isNotEmpty() && ext in setOf("m4a", "mp3", "aac", "caf", "mp4", "mov", "wav", "aif", "aiff")) {
-            decodeViaAfconvert(audioBytes, ext)?.let { return it }
+        if (allowTempFile && afconvertPath != null && ext in setOf("m4a", "mp3", "aac", "caf", "mp4", "mov", "wav", "aif", "aiff")) {
+            if (sourceFile != null && sourceFile.isFile) {
+                decodeViaAfconvertFile(sourceFile)?.let { return it }
+            } else if (audioBytes.isNotEmpty()) {
+                decodeViaAfconvert(audioBytes, ext)?.let { return it }
+            }
         }
         return null
     }
 
-    internal fun decodeViaJavaSound(wavBytes: ByteArray): FloatArray? = runCatching {
-        AudioSystem.getAudioInputStream(ByteArrayInputStream(wavBytes)).use { srcStream ->
+    internal fun decodeViaJavaSound(wavBytes: ByteArray): FloatArray? =
+        decodeViaJavaSoundStream(ByteArrayInputStream(wavBytes), null)
+
+    private fun decodeViaJavaSoundStream(stream: InputStream, maxDurationSeconds: Int?): FloatArray? = runCatching {
+        AudioSystem.getAudioInputStream(stream).use { srcStream ->
             val srcFmt = srcStream.format
             val targetPcm = AudioFormat(
                 AudioFormat.Encoding.PCM_SIGNED,
@@ -228,8 +270,26 @@ object Gemma4AudioPreprocessor {
             } else {
                 AudioSystem.getAudioInputStream(targetPcm, srcStream)
             }
-            val raw = pcmStream.use { it.readAllBytes() }
             val channels = targetPcm.channels.coerceAtLeast(1)
+            val raw = pcmStream.use { input ->
+                if (maxDurationSeconds == null) {
+                    input.readAllBytes()
+                } else {
+                    val maxRawBytes = (maxDurationSeconds.toLong() * targetPcm.sampleRate.toLong() * channels * 2L)
+                        .coerceIn(0L, Int.MAX_VALUE.toLong())
+                        .toInt()
+                    val out = ByteArrayOutputStream()
+                    val buf = ByteArray(65_536)
+                    var remaining = maxRawBytes
+                    while (remaining > 0) {
+                        val n = input.read(buf, 0, min(buf.size, remaining))
+                        if (n <= 0) break
+                        out.write(buf, 0, n)
+                        remaining -= n
+                    }
+                    out.toByteArray()
+                }
+            }
             val totalSamples = raw.size / (2 * channels)
             val mono = FloatArray(totalSamples)
             val bb = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN)
@@ -244,21 +304,25 @@ object Gemma4AudioPreprocessor {
         }
     }.getOrNull()
 
-    private fun decodeViaFfmpegFile(sourceFile: File): FloatArray? {
+    private fun decodeViaFfmpegInput(inputArg: String, maxDurationSeconds: Int?): FloatArray? {
         val ffmpeg = ffmpegPath ?: return null
         var proc: Process? = null
         return runCatching {
-            proc = ProcessBuilder(
-                ffmpeg,
-                "-hide_banner",
-                "-loglevel", "error",
-                "-i", sourceFile.absolutePath,
-                "-vn",
-                "-ac", "1",
-                "-ar", SAMPLING_RATE.toString(),
-                "-f", "f32le",
-                "pipe:1",
-            ).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+            val cmd = buildList {
+                add(ffmpeg)
+                add("-hide_banner")
+                add("-loglevel"); add("error")
+                add("-i"); add(inputArg)
+                if (maxDurationSeconds != null) {
+                    add("-t"); add(maxDurationSeconds.toString())
+                }
+                add("-vn")
+                add("-ac"); add("1")
+                add("-ar"); add(SAMPLING_RATE.toString())
+                add("-f"); add("f32le")
+                add("pipe:1")
+            }
+            proc = ProcessBuilder(cmd).redirectError(ProcessBuilder.Redirect.DISCARD).start()
             val p = proc!!
             val pcmBytes = p.inputStream.use { it.readAllBytes() }
             if (!p.waitFor(20, TimeUnit.SECONDS)) {
@@ -276,21 +340,25 @@ object Gemma4AudioPreprocessor {
         }
     }
 
-    private fun decodeViaFfmpegPipe(inputBytes: ByteArray): FloatArray? {
+    private fun decodeViaFfmpegPipe(inputBytes: ByteArray, maxDurationSeconds: Int?): FloatArray? {
         val ffmpeg = ffmpegPath ?: return null
         var proc: Process? = null
         return runCatching {
-            proc = ProcessBuilder(
-                ffmpeg,
-                "-hide_banner",
-                "-loglevel", "error",
-                "-i", "pipe:0",
-                "-vn",
-                "-ac", "1",
-                "-ar", SAMPLING_RATE.toString(),
-                "-f", "f32le",
-                "pipe:1",
-            ).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+            val cmd = buildList {
+                add(ffmpeg)
+                add("-hide_banner")
+                add("-loglevel"); add("error")
+                add("-i"); add("pipe:0")
+                if (maxDurationSeconds != null) {
+                    add("-t"); add(maxDurationSeconds.toString())
+                }
+                add("-vn")
+                add("-ac"); add("1")
+                add("-ar"); add(SAMPLING_RATE.toString())
+                add("-f"); add("f32le")
+                add("pipe:1")
+            }
+            proc = ProcessBuilder(cmd).redirectError(ProcessBuilder.Redirect.DISCARD).start()
             val p = proc!!
             val writer = Thread {
                 runCatching {
@@ -312,6 +380,61 @@ object Gemma4AudioPreprocessor {
             proc?.destroyForcibly()
             null
         }
+    }
+
+    private fun decodeViaAfconvertFile(sourceFile: File): FloatArray? {
+        val afconvert = afconvertPath ?: return null
+        val outTmp = File.createTempFile("noteelus_aud_out_", ".wav")
+        return try {
+            val proc = ProcessBuilder(
+                afconvert,
+                "-f", "WAVE",
+                "-d", "LEI16@$SAMPLING_RATE",
+                "-c", "1",
+                sourceFile.absolutePath,
+                outTmp.absolutePath,
+            ).redirectError(ProcessBuilder.Redirect.DISCARD)
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                .start()
+            if (!proc.waitFor(20, TimeUnit.SECONDS)) {
+                proc.destroyForcibly()
+                return null
+            }
+            if (proc.exitValue() != 0 || !outTmp.isFile) return null
+            decodeViaJavaSound(outTmp.readBytes())
+        } catch (_: Throwable) {
+            null
+        } finally {
+            runCatching { outTmp.delete() }
+        }
+    }
+
+    private class RandomAccessInputStream(
+        private val source: RandomAccessByteSource,
+    ) : InputStream() {
+        private var pos = 0L
+        private val single = ByteArray(1)
+
+        override fun read(): Int {
+            val n = read(single, 0, 1)
+            return if (n <= 0) -1 else single[0].toInt() and 0xFF
+        }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (len == 0) return 0
+            if (pos >= source.size) return -1
+            val want = minOf(len.toLong(), source.size - pos).toInt()
+            val n = source.readAt(pos, b, off, want)
+            if (n <= 0) return -1
+            pos += n
+            return n
+        }
+    }
+
+    private class NonClosingRandomAccessSource(
+        private val delegate: RandomAccessByteSource,
+    ) : RandomAccessByteSource by delegate {
+        override fun close() = Unit
     }
 
     private fun decodeViaAfconvert(inputBytes: ByteArray, ext: String): FloatArray? {

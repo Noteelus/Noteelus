@@ -353,7 +353,7 @@ object McpToolCatalog {
             inputSchema = schemaObject(required = listOf("local_path")) {
                 put("uuid", propString("Note UUID."))
                 put("note_id", propInt("Local numeric note ID."))
-                put("local_path", propString("Absolute local file path on disk (max 50 MiB)."))
+                put("local_path", propString("Absolute local file path on disk."))
                 put("legend", propString("Optional caption/legend for the attachment."))
                 put("append_to_note", propBool("Append the Markdown embed line to the note automatically (default true)."))
             },

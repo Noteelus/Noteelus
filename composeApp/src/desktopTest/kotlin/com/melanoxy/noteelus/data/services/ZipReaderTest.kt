@@ -1,13 +1,18 @@
 package com.melanoxy.noteelus.data.services
 
+import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
 import com.melanoxy.noteelus.data.vault.contents
+import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.util.Random
 import java.util.zip.Deflater
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
@@ -334,5 +339,140 @@ class ZipReaderTest {
         var given = 0L
         entry.copyTo { _, _, length -> given += length }
         assertEquals(size.toLong(), given)
+    }
+
+    @Test
+    fun streamingRandomAccessZipArchiveReadsStoredAndDeflatedWithoutLoadingWholeFile() = kotlinx.coroutines.runBlocking {
+        val file = File.createTempFile("streamed-zip-", ".zip").apply { deleteOnExit() }
+        try {
+            val bigSize = 60 * 1024 * 1024 // 60 MiB stored entry + deflated entry
+            val bigCrc = Crc32().apply {
+                val block = ByteArray(64 * 1024) { (it % 251).toByte() }
+                var remaining = bigSize
+                while (remaining > 0) {
+                    val n = minOf(block.size, remaining)
+                    update(block, 0, n)
+                    remaining -= n
+                }
+            }.value()
+            val noteBytes = "Une note compressée en deflate\n".repeat(400).encodeToByteArray()
+            val noteCrc = Crc32().apply { update(noteBytes, 0, noteBytes.size) }.value()
+            val deflatedNote = deflated(noteBytes)
+
+            val entriesMeta = mutableListOf<Triple<ByteArray, Int, Int>>() // name, method, crc
+            java.io.FileOutputStream(file).use { fos ->
+                val offsets = mutableListOf<Long>()
+                val sizes = mutableListOf<Pair<Long, Long>>() // comp, uncomp
+                fun writeLocalHeader(name: ByteArray, method: Int, crc: Int, compSize: Long, uncompSize: Long) {
+                    val hdr = java.nio.ByteBuffer.allocate(30).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                    hdr.putInt(0x04034b50)
+                    hdr.putShort(20)
+                    hdr.putShort(0x0800)
+                    hdr.putShort(method.toShort())
+                    hdr.putInt(0)
+                    hdr.putInt(crc)
+                    hdr.putInt(compSize.toInt())
+                    hdr.putInt(uncompSize.toInt())
+                    hdr.putShort(name.size.toShort())
+                    hdr.putShort(0)
+                    fos.write(hdr.array())
+                    fos.write(name)
+                }
+
+                // 1. Big stored file
+                val bigName = "media/film.bin".encodeToByteArray()
+                offsets += fos.channel.position()
+                writeLocalHeader(bigName, 0, bigCrc, bigSize.toLong(), bigSize.toLong())
+                val block = ByteArray(64 * 1024) { (it % 251).toByte() }
+                var remaining = bigSize
+                while (remaining > 0) {
+                    val n = minOf(block.size, remaining)
+                    fos.write(block, 0, n)
+                    remaining -= n
+                }
+                entriesMeta += Triple(bigName, 0, bigCrc)
+                sizes += bigSize.toLong() to bigSize.toLong()
+
+                // 2. Deflated note
+                val noteName = "note.md".encodeToByteArray()
+                offsets += fos.channel.position()
+                writeLocalHeader(noteName, 8, noteCrc, deflatedNote.size.toLong(), noteBytes.size.toLong())
+                fos.write(deflatedNote)
+                entriesMeta += Triple(noteName, 8, noteCrc)
+                sizes += deflatedNote.size.toLong() to noteBytes.size.toLong()
+
+                // Central directory
+                val dirStart = fos.channel.position()
+                for (i in entriesMeta.indices) {
+                    val (name, method, crc) = entriesMeta[i]
+                    val (compSize, uncompSize) = sizes[i]
+                    val cd = java.nio.ByteBuffer.allocate(46).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                    cd.putInt(0x02014b50)
+                    cd.putShort(20)
+                    cd.putShort(20)
+                    cd.putShort(0x0800)
+                    cd.putShort(method.toShort())
+                    cd.putInt(0)
+                    cd.putInt(crc)
+                    cd.putInt(compSize.toInt())
+                    cd.putInt(uncompSize.toInt())
+                    cd.putShort(name.size.toShort())
+                    cd.putShort(0)
+                    cd.putShort(0)
+                    cd.putShort(0)
+                    cd.putShort(0)
+                    cd.putInt(0)
+                    cd.putInt(offsets[i].toInt())
+                    fos.write(cd.array())
+                    fos.write(name)
+                }
+                val dirSize = fos.channel.position() - dirStart
+                val eocd = java.nio.ByteBuffer.allocate(22).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                eocd.putInt(0x06054b50)
+                eocd.putShort(0)
+                eocd.putShort(0)
+                eocd.putShort(entriesMeta.size.toShort())
+                eocd.putShort(entriesMeta.size.toShort())
+                eocd.putInt(dirSize.toInt())
+                eocd.putInt(dirStart.toInt())
+                eocd.putShort(0)
+                fos.write(eocd.array())
+            }
+
+            val threads = java.lang.management.ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean
+            @Suppress("DEPRECATION") val id = Thread.currentThread().id
+            val source = assertNotNull(PlatformFile(file).openRandomAccess())
+            val before = threads.getThreadAllocatedBytes(id)
+            ZipArchive.of(source).use { archive ->
+                val storedEntry = archive.entries.first { it.path == "media/film.bin" }
+                var streamedCount = 0L
+                storedEntry.copyTo { _, _, length -> streamedCount += length }
+                assertEquals(bigSize.toLong(), streamedCount)
+
+                val deflatedEntry = archive.entries.first { it.path == "note.md" }
+                assertContentEquals(noteBytes, deflatedEntry.bytes())
+            }
+            val allocated = threads.getThreadAllocatedBytes(id) - before
+            assertTrue(allocated < 8L shl 20, "Expected < 8 MiB allocated when streaming 60 MiB zip, got $allocated")
+
+            // Verify close() closes source on both normal close and invalid-zip refusal
+            var closedOk = false
+            val zipBytes = zipOf(listOf(ZipEntry("a.md", "ok".encodeToByteArray(), Instant.fromEpochSeconds(0))))
+            val trackedSource = object : RandomAccessByteSource by ByteArrayRandomAccessSource(zipBytes) {
+                override fun close() { closedOk = true }
+            }
+            ZipArchive.of(trackedSource).use { assertEquals(1, it.entries.size) }
+            assertTrue(closedOk, "ZipArchive.close() must close its RandomAccessByteSource")
+
+            var closedOnError = false
+            val badSource = object : RandomAccessByteSource by ByteArrayRandomAccessSource("not a zip at all".encodeToByteArray()) {
+                override fun close() { closedOnError = true }
+            }
+            assertFailsWith<ZipProblem> { ZipArchive.of(badSource) }
+            assertTrue(closedOnError, "ZipArchive.of failure must close its RandomAccessByteSource")
+            assertFalse(ZipArchive.of(zipBytes).entries.isEmpty())
+        } finally {
+            file.delete()
+        }
     }
 }

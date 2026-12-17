@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.data.services
 
 import com.melanoxy.noteelus.data.cipher.ByteSink
+import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
 
 // DEFLATE (RFC 1951) read in plain Kotlin, for the zips that other programs write: Finder, Windows
 // and the zip command compress what they put in a zip, and Noteelus's own are stored. Written once
@@ -63,13 +64,42 @@ private val FIXED_DISTANCES = Huffman(MAX_DISTANCE_CODES).also { it.build(IntArr
 // number of bytes made
 internal fun inflate(input: ByteArray, from: Int, to: Int, maxOutput: Long, sink: ByteSink): Long {
     require(from in 0..to && to <= input.size)
-    return Inflater(input, from, to, maxOutput, sink).run()
+    return Inflater(
+        source = null,
+        buf = input,
+        bufPos = from,
+        bufEnd = to,
+        srcPos = to.toLong(),
+        srcEnd = to.toLong(),
+        maxOutput = maxOutput,
+        sink = sink,
+    ).run()
+}
+
+// Streams from a RandomAccessByteSource[from until to] using a 64 KiB buffer, without loading the
+// compressed entry whole into RAM.
+internal fun inflate(source: RandomAccessByteSource, from: Long, to: Long, maxOutput: Long, sink: ByteSink): Long {
+    require(from in 0L..to && to <= source.size)
+    val bufferSize = minOf(65_536L, maxOf(1L, to - from)).toInt()
+    return Inflater(
+        source = source,
+        buf = ByteArray(bufferSize),
+        bufPos = 0,
+        bufEnd = 0,
+        srcPos = from,
+        srcEnd = to,
+        maxOutput = maxOutput,
+        sink = sink,
+    ).run()
 }
 
 private class Inflater(
-    private val input: ByteArray,
-    private var position: Int,
-    private val end: Int,
+    private val source: RandomAccessByteSource?,
+    private val buf: ByteArray,
+    private var bufPos: Int,
+    private var bufEnd: Int,
+    private var srcPos: Long,
+    private val srcEnd: Long,
     private val maxOutput: Long,
     private val sink: ByteSink,
 ) {
@@ -94,10 +124,24 @@ private class Inflater(
         return made
     }
 
+    private fun nextByte(): Int {
+        if (bufPos >= bufEnd) {
+            val src = source ?: throw InflateException("cut")
+            val remaining = srcEnd - srcPos
+            if (remaining <= 0L) throw InflateException("cut")
+            val want = minOf(buf.size.toLong(), remaining).toInt()
+            val n = src.readAt(srcPos, buf, 0, want)
+            if (n <= 0) throw InflateException("cut")
+            srcPos += n
+            bufPos = 0
+            bufEnd = n
+        }
+        return buf[bufPos++].toInt() and 0xFF
+    }
+
     private fun bits(need: Int): Int {
         while (bitCount < need) {
-            if (position >= end) throw InflateException("cut")
-            bitBuffer = bitBuffer or ((input[position++].toInt() and 0xFF) shl bitCount)
+            bitBuffer = bitBuffer or (nextByte() shl bitCount)
             bitCount += 8
         }
         val value = bitBuffer and ((1 shl need) - 1)
@@ -133,14 +177,16 @@ private class Inflater(
         // What is left of the byte in hand is not part of the block
         bitBuffer = 0
         bitCount = 0
-        if (position + 4 > end) throw InflateException("cut")
-        val length = (input[position].toInt() and 0xFF) or ((input[position + 1].toInt() and 0xFF) shl 8)
-        val inverse = (input[position + 2].toInt() and 0xFF) or ((input[position + 3].toInt() and 0xFF) shl 8)
-        position += 4
+        val b0 = nextByte()
+        val b1 = nextByte()
+        val b2 = nextByte()
+        val b3 = nextByte()
+        val length = b0 or (b1 shl 8)
+        val inverse = b2 or (b3 shl 8)
         if (length != inverse.inv() and 0xFFFF) throw InflateException("stored length")
-        if (position + length > end) throw InflateException("cut")
-        for (i in 0 until length) put(input[position + i].toInt() and 0xFF)
-        position += length
+        val remaining = (bufEnd - bufPos).toLong() + (srcEnd - srcPos)
+        if (remaining < length.toLong()) throw InflateException("cut")
+        for (i in 0 until length) put(nextByte())
     }
 
     private fun codes(literals: Huffman, distances: Huffman) {

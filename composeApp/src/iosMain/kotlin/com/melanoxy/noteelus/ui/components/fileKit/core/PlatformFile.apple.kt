@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.components.fileKit.core
 
+import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -15,6 +16,8 @@ import kotlinx.cinterop.value
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
+import okio.FileSystem
+import okio.Path.Companion.toPath
 import platform.Foundation.NSData
 import platform.Foundation.NSDataReadingUncached
 import platform.Foundation.NSError
@@ -59,6 +62,38 @@ actual data class PlatformFile(
 
     actual fun getStream(): PlatformInputStream {
         return PlatformInputStream(NSInputStream(nsUrl))
+    }
+
+    actual suspend fun openRandomAccess(): RandomAccessByteSource? = withContext(Dispatchers.IO) {
+        val accessed = nsUrl.startAccessingSecurityScopedResource()
+        val filePath = nsUrl.path
+        if (filePath == null) {
+            if (accessed) nsUrl.stopAccessingSecurityScopedResource()
+            return@withContext null
+        }
+        try {
+            val handle = FileSystem.SYSTEM.openReadOnly(filePath.toPath())
+            val totalSize = try {
+                handle.size()
+            } catch (t: Throwable) {
+                runCatching { handle.close() }
+                throw t
+            }
+            object : RandomAccessByteSource {
+                override val size: Long = totalSize
+
+                override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int =
+                    handle.read(position, buffer, offset, length)
+
+                override fun close() {
+                    runCatching { handle.close() }
+                    if (accessed) nsUrl.stopAccessingSecurityScopedResource()
+                }
+            }
+        } catch (_: Throwable) {
+            if (accessed) nsUrl.stopAccessingSecurityScopedResource()
+            null
+        }
     }
 
     @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)

@@ -1,6 +1,8 @@
 package com.melanoxy.noteelus.data.semantic
 
+import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
 import com.melanoxy.noteelus.data.drive.STORED_NAME
+import com.melanoxy.noteelus.data.drive.asThreadSafeSource
 import com.melanoxy.noteelus.data.drive.md5Hex
 import com.melanoxy.noteelus.data.drive.sha256Hex
 import com.melanoxy.noteelus.data.local.dao.DocumentFileDao
@@ -25,6 +27,7 @@ import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.GalleryKind
 import com.melanoxy.noteelus.data.services.MediaEditorEngine
 import com.melanoxy.noteelus.data.services.galleryKindOf
+import com.melanoxy.noteelus.data.services.memoryForAnImport
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.notee.noteeEmbedSpansOf
 import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
@@ -46,11 +49,13 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileInputStream
 import java.io.RandomAccessFile
 import kotlin.time.Clock
 
-private const val MAX_ATTACHMENT_BYTES = 50L * 1024 * 1024
 private const val INDEX_DEBOUNCE_MILLIS = 1_500L
+private const val MAX_PLAIN_TEXT_INDEX_BYTES = 512 * 1024
+private val STRUCTURED_DOC_EXTENSIONS = setOf("pdf", "docx", "odt", "rtf", "html", "htm", "xhtml")
 private val TEXT_ATTACHMENT_EXTENSIONS = setOf(
     "pdf", "docx", "odt", "rtf", "html", "htm", "xhtml",
     "txt", "md", "markdown", "json", "csv", "tsv", "xml", "yaml", "yml",
@@ -289,14 +294,12 @@ class DesktopSemanticIndexer(
 
                 var resolvedBytes: ByteArray? = null
                 var plainPosterBytes: ByteArray? = null
+                var sealedShownPath: String? = null
                 val fingerprint: String = when (kind) {
                     GalleryKind.Video -> {
                         if (!att.isEncrypted) {
                             if (plainSourceFile != null) {
                                 val fp = withContext(Dispatchers.IO) { fastFileFingerprint(plainSourceFile) }
-                                if (audioReady && plainSourceFile.length() <= MAX_ATTACHMENT_BYTES) {
-                                    resolvedBytes = storage.readFile(plainSourceFile.absolutePath)
-                                }
                                 "full|$fp"
                             } else if (visionReady && runCatching { storage.posterFileExists(att.storedName) }.getOrDefault(false)) {
                                 val poster = runCatching { storage.readFile(storage.posterPathOf(att.storedName)) }.getOrNull()
@@ -313,34 +316,54 @@ class DesktopSemanticIndexer(
                             } else {
                                 null
                             }
-                            val fullSealed = if (audioReady) {
-                                readAttachmentBytes(att.storedName, att.containerUuid)
+                            val shownPath = if (audioReady) {
+                                vault?.shownPathOf(att.containerUuid!!, att.storedName)
                             } else {
                                 null
                             }
-                            if (poster == null && fullSealed == null) continue
+                            val sealedAudioFp = shownPath?.let { p ->
+                                vault?.openSealedFileReader(p)?.asThreadSafeSource(prefetchChunks = 0)?.use { fastReaderFingerprint(it) }
+                            }
+                            if (poster == null && sealedAudioFp == null) continue
                             plainPosterBytes = poster
-                            resolvedBytes = fullSealed
+                            sealedShownPath = if (sealedAudioFp != null) shownPath else null
                             buildString {
                                 if (poster != null) append("sealed-poster:${poster.size}:${md5Hex(poster)}")
-                                if (fullSealed != null) {
+                                if (sealedAudioFp != null) {
                                     if (isNotEmpty()) append('|')
-                                    append("sealed-full:${fullSealed.size}:${md5Hex(fullSealed)}")
+                                    append("sealed-stream:$sealedAudioFp")
                                 }
                             }
                         }
                     }
                     GalleryKind.Sound -> {
-                        if (!att.isEncrypted && plainSourceFile != null && plainSourceFile.length() > MAX_ATTACHMENT_BYTES) {
-                            resolvedBytes = ByteArray(0)
-                            "full|" + withContext(Dispatchers.IO) { fastFileFingerprint(plainSourceFile) }
+                        if (!att.isEncrypted) {
+                            val file = plainSourceFile ?: continue
+                            "full|" + withContext(Dispatchers.IO) { fastFileFingerprint(file) }
+                        } else {
+                            val shownPath = vault?.shownPathOf(att.containerUuid!!, att.storedName) ?: continue
+                            val sealedAudioFp = vault.openSealedFileReader(shownPath)?.asThreadSafeSource(prefetchChunks = 0)?.use { fastReaderFingerprint(it) } ?: continue
+                            sealedShownPath = shownPath
+                            "sealed-stream|$sealedAudioFp"
+                        }
+                    }
+                    GalleryKind.Other -> {
+                        if (ext !in STRUCTURED_DOC_EXTENSIONS) {
+                            if (!att.isEncrypted) {
+                                val file = plainSourceFile ?: continue
+                                "text-prefix|" + withContext(Dispatchers.IO) { fastFileFingerprint(file) }
+                            } else {
+                                val shownPath = vault?.shownPathOf(att.containerUuid!!, att.storedName) ?: continue
+                                val fp = vault.openSealedFileReader(shownPath)?.asThreadSafeSource(prefetchChunks = 0)?.use { fastReaderFingerprint(it) } ?: continue
+                                "sealed-text-prefix|$fp"
+                            }
                         } else {
                             val b = readAttachmentBytes(att.storedName, att.containerUuid) ?: continue
                             resolvedBytes = b
                             "${b.size}|${md5Hex(b)}"
                         }
                     }
-                    GalleryKind.Picture, GalleryKind.Gif, GalleryKind.Other -> {
+                    GalleryKind.Picture, GalleryKind.Gif -> {
                         val b = readAttachmentBytes(att.storedName, att.containerUuid) ?: continue
                         resolvedBytes = b
                         "${b.size}|${md5Hex(b)}"
@@ -418,39 +441,83 @@ class DesktopSemanticIndexer(
                                 }
                             }
                         }
-                        if (audioReady && (plainSourceFile != null || (att.isEncrypted && resolvedBytes != null))) {
+                        if (audioReady) {
+                            if (!att.isEncrypted && plainSourceFile != null) {
+                                emitAudioWindowEntities(
+                                    att = att,
+                                    ownerKind = ownerKind,
+                                    modelVersion = modelVersion,
+                                    contentHash = contentHash,
+                                    bytes = ByteArray(0),
+                                    ext = ext,
+                                    plainSourceFile = plainSourceFile,
+                                    randomAccessSource = null,
+                                    stage = "video-audio",
+                                    startItemIdx = 1,
+                                    nowMillis = now,
+                                    out = newEntities,
+                                )
+                            } else if (att.isEncrypted && sealedShownPath != null) {
+                                vault?.openSealedFileReader(sealedShownPath)?.asThreadSafeSource()?.use { ts ->
+                                    emitAudioWindowEntities(
+                                        att = att,
+                                        ownerKind = ownerKind,
+                                        modelVersion = modelVersion,
+                                        contentHash = contentHash,
+                                        bytes = ByteArray(0),
+                                        ext = ext,
+                                        plainSourceFile = null,
+                                        randomAccessSource = ts,
+                                        stage = "video-audio",
+                                        startItemIdx = 1,
+                                        nowMillis = now,
+                                        out = newEntities,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    GalleryKind.Sound -> {
+                        if (!att.isEncrypted && plainSourceFile != null) {
                             emitAudioWindowEntities(
                                 att = att,
                                 ownerKind = ownerKind,
                                 modelVersion = modelVersion,
                                 contentHash = contentHash,
-                                bytes = resolvedBytes ?: ByteArray(0),
+                                bytes = ByteArray(0),
                                 ext = ext,
                                 plainSourceFile = plainSourceFile,
-                                stage = "video-audio",
-                                startItemIdx = 1,
+                                randomAccessSource = null,
+                                stage = "audio",
+                                startItemIdx = 0,
                                 nowMillis = now,
                                 out = newEntities,
                             )
+                        } else if (att.isEncrypted && sealedShownPath != null) {
+                            vault?.openSealedFileReader(sealedShownPath)?.asThreadSafeSource()?.use { ts ->
+                                emitAudioWindowEntities(
+                                    att = att,
+                                    ownerKind = ownerKind,
+                                    modelVersion = modelVersion,
+                                    contentHash = contentHash,
+                                    bytes = ByteArray(0),
+                                    ext = ext,
+                                    plainSourceFile = null,
+                                    randomAccessSource = ts,
+                                    stage = "audio",
+                                    startItemIdx = 0,
+                                    nowMillis = now,
+                                    out = newEntities,
+                                )
+                            }
                         }
                     }
-                    GalleryKind.Sound -> {
-                        emitAudioWindowEntities(
-                            att = att,
-                            ownerKind = ownerKind,
-                            modelVersion = modelVersion,
-                            contentHash = contentHash,
-                            bytes = resolvedBytes ?: ByteArray(0),
-                            ext = ext,
-                            plainSourceFile = plainSourceFile,
-                            stage = "audio",
-                            startItemIdx = 0,
-                            nowMillis = now,
-                            out = newEntities,
-                        )
-                    }
                     GalleryKind.Other -> {
-                        val docBytes = resolvedBytes ?: continue
+                        val docBytes = if (ext !in STRUCTURED_DOC_EXTENSIONS) {
+                            readAttachmentPrefix(att.storedName, att.containerUuid, MAX_PLAIN_TEXT_INDEX_BYTES) ?: continue
+                        } else {
+                            resolvedBytes ?: continue
+                        }
                         val extracted = extractAttachmentTextFromBytes(docBytes, att.displayName, ext) ?: continue
                         val chunks = SemanticTextChunker.chunkNote(att.displayName, extracted, maxChunks = 12)
                         for (chunk in chunks) {
@@ -503,6 +570,7 @@ class DesktopSemanticIndexer(
         bytes: ByteArray,
         ext: String,
         plainSourceFile: File?,
+        randomAccessSource: RandomAccessByteSource? = null,
         stage: String,
         startItemIdx: Int,
         nowMillis: Long,
@@ -514,6 +582,7 @@ class DesktopSemanticIndexer(
                 extension = ext,
                 allowTempFile = !att.isEncrypted,
                 sourceFile = plainSourceFile,
+                randomAccessSource = randomAccessSource,
             )
         }.orEmpty()
         val baseLabel = att.legend ?: att.displayName
@@ -650,14 +719,95 @@ class DesktopSemanticIndexer(
         }
     }
 
-    internal suspend fun readAttachmentBytes(storedName: String, encryptedContainerUuid: String?): ByteArray? = withContext(Dispatchers.IO) {
+    internal fun fastReaderFingerprint(reader: RandomAccessByteSource): String {
+        val len = reader.size
+        val headSize = minOf(65_536L, len).toInt()
+        val tailStart = (len - 65_536L).coerceAtLeast(headSize.toLong())
+        val tailSize = (len - tailStart).toInt().coerceAtLeast(0)
+        val baos = ByteArrayOutputStream(headSize + tailSize)
+        if (headSize > 0) {
+            val head = ByteArray(headSize)
+            var pos = 0
+            while (pos < headSize) {
+                val n = reader.readAt(pos.toLong(), head, pos, headSize - pos)
+                if (n <= 0) break
+                pos += n
+            }
+            if (pos > 0) baos.write(head, 0, pos)
+        }
+        if (tailSize > 0) {
+            val tail = ByteArray(tailSize)
+            var pos = 0
+            while (pos < tailSize) {
+                val n = reader.readAt(tailStart + pos, tail, pos, tailSize - pos)
+                if (n <= 0) break
+                pos += n
+            }
+            if (pos > 0) baos.write(tail, 0, pos)
+        }
+        return "$len:${md5Hex(baos.toByteArray())}"
+    }
+
+    private fun maxInMemoryAttachmentBytes(): Long =
+        minOf(memoryForAnImport() / 3L, Int.MAX_VALUE - 8L)
+
+    private suspend fun readAttachmentPrefix(
+        storedName: String,
+        encryptedContainerUuid: String?,
+        maxBytes: Int,
+    ): ByteArray? = withContext(Dispatchers.IO) {
         if (encryptedContainerUuid != null) {
             val v = vault ?: return@withContext null
             val shownPath = v.shownPathOf(encryptedContainerUuid, storedName) ?: return@withContext null
             val reader = v.openSealedFileReader(shownPath) ?: return@withContext null
             try {
                 reader.use { r ->
-                    if (r.size <= 0L || r.size > MAX_ATTACHMENT_BYTES) return@withContext null
+                    if (r.size <= 0L) return@withContext null
+                    val take = minOf(r.size, maxBytes.toLong()).toInt()
+                    val out = ByteArray(take)
+                    var pos = 0
+                    while (pos < take) {
+                        val n = r.readAt(pos.toLong(), out, pos, minOf(65_536, take - pos))
+                        if (n <= 0) break
+                        pos += n
+                    }
+                    if (pos == take) out else null
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                null
+            }
+        } else {
+            val f = File("${storage.getStoragePath()}/$storedName")
+            if (!f.isFile || f.length() <= 0L) return@withContext null
+            val take = minOf(f.length(), maxBytes.toLong()).toInt()
+            val out = ByteArray(take)
+            var pos = 0
+            try {
+                FileInputStream(f).use { stream ->
+                    while (pos < take) {
+                        val n = stream.read(out, pos, take - pos)
+                        if (n <= 0) break
+                        pos += n
+                    }
+                }
+                if (pos == take) out else null
+            } catch (_: Throwable) {
+                null
+            }
+        }
+    }
+
+    internal suspend fun readAttachmentBytes(storedName: String, encryptedContainerUuid: String?): ByteArray? = withContext(Dispatchers.IO) {
+        val maxBytes = maxInMemoryAttachmentBytes()
+        if (encryptedContainerUuid != null) {
+            val v = vault ?: return@withContext null
+            val shownPath = v.shownPathOf(encryptedContainerUuid, storedName) ?: return@withContext null
+            val reader = v.openSealedFileReader(shownPath) ?: return@withContext null
+            try {
+                reader.use { r ->
+                    if (r.size <= 0L || r.size > maxBytes) return@withContext null
                     val out = ByteArray(r.size.toInt())
                     var pos = 0
                     while (pos < out.size) {
@@ -675,7 +825,7 @@ class DesktopSemanticIndexer(
         } else {
             val path = "${storage.getStoragePath()}/$storedName"
             val f = File(path)
-            if (!f.isFile || f.length() <= 0L || f.length() > MAX_ATTACHMENT_BYTES) return@withContext null
+            if (!f.isFile || f.length() <= 0L || f.length() > maxBytes) return@withContext null
             storage.readFile(path)
         }
     }

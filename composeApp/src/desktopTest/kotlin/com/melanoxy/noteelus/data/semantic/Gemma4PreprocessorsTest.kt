@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.data.semantic
 
+import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
+import com.melanoxy.noteelus.data.services.resolveDesktopBinary
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
@@ -116,6 +118,71 @@ class Gemma4PreprocessorsTest {
 
         val capped = Gemma4AudioPreprocessor.extractFeatureWindows(waveform, maxWindows = 2)
         assertEquals(2, capped.size)
+    }
+
+    @Test
+    fun randomAccessWavDecodesWithoutTempFileAndRespectsDurationCap() {
+        val wav = buildPcm16MonoWav(sampleRate = 16_000, numSamples = 16_000 * 3) // 3s
+        val source = object : RandomAccessByteSource {
+            override val size: Long = wav.size.toLong()
+            override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
+                if (position < 0L || position >= size || length <= 0) return 0
+                val p = position.toInt()
+                val n = minOf(length, wav.size - p)
+                wav.copyInto(buffer, offset, p, p + n)
+                return n
+            }
+            override fun close() = Unit
+        }
+        val decoded = assertNotNull(
+            Gemma4AudioPreprocessor.decodeTo16kMono(
+                audioBytes = ByteArray(0),
+                extension = "wav",
+                allowTempFile = false,
+                randomAccessSource = source,
+                maxDurationSeconds = 1,
+            )
+        )
+        assertEquals(16_000, decoded.size)
+        assertTrue(decoded.any { kotlin.math.abs(it) > 0.1f })
+
+        val ffmpeg = resolveDesktopBinary("ffmpeg")
+        if (ffmpeg != null) {
+            val mp3Out = File.createTempFile("noteelus_test_src_", ".mp3")
+            val wavIn = File.createTempFile("noteelus_test_in_", ".wav")
+            try {
+                wavIn.writeBytes(wav)
+                val p = ProcessBuilder(ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", wavIn.absolutePath, mp3Out.absolutePath)
+                    .start()
+                if (p.waitFor() == 0 && mp3Out.length() > 0L) {
+                    val mp3Bytes = mp3Out.readBytes()
+                    val mp3Source = object : RandomAccessByteSource {
+                        override val size: Long = mp3Bytes.size.toLong()
+                        override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
+                            if (position < 0L || position >= size || length <= 0) return 0
+                            val pos = position.toInt()
+                            val n = minOf(length, mp3Bytes.size - pos)
+                            mp3Bytes.copyInto(buffer, offset, pos, pos + n)
+                            return n
+                        }
+                        override fun close() = Unit
+                    }
+                    val streamed = assertNotNull(
+                        Gemma4AudioPreprocessor.decodeTo16kMono(
+                            audioBytes = ByteArray(0),
+                            extension = "mp3",
+                            allowTempFile = false,
+                            randomAccessSource = mp3Source,
+                            maxDurationSeconds = 2,
+                        )
+                    )
+                    assertTrue(streamed.size in 16_000..33_000, "Expected ~2s streamed samples, got ${streamed.size}")
+                }
+            } finally {
+                mp3Out.delete()
+                wavIn.delete()
+            }
+        }
     }
 
     private fun buildPcm16MonoWav(sampleRate: Int, numSamples: Int): ByteArray {

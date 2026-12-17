@@ -47,7 +47,7 @@ Complementary to the existing Google Drive agent entrypoint (`AGENTS.md`, `INDEX
   - Deletion (`trash_note`) only moves notes to the recoverable Corbeille; permanent deletion (`deleteNoteForever`, `emptyTrash`) is never exposed.
 - **Sensitive subsystems:**
   - **Maccy Clipboard History:** Separate opt-in toggle `mcp.clipboardEnabled` (default `false`); still excludes concealed/password-manager entries and respects `AppLock`.
-  - **`attach_file` local path guard:** Canonicalizes symlinks and blocks sensitive paths (`~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.kube`, `~/.netrc`, `~/.npmrc`, `~/.config/gh`, OS Keychains, system credential paths, and Noteelus's own `appDataDirectory()`). Enforces a 50 MiB file limit.
+  - **`attach_file` local path guard:** Canonicalizes symlinks and blocks sensitive paths (`~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.kube`, `~/.netrc`, `~/.npmrc`, `~/.config/gh`, OS Keychains, system credential paths, and Noteelus's own `appDataDirectory()`). Streams files directly from disk into Noteelus storage without a fixed size cap.
 
 ---
 
