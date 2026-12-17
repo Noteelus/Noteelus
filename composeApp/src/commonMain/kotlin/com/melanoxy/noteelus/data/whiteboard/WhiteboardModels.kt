@@ -57,10 +57,17 @@ enum class BoardStrokeStyle {
 }
 
 @Serializable
-enum class BoardStrokeWidth(val px: Float) {
-    THIN(1.5f),
-    MEDIUM(2.5f),
-    THICK(4.2f),
+enum class BoardStrokeWidth(
+    val px: Float,
+    val penPx: Float,
+    val highlighterPx: Float,
+) {
+    THIN(px = 1.5f, penPx = 2f, highlighterPx = 14f),
+    MEDIUM(px = 3.2f, penPx = 5f, highlighterPx = 26f),
+    THICK(px = 7.0f, penPx = 12f, highlighterPx = 44f),
+    ;
+
+    fun freehandPx(isHighlighter: Boolean): Float = if (isHighlighter) highlighterPx else penPx
 }
 
 @Serializable

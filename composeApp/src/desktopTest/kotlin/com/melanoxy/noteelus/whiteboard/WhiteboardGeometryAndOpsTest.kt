@@ -12,6 +12,7 @@ import com.melanoxy.noteelus.data.whiteboard.BoardElement
 import com.melanoxy.noteelus.data.whiteboard.BoardFillStyle
 import com.melanoxy.noteelus.data.whiteboard.BoardPoint
 import com.melanoxy.noteelus.data.whiteboard.BoardShapeKind
+import com.melanoxy.noteelus.data.whiteboard.BoardStrokeWidth
 import com.melanoxy.noteelus.data.whiteboard.BoardZOrderOp
 import com.melanoxy.noteelus.data.whiteboard.ResizeHandle
 import com.melanoxy.noteelus.data.whiteboard.WhiteboardDocument
@@ -19,6 +20,8 @@ import com.melanoxy.noteelus.data.whiteboard.WhiteboardGeometry
 import com.melanoxy.noteelus.data.whiteboard.WhiteboardHistory
 import com.melanoxy.noteelus.data.whiteboard.WhiteboardJsonCodec
 import com.melanoxy.noteelus.data.whiteboard.WhiteboardOperations
+import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardEditorState
+import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardTool
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -186,5 +189,48 @@ class WhiteboardGeometryAndOpsTest {
         }
         assertEquals(100, undoCount)
         assertNotNull(history.redo(cur))
+    }
+
+    @Test
+    fun strokeWidthsAreClearlySeparatedAndFreehandAddDoesNotMutatePreviousStroke() {
+        // Visually distinct step ratios for shapes/connectors, pen, and highlighter
+        assertTrue(BoardStrokeWidth.MEDIUM.px >= BoardStrokeWidth.THIN.px * 1.8f)
+        assertTrue(BoardStrokeWidth.THICK.px >= BoardStrokeWidth.MEDIUM.px * 1.8f)
+        assertTrue(BoardStrokeWidth.MEDIUM.penPx >= BoardStrokeWidth.THIN.penPx * 2.0f)
+        assertTrue(BoardStrokeWidth.THICK.penPx >= BoardStrokeWidth.MEDIUM.penPx * 2.0f)
+        assertTrue(BoardStrokeWidth.MEDIUM.highlighterPx > BoardStrokeWidth.THIN.highlighterPx)
+        assertTrue(BoardStrokeWidth.THICK.highlighterPx > BoardStrokeWidth.MEDIUM.highlighterPx)
+
+        // Bounds expand cleanly with stroke thickness for freehand elements
+        val thinPen = BoardElement.Freehand(
+            id = "pen_s",
+            strokeWidth = BoardStrokeWidth.THIN,
+            points = listOf(BoardPoint(0f, 0f), BoardPoint(100f, 0f)),
+        )
+        val thickPen = thinPen.copy(id = "pen_l", strokeWidth = BoardStrokeWidth.THICK)
+        assertTrue(WhiteboardGeometry.boundsOf(thickPen).height > WhiteboardGeometry.boundsOf(thinPen).height)
+
+        // Drawing freehand strokes via addElement leaves nothing selected so switching thickness
+        // before the next stroke never overwrites the previous stroke
+        val state = WhiteboardEditorState(WhiteboardDocument())
+        state.selectTool(WhiteboardTool.PEN)
+        state.defaultStrokeWidth = BoardStrokeWidth.THIN
+        state.addElement(thinPen)
+        assertTrue(state.selectedIds.isEmpty())
+
+        state.defaultStrokeWidth = BoardStrokeWidth.THICK
+        state.applyStyleToSelection { el ->
+            if (el is BoardElement.Freehand) el.copy(strokeWidth = BoardStrokeWidth.THICK) else el
+        }
+        val firstAfterSwitch = state.document.elements.first { it.id == "pen_s" } as BoardElement.Freehand
+        assertEquals(BoardStrokeWidth.THIN, firstAfterSwitch.strokeWidth)
+
+        // Explicitly selecting an existing stroke and changing thickness updates it
+        state.selectedIds = setOf("pen_s")
+        state.applyStyleToSelection { el ->
+            if (el is BoardElement.Freehand) el.copy(strokeWidth = BoardStrokeWidth.THICK) else el
+        }
+        val firstAfterSelectedEdit = state.document.elements.first { it.id == "pen_s" } as BoardElement.Freehand
+        assertEquals(BoardStrokeWidth.THICK, firstAfterSelectedEdit.strokeWidth)
     }
 }

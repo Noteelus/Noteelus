@@ -387,6 +387,12 @@ class WhiteboardEditorState(
         applyChange { WhiteboardOperations.distributeElements(it, selectedIds, op) }
     }
 
+    fun addElement(element: BoardElement) {
+        if (isReadOnly) return
+        applyChange { WhiteboardOperations.addElement(it, element) }
+        selectedIds = emptySet()
+    }
+
     fun addElementAndSelect(element: BoardElement, switchToSelect: Boolean = true, editText: Boolean = false) {
         if (isReadOnly) return
         applyChange { WhiteboardOperations.addElement(it, element) }

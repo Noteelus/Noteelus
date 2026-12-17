@@ -450,6 +450,7 @@ fun WhiteboardEditorCanvas(
                                 )
                             }
                             WhiteboardTool.PEN, WhiteboardTool.HIGHLIGHTER -> {
+                                down.consume()
                                 handleFreehandGesture(
                                     isHighlighter = state.activeTool == WhiteboardTool.HIGHLIGHTER,
                                     startWorld = startWorld,
@@ -1048,6 +1049,7 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.han
     val points = mutableListOf(startWorld)
     val strokeColor = if (isHighlighter && state.defaultStrokeColor == BoardColor.DEFAULT) BoardColor.GOLD else state.defaultStrokeColor
     val tempId = "el_${randomUUID.take(8)}"
+    state.selectedIds = emptySet()
     state.isActivelyInteracting = true
     try {
         state.previewElement = BoardElement.Freehand(
@@ -1092,7 +1094,7 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.han
         strokeWidth = state.defaultStrokeWidth,
         opacity = state.defaultOpacity,
     )
-    state.addElementAndSelect(finalized, switchToSelect = false)
+    state.addElement(finalized)
 }
 
 private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.handleEraserGesture(

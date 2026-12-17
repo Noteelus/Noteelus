@@ -89,7 +89,7 @@ object WhiteboardGeometry {
                         if (p.x > maxX) maxX = p.x
                         if (p.y > maxY) maxY = p.y
                     }
-                    val pad = element.strokeWidth.px * (if (element.isHighlighter) 2.5f else 1f)
+                    val pad = element.strokeWidth.freehandPx(element.isHighlighter) * 0.5f + 2f
                     BoardBounds(minX - pad, minY - pad, maxX + pad, maxY + pad)
                 }
             }
@@ -279,7 +279,7 @@ object WhiteboardGeometry {
                 bodyRect.expanded(toleranceWorld).contains(worldPoint)
         }
         is BoardElement.Freehand -> {
-            val thresh = toleranceWorld + element.strokeWidth.px * (if (element.isHighlighter) 2.2f else 0.7f)
+            val thresh = toleranceWorld + element.strokeWidth.freehandPx(element.isHighlighter) * 0.5f
             distanceToPolyline(worldPoint, element.points) <= thresh
         }
         is BoardElement.Connector -> {
