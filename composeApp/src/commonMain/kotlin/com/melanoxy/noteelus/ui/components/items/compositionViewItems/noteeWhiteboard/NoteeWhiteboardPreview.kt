@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -74,7 +73,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -145,7 +143,6 @@ import noteelus.composeapp.generated.resources.whiteboard_settings_name
 import noteelus.composeapp.generated.resources.whiteboard_settings_promote
 import noteelus.composeapp.generated.resources.whiteboard_settings_title
 import noteelus.composeapp.generated.resources.whiteboard_settings_width
-import noteelus.composeapp.generated.resources.whiteboard_source_linked_badge
 import noteelus.composeapp.generated.resources.whiteboard_tool_image
 import noteelus.composeapp.generated.resources.whiteboard_untitled_frame
 import org.jetbrains.compose.resources.stringResource
@@ -348,39 +345,6 @@ fun NoteeWhiteboardPreview(
                             fontFamily = sansFont,
                             fontSize = 11.5.sp,
                             color = colors.textMuted,
-                        )
-                    }
-                }
-            }
-
-            // Top-left title & linked badge
-            if (uiState.title.isNotBlank() || (uiState.linkedNoteUuid != null && !isExport)) {
-                Surface(
-                    modifier = Modifier.align(Alignment.TopStart).padding(10.dp),
-                    shape = RoundedCornerShape(999.dp),
-                    color = colors.cardBg.copy(alpha = if (isExport) 0.96f else 0.88f),
-                    border = BorderStroke(1.dp, colors.border),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        Icon(
-                            imageVector = if (uiState.linkedNoteUuid != null) ActionbarIconPack.FileSymlink else WhiteboardIcons.Whiteboard,
-                            contentDescription = null,
-                            tint = colors.accent,
-                            modifier = Modifier.size(13.dp),
-                        )
-                        Text(
-                            text = uiState.title.ifBlank { stringResource(Res.string.whiteboard_source_linked_badge) },
-                            fontFamily = sansFont,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = colors.text,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.widthIn(max = 220.dp),
                         )
                     }
                 }
