@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.236] - 2026-12-17
+- Replaced parallel **Agenda** sync loops with a single sequential `AgendaSyncCoordinator` (Drive pull -> Google Calendar events and reminders -> Google Tasks -> single Drive push) gated on Drive pull success, with optimistic Drive revision checks, duplicate `agenda.json` convergence, and structured sync diagnostics.
+- Rewrote **Google Tasks** bidirectional sync around deterministic `[noteelus:<localKey>]` ID markers and removed all title-matching and tombstone-based local deletion heuristics (`AgendaTaskDeduplication`), eliminating accidental task deletions across devices.
+- Unified **Agenda** day, weekly, and board tasks via Room migration v29 (`MIGRATION_28_29`) so every task has a board status (**To do** / **Waiting** / **Done**) plus an optional due date, and added per-subtask merge on Google Drive so concurrent subtask edits across devices are preserved.
+
 ## [1.0.230] - 2026-12-16
 - Fixed **Agenda** startup sync so Google Calendar and Google Tasks sync automatically trigger once Spaces finish loading from local storage, and added immediate local deduplication of bare duplicate tasks and phantom subtask copies whenever **Agenda** opens (including offline and cross-Space).
 
