@@ -43,14 +43,42 @@ class DesktopAutoStartTest {
         tempDir.deleteRecursively()
     }
 
+    private class FakeMacLoginItemBridge(
+        private val available: Boolean,
+        var enabled: Boolean = false,
+        var failEnable: Boolean = false,
+    ) : MacLoginItemBridge {
+        var registerCalls = 0
+        var unregisterCalls = 0
+        override fun isAvailable(): Boolean = available
+        override fun isEnabled(): Boolean = enabled
+        override fun setEnabled(enabled: Boolean): Boolean {
+            if (enabled) {
+                registerCalls++
+                if (failEnable) return false
+                this.enabled = true
+            } else {
+                unregisterCalls++
+                this.enabled = false
+            }
+            return true
+        }
+    }
+
     @Test
-    fun macOsLaunchAgentCreatesEscapedPlistWithBackgroundAndRemovesOnDisable() {
+    fun macOsLegacyLaunchAgentCreatesEscapedPlistWithAssociatedBundleAndRemovesOnDisable() {
         var exePath = "/Applications/Note & <App>/Contents/MacOS/Noteelus"
+        val commands = mutableListOf<List<String>>()
         val autoStart = DesktopAutoStart(
             os = DesktopAutoStartOs.MAC,
             userHome = tempDir,
             executablePathProvider = { exePath },
             environmentEnabled = { true },
+            commandRunner = { cmd ->
+                commands += cmd
+                AutoStartCommandResult(0, "")
+            },
+            macLoginItemBridge = FakeMacLoginItemBridge(available = false),
         )
 
         assertTrue(autoStart.isSupported())
@@ -62,6 +90,8 @@ class DesktopAutoStartTest {
 
         val plist = autoStart.macLaunchAgentFile.readText(Charsets.UTF_8)
         assertTrue(plist.contains("<string>${DesktopAutoStart.MAC_AGENT_LABEL}</string>"))
+        assertTrue(plist.contains("<key>AssociatedBundleIdentifiers</key>"))
+        assertTrue(plist.contains("<string>${DesktopAutoStart.MAC_BUNDLE_ID}</string>"))
         assertTrue(plist.contains("<string>/Applications/Note &amp; &lt;App&gt;/Contents/MacOS/Noteelus</string>"))
         assertTrue(plist.contains("<string>--background</string>"))
         assertTrue(plist.contains("<key>RunAtLoad</key>\n    <true/>"))
@@ -74,6 +104,46 @@ class DesktopAutoStartTest {
 
         assertTrue(autoStart.setEnabled(false))
         assertFalse(autoStart.isEnabled())
+        assertFalse(autoStart.macLaunchAgentFile.exists())
+        assertEquals(listOf(listOf("launchctl", "remove", DesktopAutoStart.MAC_AGENT_LABEL)), commands)
+    }
+
+    @Test
+    fun macOsSmAppServiceMigratesAndRemovesLegacyPlistWithoutRecreatingIt() {
+        val commands = mutableListOf<List<String>>()
+        val bridge = FakeMacLoginItemBridge(available = true, enabled = false)
+        val autoStart = DesktopAutoStart(
+            os = DesktopAutoStartOs.MAC,
+            userHome = tempDir,
+            executablePathProvider = { "/Applications/Noteelus.app/Contents/MacOS/Noteelus" },
+            environmentEnabled = { true },
+            commandRunner = { cmd ->
+                commands += cmd
+                AutoStartCommandResult(0, "")
+            },
+            macLoginItemBridge = bridge,
+        )
+
+        // Simulate a legacy plist left behind by an earlier version of Noteelus
+        autoStart.macLaunchAgentFile.parentFile.mkdirs()
+        autoStart.macLaunchAgentFile.writeText("<plist/>", Charsets.UTF_8)
+
+        assertTrue(autoStart.isEnabled())
+        autoStart.syncExecutablePathIfEnabled()
+
+        assertTrue(bridge.enabled)
+        assertEquals(1, bridge.registerCalls)
+        assertFalse(autoStart.macLaunchAgentFile.exists())
+        assertEquals(listOf(listOf("launchctl", "remove", DesktopAutoStart.MAC_AGENT_LABEL)), commands)
+        assertTrue(autoStart.isEnabled())
+
+        assertTrue(autoStart.setEnabled(false))
+        assertFalse(bridge.enabled)
+        assertFalse(autoStart.isEnabled())
+        assertFalse(autoStart.macLaunchAgentFile.exists())
+
+        assertTrue(autoStart.setEnabled(true))
+        assertTrue(bridge.enabled)
         assertFalse(autoStart.macLaunchAgentFile.exists())
     }
 
@@ -226,6 +296,8 @@ class DesktopAutoStartTest {
             userHome = tempDir,
             executablePathProvider = { "/Applications/Noteelus.app/Contents/MacOS/Noteelus" },
             environmentEnabled = { true },
+            commandRunner = { AutoStartCommandResult(0, "") },
+            macLoginItemBridge = FakeMacLoginItemBridge(available = true),
         )
         val coordinator = DesktopCaptureCoordinator(
             koin = koinApp.koin,

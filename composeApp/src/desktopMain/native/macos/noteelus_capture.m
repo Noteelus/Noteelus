@@ -13,6 +13,9 @@
 #if __has_include(<ScreenCaptureKit/ScreenCaptureKit.h>)
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
 #endif
+#if __has_include(<ServiceManagement/ServiceManagement.h>)
+#import <ServiceManagement/ServiceManagement.h>
+#endif
 #include <math.h>
 #include <stdatomic.h>
 #include <stdint.h>
@@ -3870,6 +3873,104 @@ int32_t ncap_mac_vk_for_ascii(int32_t asciiUpper) {
     }
     if (!gKeyboardLayoutLoaded) return -1;
     return gAsciiToMacVk[asciiUpper];
+}
+
+// ---- LOGIN ITEM (SMAppService, macOS 13+) ----
+
+static _Atomic int32_t gLaunchedAsLoginItem = 0;
+
+static void ncap_check_current_apple_event_for_login(void) {
+    NSAppleEventDescriptor *event = [[NSAppleEventManager sharedAppleEventManager] currentAppleEvent];
+    if (!event) return;
+    if (event.eventID == kAEOpenApplication) {
+        NSAppleEventDescriptor *prop = [event paramDescriptorForKeyword:keyAEPropData];
+        if (prop && prop.enumCodeValue == keyAELaunchedAsLogInItem) {
+            atomic_store(&gLaunchedAsLoginItem, 1);
+        }
+    }
+}
+
+void ncap_install_login_launch_observer(void) {
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        [[NSNotificationCenter defaultCenter]
+            addObserverForName:NSApplicationDidFinishLaunchingNotification
+                        object:nil
+                         queue:nil
+                    usingBlock:^(__unused NSNotification *note) {
+            ncap_check_current_apple_event_for_login();
+        }];
+    });
+    if ([NSThread isMainThread]) {
+        ncap_check_current_apple_event_for_login();
+    }
+}
+
+int32_t ncap_login_item_available(void) {
+#if __has_include(<ServiceManagement/ServiceManagement.h>)
+    if (@available(macOS 13.0, *)) {
+        if (NSClassFromString(@"SMAppService") == nil) return 0;
+        NSURL *bundleUrl = [[NSBundle mainBundle] bundleURL];
+        NSString *ext = bundleUrl.pathExtension.lowercaseString;
+        if ([ext isEqualToString:@"app"]) {
+            return 1;
+        }
+    }
+#endif
+    return 0;
+}
+
+int32_t ncap_login_item_is_enabled(void) {
+#if __has_include(<ServiceManagement/ServiceManagement.h>)
+    if (@available(macOS 13.0, *)) {
+        if (!ncap_login_item_available()) return 0;
+        return ([SMAppService mainAppService].status == SMAppServiceStatusEnabled) ? 1 : 0;
+    }
+#endif
+    return 0;
+}
+
+int32_t ncap_login_item_set_enabled(int32_t enabled, char *errBuf, int32_t errLen) {
+    if (errBuf && errLen > 0) errBuf[0] = '\0';
+#if __has_include(<ServiceManagement/ServiceManagement.h>)
+    if (@available(macOS 13.0, *)) {
+        if (!ncap_login_item_available()) {
+            ncap_write_err(nil, "SMAppService requires a packaged .app bundle on macOS 13+", errBuf, errLen);
+            return 0;
+        }
+        SMAppService *service = [SMAppService mainAppService];
+        NSError *err = nil;
+        if (enabled) {
+            if (service.status == SMAppServiceStatusEnabled) return 1;
+            BOOL ok = [service registerAndReturnError:&err];
+            if (ok || service.status == SMAppServiceStatusEnabled) return 1;
+            ncap_write_err(err, "Failed to register SMAppService mainApp", errBuf, errLen);
+            return 0;
+        } else {
+            if (service.status == SMAppServiceStatusNotRegistered) return 1;
+            BOOL ok = [service unregisterAndReturnError:&err];
+            if (ok || service.status == SMAppServiceStatusNotRegistered) return 1;
+            ncap_write_err(err, "Failed to unregister SMAppService mainApp", errBuf, errLen);
+            return 0;
+        }
+    }
+#endif
+    ncap_write_err(nil, "SMAppService unavailable", errBuf, errLen);
+    return 0;
+}
+
+int32_t ncap_was_launched_as_login_item(void) {
+    if (atomic_load(&gLaunchedAsLoginItem) != 0) return 1;
+#if __has_include(<ServiceManagement/ServiceManagement.h>)
+    if (@available(macOS 13.0, *)) {
+        if (ncap_login_item_available() &&
+            [SMAppService mainAppService].status == SMAppServiceStatusEnabled &&
+            [[NSProcessInfo processInfo] systemUptime] < 120.0) {
+            return 1;
+        }
+    }
+#endif
+    return 0;
 }
 
 #pragma clang diagnostic pop
