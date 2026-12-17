@@ -9,8 +9,9 @@ import androidx.compose.ui.graphics.ShaderBrush
  *
  * [TOPOGRAPHIC_CLUSTER_SHADER_SKSL] evaluates a smooth analytic-gradient metaball elevation
  * field per semantic cluster, rendering razor-sharp constant-pixel-width concentric contour
- * hairlines with Swisstopo index-contour hierarchy, delicate terrace elevation fill, and a
- * soft outer atmospheric halo (with IGN dithering to eliminate 8-bit banding).
+ * hairlines with subtle plateau tint and soft outer glow (IGN-dithered to avoid banding).
+ * Cluster peak elevation is normalized by member count so small 2-node groups show only 2–3
+ * quiet rings while larger clusters show fuller topographic relief (up to 5–6 rings).
  */
 internal object NotesMapShaders {
 
@@ -84,49 +85,48 @@ half4 main(float2 fragCoord) {
         : baseCol;
 
     // 1. Soft outer atmospheric halo + delicate terraced plateau fill
-    float outerHalo = smoothstep(0.02, 0.21, h) * (1.0 - smoothstep(0.20, 0.42, h));
-    float innerFill = smoothstep(0.18, 0.88, h);
+    float outerHalo = smoothstep(0.04, 0.22, h) * (1.0 - smoothstep(0.21, 0.42, h));
+    float innerFill = smoothstep(0.19, 0.85, h);
     float fillAlpha = uIsDark > 0.5
-        ? (outerHalo * (0.085 + 0.045 * uFocusBoost) + innerFill * (0.095 + 0.055 * uFocusBoost))
-        : (outerHalo * (0.040 + 0.022 * uFocusBoost) + innerFill * (0.058 + 0.028 * uFocusBoost));
+        ? (outerHalo * (0.068 + 0.038 * uFocusBoost) + innerFill * (0.082 + 0.048 * uFocusBoost))
+        : (outerHalo * (0.034 + 0.018 * uFocusBoost) + innerFill * (0.048 + 0.024 * uFocusBoost));
 
     // Gentle local illumination near the focused node's summit
     if (uFocusPos.x > -5000.0 && uFocusBoost > 0.01) {
-        float2 fd = (fragCoord - uFocusPos) / max(105.0 * uDensity, 1.0);
+        float2 fd = (fragCoord - uFocusPos) / max(100.0 * uDensity, 1.0);
         float fFall = 1.0 / (1.0 + dot(fd, fd) * 2.2);
-        fillAlpha += (fFall * fFall) * (uIsDark > 0.5 ? 0.085 : 0.040) * uFocusBoost;
+        fillAlpha += (fFall * fFall) * (uIsDark > 0.5 ? 0.078 : 0.036) * uFocusBoost;
     }
 
-    // 2. Crisp constant-pixel-width Swiss topographic contour hairlines (8 concentric levels)
-    float hMin = 0.21;
-    float stepH = 0.090;
+    // 2. Crisp constant-pixel-width Swiss topographic contour hairlines (2-6 adaptive levels)
+    float hMin = 0.22;
+    float stepH = 0.106;
     float u = (h - hMin) / stepH;
     float idx = floor(u + 0.5);
     float lineAlpha = 0.0;
 
-    if (idx >= 0.0 && idx <= 7.0 && h >= hMin - 0.035) {
+    if (idx >= 0.0 && idx <= 5.0 && h >= hMin - 0.035) {
         float dh = abs(u - idx) * stepH;
         float distPx = dh / max(gLen, 0.00045);
         // Taper cleanly on flat summit caps so high peaks never turn into thick blobs
         float gradCrisp = smoothstep(0.00025, 0.00145, gLen);
-        float isIndexLine = (idx < 0.5 || abs(idx - 3.0) < 0.5 || abs(idx - 6.0) < 0.5) ? 1.0 : 0.0;
-        float halfW = (0.50 + 0.10 * isIndexLine) * uDensity;
+        float isIndexLine = (idx < 0.5 || abs(idx - 3.0) < 0.5) ? 1.0 : 0.0;
+        float halfW = (0.48 + 0.10 * isIndexLine) * uDensity;
         float aa = max(0.65, 0.52 * uDensity);
         float lineMask = (1.0 - smoothstep(halfW - aa * 0.45, halfW + aa * 0.75, distPx)) * gradCrisp;
 
-        // Swisstopo visual hierarchy: crisp outermost silhouette + index contours, delicate intermediates
         float levelWeight = idx < 0.5
             ? 1.06
-            : (0.76 + 0.22 * isIndexLine + 0.14 * (idx / 7.0));
+            : (0.78 + 0.20 * isIndexLine + 0.12 * (idx / 5.0));
         float baseLineOpacity = uIsDark > 0.5
-            ? (0.33 + 0.17 * uFocusBoost)
-            : (0.30 + 0.15 * uFocusBoost);
-        lineAlpha = clamp(lineMask * baseLineOpacity * levelWeight, 0.0, 0.78);
+            ? (0.31 + 0.16 * uFocusBoost)
+            : (0.28 + 0.14 * uFocusBoost);
+        lineAlpha = clamp(lineMask * baseLineOpacity * levelWeight, 0.0, 0.76);
     }
 
     // Subtle IGN dither on soft fill to prevent 8-bit gradient banding
     float ign = fract(52.9829189 * fract(dot(fragCoord, float2(0.06711056, 0.00583715))));
-    fillAlpha = clamp(fillAlpha + (ign - 0.5) * (0.7 / 255.0), 0.0, 0.38);
+    fillAlpha = clamp(fillAlpha + (ign - 0.5) * (0.7 / 255.0), 0.0, 0.36);
 
     // Composite crisp contour line over translucent topographic fill (premultiplied alpha)
     float3 outRgb = lineCol * lineAlpha + fillCol * fillAlpha * (1.0 - lineAlpha);

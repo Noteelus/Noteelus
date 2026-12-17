@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.242] - 2026-12-17
+- Refined the **Notes Map** Swiss Topographic Field: restored connectivity-scaled dot shapes with specular glints, original on-line borderless `%` similarity pills, and cluster-size-proportional contour relief (2 quiet rings for 2-node pairs up to 5–6 rings for larger clusters).
+
 ## [1.0.241] - 2026-12-17
 - Redesigned the **Notes Map** canvas as a minimalist **Swiss Topographic Field** powered by a real-time multiplatform SkSL/AGSL elevation-contour shader (Desktop, iOS, and Android 13+ with Canvas fallback): crisp analytic-gradient Swisstopo contour hairlines with subtle plateau tint and outer glow around each semantic cluster, an adaptive `+` architectural survey grid, understated single-ring focus selection with curved directional similarity arrows and tucked `%` badges, and per-island texture caching for zero-cost panning and inspector transitions.
 

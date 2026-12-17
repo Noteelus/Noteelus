@@ -29,9 +29,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -44,7 +42,6 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -60,15 +57,11 @@ import com.melanoxy.noteelus.ui.theme.accentColorOf
 import com.melanoxy.noteelus.ui.theme.containerSwatchOf
 import kotlinx.coroutines.launch
 import kotlin.math.abs
-import kotlin.math.atan2
-import kotlin.math.cos
 import kotlin.math.exp
-import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sin
 import kotlin.math.sqrt
 
 internal class NotesMapTopoInteractionState(initialSelectedId: String?) {
@@ -98,7 +91,10 @@ private data class TopographicIsland(
     val fallbackRadiusY: Float,
 )
 
-private data class NeighborSimilarityBadge(
+private data class EdgePctCandidate(
+    val p1: Offset,
+    val ctrl: Offset,
+    val p2: Offset,
     val weight: Float,
     val tint: Color,
 )
@@ -106,14 +102,17 @@ private data class NeighborSimilarityBadge(
 private fun nodeColorOf(node: NotesMapNode, defaultAccent: AccentColor): Color =
     node.containerColor?.let(::containerSwatchOf) ?: accentColorOf(node.spaceAccentColor ?: defaultAccent)
 
-private fun swissNodeRadiusPx(
+private fun originalNodeRadiusPx(
     node: NotesMapNode,
     densityPx: Float,
+    isLocalRadar: Boolean,
+    localCenterId: String?,
 ): Float {
-    if (node.kind != NotesMapNodeKind.NOTE) return 5.2f * densityPx
+    if (isLocalRadar && node.id == localCenterId) return 11.5f * densityPx
+    if (node.kind != NotesMapNodeKind.NOTE) return 4.6f * densityPx
     if (!node.isIndexed) return 4.6f * densityPx
-    val degree = (node.explicitLinkCount + node.semanticNeighborCount).coerceAtMost(6)
-    return (5.1f + degree * 0.18f) * densityPx
+    val degree = (node.explicitLinkCount + node.semanticNeighborCount).coerceAtMost(8)
+    return (5.2f + degree * 0.45f) * densityPx
 }
 
 private fun evalQuadPoint(a: Offset, c: Offset, b: Offset, t: Float): Offset {
@@ -180,7 +179,7 @@ internal fun SwissTopographicCanvas(
                 rippleAnim.snapTo(0f)
                 rippleAnim.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(durationMillis = 620, easing = FastOutSlowInEasing),
+                    animationSpec = tween(durationMillis = 560, easing = FastOutSlowInEasing),
                 )
             }
         }
@@ -198,7 +197,7 @@ internal fun SwissTopographicCanvas(
         searchMatchingIds,
     ) {
         graph.nodes.sortedWith(
-            compareByDescending<NotesMapNode> { it.id == selectedNodeId || it.id == hoveredNodeId }
+            compareByDescending<NotesMapNode> { it.id == hoveredNodeId || it.id == selectedNodeId }
                 .thenByDescending { it.id == openNodeId }
                 .thenByDescending { it.id in searchMatchingIds }
                 .thenByDescending { it.id in focusedNeighborhood }
@@ -280,7 +279,7 @@ internal fun SwissTopographicCanvas(
                                             zoom = latestZoom,
                                             panOffset = latestPanOffset,
                                         )
-                                        val hit = findSwissHitNode(pos, latestNodes, vp, hitPadPx = 15f * density)
+                                        val hit = findSwissHitNode(pos, latestNodes, vp, hitPadPx = 14f * density)
                                         latestOnHoverNode(hit?.id)
                                     }
                                 }
@@ -308,7 +307,7 @@ internal fun SwissTopographicCanvas(
                                 zoom = latestZoom,
                                 panOffset = latestPanOffset,
                             )
-                            val hit = findSwissHitNode(pos, latestNodes, vp, hitPadPx = 15f * density)
+                            val hit = findSwissHitNode(pos, latestNodes, vp, hitPadPx = 14f * density)
                             val prevNode = lastTapNode
                             val prevMark = lastTapMark
                             val isRapidSecondTap = prevNode != null &&
@@ -353,7 +352,7 @@ internal fun SwissTopographicCanvas(
                 accentColor = accentColor,
             )
 
-            // 2. Real-Time SkSL Organic Topographic Contour Field (per-island cached bitmaps: 0% shader cost on pan/inspector slide)
+            // 2. Real-Time SkSL Organic Topographic Contour Field (per-island cached & sized by cluster member count)
             drawCachedTopographicField(
                 topoCache = topoCache,
                 shaderKit = shaderKit,
@@ -369,12 +368,9 @@ internal fun SwissTopographicCanvas(
 
             // 3. Concentric Dashed Similarity Rings (Local mode only)
             if (isLocalRadar) {
-                val centerNode = localCenterId?.let { nodeById[it] }
-                val heroTint = centerNode?.let { nodeColorOf(it, defaultAccent) } ?: accentColor
                 drawSwissLocalRadarRings(
                     radarCenter = vp.toScreen(0f, 0f),
                     vpScale = vp.scale,
-                    heroTint = heroTint,
                     textMuted = textMuted,
                     textHint = textHint,
                     isDark = isDark,
@@ -383,8 +379,8 @@ internal fun SwissTopographicCanvas(
                 )
             }
 
-            // 4. Curved Directional Similarity Arcs with Swiss Chevron Arrowheads
-            val neighborBadges = drawSwissConnections(
+            // 4. Luminous Fine Curved Bezier Filaments (exact original style)
+            val edgePctBadges = drawOriginalFilaments(
                 graph = graph,
                 nodeById = nodeById,
                 vp = vp,
@@ -394,15 +390,15 @@ internal fun SwissTopographicCanvas(
                 searchMatchingIds = searchMatchingIds,
                 hasActiveSearch = hasActiveSearch,
                 similarityThreshold = similarityThreshold,
-                isDark = isDark,
+                accentColor = accentColor,
                 linkColor = linkColor,
                 textMuted = textMuted,
                 defaultAccent = defaultAccent,
                 attachmentDash = attachmentDash,
             )
 
-            // 5. Architectural Flat Nodes & Precision Swiss Target Reticle
-            drawSwissNodes(
+            // 5. Original Jewel-Like Nodes with Specular Glint & Clean Focus Rings
+            drawOriginalNodes(
                 graph = graph,
                 vp = vp,
                 isLocalRadar = isLocalRadar,
@@ -415,17 +411,16 @@ internal fun SwissTopographicCanvas(
                 searchMatchingIds = searchMatchingIds,
                 hasActiveSearch = hasActiveSearch,
                 rippleProgress = rippleProgress,
-                isDark = isDark,
                 windowBg = windowBg,
                 accentColor = accentColor,
                 defaultAccent = defaultAccent,
             )
 
-            // 6. Clean Swiss Editorial Typography + Tucked Hairline '%' Badges
-            val maxLabelX = (w - rightInsetPx - 12.dp.toPx()).coerceAtLeast(120f)
-            drawSwissNodeLabels(
+            // 6. Original Borderless Editorial Labels + Quiet On-Line Similarity % Badges
+            val maxLabelX = (w - rightInsetPx - 8.dp.toPx()).coerceAtLeast(100f)
+            val placedLabelRects = ArrayList<Rect>(64)
+            drawOriginalNodeLabels(
                 labelOrder = labelOrder,
-                allNodes = graph.nodes,
                 vp = vp,
                 isLocalRadar = isLocalRadar,
                 localCenterId = localCenterId,
@@ -434,18 +429,28 @@ internal fun SwissTopographicCanvas(
                 hoveredNodeId = hoveredNodeId,
                 focusedId = focusedId,
                 focusedNeighborhood = focusedNeighborhood,
-                neighborBadges = neighborBadges,
                 searchMatchingIds = searchMatchingIds,
                 hasActiveSearch = hasActiveSearch,
                 zoom = zoom,
                 maxLabelX = maxLabelX,
-                isDark = isDark,
                 windowBg = windowBg,
                 cardBg = cardBg,
                 textColor = textColor,
                 textMuted = textMuted,
+                defaultAccent = defaultAccent,
                 textMeasurer = textMeasurer,
+                placedLabelRects = placedLabelRects,
             )
+
+            if (edgePctBadges.isNotEmpty()) {
+                drawOriginalEdgeSimilarityBadges(
+                    edgePctBadges = edgePctBadges,
+                    maxLabelX = maxLabelX,
+                    windowBg = windowBg,
+                    textMeasurer = textMeasurer,
+                    placedLabelRects = placedLabelRects,
+                )
+            }
         }
     }
 }
@@ -461,7 +466,6 @@ private fun DrawScope.drawSwissSurveyGrid(
     val h = size.height
     if (w < 4f || h < 4f) return
 
-    // Whisper-subtle architectural vignette / studio ambient depth
     if (isDark) {
         drawRect(
             brush = Brush.radialGradient(
@@ -487,7 +491,6 @@ private fun DrawScope.drawSwissSurveyGrid(
         )
     }
 
-    // Adaptive power-of-2 Swiss drafting sheet major cell spacing (~116dp at 1x)
     var majorStep = 116f * density * zoom
     while (majorStep < 78f * density) majorStep *= 2f
     while (majorStep > 176f * density) majorStep *= 0.5f
@@ -499,7 +502,6 @@ private fun DrawScope.drawSwissSurveyGrid(
     val lineColor = if (isDark) Color.White.copy(alpha = 0.046f) else Color.Black.copy(alpha = 0.052f)
     val lineStroke = 0.65.dp.toPx()
 
-    // 1. Hairline major survey grid lines
     var gx = originX
     while (gx < w) {
         drawLine(color = lineColor, start = Offset(gx, 0f), end = Offset(gx, h), strokeWidth = lineStroke)
@@ -511,7 +513,6 @@ private fun DrawScope.drawSwissSurveyGrid(
         gy += majorStep
     }
 
-    // 2. Subtle 4x4 micro-dot lattice inside each major cell (skipping exact grid intersections)
     val subOriginX = ((vp.originScreen.x % subStep) + subStep) % subStep
     val subOriginY = ((vp.originScreen.y % subStep) + subStep) % subStep
     val dotColor = if (isDark) Color.White.copy(alpha = 0.092f) else Color.Black.copy(alpha = 0.088f)
@@ -530,7 +531,6 @@ private fun DrawScope.drawSwissSurveyGrid(
         dx += subStep
     }
 
-    // 3. Crisp '+' architectural survey crosshairs at every major grid intersection
     val crossArm = 4.6.dp.toPx()
     val crossStroke = 0.85.dp.toPx()
     val crossBase = if (isDark) Color.White.copy(alpha = 0.21f) else Color.Black.copy(alpha = 0.19f)
@@ -547,18 +547,8 @@ private fun DrawScope.drawSwissSurveyGrid(
                     crossColor = lerp(crossBase, accentColor.copy(alpha = if (isDark) 0.56f else 0.48f), lift * 0.65f)
                 }
             }
-            drawLine(
-                color = crossColor,
-                start = Offset(gx - crossArm, gy),
-                end = Offset(gx + crossArm, gy),
-                strokeWidth = crossStroke,
-            )
-            drawLine(
-                color = crossColor,
-                start = Offset(gx, gy - crossArm),
-                end = Offset(gx, gy + crossArm),
-                strokeWidth = crossStroke,
-            )
+            drawLine(color = crossColor, start = Offset(gx - crossArm, gy), end = Offset(gx + crossArm, gy), strokeWidth = crossStroke)
+            drawLine(color = crossColor, start = Offset(gx, gy - crossArm), end = Offset(gx, gy + crossArm), strokeWidth = crossStroke)
             gy += majorStep
         }
         gx += majorStep
@@ -592,7 +582,6 @@ private fun buildTopographicIslands(
             rawGroups += Triple(cluster.id, cColor, members)
         }
     } else {
-        // Fallback: group indexed notes by Space when no formal semantic clusters exist yet
         val bySpace = graph.nodes.filter { it.isIndexed }.groupBy { it.spaceId }
         for ((spaceId, members) in bySpace) {
             if (members.size < 2) continue
@@ -633,22 +622,22 @@ private fun buildTopographicIslands(
             if (pt.y > maxY) maxY = pt.y
         }
         val rmsSpread = sqrt(sumDistSq / memberPts.size.coerceAtLeast(1))
-        val effectiveSpread = max(rmsSpread, 54f * densityPx)
+        val minEffective = if (members.size <= 2) 38f * densityPx else 50f * densityPx
+        val effectiveSpread = max(rmsSpread, minEffective)
 
-        val sigmaNode = (effectiveSpread * 0.54f).coerceIn(44f * densityPx, 148f * densityPx)
-        val sigmaBasin = (effectiveSpread * 0.88f).coerceIn(78f * densityPx, 236f * densityPx)
+        val sigmaNode = (effectiveSpread * (if (members.size <= 2) 0.40f else 0.53f)).coerceIn(32f * densityPx, 128f * densityPx)
+        val sigmaBasin = (effectiveSpread * (if (members.size <= 2) 0.64f else 0.84f)).coerceIn(50f * densityPx, 200f * densityPx)
         val invNodeSq = 1f / (sigmaNode * sigmaNode)
         val invBasinSq = 1f / (sigmaBasin * sigmaBasin)
 
         val focusedMember = memberPts.firstOrNull { it.first.id == focusedId }
         val isFocusedIsland = focusedMember != null
 
-        // Reduce to at most 11 node lobes by greedily merging nearest pairs when cluster is large
         data class WeightedPt(var x: Float, var y: Float, var weight: Float)
         val reduced = memberPts.map { (node, pt, deg) ->
             val w = when {
-                node.id == focusedId -> 1.48f
-                isLocalRadar && node.id == localCenterId -> 1.52f
+                node.id == focusedId -> 1.44f
+                isLocalRadar && node.id == localCenterId -> 1.50f
                 deg >= 4 -> 1.15f
                 else -> 1.0f
             }
@@ -688,10 +677,11 @@ private fun buildTopographicIslands(
                 weight = rp.weight,
             )
         }
+        val basinWeight = if (members.size <= 2) 0.50f else 0.82f * sqrt(reduced.size.toFloat())
         rawLobes += TopographicLobe(
             center = centroid,
             invSigmaSq = invBasinSq,
-            weight = 0.85f * sqrt(reduced.size.toFloat()),
+            weight = basinWeight,
         )
 
         var peakE = 0.001f
@@ -708,12 +698,20 @@ private fun buildTopographicIslands(
             }
             if (e > peakE) peakE = e
         }
-        val targetPeak = if (isFocusedIsland) 4.10f else 3.50f
+
+        // Proportionally scale peak height (and therefore ring count) to cluster member count:
+        // 2 nodes -> 2 subtle rings, 3 nodes -> 3 rings, 4-5 nodes -> 4-5 rings, 6+/Local -> 5-6 rings
+        val targetPeak = when {
+            isLocalRadar || members.size >= 6 -> if (isFocusedIsland) 2.95f else 2.45f
+            members.size >= 4 -> if (isFocusedIsland) 1.88f else 1.52f
+            members.size == 3 -> if (isFocusedIsland) 1.05f else 0.84f
+            else -> if (isFocusedIsland) 0.62f else 0.50f
+        }
         val normScale = targetPeak / peakE
         val normalizedLobes = rawLobes.map { it.copy(weight = it.weight * normScale) }
 
-        // Unclipped local island bounds so panning off-screen & back never clips or invalidates cache
-        val pad = max(sigmaBasin * 2.05f, sigmaNode * 2.25f)
+        val padMult = if (members.size <= 2) 1.65f else 2.0f
+        val pad = max(sigmaBasin * padMult, sigmaNode * (padMult + 0.25f))
         val bounds = Rect(minX - pad, minY - pad, maxX + pad, maxY + pad)
 
         islands += TopographicIsland(
@@ -726,8 +724,8 @@ private fun buildTopographicIslands(
             focusPos = focusedMember?.second,
             memberCount = members.size,
             fallbackCenter = centroid,
-            fallbackRadiusX = (maxX - minX) * 0.5f + sigmaNode * 0.85f,
-            fallbackRadiusY = (maxY - minY) * 0.5f + sigmaNode * 0.85f,
+            fallbackRadiusX = (maxX - minX) * 0.5f + sigmaNode * 0.80f,
+            fallbackRadiusY = (maxY - minY) * 0.5f + sigmaNode * 0.80f,
         )
     }
     return islands
@@ -766,9 +764,15 @@ private fun DrawScope.drawCachedTopographicField(
     if (!shaderKit.isAvailable) {
         for (island in islands) {
             if (!island.bounds.overlaps(viewportRect)) continue
+            val ringCount = when {
+                island.memberCount >= 6 || isLocalRadar -> 5
+                island.memberCount >= 4 -> 4
+                island.memberCount == 3 -> 3
+                else -> 2
+            }
             val baseAlpha = if (isDark) (0.24f + 0.14f * island.focusBoost) else (0.22f + 0.12f * island.focusBoost)
-            for (ring in 1..6) {
-                val frac = ring / 6f
+            for (ring in 1..ringCount) {
+                val frac = ring / ringCount.toFloat()
                 val rx = island.fallbackRadiusX * frac
                 val ry = island.fallbackRadiusY * frac
                 drawOval(
@@ -782,7 +786,6 @@ private fun DrawScope.drawCachedTopographicField(
         return
     }
 
-    // Evict stale island entries when clusters change
     val activeIds = islands.mapTo(HashSet(islands.size)) { it.id }
     val staleKeys = topoCache.entries.keys.filter { it !in activeIds }
     for (k in staleKeys) topoCache.entries.remove(k)
@@ -793,7 +796,6 @@ private fun DrawScope.drawCachedTopographicField(
         if (!island.bounds.overlaps(viewportRect)) continue
         val rawW = island.bounds.width.coerceAtLeast(8f)
         val rawH = island.bounds.height.coerceAtLeast(8f)
-        // Cap per-island texture at 640px on longest side -> crisp 1px hairlines + instant blit
         val texScale = min(1f, 640f / max(rawW, rawH))
         val bmpW = (rawW * texScale).roundToInt().coerceIn(32, 640)
         val bmpH = (rawH * texScale).roundToInt().coerceIn(32, 640)
@@ -801,7 +803,6 @@ private fun DrawScope.drawCachedTopographicField(
         val sy = bmpH.toFloat() / rawH
         val sAvg = (sx + sy) * 0.5f
 
-        // Key is completely independent of panOffset and rightInsetPx: zero re-render on pan or inspector slide!
         val islandKey = listOf(
             island.id,
             bmpW,
@@ -866,7 +867,6 @@ private fun DrawScope.drawCachedTopographicField(
 private fun DrawScope.drawSwissLocalRadarRings(
     radarCenter: Offset,
     vpScale: Float,
-    heroTint: Color,
     textMuted: Color,
     textHint: Color,
     isDark: Boolean,
@@ -874,21 +874,14 @@ private fun DrawScope.drawSwissLocalRadarRings(
     textMeasurer: TextMeasurer,
 ) {
     val rings = listOf(0.30f to "85%", 0.56f to "70%", 0.82f to "55%")
-    val tickStyle = TextStyle(
-        fontSize = 9.sp,
-        fontWeight = FontWeight.Medium,
-        fontFamily = FontFamily.Monospace,
-        color = textHint.copy(alpha = 0.82f),
-    )
-    for ((idx, pair) in rings.withIndex()) {
-        val (rWorld, label) = pair
+    val tickStyle = TextStyle(fontSize = 9.sp, fontWeight = FontWeight.Medium, color = textHint.copy(alpha = 0.75f))
+    for ((rWorld, label) in rings) {
         val rPx = rWorld * vpScale
-        val ringAlpha = (if (isDark) 0.24f else 0.22f) - idx * 0.04f
         drawCircle(
-            color = lerp(textMuted, heroTint, 0.30f).copy(alpha = ringAlpha),
+            color = textMuted.copy(alpha = if (isDark) 0.14f else 0.18f),
             radius = rPx,
             center = radarCenter,
-            style = Stroke(width = 0.85.dp.toPx(), pathEffect = radarRingDash),
+            style = Stroke(width = 0.65.dp.toPx(), pathEffect = radarRingDash),
         )
         val measured = textMeasurer.measure(label, style = tickStyle)
         val lx = radarCenter.x - measured.size.width * 0.5f
@@ -897,7 +890,7 @@ private fun DrawScope.drawSwissLocalRadarRings(
     }
 }
 
-private fun DrawScope.drawSwissConnections(
+private fun DrawScope.drawOriginalFilaments(
     graph: NotesMapGraph,
     nodeById: Map<String, NotesMapNode>,
     vp: ViewportTransform,
@@ -907,226 +900,116 @@ private fun DrawScope.drawSwissConnections(
     searchMatchingIds: Set<String>,
     hasActiveSearch: Boolean,
     similarityThreshold: Float,
-    isDark: Boolean,
+    accentColor: Color,
     linkColor: Color,
     textMuted: Color,
     defaultAccent: AccentColor,
     attachmentDash: PathEffect,
-): Map<String, NeighborSimilarityBadge> {
-    val activeAnchorId = when {
+): List<EdgePctCandidate> {
+    val activePercentageAnchorId = when {
         isLocalRadar -> localCenterId
         focusedId != null -> focusedId
         else -> null
     }
-    val neighborBadges = LinkedHashMap<String, NeighborSimilarityBadge>()
-
-    // Track strongest semantic links from the active anchor node so only clean top links draw
-    val topAnchorSemanticTargets: Set<String> = if (activeAnchorId != null) {
-        graph.edges
-            .asSequence()
-            .filter { it.kind == NotesMapEdgeKind.SEMANTIC && (it.sourceId == activeAnchorId || it.targetId == activeAnchorId) }
-            .sortedByDescending { it.weight }
-            .take(6)
-            .map { if (it.sourceId == activeAnchorId) it.targetId else it.sourceId }
-            .toSet()
-    } else {
-        emptySet()
-    }
-
-    // Track drawn focused directional pairs so explicit+semantic on the same pair don't double-draw arrows
-    val drawnFocusedPairs = HashSet<String>()
+    val edgePctBadges = mutableListOf<EdgePctCandidate>()
 
     for (edge in graph.edges) {
         val src = nodeById[edge.sourceId] ?: continue
         val dst = nodeById[edge.targetId] ?: continue
-        val isFocusedEdge = focusedId != null && (edge.sourceId == focusedId || edge.targetId == focusedId)
-        val isAnchorEdge = activeAnchorId != null && (edge.sourceId == activeAnchorId || edge.targetId == activeAnchorId)
-        val isSearchMatchedEdge = hasActiveSearch && (edge.sourceId in searchMatchingIds || edge.targetId in searchMatchingIds)
-
-        // When a node is focused, keep non-focused clusters completely serene (no cobweb clutter)
-        if (focusedId != null && !isFocusedEdge && !isSearchMatchedEdge) {
-            if (edge.kind == NotesMapEdgeKind.EXPLICIT_LINK) {
-                val p1 = vp.toScreen(src.x, src.y)
-                val p2 = vp.toScreen(dst.x, dst.y)
-                drawLine(
-                    color = linkColor.copy(alpha = if (isDark) 0.09f else 0.10f),
-                    start = p1,
-                    end = p2,
-                    strokeWidth = 0.75.dp.toPx(),
-                )
-            }
-            continue
-        }
-
-        // Orient focused edges outward from the focused reticle toward the neighbor
-        val fromNode = if (isFocusedEdge && edge.targetId == focusedId) dst else src
-        val toNode = if (isFocusedEdge && edge.targetId == focusedId) src else dst
-        val p1 = vp.toScreen(fromNode.x, fromNode.y)
-        val p2 = vp.toScreen(toNode.x, toNode.y)
+        val p1 = vp.toScreen(src.x, src.y)
+        val p2 = vp.toScreen(dst.x, dst.y)
         val dx = p2.x - p1.x
         val dy = p2.y - p1.y
         val len = hypot(dx, dy)
-        if (len < 6f) continue
-
         val sign = if (((edge.sourceId.hashCode() * 31 + edge.targetId.hashCode()) and 1) == 0) 1f else -1f
-        val curveOffset = (len * 0.14f).coerceAtMost(36.dp.toPx()) * sign
-        val ctrl = Offset(
-            x = (p1.x + p2.x) * 0.5f + (-dy / len) * curveOffset,
-            y = (p1.y + p2.y) * 0.5f + (dx / len) * curveOffset,
-        )
+        val curveOffset = if (len > 1f) (len * 0.12f).coerceAtMost(34.dp.toPx()) * sign else 0f
+        val ctrl = if (len > 1f) {
+            Offset((p1.x + p2.x) * 0.5f + (-dy / len) * curveOffset, (p1.y + p2.y) * 0.5f + (dx / len) * curveOffset)
+        } else {
+            Offset((p1.x + p2.x) * 0.5f, (p1.y + p2.y) * 0.5f)
+        }
 
-        val cFrom = nodeColorOf(fromNode, defaultAccent)
-        val cTo = nodeColorOf(toNode, defaultAccent)
+        val edgePath = Path().apply {
+            moveTo(p1.x, p1.y)
+            quadraticTo(ctrl.x, ctrl.y, p2.x, p2.y)
+        }
+
+        val isFocusedEdge = focusedId != null && (edge.sourceId == focusedId || edge.targetId == focusedId)
+        val isAnchorEdge = activePercentageAnchorId != null && (edge.sourceId == activePercentageAnchorId || edge.targetId == activePercentageAnchorId)
+        val isSearchMatchedEdge = hasActiveSearch && (edge.sourceId in searchMatchingIds || edge.targetId in searchMatchingIds)
+        val dimAlphaFactor = when {
+            hasActiveSearch && !isSearchMatchedEdge -> 0.20f
+            focusedId != null && !isFocusedEdge -> 0.34f
+            else -> 1f
+        }
+
+        val c1 = nodeColorOf(src, defaultAccent)
+        val c2 = nodeColorOf(dst, defaultAccent)
 
         when (edge.kind) {
-            NotesMapEdgeKind.SEMANTIC -> {
-                if (isAnchorEdge && toNode.id in topAnchorSemanticTargets) {
-                    val badgeTint = lerp(cFrom, cTo, 0.45f)
-                    val existing = neighborBadges[toNode.id]
-                    if (existing == null || edge.weight > existing.weight) {
-                        neighborBadges[toNode.id] = NeighborSimilarityBadge(edge.weight, badgeTint)
-                    }
-                }
-                if (focusedId != null && isFocusedEdge) {
-                    if (toNode.id !in topAnchorSemanticTargets) continue
-                    val pairKey = "${fromNode.id}->${toNode.id}"
-                    drawnFocusedPairs += pairKey
-                    val arcColor = if (isDark) {
-                        lerp(cFrom, Color.White, 0.34f).copy(alpha = 0.68f)
-                    } else {
-                        lerp(cFrom, Color.Black, 0.18f).copy(alpha = 0.62f)
-                    }
-                    drawDirectionalSwissArc(
-                        p1 = p1,
-                        ctrl = ctrl,
-                        p2 = p2,
-                        startPadPx = 12.5.dp.toPx(),
-                        endPadPx = 10.5.dp.toPx(),
-                        color = arcColor,
-                        strokeWidthPx = 1.15.dp.toPx(),
-                        drawArrowHead = true,
-                    )
-                } else {
-                    // Calm overview semantic threads when nothing is selected
-                    val strength = ((edge.weight - similarityThreshold) / (1f - similarityThreshold).coerceAtLeast(0.05f)).coerceIn(0f, 1f)
-                    val alpha = ((if (isDark) 0.14f else 0.15f) + 0.16f * strength) * (if (hasActiveSearch && !isSearchMatchedEdge) 0.20f else 1f)
-                    val path = Path().apply {
-                        moveTo(p1.x, p1.y)
-                        quadraticTo(ctrl.x, ctrl.y, p2.x, p2.y)
-                    }
+            NotesMapEdgeKind.EXPLICIT_LINK -> {
+                val alpha = (if (isFocusedEdge) 0.88f else 0.44f) * dimAlphaFactor
+                val strokeW = (if (isFocusedEdge) 1.55f else 1.05f).dp.toPx()
+                if (isFocusedEdge) {
                     drawPath(
-                        path = path,
-                        color = lerp(cFrom, cTo, 0.5f).copy(alpha = alpha),
-                        style = Stroke(width = 0.9.dp.toPx(), cap = StrokeCap.Round),
+                        path = edgePath,
+                        color = linkColor.copy(alpha = 0.14f),
+                        style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round),
                     )
                 }
+                drawPath(
+                    path = edgePath,
+                    color = linkColor.copy(alpha = alpha),
+                    style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                )
             }
 
-            NotesMapEdgeKind.EXPLICIT_LINK -> {
-                if (focusedId != null && isFocusedEdge) {
-                    val pairKey = "${fromNode.id}->${toNode.id}"
-                    if (pairKey in drawnFocusedPairs) continue
-                    drawnFocusedPairs += pairKey
-                    drawDirectionalSwissArc(
-                        p1 = p1,
-                        ctrl = ctrl,
-                        p2 = p2,
-                        startPadPx = 12.5.dp.toPx(),
-                        endPadPx = 10.5.dp.toPx(),
-                        color = linkColor.copy(alpha = if (isDark) 0.78f else 0.72f),
-                        strokeWidthPx = 1.25.dp.toPx(),
-                        drawArrowHead = true,
-                    )
-                } else {
-                    val alpha = (if (isDark) 0.36f else 0.34f) * (if (hasActiveSearch && !isSearchMatchedEdge) 0.20f else 1f)
-                    val path = Path().apply {
-                        moveTo(p1.x, p1.y)
-                        quadraticTo(ctrl.x, ctrl.y, p2.x, p2.y)
-                    }
+            NotesMapEdgeKind.SEMANTIC -> {
+                val strength = ((edge.weight - similarityThreshold) / (1f - similarityThreshold).coerceAtLeast(0.05f))
+                    .coerceIn(0f, 1f)
+                val baseAlpha = 0.18f + 0.24f * strength
+                val alpha = (if (isFocusedEdge) 0.78f else baseAlpha) * dimAlphaFactor
+                val strokeW = (if (isFocusedEdge) 1.35f else (0.75f + 0.55f * strength)).dp.toPx()
+
+                if (isFocusedEdge) {
                     drawPath(
-                        path = path,
-                        color = linkColor.copy(alpha = alpha),
-                        style = Stroke(width = 1.0.dp.toPx(), cap = StrokeCap.Round),
+                        path = edgePath,
+                        brush = Brush.linearGradient(
+                            colors = listOf(c1.copy(alpha = 0.15f), c2.copy(alpha = 0.15f)),
+                            start = p1,
+                            end = p2,
+                        ),
+                        style = Stroke(width = 3.8.dp.toPx(), cap = StrokeCap.Round),
                     )
+                }
+                drawPath(
+                    path = edgePath,
+                    brush = Brush.linearGradient(
+                        colors = listOf(c1.copy(alpha = alpha), c2.copy(alpha = alpha)),
+                        start = p1,
+                        end = p2,
+                    ),
+                    style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                )
+                if (isAnchorEdge && edgePctBadges.size < 6) {
+                    edgePctBadges += EdgePctCandidate(p1, ctrl, p2, edge.weight, if (isFocusedEdge) accentColor else textMuted)
                 }
             }
 
             NotesMapEdgeKind.ATTACHMENT -> {
-                val alpha = if (isFocusedEdge) 0.62f else 0.24f
-                val path = Path().apply {
-                    moveTo(p1.x, p1.y)
-                    quadraticTo(ctrl.x, ctrl.y, p2.x, p2.y)
-                }
+                val alpha = (if (isFocusedEdge) 0.65f else 0.30f) * dimAlphaFactor
                 drawPath(
-                    path = path,
+                    path = edgePath,
                     color = textMuted.copy(alpha = alpha),
-                    style = Stroke(width = 0.9.dp.toPx(), pathEffect = attachmentDash, cap = StrokeCap.Round),
+                    style = Stroke(width = 0.85.dp.toPx(), pathEffect = attachmentDash, cap = StrokeCap.Round),
                 )
             }
         }
     }
-    return neighborBadges
+    return edgePctBadges
 }
 
-private fun DrawScope.drawDirectionalSwissArc(
-    p1: Offset,
-    ctrl: Offset,
-    p2: Offset,
-    startPadPx: Float,
-    endPadPx: Float,
-    color: Color,
-    strokeWidthPx: Float,
-    drawArrowHead: Boolean,
-) {
-    val len = hypot(p2.x - p1.x, p2.y - p1.y)
-    if (len <= startPadPx + endPadPx + 4f) return
-
-    // Exact de Casteljau sub-curve trimming cleanly outside reticle and target dot
-    val t0 = (startPadPx / len).coerceIn(0f, 0.38f)
-    val t1 = (1f - endPadPx / len).coerceIn(0.62f, 1f)
-    if (t1 <= t0 + 0.05f) return
-
-    val q0 = evalQuadPoint(p1, ctrl, p2, t0)
-    val q2 = evalQuadPoint(p1, ctrl, p2, t1)
-    val tan0X = (ctrl.x - p1.x) * (1f - t0) + (p2.x - ctrl.x) * t0
-    val tan0Y = (ctrl.y - p1.y) * (1f - t0) + (p2.y - ctrl.y) * t0
-    val q1 = Offset(q0.x + tan0X * (t1 - t0), q0.y + tan0Y * (t1 - t0))
-
-    val arcPath = Path().apply {
-        moveTo(q0.x, q0.y)
-        quadraticTo(q1.x, q1.y, q2.x, q2.y)
-    }
-    drawPath(
-        path = arcPath,
-        color = color,
-        style = Stroke(width = strokeWidthPx, cap = StrokeCap.Round),
-    )
-
-    if (drawArrowHead) {
-        val dirX = q2.x - q1.x
-        val dirY = q2.y - q1.y
-        val dirLen = hypot(dirX, dirY)
-        if (dirLen > 0.5f) {
-            val angle = atan2(dirY, dirX)
-            val wingLen = 5.4.dp.toPx()
-            val halfSpread = 0.44f // ~25° crisp Swiss chevron
-            val a1 = angle + Math.PI.toFloat() - halfSpread
-            val a2 = angle + Math.PI.toFloat() + halfSpread
-            val chevron = Path().apply {
-                moveTo(q2.x + cos(a1) * wingLen, q2.y + sin(a1) * wingLen)
-                lineTo(q2.x, q2.y)
-                lineTo(q2.x + cos(a2) * wingLen, q2.y + sin(a2) * wingLen)
-            }
-            drawPath(
-                path = chevron,
-                color = color,
-                style = Stroke(width = strokeWidthPx, cap = StrokeCap.Round, join = StrokeJoin.Round),
-            )
-        }
-    }
-}
-
-private fun DrawScope.drawSwissNodes(
+private fun DrawScope.drawOriginalNodes(
     graph: NotesMapGraph,
     vp: ViewportTransform,
     isLocalRadar: Boolean,
@@ -1139,72 +1022,50 @@ private fun DrawScope.drawSwissNodes(
     searchMatchingIds: Set<String>,
     hasActiveSearch: Boolean,
     rippleProgress: Float,
-    isDark: Boolean,
     windowBg: Color,
     accentColor: Color,
     defaultAccent: AccentColor,
 ) {
-    var reticleNode: NotesMapNode? = null
-
     for (node in graph.nodes) {
-        val isReticleTarget = node.id == selectedNodeId || (isLocalRadar && node.id == localCenterId && selectedNodeId == null)
-        if (isReticleTarget) {
-            reticleNode = node
-            continue
-        }
-
         val pos = vp.toScreen(node.x, node.y)
+        val r = originalNodeRadiusPx(node, density, isLocalRadar, localCenterId)
         val baseColor = nodeColorOf(node, defaultAccent)
-        val isHovered = node.id == hoveredNodeId
+
+        val isHero = node.id == hoveredNodeId || node.id == selectedNodeId || (isLocalRadar && node.id == localCenterId)
         val isOpen = node.id == openNodeId
         val isSearchHit = node.id in searchMatchingIds
         val inFocusedNeighborhood = focusedId == null || node.id in focusedNeighborhood
 
         val alpha = when {
-            hasActiveSearch && !isSearchHit -> 0.26f
-            focusedId != null && !inFocusedNeighborhood -> 0.72f
+            hasActiveSearch && !isSearchHit && !isHero -> 0.25f
+            focusedId != null && !inFocusedNeighborhood -> 0.45f
             else -> 1f
         }
-        val r = swissNodeRadiusPx(node, density) * (if (isHovered) 1.15f else 1f)
 
         if (node.kind == NotesMapNodeKind.NOTE) {
             if (node.isIndexed) {
-                // Soft subtle ambient halo directly behind the flat architectural dot
+                drawCircle(color = baseColor.copy(alpha = alpha), radius = r, center = pos)
+                // Subtle specular top-left glint from the original design
                 drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            baseColor.copy(alpha = (if (isDark) 0.28f else 0.14f) * alpha),
-                            Color.Transparent,
-                        ),
-                        center = pos,
-                        radius = r * 2.55f,
-                    ),
-                    radius = r * 2.55f,
-                    center = pos,
-                )
-                // Pure flat Swiss solid dot (zero glossy 3D highlight)
-                drawCircle(
-                    color = baseColor.copy(alpha = alpha),
-                    radius = r,
-                    center = pos,
+                    color = Color.White.copy(alpha = 0.42f * alpha),
+                    radius = (r * 0.28f).coerceAtLeast(1.1f),
+                    center = Offset(pos.x - r * 0.28f, pos.y - r * 0.28f),
                 )
             } else {
-                // Architectural hollow dot for unindexed outer notes
                 drawCircle(
-                    color = windowBg.copy(alpha = 0.88f * alpha),
+                    color = windowBg.copy(alpha = 0.85f * alpha),
                     radius = r,
                     center = pos,
                 )
                 drawCircle(
-                    color = baseColor.copy(alpha = 0.72f * alpha),
+                    color = baseColor.copy(alpha = 0.62f * alpha),
                     radius = r,
                     center = pos,
-                    style = Stroke(width = 1.25.dp.toPx()),
+                    style = Stroke(width = 1.dp.toPx()),
                 )
             }
         } else {
-            // Architectural 45° diamond for indexed media attachments
-            val d = r * 1.12f
+            val d = r * 1.2f
             val diamond = Path().apply {
                 moveTo(pos.x, pos.y - d)
                 lineTo(pos.x + d, pos.y)
@@ -1212,98 +1073,53 @@ private fun DrawScope.drawSwissNodes(
                 lineTo(pos.x - d, pos.y)
                 close()
             }
-            drawPath(path = diamond, color = baseColor.copy(alpha = 0.92f * alpha))
-            val dOut = d + 2.8.dp.toPx()
-            val outerDiamond = Path().apply {
-                moveTo(pos.x, pos.y - dOut)
-                lineTo(pos.x + dOut, pos.y)
-                lineTo(pos.x, pos.y + dOut)
-                lineTo(pos.x - dOut, pos.y)
-                close()
-            }
-            drawPath(
-                path = outerDiamond,
-                color = baseColor.copy(alpha = 0.42f * alpha),
-                style = Stroke(width = 0.85.dp.toPx()),
-            )
+            drawPath(path = diamond, color = baseColor.copy(alpha = 0.88f * alpha))
         }
 
-        // Precision single hairline ring on hover / open / search match
-        when {
-            isHovered -> drawCircle(
-                color = baseColor.copy(alpha = if (isDark) 0.78f else 0.72f),
+        if (isOpen && !isHero) {
+            drawCircle(
+                color = accentColor.copy(alpha = 0.72f),
+                radius = r + 3.2.dp.toPx(),
+                center = pos,
+                style = Stroke(width = 1.dp.toPx()),
+            )
+        }
+        if (isHero) {
+            drawCircle(
+                color = baseColor.copy(alpha = 0.85f),
                 radius = r + 4.5.dp.toPx(),
                 center = pos,
-                style = Stroke(width = 1.05.dp.toPx()),
+                style = Stroke(width = 1.1.dp.toPx()),
             )
-            isSearchHit -> drawCircle(
-                color = accentColor.copy(alpha = 0.88f),
-                radius = r + 4.2.dp.toPx(),
-                center = pos,
-                style = Stroke(width = 1.15.dp.toPx()),
-            )
-            isOpen -> drawCircle(
-                color = accentColor.copy(alpha = 0.72f),
-                radius = r + 3.6.dp.toPx(),
-                center = pos,
-                style = Stroke(width = 1.0.dp.toPx()),
-            )
-        }
-    }
-
-    // Second pass: Understated minimalist focus ring on the selected / local-hub note
-    reticleNode?.let { node ->
-        val pos = vp.toScreen(node.x, node.y)
-        val baseColor = nodeColorOf(node, defaultAccent)
-        val ringTint = if (isDark) lerp(baseColor, Color.White, 0.16f) else baseColor
-
-        // 1. Soft subtle ambient glow behind the selected dot
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    baseColor.copy(alpha = if (isDark) 0.28f else 0.15f),
-                    baseColor.copy(alpha = if (isDark) 0.07f else 0.03f),
-                    Color.Transparent,
-                ),
-                center = pos,
-                radius = 22.dp.toPx(),
-            ),
-            radius = 22.dp.toPx(),
-            center = pos,
-        )
-
-        // 2. Event-driven expanding selection ripple ring (settles to 0% GPU at rest)
-        if (rippleProgress in 0.01f..0.99f) {
-            val ripR = (10.5f + rippleProgress * 20f).dp.toPx()
-            val ripAlpha = (1f - rippleProgress) * (1f - rippleProgress) * (if (isDark) 0.60f else 0.45f)
             drawCircle(
-                color = ringTint.copy(alpha = ripAlpha),
-                radius = ripR,
+                color = baseColor.copy(alpha = 0.24f),
+                radius = r + 9.5.dp.toPx(),
                 center = pos,
-                style = Stroke(width = 1.0.dp.toPx()),
+                style = Stroke(width = 0.75.dp.toPx()),
+            )
+            if (node.id == selectedNodeId && rippleProgress in 0.01f..0.99f) {
+                val ripR = r + (6f + rippleProgress * 18f).dp.toPx()
+                val ripA = (1f - rippleProgress) * (1f - rippleProgress) * 0.45f
+                drawCircle(
+                    color = baseColor.copy(alpha = ripA),
+                    radius = ripR,
+                    center = pos,
+                    style = Stroke(width = 0.9.dp.toPx()),
+                )
+            }
+        } else if (isSearchHit) {
+            drawCircle(
+                color = accentColor.copy(alpha = 0.88f),
+                radius = r + 3.5.dp.toPx(),
+                center = pos,
+                style = Stroke(width = 0.9.dp.toPx()),
             )
         }
-
-        // 3. Single crisp concentric focus ring (clean & minimal, no crosshair ticks)
-        drawCircle(
-            color = ringTint.copy(alpha = if (isDark) 0.80f else 0.74f),
-            radius = 10.2.dp.toPx(),
-            center = pos,
-            style = Stroke(width = 1.2.dp.toPx()),
-        )
-
-        // 4. Clean flat vibrant center dot
-        drawCircle(
-            color = baseColor,
-            radius = 6.0.dp.toPx(),
-            center = pos,
-        )
     }
 }
 
-private fun DrawScope.drawSwissNodeLabels(
+private fun DrawScope.drawOriginalNodeLabels(
     labelOrder: List<NotesMapNode>,
-    allNodes: List<NotesMapNode>,
     vp: ViewportTransform,
     isLocalRadar: Boolean,
     localCenterId: String?,
@@ -1312,153 +1128,157 @@ private fun DrawScope.drawSwissNodeLabels(
     hoveredNodeId: String?,
     focusedId: String?,
     focusedNeighborhood: Set<String>,
-    neighborBadges: Map<String, NeighborSimilarityBadge>,
     searchMatchingIds: Set<String>,
     hasActiveSearch: Boolean,
     zoom: Float,
     maxLabelX: Float,
-    isDark: Boolean,
     windowBg: Color,
     cardBg: Color,
     textColor: Color,
     textMuted: Color,
+    defaultAccent: AccentColor,
     textMeasurer: TextMeasurer,
+    placedLabelRects: MutableList<Rect>,
 ) {
     val h = size.height
-    val placedRects = ArrayList<Rect>(64)
-
-    // Reserve node dot & reticle footprints first so no label ever sits on top of a dot
-    for (node in allNodes) {
-        val pos = vp.toScreen(node.x, node.y)
-        val isReticle = node.id == selectedNodeId || (isLocalRadar && node.id == localCenterId && selectedNodeId == null)
-        val padR = if (isReticle) 13.5.dp.toPx() else (swissNodeRadiusPx(node, density) + 3.dp.toPx())
-        placedRects += Rect(pos.x - padR, pos.y - padR, pos.x + padR, pos.y + padR)
-    }
-
+    val labelStyle = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium)
     val maxLabels = when {
         isLocalRadar -> 28
         zoom >= 1.6f -> 60
-        else -> 32
+        else -> 28
     }
-    var drawnCount = 0
-
-    val pctStyle = TextStyle(
-        fontSize = 9.5.sp,
-        fontWeight = FontWeight.Medium,
-        fontFamily = FontFamily.Monospace,
-    )
-    val badgePadH = 5.5.dp.toPx()
-    val badgePadV = 1.8.dp.toPx()
-    val badgeGapY = 3.5.dp.toPx()
 
     for (node in labelOrder) {
-        if (drawnCount >= maxLabels) break
-        val isSelected = node.id == selectedNodeId || (isLocalRadar && node.id == localCenterId && selectedNodeId == null)
-        val isHovered = node.id == hoveredNodeId
+        if (placedLabelRects.size >= maxLabels) break
+        val isPrimaryFocus = node.id == hoveredNodeId ||
+            node.id == selectedNodeId ||
+            (isLocalRadar && node.id == localCenterId)
         val isSearchHit = node.id in searchMatchingIds
+        val isHero = isPrimaryFocus || isSearchHit
         val isOpen = node.id == openNodeId
-        val isPrimary = isSelected || isHovered || isSearchHit
-        val isNeighbor = focusedId != null && node.id in focusedNeighborhood
+        val isNeighborOfFocus = focusedId != null && node.id in focusedNeighborhood
+        val keepMutedAmbient = focusedId != null && !isHero && !isNeighborOfFocus && node.isIndexed
 
-        if (hasActiveSearch && !isPrimary && !isNeighbor) continue
-        if (!node.isIndexed && !isPrimary && !isNeighbor && zoom < 1.1f && node.explicitLinkCount == 0) continue
+        if (hasActiveSearch && !isHero && !isNeighborOfFocus) continue
+        if (!node.isIndexed && !isHero && !isNeighborOfFocus && zoom < 1.1f && node.explicitLinkCount == 0) continue
 
         val pos = vp.toScreen(node.x, node.y)
-        if (pos.x < 4f || pos.x > maxLabelX || pos.y < 52.dp.toPx() || pos.y > h - 32.dp.toPx()) continue
+        if (pos.x < 0f || pos.x > maxLabelX || pos.y < 52.dp.toPx() || pos.y > h - 32.dp.toPx()) continue
 
         val truncated = if (node.title.length > 26) node.title.take(25) + "…" else node.title
         val textAlpha = when {
-            isSelected || isHovered || isSearchHit || isOpen -> 1.0f
-            isNeighbor || focusedId == null -> if (isDark) 0.92f else 0.90f
-            else -> if (isDark) 0.78f else 0.76f
+            isHero || isOpen || isNeighborOfFocus || focusedId == null -> 0.96f
+            keepMutedAmbient -> 0.70f
+            else -> 0.58f
         }
-        val titleStyle = TextStyle(
-            fontSize = if (isSelected) 12.sp else 11.2.sp,
-            fontWeight = when {
-                isSelected || isHovered -> FontWeight.SemiBold
-                isNeighbor || isOpen -> FontWeight.Medium
-                else -> FontWeight.Normal
-            },
-            color = (if (node.isIndexed || isPrimary) textColor else textMuted).copy(alpha = textAlpha),
-            shadow = Shadow(
-                color = windowBg.copy(alpha = if (isDark) 0.92f else 0.88f),
-                offset = Offset.Zero,
-                blurRadius = 7f * density,
+        val measured: TextLayoutResult = textMeasurer.measure(
+            text = truncated,
+            style = labelStyle.copy(
+                fontWeight = if (isHero || isOpen) FontWeight.SemiBold else FontWeight.Medium,
+                color = (if (node.isIndexed || isHero) textColor else textMuted).copy(alpha = textAlpha),
             ),
         )
-        val measuredTitle: TextLayoutResult = textMeasurer.measure(text = truncated, style = titleStyle)
-
-        // Optional tucked hairline '%' similarity badge directly beneath direct neighbor's title
-        val simBadge = if (!isSelected) neighborBadges[node.id] else null
-        val measuredPct = simBadge?.let { b ->
-            val pctText = "${(b.weight * 100f).roundToInt()}%"
-            val pctColor = if (isDark) lerp(b.tint, Color.White, 0.35f) else lerp(b.tint, Color.Black, 0.20f)
-            textMeasurer.measure(pctText, style = pctStyle.copy(color = pctColor.copy(alpha = 0.94f)))
-        }
-        val badgeW = measuredPct?.let { it.size.width + badgePadH * 2 } ?: 0f
-        val badgeH = measuredPct?.let { it.size.height + badgePadV * 2 } ?: 0f
-
-        val blockW = max(measuredTitle.size.width.toFloat(), badgeW)
-        val blockH = measuredTitle.size.height.toFloat() + (if (measuredPct != null) badgeGapY + badgeH else 0f)
-
-        val dotClearR = if (isSelected) 14.5.dp.toPx() else (swissNodeRadiusPx(node, density) + 8.dp.toPx())
+        val padH = if (isHero) 7.dp.toPx() else 4.dp.toPx()
+        val padV = if (isHero) 3.dp.toPx() else 1.5.dp.toPx()
+        val r = originalNodeRadiusPx(node, density, isLocalRadar, localCenterId)
+        val boxW = measured.size.width + padH * 2
+        val boxH = measured.size.height + padV * 2
         val minLeft = 10.dp.toPx()
-        val maxLeft = (maxLabelX - blockW).coerceAtLeast(minLeft)
-        val minTop = 54.dp.toPx()
-        val maxTop = (h - 36.dp.toPx() - blockH).coerceAtLeast(minTop)
-
-        val rightLeft = (pos.x + dotClearR).coerceIn(minLeft, maxLeft)
-        val leftLeft = (pos.x - dotClearR - blockW).coerceIn(minLeft, maxLeft)
-        val centerLeft = (pos.x - blockW * 0.5f).coerceIn(minLeft, maxLeft)
-        val titleAlignedTop = (pos.y - measuredTitle.size.height * 0.5f).coerceIn(minTop, maxTop)
-
-        // Swiss primary placement: clean to the right of the dot, with graceful fallbacks
+        val maxLeft = (maxLabelX - boxW).coerceAtLeast(minLeft)
+        val boxLeft = (pos.x - boxW * 0.5f).coerceIn(minLeft, maxLeft)
+        val gap = 6.dp.toPx()
+        val hGap = 7.dp.toPx()
+        val rightLeft = (pos.x + r + hGap).coerceIn(minLeft, maxLeft)
+        val leftLeft = (pos.x - r - hGap - boxW).coerceIn(minLeft, maxLeft)
+        val midTop = (pos.y - boxH * 0.5f).coerceIn(54.dp.toPx(), (h - 36.dp.toPx() - boxH).coerceAtLeast(54.dp.toPx()))
         val candidates = listOf(
-            Rect(rightLeft, titleAlignedTop, rightLeft + blockW, titleAlignedTop + blockH),
-            Rect(leftLeft, titleAlignedTop, leftLeft + blockW, titleAlignedTop + blockH),
-            Rect(centerLeft, pos.y + dotClearR, centerLeft + blockW, pos.y + dotClearR + blockH),
-            Rect(centerLeft, pos.y - dotClearR - blockH, centerLeft + blockW, pos.y - dotClearR),
+            Rect(boxLeft, pos.y + r + gap, boxLeft + boxW, pos.y + r + gap + boxH),
+            Rect(boxLeft, pos.y - r - gap - boxH, boxLeft + boxW, pos.y - r - gap),
+            Rect(rightLeft, midTop, rightLeft + boxW, midTop + boxH),
+            Rect(leftLeft, midTop, leftLeft + boxW, midTop + boxH),
         )
-
-        val padCollision = 3.5.dp.toPx()
+        val padCollision = 4.dp.toPx()
         val chosen = candidates.firstOrNull { cand ->
-            cand.left >= minLeft - 1f &&
-                cand.right <= maxLabelX + 1f &&
-                cand.top >= minTop &&
-                cand.bottom <= h - 34.dp.toPx() &&
-                placedRects.none { it.overlaps(cand.inflate(padCollision)) }
-        } ?: if (isSelected) candidates.first() else continue
+            cand.top >= 54.dp.toPx() &&
+                cand.bottom <= h - 36.dp.toPx() &&
+                placedLabelRects.none { it.overlaps(cand.inflate(padCollision)) }
+        } ?: if (isPrimaryFocus) candidates.first() else continue
 
-        placedRects += chosen
-        drawnCount++
-
-        drawText(
-            textLayoutResult = measuredTitle,
-            topLeft = chosen.topLeft,
-        )
-
-        if (simBadge != null && measuredPct != null) {
-            val badgeTopLeft = Offset(chosen.left, chosen.top + measuredTitle.size.height + badgeGapY)
-            val badgeSize = Size(badgeW, badgeH)
-            val corner = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+        placedLabelRects += chosen
+        if (isHero) {
             drawRoundRect(
-                color = cardBg.copy(alpha = if (isDark) 0.72f else 0.88f),
-                topLeft = badgeTopLeft,
-                size = badgeSize,
-                cornerRadius = corner,
+                color = cardBg.copy(alpha = 0.94f),
+                topLeft = chosen.topLeft,
+                size = Size(chosen.width, chosen.height),
+                cornerRadius = CornerRadius(7.dp.toPx(), 7.dp.toPx()),
             )
             drawRoundRect(
-                color = simBadge.tint.copy(alpha = if (isDark) 0.42f else 0.34f),
-                topLeft = badgeTopLeft,
-                size = badgeSize,
-                cornerRadius = corner,
+                color = nodeColorOf(node, defaultAccent).copy(alpha = 0.45f),
+                topLeft = chosen.topLeft,
+                size = Size(chosen.width, chosen.height),
+                cornerRadius = CornerRadius(7.dp.toPx(), 7.dp.toPx()),
                 style = Stroke(width = 0.75.dp.toPx()),
             )
-            drawText(
-                textLayoutResult = measuredPct,
-                topLeft = Offset(badgeTopLeft.x + badgePadH, badgeTopLeft.y + badgePadV),
+        } else {
+            // Soft borderless backdrop fade so text reads effortlessly over filaments
+            drawRoundRect(
+                color = windowBg.copy(alpha = 0.76f),
+                topLeft = chosen.topLeft,
+                size = Size(chosen.width, chosen.height),
+                cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx()),
             )
         }
+        drawText(
+            textLayoutResult = measured,
+            topLeft = Offset(chosen.left + padH, chosen.top + padV),
+        )
+    }
+}
+
+private fun DrawScope.drawOriginalEdgeSimilarityBadges(
+    edgePctBadges: List<EdgePctCandidate>,
+    maxLabelX: Float,
+    windowBg: Color,
+    textMeasurer: TextMeasurer,
+    placedLabelRects: MutableList<Rect>,
+) {
+    val h = size.height
+    val pctStyle = TextStyle(fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+    val padH = 4.dp.toPx()
+    val padV = 1.dp.toPx()
+    val minEdgeLen = 40.dp.toPx()
+    val endpointClearPx = 18.dp.toPx()
+
+    for (cand in edgePctBadges) {
+        val len = hypot(cand.p2.x - cand.p1.x, cand.p2.y - cand.p1.y)
+        if (len < minEdgeLen) continue
+        val pctText = "${(cand.weight * 100f).roundToInt()}%"
+        val measured = textMeasurer.measure(pctText, style = pctStyle.copy(color = cand.tint.copy(alpha = 0.92f)))
+        val bw = measured.size.width + padH * 2
+        val bh = measured.size.height + padV * 2
+
+        val sampleTs = listOf(0.50f, 0.38f, 0.62f, 0.30f, 0.70f)
+        val chosenRect = sampleTs.firstNotNullOfOrNull { t ->
+            val pt = evalQuadPoint(cand.p1, cand.ctrl, cand.p2, t)
+            val rect = Rect(pt.x - bw * 0.5f, pt.y - bh * 0.5f, pt.x + bw * 0.5f, pt.y + bh * 0.5f)
+            val tooCloseToEnd = hypot(pt.x - cand.p1.x, pt.y - cand.p1.y) < endpointClearPx ||
+                hypot(pt.x - cand.p2.x, pt.y - cand.p2.y) < endpointClearPx
+            val overlapsText = placedLabelRects.any { it.overlaps(rect.inflate(3.dp.toPx())) }
+            val insideViewport = rect.left >= 8.dp.toPx() &&
+                rect.right <= maxLabelX &&
+                rect.top >= 52.dp.toPx() &&
+                rect.bottom <= h - 32.dp.toPx()
+            if (insideViewport && !tooCloseToEnd && !overlapsText) rect else null
+        } ?: continue
+
+        placedLabelRects += chosenRect
+        drawRoundRect(
+            color = windowBg.copy(alpha = 0.90f),
+            topLeft = chosenRect.topLeft,
+            size = Size(bw, bh),
+            cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
+        )
+        drawText(measured, topLeft = Offset(chosenRect.left + padH, chosenRect.top + padV))
     }
 }
 
@@ -1470,7 +1290,8 @@ private fun findSwissHitNode(
 ): NotesMapNode? {
     var bestNode: NotesMapNode? = null
     var bestDist = Float.MAX_VALUE
-    for (node in nodes) {
+    for (i in nodes.indices.reversed()) {
+        val node = nodes[i]
         val screenPos = vp.toScreen(node.x, node.y)
         val dist = hypot(pos.x - screenPos.x, pos.y - screenPos.y)
         val radius = hitPadPx + (if (node.isIndexed) 4f else 0f)
