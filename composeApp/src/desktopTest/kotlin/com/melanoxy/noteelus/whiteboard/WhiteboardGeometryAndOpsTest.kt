@@ -196,10 +196,13 @@ class WhiteboardGeometryAndOpsTest {
         // Visually distinct step ratios for shapes/connectors, pen, and highlighter
         assertTrue(BoardStrokeWidth.MEDIUM.px >= BoardStrokeWidth.THIN.px * 1.8f)
         assertTrue(BoardStrokeWidth.THICK.px >= BoardStrokeWidth.MEDIUM.px * 1.8f)
+        assertTrue(BoardStrokeWidth.EXTRA_THICK.px >= BoardStrokeWidth.THICK.px * 1.8f)
         assertTrue(BoardStrokeWidth.MEDIUM.penPx >= BoardStrokeWidth.THIN.penPx * 2.0f)
         assertTrue(BoardStrokeWidth.THICK.penPx >= BoardStrokeWidth.MEDIUM.penPx * 2.0f)
+        assertTrue(BoardStrokeWidth.EXTRA_THICK.penPx >= BoardStrokeWidth.THICK.penPx * 2.0f)
         assertTrue(BoardStrokeWidth.MEDIUM.highlighterPx > BoardStrokeWidth.THIN.highlighterPx)
         assertTrue(BoardStrokeWidth.THICK.highlighterPx > BoardStrokeWidth.MEDIUM.highlighterPx)
+        assertTrue(BoardStrokeWidth.EXTRA_THICK.highlighterPx > BoardStrokeWidth.THICK.highlighterPx)
 
         // Bounds expand cleanly with stroke thickness for freehand elements
         val thinPen = BoardElement.Freehand(

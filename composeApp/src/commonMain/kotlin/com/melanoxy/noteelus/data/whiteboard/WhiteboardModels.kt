@@ -65,6 +65,7 @@ enum class BoardStrokeWidth(
     THIN(px = 1.5f, penPx = 2f, highlighterPx = 14f),
     MEDIUM(px = 3.2f, penPx = 5f, highlighterPx = 26f),
     THICK(px = 7.0f, penPx = 12f, highlighterPx = 44f),
+    EXTRA_THICK(px = 13.0f, penPx = 24f, highlighterPx = 72f),
     ;
 
     fun freehandPx(isHighlighter: Boolean): Float = if (isHighlighter) highlighterPx else penPx
