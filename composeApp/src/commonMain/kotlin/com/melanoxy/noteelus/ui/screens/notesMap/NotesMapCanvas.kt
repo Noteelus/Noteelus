@@ -491,6 +491,7 @@ fun NotesMapContent(
                 textColor = textColor,
                 textMuted = textMuted,
                 textHint = textHint,
+                gridDotColor = borderColor.copy(alpha = if (isDark) 0.13f else 0.22f),
                 defaultAccent = defaultAccent,
                 textMeasurer = textMeasurer,
                 shaderKit = shaderKit,

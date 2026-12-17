@@ -11,10 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
@@ -29,11 +27,11 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -56,7 +54,6 @@ import com.melanoxy.noteelus.data.semantic.NotesMapNodeKind
 import com.melanoxy.noteelus.ui.theme.accentColorOf
 import com.melanoxy.noteelus.ui.theme.containerSwatchOf
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.max
@@ -73,22 +70,46 @@ internal class NotesMapTopoCache {
         var key: Any? = null,
         var bitmap: ImageBitmap? = null,
     )
+
+    data class TextCacheKey(
+        val text: String,
+        val fontSize: Float,
+        val weight: Int,
+        val colorValue: ULong,
+    )
+
     val entries: MutableMap<String, IslandBitmapEntry> = HashMap()
     val drawScope = CanvasDrawScope()
+    val gridPoints = ArrayList<Offset>(256)
+    val textLayouts = HashMap<TextCacheKey, TextLayoutResult>(128)
+    val reusableEdgePath = Path()
+
+    fun measureCached(
+        textMeasurer: TextMeasurer,
+        text: String,
+        style: TextStyle,
+    ): TextLayoutResult {
+        if (textLayouts.size > 400) textLayouts.clear()
+        val key = TextCacheKey(
+            text = text,
+            fontSize = style.fontSize.value,
+            weight = style.fontWeight?.weight ?: 400,
+            colorValue = style.color.value,
+        )
+        return textLayouts.getOrPut(key) { textMeasurer.measure(text = text, style = style) }
+    }
 }
 
-private data class TopographicIsland(
+private data class WorldTopographicIsland(
     val id: String,
     val color: Color,
     val lobes: List<TopographicLobe>,
-    val bounds: Rect,
-    val focusBoost: Float,
-    val focusedMemberId: String?,
-    val focusPos: Offset?,
+    val worldBounds: Rect,
+    val worldCenter: Offset,
+    val worldRadiusX: Float,
+    val worldRadiusY: Float,
     val memberCount: Int,
-    val fallbackCenter: Offset,
-    val fallbackRadiusX: Float,
-    val fallbackRadiusY: Float,
+    val signature: Int,
 )
 
 private data class EdgePctCandidate(
@@ -151,6 +172,7 @@ internal fun SwissTopographicCanvas(
     textColor: Color,
     textMuted: Color,
     textHint: Color,
+    gridDotColor: Color,
     defaultAccent: AccentColor,
     textMeasurer: TextMeasurer,
     shaderKit: NotesMapShaderKit,
@@ -163,12 +185,23 @@ internal fun SwissTopographicCanvas(
     val latestRightReservedDp by rememberUpdatedState(rightReservedDp)
     val latestZoom by rememberUpdatedState(zoom)
     val latestPanOffset by rememberUpdatedState(panOffset)
+    val latestHoveredNodeId by rememberUpdatedState(hoveredNodeId)
     val latestOnZoomPan by rememberUpdatedState(onZoomPan)
     val latestOnHoverNode by rememberUpdatedState(onHoverNode)
     val latestOnTapNode by rememberUpdatedState(onTapNode)
     val latestOnDoubleTapNode by rememberUpdatedState(onDoubleTapNode)
 
-    var pointerPos by remember { mutableStateOf<Offset?>(null) }
+    val worldIslands = remember(graph, nodeById, isLocalRadar, localCenterId, defaultAccent, bounds.halfSpan) {
+        buildWorldTopographicIslands(
+            graph = graph,
+            nodeById = nodeById,
+            boundsHalfSpan = bounds.halfSpan,
+            isLocalRadar = isLocalRadar,
+            localCenterId = localCenterId,
+            defaultAccent = defaultAccent,
+        )
+    }
+
     val rippleAnim = remember { Animatable(1f) }
     val interactionState = remember { NotesMapTopoInteractionState(selectedNodeId) }
 
@@ -179,7 +212,7 @@ internal fun SwissTopographicCanvas(
                 rippleAnim.snapTo(0f)
                 rippleAnim.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(durationMillis = 560, easing = FastOutSlowInEasing),
+                    animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing),
                 )
             }
         }
@@ -268,7 +301,6 @@ internal fun SwissTopographicCanvas(
                                 PointerEventType.Move -> {
                                     val pos = event.changes.firstOrNull()?.position
                                     if (pos != null) {
-                                        pointerPos = pos
                                         val vp = viewportOf(
                                             width = size.width.toFloat(),
                                             height = size.height.toFloat(),
@@ -279,13 +311,16 @@ internal fun SwissTopographicCanvas(
                                             zoom = latestZoom,
                                             panOffset = latestPanOffset,
                                         )
-                                        val hit = findSwissHitNode(pos, latestNodes, vp, hitPadPx = 14f * density)
-                                        latestOnHoverNode(hit?.id)
+                                        val hitId = findSwissHitNode(pos, latestNodes, vp, hitPadPx = 14f * density)?.id
+                                        if (hitId != latestHoveredNodeId) {
+                                            latestOnHoverNode(hitId)
+                                        }
                                     }
                                 }
                                 PointerEventType.Exit -> {
-                                    pointerPos = null
-                                    latestOnHoverNode(null)
+                                    if (latestHoveredNodeId != null) {
+                                        latestOnHoverNode(null)
+                                    }
                                 }
                             }
                         }
@@ -343,32 +378,30 @@ internal fun SwissTopographicCanvas(
                 panOffset = panOffset,
             )
 
-            // 1. Swiss Architectural Survey Grid (matte field + hairline grid + micro-dots + '+' crosshairs)
-            drawSwissSurveyGrid(
+            // 1. Minimalist single-call micro-dot field (zero graph-paper lines, zero frame overhead)
+            drawQuietDotMatrix(
+                topoCache = topoCache,
                 vp = vp,
                 zoom = zoom,
-                pointerPos = pointerPos,
-                isDark = isDark,
-                accentColor = accentColor,
+                gridDotColor = gridDotColor,
             )
 
-            // 2. Real-Time SkSL Organic Topographic Contour Field (per-island cached & sized by cluster member count)
+            // 2. World-space cached SkSL Topographic Contour Field (0 shader cost on pan, zoom, hover, or click)
             drawCachedTopographicField(
                 topoCache = topoCache,
                 shaderKit = shaderKit,
-                graph = graph,
-                nodeById = nodeById,
+                worldIslands = worldIslands,
                 vp = vp,
+                zoom = zoom,
+                boundsHalfSpan = bounds.halfSpan,
                 isDark = isDark,
                 isLocalRadar = isLocalRadar,
-                localCenterId = localCenterId,
-                focusedId = selectedNodeId ?: if (isLocalRadar) localCenterId else null,
-                defaultAccent = defaultAccent,
             )
 
             // 3. Concentric Dashed Similarity Rings (Local mode only)
             if (isLocalRadar) {
                 drawSwissLocalRadarRings(
+                    topoCache = topoCache,
                     radarCenter = vp.toScreen(0f, 0f),
                     vpScale = vp.scale,
                     textMuted = textMuted,
@@ -381,6 +414,7 @@ internal fun SwissTopographicCanvas(
 
             // 4. Luminous Fine Curved Bezier Filaments (exact original style)
             val edgePctBadges = drawOriginalFilaments(
+                topoCache = topoCache,
                 graph = graph,
                 nodeById = nodeById,
                 vp = vp,
@@ -411,6 +445,7 @@ internal fun SwissTopographicCanvas(
                 searchMatchingIds = searchMatchingIds,
                 hasActiveSearch = hasActiveSearch,
                 rippleProgress = rippleProgress,
+                isDark = isDark,
                 windowBg = windowBg,
                 accentColor = accentColor,
                 defaultAccent = defaultAccent,
@@ -420,6 +455,7 @@ internal fun SwissTopographicCanvas(
             val maxLabelX = (w - rightInsetPx - 8.dp.toPx()).coerceAtLeast(100f)
             val placedLabelRects = ArrayList<Rect>(64)
             drawOriginalNodeLabels(
+                topoCache = topoCache,
                 labelOrder = labelOrder,
                 vp = vp,
                 isLocalRadar = isLocalRadar,
@@ -444,6 +480,7 @@ internal fun SwissTopographicCanvas(
 
             if (edgePctBadges.isNotEmpty()) {
                 drawOriginalEdgeSimilarityBadges(
+                    topoCache = topoCache,
                     edgePctBadges = edgePctBadges,
                     maxLabelX = maxLabelX,
                     windowBg = windowBg,
@@ -455,116 +492,50 @@ internal fun SwissTopographicCanvas(
     }
 }
 
-private fun DrawScope.drawSwissSurveyGrid(
+private fun DrawScope.drawQuietDotMatrix(
+    topoCache: NotesMapTopoCache,
     vp: ViewportTransform,
     zoom: Float,
-    pointerPos: Offset?,
-    isDark: Boolean,
-    accentColor: Color,
+    gridDotColor: Color,
 ) {
     val w = size.width
     val h = size.height
     if (w < 4f || h < 4f) return
 
-    if (isDark) {
-        drawRect(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = 0.022f),
-                    Color.Transparent,
-                    Color.Black.copy(alpha = 0.16f),
-                ),
-                center = Offset(w * 0.44f, h * 0.46f),
-                radius = max(w, h) * 0.72f,
-            ),
-        )
-    } else {
-        drawRect(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = 0.30f),
-                    Color.Transparent,
-                ),
-                center = Offset(w * 0.44f, h * 0.46f),
-                radius = max(w, h) * 0.65f,
-            ),
-        )
-    }
+    val gridSpacing = (30f * density * zoom.coerceIn(0.75f, 1.35f)).coerceAtLeast(22f)
+    val offsetX = ((vp.originScreen.x % gridSpacing) + gridSpacing) % gridSpacing
+    val offsetY = ((vp.originScreen.y % gridSpacing) + gridSpacing) % gridSpacing
 
-    var majorStep = 116f * density * zoom
-    while (majorStep < 78f * density) majorStep *= 2f
-    while (majorStep > 176f * density) majorStep *= 0.5f
-    val subStep = majorStep * 0.25f
-
-    val originX = ((vp.originScreen.x % majorStep) + majorStep) % majorStep
-    val originY = ((vp.originScreen.y % majorStep) + majorStep) % majorStep
-
-    val lineColor = if (isDark) Color.White.copy(alpha = 0.046f) else Color.Black.copy(alpha = 0.052f)
-    val lineStroke = 0.65.dp.toPx()
-
-    var gx = originX
+    val pts = topoCache.gridPoints
+    pts.clear()
+    var gx = offsetX
     while (gx < w) {
-        drawLine(color = lineColor, start = Offset(gx, 0f), end = Offset(gx, h), strokeWidth = lineStroke)
-        gx += majorStep
-    }
-    var gy = originY
-    while (gy < h) {
-        drawLine(color = lineColor, start = Offset(0f, gy), end = Offset(w, gy), strokeWidth = lineStroke)
-        gy += majorStep
-    }
-
-    val subOriginX = ((vp.originScreen.x % subStep) + subStep) % subStep
-    val subOriginY = ((vp.originScreen.y % subStep) + subStep) % subStep
-    val dotColor = if (isDark) Color.White.copy(alpha = 0.092f) else Color.Black.copy(alpha = 0.088f)
-    val dotR = 0.72.dp.toPx()
-    var dx = subOriginX
-    while (dx < w) {
-        val onMajorX = abs(((dx - originX) % majorStep + majorStep) % majorStep) < 1.5f
-        var dy = subOriginY
-        while (dy < h) {
-            val onMajorY = abs(((dy - originY) % majorStep + majorStep) % majorStep) < 1.5f
-            if (!(onMajorX && onMajorY)) {
-                drawCircle(color = dotColor, radius = dotR, center = Offset(dx, dy))
-            }
-            dy += subStep
-        }
-        dx += subStep
-    }
-
-    val crossArm = 4.6.dp.toPx()
-    val crossStroke = 0.85.dp.toPx()
-    val crossBase = if (isDark) Color.White.copy(alpha = 0.21f) else Color.Black.copy(alpha = 0.19f)
-    val ptrWakeR = 135f * density
-    gx = originX
-    while (gx < w) {
-        gy = originY
+        var gy = offsetY
         while (gy < h) {
-            var crossColor = crossBase
-            if (pointerPos != null) {
-                val pd = hypot(gx - pointerPos.x, gy - pointerPos.y)
-                if (pd < ptrWakeR) {
-                    val lift = (1f - pd / ptrWakeR).let { it * it }
-                    crossColor = lerp(crossBase, accentColor.copy(alpha = if (isDark) 0.56f else 0.48f), lift * 0.65f)
-                }
-            }
-            drawLine(color = crossColor, start = Offset(gx - crossArm, gy), end = Offset(gx + crossArm, gy), strokeWidth = crossStroke)
-            drawLine(color = crossColor, start = Offset(gx, gy - crossArm), end = Offset(gx, gy + crossArm), strokeWidth = crossStroke)
-            gy += majorStep
+            pts.add(Offset(gx, gy))
+            gy += gridSpacing
         }
-        gx += majorStep
+        gx += gridSpacing
+    }
+    if (pts.isNotEmpty()) {
+        drawPoints(
+            points = pts,
+            pointMode = PointMode.Points,
+            color = gridDotColor,
+            strokeWidth = 1.25.dp.toPx(),
+            cap = StrokeCap.Round,
+        )
     }
 }
 
-private fun buildTopographicIslands(
+private fun buildWorldTopographicIslands(
     graph: NotesMapGraph,
     nodeById: Map<String, NotesMapNode>,
-    vp: ViewportTransform,
-    densityPx: Float,
+    boundsHalfSpan: Float,
     isLocalRadar: Boolean,
     localCenterId: String?,
-    focusedId: String?,
     defaultAccent: AccentColor,
-): List<TopographicIsland> {
+): List<WorldTopographicIsland> {
     val rawGroups = ArrayList<Triple<String, Color, List<NotesMapNode>>>()
 
     if (isLocalRadar) {
@@ -590,58 +561,54 @@ private fun buildTopographicIslands(
         }
     }
 
-    val islands = ArrayList<TopographicIsland>(rawGroups.size)
-    for ((groupId, cColor, members) in rawGroups) {
-        val memberPts = members.map { node ->
-            val p = vp.toScreen(node.x, node.y)
-            Triple(node, p, (node.explicitLinkCount + node.semanticNeighborCount).coerceAtMost(8))
-        }
+    // Reference world-to-pixel ratio for normal desktop scale (keeps island relief consistent across window sizes)
+    val refPpu = 310f / boundsHalfSpan.coerceAtLeast(0.45f)
+    val islands = ArrayList<WorldTopographicIsland>(rawGroups.size)
 
+    for ((groupId, cColor, members) in rawGroups) {
         var cx = 0f
         var cy = 0f
-        for ((_, pt, _) in memberPts) {
-            cx += pt.x
-            cy += pt.y
+        for (m in members) {
+            cx += m.x
+            cy += m.y
         }
-        cx /= memberPts.size
-        cy /= memberPts.size
-        val centroid = Offset(cx, cy)
+        cx /= members.size
+        cy /= members.size
 
         var sumDistSq = 0f
         var minX = Float.POSITIVE_INFINITY
         var maxX = Float.NEGATIVE_INFINITY
         var minY = Float.POSITIVE_INFINITY
         var maxY = Float.NEGATIVE_INFINITY
-        for ((_, pt, _) in memberPts) {
-            val dx = pt.x - cx
-            val dy = pt.y - cy
+        for (m in members) {
+            val dx = m.x - cx
+            val dy = m.y - cy
             sumDistSq += dx * dx + dy * dy
-            if (pt.x < minX) minX = pt.x
-            if (pt.x > maxX) maxX = pt.x
-            if (pt.y < minY) minY = pt.y
-            if (pt.y > maxY) maxY = pt.y
+            if (m.x < minX) minX = m.x
+            if (m.x > maxX) maxX = m.x
+            if (m.y < minY) minY = m.y
+            if (m.y > maxY) maxY = m.y
         }
-        val rmsSpread = sqrt(sumDistSq / memberPts.size.coerceAtLeast(1))
-        val minEffective = if (members.size <= 2) 38f * densityPx else 50f * densityPx
-        val effectiveSpread = max(rmsSpread, minEffective)
+        val rmsSpread = sqrt(sumDistSq / members.size.coerceAtLeast(1))
+        val minSpreadWorld = (if (members.size <= 2) 38f else 50f) / refPpu
+        val effectiveSpread = max(rmsSpread, minSpreadWorld)
 
-        val sigmaNode = (effectiveSpread * (if (members.size <= 2) 0.40f else 0.53f)).coerceIn(32f * densityPx, 128f * densityPx)
-        val sigmaBasin = (effectiveSpread * (if (members.size <= 2) 0.64f else 0.84f)).coerceIn(50f * densityPx, 200f * densityPx)
+        val sigmaNode = (effectiveSpread * (if (members.size <= 2) 0.40f else 0.53f))
+            .coerceIn(32f / refPpu, 128f / refPpu)
+        val sigmaBasin = (effectiveSpread * (if (members.size <= 2) 0.64f else 0.84f))
+            .coerceIn(50f / refPpu, 200f / refPpu)
         val invNodeSq = 1f / (sigmaNode * sigmaNode)
         val invBasinSq = 1f / (sigmaBasin * sigmaBasin)
 
-        val focusedMember = memberPts.firstOrNull { it.first.id == focusedId }
-        val isFocusedIsland = focusedMember != null
-
         data class WeightedPt(var x: Float, var y: Float, var weight: Float)
-        val reduced = memberPts.map { (node, pt, deg) ->
+        val reduced = members.map { node ->
+            val deg = (node.explicitLinkCount + node.semanticNeighborCount).coerceAtMost(8)
             val w = when {
-                node.id == focusedId -> 1.44f
-                isLocalRadar && node.id == localCenterId -> 1.50f
+                isLocalRadar && node.id == localCenterId -> 1.46f
                 deg >= 4 -> 1.15f
                 else -> 1.0f
             }
-            WeightedPt(pt.x, pt.y, w)
+            WeightedPt(node.x, node.y, w)
         }.toMutableList()
 
         while (reduced.size > 11) {
@@ -671,18 +638,10 @@ private fun buildTopographicIslands(
 
         val rawLobes = ArrayList<TopographicLobe>(reduced.size + 1)
         for (rp in reduced) {
-            rawLobes += TopographicLobe(
-                center = Offset(rp.x, rp.y),
-                invSigmaSq = invNodeSq,
-                weight = rp.weight,
-            )
+            rawLobes += TopographicLobe(Offset(rp.x, rp.y), invNodeSq, rp.weight)
         }
         val basinWeight = if (members.size <= 2) 0.50f else 0.82f * sqrt(reduced.size.toFloat())
-        rawLobes += TopographicLobe(
-            center = centroid,
-            invSigmaSq = invBasinSq,
-            weight = basinWeight,
-        )
+        rawLobes += TopographicLobe(Offset(cx, cy), invBasinSq, basinWeight)
 
         var peakE = 0.001f
         for (probe in rawLobes) {
@@ -700,32 +659,35 @@ private fun buildTopographicIslands(
         }
 
         // Proportionally scale peak height (and therefore ring count) to cluster member count:
-        // 2 nodes -> 2 subtle rings, 3 nodes -> 3 rings, 4-5 nodes -> 4-5 rings, 6+/Local -> 5-6 rings
+        // 2 nodes -> 2 quiet rings, 3 nodes -> 3 rings, 4-5 nodes -> 4-5 rings, 6+/Local -> 5-6 rings
         val targetPeak = when {
-            isLocalRadar || members.size >= 6 -> if (isFocusedIsland) 2.95f else 2.45f
-            members.size >= 4 -> if (isFocusedIsland) 1.88f else 1.52f
-            members.size == 3 -> if (isFocusedIsland) 1.05f else 0.84f
-            else -> if (isFocusedIsland) 0.62f else 0.50f
+            isLocalRadar || members.size >= 6 -> 2.55f
+            members.size >= 4 -> 1.62f
+            members.size == 3 -> 0.88f
+            else -> 0.52f
         }
         val normScale = targetPeak / peakE
         val normalizedLobes = rawLobes.map { it.copy(weight = it.weight * normScale) }
 
         val padMult = if (members.size <= 2) 1.65f else 2.0f
         val pad = max(sigmaBasin * padMult, sigmaNode * (padMult + 0.25f))
-        val bounds = Rect(minX - pad, minY - pad, maxX + pad, maxY + pad)
+        val worldBounds = Rect(minX - pad, minY - pad, maxX + pad, maxY + pad)
 
-        islands += TopographicIsland(
+        var sig = members.size * 31 + cColor.value.hashCode()
+        for (m in members) {
+            sig = sig * 31 + (m.x * 1000f).roundToInt() * 17 + (m.y * 1000f).roundToInt()
+        }
+
+        islands += WorldTopographicIsland(
             id = groupId,
             color = cColor,
             lobes = normalizedLobes,
-            bounds = bounds,
-            focusBoost = if (isFocusedIsland) 1f else 0f,
-            focusedMemberId = focusedMember?.first?.id,
-            focusPos = focusedMember?.second,
+            worldBounds = worldBounds,
+            worldCenter = Offset(cx, cy),
+            worldRadiusX = (maxX - minX) * 0.5f + sigmaNode * 0.80f,
+            worldRadiusY = (maxY - minY) * 0.5f + sigmaNode * 0.80f,
             memberCount = members.size,
-            fallbackCenter = centroid,
-            fallbackRadiusX = (maxX - minX) * 0.5f + sigmaNode * 0.80f,
-            fallbackRadiusY = (maxY - minY) * 0.5f + sigmaNode * 0.80f,
+            signature = sig,
         )
     }
     return islands
@@ -734,50 +696,39 @@ private fun buildTopographicIslands(
 private fun DrawScope.drawCachedTopographicField(
     topoCache: NotesMapTopoCache,
     shaderKit: NotesMapShaderKit,
-    graph: NotesMapGraph,
-    nodeById: Map<String, NotesMapNode>,
+    worldIslands: List<WorldTopographicIsland>,
     vp: ViewportTransform,
+    zoom: Float,
+    boundsHalfSpan: Float,
     isDark: Boolean,
     isLocalRadar: Boolean,
-    localCenterId: String?,
-    focusedId: String?,
-    defaultAccent: AccentColor,
 ) {
-    val w = size.width
-    val h = size.height
-    if (w < 4f || h < 4f) return
-
-    val islands = buildTopographicIslands(
-        graph = graph,
-        nodeById = nodeById,
-        vp = vp,
-        densityPx = density,
-        isLocalRadar = isLocalRadar,
-        localCenterId = localCenterId,
-        focusedId = focusedId,
-        defaultAccent = defaultAccent,
-    )
-    if (islands.isEmpty()) return
-
-    val viewportRect = Rect(0f, 0f, w, h)
+    if (worldIslands.isEmpty() || size.width < 4f || size.height < 4f) return
+    val viewportRect = Rect(0f, 0f, size.width, size.height)
 
     if (!shaderKit.isAvailable) {
-        for (island in islands) {
-            if (!island.bounds.overlaps(viewportRect)) continue
+        for (island in worldIslands) {
+            val tl = vp.toScreen(island.worldBounds.left, island.worldBounds.top)
+            val br = vp.toScreen(island.worldBounds.right, island.worldBounds.bottom)
+            val screenRect = Rect(tl.x, tl.y, br.x, br.y)
+            if (!screenRect.overlaps(viewportRect)) continue
             val ringCount = when {
                 island.memberCount >= 6 || isLocalRadar -> 5
                 island.memberCount >= 4 -> 4
                 island.memberCount == 3 -> 3
                 else -> 2
             }
-            val baseAlpha = if (isDark) (0.24f + 0.14f * island.focusBoost) else (0.22f + 0.12f * island.focusBoost)
+            val center = vp.toScreen(island.worldCenter.x, island.worldCenter.y)
+            val rxMax = island.worldRadiusX * vp.scale
+            val ryMax = island.worldRadiusY * vp.scale
+            val baseAlpha = if (isDark) 0.25f else 0.22f
             for (ring in 1..ringCount) {
                 val frac = ring / ringCount.toFloat()
-                val rx = island.fallbackRadiusX * frac
-                val ry = island.fallbackRadiusY * frac
+                val rx = rxMax * frac
+                val ry = ryMax * frac
                 drawOval(
                     color = island.color.copy(alpha = baseAlpha * (0.65f + 0.35f * (1f - frac))),
-                    topLeft = Offset(island.fallbackCenter.x - rx, island.fallbackCenter.y - ry),
+                    topLeft = Offset(center.x - rx, center.y - ry),
                     size = Size(rx * 2f, ry * 2f),
                     style = Stroke(width = 0.9.dp.toPx()),
                 )
@@ -786,42 +737,57 @@ private fun DrawScope.drawCachedTopographicField(
         return
     }
 
-    val activeIds = islands.mapTo(HashSet(islands.size)) { it.id }
+    val activeIds = worldIslands.mapTo(HashSet(worldIslands.size)) { it.id }
     val staleKeys = topoCache.entries.keys.filter { it !in activeIds }
     for (k in staleKeys) topoCache.entries.remove(k)
 
-    val scaleQuantized = (vp.scale * 20f).roundToInt()
+    // Coarse zoom tier (0 / 1 / 2) keeps continuous zooming 100% cache-hit with crisp contours
+    val zoomTier = when {
+        zoom < 0.65f -> 0
+        zoom < 1.85f -> 1
+        else -> 2
+    }
+    val tierMult = when (zoomTier) {
+        0 -> 0.65f
+        2 -> 1.65f
+        else -> 1.0f
+    }
+    val texPpu = (320f * density / boundsHalfSpan.coerceAtLeast(0.45f)) * tierMult
 
-    for (island in islands) {
-        if (!island.bounds.overlaps(viewportRect)) continue
-        val rawW = island.bounds.width.coerceAtLeast(8f)
-        val rawH = island.bounds.height.coerceAtLeast(8f)
-        val texScale = min(1f, 640f / max(rawW, rawH))
-        val bmpW = (rawW * texScale).roundToInt().coerceIn(32, 640)
-        val bmpH = (rawH * texScale).roundToInt().coerceIn(32, 640)
-        val sx = bmpW.toFloat() / rawW
-        val sy = bmpH.toFloat() / rawH
+    for (island in worldIslands) {
+        val tl = vp.toScreen(island.worldBounds.left, island.worldBounds.top)
+        val br = vp.toScreen(island.worldBounds.right, island.worldBounds.bottom)
+        val screenW = (br.x - tl.x).roundToInt()
+        val screenH = (br.y - tl.y).roundToInt()
+        if (screenW <= 2 || screenH <= 2) continue
+        if (!Rect(tl.x, tl.y, br.x, br.y).overlaps(viewportRect)) continue
+
+        val rawTexW = island.worldBounds.width * texPpu
+        val rawTexH = island.worldBounds.height * texPpu
+        val capScale = min(1f, 440f / max(rawTexW, rawTexH).coerceAtLeast(1f))
+        val bmpW = (rawTexW * capScale).roundToInt().coerceIn(32, 440)
+        val bmpH = (rawTexH * capScale).roundToInt().coerceIn(32, 440)
+        val sx = bmpW.toFloat() / island.worldBounds.width
+        val sy = bmpH.toFloat() / island.worldBounds.height
         val sAvg = (sx + sy) * 0.5f
+        val effectiveDensity = density * capScale * tierMult
 
         val islandKey = listOf(
             island.id,
+            island.signature,
             bmpW,
             bmpH,
             isDark,
             isLocalRadar,
-            island.color.value,
-            scaleQuantized,
-            island.focusBoost > 0.5f,
-            island.focusedMemberId,
-            island.memberCount,
+            zoomTier,
         )
         val entry = topoCache.entries.getOrPut(island.id) { NotesMapTopoCache.IslandBitmapEntry() }
         if (entry.bitmap == null || entry.bitmap?.width != bmpW || entry.bitmap?.height != bmpH || entry.key != islandKey) {
             val bmp = entry.bitmap?.takeIf { it.width == bmpW && it.height == bmpH }
                 ?: ImageBitmap(bmpW, bmpH).also { entry.bitmap = it }
 
-            val ox = island.bounds.left
-            val oy = island.bounds.top
+            val ox = island.worldBounds.left
+            val oy = island.worldBounds.top
             val localLobes = island.lobes.map { lobe ->
                 TopographicLobe(
                     center = Offset((lobe.center.x - ox) * sx, (lobe.center.y - oy) * sy),
@@ -829,14 +795,13 @@ private fun DrawScope.drawCachedTopographicField(
                     weight = lobe.weight,
                 )
             }
-            val localFocus = island.focusPos?.let { Offset((it.x - ox) * sx, (it.y - oy) * sy) }
 
             val brush = shaderKit.topographicClusterBrush(
                 color = island.color,
                 isDark = isDark,
-                focusBoost = island.focusBoost,
-                density = density * sAvg,
-                focusPos = localFocus,
+                focusBoost = if (isLocalRadar) 0.55f else 0.15f,
+                density = effectiveDensity.coerceAtLeast(0.55f),
+                focusPos = null,
                 lobes = localLobes,
             )
             if (brush != null) {
@@ -856,15 +821,16 @@ private fun DrawScope.drawCachedTopographicField(
         entry.bitmap?.let { bmp ->
             drawImage(
                 image = bmp,
-                dstOffset = IntOffset(island.bounds.left.roundToInt(), island.bounds.top.roundToInt()),
-                dstSize = IntSize(rawW.roundToInt(), rawH.roundToInt()),
-                filterQuality = FilterQuality.High,
+                dstOffset = IntOffset(tl.x.roundToInt(), tl.y.roundToInt()),
+                dstSize = IntSize(screenW, screenH),
+                filterQuality = FilterQuality.Low,
             )
         }
     }
 }
 
 private fun DrawScope.drawSwissLocalRadarRings(
+    topoCache: NotesMapTopoCache,
     radarCenter: Offset,
     vpScale: Float,
     textMuted: Color,
@@ -883,7 +849,7 @@ private fun DrawScope.drawSwissLocalRadarRings(
             center = radarCenter,
             style = Stroke(width = 0.65.dp.toPx(), pathEffect = radarRingDash),
         )
-        val measured = textMeasurer.measure(label, style = tickStyle)
+        val measured = topoCache.measureCached(textMeasurer, label, tickStyle)
         val lx = radarCenter.x - measured.size.width * 0.5f
         val ly = radarCenter.y - rPx - measured.size.height - 2.dp.toPx()
         drawText(measured, topLeft = Offset(lx, ly))
@@ -891,6 +857,7 @@ private fun DrawScope.drawSwissLocalRadarRings(
 }
 
 private fun DrawScope.drawOriginalFilaments(
+    topoCache: NotesMapTopoCache,
     graph: NotesMapGraph,
     nodeById: Map<String, NotesMapNode>,
     vp: ViewportTransform,
@@ -912,6 +879,7 @@ private fun DrawScope.drawOriginalFilaments(
         else -> null
     }
     val edgePctBadges = mutableListOf<EdgePctCandidate>()
+    val edgePath = topoCache.reusableEdgePath
 
     for (edge in graph.edges) {
         val src = nodeById[edge.sourceId] ?: continue
@@ -929,10 +897,9 @@ private fun DrawScope.drawOriginalFilaments(
             Offset((p1.x + p2.x) * 0.5f, (p1.y + p2.y) * 0.5f)
         }
 
-        val edgePath = Path().apply {
-            moveTo(p1.x, p1.y)
-            quadraticTo(ctrl.x, ctrl.y, p2.x, p2.y)
-        }
+        edgePath.reset()
+        edgePath.moveTo(p1.x, p1.y)
+        edgePath.quadraticTo(ctrl.x, ctrl.y, p2.x, p2.y)
 
         val isFocusedEdge = focusedId != null && (edge.sourceId == focusedId || edge.targetId == focusedId)
         val isAnchorEdge = activePercentageAnchorId != null && (edge.sourceId == activePercentageAnchorId || edge.targetId == activePercentageAnchorId)
@@ -971,26 +938,41 @@ private fun DrawScope.drawOriginalFilaments(
                 val alpha = (if (isFocusedEdge) 0.78f else baseAlpha) * dimAlphaFactor
                 val strokeW = (if (isFocusedEdge) 1.35f else (0.75f + 0.55f * strength)).dp.toPx()
 
-                if (isFocusedEdge) {
+                if (c1 == c2) {
+                    if (isFocusedEdge) {
+                        drawPath(
+                            path = edgePath,
+                            color = c1.copy(alpha = 0.15f),
+                            style = Stroke(width = 3.8.dp.toPx(), cap = StrokeCap.Round),
+                        )
+                    }
+                    drawPath(
+                        path = edgePath,
+                        color = c1.copy(alpha = alpha),
+                        style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                    )
+                } else {
+                    if (isFocusedEdge) {
+                        drawPath(
+                            path = edgePath,
+                            brush = Brush.linearGradient(
+                                colors = listOf(c1.copy(alpha = 0.15f), c2.copy(alpha = 0.15f)),
+                                start = p1,
+                                end = p2,
+                            ),
+                            style = Stroke(width = 3.8.dp.toPx(), cap = StrokeCap.Round),
+                        )
+                    }
                     drawPath(
                         path = edgePath,
                         brush = Brush.linearGradient(
-                            colors = listOf(c1.copy(alpha = 0.15f), c2.copy(alpha = 0.15f)),
+                            colors = listOf(c1.copy(alpha = alpha), c2.copy(alpha = alpha)),
                             start = p1,
                             end = p2,
                         ),
-                        style = Stroke(width = 3.8.dp.toPx(), cap = StrokeCap.Round),
+                        style = Stroke(width = strokeW, cap = StrokeCap.Round),
                     )
                 }
-                drawPath(
-                    path = edgePath,
-                    brush = Brush.linearGradient(
-                        colors = listOf(c1.copy(alpha = alpha), c2.copy(alpha = alpha)),
-                        start = p1,
-                        end = p2,
-                    ),
-                    style = Stroke(width = strokeW, cap = StrokeCap.Round),
-                )
                 if (isAnchorEdge && edgePctBadges.size < 6) {
                     edgePctBadges += EdgePctCandidate(p1, ctrl, p2, edge.weight, if (isFocusedEdge) accentColor else textMuted)
                 }
@@ -1022,6 +1004,7 @@ private fun DrawScope.drawOriginalNodes(
     searchMatchingIds: Set<String>,
     hasActiveSearch: Boolean,
     rippleProgress: Float,
+    isDark: Boolean,
     windowBg: Color,
     accentColor: Color,
     defaultAccent: AccentColor,
@@ -1042,10 +1025,25 @@ private fun DrawScope.drawOriginalNodes(
             else -> 1f
         }
 
+        if (isHero) {
+            // Soft radial spotlight directly behind the focused node (zero shader rebuild needed)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        baseColor.copy(alpha = if (isDark) 0.22f else 0.12f),
+                        Color.Transparent,
+                    ),
+                    center = pos,
+                    radius = r + 32.dp.toPx(),
+                ),
+                radius = r + 32.dp.toPx(),
+                center = pos,
+            )
+        }
+
         if (node.kind == NotesMapNodeKind.NOTE) {
             if (node.isIndexed) {
                 drawCircle(color = baseColor.copy(alpha = alpha), radius = r, center = pos)
-                // Subtle specular top-left glint from the original design
                 drawCircle(
                     color = Color.White.copy(alpha = 0.42f * alpha),
                     radius = (r * 0.28f).coerceAtLeast(1.1f),
@@ -1119,6 +1117,7 @@ private fun DrawScope.drawOriginalNodes(
 }
 
 private fun DrawScope.drawOriginalNodeLabels(
+    topoCache: NotesMapTopoCache,
     labelOrder: List<NotesMapNode>,
     vp: ViewportTransform,
     isLocalRadar: Boolean,
@@ -1171,7 +1170,8 @@ private fun DrawScope.drawOriginalNodeLabels(
             keepMutedAmbient -> 0.70f
             else -> 0.58f
         }
-        val measured: TextLayoutResult = textMeasurer.measure(
+        val measured = topoCache.measureCached(
+            textMeasurer = textMeasurer,
             text = truncated,
             style = labelStyle.copy(
                 fontWeight = if (isHero || isOpen) FontWeight.SemiBold else FontWeight.Medium,
@@ -1220,7 +1220,6 @@ private fun DrawScope.drawOriginalNodeLabels(
                 style = Stroke(width = 0.75.dp.toPx()),
             )
         } else {
-            // Soft borderless backdrop fade so text reads effortlessly over filaments
             drawRoundRect(
                 color = windowBg.copy(alpha = 0.76f),
                 topLeft = chosen.topLeft,
@@ -1236,6 +1235,7 @@ private fun DrawScope.drawOriginalNodeLabels(
 }
 
 private fun DrawScope.drawOriginalEdgeSimilarityBadges(
+    topoCache: NotesMapTopoCache,
     edgePctBadges: List<EdgePctCandidate>,
     maxLabelX: Float,
     windowBg: Color,
@@ -1253,7 +1253,11 @@ private fun DrawScope.drawOriginalEdgeSimilarityBadges(
         val len = hypot(cand.p2.x - cand.p1.x, cand.p2.y - cand.p1.y)
         if (len < minEdgeLen) continue
         val pctText = "${(cand.weight * 100f).roundToInt()}%"
-        val measured = textMeasurer.measure(pctText, style = pctStyle.copy(color = cand.tint.copy(alpha = 0.92f)))
+        val measured = topoCache.measureCached(
+            textMeasurer = textMeasurer,
+            text = pctText,
+            style = pctStyle.copy(color = cand.tint.copy(alpha = 0.92f)),
+        )
         val bw = measured.size.width + padH * 2
         val bh = measured.size.height + padV * 2
 
