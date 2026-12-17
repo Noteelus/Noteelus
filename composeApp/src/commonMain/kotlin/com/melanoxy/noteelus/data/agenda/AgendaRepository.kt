@@ -5,7 +5,6 @@ import com.melanoxy.noteelus.data.local.dao.ContainerDao
 import com.melanoxy.noteelus.data.local.dao.DocumentFileDao
 import com.melanoxy.noteelus.data.local.dao.FolderDao
 import com.melanoxy.noteelus.data.local.dao.NoteDao
-import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaEventNoteLinkEntity
@@ -16,14 +15,9 @@ import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaTaskEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaWeekMetaEntity
-import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.vault.ContainerVault
-import com.melanoxy.noteelus.data.vault.isAStoredName
-import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
-import com.melanoxy.noteelus.notee.readNoteeEmbeds
 import com.melanoxy.noteelus.utils.getString
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -38,364 +32,9 @@ import noteelus.composeapp.generated.resources.agenda_default_magnet_laundry
 import noteelus.composeapp.generated.resources.agenda_default_magnet_remote
 import noteelus.composeapp.generated.resources.agenda_default_magnet_restaurant
 import noteelus.composeapp.generated.resources.agenda_default_magnet_sport
-import noteelus.composeapp.generated.resources.agenda_encrypted_note_placeholder
 import org.jetbrains.compose.resources.StringResource
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
-
-data class AgendaMagnetInstanceView(
-    val instance: AgendaMagnetInstanceEntity,
-    val template: AgendaMagnetTemplateEntity?,
-)
-
-data class AgendaResolvedNoteInfo(
-    val noteId: Long?,
-    val title: String,
-    val icon: String? = null,
-)
-
-data class AgendaResolvedAttachmentInfo(
-    val storedName: String,
-    val displayName: String,
-    val extension: String,
-    val isSealed: Boolean = false,
-    val containerUuid: String? = null,
-    val hostNotes: List<AgendaLinkedNoteRef> = emptyList(),
-)
-
-data class AgendaResolvedEventInfo(
-    val calendarId: String,
-    val eventId: String,
-    val title: String,
-    val dateIso: String,
-    val startEpochMs: Long = 0L,
-    val endEpochMs: Long = 0L,
-    val allDay: Boolean = false,
-    val colorHex: String? = null,
-    val eventEntity: AgendaCalendarEventCacheEntity? = null,
-    val linkedNoteId: Long? = null,
-    val linkedNoteTitle: String? = null,
-    val linkedNoteUuid: String? = null,
-    val linkedNoteIcon: String? = null,
-)
-
-data class AgendaResolvedTaskInfo(
-    val taskUuid: String,
-    val title: String,
-    val done: Boolean = false,
-    val boardStatus: String? = null,
-    val dueDateIso: String? = null,
-    val dateIso: String? = null,
-)
-
-data class AgendaLinkedEventRef(
-    val event: AgendaResolvedEventInfo,
-    val fromSubtaskId: String? = null,
-    val fromSubtaskTitle: String? = null,
-)
-
-data class AgendaLinkedTaskRef(
-    val task: AgendaResolvedTaskInfo,
-    val fromSubtaskId: String? = null,
-    val fromSubtaskTitle: String? = null,
-)
-
-data class AgendaSubtaskView(
-    val subtask: AgendaSubtask,
-    val linkedNoteId: Long?,
-    val linkedNoteTitle: String?,
-    val linkedNoteIcon: String? = null,
-    val linkedAttachment: AgendaResolvedAttachmentInfo? = null,
-    val linkedEvent: AgendaResolvedEventInfo? = null,
-    val linkedTask: AgendaResolvedTaskInfo? = null,
-)
-
-data class AgendaLinkedNoteRef(
-    val noteUuid: String,
-    val noteId: Long?,
-    val title: String,
-    val icon: String? = null,
-    val fromSubtaskId: String? = null,
-    val fromSubtaskTitle: String? = null,
-    val fromAttachmentName: String? = null,
-    val fromAttachmentLabel: String? = null,
-)
-
-data class AgendaScheduledSubtaskView(
-    val parentTaskUuid: String,
-    val parentTaskTitle: String,
-    val parentTaskPriority: Boolean,
-    val parentTaskBoardStatus: String?,
-    val subtaskView: AgendaSubtaskView,
-)
-
-data class AgendaTaskView(
-    val task: AgendaTaskEntity,
-    val linkedNoteId: Long?,
-    val linkedNoteTitle: String?,
-    val linkedNoteIcon: String? = null,
-    val resolvedSubtaskNotesByUuid: Map<String, AgendaResolvedNoteInfo> = emptyMap(),
-    val linkedAttachment: AgendaResolvedAttachmentInfo? = null,
-    val resolvedSubtaskAttachmentsByName: Map<String, AgendaResolvedAttachmentInfo> = emptyMap(),
-    val linkedEvent: AgendaResolvedEventInfo? = null,
-    val resolvedSubtaskEventsById: Map<String, AgendaResolvedEventInfo> = emptyMap(),
-    val linkedTask: AgendaResolvedTaskInfo? = null,
-    val resolvedSubtaskTasksByUuid: Map<String, AgendaResolvedTaskInfo> = emptyMap(),
-) {
-    val subtasks: List<AgendaSubtask> = AgendaSubtaskCodec.decode(task.subtasksJson)
-    val subtaskViews: List<AgendaSubtaskView> = subtasks.map { subtask ->
-        val resolved = subtask.linkedNoteUuid?.let { resolvedSubtaskNotesByUuid[it] }
-        val rawAttName = subtask.linkedAttachmentName?.trim()?.takeIf { it.isNotEmpty() }
-        val resolvedAtt = rawAttName?.let { stored ->
-            resolvedSubtaskAttachmentsByName[stored.lowercase()]
-                ?: AgendaResolvedAttachmentInfo(
-                    storedName = stored,
-                    displayName = subtask.linkedAttachmentLabel?.takeIf { it.isNotBlank() } ?: stored,
-                    extension = stored.substringAfterLast('.', "").lowercase(),
-                )
-        }
-        val rawEventId = subtask.linkedEventId?.trim()?.takeIf { it.isNotEmpty() }
-        val resolvedEv = rawEventId?.let { evId ->
-            val calKey = subtask.linkedEventCalendarId?.trim()?.takeIf { it.isNotEmpty() }
-            (calKey?.let { resolvedSubtaskEventsById["$it|$evId"] } ?: resolvedSubtaskEventsById[evId])
-                ?: subtask.linkedEventTitle?.takeIf { it.isNotBlank() }?.let { fallbackTitle ->
-                    AgendaResolvedEventInfo(
-                        calendarId = calKey ?: "",
-                        eventId = evId,
-                        title = fallbackTitle,
-                        dateIso = subtask.dueDateIso.orEmpty(),
-                    )
-                }
-        }
-        val rawTaskUuid = subtask.linkedTaskUuid?.trim()?.takeIf { it.isNotEmpty() }
-        val resolvedTask = rawTaskUuid?.let { tUuid ->
-            resolvedSubtaskTasksByUuid[tUuid]
-                ?: subtask.linkedTaskTitle?.takeIf { it.isNotBlank() }?.let { fallbackTitle ->
-                    AgendaResolvedTaskInfo(
-                        taskUuid = tUuid,
-                        title = fallbackTitle,
-                    )
-                }
-        }
-        AgendaSubtaskView(
-            subtask = subtask,
-            linkedNoteId = resolved?.noteId,
-            linkedNoteTitle = resolved?.title,
-            linkedNoteIcon = resolved?.icon,
-            linkedAttachment = resolvedAtt,
-            linkedEvent = resolvedEv,
-            linkedTask = resolvedTask,
-        )
-    }
-    val subtaskCompletionPercent: Int? = AgendaSubtaskCodec.completionPercent(subtasks)
-
-    val allLinkedNotes: List<AgendaLinkedNoteRef> = buildList {
-        val seenUuids = hashSetOf<String>()
-        val directUuid = task.linkedNoteUuid
-        val directTitle = linkedNoteTitle
-        if (!directUuid.isNullOrBlank() && directTitle != null && seenUuids.add(directUuid)) {
-            add(
-                AgendaLinkedNoteRef(
-                    noteUuid = directUuid,
-                    noteId = linkedNoteId,
-                    title = directTitle,
-                    icon = linkedNoteIcon,
-                )
-            )
-        }
-        val directAtt = linkedAttachment
-        if (directAtt != null) {
-            for (host in directAtt.hostNotes) {
-                if (seenUuids.add(host.noteUuid)) {
-                    add(
-                        host.copy(
-                            fromAttachmentName = directAtt.storedName,
-                            fromAttachmentLabel = directAtt.displayName,
-                        )
-                    )
-                }
-            }
-        }
-        for (sv in subtaskViews) {
-            val subNoteUuid = sv.subtask.linkedNoteUuid
-            val subNoteTitle = sv.linkedNoteTitle
-            if (!subNoteUuid.isNullOrBlank() && subNoteTitle != null && seenUuids.add(subNoteUuid)) {
-                add(
-                    AgendaLinkedNoteRef(
-                        noteUuid = subNoteUuid,
-                        noteId = sv.linkedNoteId,
-                        title = subNoteTitle,
-                        icon = sv.linkedNoteIcon,
-                        fromSubtaskId = sv.subtask.id,
-                        fromSubtaskTitle = sv.subtask.title,
-                    )
-                )
-            }
-            val subAtt = sv.linkedAttachment
-            if (subAtt != null) {
-                for (host in subAtt.hostNotes) {
-                    if (seenUuids.add(host.noteUuid)) {
-                        add(
-                            host.copy(
-                                fromSubtaskId = sv.subtask.id,
-                                fromSubtaskTitle = sv.subtask.title,
-                                fromAttachmentName = subAtt.storedName,
-                                fromAttachmentLabel = subAtt.displayName,
-                            )
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    val allLinkedAttachments: List<AgendaResolvedAttachmentInfo> = buildList {
-        val seenNames = hashSetOf<String>()
-        linkedAttachment?.let { att ->
-            if (seenNames.add(att.storedName.lowercase())) add(att)
-        }
-        for (sv in subtaskViews) {
-            val att = sv.linkedAttachment ?: continue
-            if (seenNames.add(att.storedName.lowercase())) add(att)
-        }
-    }
-
-    val allLinkedEvents: List<AgendaLinkedEventRef> = buildList {
-        val seenEventIds = hashSetOf<String>()
-        linkedEvent?.let { ev ->
-            if (seenEventIds.add(ev.eventId)) {
-                add(AgendaLinkedEventRef(event = ev))
-            }
-        }
-        for (sv in subtaskViews) {
-            val ev = sv.linkedEvent ?: continue
-            if (seenEventIds.add(ev.eventId)) {
-                add(
-                    AgendaLinkedEventRef(
-                        event = ev,
-                        fromSubtaskId = sv.subtask.id,
-                        fromSubtaskTitle = sv.subtask.title,
-                    )
-                )
-            }
-        }
-    }
-
-    val allLinkedTasks: List<AgendaLinkedTaskRef> = buildList {
-        val seenTaskUuids = hashSetOf<String>()
-        linkedTask?.let { t ->
-            if (seenTaskUuids.add(t.taskUuid)) {
-                add(AgendaLinkedTaskRef(task = t))
-            }
-        }
-        for (sv in subtaskViews) {
-            val t = sv.linkedTask ?: continue
-            if (seenTaskUuids.add(t.taskUuid)) {
-                add(
-                    AgendaLinkedTaskRef(
-                        task = t,
-                        fromSubtaskId = sv.subtask.id,
-                        fromSubtaskTitle = sv.subtask.title,
-                    )
-                )
-            }
-        }
-    }
-
-    val scheduledSubtasks: List<AgendaSubtaskView> = subtaskViews
-        .filter { !it.subtask.dueDateIso.isNullOrBlank() }
-        .sortedBy { it.subtask.dueDateIso.orEmpty() }
-
-    val nextSubtaskDueDateIso: String? = scheduledSubtasks
-        .firstOrNull { !it.subtask.done }
-        ?.subtask?.dueDateIso
-        ?: scheduledSubtasks.firstOrNull()?.subtask?.dueDateIso
-
-    val latestSubtaskDueDateIso: String? = scheduledSubtasks.lastOrNull()?.subtask?.dueDateIso
-}
-
-data class AgendaPinnedNoteView(
-    val pinned: AgendaPinnedNoteEntity,
-    val noteId: Long?,
-    val title: String,
-    val isLockedOrMissing: Boolean,
-    val noteIcon: String? = null,
-)
-
-data class AgendaCalendarEventView(
-    val event: AgendaCalendarEventCacheEntity,
-    val linkedNoteId: Long?,
-    val linkedNoteTitle: String?,
-    val linkedNoteUuid: String? = null,
-    val linkedNoteIcon: String? = null,
-)
-
-data class AgendaLinkableNote(
-    val noteId: Long,
-    val noteUuid: String,
-    val spaceId: Long,
-    val title: String,
-)
-
-data class AgendaLinkableAttachment(
-    val storedName: String,
-    val displayName: String,
-    val extension: String,
-    val spaceId: Long,
-    val isSealed: Boolean = false,
-    val containerUuid: String? = null,
-    val legends: List<String> = emptyList(),
-    val hostNotes: List<AgendaLinkableNote> = emptyList(),
-)
-
-data class AgendaLinkableEvent(
-    val accountEmail: String,
-    val calendarId: String,
-    val eventId: String,
-    val spaceId: Long,
-    val title: String,
-    val startEpochMs: Long,
-    val endEpochMs: Long,
-    val allDay: Boolean,
-    val colorHex: String? = null,
-    val dateIso: String,
-    val eventEntity: AgendaCalendarEventCacheEntity? = null,
-)
-
-data class AgendaLinkableTask(
-    val uuid: String,
-    val spaceId: Long,
-    val title: String,
-    val done: Boolean,
-    val priority: Boolean,
-    val boardStatus: String? = null,
-    val dueDateIso: String? = null,
-    val dateIso: String? = null,
-    val weekIso: String? = null,
-)
-
-internal const val BOARD_DONE_ARCHIVE_AFTER_MS = 7L * 24 * 60 * 60 * 1000L
-
-data class AgendaWeekSnapshot(
-    val weekStart: AgendaDate,
-    val weekIso: String,
-    val templates: List<AgendaMagnetTemplateEntity>,
-    val magnetInstancesByDay: Map<String, List<AgendaMagnetInstanceView>>,
-    val dayTasksByDay: Map<String, List<AgendaTaskView>>,
-    val weeklyTasks: List<AgendaTaskView>,
-    val rolloverOpenTasks: List<AgendaTaskView>,
-    val rolloverDismissed: Boolean,
-    val weeklyGoal: String,
-    val pinnedNotes: List<AgendaPinnedNoteView>,
-    val dayNotesByDay: Map<String, List<AgendaPinnedNoteView>> = emptyMap(),
-    val daySubtasksByDay: Map<String, List<AgendaScheduledSubtaskView>> = emptyMap(),
-    val eventsByDay: Map<String, List<AgendaCalendarEventView>>,
-    val boardTodoTasks: List<AgendaTaskView> = emptyList(),
-    val boardWaitingTasks: List<AgendaTaskView> = emptyList(),
-    val boardDoneTasks: List<AgendaTaskView> = emptyList(),
-    val boardExpiredTasks: List<AgendaTaskView> = emptyList(),
-    val boardArchivedTasks: List<AgendaTaskView> = emptyList(),
-)
 
 private data class DefaultMagnetSeed(
     val key: String,
@@ -497,9 +136,6 @@ class AgendaRepository(
         val startIso = weekDays.first().toIso()
         val endIso = weekDays.last().toIso()
         val weekIso = weekStart.isoWeekKey()
-        val prevStart = weekStart.minusDays(7)
-        val prevEnd = weekStart.minusDays(1)
-        val prevWeekIso = prevStart.isoWeekKey()
         val startMs = weekDays.first().toLocalEpochMillis(0, 0) - 86_400_000L
         val endMs = weekDays.last().plusDays(1).toLocalEpochMillis(23, 59) + 86_400_000L
 
@@ -511,32 +147,24 @@ class AgendaRepository(
         val agendaDataFlow = combine(
             agendaDao.observeTemplates(safeIds),
             agendaDao.observeMagnetInstancesInRange(safeIds, startIso, endIso),
-            agendaDao.observeDayTasksInRange(safeIds, startIso, endIso),
-            agendaDao.observeWeeklyTasks(safeIds, weekIso),
-            agendaDao.observeOpenTasksInWeek(safeIds, prevStart.toIso(), prevEnd.toIso(), prevWeekIso),
             agendaDao.observeWeekMeta(safeIds, weekIso),
             agendaDao.observePinnedNotes(safeIds),
             agendaDao.observeDayNotesInRange(safeIds, startIso, endIso),
             agendaDao.observeCalendarEventsInRange(safeIds, startMs, endMs),
             agendaDao.observeEventNoteLinks(safeIds),
-            agendaDao.observeBoardTasks(safeIds),
             agendaDao.observeAllCalendarEvents(safeIds),
             agendaDao.observeAllActiveTasks(safeIds),
         ) { values ->
             AgendaRawTables(
                 templates = values[0] as List<AgendaMagnetTemplateEntity>,
                 instances = values[1] as List<AgendaMagnetInstanceEntity>,
-                dayTasks = values[2] as List<AgendaTaskEntity>,
-                weeklyTasks = values[3] as List<AgendaTaskEntity>,
-                rolloverOpenTasks = values[4] as List<AgendaTaskEntity>,
-                weekMetas = values[5] as List<AgendaWeekMetaEntity>,
-                pinnedNotes = values[6] as List<AgendaPinnedNoteEntity>,
-                dayNotes = values[7] as List<AgendaPinnedNoteEntity>,
-                calendarEvents = values[8] as List<AgendaCalendarEventCacheEntity>,
-                eventNoteLinks = values[9] as List<AgendaEventNoteLinkEntity>,
-                boardTasks = values[10] as List<AgendaTaskEntity>,
-                allCalendarEvents = values[11] as List<AgendaCalendarEventCacheEntity>,
-                allActiveTasks = values[12] as List<AgendaTaskEntity>,
+                weekMetas = values[2] as List<AgendaWeekMetaEntity>,
+                pinnedNotes = values[3] as List<AgendaPinnedNoteEntity>,
+                dayNotes = values[4] as List<AgendaPinnedNoteEntity>,
+                calendarEvents = values[5] as List<AgendaCalendarEventCacheEntity>,
+                eventNoteLinks = values[6] as List<AgendaEventNoteLinkEntity>,
+                allCalendarEvents = values[7] as List<AgendaCalendarEventCacheEntity>,
+                allActiveTasks = values[8] as List<AgendaTaskEntity>,
             )
         }
 
@@ -547,7 +175,7 @@ class AgendaRepository(
             documentFilesFlow,
             vaultStateFlow,
         ) { notes, folders, containers, docFiles, openUuids ->
-            buildNotesGraph(notes, folders, containers, docFiles, openUuids)
+            buildNotesAndAttachmentsGraph(vault, notes, folders, containers, docFiles, openUuids)
         }
 
         return combine(agendaDataFlow, notesGraphFlow) { raw, graph ->
@@ -563,7 +191,7 @@ class AgendaRepository(
             val dedupedAllEvents = deduplicateCalendarEvents(raw.allCalendarEvents)
             val allAliasIdsByCanonical = dedupedAllEvents.aliasEventIds.entries
                 .groupBy(keySelector = { it.value }, valueTransform = { it.key })
-            val eventsLookup = buildEventsLookup(
+            val eventsLookup = buildAgendaEventsLookup(
                 events = dedupedAllEvents.events,
                 linksByEventKey = linksByEventKey,
                 linksBySpaceAndEventId = linksBySpaceAndEventId,
@@ -579,39 +207,16 @@ class AgendaRepository(
             val boardArchived = mutableListOf<AgendaTaskView>()
 
             val mergedDayTasks = linkedMapOf<String, MutableList<AgendaTaskView>>()
-            val seenDayTaskUuids = hashSetOf<String>()
             val mergedDaySubtasks = linkedMapOf<String, MutableList<AgendaScheduledSubtaskView>>()
             val seenDaySubtaskKeys = hashSetOf<String>()
-            fun collectScheduledSubtasks(view: AgendaTaskView) {
-                for (sv in view.subtaskViews) {
-                    val subDate = sv.subtask.dueDateIso ?: continue
-                    if (subDate < startIso || subDate > endIso) continue
-                    val key = "${view.task.uuid}|${sv.subtask.id}"
-                    if (!seenDaySubtaskKeys.add(key)) continue
-                    mergedDaySubtasks.getOrPut(subDate) { mutableListOf() }.add(
-                        AgendaScheduledSubtaskView(
-                            parentTaskUuid = view.task.uuid,
-                            parentTaskTitle = view.task.title,
-                            parentTaskPriority = view.task.priority,
-                            parentTaskBoardStatus = view.task.boardStatus,
-                            subtaskView = sv,
-                        )
-                    )
-                }
-            }
-            for (dayTask in raw.dayTasks) {
-                val iso = dayTask.dateIso.orEmpty()
-                seenDayTaskUuids += dayTask.uuid
-                val view = toTaskView(dayTask, graph, eventsLookup, tasksByUuid)
-                mergedDayTasks.getOrPut(iso) { mutableListOf() }.add(view)
-                collectScheduledSubtasks(view)
-            }
 
-            for (task in raw.boardTasks) {
+            // Unified task model: every active task belongs to a board column AND appears on its due day in the calendar.
+            for (task in raw.allActiveTasks) {
+                val effectiveDueIso = task.dueDateIso?.takeIf { it.isNotBlank() } ?: task.dateIso?.takeIf { it.isNotBlank() }
                 val status = AgendaBoardStatus.fromWire(task.boardStatus)
                     ?: if (task.done) AgendaBoardStatus.DONE else AgendaBoardStatus.TODO
                 val isDone = task.done || status == AgendaBoardStatus.DONE
-                val view = toTaskView(task, graph, eventsLookup, tasksByUuid)
+                val view = toAgendaTaskView(task, graph, eventsLookup, tasksByUuid)
                 val archived = if (isDone) {
                     val doneAt = task.completedAt ?: task.updatedAt
                     doneAt > 0L && (now - doneAt) > BOARD_DONE_ARCHIVE_AFTER_MS
@@ -621,7 +226,7 @@ class AgendaRepository(
 
                 if (isDone) {
                     if (archived) boardArchived += view else boardDone += view
-                } else if (task.dueDateIso != null && task.dueDateIso < todayIso) {
+                } else if (effectiveDueIso != null && effectiveDueIso < todayIso) {
                     boardExpired += view
                 } else if (status == AgendaBoardStatus.WAITING) {
                     boardWaiting += view
@@ -630,13 +235,24 @@ class AgendaRepository(
                 }
 
                 if (!archived) {
-                    collectScheduledSubtasks(view)
-                }
-
-                val dueIso = task.dueDateIso
-                if (!archived && dueIso != null && dueIso >= startIso && dueIso <= endIso && task.uuid !in seenDayTaskUuids) {
-                    seenDayTaskUuids += task.uuid
-                    mergedDayTasks.getOrPut(dueIso) { mutableListOf() }.add(view)
+                    for (sv in view.subtaskViews) {
+                        val subDate = sv.subtask.dueDateIso ?: continue
+                        if (subDate < startIso || subDate > endIso) continue
+                        val key = "${view.task.uuid}|${sv.subtask.id}"
+                        if (!seenDaySubtaskKeys.add(key)) continue
+                        mergedDaySubtasks.getOrPut(subDate) { mutableListOf() }.add(
+                            AgendaScheduledSubtaskView(
+                                parentTaskUuid = view.task.uuid,
+                                parentTaskTitle = view.task.title,
+                                parentTaskPriority = view.task.priority,
+                                parentTaskBoardStatus = status.wire,
+                                subtaskView = sv,
+                            )
+                        )
+                    }
+                    if (effectiveDueIso != null && effectiveDueIso >= startIso && effectiveDueIso <= endIso) {
+                        mergedDayTasks.getOrPut(effectiveDueIso) { mutableListOf() }.add(view)
+                    }
                 }
             }
 
@@ -656,26 +272,23 @@ class AgendaRepository(
 
             val openBoardComparator = compareBy<AgendaTaskView>(
                 { !it.task.priority },
-                { it.task.dueDateIso == null },
-                { it.task.dueDateIso.orEmpty() },
+                { (it.task.dueDateIso ?: it.task.dateIso) == null },
+                { (it.task.dueDateIso ?: it.task.dateIso).orEmpty() },
                 { it.task.position },
                 { -it.task.updatedAt },
             )
             val doneBoardComparator = compareByDescending<AgendaTaskView> { it.task.completedAt ?: it.task.updatedAt }
-            val expiredBoardComparator = compareByDescending<AgendaTaskView> { it.task.dueDateIso.orEmpty() }
+            val expiredBoardComparator = compareByDescending<AgendaTaskView> { (it.task.dueDateIso ?: it.task.dateIso).orEmpty() }
                 .thenBy { !it.task.priority }
                 .thenByDescending { it.task.updatedAt }
-
-            val weeklyTasks = raw.weeklyTasks.map { toTaskView(it, graph, eventsLookup, tasksByUuid) }
-            val rolloverTasks = raw.rolloverOpenTasks.map { toTaskView(it, graph, eventsLookup, tasksByUuid) }
 
             val primaryMeta = raw.weekMetas.firstOrNull { it.spaceId == primarySpaceId }
                 ?: raw.weekMetas.firstOrNull()
             val allDismissed = raw.weekMetas.isNotEmpty() && raw.weekMetas.all { it.rolloverDismissed }
 
-            val pinnedViews = raw.pinnedNotes.map { toPinnedView(it, graph) }
+            val pinnedViews = raw.pinnedNotes.map { toAgendaPinnedView(it, graph) }
             val dayNotesByDay = raw.dayNotes
-                .map { toPinnedView(it, graph) }
+                .map { toAgendaPinnedView(it, graph) }
                 .groupBy { it.pinned.dateIso.orEmpty() }
 
             val dedupedWeekEvents = deduplicateCalendarEvents(raw.calendarEvents)
@@ -707,8 +320,8 @@ class AgendaRepository(
                 templates = deduplicateDockTemplates(raw.templates, primarySpaceId),
                 magnetInstancesByDay = instancesByDay,
                 dayTasksByDay = dayTasksByDay,
-                weeklyTasks = weeklyTasks,
-                rolloverOpenTasks = rolloverTasks,
+                weeklyTasks = emptyList(),
+                rolloverOpenTasks = emptyList(),
                 rolloverDismissed = allDismissed,
                 weeklyGoal = primaryMeta?.goalText.orEmpty(),
                 pinnedNotes = pinnedViews,
@@ -734,7 +347,7 @@ class AgendaRepository(
             containerDao.getAllContainersFlow(),
             vaultStateFlow,
         ) { notes, folders, containers, openContainerUuids ->
-            val unlockedNotesById = collectUnlockedSealedNotes(containers, openContainerUuids)
+            val unlockedNotesById = collectUnlockedSealedNotes(vault, containers, openContainerUuids)
             val containerById = containers.associateBy { it.id }
             val folderById = folders.associateBy { it.id }
             notes.mapNotNull { note ->
@@ -771,7 +384,7 @@ class AgendaRepository(
             documentFilesFlow,
             vaultStateFlow,
         ) { notes, folders, containers, docFiles, openContainerUuids ->
-            val graph = buildNotesGraph(notes, folders, containers, docFiles, openContainerUuids)
+            val graph = buildNotesAndAttachmentsGraph(vault, notes, folders, containers, docFiles, openContainerUuids)
             graph.linkableAttachments(allowed)
         }
     }
@@ -816,28 +429,29 @@ class AgendaRepository(
             val now = nowMs()
             raw.mapNotNull { task ->
                 val status = AgendaBoardStatus.fromWire(task.boardStatus)
+                    ?: if (task.done) AgendaBoardStatus.DONE else AgendaBoardStatus.TODO
                 val isDone = task.done || status == AgendaBoardStatus.DONE
-                val isBoard = task.boardStatus != null || task.dateIso == null
                 val doneAt = task.completedAt ?: task.updatedAt
-                if (isDone && isBoard && doneAt > 0L && (now - doneAt) > BOARD_DONE_ARCHIVE_AFTER_MS) {
+                if (isDone && doneAt > 0L && (now - doneAt) > BOARD_DONE_ARCHIVE_AFTER_MS) {
                     return@mapNotNull null
                 }
+                val effectiveDue = task.dueDateIso ?: task.dateIso
                 AgendaLinkableTask(
                     uuid = task.uuid,
                     spaceId = task.spaceId,
                     title = task.title,
                     done = isDone,
                     priority = task.priority,
-                    boardStatus = task.boardStatus,
-                    dueDateIso = task.dueDateIso,
-                    dateIso = task.dateIso,
-                    weekIso = task.weekIso,
+                    boardStatus = status.wire,
+                    dueDateIso = effectiveDue,
+                    dateIso = null,
+                    weekIso = null,
                 )
             }.sortedWith(
                 compareBy<AgendaLinkableTask>(
                     { it.done },
                     { !it.priority },
-                    { it.dueDateIso ?: it.dateIso ?: "9999-12-31" },
+                    { it.dueDateIso ?: "9999-12-31" },
                     { it.title.lowercase() },
                 )
             )
@@ -1006,24 +620,11 @@ class AgendaRepository(
             }
             agendaDao.upsertTemplate(template.copy(defaultRecurrenceMask = tmplMask, updatedAt = now))
             if (recurring) {
-                untombstoneFutureRecurringInstances(
-                    current.spaceId,
-                    current.templateUuid,
-                    current.dateIso,
-                    date.dayBit,
-                    tmplMask,
-                    now,
-                )
+                untombstoneFutureRecurringInstances(current.spaceId, current.templateUuid, current.dateIso, date.dayBit, tmplMask, now)
             }
         }
         if (!recurring) {
-            tombstoneFutureUntouchedRecurringInstances(
-                current.spaceId,
-                current.templateUuid,
-                current.dateIso,
-                date.dayBit,
-                now,
-            )
+            tombstoneFutureUntouchedRecurringInstances(current.spaceId, current.templateUuid, current.dateIso, date.dayBit, now)
         }
         onMutated()
     }
@@ -1044,13 +645,7 @@ class AgendaRepository(
                         )
                     )
                 }
-                tombstoneFutureUntouchedRecurringInstances(
-                    current.spaceId,
-                    current.templateUuid,
-                    current.dateIso,
-                    date.dayBit,
-                    now,
-                )
+                tombstoneFutureUntouchedRecurringInstances(current.spaceId, current.templateUuid, current.dateIso, date.dayBit, now)
             }
         }
         onMutated()
@@ -1071,16 +666,9 @@ class AgendaRepository(
                 inst.dateIso > afterDateIso &&
                 AgendaDate.parse(inst.dateIso)?.dayBit == dayBit
         }.map { inst ->
-            inst.copy(
-                deletedAt = null,
-                done = false,
-                recurrenceMask = recurrenceMask,
-                updatedAt = now,
-            )
+            inst.copy(deletedAt = null, done = false, recurrenceMask = recurrenceMask, updatedAt = now)
         }
-        if (toRestore.isNotEmpty()) {
-            agendaDao.upsertMagnetInstances(toRestore)
-        }
+        if (toRestore.isNotEmpty()) agendaDao.upsertMagnetInstances(toRestore)
     }
 
     private suspend fun tombstoneFutureUntouchedRecurringInstances(
@@ -1101,25 +689,19 @@ class AgendaRepository(
         }.map { inst ->
             inst.copy(deletedAt = now, updatedAt = now)
         }
-        if (toTombstone.isNotEmpty()) {
-            agendaDao.upsertMagnetInstances(toTombstone)
-        }
+        if (toTombstone.isNotEmpty()) agendaDao.upsertMagnetInstances(toTombstone)
     }
 
     suspend fun markMagnetPromoted(instanceUuid: String, googleEventId: String) {
         val current = agendaDao.magnetInstanceByUuid(instanceUuid) ?: return
         val now = nowMs()
         agendaDao.upsertMagnetInstance(
-            current.copy(
-                promotedGoogleEventId = googleEventId,
-                deletedAt = now,
-                updatedAt = now,
-            )
+            current.copy(promotedGoogleEventId = googleEventId, deletedAt = now, updatedAt = now)
         )
         onMutated()
     }
 
-    // ---- Task CRUD ----
+    // ---- Unified Task CRUD ----
     suspend fun addDayTask(
         spaceId: Long,
         dateIso: String,
@@ -1128,60 +710,34 @@ class AgendaRepository(
         linkedNoteUuid: String? = null,
         subtasks: List<AgendaSubtask> = emptyList(),
         remindersEnabled: Boolean = false,
-    ): String {
-        val uuid = Uuid.random().toString()
-        val weekIso = AgendaDate.parse(dateIso)?.isoWeekKey()
-        val pos = agendaDao.nextTaskPosition(spaceId)
-        agendaDao.upsertTask(
-            AgendaTaskEntity(
-                uuid = uuid,
-                spaceId = spaceId,
-                dateIso = dateIso,
-                weekIso = weekIso,
-                title = title.trim(),
-                done = false,
-                priority = priority,
-                linkedNoteUuid = linkedNoteUuid,
-                position = pos,
-                updatedAt = nowMs(),
-                subtasksJson = AgendaSubtaskCodec.encode(subtasks),
-                remindersEnabled = remindersEnabled,
-            )
-        )
-        onMutated()
-        return uuid
-    }
+    ): String = addBoardTask(
+        spaceId = spaceId,
+        title = title,
+        status = AgendaBoardStatus.TODO,
+        priority = priority,
+        dueDateIso = dateIso,
+        linkedNoteUuid = linkedNoteUuid,
+        subtasks = subtasks,
+        remindersEnabled = remindersEnabled,
+    )
 
     suspend fun addWeeklyTask(
         spaceId: Long,
-        weekIso: String,
+        @Suppress("UNUSED_PARAMETER") weekIso: String,
         title: String,
         linkedNoteUuid: String? = null,
         subtasks: List<AgendaSubtask> = emptyList(),
         remindersEnabled: Boolean = false,
-    ): String {
-        val uuid = Uuid.random().toString()
-        val pos = agendaDao.nextTaskPosition(spaceId)
-        agendaDao.upsertTask(
-            AgendaTaskEntity(
-                uuid = uuid,
-                spaceId = spaceId,
-                dateIso = null,
-                weekIso = weekIso,
-                title = title.trim(),
-                done = false,
-                priority = false,
-                linkedNoteUuid = linkedNoteUuid,
-                position = pos,
-                updatedAt = nowMs(),
-                boardStatus = AgendaBoardStatus.TODO.wire,
-                subtasksJson = AgendaSubtaskCodec.encode(subtasks),
-                remindersEnabled = remindersEnabled,
-            )
-        )
-        onMutated()
-        return uuid
-    }
+    ): String = addBoardTask(
+        spaceId = spaceId,
+        title = title,
+        status = AgendaBoardStatus.TODO,
+        priority = false,
+        dueDateIso = null,
+        linkedNoteUuid = linkedNoteUuid,
+        subtasks = subtasks,
+        remindersEnabled = remindersEnabled,
+    )
 
     suspend fun addBoardTask(
         spaceId: Long,
@@ -1199,6 +755,9 @@ class AgendaRepository(
         val pos = agendaDao.nextTaskPosition(spaceId)
         val now = nowMs()
         val isDone = status == AgendaBoardStatus.DONE
+        val stampedSubtasks = subtasks.map { st ->
+            st.copy(updatedAt = st.updatedAt.takeIf { it > 0L } ?: now, deletedAt = null)
+        }
         agendaDao.upsertTask(
             AgendaTaskEntity(
                 uuid = uuid,
@@ -1212,9 +771,9 @@ class AgendaRepository(
                 position = pos,
                 updatedAt = now,
                 boardStatus = status.wire,
-                dueDateIso = dueDateIso,
+                dueDateIso = dueDateIso?.trim()?.takeIf { it.isNotEmpty() },
                 completedAt = if (isDone) now else null,
-                subtasksJson = AgendaSubtaskCodec.encode(subtasks),
+                subtasksJson = AgendaSubtaskCodec.encode(stampedSubtasks),
                 remindersEnabled = remindersEnabled,
             )
         )
@@ -1230,6 +789,9 @@ class AgendaRepository(
             current.copy(
                 done = isDone,
                 boardStatus = status.wire,
+                dateIso = null,
+                weekIso = null,
+                dueDateIso = current.dueDateIso ?: current.dateIso,
                 completedAt = if (isDone) (current.completedAt ?: now) else null,
                 updatedAt = now,
             )
@@ -1240,16 +802,14 @@ class AgendaRepository(
     suspend fun setTaskDueDate(taskUuid: String, dueDateIso: String?) {
         val current = agendaDao.taskByUuid(taskUuid) ?: return
         val now = nowMs()
-        val nextBoardStatus = current.boardStatus
-            ?: if (current.dateIso == null) {
-                if (current.done) AgendaBoardStatus.DONE.wire else AgendaBoardStatus.TODO.wire
-            } else {
-                null
-            }
+        val status = AgendaBoardStatus.fromWire(current.boardStatus)
+            ?: if (current.done) AgendaBoardStatus.DONE else AgendaBoardStatus.TODO
         agendaDao.upsertTask(
             current.copy(
-                dueDateIso = dueDateIso,
-                boardStatus = nextBoardStatus,
+                dateIso = null,
+                weekIso = null,
+                dueDateIso = dueDateIso?.trim()?.takeIf { it.isNotEmpty() },
+                boardStatus = status.wire,
                 updatedAt = now,
             )
         )
@@ -1267,18 +827,17 @@ class AgendaRepository(
         remindersEnabled: Boolean? = null,
     ) {
         val current = agendaDao.taskByUuid(taskUuid) ?: return
-        val cleanTitle = title.trim()
-        if (cleanTitle.isEmpty()) return
-        agendaDao.upsertTask(
-            current.copy(
-                title = cleanTitle,
-                priority = priority,
-                subtasksJson = if (subtasks != null) AgendaSubtaskCodec.encode(subtasks) else current.subtasksJson,
-                remindersEnabled = remindersEnabled ?: current.remindersEnabled,
-                updatedAt = nowMs(),
-            )
+        val status = AgendaBoardStatus.fromWire(current.boardStatus)
+            ?: if (current.done) AgendaBoardStatus.DONE else AgendaBoardStatus.TODO
+        updateBoardTask(
+            taskUuid = taskUuid,
+            title = title,
+            priority = priority,
+            status = status,
+            dueDateIso = current.dueDateIso ?: current.dateIso,
+            subtasks = subtasks,
+            remindersEnabled = remindersEnabled,
         )
-        onMutated()
     }
 
     suspend fun updateBoardTask(
@@ -1295,15 +854,22 @@ class AgendaRepository(
         if (cleanTitle.isEmpty()) return
         val now = nowMs()
         val isDone = status == AgendaBoardStatus.DONE
+        val nextSubtasksJson = if (subtasks != null) {
+            encodeSubtaskListDiff(current.subtasksJson, subtasks, now)
+        } else {
+            current.subtasksJson
+        }
         agendaDao.upsertTask(
             current.copy(
                 title = cleanTitle,
                 priority = priority,
                 done = isDone,
+                dateIso = null,
+                weekIso = null,
                 boardStatus = status.wire,
-                dueDateIso = dueDateIso,
+                dueDateIso = dueDateIso?.trim()?.takeIf { it.isNotEmpty() },
                 completedAt = if (isDone) (current.completedAt ?: now) else null,
-                subtasksJson = if (subtasks != null) AgendaSubtaskCodec.encode(subtasks) else current.subtasksJson,
+                subtasksJson = nextSubtasksJson,
                 remindersEnabled = remindersEnabled ?: current.remindersEnabled,
                 updatedAt = now,
             )
@@ -1311,38 +877,89 @@ class AgendaRepository(
         onMutated()
     }
 
-    suspend fun toggleTaskSubtask(taskUuid: String, subtaskId: String) {
+    private suspend fun mutateSingleSubtask(
+        taskUuid: String,
+        subtaskId: String,
+        transform: (AgendaSubtask, Long) -> AgendaSubtask?,
+    ) {
         val current = agendaDao.taskByUuid(taskUuid) ?: return
-        val existing = AgendaSubtaskCodec.decode(current.subtasksJson)
-        if (existing.none { it.id == subtaskId }) return
-        val updated = existing.map { item ->
-            if (item.id == subtaskId) item.copy(done = !item.done) else item
+        val raw = AgendaSubtaskCodec.decodeRaw(current.subtasksJson)
+        val now = nowMs()
+        var changed = false
+        val updated = raw.map { item ->
+            if (item.deletedAt == null && item.id == subtaskId) {
+                val next = transform(item, now)
+                if (next != null && next != item) {
+                    changed = true
+                    next
+                } else {
+                    item
+                }
+            } else {
+                item
+            }
         }
+        if (!changed) return
         agendaDao.upsertTask(
             current.copy(
                 subtasksJson = AgendaSubtaskCodec.encode(updated),
-                updatedAt = nowMs(),
+                updatedAt = now,
             )
         )
         onMutated()
     }
 
+    private fun encodeSubtaskListDiff(
+        existingRawJson: String?,
+        newActiveSubtasks: List<AgendaSubtask>,
+        now: Long,
+    ): String? {
+        val existingRaw = AgendaSubtaskCodec.decodeRaw(existingRawJson)
+        val existingById = existingRaw.associateBy { it.id }
+        val newIds = newActiveSubtasks.mapTo(HashSet(newActiveSubtasks.size)) { it.id }
+        val merged = ArrayList<AgendaSubtask>(newActiveSubtasks.size + existingRaw.size)
+        for (incoming in newActiveSubtasks) {
+            val prev = existingById[incoming.id]
+            val normalizedIncoming = incoming.copy(deletedAt = null)
+            val contentChanged = prev == null || prev.deletedAt != null ||
+                prev.copy(updatedAt = 0L, deletedAt = null) != normalizedIncoming.copy(updatedAt = 0L, deletedAt = null)
+            merged += normalizedIncoming.copy(
+                updatedAt = if (contentChanged) now else prev.updatedAt,
+            )
+        }
+        // Preserve existing tombstones and tombstone any removed active subtask so Drive merge deletes it cleanly.
+        for (prev in existingRaw) {
+            if (prev.id in newIds) continue
+            if (prev.deletedAt != null) {
+                merged += prev
+            } else {
+                merged += prev.copy(deletedAt = now, updatedAt = now)
+            }
+        }
+        return AgendaSubtaskCodec.encode(merged)
+    }
+
+    suspend fun toggleTaskSubtask(taskUuid: String, subtaskId: String) =
+        mutateSingleSubtask(taskUuid, subtaskId) { item, now -> item.copy(done = !item.done, updatedAt = now) }
+
     suspend fun addTaskSubtask(taskUuid: String, title: String): String {
         val cleanTitle = title.trim()
         if (cleanTitle.isEmpty()) return ""
         val current = agendaDao.taskByUuid(taskUuid) ?: return ""
-        val existing = AgendaSubtaskCodec.decode(current.subtasksJson)
+        val now = nowMs()
+        val existingRaw = AgendaSubtaskCodec.decodeRaw(current.subtasksJson)
         val id = Uuid.random().toString()
-        val updated = existing + AgendaSubtask(
+        val updated = existingRaw + AgendaSubtask(
             id = id,
             title = cleanTitle,
             done = false,
             remindersEnabled = current.remindersEnabled,
+            updatedAt = now,
         )
         agendaDao.upsertTask(
             current.copy(
                 subtasksJson = AgendaSubtaskCodec.encode(updated),
-                updatedAt = nowMs(),
+                updatedAt = now,
             )
         )
         onMutated()
@@ -1352,42 +969,21 @@ class AgendaRepository(
     suspend fun renameTaskSubtask(taskUuid: String, subtaskId: String, newTitle: String) {
         val cleanTitle = newTitle.trim()
         if (cleanTitle.isEmpty()) return
-        val current = agendaDao.taskByUuid(taskUuid) ?: return
-        val existing = AgendaSubtaskCodec.decode(current.subtasksJson)
-        val target = existing.firstOrNull { it.id == subtaskId } ?: return
-        if (target.title == cleanTitle) return
-        val updated = existing.map { item ->
-            if (item.id == subtaskId) item.copy(title = cleanTitle) else item
+        mutateSingleSubtask(taskUuid, subtaskId) { item, now ->
+            if (item.title == cleanTitle) null else item.copy(title = cleanTitle, updatedAt = now)
         }
-        agendaDao.upsertTask(
-            current.copy(
-                subtasksJson = AgendaSubtaskCodec.encode(updated),
-                updatedAt = nowMs(),
-            )
-        )
-        onMutated()
     }
 
-    suspend fun deleteTaskSubtask(taskUuid: String, subtaskId: String) {
-        val current = agendaDao.taskByUuid(taskUuid) ?: return
-        val existing = AgendaSubtaskCodec.decode(current.subtasksJson)
-        val updated = existing.filterNot { it.id == subtaskId }
-        if (updated.size == existing.size) return
-        agendaDao.upsertTask(
-            current.copy(
-                subtasksJson = AgendaSubtaskCodec.encode(updated),
-                updatedAt = nowMs(),
-            )
-        )
-        onMutated()
-    }
+    suspend fun deleteTaskSubtask(taskUuid: String, subtaskId: String) =
+        mutateSingleSubtask(taskUuid, subtaskId) { item, now -> item.copy(deletedAt = now, updatedAt = now) }
 
     suspend fun setTaskSubtasks(taskUuid: String, subtasks: List<AgendaSubtask>) {
         val current = agendaDao.taskByUuid(taskUuid) ?: return
+        val now = nowMs()
         agendaDao.upsertTask(
             current.copy(
-                subtasksJson = AgendaSubtaskCodec.encode(subtasks),
-                updatedAt = nowMs(),
+                subtasksJson = encodeSubtaskListDiff(current.subtasksJson, subtasks, now),
+                updatedAt = now,
             )
         )
         onMutated()
@@ -1395,12 +991,14 @@ class AgendaRepository(
 
     suspend fun reorderTaskSubtasks(taskUuid: String, orderedSubtaskIds: List<String>) {
         val current = agendaDao.taskByUuid(taskUuid) ?: return
-        val existing = AgendaSubtaskCodec.decode(current.subtasksJson)
-        val reordered = AgendaSubtaskCodec.reorderByIds(existing, orderedSubtaskIds)
-        if (reordered == existing) return
+        val existingRaw = AgendaSubtaskCodec.decodeRaw(current.subtasksJson)
+        val active = existingRaw.filter { it.deletedAt == null }
+        val tombstones = existingRaw.filter { it.deletedAt != null }
+        val reordered = AgendaSubtaskCodec.reorderByIds(active, orderedSubtaskIds)
+        if (reordered == active) return
         agendaDao.upsertTask(
             current.copy(
-                subtasksJson = AgendaSubtaskCodec.encode(reordered),
+                subtasksJson = AgendaSubtaskCodec.encode(reordered + tombstones),
                 updatedAt = nowMs(),
             )
         )
@@ -1408,39 +1006,17 @@ class AgendaRepository(
     }
 
     suspend fun setTaskSubtaskDueDate(taskUuid: String, subtaskId: String, dueDateIso: String?) {
-        val current = agendaDao.taskByUuid(taskUuid) ?: return
-        val existing = AgendaSubtaskCodec.decode(current.subtasksJson)
         val cleanDate = dueDateIso?.trim()?.takeIf { it.isNotEmpty() }
-        val target = existing.firstOrNull { it.id == subtaskId } ?: return
-        if (target.dueDateIso == cleanDate) return
-        val updated = existing.map { item ->
-            if (item.id == subtaskId) item.copy(dueDateIso = cleanDate) else item
+        mutateSingleSubtask(taskUuid, subtaskId) { item, now ->
+            if (item.dueDateIso == cleanDate) null else item.copy(dueDateIso = cleanDate, updatedAt = now)
         }
-        agendaDao.upsertTask(
-            current.copy(
-                subtasksJson = AgendaSubtaskCodec.encode(updated),
-                updatedAt = nowMs(),
-            )
-        )
-        onMutated()
     }
 
     suspend fun linkNoteToSubtask(taskUuid: String, subtaskId: String, noteUuid: String?) {
-        val current = agendaDao.taskByUuid(taskUuid) ?: return
-        val existing = AgendaSubtaskCodec.decode(current.subtasksJson)
         val cleanNoteUuid = noteUuid?.trim()?.takeIf { it.isNotEmpty() }
-        val target = existing.firstOrNull { it.id == subtaskId } ?: return
-        if (target.linkedNoteUuid == cleanNoteUuid) return
-        val updated = existing.map { item ->
-            if (item.id == subtaskId) item.copy(linkedNoteUuid = cleanNoteUuid) else item
+        mutateSingleSubtask(taskUuid, subtaskId) { item, now ->
+            if (item.linkedNoteUuid == cleanNoteUuid) null else item.copy(linkedNoteUuid = cleanNoteUuid, updatedAt = now)
         }
-        agendaDao.upsertTask(
-            current.copy(
-                subtasksJson = AgendaSubtaskCodec.encode(updated),
-                updatedAt = nowMs(),
-            )
-        )
-        onMutated()
     }
 
     suspend fun linkAttachmentToSubtask(
@@ -1449,26 +1025,12 @@ class AgendaRepository(
         storedName: String?,
         label: String? = null,
     ) {
-        val current = agendaDao.taskByUuid(taskUuid) ?: return
-        val existing = AgendaSubtaskCodec.decode(current.subtasksJson)
         val cleanName = storedName?.trim()?.takeIf { it.isNotEmpty() }
         val cleanLabel = if (cleanName != null) label?.trim()?.takeIf { it.isNotEmpty() } else null
-        val target = existing.firstOrNull { it.id == subtaskId } ?: return
-        if (target.linkedAttachmentName == cleanName && target.linkedAttachmentLabel == cleanLabel) return
-        val updated = existing.map { item ->
-            if (item.id == subtaskId) {
-                item.copy(linkedAttachmentName = cleanName, linkedAttachmentLabel = cleanLabel)
-            } else {
-                item
-            }
+        mutateSingleSubtask(taskUuid, subtaskId) { item, now ->
+            if (item.linkedAttachmentName == cleanName && item.linkedAttachmentLabel == cleanLabel) null
+            else item.copy(linkedAttachmentName = cleanName, linkedAttachmentLabel = cleanLabel, updatedAt = now)
         }
-        agendaDao.upsertTask(
-            current.copy(
-                subtasksJson = AgendaSubtaskCodec.encode(updated),
-                updatedAt = nowMs(),
-            )
-        )
-        onMutated()
     }
 
     suspend fun linkEventToSubtask(
@@ -1478,34 +1040,20 @@ class AgendaRepository(
         eventId: String?,
         fallbackTitle: String? = null,
     ) {
-        val current = agendaDao.taskByUuid(taskUuid) ?: return
-        val existing = AgendaSubtaskCodec.decode(current.subtasksJson)
         val cleanEventId = eventId?.trim()?.takeIf { it.isNotEmpty() }
         val cleanCalendarId = if (cleanEventId != null) calendarId?.trim()?.takeIf { it.isNotEmpty() } else null
         val cleanTitle = if (cleanEventId != null) fallbackTitle?.trim()?.takeIf { it.isNotEmpty() } else null
-        val target = existing.firstOrNull { it.id == subtaskId } ?: return
-        if (target.linkedEventCalendarId == cleanCalendarId &&
-            target.linkedEventId == cleanEventId &&
-            target.linkedEventTitle == cleanTitle
-        ) return
-        val updated = existing.map { item ->
-            if (item.id == subtaskId) {
-                item.copy(
-                    linkedEventCalendarId = cleanCalendarId,
-                    linkedEventId = cleanEventId,
-                    linkedEventTitle = cleanTitle,
-                )
-            } else {
-                item
-            }
-        }
-        agendaDao.upsertTask(
-            current.copy(
-                subtasksJson = AgendaSubtaskCodec.encode(updated),
-                updatedAt = nowMs(),
+        mutateSingleSubtask(taskUuid, subtaskId) { item, now ->
+            if (item.linkedEventCalendarId == cleanCalendarId &&
+                item.linkedEventId == cleanEventId &&
+                item.linkedEventTitle == cleanTitle
+            ) null else item.copy(
+                linkedEventCalendarId = cleanCalendarId,
+                linkedEventId = cleanEventId,
+                linkedEventTitle = cleanTitle,
+                updatedAt = now,
             )
-        )
-        onMutated()
+        }
     }
 
     suspend fun linkTaskToSubtask(
@@ -1514,29 +1062,12 @@ class AgendaRepository(
         targetTaskUuid: String?,
         fallbackTitle: String? = null,
     ) {
-        val current = agendaDao.taskByUuid(taskUuid) ?: return
         val cleanTargetUuid = targetTaskUuid?.trim()?.takeIf { it.isNotEmpty() && it != taskUuid }
         val cleanTitle = if (cleanTargetUuid != null) fallbackTitle?.trim()?.takeIf { it.isNotEmpty() } else null
-        val existing = AgendaSubtaskCodec.decode(current.subtasksJson)
-        val target = existing.firstOrNull { it.id == subtaskId } ?: return
-        if (target.linkedTaskUuid == cleanTargetUuid && target.linkedTaskTitle == cleanTitle) return
-        val updated = existing.map { item ->
-            if (item.id == subtaskId) {
-                item.copy(
-                    linkedTaskUuid = cleanTargetUuid,
-                    linkedTaskTitle = cleanTitle,
-                )
-            } else {
-                item
-            }
+        mutateSingleSubtask(taskUuid, subtaskId) { item, now ->
+            if (item.linkedTaskUuid == cleanTargetUuid && item.linkedTaskTitle == cleanTitle) null
+            else item.copy(linkedTaskUuid = cleanTargetUuid, linkedTaskTitle = cleanTitle, updatedAt = now)
         }
-        agendaDao.upsertTask(
-            current.copy(
-                subtasksJson = AgendaSubtaskCodec.encode(updated),
-                updatedAt = nowMs(),
-            )
-        )
-        onMutated()
     }
 
     suspend fun archiveAllDoneBoardTasks(spaceIds: List<Long>): Int {
@@ -1584,9 +1115,7 @@ class AgendaRepository(
         val current = agendaDao.taskByUuid(taskUuid) ?: return
         val now = nowMs()
         val nextDone = !current.done
-        val isBoardTask = current.boardStatus != null || current.dateIso == null
         val nextBoardStatus = when {
-            !isBoardTask -> current.boardStatus
             nextDone -> AgendaBoardStatus.DONE.wire
             AgendaBoardStatus.fromWire(current.boardStatus) == AgendaBoardStatus.DONE || current.boardStatus == null ->
                 AgendaBoardStatus.TODO.wire
@@ -1596,6 +1125,9 @@ class AgendaRepository(
             current.copy(
                 done = nextDone,
                 boardStatus = nextBoardStatus,
+                dateIso = null,
+                weekIso = null,
+                dueDateIso = current.dueDateIso ?: current.dateIso,
                 completedAt = if (nextDone) now else null,
                 updatedAt = now,
             )
@@ -1659,30 +1191,7 @@ class AgendaRepository(
         onMutated()
     }
 
-    suspend fun rolloverPreviousWeek(spaceIds: List<Long>, currentWeekStart: AgendaDate): Int {
-        if (spaceIds.isEmpty()) return 0
-        val prevStart = currentWeekStart.minusDays(7)
-        val prevEnd = currentWeekStart.minusDays(1)
-        val targetWeekIso = currentWeekStart.isoWeekKey()
-        val openTasks = agendaDao.openTasksInWeek(
-            spaceIds = spaceIds,
-            prevStartIso = prevStart.toIso(),
-            prevEndIso = prevEnd.toIso(),
-            prevWeekIso = prevStart.isoWeekKey(),
-        )
-        if (openTasks.isEmpty()) return 0
-        val now = nowMs()
-        val updated = openTasks.map { task ->
-            task.copy(
-                dateIso = null,
-                weekIso = targetWeekIso,
-                updatedAt = now,
-            )
-        }
-        agendaDao.upsertTasks(updated)
-        onMutated()
-        return updated.size
-    }
+    suspend fun rolloverPreviousWeek(spaceIds: List<Long>, currentWeekStart: AgendaDate): Int = 0
 
     suspend fun dismissRollover(spaceIds: List<Long>, weekIso: String) {
         val now = nowMs()
@@ -1803,576 +1312,15 @@ class AgendaRepository(
         onMutated()
     }
 
-    private fun toTaskView(
-        task: AgendaTaskEntity,
-        graph: NotesAndAttachmentsGraph,
-        eventsLookup: AgendaEventsLookup = EmptyAgendaEventsLookup,
-        tasksByUuid: Map<String, AgendaTaskEntity> = emptyMap(),
-    ): AgendaTaskView {
-        val resolved = task.linkedNoteUuid?.let { graph.resolveNote(it) }
-        val subtasks = AgendaSubtaskCodec.decode(task.subtasksJson)
-        val resolvedSubtaskNotesByUuid = buildMap {
-            for (subtask in subtasks) {
-                val noteUuid = subtask.linkedNoteUuid ?: continue
-                if (noteUuid in this) continue
-                val subResolved = graph.resolveNote(noteUuid) ?: continue
-                put(
-                    noteUuid,
-                    AgendaResolvedNoteInfo(
-                        noteId = subResolved.noteId,
-                        title = subResolved.title,
-                        icon = subResolved.icon,
-                    )
-                )
-            }
-        }
-        val resolvedTaskAttachment = task.linkedAttachmentName
-            ?.trim()
-            ?.takeIf { it.isNotEmpty() }
-            ?.let { graph.resolveAttachment(it) }
-        val resolvedSubtaskAttachmentsByName = buildMap {
-            for (subtask in subtasks) {
-                val attName = subtask.linkedAttachmentName?.trim()?.takeIf { it.isNotEmpty() } ?: continue
-                val key = attName.lowercase()
-                if (key in this) continue
-                put(key, graph.resolveAttachment(attName, fallbackLabel = subtask.linkedAttachmentLabel))
-            }
-        }
-        val resolvedTaskEvent = task.linkedEventId
-            ?.trim()
-            ?.takeIf { it.isNotEmpty() }
-            ?.let { evId -> eventsLookup.resolve(task.linkedEventCalendarId, evId) }
-        val resolvedSubtaskEventsById = buildMap {
-            for (subtask in subtasks) {
-                val evId = subtask.linkedEventId?.trim()?.takeIf { it.isNotEmpty() } ?: continue
-                val calId = subtask.linkedEventCalendarId?.trim()?.takeIf { it.isNotEmpty() }
-                val resolvedEv = eventsLookup.resolve(calId, evId) ?: continue
-                if (calId != null) put("$calId|$evId", resolvedEv)
-                put(evId, resolvedEv)
-            }
-        }
-        val resolvedTaskRef = task.linkedTaskUuid
-            ?.trim()
-            ?.takeIf { it.isNotEmpty() }
-            ?.let { uuid -> tasksByUuid[uuid]?.toResolvedTaskInfo() }
-        val resolvedSubtaskTasksByUuid = buildMap {
-            for (subtask in subtasks) {
-                val tUuid = subtask.linkedTaskUuid?.trim()?.takeIf { it.isNotEmpty() } ?: continue
-                if (tUuid in this) continue
-                val tEntity = tasksByUuid[tUuid] ?: continue
-                put(tUuid, tEntity.toResolvedTaskInfo())
-            }
-        }
-        return AgendaTaskView(
-            task = task,
-            linkedNoteId = resolved?.noteId,
-            linkedNoteTitle = resolved?.title,
-            linkedNoteIcon = resolved?.icon,
-            resolvedSubtaskNotesByUuid = resolvedSubtaskNotesByUuid,
-            linkedAttachment = resolvedTaskAttachment,
-            resolvedSubtaskAttachmentsByName = resolvedSubtaskAttachmentsByName,
-            linkedEvent = resolvedTaskEvent,
-            resolvedSubtaskEventsById = resolvedSubtaskEventsById,
-            linkedTask = resolvedTaskRef,
-            resolvedSubtaskTasksByUuid = resolvedSubtaskTasksByUuid,
-        )
-    }
-
-    private fun toPinnedView(pinned: AgendaPinnedNoteEntity, graph: NotesAndAttachmentsGraph): AgendaPinnedNoteView {
-        val resolved = graph.resolveNote(pinned.noteUuid)
-        return if (resolved == null) {
-            AgendaPinnedNoteView(
-                pinned = pinned,
-                noteId = null,
-                title = graph.encryptedPlaceholder,
-                isLockedOrMissing = true,
-                noteIcon = null,
-            )
-        } else {
-            AgendaPinnedNoteView(
-                pinned = pinned,
-                noteId = resolved.noteId,
-                title = resolved.title,
-                isLockedOrMissing = resolved.isLocked,
-                noteIcon = resolved.icon,
-            )
-        }
-    }
-
-    private suspend fun collectUnlockedSealedNotes(
-        containers: List<ContainerEntity>,
-        openContainerUuids: Set<String>,
-    ): Map<Long, Pair<String, String>> {
-        val targetVault = vault ?: return emptyMap()
-        if (openContainerUuids.isEmpty()) return emptyMap()
-        val result = mutableMapOf<Long, Pair<String, String>>()
-        for (container in containers) {
-            if (container.deletedAt != null || container.isKeychain || !container.isEncrypted) continue
-            if (container.uuid !in openContainerUuids) continue
-            targetVault.liveNotesOf(container)?.forEach { (id, title, content) ->
-                result[id] = title to content
-            }
-        }
-        return result
-    }
-
-    private fun resolveClearNoteTitle(
-        note: NoteEntity,
-        isSealed: Boolean,
-        unlockedNotesById: Map<Long, Pair<String, String>>,
-    ): String? {
-        val unlocked = if (isSealed) unlockedNotesById[note.id] else null
-        val titleSource = unlocked?.first ?: note.title
-        val contentSource = unlocked?.second ?: note.content
-        return titleSource.ifBlank { contentSource.lineSequence().firstOrNull()?.trim().orEmpty() }
-            .takeIf { it.isNotBlank() }
-    }
-
-    private suspend fun buildNotesGraph(
-        notes: List<NoteEntity>,
-        folders: List<FolderEntity>,
-        containers: List<ContainerEntity>,
-        docFiles: List<DocumentFileEntity>,
-        openContainerUuids: Set<String>,
-    ): NotesAndAttachmentsGraph {
-        val placeholder = runCatching { getString(Res.string.agenda_encrypted_note_placeholder) }
-            .getOrDefault("Note chiffrée")
-        val unlockedNotesById = collectUnlockedSealedNotes(containers, openContainerUuids)
-        val containerById = containers.associateBy { it.id }
-        val folderById = folders.associateBy { it.id }
-        val docsByLowerName = docFiles.associateBy {
-            it.filePath.substringAfterLast('/').substringAfterLast('\\').lowercase()
-        }
-
-        val liveNotesByUuid = mutableMapOf<String, NoteEntity>()
-        val attachmentsByKey = linkedMapOf<String, IndexedAttachment>()
-
-        for (note in notes) {
-            if (note.deletedAt != null) continue
-            liveNotesByUuid[note.uuid] = note
-            val folder = note.folderId?.let { folderById[it] }
-            val containerId = folder?.containerId ?: note.containerId
-            val container = containerId?.let { containerById[it] }
-            if (container?.isKeychain == true) continue
-            val isSealed = note.sealedHead != null || container?.isEncrypted == true
-            if (isSealed && container?.uuid !in openContainerUuids) continue
-            val spaceId = container?.spaceId ?: folder?.spaceId ?: continue
-            val unlocked = if (isSealed) unlockedNotesById[note.id] else null
-            val content = unlocked?.second ?: if (isSealed) continue else note.content
-            if ("![" !in content) continue
-            val title = (unlocked?.first ?: note.title).ifBlank {
-                content.lineSequence().firstOrNull()?.trim().orEmpty().ifBlank { "Note" }
-            }
-            val hostRecord = HostNoteRecord(
-                noteUuid = note.uuid,
-                noteId = note.id,
-                spaceId = spaceId,
-                title = title,
-                icon = note.icon,
-            )
-            extractStoredEmbeds(content).forEach { (storedDest, alt) ->
-                val key = storedDest.lowercase()
-                val acc = attachmentsByKey.getOrPut(key) {
-                    IndexedAttachment(
-                        storedName = storedDest,
-                        extension = storedDest.substringAfterLast('.', "").lowercase(),
-                        isSealed = isSealed,
-                        containerUuid = container?.uuid?.takeIf { isSealed },
-                    )
-                }
-                val cleanAlt = alt.trim()
-                if (cleanAlt.isNotEmpty()) acc.legends += cleanAlt
-                acc.hostsByUuid.putIfAbsent(note.uuid, hostRecord)
-            }
-        }
-
-        return NotesAndAttachmentsGraph(
-            byUuid = liveNotesByUuid,
-            folderById = folderById,
-            containerById = containerById,
-            unlockedNotesById = unlockedNotesById,
-            docsByLowerName = docsByLowerName,
-            attachmentsByKey = attachmentsByKey,
-            openContainerUuids = openContainerUuids,
-            encryptedPlaceholder = placeholder,
-        )
-    }
-
-    private fun extractStoredEmbeds(content: String): List<Pair<String, String>> {
-        val found = mutableListOf<Pair<String, String>>()
-        for (line in content.lineSequence()) {
-            if ("![" !in line) continue
-            readNoteeEmbeds(line.removeSuffix("\r"))?.forEach { embed ->
-                if (isAStoredName(embed.dest)) found += embed.dest to embed.alt
-            }
-        }
-        noteeMapEmbedsIn(content).forEach { embed ->
-            if (isAStoredName(embed.dest)) found += embed.dest to embed.alt
-        }
-        return found
-    }
-
-    private fun eventOccurrenceOnDay(
-        ev: AgendaCalendarEventCacheEntity,
-        day: AgendaDate,
-    ): AgendaCalendarEventCacheEntity? {
-        if (ev.accountEmail.isEmpty() && !ev.recurrenceRule.isNullOrBlank()) {
-            return localRecurringOccurrenceOnDay(ev, day)
-        }
-        return if (eventCoversDate(ev, day)) ev else null
-    }
-
-    private fun eventCoversDate(ev: AgendaCalendarEventCacheEntity, date: AgendaDate): Boolean {
-        if (ev.allDay) {
-            // Google Calendar all-day events use UTC midnight-to-midnight exclusive end.
-            val startDate = AgendaDate.fromEpochDay(ev.startEpochMs / 86_400_000L)
-            val exclusiveEndDate = AgendaDate.fromEpochDay(ev.endEpochMs / 86_400_000L)
-            return date >= startDate && date < exclusiveEndDate
-        }
-        val dayStartMs = date.toLocalEpochMillis(0, 0)
-        val dayEndMs = date.plusDays(1).toLocalEpochMillis(0, 0)
-        return ev.startEpochMs < dayEndMs && ev.endEpochMs > dayStartMs
-    }
-
     private class AgendaRawTables(
         val templates: List<AgendaMagnetTemplateEntity>,
         val instances: List<AgendaMagnetInstanceEntity>,
-        val dayTasks: List<AgendaTaskEntity>,
-        val weeklyTasks: List<AgendaTaskEntity>,
-        val rolloverOpenTasks: List<AgendaTaskEntity>,
         val weekMetas: List<AgendaWeekMetaEntity>,
         val pinnedNotes: List<AgendaPinnedNoteEntity>,
         val dayNotes: List<AgendaPinnedNoteEntity>,
         val calendarEvents: List<AgendaCalendarEventCacheEntity>,
         val eventNoteLinks: List<AgendaEventNoteLinkEntity>,
-        val boardTasks: List<AgendaTaskEntity>,
         val allCalendarEvents: List<AgendaCalendarEventCacheEntity> = emptyList(),
         val allActiveTasks: List<AgendaTaskEntity> = emptyList(),
     )
-
-    private class AgendaEventsLookup(
-        private val byCalAndEventId: Map<String, AgendaResolvedEventInfo>,
-        private val byEventId: Map<String, AgendaResolvedEventInfo>,
-    ) {
-        fun resolve(calendarId: String?, eventId: String): AgendaResolvedEventInfo? {
-            val cleanCal = calendarId?.trim()?.takeIf { it.isNotEmpty() }
-            return (cleanCal?.let { byCalAndEventId["$it|$eventId"] }) ?: byEventId[eventId]
-        }
-    }
-
-    private companion object {
-        val EmptyAgendaEventsLookup = AgendaEventsLookup(emptyMap(), emptyMap())
-    }
-
-    private fun buildEventsLookup(
-        events: List<AgendaCalendarEventCacheEntity>,
-        linksByEventKey: Map<String, AgendaEventNoteLinkEntity>,
-        linksBySpaceAndEventId: Map<String, AgendaEventNoteLinkEntity>,
-        aliasIdsByCanonical: Map<String, List<String>>,
-        graph: NotesAndAttachmentsGraph,
-    ): AgendaEventsLookup {
-        if (events.isEmpty()) return EmptyAgendaEventsLookup
-        val byCalAndId = linkedMapOf<String, AgendaResolvedEventInfo>()
-        val byId = linkedMapOf<String, AgendaResolvedEventInfo>()
-        for (ev in events) {
-            val dateIso = if (ev.allDay) {
-                AgendaDate.fromEpochDay(ev.startEpochMs / 86_400_000L).toIso()
-            } else {
-                AgendaDate.fromEpochMillisToLocalDateTime(ev.startEpochMs).date.toIso()
-            }
-            val link = linksByEventKey["${ev.spaceId}|${ev.calendarId}|${ev.eventId}"]
-                ?: linksBySpaceAndEventId["${ev.spaceId}|${ev.eventId}"]
-                ?: aliasIdsByCanonical[ev.eventId]
-                    ?.firstNotNullOfOrNull { aliasId -> linksBySpaceAndEventId["${ev.spaceId}|$aliasId"] }
-            val resolvedNote = link?.noteUuid?.let { graph.resolveNote(it) }
-            val info = AgendaResolvedEventInfo(
-                calendarId = ev.calendarId,
-                eventId = ev.eventId,
-                title = ev.title,
-                dateIso = dateIso,
-                startEpochMs = ev.startEpochMs,
-                endEpochMs = ev.endEpochMs,
-                allDay = ev.allDay,
-                colorHex = ev.colorHex,
-                eventEntity = ev,
-                linkedNoteId = resolvedNote?.noteId,
-                linkedNoteTitle = resolvedNote?.title,
-                linkedNoteUuid = if (resolvedNote != null) link.noteUuid else null,
-                linkedNoteIcon = resolvedNote?.icon,
-            )
-            byCalAndId["${ev.calendarId}|${ev.eventId}"] = info
-            if (ev.eventId !in byId) {
-                byId[ev.eventId] = info
-            }
-        }
-        return AgendaEventsLookup(byCalAndId, byId)
-    }
-
-    private fun AgendaTaskEntity.toResolvedTaskInfo(): AgendaResolvedTaskInfo {
-        val status = AgendaBoardStatus.fromWire(boardStatus)
-        return AgendaResolvedTaskInfo(
-            taskUuid = uuid,
-            title = title,
-            done = done || status == AgendaBoardStatus.DONE,
-            boardStatus = boardStatus,
-            dueDateIso = dueDateIso,
-            dateIso = dateIso,
-        )
-    }
-
-    private class ResolvedNote(
-        val noteId: Long?,
-        val title: String,
-        val isLocked: Boolean,
-        val icon: String? = null,
-    )
-
-    private class HostNoteRecord(
-        val noteUuid: String,
-        val noteId: Long,
-        val spaceId: Long,
-        val title: String,
-        val icon: String?,
-    )
-
-    private class IndexedAttachment(
-        val storedName: String,
-        val extension: String,
-        val isSealed: Boolean,
-        val containerUuid: String?,
-    ) {
-        val legends = LinkedHashSet<String>()
-        val hostsByUuid = LinkedHashMap<String, HostNoteRecord>()
-    }
-
-    private class NotesAndAttachmentsGraph(
-        private val byUuid: Map<String, NoteEntity>,
-        private val folderById: Map<Long, FolderEntity>,
-        private val containerById: Map<Long, ContainerEntity>,
-        private val unlockedNotesById: Map<Long, Pair<String, String>>,
-        private val docsByLowerName: Map<String, DocumentFileEntity>,
-        private val attachmentsByKey: Map<String, IndexedAttachment>,
-        private val openContainerUuids: Set<String>,
-        val encryptedPlaceholder: String,
-    ) {
-        fun resolveNote(uuid: String): ResolvedNote? {
-            val note = byUuid[uuid] ?: return null
-            val folder = note.folderId?.let { folderById[it] }
-            val containerId = folder?.containerId ?: note.containerId
-            val container = containerId?.let { containerById[it] }
-            if (container?.isKeychain == true) return null
-            val isSealed = note.sealedHead != null || container?.isEncrypted == true
-            val isLocked = isSealed && container?.uuid !in openContainerUuids
-            if (isLocked) {
-                return ResolvedNote(noteId = null, title = encryptedPlaceholder, isLocked = true, icon = null)
-            }
-            val unlocked = if (isSealed) unlockedNotesById[note.id] else null
-            val titleSource = unlocked?.first ?: note.title
-            val contentSource = unlocked?.second ?: note.content
-            val title = titleSource.ifBlank {
-                contentSource.lineSequence().firstOrNull()?.trim().orEmpty().ifBlank { "Note" }
-            }
-            return ResolvedNote(noteId = note.id, title = title, isLocked = false, icon = note.icon)
-        }
-
-        fun resolveAttachment(storedName: String, fallbackLabel: String? = null): AgendaResolvedAttachmentInfo {
-            val key = storedName.lowercase()
-            val entry = attachmentsByKey[key]
-            val docRow = docsByLowerName[key]
-            val displayName = docRow?.fileName?.takeIf { it.isNotBlank() }
-                ?: entry?.legends?.firstOrNull { it.isNotBlank() }
-                ?: fallbackLabel?.takeIf { it.isNotBlank() }
-                ?: entry?.storedName
-                ?: storedName
-            val hosts = entry?.hostsByUuid?.values?.map { host ->
-                AgendaLinkedNoteRef(
-                    noteUuid = host.noteUuid,
-                    noteId = host.noteId,
-                    title = host.title,
-                    icon = host.icon,
-                )
-            }.orEmpty()
-            return AgendaResolvedAttachmentInfo(
-                storedName = entry?.storedName ?: storedName,
-                displayName = displayName,
-                extension = entry?.extension ?: storedName.substringAfterLast('.', "").lowercase(),
-                isSealed = entry?.isSealed ?: false,
-                containerUuid = entry?.containerUuid,
-                hostNotes = hosts,
-            )
-        }
-
-        fun linkableAttachments(allowedSpaceIds: Set<Long>): List<AgendaLinkableAttachment> {
-            return attachmentsByKey.entries.mapNotNull { (key, entry) ->
-                val filteredHosts = entry.hostsByUuid.values.filter { it.spaceId in allowedSpaceIds }
-                if (filteredHosts.isEmpty()) return@mapNotNull null
-                val docRow = docsByLowerName[key]
-                val displayName = docRow?.fileName?.takeIf { it.isNotBlank() }
-                    ?: entry.legends.firstOrNull { it.isNotBlank() }
-                    ?: entry.storedName
-                AgendaLinkableAttachment(
-                    storedName = entry.storedName,
-                    displayName = displayName,
-                    extension = entry.extension,
-                    spaceId = filteredHosts.first().spaceId,
-                    isSealed = entry.isSealed,
-                    containerUuid = entry.containerUuid,
-                    legends = entry.legends.toList(),
-                    hostNotes = filteredHosts.map { host ->
-                        AgendaLinkableNote(
-                            noteId = host.noteId,
-                            noteUuid = host.noteUuid,
-                            spaceId = host.spaceId,
-                            title = host.title,
-                        )
-                    },
-                )
-            }.sortedBy { it.displayName.lowercase() }
-        }
-    }
-}
-
-internal data class DeduplicatedCalendarEvents(
-    val events: List<AgendaCalendarEventCacheEntity>,
-    val aliasEventIds: Map<String, String> = emptyMap(),
-)
-
-internal fun deduplicateCalendarEvents(
-    events: List<AgendaCalendarEventCacheEntity>,
-): DeduplicatedCalendarEvents {
-    if (events.size <= 1) return DeduplicatedCalendarEvents(events)
-
-    fun preferenceScore(ev: AgendaCalendarEventCacheEntity): Int {
-        var score = 0
-        if (ev.calendarId != "primary" && ev.calendarId != "local") score += 100
-        if (ev.colorHex != null) score += 20
-        if (ev.accountEmail.isNotEmpty()) score += 10
-        if (ev.dirtyOp != null) score += 5
-        return score
-    }
-
-    val expandedPrefixes = events.asSequence()
-        .filter { !it.eventId.startsWith("local:") && '_' in it.eventId }
-        .map { "${it.accountEmail}|${it.calendarId}|${it.eventId.substringBefore('_')}" }
-        .toHashSet()
-
-    val winnerByNonLocalId = linkedMapOf<String, AgendaCalendarEventCacheEntity>()
-    val localEvents = mutableListOf<AgendaCalendarEventCacheEntity>()
-    for (ev in events) {
-        if (ev.eventId.startsWith("local:")) {
-            localEvents += ev
-            continue
-        }
-        if ("${ev.accountEmail}|${ev.calendarId}|${ev.eventId}" in expandedPrefixes && !ev.recurrenceRule.isNullOrBlank()) {
-            continue
-        }
-        val currentWinner = winnerByNonLocalId[ev.eventId]
-        if (currentWinner == null) {
-            winnerByNonLocalId[ev.eventId] = ev
-        } else {
-            val newScore = preferenceScore(ev)
-            val oldScore = preferenceScore(currentWinner)
-            if (newScore > oldScore || (newScore == oldScore && ev.updatedAt > currentWinner.updatedAt)) {
-                winnerByNonLocalId[ev.eventId] = ev
-            }
-        }
-    }
-
-    val keptRemote = winnerByNonLocalId.values.filter { it.accountEmail.isNotEmpty() }
-    val remoteBySignature = keptRemote.associateBy {
-        "${it.spaceId}|${it.title.trim().lowercase()}|${it.startEpochMs}|${it.endEpochMs}|${it.allDay}"
-    }
-
-    val finalEvents = mutableListOf<AgendaCalendarEventCacheEntity>()
-    finalEvents += winnerByNonLocalId.values
-    val aliasIds = linkedMapOf<String, String>()
-    for (localEv in localEvents) {
-        if (localEv.accountEmail.isEmpty() && localEv.calendarId == "local" && localEv.recurrenceRule.isNullOrBlank()) {
-            val sig = "${localEv.spaceId}|${localEv.title.trim().lowercase()}|${localEv.startEpochMs}|${localEv.endEpochMs}|${localEv.allDay}"
-            val remoteMatch = remoteBySignature[sig]
-            if (remoteMatch != null) {
-                aliasIds[localEv.eventId] = remoteMatch.eventId
-                continue
-            }
-        }
-        finalEvents += localEv
-    }
-    return DeduplicatedCalendarEvents(events = finalEvents, aliasEventIds = aliasIds)
-}
-
-internal fun deduplicateDockTemplates(
-    templates: List<AgendaMagnetTemplateEntity>,
-    primarySpaceId: Long,
-): List<AgendaMagnetTemplateEntity> {
-    if (templates.size <= 1) return templates
-    val result = mutableListOf<AgendaMagnetTemplateEntity>()
-    val defaultIndexByKey = linkedMapOf<String, Int>()
-    val seenCustomUuids = hashSetOf<String>()
-    for (tmpl in templates) {
-        if (tmpl.uuid.startsWith("default:")) {
-            val key = tmpl.uuid.substringAfterLast(':')
-            val existingIdx = defaultIndexByKey[key]
-            if (existingIdx == null) {
-                defaultIndexByKey[key] = result.size
-                result += tmpl
-            } else {
-                val existing = result[existingIdx]
-                val preferNew = (tmpl.spaceId == primarySpaceId && existing.spaceId != primarySpaceId) ||
-                    ((tmpl.spaceId == primarySpaceId) == (existing.spaceId == primarySpaceId) && tmpl.updatedAt > existing.updatedAt)
-                if (preferNew) result[existingIdx] = tmpl
-            }
-        } else if (seenCustomUuids.add(tmpl.uuid)) {
-            result += tmpl
-        }
-    }
-    return result
-}
-
-internal fun localRecurringOccurrenceOnDay(
-    ev: AgendaCalendarEventCacheEntity,
-    day: AgendaDate,
-): AgendaCalendarEventCacheEntity? {
-    val recurrence = AgendaEventRecurrence.fromRrule(ev.recurrenceRule)
-    val originDate: AgendaDate
-    val startHour: Int
-    val startMin: Int
-    val durationMs: Long
-    if (ev.allDay) {
-        originDate = AgendaDate.fromEpochDay(ev.startEpochMs / 86_400_000L)
-        startHour = 0
-        startMin = 0
-        val spanDays = ((ev.endEpochMs - ev.startEpochMs) / 86_400_000L).coerceAtLeast(1L)
-        durationMs = spanDays * 86_400_000L
-    } else {
-        val parts = AgendaDate.fromEpochMillisToLocalDateTime(ev.startEpochMs)
-        originDate = parts.date
-        startHour = parts.hour
-        startMin = parts.minute
-        durationMs = (ev.endEpochMs - ev.startEpochMs).coerceAtLeast(15 * 60_000L)
-    }
-
-    if (day < originDate) return null
-    val matches = when (recurrence) {
-        AgendaEventRecurrence.None -> day == originDate
-        AgendaEventRecurrence.Daily -> true
-        AgendaEventRecurrence.Weekdays -> day.dayOfWeek in 1..5
-        AgendaEventRecurrence.Weekly -> day.dayOfWeek == originDate.dayOfWeek
-        AgendaEventRecurrence.Monthly -> day.day == originDate.day.coerceAtMost(AgendaDate.daysInMonth(day.year, day.month))
-        AgendaEventRecurrence.Yearly -> {
-            day.month == originDate.month && day.day == originDate.day.coerceAtMost(AgendaDate.daysInMonth(day.year, day.month))
-        }
-    }
-    if (!matches) return null
-    if (day == originDate) return ev
-
-    val newStartMs: Long
-    val newEndMs: Long
-    if (ev.allDay) {
-        newStartMs = day.toEpochDay() * 86_400_000L
-        newEndMs = newStartMs + durationMs
-    } else {
-        newStartMs = day.toLocalEpochMillis(startHour, startMin)
-        newEndMs = newStartMs + durationMs
-    }
-    return ev.copy(startEpochMs = newStartMs, endEpochMs = newEndMs)
 }

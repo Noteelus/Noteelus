@@ -1339,14 +1339,17 @@ class McpServerEngine(
         if (subtasksErr != null) return@withAgenda subtasksErr
         val subtasks = parsedSubtasks ?: emptyList()
 
-        val taskUuid = when {
-            dateIso != null -> repo.addDayTask(branch.space.id, dateIso, title, priority, linkedNoteUuid, subtasks = subtasks)
-            boardStatusRaw != null || dueDateIso != null || subtasks.isNotEmpty() -> {
-                val status = AgendaBoardStatus.fromWire(boardStatusRaw) ?: AgendaBoardStatus.TODO
-                repo.addBoardTask(branch.space.id, title, status, priority, dueDateIso, linkedNoteUuid, subtasks = subtasks)
-            }
-            else -> repo.addWeeklyTask(branch.space.id, weekIso ?: AgendaDate.today(clock).isoWeekKey(), title, linkedNoteUuid, subtasks = subtasks)
-        }
+        val effectiveDueDate = dueDateIso ?: dateIso
+        val status = AgendaBoardStatus.fromWire(boardStatusRaw) ?: AgendaBoardStatus.TODO
+        val taskUuid = repo.addBoardTask(
+            spaceId = branch.space.id,
+            title = title,
+            status = status,
+            priority = priority,
+            dueDateIso = effectiveDueDate,
+            linkedNoteUuid = linkedNoteUuid,
+            subtasks = subtasks,
+        )
         McpToolCallResult.json(buildJsonObject {
             put("ok", true)
             put("task_uuid", taskUuid)

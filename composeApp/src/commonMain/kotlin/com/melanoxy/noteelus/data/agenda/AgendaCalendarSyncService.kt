@@ -4,7 +4,6 @@ import com.melanoxy.noteelus.data.drive.DriveAccount
 import com.melanoxy.noteelus.data.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveException
 import com.melanoxy.noteelus.data.local.dao.AgendaDao
-import com.melanoxy.noteelus.data.local.dao.SpaceDao
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec
@@ -12,13 +11,9 @@ import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
 import com.melanoxy.noteelus.data.services.localTimeZoneId
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
@@ -35,6 +30,11 @@ sealed interface AgendaCalendarSyncStatus {
 data class SavedCalendarEventRef(
     val calendarId: String,
     val eventId: String,
+)
+
+data class AgendaCalendarSyncOutcome(
+    val syncedCalendars: Int = 0,
+    val migratedReferences: Boolean = false,
 )
 
 private const val DIRTY_UPSERT = "UPSERT"
@@ -55,34 +55,16 @@ class AgendaCalendarSyncService(
     private val agendaDao: AgendaDao,
     private val preferences: AgendaPreferences,
     private val clock: Clock = Clock.System,
-    private val spaceDao: SpaceDao? = null,
-    private val scope: CoroutineScope? = null,
     private val onLocalEventsChanged: () -> Unit = {},
-    private val taskReminderDebounceMs: Long = 2_000L,
+    private val onLocalAgendaDataChanged: () -> Unit = {},
+    private val syncLog: AgendaSyncLog? = null,
 ) {
     private val syncMutex = Mutex()
-    private var scheduledTaskReminderJob: Job? = null
     private val syncStateFlow = MutableStateFlow<AgendaCalendarSyncStatus>(AgendaCalendarSyncStatus.Idle)
     val syncState: StateFlow<AgendaCalendarSyncStatus> = syncStateFlow.asStateFlow()
 
     private val calendarsByAccountFlow = MutableStateFlow<Map<String, List<GoogleCalendarInfo>>>(emptyMap())
     val calendarsByAccount: StateFlow<Map<String, List<GoogleCalendarInfo>>> = calendarsByAccountFlow.asStateFlow()
-
-    fun scheduleTaskReminderSync() {
-        val coroutineScope = scope ?: return
-        val dao = spaceDao ?: return
-        scheduledTaskReminderJob?.cancel()
-        scheduledTaskReminderJob = coroutineScope.launch {
-            delay(taskReminderDebounceMs)
-            try {
-                val spaces = dao.liveSpaces().filterNot { it.isLanSpace }
-                syncTaskRemindersForSpaces(spaces)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-            }
-        }
-    }
 
     suspend fun syncTaskRemindersForSpaces(spaces: List<SpaceEntity>) = syncMutex.withLock {
         val liveSpaces = spaces.filterNot { it.isLanSpace }
@@ -111,7 +93,12 @@ class AgendaCalendarSyncService(
                 )
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                syncLog?.record(
+                    AgendaSyncPhase.CALENDAR,
+                    AgendaSyncOutcomeKind.ERROR,
+                    "taskReminders($email): ${e::class.simpleName}: ${e.message.orEmpty()}",
+                )
             }
         }
     }
@@ -144,12 +131,13 @@ class AgendaCalendarSyncService(
         spaces: List<SpaceEntity>,
         centerDate: AgendaDate = AgendaDate.today(clock),
         forceFullRefresh: Boolean = false,
-    ) = syncMutex.withLock {
+        syncTaskReminders: Boolean = true,
+    ): AgendaCalendarSyncOutcome = syncMutex.withLock {
         val liveSpaces = spaces.filterNot { it.isLanSpace }
-        if (liveSpaces.isEmpty()) return@withLock
+        if (liveSpaces.isEmpty()) return@withLock AgendaCalendarSyncOutcome()
 
         val homeSpaceId = (liveSpaces.firstOrNull { it.driveAccountEmail.isNullOrBlank() } ?: liveSpaces.minByOrNull { it.id })?.id
-            ?: return@withLock
+            ?: return@withLock AgendaCalendarSyncOutcome()
         val accountsToSync = linkedMapOf<String, Pair<String, Long>>()
         for (space in liveSpaces) {
             val email = accountEmailForSpace(space) ?: continue
@@ -163,12 +151,13 @@ class AgendaCalendarSyncService(
         }
         if (accountsToSync.isEmpty()) {
             syncStateFlow.value = AgendaCalendarSyncStatus.Idle
-            return@withLock
+            return@withLock AgendaCalendarSyncOutcome()
         }
 
         syncStateFlow.value = AgendaCalendarSyncStatus.Syncing
         var syncedCalendars = 0
         var totalCalendars = 0
+        var anyMigratedReferences = false
         var lastCalendarError: Exception? = null
         val taskReminderSpacesByAccount = resolveTaskReminderSpacesByAccount(liveSpaces)
         val today = AgendaDate.today(clock)
@@ -191,11 +180,15 @@ class AgendaCalendarSyncService(
                                 )
                             )
                         }
-                        migrateEventReferences(row.spaceId, "primary", row.eventId, primaryCal.id, row.eventId)
+                        if (migrateEventReferences(row.spaceId, "primary", row.eventId, primaryCal.id, row.eventId)) {
+                            anyMigratedReferences = true
+                        }
                     }
                 }
 
-                flushDirtyEvents(email)
+                if (flushDirtyEvents(email)) {
+                    anyMigratedReferences = true
+                }
 
                 val selectedIds = preferences.selectedCalendarIds(email)
                 val visibleCalendars = if (selectedIds == null) {
@@ -231,25 +224,36 @@ class AgendaCalendarSyncService(
                         throw offline
                     } catch (e: Exception) {
                         lastCalendarError = e
+                        syncLog?.record(
+                            AgendaSyncPhase.CALENDAR,
+                            AgendaSyncOutcomeKind.ERROR,
+                            "pullCalendar(${cal.id}): ${e::class.simpleName}: ${e.message.orEmpty()}",
+                        )
                     }
                 }
 
-                val accountSpaces = taskReminderSpacesByAccount[email.lowercase()]?.second.orEmpty()
-                val writableCalId = calendars.firstOrNull { it.primary && it.writable }?.id
-                    ?: calendars.firstOrNull { it.writable }?.id
-                if (accountSpaces.isNotEmpty() && writableCalId != null) {
-                    try {
-                        syncTaskRemindersForAccountUnlocked(
-                            accountEmail = email,
-                            calendarId = writableCalId,
-                            accountSpaces = accountSpaces,
-                            today = today,
-                            remindersEnabled = preferences.googleRemindersEnabledFlow.value,
-                        )
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        // Keep main calendar sync resilient if task-reminder sync fails transiently
+                if (syncTaskReminders) {
+                    val accountSpaces = taskReminderSpacesByAccount[email.lowercase()]?.second.orEmpty()
+                    val writableCalId = calendars.firstOrNull { it.primary && it.writable }?.id
+                        ?: calendars.firstOrNull { it.writable }?.id
+                    if (accountSpaces.isNotEmpty() && writableCalId != null) {
+                        try {
+                            syncTaskRemindersForAccountUnlocked(
+                                accountEmail = email,
+                                calendarId = writableCalId,
+                                accountSpaces = accountSpaces,
+                                today = today,
+                                remindersEnabled = preferences.googleRemindersEnabledFlow.value,
+                            )
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (e: Exception) {
+                            syncLog?.record(
+                                AgendaSyncPhase.CALENDAR,
+                                AgendaSyncOutcomeKind.ERROR,
+                                "taskReminders($email): ${e::class.simpleName}: ${e.message.orEmpty()}",
+                            )
+                        }
                     }
                 }
             }
@@ -257,18 +261,29 @@ class AgendaCalendarSyncService(
                 syncStateFlow.value = AgendaCalendarSyncStatus.Error(lastCalendarError.message ?: "Calendar sync error")
             } else {
                 syncStateFlow.value = AgendaCalendarSyncStatus.Synced(clock.now().toEpochMilliseconds())
+                syncLog?.record(AgendaSyncPhase.CALENDAR, AgendaSyncOutcomeKind.OK, "synced=$syncedCalendars/$totalCalendars")
             }
             onLocalEventsChanged()
+            if (anyMigratedReferences) onLocalAgendaDataChanged()
+            AgendaCalendarSyncOutcome(
+                syncedCalendars = syncedCalendars,
+                migratedReferences = anyMigratedReferences,
+            )
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: DriveException.Offline) {
             syncStateFlow.value = AgendaCalendarSyncStatus.Offline
+            syncLog?.record(AgendaSyncPhase.CALENDAR, AgendaSyncOutcomeKind.SKIP, "offline")
+            AgendaCalendarSyncOutcome(syncedCalendars = syncedCalendars, migratedReferences = anyMigratedReferences)
         } catch (e: Exception) {
             syncStateFlow.value = AgendaCalendarSyncStatus.Error(e.message ?: "Calendar sync error")
+            syncLog?.record(AgendaSyncPhase.CALENDAR, AgendaSyncOutcomeKind.ERROR, "${e::class.simpleName}: ${e.message.orEmpty()}")
+            AgendaCalendarSyncOutcome(syncedCalendars = syncedCalendars, migratedReferences = anyMigratedReferences)
         }
     }
 
-    private suspend fun flushDirtyEvents(accountEmail: String) {
+    private suspend fun flushDirtyEvents(accountEmail: String): Boolean {
+        var migratedAny = false
         val dirty = agendaDao.dirtyCalendarEventsForAccount(accountEmail)
         for (row in dirty) {
             when (row.dirtyOp) {
@@ -326,13 +341,16 @@ class AgendaCalendarSyncService(
                     )
                     if (created.id != row.eventId) {
                         agendaDao.deleteCalendarEventByKey(accountEmail, row.calendarId, row.eventId)
-                        migrateEventReferences(
-                            spaceId = row.spaceId,
-                            oldCalendarId = row.calendarId,
-                            oldEventId = row.eventId,
-                            newCalendarId = row.calendarId,
-                            newEventId = created.id,
-                        )
+                        if (migrateEventReferences(
+                                spaceId = row.spaceId,
+                                oldCalendarId = row.calendarId,
+                                oldEventId = row.eventId,
+                                newCalendarId = row.calendarId,
+                                newEventId = created.id,
+                            )
+                        ) {
+                            migratedAny = true
+                        }
                     }
                     agendaDao.upsertCalendarEvent(
                         row.copy(
@@ -345,6 +363,7 @@ class AgendaCalendarSyncService(
                 }
             }
         }
+        return migratedAny
     }
 
     private suspend fun migrateEventReferences(
@@ -353,9 +372,10 @@ class AgendaCalendarSyncService(
         oldEventId: String,
         newCalendarId: String,
         newEventId: String,
-    ) {
-        if (oldCalendarId == newCalendarId && oldEventId == newEventId) return
+    ): Boolean {
+        if (oldCalendarId == newCalendarId && oldEventId == newEventId) return false
         val now = clock.now().toEpochMilliseconds()
+        var mutated = false
         val oldLinks = agendaDao.activeEventNoteLinksByEventId(spaceId, oldEventId)
         if (oldLinks.isNotEmpty()) {
             val existingNew = if (oldEventId != newEventId) {
@@ -369,6 +389,7 @@ class AgendaCalendarSyncService(
                 oldLinks.map { it.copy(deletedAt = now, updatedAt = now) }
             }
             agendaDao.upsertEventNoteLinks(updatedLinks)
+            mutated = true
         }
         val tasks = agendaDao.allActiveTasksForSpace(spaceId)
         val updatedTasks = mutableListOf<com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaTaskEntity>()
@@ -386,17 +407,17 @@ class AgendaCalendarSyncService(
                 nextEvId = newEventId
                 changed = true
             }
-            val subtasks = AgendaSubtaskCodec.decode(task.subtasksJson)
+            val subtasks = AgendaSubtaskCodec.decodeRaw(task.subtasksJson)
             var subChanged = false
             val nextSubtasks = subtasks.map { st ->
-                if (st.linkedEventId == oldEventId &&
+                if (st.deletedAt == null && st.linkedEventId == oldEventId &&
                     (st.linkedEventCalendarId == null ||
                         st.linkedEventCalendarId == oldCalendarId ||
                         oldCalendarId == LOCAL_CALENDAR_ID ||
                         oldCalendarId == "primary")
                 ) {
                     subChanged = true
-                    st.copy(linkedEventCalendarId = newCalendarId, linkedEventId = newEventId)
+                    st.copy(linkedEventCalendarId = newCalendarId, linkedEventId = newEventId, updatedAt = now)
                 } else {
                     st
                 }
@@ -412,7 +433,9 @@ class AgendaCalendarSyncService(
         }
         if (updatedTasks.isNotEmpty()) {
             agendaDao.upsertTasks(updatedTasks)
+            mutated = true
         }
+        return mutated
     }
 
     private suspend fun pullCalendar(
@@ -586,7 +609,7 @@ class AgendaCalendarSyncService(
             ?: existingEvent?.remindersEnabled
             ?: (isNewRemoteEvent && preferences.googleRemindersEnabledFlow.value)
 
-        if (!isCalendarConnected || email == null) {
+        if (email == null || !isCalendarConnected) {
             val eventId = existingEvent?.eventId ?: "local:${Uuid.random()}"
             val calId = existingEvent?.calendarId ?: LOCAL_CALENDAR_ID
             agendaDao.upsertCalendarEvent(
@@ -710,22 +733,29 @@ class AgendaCalendarSyncService(
                     recurrenceRule = remote.recurrenceRule ?: draft.recurrence.rrule,
                 )
             )
+            var migratedRefs = false
             if (oldKey != null) {
-                migrateEventReferences(
-                    spaceId = existingEvent.spaceId,
-                    oldCalendarId = oldKey.second,
-                    oldEventId = oldKey.third,
-                    newCalendarId = chosenCalId,
-                    newEventId = remote.id,
-                )
+                if (migrateEventReferences(
+                        spaceId = existingEvent.spaceId,
+                        oldCalendarId = oldKey.second,
+                        oldEventId = oldKey.third,
+                        newCalendarId = chosenCalId,
+                        newEventId = remote.id,
+                    )
+                ) {
+                    migratedRefs = true
+                }
             } else if (provisionalId != remote.id) {
-                migrateEventReferences(
-                    spaceId = space.id,
-                    oldCalendarId = chosenCalId,
-                    oldEventId = provisionalId,
-                    newCalendarId = chosenCalId,
-                    newEventId = remote.id,
-                )
+                if (migrateEventReferences(
+                        spaceId = space.id,
+                        oldCalendarId = chosenCalId,
+                        oldEventId = provisionalId,
+                        newCalendarId = chosenCalId,
+                        newEventId = remote.id,
+                    )
+                ) {
+                    migratedRefs = true
+                }
             }
             var finalEventId = remote.id
             if (draft.recurrence != AgendaEventRecurrence.None) {
@@ -750,20 +780,25 @@ class AgendaCalendarSyncService(
                     val preferredInstance = expandedInstances.minByOrNull { kotlin.math.abs(it.startEpochMs - startMs) }
                         ?: expandedInstances.first()
                     finalEventId = preferredInstance.id
-                    migrateEventReferences(
-                        spaceId = existingEvent?.spaceId ?: space.id,
-                        oldCalendarId = chosenCalId,
-                        oldEventId = remote.id,
-                        newCalendarId = chosenCalId,
-                        newEventId = finalEventId,
-                    )
+                    if (migrateEventReferences(
+                            spaceId = existingEvent?.spaceId ?: space.id,
+                            oldCalendarId = chosenCalId,
+                            oldEventId = remote.id,
+                            newCalendarId = chosenCalId,
+                            newEventId = finalEventId,
+                        )
+                    ) {
+                        migratedRefs = true
+                    }
                 }
             }
             onLocalEventsChanged()
+            if (migratedRefs) onLocalAgendaDataChanged()
             SavedCalendarEventRef(calendarId = chosenCalId, eventId = finalEventId)
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            syncLog?.record(AgendaSyncPhase.CALENDAR, AgendaSyncOutcomeKind.ERROR, "upsertEvent($chosenCalId): ${e::class.simpleName}: ${e.message.orEmpty()}")
             // Kept with dirtyOp=UPSERT in cache for next sync
             onLocalEventsChanged()
             SavedCalendarEventRef(calendarId = chosenCalId, eventId = provisionalId)
@@ -787,7 +822,8 @@ class AgendaCalendarSyncService(
             agendaDao.deleteCalendarEventByKey(event.accountEmail, event.calendarId, event.eventId)
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            syncLog?.record(AgendaSyncPhase.CALENDAR, AgendaSyncOutcomeKind.ERROR, "deleteEvent(${event.eventId}): ${e::class.simpleName}: ${e.message.orEmpty()}")
             // Kept as DIRTY_DELETE to flush later
         } finally {
             onLocalEventsChanged()
@@ -918,8 +954,8 @@ class AgendaCalendarSyncService(
                 api.deleteEvent(accountEmail, calendarId, eventId)
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
-                // Keep cleaning up remaining obsolete/duplicate shadow reminders
+            } catch (e: Exception) {
+                syncLog?.record(AgendaSyncPhase.CALENDAR, AgendaSyncOutcomeKind.ERROR, "deleteReminder($eventId): ${e::class.simpleName}: ${e.message.orEmpty()}")
             }
         }
     }

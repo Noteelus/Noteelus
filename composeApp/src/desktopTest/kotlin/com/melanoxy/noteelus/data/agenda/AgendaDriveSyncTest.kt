@@ -273,4 +273,101 @@ class AgendaDriveSyncTest {
         )
         assertEquals(listOf("task:t-live"), merged.googleTaskMappings.map { it.localKey })
     }
+
+    @Test
+    fun mergeAgendaPayloadsMergesConcurrentSubtaskEditsAndDeletionsPerSubtaskId() {
+        val localSubtasks = com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec.encode(
+            listOf(
+                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask(
+                    id = "s1",
+                    title = "Pré-inscription",
+                    done = true,
+                    updatedAt = 500L,
+                ),
+                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask(
+                    id = "s2",
+                    title = "Photos d'identité",
+                    done = false,
+                    dueDateIso = "2026-12-16",
+                    updatedAt = 200L,
+                ),
+                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask(
+                    id = "s-removed",
+                    title = "Ancienne étape",
+                    done = false,
+                    updatedAt = 600L,
+                    deletedAt = 600L,
+                ),
+            )
+        )
+        val remoteSubtasks = com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec.encode(
+            listOf(
+                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask(
+                    id = "s1",
+                    title = "Pré-inscription",
+                    done = false,
+                    updatedAt = 200L,
+                ),
+                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask(
+                    id = "s2",
+                    title = "Photos d'identité",
+                    done = false,
+                    dueDateIso = "2026-12-18",
+                    updatedAt = 700L,
+                ),
+                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask(
+                    id = "s-removed",
+                    title = "Ancienne étape",
+                    done = false,
+                    updatedAt = 200L,
+                ),
+                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask(
+                    id = "s3",
+                    title = "Récupérer carte",
+                    done = false,
+                    updatedAt = 750L,
+                ),
+            )
+        )
+        val merged = mergeAgendaPayloads(
+            local = AgendaDrivePayload(
+                tasks = listOf(AgendaTaskDto("t1", title = "CNI", subtasksJson = localSubtasks, updatedAt = 600L)),
+            ),
+            remote = AgendaDrivePayload(
+                tasks = listOf(AgendaTaskDto("t1", title = "CNI", subtasksJson = remoteSubtasks, updatedAt = 750L)),
+            ),
+        )
+        val activeSubs = com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec.decode(
+            merged.tasks.single().subtasksJson
+        )
+        assertEquals(setOf("s1", "s2", "s3"), activeSubs.map { it.id }.toSet())
+        assertTrue(activeSubs.single { it.id == "s1" }.done, "Phone check on s1 must survive Mac edit on s2")
+        assertEquals("2026-12-18", activeSubs.single { it.id == "s2" }.dueDateIso, "Mac reschedule on s2 must survive Phone check on s1")
+        assertEquals("Récupérer carte", activeSubs.single { it.id == "s3" }.title)
+    }
+
+    @Test
+    fun mergeAgendaPayloadsNormalizesLegacyDayTasksIntoUnifiedBoardTasks() {
+        val merged = mergeAgendaPayloads(
+            local = AgendaDrivePayload(),
+            remote = AgendaDrivePayload(
+                tasks = listOf(
+                    AgendaTaskDto(
+                        uuid = "t-reddit",
+                        dateIso = "2026-12-23",
+                        weekIso = "2026-W52",
+                        title = "Poster sur Reddit",
+                        boardStatus = null,
+                        dueDateIso = null,
+                        updatedAt = 500L,
+                    )
+                ),
+            ),
+        )
+        val dto = merged.tasks.single()
+        assertEquals("TODO", dto.boardStatus)
+        assertEquals("2026-12-23", dto.dueDateIso)
+        assertEquals(null, dto.dateIso)
+        assertEquals(null, dto.weekIso)
+    }
 }

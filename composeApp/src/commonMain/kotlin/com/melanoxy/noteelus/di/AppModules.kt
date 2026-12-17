@@ -31,6 +31,7 @@ import com.melanoxy.noteelus.data.local.database.MIGRATION_24_25
 import com.melanoxy.noteelus.data.local.database.MIGRATION_25_26
 import com.melanoxy.noteelus.data.local.database.MIGRATION_26_27
 import com.melanoxy.noteelus.data.local.database.MIGRATION_27_28
+import com.melanoxy.noteelus.data.local.database.MIGRATION_28_29
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.database.SealedRowsGuard
 import com.melanoxy.noteelus.data.local.database.SecureDeleteDriver
@@ -114,7 +115,7 @@ fun RoomDatabase.Builder<NoteeDatabase>.buildNoteeDatabase(): NoteeDatabase {
         // (do NOT add 10+ here; backward compatibility is not required). One from a newer app is
         // refused, never wiped
         .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2, 3, 4, 5, 6, 7, 8, 9)
-        .addMigrations(MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28)
+        .addMigrations(MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29)
         .addCallback(SealedRowsGuard)
         .build()
 }
@@ -263,7 +264,7 @@ val repositoryModule = module {
             vault = get(),
             onAfterSync = {
                 koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.drive.SharedDriveService>()?.refreshAllSharedOutManifests()
-                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaDriveSyncService>()?.syncAllAccounts()
+                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaSyncCoordinator>()?.syncDriveOnly()
                 koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaReminderService>()?.notifyDataChanged()
                 koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.semantic.SemanticDriveSyncService>()?.syncAllAccounts()
             },
@@ -352,14 +353,15 @@ val repositoryModule = module {
         )
     }
     single { com.melanoxy.noteelus.data.agenda.AgendaPreferences(getOrNull<DeviceSettings>() ?: InMemoryDeviceSettings()) }
+    single { com.melanoxy.noteelus.data.agenda.AgendaSyncLog() }
     single {
         val koinScope = this
         com.melanoxy.noteelus.data.agenda.AgendaDriveSyncService(
             auth = get(),
             drive = get(),
             database = get(),
-            scope = get(),
             isHeld = { koinScope.getOrNullIfOpen<AppLock>()?.holdsSync == true },
+            syncLog = get(),
         )
     }
     single {
@@ -372,9 +374,7 @@ val repositoryModule = module {
             vault = getOrNull(),
             documentFileDao = get(),
             onMutated = {
-                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaDriveSyncService>()?.scheduleSync()
-                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaGoogleTasksSyncService>()?.scheduleSync()
-                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaCalendarSyncService>()?.scheduleTaskReminderSync()
+                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaSyncCoordinator>()?.scheduleSync()
                 koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaReminderService>()?.notifyDataChanged()
             },
         )
@@ -387,32 +387,35 @@ val repositoryModule = module {
             api = get(),
             agendaDao = get(),
             preferences = get(),
-            spaceDao = get(),
-            scope = get(),
             onLocalEventsChanged = {
                 koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaReminderService>()?.notifyDataChanged()
             },
+            onLocalAgendaDataChanged = {
+                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaSyncCoordinator>()?.scheduleSync()
+            },
+            syncLog = get(),
         )
     }
     single {
-        val koinScope = this
         com.melanoxy.noteelus.data.agenda.AgendaGoogleTasksSyncService(
             calendarAuth = getOrNull() ?: com.melanoxy.noteelus.data.agenda.UnavailableCalendarAuth(),
             driveAuth = get(),
             api = get(),
             agendaDao = get(),
+            syncLog = get(),
+        )
+    }
+    single {
+        val koinScope = this
+        com.melanoxy.noteelus.data.agenda.AgendaSyncCoordinator(
+            driveSync = get(),
+            calendarSync = get(),
+            tasksSync = get(),
             spaceDao = get(),
             scope = get(),
-            beforeSync = {
-                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaDriveSyncService>()?.syncAllAccounts()
-            },
-            onLocalUpdated = {
-                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaDriveSyncService>()?.scheduleSync()
-                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaCalendarSyncService>()?.scheduleTaskReminderSync()
+            syncLog = get(),
+            onAgendaConverged = {
                 koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaReminderService>()?.notifyDataChanged()
-            },
-            onMappingsChanged = {
-                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaDriveSyncService>()?.scheduleSync()
             },
         )
     }
