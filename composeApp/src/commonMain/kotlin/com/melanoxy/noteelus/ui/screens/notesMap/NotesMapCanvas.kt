@@ -907,6 +907,53 @@ private fun rememberNeighborsOf(
         .toList()
 }
 
+private class NotesMapStarPhysics(initialSelectedId: String?) {
+    var lastPointerPos: Offset? = null
+    var heroScreenPos: Offset? = null
+    var lastSelectedForSpin: String? = initialSelectedId
+}
+
+private class NotesMapAtmoCache {
+    var bitmap: ImageBitmap? = null
+    val drawScope = CanvasDrawScope()
+    var lastKey: Any? = null
+}
+
+private data class EdgePctCandidate(
+    val p1: Offset,
+    val ctrl: Offset,
+    val p2: Offset,
+    val weight: Float,
+    val tint: Color,
+)
+
+private fun nodeBaseColorOf(node: NotesMapNode, defaultAccent: AccentColor): Color =
+    node.containerColor?.let(::containerSwatchOf) ?: accentColorOf(node.spaceAccentColor ?: defaultAccent)
+
+private fun nodeRadiusPxOf(
+    node: NotesMapNode,
+    densityPx: Float,
+    isLocalRadar: Boolean,
+    localCenterId: String?,
+    isHero: Boolean = false,
+): Float {
+    if (isHero) {
+        return if (isLocalRadar && node.id == localCenterId) 22.5f * densityPx else 18.5f * densityPx
+    }
+    if (node.kind != NotesMapNodeKind.NOTE) return 6.2f * densityPx
+    if (!node.isIndexed) return 5.2f * densityPx
+    val degree = (node.explicitLinkCount + node.semanticNeighborCount).coerceAtMost(8)
+    return (6.8f + degree * 0.48f) * densityPx
+}
+
+private fun evalQuadBezierPoint(a: Offset, c: Offset, b: Offset, t: Float): Offset {
+    val u = 1f - t
+    return Offset(
+        x = u * u * a.x + 2f * u * t * c.x + t * t * b.x,
+        y = u * u * a.y + 2f * u * t * c.y + t * t * b.y,
+    )
+}
+
 @Composable
 private fun AtmosphericConstellationCanvas(
     graph: NotesMapGraph,
@@ -961,18 +1008,11 @@ private fun AtmosphericConstellationCanvas(
     val starPitchAnim = remember { Animatable(-0.18f) }
     val starSpinAnim = remember { Animatable(0f) }
     val energyPhaseAnim = remember { Animatable(0f) }
-    val physics = remember {
-        object {
-            var lastPointerPos: Offset? = null
-            var heroScreenPos: Offset? = null
-            var lastSelectedForSpin: String? = selectedNodeId
-        }
-    }
+    val physics = remember { NotesMapStarPhysics(selectedNodeId) }
 
     LaunchedEffect(selectedNodeId, hoveredNodeId, isLocalRadar) {
         val isNewSelection = selectedNodeId != null && selectedNodeId != physics.lastSelectedForSpin
         if (isNewSelection) {
-            // Energetic Gemini-like 3D flip/twirl impulse when selecting a new node
             launch {
                 starYawAnim.animateTo(
                     targetValue = 0.24f,
@@ -997,7 +1037,6 @@ private fun AtmosphericConstellationCanvas(
         }
         physics.lastSelectedForSpin = selectedNodeId
         if (isNewSelection || hoveredNodeId != null) {
-            // Sweep glowing photon pulses along focused semantic filaments
             launch {
                 energyPhaseAnim.animateTo(
                     targetValue = energyPhaseAnim.value + 1.0f,
@@ -1034,168 +1073,16 @@ private fun AtmosphericConstellationCanvas(
 
     val attachmentDash = remember { PathEffect.dashPathEffect(floatArrayOf(2.5f, 3.5f), 0f) }
     val radarRingDash = remember { PathEffect.dashPathEffect(floatArrayOf(3f, 5f), 0f) }
+    val atmoCache = remember { NotesMapAtmoCache() }
 
-    fun nodeBaseColor(node: NotesMapNode): Color =
-        node.containerColor?.let(::containerSwatchOf) ?: accentColorOf(node.spaceAccentColor ?: defaultAccent)
-
-    fun nodeRadiusPx(node: NotesMapNode, densityPx: Float, isHero: Boolean = false): Float {
-        if (isHero) {
-            return if (isLocalRadar && node.id == localCenterId) 22.5f * densityPx else 18.5f * densityPx
-        }
-        if (node.kind != NotesMapNodeKind.NOTE) return 6.2f * densityPx
-        if (!node.isIndexed) return 5.2f * densityPx
-        val degree = (node.explicitLinkCount + node.semanticNeighborCount).coerceAtMost(8)
-        return (6.8f + degree * 0.48f) * densityPx
-    }
-
-    // Quarter-res cached offscreen surface for the low-frequency volumetric atmospheric SkSL shader
-    // (64x less fill-rate on GPU and <2ms on CPU Skia while keeping silky bilinear lighting!)
-    val atmoCache = remember {
-        object {
-            var bitmap: ImageBitmap? = null
-            var drawScope = CanvasDrawScope()
-            var lastKey: Any? = null
-        }
-    }
-
-    Box(
-        modifier = modifier.clipToBounds(),
-    ) {
-        // Full interactive constellation (cached volumetric atmosphere + micro-dots + filaments + 3D orbs & Gemini stars + labels)
+    Box(modifier = modifier.clipToBounds()) {
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
                 .pointerInput(Unit) {
-                detectTransformGestures { centroid, pan, gestureZoom, _ ->
-                    val currentZoom = latestZoom
-                    val currentPan = latestPanOffset
-                    val vp = viewportOf(
-                        width = size.width.toFloat(),
-                        height = size.height.toFloat(),
-                        rightReservedPx = latestRightReservedDp * density,
-                        topReservedPx = 56f * density,
-                        bottomReservedPx = 42f * density,
-                        bounds = latestBounds,
-                        zoom = currentZoom,
-                        panOffset = currentPan,
-                    )
-                    val newZoom = (currentZoom * gestureZoom).coerceIn(0.35f, 4.0f)
-                    val ratio = if (currentZoom > 0f) newZoom / currentZoom else 1f
-                    val nextPan = currentPan + pan + (centroid - vp.originScreen) * (1f - ratio)
-                    latestOnZoomPan(newZoom, nextPan)
-                }
-            }
-            .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        when (event.type) {
-                            PointerEventType.Scroll -> {
-                                val change = event.changes.firstOrNull() ?: continue
-                                val dy = change.scrollDelta.y
-                                if (dy != 0f) {
-                                    val currentZoom = latestZoom
-                                    val currentPan = latestPanOffset
-                                    val factor = exp(-dy * 0.12f).coerceIn(0.75f, 1.35f)
-                                    val newZoom = (currentZoom * factor).coerceIn(0.35f, 4.0f)
-                                    val ratio = newZoom / currentZoom
-                                    val vp = viewportOf(
-                                        width = size.width.toFloat(),
-                                        height = size.height.toFloat(),
-                                        rightReservedPx = latestRightReservedDp * density,
-                                        topReservedPx = 56f * density,
-                                        bottomReservedPx = 42f * density,
-                                        bounds = latestBounds,
-                                        zoom = currentZoom,
-                                        panOffset = currentPan,
-                                    )
-                                    val cursor = change.position
-                                    val nextPan = currentPan + (cursor - vp.originScreen) * (1f - ratio)
-                                    latestOnZoomPan(newZoom, nextPan)
-                                }
-                            }
-                            PointerEventType.Move -> {
-                                val pos = event.changes.firstOrNull()?.position
-                                if (pos != null) {
-                                    val prev = physics.lastPointerPos
-                                    val heroPos = physics.heroScreenPos
-                                    if (heroPos != null) {
-                                        val dx = pos.x - heroPos.x
-                                        val dy = pos.y - heroPos.y
-                                        val distToHero = hypot(dx, dy)
-                                        if (distToHero < 200f * density) {
-                                            val influence = (1f - distToHero / (200f * density)).coerceIn(0f, 1f)
-                                            val pull = influence * influence
-                                            val targetYaw = 0.24f + (dx / (110f * density)).coerceIn(-0.85f, 0.85f) * pull * 0.92f
-                                            val targetPitch = -0.18f + (-dy / (110f * density)).coerceIn(-0.85f, 0.85f) * pull * 0.82f
-                                            val dvx = if (prev != null) (pos.x - prev.x) / density else 0f
-                                            val dvy = if (prev != null) (pos.y - prev.y) / density else 0f
-                                            val closeFactor = (1f - distToHero / (78f * density)).coerceIn(0f, 1f)
-                                            val yawImpulse = (dvx * 0.36f * closeFactor).coerceIn(-11f, 11f)
-                                            val pitchImpulse = (-dvy * 0.30f * closeFactor).coerceIn(-9f, 9f)
-                                            val spinImpulse = ((dvx - dvy) * 0.08f * closeFactor).coerceIn(-6f, 6f)
-                                            scope.launch {
-                                                starYawAnim.animateTo(
-                                                    targetValue = targetYaw,
-                                                    animationSpec = spring(dampingRatio = 0.44f, stiffness = 150f),
-                                                    initialVelocity = starYawAnim.velocity + yawImpulse,
-                                                )
-                                            }
-                                            scope.launch {
-                                                starPitchAnim.animateTo(
-                                                    targetValue = targetPitch,
-                                                    animationSpec = spring(dampingRatio = 0.46f, stiffness = 150f),
-                                                    initialVelocity = starPitchAnim.velocity + pitchImpulse,
-                                                )
-                                            }
-                                            if (abs(spinImpulse) > 0.2f) {
-                                                scope.launch {
-                                                    starSpinAnim.animateTo(
-                                                        targetValue = 0f,
-                                                        animationSpec = spring(dampingRatio = 0.48f, stiffness = 120f),
-                                                        initialVelocity = starSpinAnim.velocity + spinImpulse,
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                    physics.lastPointerPos = pos
-                                    pointerPos = pos
-                                    val vp = viewportOf(
-                                        width = size.width.toFloat(),
-                                        height = size.height.toFloat(),
-                                        rightReservedPx = latestRightReservedDp * density,
-                                        topReservedPx = 56f * density,
-                                        bottomReservedPx = 42f * density,
-                                        bounds = latestBounds,
-                                        zoom = latestZoom,
-                                        panOffset = latestPanOffset,
-                                    )
-                                    val hit = findHitNodeV3(pos, latestNodes, vp, hitPadPx = 16f * density)
-                                    latestOnHoverNode(hit?.id)
-                                }
-                            }
-                            PointerEventType.Exit -> {
-                                pointerPos = null
-                                physics.lastPointerPos = null
-                                latestOnHoverNode(null)
-                                scope.launch {
-                                    starYawAnim.animateTo(0.24f, spring(dampingRatio = 0.55f, stiffness = 120f))
-                                }
-                                scope.launch {
-                                    starPitchAnim.animateTo(-0.18f, spring(dampingRatio = 0.55f, stiffness = 120f))
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            .pointerInput(Unit) {
-                var lastTapNode: NotesMapNode? = null
-                var lastTapPos = Offset.Zero
-                var lastTapMark: kotlin.time.TimeMark? = null
-                detectTapGestures(
-                    onTap = { pos ->
+                    detectTransformGestures { centroid, pan, gestureZoom, _ ->
+                        val currentZoom = latestZoom
+                        val currentPan = latestPanOffset
                         val vp = viewportOf(
                             width = size.width.toFloat(),
                             height = size.height.toFloat(),
@@ -1203,708 +1090,1047 @@ private fun AtmosphericConstellationCanvas(
                             topReservedPx = 56f * density,
                             bottomReservedPx = 42f * density,
                             bounds = latestBounds,
-                            zoom = latestZoom,
-                            panOffset = latestPanOffset,
+                            zoom = currentZoom,
+                            panOffset = currentPan,
                         )
-                        val hit = findHitNodeV3(pos, latestNodes, vp, hitPadPx = 14f * density)
-                        val prevNode = lastTapNode
-                        val prevMark = lastTapMark
-                        val isRapidSecondTap = prevNode != null &&
-                            prevMark != null &&
-                            prevMark.elapsedNow().inWholeMilliseconds <= 380L &&
-                            (hit?.id == prevNode.id || hypot(pos.x - lastTapPos.x, pos.y - lastTapPos.y) <= 18f * density)
-                        if (isRapidSecondTap) {
-                            lastTapNode = null
-                            lastTapMark = null
-                            latestOnDoubleTapNode(prevNode)
-                        } else {
-                            lastTapNode = hit
-                            lastTapPos = pos
-                            lastTapMark = if (hit != null) kotlin.time.TimeSource.Monotonic.markNow() else null
-                            latestOnTapNode(hit?.id)
-                        }
-                    },
-                )
-            }
-            .then(if (hoveredNodeId != null) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier),
-    ) {
-        val w = size.width
-        val h = size.height
-        val rightInsetPx = rightReservedDp * density
-        val vp = viewportOf(
-            width = w,
-            height = h,
-            rightReservedPx = rightInsetPx,
-            topReservedPx = 56f * density,
-            bottomReservedPx = 42f * density,
-            bounds = bounds,
-            zoom = zoom,
-            panOffset = panOffset,
-        )
-
-        fun toScreen(node: NotesMapNode): Offset = vp.toScreen(node.x, node.y)
-
-        // Update hero screen center for 3D cursor-reactive spring physics
-        val activeHeroNode = focusedId?.let { nodeById[it] }
-        physics.heroScreenPos = activeHeroNode?.let(::toScreen)
-        val radarCenterPx = vp.toScreen(0f, 0f)
-
-        // 1. Quarter-res cached SkSL/AGSL volumetric atmospheric light-field (cluster nebulas + cursor light-well + radar glow)
-        val heroAtmoColor = activeHeroNode?.let(::nodeBaseColor) ?: accentColor
-        val ptrQuantized = pointerPos?.let { Offset((it.x / 6f).roundToInt() * 6f, (it.y / 6f).roundToInt() * 6f) }
-        val atmoKey = listOf(
-            w.roundToInt(),
-            h.roundToInt(),
-            isDark,
-            isLocalRadar,
-            windowBg.value,
-            heroAtmoColor.value,
-            (zoom * 100f).roundToInt(),
-            (panOffset.x / 2f).roundToInt(),
-            (panOffset.y / 2f).roundToInt(),
-            rightInsetPx.roundToInt(),
-            ptrQuantized,
-            graph.clusters.size,
-            graph.nodes.size,
-        )
-        if (shaderKit.isAvailable && w >= 4f && h >= 4f) {
-            val targetW = (w * 0.25f).roundToInt().coerceIn(96, 360)
-            val targetH = (h * 0.25f).roundToInt().coerceIn(64, 240)
-            val sx = targetW.toFloat() / w
-            val sy = targetH.toFloat() / h
-            val sAvg = (sx + sy) * 0.5f
-
-            if (atmoCache.bitmap == null || atmoCache.bitmap?.width != targetW || atmoCache.bitmap?.height != targetH || atmoCache.lastKey != atmoKey) {
-                val bmp = atmoCache.bitmap?.takeIf { it.width == targetW && it.height == targetH }
-                    ?: ImageBitmap(targetW, targetH).also { atmoCache.bitmap = it }
-                val clusterUniforms = if (!isLocalRadar && graph.clusters.isNotEmpty()) {
-                    graph.clusters.take(5).map { cluster ->
-                        val cColor = cluster.containerColor?.let(::containerSwatchOf)
-                            ?: accentColorOf(cluster.accentColor ?: defaultAccent)
-                        var sumX = 0f
-                        var sumY = 0f
-                        var count = 0
-                        for (memberId in cluster.nodeIds) {
-                            val m = nodeById[memberId] ?: continue
-                            val ms = toScreen(m)
-                            sumX += ms.x
-                            sumY += ms.y
-                            count++
-                        }
-                        val center = if (count > 0) Offset(sumX / count, sumY / count) else vp.toScreen(cluster.centerX, cluster.centerY)
-                        var maxR = 110f * density
-                        for (memberId in cluster.nodeIds) {
-                            val m = nodeById[memberId] ?: continue
-                            val ms = toScreen(m)
-                            val d = hypot(ms.x - center.x, ms.y - center.y) + 75f * density
-                            if (d > maxR) maxR = d
-                        }
-                        ClusterShaderUniform(
-                            center = Offset(center.x * sx, center.y * sy),
-                            radiusPx = maxR.coerceIn(115f * density, 380f * density) * sAvg,
-                            color = cColor,
-                        )
-                    }
-                } else {
-                    emptyList()
-                }
-                val brush = shaderKit.atmosphereBrush(
-                    width = targetW.toFloat(),
-                    height = targetH.toFloat(),
-                    timeSec = 0.6f,
-                    pointer = ptrQuantized?.let { Offset(it.x * sx, it.y * sy) },
-                    isDark = isDark,
-                    isLocalRadar = isLocalRadar,
-                    radarCenter = Offset(radarCenterPx.x * sx, radarCenterPx.y * sy),
-                    radarRadius = 0.86f * vp.scale * sAvg,
-                    bgColor = windowBg,
-                    accentColor = heroAtmoColor,
-                    clusters = clusterUniforms,
-                )
-                if (brush != null) {
-                    atmoCache.drawScope.draw(
-                        density = this,
-                        layoutDirection = LayoutDirection.Ltr,
-                        canvas = ComposeCanvas(bmp),
-                        size = Size(targetW.toFloat(), targetH.toFloat()),
-                    ) {
-                        drawRect(brush = brush, size = Size(targetW.toFloat(), targetH.toFloat()))
-                    }
-                    atmoCache.lastKey = atmoKey
-                }
-            }
-            atmoCache.bitmap?.let { bmp ->
-                drawImage(
-                    image = bmp,
-                    dstOffset = IntOffset.Zero,
-                    dstSize = IntSize(w.roundToInt(), h.roundToInt()),
-                    filterQuality = FilterQuality.High,
-                )
-            }
-        }
-
-        // Subtle architectural micro-dot matrix (gently illuminated near cursor light-well)
-        val gridSpacing = (28f * density * zoom.coerceIn(0.75f, 1.35f)).coerceAtLeast(19f)
-        val offsetX = ((vp.originScreen.x % gridSpacing) + gridSpacing) % gridSpacing
-        val offsetY = ((vp.originScreen.y % gridSpacing) + gridSpacing) % gridSpacing
-        val dotRadius = 0.7.dp.toPx()
-        val ptr = pointerPos
-        val ptrWakeR = 150f * density
-        var gx = offsetX
-        while (gx < w) {
-            var gy = offsetY
-            while (gy < h) {
-                var dotColor = gridDotColor
-                var rDot = dotRadius
-                if (ptr != null) {
-                    val pd = hypot(gx - ptr.x, gy - ptr.y)
-                    if (pd < ptrWakeR) {
-                        val lift = (1f - pd / ptrWakeR).let { it * it }
-                        dotColor = lerp(gridDotColor, accentColor.copy(alpha = if (isDark) 0.55f else 0.48f), lift * 0.72f)
-                        rDot = dotRadius * (1f + lift * 0.65f)
+                        val newZoom = (currentZoom * gestureZoom).coerceIn(0.35f, 4.0f)
+                        val ratio = if (currentZoom > 0f) newZoom / currentZoom else 1f
+                        val nextPan = currentPan + pan + (centroid - vp.originScreen) * (1f - ratio)
+                        latestOnZoomPan(newZoom, nextPan)
                     }
                 }
-                drawCircle(color = dotColor, radius = rDot, center = Offset(gx, gy))
-                gy += gridSpacing
-            }
-            gx += gridSpacing
-        }
-
-        // 2a. Local Radar Luminous Concentric Rings
-        if (isLocalRadar) {
-            val radarCenter = radarCenterPx
-            val heroTint = activeHeroNode?.let(::nodeBaseColor) ?: accentColor
-            val rings = listOf(0.30f to "85%", 0.56f to "70%", 0.82f to "55%")
-            val tickStyle = TextStyle(fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = textHint.copy(alpha = 0.82f))
-            for ((idx, pair) in rings.withIndex()) {
-                val (rWorld, label) = pair
-                val rPx = rWorld * vp.scale
-                val ringAlpha = (if (isDark) 0.24f else 0.22f) - idx * 0.04f
-                drawCircle(
-                    color = lerp(textMuted, heroTint, 0.35f).copy(alpha = ringAlpha),
-                    radius = rPx,
-                    center = radarCenter,
-                    style = Stroke(width = 0.85.dp.toPx(), pathEffect = radarRingDash),
-                )
-                val measured = textMeasurer.measure(label, style = tickStyle)
-                val lx = radarCenter.x - measured.size.width * 0.5f
-                val ly = radarCenter.y - rPx - measured.size.height - 2.dp.toPx()
-                drawText(measured, topLeft = Offset(lx, ly))
-            }
-        }
-
-        // 2b. Clean Cluster Topic Headers (No Muddy Radial Blobs)
-        val placedLabelRects = ArrayList<Rect>(64)
-        if (!isLocalRadar && graph.clusters.isNotEmpty()) {
-            val topicStyle = TextStyle(
-                fontSize = 9.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 1.4.sp,
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            when (event.type) {
+                                PointerEventType.Scroll -> {
+                                    val change = event.changes.firstOrNull() ?: continue
+                                    val dy = change.scrollDelta.y
+                                    if (dy != 0f) {
+                                        val currentZoom = latestZoom
+                                        val currentPan = latestPanOffset
+                                        val factor = exp(-dy * 0.12f).coerceIn(0.75f, 1.35f)
+                                        val newZoom = (currentZoom * factor).coerceIn(0.35f, 4.0f)
+                                        val ratio = newZoom / currentZoom
+                                        val vp = viewportOf(
+                                            width = size.width.toFloat(),
+                                            height = size.height.toFloat(),
+                                            rightReservedPx = latestRightReservedDp * density,
+                                            topReservedPx = 56f * density,
+                                            bottomReservedPx = 42f * density,
+                                            bounds = latestBounds,
+                                            zoom = currentZoom,
+                                            panOffset = currentPan,
+                                        )
+                                        val cursor = change.position
+                                        val nextPan = currentPan + (cursor - vp.originScreen) * (1f - ratio)
+                                        latestOnZoomPan(newZoom, nextPan)
+                                    }
+                                }
+                                PointerEventType.Move -> {
+                                    val pos = event.changes.firstOrNull()?.position
+                                    if (pos != null) {
+                                        val prev = physics.lastPointerPos
+                                        val heroPos = physics.heroScreenPos
+                                        if (heroPos != null) {
+                                            val dx = pos.x - heroPos.x
+                                            val dy = pos.y - heroPos.y
+                                            val distToHero = hypot(dx, dy)
+                                            if (distToHero < 200f * density) {
+                                                val influence = (1f - distToHero / (200f * density)).coerceIn(0f, 1f)
+                                                val pull = influence * influence
+                                                val targetYaw = 0.24f + (dx / (110f * density)).coerceIn(-0.85f, 0.85f) * pull * 0.92f
+                                                val targetPitch = -0.18f + (-dy / (110f * density)).coerceIn(-0.85f, 0.85f) * pull * 0.82f
+                                                val dvx = if (prev != null) (pos.x - prev.x) / density else 0f
+                                                val dvy = if (prev != null) (pos.y - prev.y) / density else 0f
+                                                val closeFactor = (1f - distToHero / (78f * density)).coerceIn(0f, 1f)
+                                                val yawImpulse = (dvx * 0.36f * closeFactor).coerceIn(-11f, 11f)
+                                                val pitchImpulse = (-dvy * 0.30f * closeFactor).coerceIn(-9f, 9f)
+                                                val spinImpulse = ((dvx - dvy) * 0.08f * closeFactor).coerceIn(-6f, 6f)
+                                                scope.launch {
+                                                    starYawAnim.animateTo(
+                                                        targetValue = targetYaw,
+                                                        animationSpec = spring(dampingRatio = 0.44f, stiffness = 150f),
+                                                        initialVelocity = starYawAnim.velocity + yawImpulse,
+                                                    )
+                                                }
+                                                scope.launch {
+                                                    starPitchAnim.animateTo(
+                                                        targetValue = targetPitch,
+                                                        animationSpec = spring(dampingRatio = 0.46f, stiffness = 150f),
+                                                        initialVelocity = starPitchAnim.velocity + pitchImpulse,
+                                                    )
+                                                }
+                                                if (abs(spinImpulse) > 0.2f) {
+                                                    scope.launch {
+                                                        starSpinAnim.animateTo(
+                                                            targetValue = 0f,
+                                                            animationSpec = spring(dampingRatio = 0.48f, stiffness = 120f),
+                                                            initialVelocity = starSpinAnim.velocity + spinImpulse,
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        physics.lastPointerPos = pos
+                                        pointerPos = pos
+                                        val vp = viewportOf(
+                                            width = size.width.toFloat(),
+                                            height = size.height.toFloat(),
+                                            rightReservedPx = latestRightReservedDp * density,
+                                            topReservedPx = 56f * density,
+                                            bottomReservedPx = 42f * density,
+                                            bounds = latestBounds,
+                                            zoom = latestZoom,
+                                            panOffset = latestPanOffset,
+                                        )
+                                        val hit = findHitNodeV3(pos, latestNodes, vp, hitPadPx = 16f * density)
+                                        latestOnHoverNode(hit?.id)
+                                    }
+                                }
+                                PointerEventType.Exit -> {
+                                    pointerPos = null
+                                    physics.lastPointerPos = null
+                                    latestOnHoverNode(null)
+                                    scope.launch {
+                                        starYawAnim.animateTo(0.24f, spring(dampingRatio = 0.55f, stiffness = 120f))
+                                    }
+                                    scope.launch {
+                                        starPitchAnim.animateTo(-0.18f, spring(dampingRatio = 0.55f, stiffness = 120f))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                .pointerInput(Unit) {
+                    var lastTapNode: NotesMapNode? = null
+                    var lastTapPos = Offset.Zero
+                    var lastTapMark: kotlin.time.TimeMark? = null
+                    detectTapGestures(
+                        onTap = { pos ->
+                            val vp = viewportOf(
+                                width = size.width.toFloat(),
+                                height = size.height.toFloat(),
+                                rightReservedPx = latestRightReservedDp * density,
+                                topReservedPx = 56f * density,
+                                bottomReservedPx = 42f * density,
+                                bounds = latestBounds,
+                                zoom = latestZoom,
+                                panOffset = latestPanOffset,
+                            )
+                            val hit = findHitNodeV3(pos, latestNodes, vp, hitPadPx = 14f * density)
+                            val prevNode = lastTapNode
+                            val prevMark = lastTapMark
+                            val isRapidSecondTap = prevNode != null &&
+                                prevMark != null &&
+                                prevMark.elapsedNow().inWholeMilliseconds <= 380L &&
+                                (hit?.id == prevNode.id || hypot(pos.x - lastTapPos.x, pos.y - lastTapPos.y) <= 18f * density)
+                            if (isRapidSecondTap) {
+                                lastTapNode = null
+                                lastTapMark = null
+                                latestOnDoubleTapNode(prevNode)
+                            } else {
+                                lastTapNode = hit
+                                lastTapPos = pos
+                                lastTapMark = if (hit != null) kotlin.time.TimeSource.Monotonic.markNow() else null
+                                latestOnTapNode(hit?.id)
+                            }
+                        },
+                    )
+                }
+                .then(if (hoveredNodeId != null) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier),
+        ) {
+            val w = size.width
+            val h = size.height
+            val rightInsetPx = rightReservedDp * density
+            val vp = viewportOf(
+                width = w,
+                height = h,
+                rightReservedPx = rightInsetPx,
+                topReservedPx = 56f * density,
+                bottomReservedPx = 42f * density,
+                bounds = bounds,
+                zoom = zoom,
+                panOffset = panOffset,
             )
-            for (cluster in graph.clusters) {
+            val activeHeroNode = focusedId?.let { nodeById[it] }
+            physics.heroScreenPos = activeHeroNode?.let { vp.toScreen(it.x, it.y) }
+            val heroAtmoColor = activeHeroNode?.let { nodeBaseColorOf(it, defaultAccent) } ?: accentColor
+            val radarCenterPx = vp.toScreen(0f, 0f)
+
+            drawCachedAtmosphere(
+                atmoCache = atmoCache,
+                shaderKit = shaderKit,
+                graph = graph,
+                nodeById = nodeById,
+                vp = vp,
+                zoom = zoom,
+                panOffset = panOffset,
+                rightInsetPx = rightInsetPx,
+                pointerPos = pointerPos,
+                isDark = isDark,
+                isLocalRadar = isLocalRadar,
+                radarCenterPx = radarCenterPx,
+                windowBg = windowBg,
+                heroAtmoColor = heroAtmoColor,
+                defaultAccent = defaultAccent,
+            )
+            drawMicroDotMatrix(
+                vp = vp,
+                zoom = zoom,
+                pointerPos = pointerPos,
+                gridDotColor = gridDotColor,
+                accentColor = accentColor,
+                isDark = isDark,
+            )
+            if (isLocalRadar) {
+                drawLocalRadarRings(
+                    radarCenter = radarCenterPx,
+                    vpScale = vp.scale,
+                    heroTint = heroAtmoColor,
+                    textMuted = textMuted,
+                    textHint = textHint,
+                    isDark = isDark,
+                    radarRingDash = radarRingDash,
+                    textMeasurer = textMeasurer,
+                )
+            }
+            val placedLabelRects = ArrayList<Rect>(64)
+            if (!isLocalRadar && graph.clusters.isNotEmpty()) {
+                drawClusterTopicHeaders(
+                    graph = graph,
+                    nodeById = nodeById,
+                    vp = vp,
+                    rightInsetPx = rightInsetPx,
+                    defaultAccent = defaultAccent,
+                    isDark = isDark,
+                    textMeasurer = textMeasurer,
+                    placedLabelRects = placedLabelRects,
+                )
+            }
+            val edgePctBadges = drawOpticalFilaments(
+                graph = graph,
+                nodeById = nodeById,
+                vp = vp,
+                isLocalRadar = isLocalRadar,
+                localCenterId = localCenterId,
+                focusedId = focusedId,
+                searchMatchingIds = searchMatchingIds,
+                hasActiveSearch = hasActiveSearch,
+                similarityThreshold = similarityThreshold,
+                animTimeSec = animTimeSec,
+                isDark = isDark,
+                accentColor = accentColor,
+                linkColor = linkColor,
+                textMuted = textMuted,
+                defaultAccent = defaultAccent,
+                attachmentDash = attachmentDash,
+            )
+            drawConstellationNodes(
+                graph = graph,
+                vp = vp,
+                isLocalRadar = isLocalRadar,
+                localCenterId = localCenterId,
+                openNodeId = openNodeId,
+                selectedNodeId = selectedNodeId,
+                hoveredNodeId = hoveredNodeId,
+                focusedId = focusedId,
+                focusedNeighborhood = focusedNeighborhood,
+                searchMatchingIds = searchMatchingIds,
+                hasActiveSearch = hasActiveSearch,
+                pointerPos = pointerPos,
+                animTimeSec = animTimeSec,
+                starYaw = starYaw,
+                starPitch = starPitch,
+                starSpin = starSpin,
+                isDark = isDark,
+                windowBg = windowBg,
+                accentColor = accentColor,
+                defaultAccent = defaultAccent,
+                shaderKit = shaderKit,
+            )
+            val maxLabelX = (w - rightInsetPx - 8.dp.toPx()).coerceAtLeast(100f)
+            drawEditorialNodeLabels(
+                labelOrder = labelOrder,
+                vp = vp,
+                isLocalRadar = isLocalRadar,
+                localCenterId = localCenterId,
+                openNodeId = openNodeId,
+                selectedNodeId = selectedNodeId,
+                hoveredNodeId = hoveredNodeId,
+                focusedId = focusedId,
+                focusedNeighborhood = focusedNeighborhood,
+                searchMatchingIds = searchMatchingIds,
+                hasActiveSearch = hasActiveSearch,
+                zoom = zoom,
+                maxLabelX = maxLabelX,
+                isDark = isDark,
+                windowBg = windowBg,
+                cardBg = cardBg,
+                textColor = textColor,
+                textMuted = textMuted,
+                defaultAccent = defaultAccent,
+                textMeasurer = textMeasurer,
+                placedLabelRects = placedLabelRects,
+            )
+            if (edgePctBadges.isNotEmpty()) {
+                drawEdgeSimilarityBadges(
+                    edgePctBadges = edgePctBadges,
+                    maxLabelX = maxLabelX,
+                    isDark = isDark,
+                    cardBg = cardBg,
+                    textMeasurer = textMeasurer,
+                    placedLabelRects = placedLabelRects,
+                )
+            }
+        }
+    }
+}
+
+private fun DrawScope.drawCachedAtmosphere(
+    atmoCache: NotesMapAtmoCache,
+    shaderKit: NotesMapShaderKit,
+    graph: NotesMapGraph,
+    nodeById: Map<String, NotesMapNode>,
+    vp: ViewportTransform,
+    zoom: Float,
+    panOffset: Offset,
+    rightInsetPx: Float,
+    pointerPos: Offset?,
+    isDark: Boolean,
+    isLocalRadar: Boolean,
+    radarCenterPx: Offset,
+    windowBg: Color,
+    heroAtmoColor: Color,
+    defaultAccent: AccentColor,
+) {
+    val w = size.width
+    val h = size.height
+    if (!shaderKit.isAvailable || w < 4f || h < 4f) return
+
+    val ptrQuantized = pointerPos?.let { Offset((it.x / 6f).roundToInt() * 6f, (it.y / 6f).roundToInt() * 6f) }
+    val atmoKey = listOf(
+        w.roundToInt(),
+        h.roundToInt(),
+        isDark,
+        isLocalRadar,
+        windowBg.value,
+        heroAtmoColor.value,
+        (zoom * 100f).roundToInt(),
+        (panOffset.x / 2f).roundToInt(),
+        (panOffset.y / 2f).roundToInt(),
+        rightInsetPx.roundToInt(),
+        ptrQuantized,
+        graph.clusters.size,
+        graph.nodes.size,
+    )
+    val targetW = (w * 0.25f).roundToInt().coerceIn(96, 360)
+    val targetH = (h * 0.25f).roundToInt().coerceIn(64, 240)
+    val sx = targetW.toFloat() / w
+    val sy = targetH.toFloat() / h
+    val sAvg = (sx + sy) * 0.5f
+
+    if (atmoCache.bitmap == null || atmoCache.bitmap?.width != targetW || atmoCache.bitmap?.height != targetH || atmoCache.lastKey != atmoKey) {
+        val bmp = atmoCache.bitmap?.takeIf { it.width == targetW && it.height == targetH }
+            ?: ImageBitmap(targetW, targetH).also { atmoCache.bitmap = it }
+        val clusterUniforms = if (!isLocalRadar && graph.clusters.isNotEmpty()) {
+            graph.clusters.take(5).map { cluster ->
                 val cColor = cluster.containerColor?.let(::containerSwatchOf)
                     ?: accentColorOf(cluster.accentColor ?: defaultAccent)
-                var topMostY = Float.POSITIVE_INFINITY
-                var avgX = 0f
-                var memberCount = 0
-                var hasVisibleMember = false
-
+                var sumX = 0f
+                var sumY = 0f
+                var count = 0
                 for (memberId in cluster.nodeIds) {
                     val m = nodeById[memberId] ?: continue
-                    val ms = toScreen(m)
-                    avgX += ms.x
-                    memberCount++
-                    if (ms.y < topMostY) topMostY = ms.y
-                    if (ms.x in 0f..w && ms.y in 0f..h) hasVisibleMember = true
+                    val ms = vp.toScreen(m.x, m.y)
+                    sumX += ms.x
+                    sumY += ms.y
+                    count++
                 }
+                val center = if (count > 0) Offset(sumX / count, sumY / count) else vp.toScreen(cluster.centerX, cluster.centerY)
+                var maxR = 110f * density
+                for (memberId in cluster.nodeIds) {
+                    val m = nodeById[memberId] ?: continue
+                    val ms = vp.toScreen(m.x, m.y)
+                    val d = hypot(ms.x - center.x, ms.y - center.y) + 75f * density
+                    if (d > maxR) maxR = d
+                }
+                ClusterShaderUniform(
+                    center = Offset(center.x * sx, center.y * sy),
+                    radiusPx = maxR.coerceIn(115f * density, 380f * density) * sAvg,
+                    color = cColor,
+                )
+            }
+        } else {
+            emptyList()
+        }
+        val brush = shaderKit.atmosphereBrush(
+            width = targetW.toFloat(),
+            height = targetH.toFloat(),
+            timeSec = 0.6f,
+            pointer = ptrQuantized?.let { Offset(it.x * sx, it.y * sy) },
+            isDark = isDark,
+            isLocalRadar = isLocalRadar,
+            radarCenter = Offset(radarCenterPx.x * sx, radarCenterPx.y * sy),
+            radarRadius = 0.86f * vp.scale * sAvg,
+            bgColor = windowBg,
+            accentColor = heroAtmoColor,
+            clusters = clusterUniforms,
+        )
+        if (brush != null) {
+            atmoCache.drawScope.draw(
+                density = this,
+                layoutDirection = LayoutDirection.Ltr,
+                canvas = ComposeCanvas(bmp),
+                size = Size(targetW.toFloat(), targetH.toFloat()),
+            ) {
+                drawRect(brush = brush, size = Size(targetW.toFloat(), targetH.toFloat()))
+            }
+            atmoCache.lastKey = atmoKey
+        }
+    }
+    atmoCache.bitmap?.let { bmp ->
+        drawImage(
+            image = bmp,
+            dstOffset = IntOffset.Zero,
+            dstSize = IntSize(w.roundToInt(), h.roundToInt()),
+            filterQuality = FilterQuality.High,
+        )
+    }
+}
 
-                if (cluster.label.isNotBlank() && memberCount > 0 && hasVisibleMember) {
-                    val topicText = cluster.label.uppercase()
-                    val labelColor = cColor.copy(alpha = if (isDark) 0.78f else 0.85f)
-                    val measured = textMeasurer.measure(text = topicText, style = topicStyle.copy(color = labelColor))
-                    val dotGap = 6.dp.toPx()
-                    val dotD = 4.dp.toPx()
-                    val totalW = dotD + dotGap + measured.size.width
-                    val maxRight = (w - rightInsetPx - 12.dp.toPx()).coerceAtLeast(100f)
-                    val startX = ((avgX / memberCount.toFloat()) - totalW * 0.5f)
-                        .coerceIn(14.dp.toPx(), (maxRight - totalW).coerceAtLeast(14.dp.toPx()))
-                    val startY = (topMostY - 32.dp.toPx()).coerceAtLeast(60.dp.toPx())
-                    val tRect = Rect(startX, startY, startX + totalW, startY + measured.size.height)
-                    if (placedLabelRects.none { it.overlaps(tRect.inflate(6.dp.toPx())) }) {
-                        placedLabelRects += tRect
-                        drawCircle(
-                            color = labelColor,
-                            radius = dotD * 0.5f,
-                            center = Offset(startX + dotD * 0.5f, startY + measured.size.height * 0.5f),
-                        )
-                        drawText(measured, topLeft = Offset(startX + dotD + dotGap, startY))
-                    }
+private fun DrawScope.drawMicroDotMatrix(
+    vp: ViewportTransform,
+    zoom: Float,
+    pointerPos: Offset?,
+    gridDotColor: Color,
+    accentColor: Color,
+    isDark: Boolean,
+) {
+    val w = size.width
+    val h = size.height
+    val gridSpacing = (28f * density * zoom.coerceIn(0.75f, 1.35f)).coerceAtLeast(19f)
+    val offsetX = ((vp.originScreen.x % gridSpacing) + gridSpacing) % gridSpacing
+    val offsetY = ((vp.originScreen.y % gridSpacing) + gridSpacing) % gridSpacing
+    val dotRadius = 0.7.dp.toPx()
+    val ptrWakeR = 150f * density
+    var gx = offsetX
+    while (gx < w) {
+        var gy = offsetY
+        while (gy < h) {
+            var dotColor = gridDotColor
+            var rDot = dotRadius
+            if (pointerPos != null) {
+                val pd = hypot(gx - pointerPos.x, gy - pointerPos.y)
+                if (pd < ptrWakeR) {
+                    val lift = (1f - pd / ptrWakeR).let { it * it }
+                    dotColor = lerp(gridDotColor, accentColor.copy(alpha = if (isDark) 0.55f else 0.48f), lift * 0.72f)
+                    rDot = dotRadius * (1f + lift * 0.65f)
                 }
             }
+            drawCircle(color = dotColor, radius = rDot, center = Offset(gx, gy))
+            gy += gridSpacing
+        }
+        gx += gridSpacing
+    }
+}
+
+private fun DrawScope.drawLocalRadarRings(
+    radarCenter: Offset,
+    vpScale: Float,
+    heroTint: Color,
+    textMuted: Color,
+    textHint: Color,
+    isDark: Boolean,
+    radarRingDash: PathEffect,
+    textMeasurer: TextMeasurer,
+) {
+    val rings = listOf(0.30f to "85%", 0.56f to "70%", 0.82f to "55%")
+    val tickStyle = TextStyle(fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = textHint.copy(alpha = 0.82f))
+    for ((idx, pair) in rings.withIndex()) {
+        val (rWorld, label) = pair
+        val rPx = rWorld * vpScale
+        val ringAlpha = (if (isDark) 0.24f else 0.22f) - idx * 0.04f
+        drawCircle(
+            color = lerp(textMuted, heroTint, 0.35f).copy(alpha = ringAlpha),
+            radius = rPx,
+            center = radarCenter,
+            style = Stroke(width = 0.85.dp.toPx(), pathEffect = radarRingDash),
+        )
+        val measured = textMeasurer.measure(label, style = tickStyle)
+        val lx = radarCenter.x - measured.size.width * 0.5f
+        val ly = radarCenter.y - rPx - measured.size.height - 2.dp.toPx()
+        drawText(measured, topLeft = Offset(lx, ly))
+    }
+}
+
+private fun DrawScope.drawClusterTopicHeaders(
+    graph: NotesMapGraph,
+    nodeById: Map<String, NotesMapNode>,
+    vp: ViewportTransform,
+    rightInsetPx: Float,
+    defaultAccent: AccentColor,
+    isDark: Boolean,
+    textMeasurer: TextMeasurer,
+    placedLabelRects: MutableList<Rect>,
+) {
+    val w = size.width
+    val h = size.height
+    val topicStyle = TextStyle(
+        fontSize = 9.5.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 1.4.sp,
+    )
+    for (cluster in graph.clusters) {
+        val cColor = cluster.containerColor?.let(::containerSwatchOf)
+            ?: accentColorOf(cluster.accentColor ?: defaultAccent)
+        var topMostY = Float.POSITIVE_INFINITY
+        var avgX = 0f
+        var memberCount = 0
+        var hasVisibleMember = false
+
+        for (memberId in cluster.nodeIds) {
+            val m = nodeById[memberId] ?: continue
+            val ms = vp.toScreen(m.x, m.y)
+            avgX += ms.x
+            memberCount++
+            if (ms.y < topMostY) topMostY = ms.y
+            if (ms.x in 0f..w && ms.y in 0f..h) hasVisibleMember = true
         }
 
-        // 3. Luminous Optical Filaments + Animated Prismatic Photon Pulses
-        val activePercentageAnchorId = when {
-            isLocalRadar -> localCenterId
-            focusedId != null -> focusedId
-            else -> null
+        if (cluster.label.isNotBlank() && memberCount > 0 && hasVisibleMember) {
+            val topicText = cluster.label.uppercase()
+            val labelColor = cColor.copy(alpha = if (isDark) 0.78f else 0.85f)
+            val measured = textMeasurer.measure(text = topicText, style = topicStyle.copy(color = labelColor))
+            val dotGap = 6.dp.toPx()
+            val dotD = 4.dp.toPx()
+            val totalW = dotD + dotGap + measured.size.width
+            val maxRight = (w - rightInsetPx - 12.dp.toPx()).coerceAtLeast(100f)
+            val startX = ((avgX / memberCount.toFloat()) - totalW * 0.5f)
+                .coerceIn(14.dp.toPx(), (maxRight - totalW).coerceAtLeast(14.dp.toPx()))
+            val startY = (topMostY - 32.dp.toPx()).coerceAtLeast(60.dp.toPx())
+            val tRect = Rect(startX, startY, startX + totalW, startY + measured.size.height)
+            if (placedLabelRects.none { it.overlaps(tRect.inflate(6.dp.toPx())) }) {
+                placedLabelRects += tRect
+                drawCircle(
+                    color = labelColor,
+                    radius = dotD * 0.5f,
+                    center = Offset(startX + dotD * 0.5f, startY + measured.size.height * 0.5f),
+                )
+                drawText(measured, topLeft = Offset(startX + dotD + dotGap, startY))
+            }
         }
-        data class EdgePctCandidate(val p1: Offset, val ctrl: Offset, val p2: Offset, val weight: Float, val tint: Color)
-        val edgePctBadges = mutableListOf<EdgePctCandidate>()
+    }
+}
 
-        fun evalQuadBezier(a: Offset, c: Offset, b: Offset, t: Float): Offset {
-            val u = 1f - t
-            return Offset(
-                x = u * u * a.x + 2f * u * t * c.x + t * t * b.x,
-                y = u * u * a.y + 2f * u * t * c.y + t * t * b.y,
-            )
+private fun DrawScope.drawOpticalFilaments(
+    graph: NotesMapGraph,
+    nodeById: Map<String, NotesMapNode>,
+    vp: ViewportTransform,
+    isLocalRadar: Boolean,
+    localCenterId: String?,
+    focusedId: String?,
+    searchMatchingIds: Set<String>,
+    hasActiveSearch: Boolean,
+    similarityThreshold: Float,
+    animTimeSec: Float,
+    isDark: Boolean,
+    accentColor: Color,
+    linkColor: Color,
+    textMuted: Color,
+    defaultAccent: AccentColor,
+    attachmentDash: PathEffect,
+): List<EdgePctCandidate> {
+    val activePercentageAnchorId = when {
+        isLocalRadar -> localCenterId
+        focusedId != null -> focusedId
+        else -> null
+    }
+    val edgePctBadges = mutableListOf<EdgePctCandidate>()
+
+    for ((edgeIndex, edge) in graph.edges.withIndex()) {
+        val src = nodeById[edge.sourceId] ?: continue
+        val dst = nodeById[edge.targetId] ?: continue
+        val p1 = vp.toScreen(src.x, src.y)
+        val p2 = vp.toScreen(dst.x, dst.y)
+        val dx = p2.x - p1.x
+        val dy = p2.y - p1.y
+        val len = hypot(dx, dy)
+        val sign = if (((edge.sourceId.hashCode() * 31 + edge.targetId.hashCode()) and 1) == 0) 1f else -1f
+        val curveOffset = if (len > 1f) (len * 0.12f).coerceAtMost(34.dp.toPx()) * sign else 0f
+        val ctrl = if (len > 1f) {
+            Offset((p1.x + p2.x) * 0.5f + (-dy / len) * curveOffset, (p1.y + p2.y) * 0.5f + (dx / len) * curveOffset)
+        } else {
+            Offset((p1.x + p2.x) * 0.5f, (p1.y + p2.y) * 0.5f)
         }
 
-        for ((edgeIndex, edge) in graph.edges.withIndex()) {
-            val src = nodeById[edge.sourceId] ?: continue
-            val dst = nodeById[edge.targetId] ?: continue
-            val p1 = toScreen(src)
-            val p2 = toScreen(dst)
-            val dx = p2.x - p1.x
-            val dy = p2.y - p1.y
-            val len = hypot(dx, dy)
-            val sign = if (((edge.sourceId.hashCode() * 31 + edge.targetId.hashCode()) and 1) == 0) 1f else -1f
-            val curveOffset = if (len > 1f) (len * 0.12f).coerceAtMost(34.dp.toPx()) * sign else 0f
-            val ctrl = if (len > 1f) {
-                Offset((p1.x + p2.x) * 0.5f + (-dy / len) * curveOffset, (p1.y + p2.y) * 0.5f + (dx / len) * curveOffset)
-            } else {
-                Offset((p1.x + p2.x) * 0.5f, (p1.y + p2.y) * 0.5f)
-            }
+        val edgePath = Path().apply {
+            moveTo(p1.x, p1.y)
+            quadraticTo(ctrl.x, ctrl.y, p2.x, p2.y)
+        }
 
-            val edgePath = Path().apply {
-                moveTo(p1.x, p1.y)
-                quadraticTo(ctrl.x, ctrl.y, p2.x, p2.y)
-            }
+        val isFocusedEdge = focusedId != null && (edge.sourceId == focusedId || edge.targetId == focusedId)
+        val isAnchorEdge = activePercentageAnchorId != null && (edge.sourceId == activePercentageAnchorId || edge.targetId == activePercentageAnchorId)
+        val isSearchMatchedEdge = hasActiveSearch && (edge.sourceId in searchMatchingIds || edge.targetId in searchMatchingIds)
+        val dimAlphaFactor = when {
+            hasActiveSearch && !isSearchMatchedEdge -> 0.18f
+            focusedId != null && !isFocusedEdge -> 0.34f
+            else -> 1f
+        }
 
-            val isFocusedEdge = focusedId != null && (edge.sourceId == focusedId || edge.targetId == focusedId)
-            val isAnchorEdge = activePercentageAnchorId != null && (edge.sourceId == activePercentageAnchorId || edge.targetId == activePercentageAnchorId)
-            val isSearchMatchedEdge = hasActiveSearch && (edge.sourceId in searchMatchingIds || edge.targetId in searchMatchingIds)
-            val dimAlphaFactor = when {
-                hasActiveSearch && !isSearchMatchedEdge -> 0.18f
-                focusedId != null && !isFocusedEdge -> 0.34f
-                else -> 1f
-            }
+        val c1 = nodeBaseColorOf(src, defaultAccent)
+        val c2 = nodeBaseColorOf(dst, defaultAccent)
+        val cMid = lerp(c1, c2, 0.5f)
 
-            val c1 = nodeBaseColor(src)
-            val c2 = nodeBaseColor(dst)
-            val cMid = lerp(c1, c2, 0.5f)
-
-            when (edge.kind) {
-                NotesMapEdgeKind.EXPLICIT_LINK -> {
-                    val alpha = (if (isFocusedEdge) 0.94f else 0.50f) * dimAlphaFactor
-                    val strokeW = (if (isFocusedEdge) 1.9f else 1.15f).dp.toPx()
-                    if (isFocusedEdge) {
-                        drawPath(
-                            path = edgePath,
-                            color = linkColor.copy(alpha = if (isDark) 0.28f else 0.18f),
-                            style = Stroke(width = 6.2.dp.toPx(), cap = StrokeCap.Round),
-                        )
-                    }
+        when (edge.kind) {
+            NotesMapEdgeKind.EXPLICIT_LINK -> {
+                val alpha = (if (isFocusedEdge) 0.94f else 0.50f) * dimAlphaFactor
+                val strokeW = (if (isFocusedEdge) 1.9f else 1.15f).dp.toPx()
+                if (isFocusedEdge) {
                     drawPath(
                         path = edgePath,
-                        color = linkColor.copy(alpha = alpha),
-                        style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                        color = linkColor.copy(alpha = if (isDark) 0.28f else 0.18f),
+                        style = Stroke(width = 6.2.dp.toPx(), cap = StrokeCap.Round),
                     )
-                    if (isFocusedEdge) {
-                        drawPath(
-                            path = edgePath,
-                            color = Color.White.copy(alpha = if (isDark) 0.45f else 0.55f),
-                            style = Stroke(width = 0.65.dp.toPx(), cap = StrokeCap.Round),
-                        )
-                    }
                 }
+                drawPath(
+                    path = edgePath,
+                    color = linkColor.copy(alpha = alpha),
+                    style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                )
+                if (isFocusedEdge) {
+                    drawPath(
+                        path = edgePath,
+                        color = Color.White.copy(alpha = if (isDark) 0.45f else 0.55f),
+                        style = Stroke(width = 0.65.dp.toPx(), cap = StrokeCap.Round),
+                    )
+                }
+            }
 
-                NotesMapEdgeKind.SEMANTIC -> {
-                    val strength = ((edge.weight - similarityThreshold) / (1f - similarityThreshold).coerceAtLeast(0.05f))
-                        .coerceIn(0f, 1f)
-                    val baseAlpha = (if (isDark) 0.24f else 0.22f) + 0.30f * strength
-                    val alpha = (if (isFocusedEdge) 0.88f else baseAlpha) * dimAlphaFactor
-                    val strokeW = (if (isFocusedEdge) 1.75f else (0.9f + 0.65f * strength)).dp.toPx()
+            NotesMapEdgeKind.SEMANTIC -> {
+                val strength = ((edge.weight - similarityThreshold) / (1f - similarityThreshold).coerceAtLeast(0.05f))
+                    .coerceIn(0f, 1f)
+                val baseAlpha = (if (isDark) 0.24f else 0.22f) + 0.30f * strength
+                val alpha = (if (isFocusedEdge) 0.88f else baseAlpha) * dimAlphaFactor
+                val strokeW = (if (isFocusedEdge) 1.75f else (0.9f + 0.65f * strength)).dp.toPx()
 
-                    // Soft chromatic optical bloom
-                    if (isFocusedEdge || strength > 0.55f) {
-                        val bloomAlpha = (if (isFocusedEdge) (if (isDark) 0.28f else 0.17f) else 0.08f) * dimAlphaFactor
-                        val bloomW = (if (isFocusedEdge) 6.5f else 3.4f).dp.toPx()
-                        drawPath(
-                            path = edgePath,
-                            brush = Brush.linearGradient(
-                                colors = listOf(c1.copy(alpha = bloomAlpha), cMid.copy(alpha = bloomAlpha * 1.15f), c2.copy(alpha = bloomAlpha)),
-                                start = p1,
-                                end = p2,
-                            ),
-                            style = Stroke(width = bloomW, cap = StrokeCap.Round),
-                        )
-                    }
-
-                    // Crisp luminous core gradient filament
+                if (isFocusedEdge || strength > 0.55f) {
+                    val bloomAlpha = (if (isFocusedEdge) (if (isDark) 0.28f else 0.17f) else 0.08f) * dimAlphaFactor
+                    val bloomW = (if (isFocusedEdge) 6.5f else 3.4f).dp.toPx()
                     drawPath(
                         path = edgePath,
                         brush = Brush.linearGradient(
-                            colors = listOf(c1.copy(alpha = alpha), lerp(cMid, Color.White, if (isFocusedEdge) 0.22f else 0f).copy(alpha = alpha), c2.copy(alpha = alpha)),
+                            colors = listOf(c1.copy(alpha = bloomAlpha), cMid.copy(alpha = bloomAlpha * 1.15f), c2.copy(alpha = bloomAlpha)),
                             start = p1,
                             end = p2,
                         ),
-                        style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                        style = Stroke(width = bloomW, cap = StrokeCap.Round),
                     )
+                }
 
-                    // Animated traveling photon pulse along focused / local-radar optical filaments
-                    if (isFocusedEdge && len > 28.dp.toPx()) {
-                        val fromSrc = edge.sourceId == focusedId
-                        val speed = 0.26f + 0.18f * strength
-                        val rawT = ((animTimeSec * speed + (edgeIndex * 0.29f + 0.34f)) % 1f)
-                        val tPulse = if (fromSrc) rawT else (1f - rawT)
-                        val pulsePos = evalQuadBezier(p1, ctrl, p2, tPulse)
-                        val edgeTint = lerp(c1, c2, tPulse)
-                        val fadeEnds = (min(tPulse, 1f - tPulse) * 4.5f).coerceIn(0f, 1f)
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    Color.White.copy(alpha = 0.92f * fadeEnds),
-                                    edgeTint.copy(alpha = 0.58f * fadeEnds),
-                                    Color.Transparent,
-                                ),
-                                center = pulsePos,
-                                radius = 7.5.dp.toPx(),
+                drawPath(
+                    path = edgePath,
+                    brush = Brush.linearGradient(
+                        colors = listOf(c1.copy(alpha = alpha), lerp(cMid, Color.White, if (isFocusedEdge) 0.22f else 0f).copy(alpha = alpha), c2.copy(alpha = alpha)),
+                        start = p1,
+                        end = p2,
+                    ),
+                    style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                )
+
+                if (isFocusedEdge && len > 28.dp.toPx()) {
+                    val fromSrc = edge.sourceId == focusedId
+                    val speed = 0.26f + 0.18f * strength
+                    val rawT = ((animTimeSec * speed + (edgeIndex * 0.29f + 0.34f)) % 1f)
+                    val tPulse = if (fromSrc) rawT else (1f - rawT)
+                    val pulsePos = evalQuadBezierPoint(p1, ctrl, p2, tPulse)
+                    val edgeTint = lerp(c1, c2, tPulse)
+                    val fadeEnds = (min(tPulse, 1f - tPulse) * 4.5f).coerceIn(0f, 1f)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.92f * fadeEnds),
+                                edgeTint.copy(alpha = 0.58f * fadeEnds),
+                                Color.Transparent,
                             ),
+                            center = pulsePos,
                             radius = 7.5.dp.toPx(),
-                            center = pulsePos,
-                        )
-                        drawCircle(
-                            color = Color.White.copy(alpha = 0.95f * fadeEnds),
-                            radius = 1.9.dp.toPx(),
-                            center = pulsePos,
-                        )
-                    }
-
-                    if (isAnchorEdge && edgePctBadges.size < 6) {
-                        edgePctBadges += EdgePctCandidate(p1, ctrl, p2, edge.weight, if (isFocusedEdge) lerp(cMid, accentColor, 0.35f) else textMuted)
-                    }
-                }
-
-                NotesMapEdgeKind.ATTACHMENT -> {
-                    val alpha = (if (isFocusedEdge) 0.72f else 0.34f) * dimAlphaFactor
-                    drawPath(
-                        path = edgePath,
-                        color = textMuted.copy(alpha = alpha),
-                        style = Stroke(width = 0.95.dp.toPx(), pathEffect = attachmentDash, cap = StrokeCap.Round),
+                        ),
+                        radius = 7.5.dp.toPx(),
+                        center = pulsePos,
+                    )
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.95f * fadeEnds),
+                        radius = 1.9.dp.toPx(),
+                        center = pulsePos,
                     )
                 }
-            }
-        }
 
-        // 4. Sculptural 3D Glass Orbs, Faceted Media Crystals & Hero Ray-Marched 3D Gemini Stars
-        val heroNodes = ArrayList<NotesMapNode>(3)
-        for (node in graph.nodes) {
-            val isHero = node.id == hoveredNodeId || node.id == selectedNodeId || (isLocalRadar && node.id == localCenterId)
-            if (isHero) {
-                heroNodes += node
-                continue
-            }
-            val pos = toScreen(node)
-            val baseColor = nodeBaseColor(node)
-            val isOpen = node.id == openNodeId
-            val isSearchHit = node.id in searchMatchingIds
-            val inFocusedNeighborhood = focusedId == null || node.id in focusedNeighborhood
-
-            val alpha = when {
-                hasActiveSearch && !isSearchHit -> 0.28f
-                focusedId != null && !inFocusedNeighborhood -> 0.52f
-                else -> 1f
-            }
-
-            // Subtle tactile proximity magnification + cursor-tracking specular direction
-            var proximityBoost = 0f
-            var lightDir = Offset(-0.22f, -0.25f)
-            if (ptr != null) {
-                val pdx = ptr.x - pos.x
-                val pdy = ptr.y - pos.y
-                val pd = hypot(pdx, pdy)
-                if (pd < 180f * density) {
-                    proximityBoost = ((1f - pd / (180f * density)).let { it * it }) * 0.16f
+                if (isAnchorEdge && edgePctBadges.size < 6) {
+                    edgePctBadges += EdgePctCandidate(p1, ctrl, p2, edge.weight, if (isFocusedEdge) lerp(cMid, accentColor, 0.35f) else textMuted)
                 }
-                val norm = max(pd, 60f * density)
-                lightDir = Offset(
-                    (pdx / norm).coerceIn(-0.9f, 0.9f),
-                    (pdy / norm).coerceIn(-0.9f, 0.9f),
+            }
+
+            NotesMapEdgeKind.ATTACHMENT -> {
+                val alpha = (if (isFocusedEdge) 0.72f else 0.34f) * dimAlphaFactor
+                drawPath(
+                    path = edgePath,
+                    color = textMuted.copy(alpha = alpha),
+                    style = Stroke(width = 0.95.dp.toPx(), pathEffect = attachmentDash, cap = StrokeCap.Round),
                 )
             }
+        }
+    }
+    return edgePctBadges
+}
 
-            val r = nodeRadiusPx(node, density, isHero = false) * (1f + proximityBoost)
-            val highlightBoost = when {
-                isSearchHit -> 1f
-                isOpen -> 0.75f
-                focusedId != null && inFocusedNeighborhood -> 0.45f
-                else -> 0f
+private fun DrawScope.drawConstellationNodes(
+    graph: NotesMapGraph,
+    vp: ViewportTransform,
+    isLocalRadar: Boolean,
+    localCenterId: String?,
+    openNodeId: String?,
+    selectedNodeId: String?,
+    hoveredNodeId: String?,
+    focusedId: String?,
+    focusedNeighborhood: Set<String>,
+    searchMatchingIds: Set<String>,
+    hasActiveSearch: Boolean,
+    pointerPos: Offset?,
+    animTimeSec: Float,
+    starYaw: Float,
+    starPitch: Float,
+    starSpin: Float,
+    isDark: Boolean,
+    windowBg: Color,
+    accentColor: Color,
+    defaultAccent: AccentColor,
+    shaderKit: NotesMapShaderKit,
+) {
+    val heroNodes = ArrayList<NotesMapNode>(3)
+    for (node in graph.nodes) {
+        val isHero = node.id == hoveredNodeId || node.id == selectedNodeId || (isLocalRadar && node.id == localCenterId)
+        if (isHero) {
+            heroNodes += node
+            continue
+        }
+        val pos = vp.toScreen(node.x, node.y)
+        val baseColor = nodeBaseColorOf(node, defaultAccent)
+        val isOpen = node.id == openNodeId
+        val isSearchHit = node.id in searchMatchingIds
+        val inFocusedNeighborhood = focusedId == null || node.id in focusedNeighborhood
+
+        val alpha = when {
+            hasActiveSearch && !isSearchHit -> 0.28f
+            focusedId != null && !inFocusedNeighborhood -> 0.52f
+            else -> 1f
+        }
+
+        var proximityBoost = 0f
+        var lightDir = Offset(-0.22f, -0.25f)
+        if (pointerPos != null) {
+            val pdx = pointerPos.x - pos.x
+            val pdy = pointerPos.y - pos.y
+            val pd = hypot(pdx, pdy)
+            if (pd < 180f * density) {
+                proximityBoost = ((1f - pd / (180f * density)).let { it * it }) * 0.16f
             }
+            val norm = max(pd, 60f * density)
+            lightDir = Offset(
+                (pdx / norm).coerceIn(-0.9f, 0.9f),
+                (pdy / norm).coerceIn(-0.9f, 0.9f),
+            )
+        }
 
-            if (node.kind == NotesMapNodeKind.NOTE) {
-                if (node.isIndexed) {
-                    drawSculpturalGlassOrb(
-                        shaderKit = shaderKit,
-                        center = pos,
-                        radiusPx = r,
-                        baseColor = baseColor,
-                        alpha = alpha,
-                        lightDir = lightDir,
-                        timeSec = animTimeSec,
-                        isDark = isDark,
-                        isFacetedDiamond = false,
-                        highlight = highlightBoost,
-                    )
-                } else {
-                    // Frosted translucent ring for unindexed notes
-                    drawCircle(
-                        color = windowBg.copy(alpha = 0.80f * alpha),
-                        radius = r,
-                        center = pos,
-                    )
-                    drawCircle(
-                        color = baseColor.copy(alpha = 0.68f * alpha),
-                        radius = r,
-                        center = pos,
-                        style = Stroke(width = 1.25.dp.toPx()),
-                    )
-                    drawCircle(
-                        color = Color.White.copy(alpha = (if (isDark) 0.25f else 0.55f) * alpha),
-                        radius = r * 0.30f,
-                        center = Offset(pos.x - r * 0.30f, pos.y - r * 0.30f),
-                    )
-                }
-            } else {
+        val r = nodeRadiusPxOf(node, density, isLocalRadar, localCenterId, isHero = false) * (1f + proximityBoost)
+        val highlightBoost = when {
+            isSearchHit -> 1f
+            isOpen -> 0.75f
+            focusedId != null && inFocusedNeighborhood -> 0.45f
+            else -> 0f
+        }
+
+        if (node.kind == NotesMapNodeKind.NOTE) {
+            if (node.isIndexed) {
                 drawSculpturalGlassOrb(
                     shaderKit = shaderKit,
                     center = pos,
-                    radiusPx = r * 1.18f,
+                    radiusPx = r,
                     baseColor = baseColor,
                     alpha = alpha,
                     lightDir = lightDir,
                     timeSec = animTimeSec,
                     isDark = isDark,
-                    isFacetedDiamond = true,
+                    isFacetedDiamond = false,
                     highlight = highlightBoost,
                 )
-            }
-
-            if (isOpen) {
-                drawCircle(
-                    color = accentColor.copy(alpha = 0.80f),
-                    radius = r + 3.6.dp.toPx(),
-                    center = pos,
-                    style = Stroke(width = 1.25.dp.toPx()),
-                )
-            } else if (isSearchHit) {
-                drawCircle(
-                    color = accentColor.copy(alpha = 0.92f),
-                    radius = r + 4.0.dp.toPx(),
-                    center = pos,
-                    style = Stroke(width = 1.25.dp.toPx()),
-                )
-            }
-        }
-
-        // Second pass: Hero 3D Ray-Marched Glossy Iridescent Gemini Stars (floating cleanly on top)
-        for (node in heroNodes) {
-            val pos = toScreen(node)
-            val baseColor = nodeBaseColor(node)
-            val isHoveredHero = node.id == hoveredNodeId
-            val isLocalHub = isLocalRadar && node.id == localCenterId
-            val pulseScale = 1f + 0.035f * sin(animTimeSec * 2.2f) + (if (isHoveredHero) 0.11f else 0f)
-            val starR = nodeRadiusPx(node, density, isHero = true) * pulseScale
-
-            // Dynamic light direction following cursor around the 3D star
-            val lightPos = if (ptr != null) {
-                Offset(
-                    ((ptr.x - pos.x) / (150f * density)).coerceIn(-1f, 1f),
-                    ((ptr.y - pos.y) / (150f * density)).coerceIn(-1f, 1f),
-                )
             } else {
-                Offset(0.18f * sin(animTimeSec * 0.9f), -0.15f * cos(animTimeSec * 0.7f))
+                drawCircle(
+                    color = windowBg.copy(alpha = 0.80f * alpha),
+                    radius = r,
+                    center = pos,
+                )
+                drawCircle(
+                    color = baseColor.copy(alpha = 0.68f * alpha),
+                    radius = r,
+                    center = pos,
+                    style = Stroke(width = 1.25.dp.toPx()),
+                )
+                drawCircle(
+                    color = Color.White.copy(alpha = (if (isDark) 0.25f else 0.55f) * alpha),
+                    radius = r * 0.30f,
+                    center = Offset(pos.x - r * 0.30f, pos.y - r * 0.30f),
+                )
             }
-
-            drawHeroGeminiStar3D(
+        } else {
+            drawSculpturalGlassOrb(
                 shaderKit = shaderKit,
                 center = pos,
-                radiusPx = starR,
-                timeSec = animTimeSec,
-                tiltY = starYaw,
-                tiltX = starPitch,
-                spinZ = starSpin,
+                radiusPx = r * 1.18f,
                 baseColor = baseColor,
-                alpha = 1f,
-                lightPos = lightPos,
+                alpha = alpha,
+                lightDir = lightDir,
+                timeSec = animTimeSec,
                 isDark = isDark,
-                intensity = if (isHoveredHero || isLocalHub) 1.24f else 1.12f,
+                isFacetedDiamond = true,
+                highlight = highlightBoost,
             )
         }
 
-        // 5. Borderless Editorial Labels (Hero gets frosted card pill; all others borderless!)
-        val labelStyle = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium)
-        val maxLabels = when {
-            isLocalRadar -> 28
-            zoom >= 1.6f -> 60
-            else -> 28
+        if (isOpen) {
+            drawCircle(
+                color = accentColor.copy(alpha = 0.80f),
+                radius = r + 3.6.dp.toPx(),
+                center = pos,
+                style = Stroke(width = 1.25.dp.toPx()),
+            )
+        } else if (isSearchHit) {
+            drawCircle(
+                color = accentColor.copy(alpha = 0.92f),
+                radius = r + 4.0.dp.toPx(),
+                center = pos,
+                style = Stroke(width = 1.25.dp.toPx()),
+            )
         }
-        val maxLabelX = (w - rightInsetPx - 8.dp.toPx()).coerceAtLeast(100f)
+    }
 
-        for (node in labelOrder) {
-            if (placedLabelRects.size >= maxLabels) break
-            val isPrimaryFocus = node.id == hoveredNodeId ||
-                node.id == selectedNodeId ||
-                (isLocalRadar && node.id == localCenterId)
-            val isSearchHit = node.id in searchMatchingIds
-            val isHero = isPrimaryFocus || isSearchHit
-            val isOpen = node.id == openNodeId
-            val isNeighborOfFocus = focusedId != null && node.id in focusedNeighborhood
-            val keepMutedAmbient = focusedId != null && !isHero && !isNeighborOfFocus && node.isIndexed
+    for (node in heroNodes) {
+        val pos = vp.toScreen(node.x, node.y)
+        val baseColor = nodeBaseColorOf(node, defaultAccent)
+        val isHoveredHero = node.id == hoveredNodeId
+        val isLocalHub = isLocalRadar && node.id == localCenterId
+        val pulseScale = 1f + 0.035f * sin(animTimeSec * 2.2f) + (if (isHoveredHero) 0.11f else 0f)
+        val starR = nodeRadiusPxOf(node, density, isLocalRadar, localCenterId, isHero = true) * pulseScale
 
-            if (hasActiveSearch && !isHero && !isNeighborOfFocus) continue
-            if (!node.isIndexed && !isHero && !isNeighborOfFocus && zoom < 1.1f && node.explicitLinkCount == 0) continue
-
-            val pos = toScreen(node)
-            if (pos.x < 0f || pos.x > maxLabelX || pos.y < 52.dp.toPx() || pos.y > h - 32.dp.toPx()) continue
-
-            val truncated = if (node.title.length > 26) node.title.take(25) + "…" else node.title
-            val textAlpha = when {
-                isHero || isOpen || isNeighborOfFocus || focusedId == null -> 0.96f
-                keepMutedAmbient -> 0.70f
-                else -> 0.58f
-            }
-            val labelShadow = if (!isHero) {
-                Shadow(
-                    color = windowBg.copy(alpha = if (isDark) 0.94f else 0.92f),
-                    offset = Offset.Zero,
-                    blurRadius = 10f * density,
-                )
-            } else {
-                null
-            }
-            val measured: TextLayoutResult = textMeasurer.measure(
-                text = truncated,
-                style = labelStyle.copy(
-                    fontWeight = if (isHero || isOpen) FontWeight.SemiBold else FontWeight.Medium,
-                    color = (if (node.isIndexed || isHero) textColor else textMuted).copy(alpha = textAlpha),
-                    shadow = labelShadow,
-                ),
+        val lightPos = if (pointerPos != null) {
+            Offset(
+                ((pointerPos.x - pos.x) / (150f * density)).coerceIn(-1f, 1f),
+                ((pointerPos.y - pos.y) / (150f * density)).coerceIn(-1f, 1f),
             )
-            val padH = if (isHero) 8.dp.toPx() else 4.dp.toPx()
-            val padV = if (isHero) 3.5.dp.toPx() else 1.5.dp.toPx()
-            val r = nodeRadiusPx(node, density, isHero = isPrimaryFocus)
-            val boxW = measured.size.width + padH * 2
-            val boxH = measured.size.height + padV * 2
-            val minLeft = 10.dp.toPx()
-            val maxLeft = (maxLabelX - boxW).coerceAtLeast(minLeft)
-            val boxLeft = (pos.x - boxW * 0.5f).coerceIn(minLeft, maxLeft)
-            val gap = if (isPrimaryFocus) 15.dp.toPx() else 7.dp.toPx()
-            val hGap = if (isPrimaryFocus) 14.dp.toPx() else 8.dp.toPx()
-            val rightLeft = (pos.x + r + hGap).coerceIn(minLeft, maxLeft)
-            val leftLeft = (pos.x - r - hGap - boxW).coerceIn(minLeft, maxLeft)
-            val midTop = (pos.y - boxH * 0.5f).coerceIn(54.dp.toPx(), (h - 36.dp.toPx() - boxH).coerceAtLeast(54.dp.toPx()))
-            val candidates = listOf(
-                Rect(boxLeft, pos.y + r + gap, boxLeft + boxW, pos.y + r + gap + boxH),
-                Rect(boxLeft, pos.y - r - gap - boxH, boxLeft + boxW, pos.y - r - gap),
-                Rect(rightLeft, midTop, rightLeft + boxW, midTop + boxH),
-                Rect(leftLeft, midTop, leftLeft + boxW, midTop + boxH),
-            )
-            val padCollision = 4.dp.toPx()
-            val chosen = candidates.firstOrNull { cand ->
-                cand.top >= 54.dp.toPx() &&
-                    cand.bottom <= h - 36.dp.toPx() &&
-                    placedLabelRects.none { it.overlaps(cand.inflate(padCollision)) }
-            } ?: if (isPrimaryFocus) candidates.first() else continue
+        } else {
+            Offset(0.18f * sin(animTimeSec * 0.9f), -0.15f * cos(animTimeSec * 0.7f))
+        }
 
-            placedLabelRects += chosen
-            if (isHero) {
-                val baseC = nodeBaseColor(node)
-                drawRoundRect(
-                    color = cardBg.copy(alpha = if (isDark) 0.92f else 0.96f),
-                    topLeft = chosen.topLeft,
-                    size = Size(chosen.width, chosen.height),
-                    cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx()),
-                )
-                drawRoundRect(
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            baseC.copy(alpha = 0.72f),
-                            lerp(baseC, Color(0xFF4CC9F0), 0.45f).copy(alpha = 0.58f),
-                            baseC.copy(alpha = 0.72f),
-                        ),
-                        start = chosen.topLeft,
-                        end = chosen.bottomRight,
+        drawHeroGeminiStar3D(
+            shaderKit = shaderKit,
+            center = pos,
+            radiusPx = starR,
+            timeSec = animTimeSec,
+            tiltY = starYaw,
+            tiltX = starPitch,
+            spinZ = starSpin,
+            baseColor = baseColor,
+            alpha = 1f,
+            lightPos = lightPos,
+            isDark = isDark,
+            intensity = if (isHoveredHero || isLocalHub) 1.24f else 1.12f,
+        )
+    }
+}
+
+private fun DrawScope.drawEditorialNodeLabels(
+    labelOrder: List<NotesMapNode>,
+    vp: ViewportTransform,
+    isLocalRadar: Boolean,
+    localCenterId: String?,
+    openNodeId: String?,
+    selectedNodeId: String?,
+    hoveredNodeId: String?,
+    focusedId: String?,
+    focusedNeighborhood: Set<String>,
+    searchMatchingIds: Set<String>,
+    hasActiveSearch: Boolean,
+    zoom: Float,
+    maxLabelX: Float,
+    isDark: Boolean,
+    windowBg: Color,
+    cardBg: Color,
+    textColor: Color,
+    textMuted: Color,
+    defaultAccent: AccentColor,
+    textMeasurer: TextMeasurer,
+    placedLabelRects: MutableList<Rect>,
+) {
+    val h = size.height
+    val labelStyle = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium)
+    val maxLabels = when {
+        isLocalRadar -> 28
+        zoom >= 1.6f -> 60
+        else -> 28
+    }
+
+    for (node in labelOrder) {
+        if (placedLabelRects.size >= maxLabels) break
+        val isPrimaryFocus = node.id == hoveredNodeId ||
+            node.id == selectedNodeId ||
+            (isLocalRadar && node.id == localCenterId)
+        val isSearchHit = node.id in searchMatchingIds
+        val isHero = isPrimaryFocus || isSearchHit
+        val isOpen = node.id == openNodeId
+        val isNeighborOfFocus = focusedId != null && node.id in focusedNeighborhood
+        val keepMutedAmbient = focusedId != null && !isHero && !isNeighborOfFocus && node.isIndexed
+
+        if (hasActiveSearch && !isHero && !isNeighborOfFocus) continue
+        if (!node.isIndexed && !isHero && !isNeighborOfFocus && zoom < 1.1f && node.explicitLinkCount == 0) continue
+
+        val pos = vp.toScreen(node.x, node.y)
+        if (pos.x < 0f || pos.x > maxLabelX || pos.y < 52.dp.toPx() || pos.y > h - 32.dp.toPx()) continue
+
+        val truncated = if (node.title.length > 26) node.title.take(25) + "…" else node.title
+        val textAlpha = when {
+            isHero || isOpen || isNeighborOfFocus || focusedId == null -> 0.96f
+            keepMutedAmbient -> 0.70f
+            else -> 0.58f
+        }
+        val labelShadow = if (!isHero) {
+            Shadow(
+                color = windowBg.copy(alpha = if (isDark) 0.94f else 0.92f),
+                offset = Offset.Zero,
+                blurRadius = 10f * density,
+            )
+        } else {
+            null
+        }
+        val measured: TextLayoutResult = textMeasurer.measure(
+            text = truncated,
+            style = labelStyle.copy(
+                fontWeight = if (isHero || isOpen) FontWeight.SemiBold else FontWeight.Medium,
+                color = (if (node.isIndexed || isHero) textColor else textMuted).copy(alpha = textAlpha),
+                shadow = labelShadow,
+            ),
+        )
+        val padH = if (isHero) 8.dp.toPx() else 4.dp.toPx()
+        val padV = if (isHero) 3.5.dp.toPx() else 1.5.dp.toPx()
+        val r = nodeRadiusPxOf(node, density, isLocalRadar, localCenterId, isHero = isPrimaryFocus)
+        val boxW = measured.size.width + padH * 2
+        val boxH = measured.size.height + padV * 2
+        val minLeft = 10.dp.toPx()
+        val maxLeft = (maxLabelX - boxW).coerceAtLeast(minLeft)
+        val boxLeft = (pos.x - boxW * 0.5f).coerceIn(minLeft, maxLeft)
+        val gap = if (isPrimaryFocus) 15.dp.toPx() else 7.dp.toPx()
+        val hGap = if (isPrimaryFocus) 14.dp.toPx() else 8.dp.toPx()
+        val rightLeft = (pos.x + r + hGap).coerceIn(minLeft, maxLeft)
+        val leftLeft = (pos.x - r - hGap - boxW).coerceIn(minLeft, maxLeft)
+        val midTop = (pos.y - boxH * 0.5f).coerceIn(54.dp.toPx(), (h - 36.dp.toPx() - boxH).coerceAtLeast(54.dp.toPx()))
+        val candidates = listOf(
+            Rect(boxLeft, pos.y + r + gap, boxLeft + boxW, pos.y + r + gap + boxH),
+            Rect(boxLeft, pos.y - r - gap - boxH, boxLeft + boxW, pos.y - r - gap),
+            Rect(rightLeft, midTop, rightLeft + boxW, midTop + boxH),
+            Rect(leftLeft, midTop, leftLeft + boxW, midTop + boxH),
+        )
+        val padCollision = 4.dp.toPx()
+        val chosen = candidates.firstOrNull { cand ->
+            cand.top >= 54.dp.toPx() &&
+                cand.bottom <= h - 36.dp.toPx() &&
+                placedLabelRects.none { it.overlaps(cand.inflate(padCollision)) }
+        } ?: if (isPrimaryFocus) candidates.first() else continue
+
+        placedLabelRects += chosen
+        if (isHero) {
+            val baseC = nodeBaseColorOf(node, defaultAccent)
+            drawRoundRect(
+                color = cardBg.copy(alpha = if (isDark) 0.92f else 0.96f),
+                topLeft = chosen.topLeft,
+                size = Size(chosen.width, chosen.height),
+                cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx()),
+            )
+            drawRoundRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        baseC.copy(alpha = 0.72f),
+                        lerp(baseC, Color(0xFF4CC9F0), 0.45f).copy(alpha = 0.58f),
+                        baseC.copy(alpha = 0.72f),
                     ),
-                    topLeft = chosen.topLeft,
-                    size = Size(chosen.width, chosen.height),
-                    cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx()),
-                    style = Stroke(width = 1.dp.toPx()),
-                )
-            }
-            // Non-hero labels use a soft text halo Shadow instead of opaque rectangles so cluster nebulas shine cleanly through!
-            drawText(
-                textLayoutResult = measured,
-                topLeft = Offset(chosen.left + padH, chosen.top + padV),
+                    start = chosen.topLeft,
+                    end = chosen.bottomRight,
+                ),
+                topLeft = chosen.topLeft,
+                size = Size(chosen.width, chosen.height),
+                cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx()),
+                style = Stroke(width = 1.dp.toPx()),
             )
         }
+        drawText(
+            textLayoutResult = measured,
+            topLeft = Offset(chosen.left + padH, chosen.top + padV),
+        )
+    }
+}
 
-        // 6. Quiet Borderless Edge Similarity % Micro-Badges
-        if (edgePctBadges.isNotEmpty()) {
-            val pctStyle = TextStyle(fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
-            val padH = 4.dp.toPx()
-            val padV = 1.dp.toPx()
-            val minEdgeLen = 40.dp.toPx()
-            val endpointClearPx = 18.dp.toPx()
+private fun DrawScope.drawEdgeSimilarityBadges(
+    edgePctBadges: List<EdgePctCandidate>,
+    maxLabelX: Float,
+    isDark: Boolean,
+    cardBg: Color,
+    textMeasurer: TextMeasurer,
+    placedLabelRects: MutableList<Rect>,
+) {
+    val h = size.height
+    val pctStyle = TextStyle(fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+    val padH = 4.dp.toPx()
+    val padV = 1.dp.toPx()
+    val minEdgeLen = 40.dp.toPx()
+    val endpointClearPx = 18.dp.toPx()
 
-            fun bezierPoint(p1: Offset, ctrl: Offset, p2: Offset, t: Float): Offset {
-                val u = 1f - t
-                return Offset(
-                    x = u * u * p1.x + 2f * u * t * ctrl.x + t * t * p2.x,
-                    y = u * u * p1.y + 2f * u * t * ctrl.y + t * t * p2.y,
-                )
-            }
+    for (cand in edgePctBadges) {
+        val len = hypot(cand.p2.x - cand.p1.x, cand.p2.y - cand.p1.y)
+        if (len < minEdgeLen) continue
+        val pctText = "${(cand.weight * 100f).roundToInt()}%"
+        val measured = textMeasurer.measure(pctText, style = pctStyle.copy(color = cand.tint.copy(alpha = 0.92f)))
+        val bw = measured.size.width + padH * 2
+        val bh = measured.size.height + padV * 2
 
-            for (cand in edgePctBadges) {
-                val len = hypot(cand.p2.x - cand.p1.x, cand.p2.y - cand.p1.y)
-                if (len < minEdgeLen) continue
-                val pctText = "${(cand.weight * 100f).roundToInt()}%"
-                val measured = textMeasurer.measure(pctText, style = pctStyle.copy(color = cand.tint.copy(alpha = 0.92f)))
-                val bw = measured.size.width + padH * 2
-                val bh = measured.size.height + padV * 2
+        val sampleTs = listOf(0.50f, 0.38f, 0.62f, 0.30f, 0.70f)
+        val chosenRect = sampleTs.firstNotNullOfOrNull { t ->
+            val pt = evalQuadBezierPoint(cand.p1, cand.ctrl, cand.p2, t)
+            val rect = Rect(pt.x - bw * 0.5f, pt.y - bh * 0.5f, pt.x + bw * 0.5f, pt.y + bh * 0.5f)
+            val tooCloseToEnd = hypot(pt.x - cand.p1.x, pt.y - cand.p1.y) < endpointClearPx ||
+                hypot(pt.x - cand.p2.x, pt.y - cand.p2.y) < endpointClearPx
+            val overlapsText = placedLabelRects.any { it.overlaps(rect.inflate(3.dp.toPx())) }
+            val insideViewport = rect.left >= 8.dp.toPx() &&
+                rect.right <= maxLabelX &&
+                rect.top >= 52.dp.toPx() &&
+                rect.bottom <= h - 32.dp.toPx()
+            if (insideViewport && !tooCloseToEnd && !overlapsText) rect else null
+        } ?: continue
 
-                val sampleTs = listOf(0.50f, 0.38f, 0.62f, 0.30f, 0.70f)
-                val chosenRect = sampleTs.firstNotNullOfOrNull { t ->
-                    val pt = bezierPoint(cand.p1, cand.ctrl, cand.p2, t)
-                    val rect = Rect(pt.x - bw * 0.5f, pt.y - bh * 0.5f, pt.x + bw * 0.5f, pt.y + bh * 0.5f)
-                    val tooCloseToEnd = hypot(pt.x - cand.p1.x, pt.y - cand.p1.y) < endpointClearPx ||
-                        hypot(pt.x - cand.p2.x, pt.y - cand.p2.y) < endpointClearPx
-                    val overlapsText = placedLabelRects.any { it.overlaps(rect.inflate(3.dp.toPx())) }
-                    val insideViewport = rect.left >= 8.dp.toPx() &&
-                        rect.right <= maxLabelX &&
-                        rect.top >= 52.dp.toPx() &&
-                        rect.bottom <= h - 32.dp.toPx()
-                    if (insideViewport && !tooCloseToEnd && !overlapsText) rect else null
-                } ?: continue
-
-                placedLabelRects += chosenRect
-                drawRoundRect(
-                    color = cardBg.copy(alpha = if (isDark) 0.78f else 0.90f),
-                    topLeft = chosenRect.topLeft,
-                    size = Size(bw, bh),
-                    cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx()),
-                )
-                drawRoundRect(
-                    color = cand.tint.copy(alpha = if (isDark) 0.32f else 0.25f),
-                    topLeft = chosenRect.topLeft,
-                    size = Size(bw, bh),
-                    cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx()),
-                    style = Stroke(width = 0.6.dp.toPx()),
-                )
-                drawText(measured, topLeft = Offset(chosenRect.left + padH, chosenRect.top + padV))
-            }
-        }
-        }
+        placedLabelRects += chosenRect
+        drawRoundRect(
+            color = cardBg.copy(alpha = if (isDark) 0.78f else 0.90f),
+            topLeft = chosenRect.topLeft,
+            size = Size(bw, bh),
+            cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx()),
+        )
+        drawRoundRect(
+            color = cand.tint.copy(alpha = if (isDark) 0.32f else 0.25f),
+            topLeft = chosenRect.topLeft,
+            size = Size(bw, bh),
+            cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx()),
+            style = Stroke(width = 0.6.dp.toPx()),
+        )
+        drawText(measured, topLeft = Offset(chosenRect.left + padH, chosenRect.top + padV))
     }
 }
 
