@@ -107,19 +107,19 @@ half4 main(float2 fragCoord) {
 
     if (idx >= 0.0 && idx <= 5.0 && h >= hMin - 0.035) {
         float dh = abs(u - idx) * stepH;
-        float distPx = dh / max(gLen, 0.00045);
-        // Taper cleanly on flat summit caps so high peaks never turn into thick blobs
-        float gradCrisp = smoothstep(0.00025, 0.00145, gLen);
+        float distPx = dh / max(gLen, 0.00015);
+        // Taper gently only on completely flat zero-gradient cores while staying crisp at high zoom
+        float gradCrisp = smoothstep(0.00006, 0.00032, gLen);
         float isIndexLine = (idx < 0.5 || abs(idx - 3.0) < 0.5) ? 1.0 : 0.0;
-        float halfW = (0.48 + 0.10 * isIndexLine) * uDensity;
-        float aa = max(0.65, 0.52 * uDensity);
-        float lineMask = (1.0 - smoothstep(halfW - aa * 0.45, halfW + aa * 0.75, distPx)) * gradCrisp;
+        float halfW = (0.54 + 0.12 * isIndexLine) * uDensity;
+        float aa = max(0.95, 0.90 * uDensity);
+        float lineMask = (1.0 - smoothstep(halfW - aa * 0.55, halfW + aa * 0.55, distPx)) * gradCrisp;
 
         float levelWeight = idx < 0.5
-            ? 1.06
-            : (0.78 + 0.20 * isIndexLine + 0.12 * (idx / 5.0));
+            ? 1.05
+            : (0.80 + 0.18 * isIndexLine + 0.12 * (idx / 5.0));
         float baseLineOpacity = uIsDark > 0.5
-            ? (0.31 + 0.16 * uFocusBoost)
+            ? (0.31 + 0.15 * uFocusBoost)
             : (0.28 + 0.14 * uFocusBoost);
         lineAlpha = clamp(lineMask * baseLineOpacity * levelWeight, 0.0, 0.76);
     }

@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.244] - 2026-12-17
+- Eliminated contour aliasing in **Notes Map** by increasing the world-space contour texture cache cap to Retina resolution (`1024px`) with bicubic `FilterQuality.High` blitting and smoother analytical SkSL anti-aliasing, and tuned the subtle `24dp` background dot matrix for both Light and Dark themes.
+
 ## [1.0.243] - 2026-12-17
 - Made **Notes Map** panning, zooming, hovering, and inspector transitions smooth by caching topographic cluster contours in world space, reusing edge geometry and text layouts across frames, and replacing the heavy graph-paper background grid with a single-call quiet micro-dot matrix.
 

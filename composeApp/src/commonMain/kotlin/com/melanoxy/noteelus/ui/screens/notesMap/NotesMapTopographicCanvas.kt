@@ -386,7 +386,7 @@ internal fun SwissTopographicCanvas(
                 gridDotColor = gridDotColor,
             )
 
-            // 2. World-space cached SkSL Topographic Contour Field (0 shader cost on pan, zoom, hover, or click)
+            // 2. World-space cached crisp Retina SkSL Topographic Contour Field (0 shader cost on pan/zoom/hover/click)
             drawCachedTopographicField(
                 topoCache = topoCache,
                 shaderKit = shaderKit,
@@ -502,7 +502,7 @@ private fun DrawScope.drawQuietDotMatrix(
     val h = size.height
     if (w < 4f || h < 4f) return
 
-    val gridSpacing = (30f * density * zoom.coerceIn(0.75f, 1.35f)).coerceAtLeast(22f)
+    val gridSpacing = (24f * density * zoom.coerceIn(0.75f, 1.35f)).coerceAtLeast(18f)
     val offsetX = ((vp.originScreen.x % gridSpacing) + gridSpacing) % gridSpacing
     val offsetY = ((vp.originScreen.y % gridSpacing) + gridSpacing) % gridSpacing
 
@@ -522,7 +522,7 @@ private fun DrawScope.drawQuietDotMatrix(
             points = pts,
             pointMode = PointMode.Points,
             color = gridDotColor,
-            strokeWidth = 1.25.dp.toPx(),
+            strokeWidth = 1.6.dp.toPx(),
             cap = StrokeCap.Round,
         )
     }
@@ -741,18 +741,19 @@ private fun DrawScope.drawCachedTopographicField(
     val staleKeys = topoCache.entries.keys.filter { it !in activeIds }
     for (k in staleKeys) topoCache.entries.remove(k)
 
-    // Coarse zoom tier (0 / 1 / 2) keeps continuous zooming 100% cache-hit with crisp contours
+    // Coarse zoom tier (0 / 1 / 2) keeps continuous zooming 100% cache-hit with Retina-crisp contours
     val zoomTier = when {
         zoom < 0.65f -> 0
-        zoom < 1.85f -> 1
+        zoom < 1.75f -> 1
         else -> 2
     }
     val tierMult = when (zoomTier) {
-        0 -> 0.65f
-        2 -> 1.65f
+        0 -> 0.70f
+        2 -> 1.75f
         else -> 1.0f
     }
-    val texPpu = (320f * density / boundsHalfSpan.coerceAtLeast(0.45f)) * tierMult
+    val texPpu = (360f * density / boundsHalfSpan.coerceAtLeast(0.45f)) * tierMult
+    val maxTexSide = (512f * density).roundToInt().coerceIn(512, 1024)
 
     for (island in worldIslands) {
         val tl = vp.toScreen(island.worldBounds.left, island.worldBounds.top)
@@ -764,9 +765,9 @@ private fun DrawScope.drawCachedTopographicField(
 
         val rawTexW = island.worldBounds.width * texPpu
         val rawTexH = island.worldBounds.height * texPpu
-        val capScale = min(1f, 440f / max(rawTexW, rawTexH).coerceAtLeast(1f))
-        val bmpW = (rawTexW * capScale).roundToInt().coerceIn(32, 440)
-        val bmpH = (rawTexH * capScale).roundToInt().coerceIn(32, 440)
+        val capScale = min(1f, maxTexSide.toFloat() / max(rawTexW, rawTexH).coerceAtLeast(1f))
+        val bmpW = (rawTexW * capScale).roundToInt().coerceIn(32, maxTexSide)
+        val bmpH = (rawTexH * capScale).roundToInt().coerceIn(32, maxTexSide)
         val sx = bmpW.toFloat() / island.worldBounds.width
         val sy = bmpH.toFloat() / island.worldBounds.height
         val sAvg = (sx + sy) * 0.5f
@@ -800,7 +801,7 @@ private fun DrawScope.drawCachedTopographicField(
                 color = island.color,
                 isDark = isDark,
                 focusBoost = if (isLocalRadar) 0.55f else 0.15f,
-                density = effectiveDensity.coerceAtLeast(0.55f),
+                density = effectiveDensity.coerceAtLeast(0.75f),
                 focusPos = null,
                 lobes = localLobes,
             )
@@ -823,7 +824,7 @@ private fun DrawScope.drawCachedTopographicField(
                 image = bmp,
                 dstOffset = IntOffset(tl.x.roundToInt(), tl.y.roundToInt()),
                 dstSize = IntSize(screenW, screenH),
-                filterQuality = FilterQuality.Low,
+                filterQuality = FilterQuality.High,
             )
         }
     }
