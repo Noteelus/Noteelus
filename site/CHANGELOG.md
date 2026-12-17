@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.240] - 2026-12-17
+- Redesigned the **Notes Map** embedding view with real-time multiplatform SkSL/AGSL GPU shaders (Desktop, iOS, and Android 13+ with Canvas fallback): ray-marched 3D glossy iridescent 4-point stars with spring-damped cursor tilt and selection spin on focused/local-hub notes, 3D liquid-glass jewel orbs for indexed notes, faceted 3D prism crystals for indexed media, a quarter-resolution IGN-dithered volumetric cluster light-field with an interactive pointer light-well, luminous optical filaments with traveling photon pulses, and a prismatic 256D vector fingerprint ribbon in the inspector.
+- Refined **Whiteboard** stroke thicknesses (including a new **XL** stroke width option) and fixed freehand tool selection.
+- Migrated **macOS** launch-at-login to `SMAppService.mainApp` to remove duplicate Login Items entries.
+
 ## [1.0.236] - 2026-12-17
 - Replaced parallel **Agenda** sync loops with a single sequential `AgendaSyncCoordinator` (Drive pull -> Google Calendar events and reminders -> Google Tasks -> single Drive push) gated on Drive pull success, with optimistic Drive revision checks, duplicate `agenda.json` convergence, and structured sync diagnostics.
 - Rewrote **Google Tasks** bidirectional sync around deterministic `[noteelus:<localKey>]` ID markers and removed all title-matching and tombstone-based local deletion heuristics (`AgendaTaskDeduplication`), eliminating accidental task deletions across devices.
