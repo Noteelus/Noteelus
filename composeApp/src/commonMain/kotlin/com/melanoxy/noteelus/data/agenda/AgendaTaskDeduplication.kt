@@ -20,16 +20,15 @@ internal data class LocalTaskCleanupCandidate(
 )
 
 /**
- * Finds bare local duplicate tasks, phantom top-level copies of active subtasks, and bare clones
- * older than a tombstone for the same normalized title.
+ * Finds bare local duplicate tasks and phantom top-level copies of active subtasks.
  *
- * Rich tasks (subtasks, linked notes/attachments/events/tasks), priority tasks, and distinct dated
- * tasks with different due dates are never selected for deletion.
+ * Always preserves at least one surviving task per title group, and never deletes rich tasks
+ * (subtasks, linked notes/attachments/events/tasks), priority tasks, distinct dated tasks with
+ * different due dates, or sole active tasks based on tombstones.
  */
 internal fun findDuplicateBareTasks(
     allTasks: Collection<AgendaTaskEntity>,
     hasLiveRemoteMapping: (localKey: String) -> Boolean = { false },
-    remoteUpdatedMsForTask: (taskUuid: String) -> Long = { 0L },
 ): List<LocalTaskCleanupCandidate> {
     if (allTasks.isEmpty()) return emptyList()
 
@@ -108,27 +107,6 @@ internal fun findDuplicateBareTasks(
             } else {
                 survivors.add(candidate)
             }
-        }
-    }
-
-    // 3. Bare clones older than a tombstone for the same normalized title
-    val latestTombstoneByTitle = linkedMapOf<String, Long>()
-    for (task in allTasks) {
-        val deletedAt = task.deletedAt ?: continue
-        val normTitle = task.title.trim().lowercase()
-        if (normTitle.isEmpty()) continue
-        val prev = latestTombstoneByTitle[normTitle]
-        if (prev == null || deletedAt > prev) {
-            latestTombstoneByTitle[normTitle] = deletedAt
-        }
-    }
-    for (task in activeTasks) {
-        if (task.uuid in selectedUuids || !task.isBareTask()) continue
-        val tombstoneDeletedAt = latestTombstoneByTitle[task.title.trim().lowercase()] ?: continue
-        val isStaleLocal = task.updatedAt in 1L..tombstoneDeletedAt
-        val isStaleRemote = remoteUpdatedMsForTask(task.uuid) in 1L..tombstoneDeletedAt
-        if (isStaleLocal || isStaleRemote) {
-            select(task, preserveRemoteForPhase2 = false)
         }
     }
 

@@ -922,23 +922,6 @@ class AgendaRepository(
         }
     }
 
-    /**
-     * Soft-deletes bare local duplicate tasks, phantom top-level tasks mirroring an active subtask,
-     * and bare clones older than a tombstone with the same title across the given live spaces.
-     * Rich tasks (subtasks, linked notes/attachments/events/tasks) and tasks with distinct due dates
-     * are never removed.
-     */
-    suspend fun cleanupDuplicateTasks(allSpaceIds: List<Long>) {
-        val validSpaceIds = allSpaceIds.filter { it > 0L }.distinct()
-        if (validSpaceIds.isEmpty()) return
-        val allTasks = validSpaceIds.flatMap { agendaDao.allTasksForSpace(it) }
-        val duplicates = findDuplicateBareTasks(allTasks)
-        if (duplicates.isEmpty()) return
-        val now = nowMs()
-        agendaDao.upsertTasks(duplicates.map { it.task.copy(deletedAt = now, updatedAt = now) })
-        onMutated()
-    }
-
     // ---- Magnet Instance CRUD ----
     suspend fun placeMagnet(
         spaceId: Long,

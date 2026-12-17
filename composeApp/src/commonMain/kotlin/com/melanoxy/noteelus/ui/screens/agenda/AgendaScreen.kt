@@ -138,7 +138,6 @@ fun AgendaScreen(
         if (primarySpaceId > 0L) {
             repository.ensureDefaultTemplates(primarySpaceId)
             repository.cleanupDuplicateDefaultTemplates(allSpaceIds, primarySpaceId)
-            repository.cleanupDuplicateTasks(allSpaceIds)
         }
         for (sid in allSpaceIds) {
             repository.ensureRecurringMagnetsForWeek(sid, weekStart)
