@@ -329,6 +329,7 @@ fun WhiteboardInspectorBody(
                     BoardStrokeWidth.THIN to "S",
                     BoardStrokeWidth.MEDIUM to "M",
                     BoardStrokeWidth.THICK to "L",
+                    BoardStrokeWidth.EXTRA_THICK to "XL",
                 ).forEach { (w, label) ->
                     InspectorChip(
                         label = label,

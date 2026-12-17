@@ -517,10 +517,10 @@ class WhiteboardUiAndPreviewCaptureTest {
 
     @Test
     fun rendersAllStrokeWidthsDistinctly() {
-        val widths = listOf(BoardStrokeWidth.THIN, BoardStrokeWidth.MEDIUM, BoardStrokeWidth.THICK)
+        val widths = BoardStrokeWidth.entries
         val elements = buildList {
             widths.forEachIndexed { idx, w ->
-                val y = 80f + idx * 170f
+                val y = 60f + idx * 145f
                 add(
                     BoardElement.Shape(
                         id = "shape_$idx",
