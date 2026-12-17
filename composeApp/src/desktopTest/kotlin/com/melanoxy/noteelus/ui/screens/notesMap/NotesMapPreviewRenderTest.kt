@@ -216,26 +216,21 @@ class NotesMapPreviewRenderTest {
     @Test
     fun runtimeShadersCompileCleanlyOnDesktopSkia() {
         val kit = NotesMapShaderKit()
-        assertTrue(kit.isAvailable, "All NotesMap SkSL shaders must compile cleanly on Desktop Skia")
+        assertTrue(kit.isAvailable, "Swiss Topographic SkSL shader must compile cleanly on Desktop Skia")
         assertTrue(
-            kit.geminiStarBrush(
-                center = Offset(100f, 100f),
-                radiusPx = 24f,
-                timeSec = 0f,
-                tiltY = 0.2f,
-                tiltX = -0.15f,
-                spinZ = 0f,
-                baseColor = Color(0xFFFF6B57),
-                alpha = 1f,
-                lightPos = Offset.Zero,
+            kit.topographicClusterBrush(
+                color = Color(0xFFFF6B57),
                 isDark = true,
-                intensity = 1f,
+                focusBoost = 1f,
+                density = 1f,
+                focusPos = Offset(240f, 180f),
+                lobes = listOf(
+                    TopographicLobe(Offset(240f, 180f), 1f / (64f * 64f), 1.4f),
+                    TopographicLobe(Offset(310f, 140f), 1f / (64f * 64f), 1.0f),
+                    TopographicLobe(Offset(275f, 160f), 1f / (100f * 100f), 0.9f),
+                ),
             ) != null,
-            "Gemini 3D star shader must produce a valid ShaderBrush",
-        )
-        assertTrue(
-            kit.waveformBrush(width = 240f, height = 34f, timeSec = 0.3f, baseColor = Color(0xFF4C8BF5), isDark = false) != null,
-            "Prismatic waveform shader must produce a valid ShaderBrush",
+            "Topographic cluster shader must produce a valid ShaderBrush",
         )
     }
 
