@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.243] - 2026-12-17
+- Made **Notes Map** panning, zooming, hovering, and inspector transitions smooth by caching topographic cluster contours in world space, reusing edge geometry and text layouts across frames, and replacing the heavy graph-paper background grid with a single-call quiet micro-dot matrix.
+
 ## [1.0.242] - 2026-12-17
 - Refined the **Notes Map** Swiss Topographic Field: restored connectivity-scaled dot shapes with specular glints, original on-line borderless `%` similarity pills, and cluster-size-proportional contour relief (2 quiet rings for 2-node pairs up to 5–6 rings for larger clusters).
 
