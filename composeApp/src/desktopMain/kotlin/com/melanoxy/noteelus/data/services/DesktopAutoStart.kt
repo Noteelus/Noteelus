@@ -1,10 +1,23 @@
 package com.melanoxy.noteelus.data.services
 
+import com.melanoxy.noteelus.data.capture.MacLoginItemNative
 import com.melanoxy.noteelus.data.mcp.BACKGROUND_ARGUMENT
 import com.melanoxy.noteelus.data.mcp.resolveNoteelusExecutablePath
 import java.awt.GraphicsEnvironment
 import java.io.File
 import java.util.concurrent.TimeUnit
+
+interface MacLoginItemBridge {
+    fun isAvailable(): Boolean
+    fun isEnabled(): Boolean
+    fun setEnabled(enabled: Boolean): Boolean
+}
+
+object DefaultMacLoginItemBridge : MacLoginItemBridge {
+    override fun isAvailable(): Boolean = MacLoginItemNative.isAvailable()
+    override fun isEnabled(): Boolean = MacLoginItemNative.isEnabled()
+    override fun setEnabled(enabled: Boolean): Boolean = MacLoginItemNative.setEnabled(enabled)
+}
 
 enum class DesktopAutoStartOs {
     MAC,
@@ -19,8 +32,12 @@ data class AutoStartCommandResult(
 )
 
 /**
- * Manages OS login autostart entries (macOS LaunchAgent, Windows HKCU Run key, Linux XDG .desktop)
- * launching Noteelus with `--background` so it starts silently in the system tray / menu bar.
+ * Manages OS login autostart entries:
+ * - macOS 13+ packaged `.app`: native `SMAppService.mainApp` (no legacy LaunchAgent duplicate in System Settings),
+ *   automatically migrating and removing any pre-existing `~/Library/LaunchAgents/com.melanoxy.noteelus.autostart.plist`.
+ * - macOS 11/12 (or unpackaged dev runs): legacy LaunchAgent plist with `AssociatedBundleIdentifiers`.
+ * - Windows: HKCU Run key launching with `--background`.
+ * - Linux: XDG `.desktop` autostart entry launching with `--background`.
  */
 class DesktopAutoStart(
     private val os: DesktopAutoStartOs = detectOs(),
@@ -30,6 +47,7 @@ class DesktopAutoStart(
         !GraphicsEnvironment.isHeadless() && System.getProperty("noteelus.keystore") != "memory"
     },
     private val commandRunner: (List<String>) -> AutoStartCommandResult = ::runProcessCommand,
+    private val macLoginItemBridge: MacLoginItemBridge = DefaultMacLoginItemBridge,
 ) {
     val macLaunchAgentFile: File
         get() = File(userHome, "Library/LaunchAgents/$MAC_AGENT_LABEL.plist")
@@ -42,7 +60,11 @@ class DesktopAutoStart(
     fun isEnabled(): Boolean {
         if (!environmentEnabled()) return false
         return when (os) {
-            DesktopAutoStartOs.MAC -> macLaunchAgentFile.isFile
+            DesktopAutoStartOs.MAC -> if (macLoginItemBridge.isAvailable()) {
+                macLoginItemBridge.isEnabled() || macLaunchAgentFile.isFile
+            } else {
+                macLaunchAgentFile.isFile
+            }
             DesktopAutoStartOs.WINDOWS -> {
                 val res = commandRunner(listOf("reg.exe", "query", WIN_RUN_KEY, "/v", WIN_VALUE_NAME))
                 res.exitCode == 0 && res.output.contains(WIN_VALUE_NAME, ignoreCase = true)
@@ -63,16 +85,36 @@ class DesktopAutoStart(
     }
 
     fun syncExecutablePathIfEnabled() {
+        if (!environmentEnabled()) return
+        if (os == DesktopAutoStartOs.MAC && macLoginItemBridge.isAvailable()) {
+            if (macLaunchAgentFile.isFile) {
+                val migrated = macLoginItemBridge.isEnabled() || macLoginItemBridge.setEnabled(true)
+                if (migrated) {
+                    removeLegacyMacLaunchAgent()
+                }
+            }
+            return
+        }
         if (isEnabled()) {
             setEnabled(true)
         }
     }
 
     private fun setMacEnabled(enabled: Boolean): Boolean {
-        if (!enabled) {
-            runCatching {
-                if (macLaunchAgentFile.exists()) macLaunchAgentFile.delete()
+        if (macLoginItemBridge.isAvailable()) {
+            if (!enabled) {
+                removeLegacyMacLaunchAgent()
+                return macLoginItemBridge.setEnabled(false)
             }
+            val applied = macLoginItemBridge.setEnabled(true)
+            if (applied || macLoginItemBridge.isEnabled()) {
+                removeLegacyMacLaunchAgent()
+                return true
+            }
+            return false
+        }
+        if (!enabled) {
+            removeLegacyMacLaunchAgent()
             return !macLaunchAgentFile.exists()
         }
         val exe = executablePathProvider() ?: return false
@@ -85,6 +127,10 @@ class DesktopAutoStart(
                 appendLine("<dict>")
                 appendLine("    <key>Label</key>")
                 appendLine("    <string>$MAC_AGENT_LABEL</string>")
+                appendLine("    <key>AssociatedBundleIdentifiers</key>")
+                appendLine("    <array>")
+                appendLine("        <string>$MAC_BUNDLE_ID</string>")
+                appendLine("    </array>")
                 appendLine("    <key>ProgramArguments</key>")
                 appendLine("    <array>")
                 appendLine("        <string>${xmlEscape(exe)}</string>")
@@ -102,6 +148,16 @@ class DesktopAutoStart(
             macLaunchAgentFile.writeText(plist, Charsets.UTF_8)
             true
         }.getOrDefault(false)
+    }
+
+    private fun removeLegacyMacLaunchAgent() {
+        if (!macLaunchAgentFile.exists()) return
+        runCatching {
+            commandRunner(listOf("launchctl", "remove", MAC_AGENT_LABEL))
+        }
+        runCatching {
+            macLaunchAgentFile.delete()
+        }
     }
 
     private fun setWindowsEnabled(enabled: Boolean): Boolean {
@@ -153,6 +209,7 @@ class DesktopAutoStart(
 
     companion object {
         const val MAC_AGENT_LABEL = "com.melanoxy.noteelus.autostart"
+        const val MAC_BUNDLE_ID = "com.melanoxy.noteelus"
         const val WIN_RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
         const val WIN_VALUE_NAME = "Noteelus"
 

@@ -94,6 +94,7 @@ import com.melanoxy.noteelus.data.agenda.AgendaReminderService
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.ui.agenda.DesktopAgendaReminderToastWindow
 import com.melanoxy.noteelus.data.capture.DesktopCaptureCoordinator
+import com.melanoxy.noteelus.data.capture.MacLoginItemNative
 import com.melanoxy.noteelus.data.semantic.DesktopSemanticCoordinator
 import com.melanoxy.noteelus.data.mcp.BACKGROUND_ARGUMENT
 import com.melanoxy.noteelus.data.mcp.DesktopMcpCoordinator
@@ -165,6 +166,9 @@ fun main(args: Array<String>) {
 }
 
 private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
+    if (perfRun == null) {
+        MacLoginItemNative.installLoginLaunchObserver()
+    }
     val startInBackground = perfRun == null && args.any { it == BACKGROUND_ARGUMENT }
     val initialFiles = if (perfRun == null) extractFileArguments(args) else emptyList()
     val ipcFile = File(databaseFile().parentFile, "noteelus.ipc")
@@ -310,7 +314,9 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
             size = firstPlace?.size ?: DpSize(800.dp, 600.dp),
         )
         // Launched directly by double-clicking an external file: open Tiny Noteelus alone first
-        var isMainWindowVisible by remember { mutableStateOf(!startInBackground && initialFiles.isEmpty()) }
+        val launchedInBackground = startInBackground ||
+            (perfRun == null && initialFiles.isEmpty() && MacLoginItemNative.wasLaunchedAsLoginItem())
+        var isMainWindowVisible by remember { mutableStateOf(!launchedInBackground && initialFiles.isEmpty()) }
         var reopenRequestSeq by remember { mutableStateOf(0) }
         val captureCoordinator = remember(perfRun) {
             if (perfRun != null) null

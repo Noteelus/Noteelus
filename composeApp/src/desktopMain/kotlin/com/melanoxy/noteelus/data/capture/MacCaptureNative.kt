@@ -198,6 +198,12 @@ internal interface NoteelusCaptureLib : Library {
 
     fun ncap_init_keyboard_layout(onChanged: VoidCallback?)
     fun ncap_mac_vk_for_ascii(asciiUpper: Int): Int
+
+    fun ncap_install_login_launch_observer()
+    fun ncap_login_item_available(): Int
+    fun ncap_login_item_is_enabled(): Int
+    fun ncap_login_item_set_enabled(enabled: Int, errBuf: ByteArray, errLen: Int): Int
+    fun ncap_was_launched_as_login_item(): Int
 }
 
 private object MacCaptureNativeLoader {
@@ -226,6 +232,35 @@ private object MacCaptureNativeLoader {
             if (loaded.ncap_available() == 1) loaded else null
         }.getOrNull()
     }
+}
+
+object MacLoginItemNative {
+    fun installLoginLaunchObserver() {
+        MacCaptureNativeLoader.lib?.ncap_install_login_launch_observer()
+    }
+
+    fun isAvailable(): Boolean =
+        MacCaptureNativeLoader.lib?.ncap_login_item_available() == 1
+
+    fun isEnabled(): Boolean =
+        MacCaptureNativeLoader.lib?.ncap_login_item_is_enabled() == 1
+
+    fun setEnabled(enabled: Boolean): Boolean {
+        val native = MacCaptureNativeLoader.lib ?: return false
+        val err = ByteArray(512)
+        val ok = native.ncap_login_item_set_enabled(if (enabled) 1 else 0, err, err.size) == 1
+        if (!ok) {
+            val end = err.indexOf(0).let { if (it < 0) err.size else it }
+            val msg = String(err, 0, end, Charsets.UTF_8).trim()
+            if (msg.isNotEmpty()) {
+                System.err.println("Noteelus SMAppService(enabled=$enabled): $msg")
+            }
+        }
+        return ok
+    }
+
+    fun wasLaunchedAsLoginItem(): Boolean =
+        MacCaptureNativeLoader.lib?.ncap_was_launched_as_login_item() == 1
 }
 
 class MacCapturePlatform : DesktopCapturePlatform {
