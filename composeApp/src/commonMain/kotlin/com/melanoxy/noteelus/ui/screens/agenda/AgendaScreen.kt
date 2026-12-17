@@ -65,6 +65,7 @@ fun AgendaScreen(
     calendarSync: AgendaCalendarSyncService = currentKoinScope().get(),
     calendarAuth: CalendarAuth? = currentKoinScope().getOrNull(),
     tasksSync: AgendaGoogleTasksSyncService? = currentKoinScope().getOrNull(),
+    syncCoordinator: com.melanoxy.noteelus.data.agenda.AgendaSyncCoordinator? = currentKoinScope().getOrNull(),
     reminderService: AgendaReminderService? = currentKoinScope().getOrNull(),
     noteRepository: NoteRepository = currentKoinScope().get(),
     fileStorage: FileStorageManager? = currentKoinScope().getOrNull(),
@@ -146,13 +147,12 @@ fun AgendaScreen(
 
     LaunchedEffect(connectedCalendarEmails, allSpaceIds, weekStart) {
         if (connectedCalendarEmails.isNotEmpty() && liveSpaces.isNotEmpty()) {
-            calendarSync.syncForSpaces(liveSpaces, weekStart.plusDays(3))
-        }
-    }
-
-    LaunchedEffect(connectedCalendarEmails, allSpaceIds) {
-        if (connectedCalendarEmails.isNotEmpty() && liveSpaces.isNotEmpty()) {
-            tasksSync?.syncForSpaces(liveSpaces)
+            if (syncCoordinator != null) {
+                syncCoordinator.syncNow(liveSpaces, weekStart.plusDays(3))
+            } else {
+                calendarSync.syncForSpaces(liveSpaces, weekStart.plusDays(3))
+                tasksSync?.syncForSpaces(liveSpaces)
+            }
         }
     }
 
@@ -368,11 +368,8 @@ fun AgendaScreen(
     var promotingMagnet by remember { mutableStateOf<AgendaMagnetInstanceView?>(null) }
     var pendingLinkEventTarget by remember { mutableStateOf<Triple<String, String?, String>?>(null) }
 
-    var showDayTaskDialogForDate by remember { mutableStateOf<String?>(null) }
-    var showWeeklyTaskDialog by remember { mutableStateOf(false) }
-    var addBoardTaskStatus by remember { mutableStateOf<AgendaBoardStatus?>(null) }
+    var addBoardTaskDraft by remember { mutableStateOf<Pair<AgendaBoardStatus, String?>?>(null) }
     var editingBoardTask by remember { mutableStateOf<AgendaTaskView?>(null) }
-    var editingDayTask by remember { mutableStateOf<AgendaTaskView?>(null) }
     var editingMagnetDetail by remember { mutableStateOf<AgendaMagnetInstanceView?>(null) }
     var showWeeklyGoalDialog by remember { mutableStateOf(false) }
     var showMagnetManager by remember { mutableStateOf(false) }
@@ -439,11 +436,7 @@ fun AgendaScreen(
     }
 
     fun openTaskEditor(tv: AgendaTaskView) {
-        if (tv.task.boardStatus != null || tv.task.dateIso == null) {
-            editingBoardTask = tv
-        } else {
-            editingDayTask = tv
-        }
+        editingBoardTask = tv
     }
 
     val openLinkedEvent: (AgendaResolvedEventInfo) -> Unit = { ev ->
@@ -547,8 +540,12 @@ fun AgendaScreen(
             onToggleStripOpen = { preferences.setStripOpen(!stripOpen) },
             onSyncCalendar = {
                 scope.launch {
-                    calendarSync.syncForSpaces(liveSpaces, weekStart.plusDays(3), forceFullRefresh = true)
-                    tasksSync?.syncForSpaces(liveSpaces)
+                    if (syncCoordinator != null) {
+                        syncCoordinator.syncNow(liveSpaces, weekStart.plusDays(3), forceFullRefresh = true)
+                    } else {
+                        calendarSync.syncForSpaces(liveSpaces, weekStart.plusDays(3), forceFullRefresh = true)
+                        tasksSync?.syncForSpaces(liveSpaces)
+                    }
                 }
             },
             onReconnectGoogleTasks = {
@@ -557,8 +554,12 @@ fun AgendaScreen(
                     scope.launch {
                         if (calendarAuth.connect(targetEmail)) {
                             tasksSync?.clearNeedsReconnect(targetEmail)
-                            calendarSync.syncForSpaces(liveSpaces, weekStart.plusDays(3), forceFullRefresh = true)
-                            tasksSync?.syncForSpaces(liveSpaces)
+                            if (syncCoordinator != null) {
+                                syncCoordinator.syncNow(liveSpaces, weekStart.plusDays(3), forceFullRefresh = true)
+                            } else {
+                                calendarSync.syncForSpaces(liveSpaces, weekStart.plusDays(3), forceFullRefresh = true)
+                                tasksSync?.syncForSpaces(liveSpaces)
+                            }
                         }
                     }
                 } else {
@@ -586,8 +587,8 @@ fun AgendaScreen(
                 eventInitialDateIso = AgendaDate.fromEpochMillisToLocalDateTime(ev.event.startEpochMs).date.toIso()
                 showEventDialog = true
             },
-            onOpenAddDayTask = { dateIso -> showDayTaskDialogForDate = dateIso },
-            onOpenAddWeeklyTask = { showWeeklyTaskDialog = true },
+            onOpenAddDayTask = { dateIso -> addBoardTaskDraft = AgendaBoardStatus.TODO to dateIso },
+            onOpenAddWeeklyTask = { addBoardTaskDraft = AgendaBoardStatus.TODO to null },
             onToggleTaskDone = { uuid -> scope.launch { repository.toggleTaskDone(uuid) } },
             onToggleTaskPriority = { uuid -> scope.launch { repository.toggleTaskPriority(uuid) } },
             onLinkNoteToTask = { uuid -> linkingTaskUuid = uuid },
@@ -637,7 +638,7 @@ fun AgendaScreen(
                     }
                 }
             },
-            onOpenAddBoardTask = { status -> addBoardTaskStatus = status },
+            onOpenAddBoardTask = { status -> addBoardTaskDraft = status to null },
             onEditBoardTask = { taskView -> openTaskEditor(taskView) },
             onMoveBoardTaskStatus = { uuid, status ->
                 scope.launch { repository.setBoardTaskStatus(uuid, status) }
@@ -742,139 +743,13 @@ fun AgendaScreen(
     }
 
     val dialogTargetSpace = activeSpace ?: homeSpace
-    showDayTaskDialogForDate?.let { targetDateIso ->
-        AgendaTaskDialog(
-            defaultRemindersEnabled = defaultItemRemindersEnabled,
-            linkableNotes = linkableNotes,
-            linkableAttachments = linkableAttachments,
-            linkableEvents = linkableEvents,
-            linkableTasks = linkableTasks,
-            spaces = liveSpaces,
-            destinations = noteDestinations,
-            initialSpaceId = createNoteSpaceId,
-            lastSpaceId = preferences.lastNoteSpaceId(),
-            lastPlace = preferences.lastNotePlace(),
-            defaultAccent = defaultAccent,
-            onOpenNote = onOpenNote,
-            onOpenAttachment = openAgendaAttachment,
-            onOpenEvent = openLinkedEvent,
-            onEditEvent = editLinkedEvent,
-            onOpenTask = openLinkedTask,
-            onEditTask = editLinkedTask,
-            onCreateNoteForSubtask = { noteTitle, destination ->
-                createAgendaNoteForTask(noteTitle, destination, openCreatedNote = false)
-            },
-            onImportAttachmentForSubtask = { file, target -> importAgendaAttachment(file, target) },
-            onDismiss = { showDayTaskDialogForDate = null },
-            onSave = { title, priority, subtasks, remindersEnabled ->
-                showDayTaskDialogForDate = null
-                if (primarySpaceId > 0L) {
-                    scope.launch {
-                        repository.addDayTask(
-                            spaceId = primarySpaceId,
-                            dateIso = targetDateIso,
-                            title = title,
-                            priority = priority,
-                            subtasks = subtasks,
-                            remindersEnabled = remindersEnabled,
-                        )
-                    }
-                }
-            },
-        )
-    }
-
-    editingDayTask?.let { tv ->
-        AgendaTaskDialog(
-            isEdit = true,
-            initialTitle = tv.task.title,
-            initialPriority = tv.task.priority,
-            initialSubtasks = tv.subtasks,
-            initialRemindersEnabled = tv.task.remindersEnabled,
-            defaultRemindersEnabled = defaultItemRemindersEnabled,
-            linkableNotes = linkableNotes,
-            linkableAttachments = linkableAttachments,
-            linkableEvents = linkableEvents,
-            linkableTasks = linkableTasks,
-            spaces = liveSpaces,
-            destinations = noteDestinations,
-            initialSpaceId = createNoteSpaceId,
-            lastSpaceId = preferences.lastNoteSpaceId(),
-            lastPlace = preferences.lastNotePlace(),
-            defaultAccent = defaultAccent,
-            onOpenNote = onOpenNote,
-            onOpenAttachment = openAgendaAttachment,
-            onOpenEvent = openLinkedEvent,
-            onEditEvent = editLinkedEvent,
-            onOpenTask = openLinkedTask,
-            onEditTask = editLinkedTask,
-            onCreateNoteForSubtask = { noteTitle, destination ->
-                createAgendaNoteForTask(noteTitle, destination, openCreatedNote = false)
-            },
-            onImportAttachmentForSubtask = { file, target -> importAgendaAttachment(file, target) },
-            onDismiss = { editingDayTask = null },
-            onSave = { title, priority, subtasks, remindersEnabled ->
-                editingDayTask = null
-                scope.launch {
-                    repository.updateDayTask(
-                        taskUuid = tv.task.uuid,
-                        title = title,
-                        priority = priority,
-                        subtasks = subtasks,
-                        remindersEnabled = remindersEnabled,
-                    )
-                }
-            },
-        )
-    }
-
-    if (showWeeklyTaskDialog) {
-        AgendaTaskDialog(
-            defaultRemindersEnabled = defaultItemRemindersEnabled,
-            linkableNotes = linkableNotes,
-            linkableAttachments = linkableAttachments,
-            linkableEvents = linkableEvents,
-            linkableTasks = linkableTasks,
-            spaces = liveSpaces,
-            destinations = noteDestinations,
-            initialSpaceId = createNoteSpaceId,
-            lastSpaceId = preferences.lastNoteSpaceId(),
-            lastPlace = preferences.lastNotePlace(),
-            defaultAccent = defaultAccent,
-            onOpenNote = onOpenNote,
-            onOpenAttachment = openAgendaAttachment,
-            onOpenEvent = openLinkedEvent,
-            onEditEvent = editLinkedEvent,
-            onOpenTask = openLinkedTask,
-            onEditTask = editLinkedTask,
-            onCreateNoteForSubtask = { noteTitle, destination ->
-                createAgendaNoteForTask(noteTitle, destination, openCreatedNote = false)
-            },
-            onImportAttachmentForSubtask = { file, target -> importAgendaAttachment(file, target) },
-            onDismiss = { showWeeklyTaskDialog = false },
-            onSave = { title, _, subtasks, remindersEnabled ->
-                showWeeklyTaskDialog = false
-                if (primarySpaceId > 0L) {
-                    scope.launch {
-                        repository.addWeeklyTask(
-                            spaceId = primarySpaceId,
-                            weekIso = weekStart.isoWeekKey(),
-                            title = title,
-                            subtasks = subtasks,
-                            remindersEnabled = remindersEnabled,
-                        )
-                    }
-                }
-            },
-        )
-    }
-
-    addBoardTaskStatus?.let { initialStatus ->
+    addBoardTaskDraft?.let { (initialStatus, initialDueDateIso) ->
         AgendaBoardTaskDialog(
             isEdit = false,
             today = today,
             weekDays = weekStart.weekDays(),
             initialStatus = initialStatus,
+            initialDueDateIso = initialDueDateIso,
             defaultRemindersEnabled = defaultItemRemindersEnabled,
             linkableNotes = linkableNotes,
             linkableAttachments = linkableAttachments,
@@ -896,9 +771,9 @@ fun AgendaScreen(
                 createAgendaNoteForTask(noteTitle, destination, openCreatedNote = false)
             },
             onImportAttachmentForSubtask = { file, target -> importAgendaAttachment(file, target) },
-            onDismiss = { addBoardTaskStatus = null },
+            onDismiss = { addBoardTaskDraft = null },
             onSave = { title, priority, status, dueDateIso, subtasks, remindersEnabled ->
-                addBoardTaskStatus = null
+                addBoardTaskDraft = null
                 if (primarySpaceId > 0L) {
                     scope.launch {
                         repository.addBoardTask(
@@ -927,7 +802,7 @@ fun AgendaScreen(
             initialTitle = task.title,
             initialPriority = task.priority,
             initialStatus = initialStatus,
-            initialDueDateIso = task.dueDateIso,
+            initialDueDateIso = task.dueDateIso ?: task.dateIso,
             initialSubtasks = tv.subtasks,
             initialRemindersEnabled = task.remindersEnabled,
             defaultRemindersEnabled = defaultItemRemindersEnabled,

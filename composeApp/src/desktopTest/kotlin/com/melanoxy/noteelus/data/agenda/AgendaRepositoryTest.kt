@@ -7,6 +7,7 @@ import com.melanoxy.noteelus.data.local.database.MIGRATION_24_25
 import com.melanoxy.noteelus.data.local.database.MIGRATION_25_26
 import com.melanoxy.noteelus.data.local.database.MIGRATION_26_27
 import com.melanoxy.noteelus.data.local.database.MIGRATION_27_28
+import com.melanoxy.noteelus.data.local.database.MIGRATION_28_29
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
@@ -99,7 +100,7 @@ class AgendaRepositoryTest {
     }
 
     @Test
-    fun rolloverCarriesOpenTasksFromPreviousWeekAndProtectsKeychainNotes() = runTest {
+    fun unifiedTasksPlacePastDueIntoExpiredAndProtectKeychainNotes() = runTest {
         val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Work"))
         val normalContainer = db.containerDao().insertLast(ContainerEntity(name = "Projets", spaceId = spaceId))
         val keychainContainer = db.containerDao().insertLast(ContainerEntity(name = "Trousseau", spaceId = spaceId, isKeychain = true, isEncrypted = true))
@@ -120,22 +121,17 @@ class AgendaRepositoryTest {
 
         val currentWeek = AgendaDate(2026, 12, 7)
         val prevWeek = currentWeek.minusDays(7)
-        repo.addDayTask(spaceId, prevWeek.toIso(), "Rédiger bilan", priority = true)
-        repo.addWeeklyTask(spaceId, prevWeek.isoWeekKey(), "Archiver docs")
+        val pastDueUuid = repo.addDayTask(spaceId, prevWeek.toIso(), "Rédiger bilan", priority = true)
+        val undatedUuid = repo.addWeeklyTask(spaceId, prevWeek.isoWeekKey(), "Archiver docs")
         val doneTask = repo.addDayTask(spaceId, prevWeek.plusDays(1).toIso(), "Déjà fait")
         repo.toggleTaskDone(doneTask)
 
-        val before = repo.observeWeekSnapshot(listOf(spaceId), spaceId, currentWeek).first()
-        assertEquals(2, before.rolloverOpenTasks.size)
-        assertFalse(before.rolloverDismissed)
-        assertEquals("Sprint Q4", before.pinnedNotes.first { it.pinned.noteUuid == normalNote.uuid }.title)
-        assertTrue(before.pinnedNotes.first { it.pinned.noteUuid == keychainNote.uuid }.isLockedOrMissing)
-
-        val moved = repo.rolloverPreviousWeek(listOf(spaceId), currentWeek)
-        assertEquals(2, moved)
-        val after = repo.observeWeekSnapshot(listOf(spaceId), spaceId, currentWeek).first()
-        assertEquals(0, after.rolloverOpenTasks.size)
-        assertEquals(2, after.weeklyTasks.size)
+        val snap = repo.observeWeekSnapshot(listOf(spaceId), spaceId, currentWeek, today = currentWeek).first()
+        assertEquals(listOf(pastDueUuid), snap.boardExpiredTasks.map { it.task.uuid })
+        assertEquals(listOf(undatedUuid), snap.boardTodoTasks.map { it.task.uuid })
+        assertEquals(listOf(doneTask), snap.boardDoneTasks.map { it.task.uuid })
+        assertEquals("Sprint Q4", snap.pinnedNotes.first { it.pinned.noteUuid == normalNote.uuid }.title)
+        assertTrue(snap.pinnedNotes.first { it.pinned.noteUuid == keychainNote.uuid }.isLockedOrMissing)
     }
 
     @Test
@@ -847,6 +843,20 @@ class AgendaRepositoryTest {
                     assertTrue(st.step())
                     assertEquals(0L, st.getLong(0))
                 }
+
+                // Verify MIGRATION_28_29 unifies legacy day tasks (dateIso != null, boardStatus = NULL) into board tasks
+                conn.execSQL(
+                    "INSERT INTO `agenda_task` (`uuid`, `spaceId`, `dateIso`, `weekIso`, `title`, `done`, `priority`, `position`, `updatedAt`, `boardStatus`, `dueDateIso`, `remindersEnabled`) " +
+                        "VALUES ('v28-day-1', 1, '2026-12-23', '2026-W52', 'Poster sur Reddit', 0, 0, 1, 500, NULL, NULL, 0)"
+                )
+                MIGRATION_28_29.migrate(conn)
+                conn.prepare("SELECT `boardStatus`, `dueDateIso`, `dateIso`, `weekIso` FROM `agenda_task` WHERE `uuid` = 'v28-day-1'").use { st ->
+                    assertTrue(st.step())
+                    assertEquals("TODO", st.getText(0))
+                    assertEquals("2026-12-23", st.getText(1))
+                    assertTrue(st.isNull(2))
+                    assertTrue(st.isNull(3))
+                }
             } finally {
                 conn.close()
             }
@@ -877,8 +887,9 @@ class AgendaRepositoryTest {
         val updated = repo.getTaskEntityByUuid(taskUuid)
         assertEquals("Appeler la mairie (état civil)", updated?.title)
         assertEquals(true, updated?.priority)
-        assertNull(updated?.boardStatus)
-        assertEquals("2026-12-16", updated?.dateIso)
+        assertEquals(AgendaBoardStatus.TODO.wire, updated?.boardStatus)
+        assertEquals("2026-12-16", updated?.dueDateIso)
+        assertNull(updated?.dateIso)
 
         val date = AgendaDate(2026, 12, 17)
         val evEntity = AgendaCalendarEventCacheEntity(

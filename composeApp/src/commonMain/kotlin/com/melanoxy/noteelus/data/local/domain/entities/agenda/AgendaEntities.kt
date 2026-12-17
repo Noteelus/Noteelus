@@ -86,6 +86,8 @@ data class AgendaSubtask(
     val linkedTaskUuid: String? = null,
     val linkedTaskTitle: String? = null,
     val remindersEnabled: Boolean = false,
+    val updatedAt: Long = 0L,
+    val deletedAt: Long? = null,
 )
 
 object AgendaSubtaskCodec {
@@ -94,55 +96,121 @@ object AgendaSubtaskCodec {
         encodeDefaults = true
     }
 
-    fun decode(raw: String?): List<AgendaSubtask> {
+    /** Decodes all subtasks including soft-deleted tombstones (for Drive merge & mutation preservation). */
+    fun decodeRaw(raw: String?): List<AgendaSubtask> {
         if (raw.isNullOrBlank()) return emptyList()
         return runCatching { json.decodeFromString(ListSerializer(AgendaSubtask.serializer()), raw) }
             .getOrDefault(emptyList())
-            .filter { it.title.isNotBlank() }
+            .filter { it.id.isNotBlank() && (it.deletedAt != null || it.title.isNotBlank()) }
     }
 
-    fun encode(items: List<AgendaSubtask>): String? {
+    /** Decodes active (non-deleted) subtasks for UI, Calendar, Reminders, and Google Tasks sync. */
+    fun decode(raw: String?): List<AgendaSubtask> =
+        decodeRaw(raw).filter { it.deletedAt == null && it.title.isNotBlank() }
+
+    fun encode(items: List<AgendaSubtask>, pruneTombstonesBeforeMs: Long? = null): String? {
         val cleaned = items.mapNotNull { item ->
-            val trimmed = item.title.trim()
-            if (trimmed.isEmpty()) {
-                null
-            } else {
-                val cleanAttachmentName = item.linkedAttachmentName?.trim()?.takeIf { it.isNotEmpty() }
-                val cleanEventId = item.linkedEventId?.trim()?.takeIf { it.isNotEmpty() }
-                val cleanEventCalendarId = if (cleanEventId != null) {
-                    item.linkedEventCalendarId?.trim()?.takeIf { it.isNotEmpty() }
-                } else {
+            if (item.deletedAt != null) {
+                if (pruneTombstonesBeforeMs != null && item.deletedAt < pruneTombstonesBeforeMs) {
                     null
+                } else {
+                    item.copy(title = item.title.trim())
                 }
-                val cleanTaskUuid = item.linkedTaskUuid?.trim()?.takeIf { it.isNotEmpty() }
-                item.copy(
-                    title = trimmed,
-                    dueDateIso = item.dueDateIso?.trim()?.takeIf { it.isNotEmpty() },
-                    linkedNoteUuid = item.linkedNoteUuid?.trim()?.takeIf { it.isNotEmpty() },
-                    linkedAttachmentName = cleanAttachmentName,
-                    linkedAttachmentLabel = if (cleanAttachmentName != null) {
-                        item.linkedAttachmentLabel?.trim()?.takeIf { it.isNotEmpty() }
+            } else {
+                val trimmed = item.title.trim()
+                if (trimmed.isEmpty()) {
+                    null
+                } else {
+                    val cleanAttachmentName = item.linkedAttachmentName?.trim()?.takeIf { it.isNotEmpty() }
+                    val cleanEventId = item.linkedEventId?.trim()?.takeIf { it.isNotEmpty() }
+                    val cleanEventCalendarId = if (cleanEventId != null) {
+                        item.linkedEventCalendarId?.trim()?.takeIf { it.isNotEmpty() }
                     } else {
                         null
-                    },
-                    linkedEventCalendarId = cleanEventCalendarId,
-                    linkedEventId = cleanEventId,
-                    linkedEventTitle = if (cleanEventId != null) {
-                        item.linkedEventTitle?.trim()?.takeIf { it.isNotEmpty() }
-                    } else {
-                        null
-                    },
-                    linkedTaskUuid = cleanTaskUuid,
-                    linkedTaskTitle = if (cleanTaskUuid != null) {
-                        item.linkedTaskTitle?.trim()?.takeIf { it.isNotEmpty() }
-                    } else {
-                        null
-                    },
-                )
+                    }
+                    val cleanTaskUuid = item.linkedTaskUuid?.trim()?.takeIf { it.isNotEmpty() }
+                    item.copy(
+                        title = trimmed,
+                        dueDateIso = item.dueDateIso?.trim()?.takeIf { it.isNotEmpty() },
+                        linkedNoteUuid = item.linkedNoteUuid?.trim()?.takeIf { it.isNotEmpty() },
+                        linkedAttachmentName = cleanAttachmentName,
+                        linkedAttachmentLabel = if (cleanAttachmentName != null) {
+                            item.linkedAttachmentLabel?.trim()?.takeIf { it.isNotEmpty() }
+                        } else {
+                            null
+                        },
+                        linkedEventCalendarId = cleanEventCalendarId,
+                        linkedEventId = cleanEventId,
+                        linkedEventTitle = if (cleanEventId != null) {
+                            item.linkedEventTitle?.trim()?.takeIf { it.isNotEmpty() }
+                        } else {
+                            null
+                        },
+                        linkedTaskUuid = cleanTaskUuid,
+                        linkedTaskTitle = if (cleanTaskUuid != null) {
+                            item.linkedTaskTitle?.trim()?.takeIf { it.isNotEmpty() }
+                        } else {
+                            null
+                        },
+                    )
+                }
             }
         }
         if (cleaned.isEmpty()) return null
         return json.encodeToString(ListSerializer(AgendaSubtask.serializer()), cleaned)
+    }
+
+    /**
+     * Merges two subtask JSON blobs per subtask ID using Last-Write-Wins (`updatedAt`, tombstone wins ties),
+     * preserving concurrent additions/edits made on two devices without dropping either device's changes.
+     */
+    fun mergeSubtasksJson(
+        localRaw: String?,
+        remoteRaw: String?,
+        localParentUpdatedAt: Long,
+        remoteParentUpdatedAt: Long,
+    ): String? {
+        if (localRaw == remoteRaw) return localRaw
+        if (localRaw.isNullOrBlank()) return remoteRaw
+        if (remoteRaw.isNullOrBlank()) return localRaw
+        val localItems = decodeRaw(localRaw)
+        val remoteItems = decodeRaw(remoteRaw)
+        if (localItems.isEmpty() && remoteItems.isEmpty()) return null
+
+        val remoteIsNewer = remoteParentUpdatedAt > localParentUpdatedAt
+        val primary = if (remoteIsNewer) remoteItems else localItems
+        val secondary = if (remoteIsNewer) localItems else remoteItems
+
+        val localById = localItems.associateBy { it.id }
+        val remoteById = remoteItems.associateBy { it.id }
+
+        val orderedIds = LinkedHashSet<String>(primary.size + secondary.size)
+        for (item in primary) orderedIds.add(item.id)
+        for (item in secondary) orderedIds.add(item.id)
+
+        val merged = ArrayList<AgendaSubtask>(orderedIds.size)
+        for (id in orderedIds) {
+            val loc = localById[id]
+            val rem = remoteById[id]
+            val winner = when {
+                loc == null -> rem!!
+                rem == null -> loc
+                else -> {
+                    val locTime = loc.updatedAt.takeIf { it > 0L } ?: localParentUpdatedAt
+                    val remTime = rem.updatedAt.takeIf { it > 0L } ?: remoteParentUpdatedAt
+                    val takeRemote = when {
+                        remTime > locTime -> true
+                        remTime < locTime -> false
+                        rem.deletedAt != null && loc.deletedAt == null -> true
+                        loc.deletedAt != null && rem.deletedAt == null -> false
+                        else -> remoteIsNewer
+                    }
+                    if (takeRemote) rem else loc
+                }
+            }
+            merged += winner
+        }
+        return encode(merged)
     }
 
     fun completionPercent(items: List<AgendaSubtask>): Int? {

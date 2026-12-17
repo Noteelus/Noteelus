@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.agenda.AgendaCalendarSyncService
 import com.melanoxy.noteelus.data.agenda.AgendaGoogleTasksSyncService
 import com.melanoxy.noteelus.data.agenda.AgendaGoogleTasksSyncStatus
+import com.melanoxy.noteelus.data.agenda.AgendaSyncCoordinator
 import com.melanoxy.noteelus.data.agenda.AgendaPreferences
 import com.melanoxy.noteelus.data.agenda.CalendarAccountState
 import com.melanoxy.noteelus.data.agenda.CalendarAuth
@@ -85,6 +86,7 @@ class AgendaCalendarSettingsState(
     private val calendarAuth: CalendarAuth,
     private val calendarSync: AgendaCalendarSyncService?,
     private val tasksSync: AgendaGoogleTasksSyncService?,
+    private val syncCoordinator: AgendaSyncCoordinator?,
     private val preferences: AgendaPreferences?,
     private val calStates: Map<String, CalendarAccountState>,
     private val calendarsByAccount: Map<String, List<GoogleCalendarInfo>>,
@@ -121,8 +123,12 @@ class AgendaCalendarSettingsState(
         scope.launch {
             if (calendarAuth.connect(email)) {
                 tasksSync?.clearNeedsReconnect(email)
-                calendarSync?.syncForSpaces(spaces, forceFullRefresh = true)
-                tasksSync?.syncForSpaces(spaces)
+                if (syncCoordinator != null) {
+                    syncCoordinator.syncNow(spaces, forceFullRefresh = true)
+                } else {
+                    calendarSync?.syncForSpaces(spaces, forceFullRefresh = true)
+                    tasksSync?.syncForSpaces(spaces)
+                }
             }
         }
     }
@@ -133,16 +139,24 @@ class AgendaCalendarSettingsState(
             if (added != null) {
                 tasksSync?.clearNeedsReconnect(added)
                 calendarSync?.refreshCalendarsForAccount(added)
-                calendarSync?.syncForSpaces(spaces, forceFullRefresh = true)
-                tasksSync?.syncForSpaces(spaces)
+                if (syncCoordinator != null) {
+                    syncCoordinator.syncNow(spaces, forceFullRefresh = true)
+                } else {
+                    calendarSync?.syncForSpaces(spaces, forceFullRefresh = true)
+                    tasksSync?.syncForSpaces(spaces)
+                }
             }
         }
     }
 
     fun syncNow() {
         scope.launch {
-            calendarSync?.syncForSpaces(spaces, forceFullRefresh = true)
-            tasksSync?.syncForSpaces(spaces)
+            if (syncCoordinator != null) {
+                syncCoordinator.syncNow(spaces, forceFullRefresh = true)
+            } else {
+                calendarSync?.syncForSpaces(spaces, forceFullRefresh = true)
+                tasksSync?.syncForSpaces(spaces)
+            }
         }
     }
 
@@ -158,7 +172,13 @@ class AgendaCalendarSettingsState(
         val current = selectedIdsFor(email)
         val next = if (checked) current + calendarId else current - calendarId
         prefs.setSelectedCalendarIds(email, next)
-        scope.launch { calendarSync?.syncForSpaces(spaces) }
+        scope.launch {
+            if (syncCoordinator != null) {
+                syncCoordinator.syncNow(spaces, includeTasks = false)
+            } else {
+                calendarSync?.syncForSpaces(spaces)
+            }
+        }
     }
 }
 
@@ -168,6 +188,7 @@ fun rememberAgendaCalendarSettingsState(
     calendarAuth: CalendarAuth? = currentKoinScope().getOrNull(),
     calendarSync: AgendaCalendarSyncService? = currentKoinScope().getOrNull(),
     tasksSync: AgendaGoogleTasksSyncService? = currentKoinScope().getOrNull(),
+    syncCoordinator: AgendaSyncCoordinator? = currentKoinScope().getOrNull(),
     preferences: AgendaPreferences? = currentKoinScope().getOrNull(),
 ): AgendaCalendarSettingsState? {
     if (calendarAuth == null || !calendarAuth.isAvailable) return null
@@ -197,17 +218,22 @@ fun rememberAgendaCalendarSettingsState(
             }
         }
         if (refreshedAny) {
-            sync.syncForSpaces(spaces)
+            if (syncCoordinator != null) {
+                syncCoordinator.syncNow(spaces)
+            } else {
+                sync.syncForSpaces(spaces)
+            }
         }
     }
 
-    return remember(spaces, calendarAuth, calendarSync, tasksSync, preferences, calStates, calendarsByAccount, tasksNeedsReconnectEmails, tasksSyncState, selectionRevision) {
+    return remember(spaces, calendarAuth, calendarSync, tasksSync, syncCoordinator, preferences, calStates, calendarsByAccount, tasksNeedsReconnectEmails, tasksSyncState, selectionRevision) {
         AgendaCalendarSettingsState(
             spaces = spaces,
             scope = scope,
             calendarAuth = calendarAuth,
             calendarSync = calendarSync,
             tasksSync = tasksSync,
+            syncCoordinator = syncCoordinator,
             preferences = preferences,
             calStates = calStates,
             calendarsByAccount = calendarsByAccount,
@@ -489,7 +515,7 @@ fun StandaloneCalendarAccountBlock(
 fun agendaReminderSettingsRows(
     showGoogleRemindersToggle: Boolean,
     preferences: AgendaPreferences? = currentKoinScope().getOrNull(),
-    calendarSync: AgendaCalendarSyncService? = currentKoinScope().getOrNull(),
+    syncCoordinator: AgendaSyncCoordinator? = currentKoinScope().getOrNull(),
 ): Array<@Composable () -> Unit> {
     val prefs = preferences ?: return emptyArray()
     val appRemindersEnabled by prefs.appRemindersEnabledFlow.collectAsState()
@@ -511,7 +537,7 @@ fun agendaReminderSettingsRows(
                 checked = googleRemindersEnabled,
                 onCheckedChange = { enabled ->
                     prefs.setGoogleRemindersEnabled(enabled)
-                    calendarSync?.scheduleTaskReminderSync()
+                    syncCoordinator?.scheduleSync()
                 },
             )
         }

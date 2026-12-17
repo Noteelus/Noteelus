@@ -1,0 +1,2635 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 29,
+    "identityHash": "6b202c3350c43f870adad432c67ca606",
+    "entities": [
+      {
+        "tableName": "userPreferences",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `noteeIsAlwaysOnTop` INTEGER NOT NULL, `isEditorStartInMinimalistMode` INTEGER NOT NULL, `isEditorShowLineNumber` INTEGER NOT NULL, `grantRecordingPermissionTimeAsked` INTEGER NOT NULL, `platform` TEXT, `appVersionName` TEXT, `appVersionCode` INTEGER NOT NULL, `uniqueId` TEXT, `sortMode` TEXT NOT NULL DEFAULT 'Manual', `reopenLastNoteAtLaunch` INTEGER NOT NULL DEFAULT 1, `lastOpenNoteId` INTEGER, `textScale` REAL NOT NULL DEFAULT 1.0, `themeMode` TEXT NOT NULL DEFAULT 'Light', `darkBackground` TEXT NOT NULL DEFAULT 'Graphite', `accentColor` TEXT NOT NULL DEFAULT 'Coral', `language` TEXT NOT NULL DEFAULT 'System', `trashAutoEmpty` INTEGER NOT NULL DEFAULT 0, `editorFont` TEXT NOT NULL DEFAULT 'Mono', `editorLineSpacing` REAL NOT NULL DEFAULT 1.0, `typewriterMode` INTEGER NOT NULL DEFAULT 0, `scrollSync` INTEGER NOT NULL DEFAULT 1, `autoBackupEnabled` INTEGER NOT NULL DEFAULT 0, `autoBackupFolder` TEXT, `lastAutoBackupMillis` INTEGER, `explorerFavouritesOnly` INTEGER NOT NULL DEFAULT 0, `explorerOpenFolderIds` TEXT NOT NULL DEFAULT '')",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "noteeIsAlwaysOnTop",
+            "columnName": "noteeIsAlwaysOnTop",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "layoutMode",
+            "columnName": "isEditorStartInMinimalistMode",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isEditorShowLineNumber",
+            "columnName": "isEditorShowLineNumber",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "editorTablesAsTyped",
+            "columnName": "grantRecordingPermissionTimeAsked",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "platform",
+            "columnName": "platform",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "appVersionName",
+            "columnName": "appVersionName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "appVersionCode",
+            "columnName": "appVersionCode",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "desktopLayout",
+            "columnName": "uniqueId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "sortMode",
+            "columnName": "sortMode",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'Manual'"
+          },
+          {
+            "fieldPath": "reopenLastNoteAtLaunch",
+            "columnName": "reopenLastNoteAtLaunch",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          },
+          {
+            "fieldPath": "lastOpenNoteId",
+            "columnName": "lastOpenNoteId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "textScale",
+            "columnName": "textScale",
+            "affinity": "REAL",
+            "notNull": true,
+            "defaultValue": "1.0"
+          },
+          {
+            "fieldPath": "themeMode",
+            "columnName": "themeMode",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'Light'"
+          },
+          {
+            "fieldPath": "darkBackground",
+            "columnName": "darkBackground",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'Graphite'"
+          },
+          {
+            "fieldPath": "accentColor",
+            "columnName": "accentColor",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'Coral'"
+          },
+          {
+            "fieldPath": "language",
+            "columnName": "language",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'System'"
+          },
+          {
+            "fieldPath": "trashAutoEmpty",
+            "columnName": "trashAutoEmpty",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "editorFont",
+            "columnName": "editorFont",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'Mono'"
+          },
+          {
+            "fieldPath": "editorLineSpacing",
+            "columnName": "editorLineSpacing",
+            "affinity": "REAL",
+            "notNull": true,
+            "defaultValue": "1.0"
+          },
+          {
+            "fieldPath": "typewriterMode",
+            "columnName": "typewriterMode",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "scrollSync",
+            "columnName": "scrollSync",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          },
+          {
+            "fieldPath": "autoBackupEnabled",
+            "columnName": "autoBackupEnabled",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "autoBackupFolder",
+            "columnName": "autoBackupFolder",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "lastAutoBackupMillis",
+            "columnName": "lastAutoBackupMillis",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "explorerFavouritesOnly",
+            "columnName": "explorerFavouritesOnly",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "explorerOpenFolderIds",
+            "columnName": "explorerOpenFolderIds",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "space",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `accentColor` TEXT, `driveAccountEmail` TEXT, `lastOpenNoteId` INTEGER, `position` INTEGER NOT NULL DEFAULT 0, `uuid` TEXT NOT NULL, `remoteUuid` TEXT DEFAULT NULL, `creationInstant` INTEGER NOT NULL, `updatedInstant` INTEGER NOT NULL, `deletedAt` INTEGER)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "accentColor",
+            "columnName": "accentColor",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "driveAccountEmail",
+            "columnName": "driveAccountEmail",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "lastOpenNoteId",
+            "columnName": "lastOpenNoteId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "uuid",
+            "columnName": "uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "remoteUuid",
+            "columnName": "remoteUuid",
+            "affinity": "TEXT",
+            "defaultValue": "NULL"
+          },
+          {
+            "fieldPath": "creationInstant",
+            "columnName": "creationInstant",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedInstant",
+            "columnName": "updatedInstant",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deletedAt",
+            "columnName": "deletedAt",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_space_uuid",
+            "unique": true,
+            "columnNames": [
+              "uuid"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_space_uuid` ON `${TABLE_NAME}` (`uuid`)"
+          }
+        ]
+      },
+      {
+        "tableName": "folder",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `updatedInstant` INTEGER NOT NULL, `uuid` TEXT NOT NULL, `deletedAt` INTEGER, `creationInstant` INTEGER NOT NULL DEFAULT 0, `position` INTEGER NOT NULL DEFAULT 0, `containerId` INTEGER, `sealedHead` BLOB, `waitsForSeal` INTEGER NOT NULL DEFAULT 0, `spaceId` INTEGER, FOREIGN KEY(`containerId`) REFERENCES `container`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`spaceId`) REFERENCES `space`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedInstant",
+            "columnName": "updatedInstant",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "uuid",
+            "columnName": "uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deletedAt",
+            "columnName": "deletedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "creationInstant",
+            "columnName": "creationInstant",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "containerId",
+            "columnName": "containerId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sealedHead",
+            "columnName": "sealedHead",
+            "affinity": "BLOB"
+          },
+          {
+            "fieldPath": "waitsForSeal",
+            "columnName": "waitsForSeal",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "spaceId",
+            "columnName": "spaceId",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_folder_uuid",
+            "unique": true,
+            "columnNames": [
+              "uuid"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_folder_uuid` ON `${TABLE_NAME}` (`uuid`)"
+          },
+          {
+            "name": "index_folder_containerId",
+            "unique": false,
+            "columnNames": [
+              "containerId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_folder_containerId` ON `${TABLE_NAME}` (`containerId`)"
+          },
+          {
+            "name": "index_folder_spaceId",
+            "unique": false,
+            "columnNames": [
+              "spaceId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_folder_spaceId` ON `${TABLE_NAME}` (`spaceId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "container",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "containerId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "space",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "spaceId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "note",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `folderId` INTEGER, `title` TEXT NOT NULL, `content` TEXT NOT NULL, `creationInstant` INTEGER NOT NULL, `updatedInstant` INTEGER NOT NULL, `uuid` TEXT NOT NULL, `deletedAt` INTEGER, `position` INTEGER NOT NULL DEFAULT 0, `isFavorite` INTEGER NOT NULL DEFAULT 0, `containerId` INTEGER, `sealedHead` BLOB, `sealedBody` BLOB, `waitsForSeal` INTEGER NOT NULL DEFAULT 0, `mediaStorage` TEXT NOT NULL DEFAULT 'LOCAL', `icon` TEXT, `iconColor` TEXT, FOREIGN KEY(`folderId`) REFERENCES `folder`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`containerId`) REFERENCES `container`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "folderId",
+            "columnName": "folderId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "content",
+            "columnName": "content",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "creationInstant",
+            "columnName": "creationInstant",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedInstant",
+            "columnName": "updatedInstant",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "uuid",
+            "columnName": "uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deletedAt",
+            "columnName": "deletedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "isFavorite",
+            "columnName": "isFavorite",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "containerId",
+            "columnName": "containerId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sealedHead",
+            "columnName": "sealedHead",
+            "affinity": "BLOB"
+          },
+          {
+            "fieldPath": "sealedBody",
+            "columnName": "sealedBody",
+            "affinity": "BLOB"
+          },
+          {
+            "fieldPath": "waitsForSeal",
+            "columnName": "waitsForSeal",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "mediaStorage",
+            "columnName": "mediaStorage",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'LOCAL'"
+          },
+          {
+            "fieldPath": "icon",
+            "columnName": "icon",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "iconColor",
+            "columnName": "iconColor",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_note_uuid",
+            "unique": true,
+            "columnNames": [
+              "uuid"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_note_uuid` ON `${TABLE_NAME}` (`uuid`)"
+          },
+          {
+            "name": "index_note_folderId",
+            "unique": false,
+            "columnNames": [
+              "folderId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_note_folderId` ON `${TABLE_NAME}` (`folderId`)"
+          },
+          {
+            "name": "index_note_containerId",
+            "unique": false,
+            "columnNames": [
+              "containerId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_note_containerId` ON `${TABLE_NAME}` (`containerId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "folder",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "folderId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "container",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "containerId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "documentFile",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `filePath` TEXT NOT NULL, `fileName` TEXT NOT NULL, `fileExtension` TEXT NOT NULL, `fileSize` INTEGER, `fileDescription` TEXT, `uploadedInstant` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "filePath",
+            "columnName": "filePath",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fileName",
+            "columnName": "fileName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fileExtension",
+            "columnName": "fileExtension",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fileSize",
+            "columnName": "fileSize",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "fileDescription",
+            "columnName": "fileDescription",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "uploadedInstant",
+            "columnName": "uploadedInstant",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "noteSync",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`uuid` TEXT NOT NULL, `fileId` TEXT NOT NULL, `revision` TEXT NOT NULL, `title` TEXT NOT NULL, `content` TEXT NOT NULL, `folderUuid` TEXT NOT NULL, `deleted` INTEGER NOT NULL, `version` TEXT NOT NULL, `accountKey` TEXT NOT NULL DEFAULT '', `mediaStorage` TEXT NOT NULL DEFAULT 'LOCAL', `icon` TEXT, `iconColor` TEXT, PRIMARY KEY(`accountKey`, `uuid`))",
+        "fields": [
+          {
+            "fieldPath": "uuid",
+            "columnName": "uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fileId",
+            "columnName": "fileId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision",
+            "columnName": "revision",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "content",
+            "columnName": "content",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "folderUuid",
+            "columnName": "folderUuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deleted",
+            "columnName": "deleted",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "version",
+            "columnName": "version",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "accountKey",
+            "columnName": "accountKey",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "mediaStorage",
+            "columnName": "mediaStorage",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'LOCAL'"
+          },
+          {
+            "fieldPath": "icon",
+            "columnName": "icon",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "iconColor",
+            "columnName": "iconColor",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "accountKey",
+            "uuid"
+          ]
+        }
+      },
+      {
+        "tableName": "folderSync",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`uuid` TEXT NOT NULL, `fileId` TEXT NOT NULL, `name` TEXT NOT NULL, `deleted` INTEGER NOT NULL, `containerUuid` TEXT, `spaceUuid` TEXT, `accountKey` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`accountKey`, `uuid`))",
+        "fields": [
+          {
+            "fieldPath": "uuid",
+            "columnName": "uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fileId",
+            "columnName": "fileId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deleted",
+            "columnName": "deleted",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "containerUuid",
+            "columnName": "containerUuid",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "spaceUuid",
+            "columnName": "spaceUuid",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "accountKey",
+            "columnName": "accountKey",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "accountKey",
+            "uuid"
+          ]
+        }
+      },
+      {
+        "tableName": "driveConflict",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`noteUuid` TEXT NOT NULL, `localTitle` TEXT NOT NULL, `localText` TEXT NOT NULL, `localDeleted` INTEGER NOT NULL, `localMillis` INTEGER NOT NULL, `driveFileId` TEXT, `driveRevision` TEXT NOT NULL, `driveTitle` TEXT NOT NULL, `driveText` TEXT NOT NULL, `driveFolderUuid` TEXT NOT NULL, `driveDeleted` INTEGER NOT NULL, `driveMillis` INTEGER, `mergingByHand` INTEGER NOT NULL, `accountKey` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`accountKey`, `noteUuid`))",
+        "fields": [
+          {
+            "fieldPath": "noteUuid",
+            "columnName": "noteUuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localTitle",
+            "columnName": "localTitle",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localText",
+            "columnName": "localText",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localDeleted",
+            "columnName": "localDeleted",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localMillis",
+            "columnName": "localMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "driveFileId",
+            "columnName": "driveFileId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "driveRevision",
+            "columnName": "driveRevision",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "driveTitle",
+            "columnName": "driveTitle",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "driveText",
+            "columnName": "driveText",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "driveFolderUuid",
+            "columnName": "driveFolderUuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "driveDeleted",
+            "columnName": "driveDeleted",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "driveMillis",
+            "columnName": "driveMillis",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "mergingByHand",
+            "columnName": "mergingByHand",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "accountKey",
+            "columnName": "accountKey",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "accountKey",
+            "noteUuid"
+          ]
+        }
+      },
+      {
+        "tableName": "driveAccountRoot",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`accountKey` TEXT NOT NULL, `rootFolderId` TEXT NOT NULL, `changePageToken` TEXT, `lastFullSyncMillis` INTEGER NOT NULL DEFAULT 0, `attachmentsCacheSeeded` INTEGER NOT NULL DEFAULT 0, `accountEmail` TEXT, PRIMARY KEY(`accountKey`))",
+        "fields": [
+          {
+            "fieldPath": "accountKey",
+            "columnName": "accountKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rootFolderId",
+            "columnName": "rootFolderId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "changePageToken",
+            "columnName": "changePageToken",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "lastFullSyncMillis",
+            "columnName": "lastFullSyncMillis",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "attachmentsCacheSeeded",
+            "columnName": "attachmentsCacheSeeded",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "accountEmail",
+            "columnName": "accountEmail",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "accountKey"
+          ]
+        }
+      },
+      {
+        "tableName": "driveRemoteFile",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`accountKey` TEXT NOT NULL, `fileId` TEXT NOT NULL, `kind` TEXT NOT NULL, `name` TEXT NOT NULL, `parentsJson` TEXT NOT NULL, `trashed` INTEGER NOT NULL, `revision` TEXT NOT NULL, `version` TEXT NOT NULL, `md5Checksum` TEXT NOT NULL, `modifiedMillis` INTEGER NOT NULL, `createdMillis` INTEGER NOT NULL, `appPropertiesJson` TEXT NOT NULL, `size` INTEGER, `thumbnailLink` TEXT, PRIMARY KEY(`accountKey`, `fileId`))",
+        "fields": [
+          {
+            "fieldPath": "accountKey",
+            "columnName": "accountKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fileId",
+            "columnName": "fileId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "parentsJson",
+            "columnName": "parentsJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "trashed",
+            "columnName": "trashed",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision",
+            "columnName": "revision",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "version",
+            "columnName": "version",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "md5Checksum",
+            "columnName": "md5Checksum",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "modifiedMillis",
+            "columnName": "modifiedMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdMillis",
+            "columnName": "createdMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "appPropertiesJson",
+            "columnName": "appPropertiesJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "size",
+            "columnName": "size",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "thumbnailLink",
+            "columnName": "thumbnailLink",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "accountKey",
+            "fileId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_driveRemoteFile_accountKey_kind",
+            "unique": false,
+            "columnNames": [
+              "accountKey",
+              "kind"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_driveRemoteFile_accountKey_kind` ON `${TABLE_NAME}` (`accountKey`, `kind`)"
+          }
+        ]
+      },
+      {
+        "tableName": "container",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `color` TEXT NOT NULL, `updatedInstant` INTEGER NOT NULL, `uuid` TEXT NOT NULL, `deletedAt` INTEGER, `creationInstant` INTEGER NOT NULL, `position` INTEGER NOT NULL, `isEncrypted` INTEGER NOT NULL DEFAULT 0, `isKeychain` INTEGER NOT NULL DEFAULT 0, `spaceId` INTEGER, FOREIGN KEY(`spaceId`) REFERENCES `space`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "color",
+            "columnName": "color",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedInstant",
+            "columnName": "updatedInstant",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "uuid",
+            "columnName": "uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deletedAt",
+            "columnName": "deletedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "creationInstant",
+            "columnName": "creationInstant",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isEncrypted",
+            "columnName": "isEncrypted",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "isKeychain",
+            "columnName": "isKeychain",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "spaceId",
+            "columnName": "spaceId",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_container_uuid",
+            "unique": true,
+            "columnNames": [
+              "uuid"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_container_uuid` ON `${TABLE_NAME}` (`uuid`)"
+          },
+          {
+            "name": "index_container_spaceId",
+            "unique": false,
+            "columnNames": [
+              "spaceId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_container_spaceId` ON `${TABLE_NAME}` (`spaceId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "space",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "spaceId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "containerSync",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`uuid` TEXT NOT NULL, `fileId` TEXT NOT NULL, `name` TEXT NOT NULL, `color` TEXT NOT NULL, `deleted` INTEGER NOT NULL, `spaceUuid` TEXT, `accountKey` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`accountKey`, `uuid`))",
+        "fields": [
+          {
+            "fieldPath": "uuid",
+            "columnName": "uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fileId",
+            "columnName": "fileId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "color",
+            "columnName": "color",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deleted",
+            "columnName": "deleted",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "spaceUuid",
+            "columnName": "spaceUuid",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "accountKey",
+            "columnName": "accountKey",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "accountKey",
+            "uuid"
+          ]
+        }
+      },
+      {
+        "tableName": "spaceSync",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`uuid` TEXT NOT NULL, `fileId` TEXT NOT NULL, `name` TEXT NOT NULL, `color` TEXT NOT NULL, `position` INTEGER NOT NULL DEFAULT 0, `deleted` INTEGER NOT NULL, `accountKey` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`accountKey`, `uuid`))",
+        "fields": [
+          {
+            "fieldPath": "uuid",
+            "columnName": "uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fileId",
+            "columnName": "fileId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "color",
+            "columnName": "color",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "deleted",
+            "columnName": "deleted",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "accountKey",
+            "columnName": "accountKey",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "accountKey",
+            "uuid"
+          ]
+        }
+      },
+      {
+        "tableName": "containerKey",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`containerUuid` TEXT NOT NULL, `keyFile` TEXT NOT NULL, `driveKeyFile` TEXT, PRIMARY KEY(`containerUuid`), FOREIGN KEY(`containerUuid`) REFERENCES `container`(`uuid`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "containerUuid",
+            "columnName": "containerUuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "keyFile",
+            "columnName": "keyFile",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "driveKeyFile",
+            "columnName": "driveKeyFile",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "containerUuid"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "container",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "containerUuid"
+            ],
+            "referencedColumns": [
+              "uuid"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "sealedSync",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`uuid` TEXT NOT NULL, `kind` TEXT NOT NULL, `containerUuid` TEXT NOT NULL, `parentUuid` TEXT, `fileId` TEXT, `revision` TEXT, `bytesSha256` TEXT, `deleted` INTEGER NOT NULL, `isOldPlainFile` INTEGER NOT NULL, `name` TEXT, `color` TEXT, `plainVersion` TEXT, `accountKey` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`accountKey`, `kind`, `uuid`))",
+        "fields": [
+          {
+            "fieldPath": "uuid",
+            "columnName": "uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "containerUuid",
+            "columnName": "containerUuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "parentUuid",
+            "columnName": "parentUuid",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "fileId",
+            "columnName": "fileId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "revision",
+            "columnName": "revision",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "bytesSha256",
+            "columnName": "bytesSha256",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "deleted",
+            "columnName": "deleted",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isOldPlainFile",
+            "columnName": "isOldPlainFile",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "color",
+            "columnName": "color",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "plainVersion",
+            "columnName": "plainVersion",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "accountKey",
+            "columnName": "accountKey",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "accountKey",
+            "kind",
+            "uuid"
+          ]
+        }
+      },
+      {
+        "tableName": "sealedConflict",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`noteUuid` TEXT NOT NULL, `containerUuid` TEXT NOT NULL, `driveFileId` TEXT, `driveRevision` TEXT, `driveSha256` TEXT, `driveParentUuid` TEXT, `driveDeleted` INTEGER NOT NULL, `theirHead` BLOB NOT NULL, `theirBody` BLOB NOT NULL, `theirParentUuid` TEXT, `theirDeleted` INTEGER NOT NULL, `mergingByHand` INTEGER NOT NULL DEFAULT 0, `plainBase` INTEGER NOT NULL DEFAULT 0, `accountKey` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`accountKey`, `noteUuid`))",
+        "fields": [
+          {
+            "fieldPath": "noteUuid",
+            "columnName": "noteUuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "containerUuid",
+            "columnName": "containerUuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "driveFileId",
+            "columnName": "driveFileId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "driveRevision",
+            "columnName": "driveRevision",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "driveSha256",
+            "columnName": "driveSha256",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "driveParentUuid",
+            "columnName": "driveParentUuid",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "driveDeleted",
+            "columnName": "driveDeleted",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "theirHead",
+            "columnName": "theirHead",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "theirBody",
+            "columnName": "theirBody",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "theirParentUuid",
+            "columnName": "theirParentUuid",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "theirDeleted",
+            "columnName": "theirDeleted",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mergingByHand",
+            "columnName": "mergingByHand",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "plainBase",
+            "columnName": "plainBase",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "accountKey",
+            "columnName": "accountKey",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "accountKey",
+            "noteUuid"
+          ]
+        }
+      },
+      {
+        "tableName": "driveDeleteForGood",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`fileId` TEXT NOT NULL, `containerUuid` TEXT, `uuid` TEXT, `kind` TEXT, `revision` TEXT, `bytesSha256` TEXT, `plainVersion` TEXT, `accountKey` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`accountKey`, `fileId`))",
+        "fields": [
+          {
+            "fieldPath": "fileId",
+            "columnName": "fileId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "containerUuid",
+            "columnName": "containerUuid",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "uuid",
+            "columnName": "uuid",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "revision",
+            "columnName": "revision",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "bytesSha256",
+            "columnName": "bytesSha256",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "plainVersion",
+            "columnName": "plainVersion",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "accountKey",
+            "columnName": "accountKey",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "accountKey",
+            "fileId"
+          ]
+        }
+      },
+      {
+        "tableName": "sharedOut",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`accountKey` TEXT NOT NULL, `itemKind` TEXT NOT NULL, `itemUuid` TEXT NOT NULL, `driveFileId` TEXT NOT NULL, `manifestFileId` TEXT NOT NULL, `shareUrl` TEXT NOT NULL, `sharedAttachmentIdsCsv` TEXT NOT NULL, `sharedAtMillis` INTEGER NOT NULL, `accessMode` TEXT NOT NULL DEFAULT 'read_only', `collaboratorManifestIdsCsv` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`accountKey`, `itemKind`, `itemUuid`))",
+        "fields": [
+          {
+            "fieldPath": "accountKey",
+            "columnName": "accountKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "itemKind",
+            "columnName": "itemKind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "itemUuid",
+            "columnName": "itemUuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "driveFileId",
+            "columnName": "driveFileId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "manifestFileId",
+            "columnName": "manifestFileId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "shareUrl",
+            "columnName": "shareUrl",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sharedAttachmentIdsCsv",
+            "columnName": "sharedAttachmentIdsCsv",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sharedAtMillis",
+            "columnName": "sharedAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "accessMode",
+            "columnName": "accessMode",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'read_only'"
+          },
+          {
+            "fieldPath": "collaboratorManifestIdsCsv",
+            "columnName": "collaboratorManifestIdsCsv",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "accountKey",
+            "itemKind",
+            "itemUuid"
+          ]
+        }
+      },
+      {
+        "tableName": "sharedLink",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `manifestFileId` TEXT NOT NULL, `kind` TEXT NOT NULL, `title` TEXT NOT NULL, `ownerEmail` TEXT, `localContainerId` INTEGER, `localFolderId` INTEGER, `localNoteId` INTEGER, `lastSyncedAtMillis` INTEGER, `lastError` TEXT, `accessMode` TEXT NOT NULL DEFAULT 'read_only', `contributorManifestFileId` TEXT)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "manifestFileId",
+            "columnName": "manifestFileId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ownerEmail",
+            "columnName": "ownerEmail",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "localContainerId",
+            "columnName": "localContainerId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "localFolderId",
+            "columnName": "localFolderId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "localNoteId",
+            "columnName": "localNoteId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "lastSyncedAtMillis",
+            "columnName": "lastSyncedAtMillis",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "lastError",
+            "columnName": "lastError",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "accessMode",
+            "columnName": "accessMode",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'read_only'"
+          },
+          {
+            "fieldPath": "contributorManifestFileId",
+            "columnName": "contributorManifestFileId",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_sharedLink_manifestFileId",
+            "unique": true,
+            "columnNames": [
+              "manifestFileId"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_sharedLink_manifestFileId` ON `${TABLE_NAME}` (`manifestFileId`)"
+          }
+        ]
+      },
+      {
+        "tableName": "sharedRemoteItem",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sharedLinkId` INTEGER NOT NULL, `remoteKey` TEXT NOT NULL, `kind` TEXT NOT NULL, `localId` INTEGER NOT NULL, `title` TEXT NOT NULL, `revision` TEXT NOT NULL, `updatedAtMillis` INTEGER NOT NULL, `baseContentMd5` TEXT NOT NULL DEFAULT '', `baseContent` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`sharedLinkId`, `remoteKey`))",
+        "fields": [
+          {
+            "fieldPath": "sharedLinkId",
+            "columnName": "sharedLinkId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "remoteKey",
+            "columnName": "remoteKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localId",
+            "columnName": "localId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision",
+            "columnName": "revision",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtMillis",
+            "columnName": "updatedAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "baseContentMd5",
+            "columnName": "baseContentMd5",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "baseContent",
+            "columnName": "baseContent",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "sharedLinkId",
+            "remoteKey"
+          ]
+        }
+      },
+      {
+        "tableName": "agenda_magnet_template",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`uuid` TEXT NOT NULL, `spaceId` INTEGER NOT NULL, `label` TEXT NOT NULL, `iconKey` TEXT NOT NULL, `color` TEXT NOT NULL, `position` INTEGER NOT NULL DEFAULT 0, `defaultRecurrenceMask` INTEGER NOT NULL DEFAULT 0, `updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, PRIMARY KEY(`uuid`))",
+        "fields": [
+          {
+            "fieldPath": "uuid",
+            "columnName": "uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "spaceId",
+            "columnName": "spaceId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "label",
+            "columnName": "label",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "iconKey",
+            "columnName": "iconKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "color",
+            "columnName": "color",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "defaultRecurrenceMask",
+            "columnName": "defaultRecurrenceMask",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deletedAt",
+            "columnName": "deletedAt",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "uuid"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_agenda_magnet_template_spaceId",
+            "unique": false,
+            "columnNames": [
+              "spaceId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_agenda_magnet_template_spaceId` ON `${TABLE_NAME}` (`spaceId`)"
+          }
+        ]
+      },
+      {
+        "tableName": "agenda_magnet_instance",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`uuid` TEXT NOT NULL, `spaceId` INTEGER NOT NULL, `templateUuid` TEXT NOT NULL, `dateIso` TEXT NOT NULL, `detail` TEXT NOT NULL DEFAULT '', `done` INTEGER NOT NULL DEFAULT 0, `recurrenceMask` INTEGER NOT NULL DEFAULT 0, `promotedGoogleEventId` TEXT, `position` INTEGER NOT NULL DEFAULT 0, `updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, PRIMARY KEY(`uuid`))",
+        "fields": [
+          {
+            "fieldPath": "uuid",
+            "columnName": "uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "spaceId",
+            "columnName": "spaceId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "templateUuid",
+            "columnName": "templateUuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dateIso",
+            "columnName": "dateIso",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "detail",
+            "columnName": "detail",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "done",
+            "columnName": "done",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "recurrenceMask",
+            "columnName": "recurrenceMask",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "promotedGoogleEventId",
+            "columnName": "promotedGoogleEventId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deletedAt",
+            "columnName": "deletedAt",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "uuid"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_agenda_magnet_instance_spaceId",
+            "unique": false,
+            "columnNames": [
+              "spaceId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_agenda_magnet_instance_spaceId` ON `${TABLE_NAME}` (`spaceId`)"
+          },
+          {
+            "name": "index_agenda_magnet_instance_spaceId_dateIso",
+            "unique": false,
+            "columnNames": [
+              "spaceId",
+              "dateIso"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_agenda_magnet_instance_spaceId_dateIso` ON `${TABLE_NAME}` (`spaceId`, `dateIso`)"
+          }
+        ]
+      },
+      {
+        "tableName": "agenda_task",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`uuid` TEXT NOT NULL, `spaceId` INTEGER NOT NULL, `dateIso` TEXT, `weekIso` TEXT, `title` TEXT NOT NULL, `done` INTEGER NOT NULL DEFAULT 0, `priority` INTEGER NOT NULL DEFAULT 0, `linkedNoteUuid` TEXT, `linkedAttachmentName` TEXT, `linkedEventCalendarId` TEXT, `linkedEventId` TEXT, `linkedTaskUuid` TEXT, `position` INTEGER NOT NULL DEFAULT 0, `updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, `boardStatus` TEXT, `dueDateIso` TEXT, `completedAt` INTEGER, `subtasksJson` TEXT, `remindersEnabled` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`uuid`))",
+        "fields": [
+          {
+            "fieldPath": "uuid",
+            "columnName": "uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "spaceId",
+            "columnName": "spaceId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dateIso",
+            "columnName": "dateIso",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "weekIso",
+            "columnName": "weekIso",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "done",
+            "columnName": "done",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "priority",
+            "columnName": "priority",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "linkedNoteUuid",
+            "columnName": "linkedNoteUuid",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "linkedAttachmentName",
+            "columnName": "linkedAttachmentName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "linkedEventCalendarId",
+            "columnName": "linkedEventCalendarId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "linkedEventId",
+            "columnName": "linkedEventId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "linkedTaskUuid",
+            "columnName": "linkedTaskUuid",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deletedAt",
+            "columnName": "deletedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "boardStatus",
+            "columnName": "boardStatus",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "dueDateIso",
+            "columnName": "dueDateIso",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "completedAt",
+            "columnName": "completedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "subtasksJson",
+            "columnName": "subtasksJson",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "remindersEnabled",
+            "columnName": "remindersEnabled",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "uuid"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_agenda_task_spaceId",
+            "unique": false,
+            "columnNames": [
+              "spaceId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_agenda_task_spaceId` ON `${TABLE_NAME}` (`spaceId`)"
+          },
+          {
+            "name": "index_agenda_task_spaceId_dateIso",
+            "unique": false,
+            "columnNames": [
+              "spaceId",
+              "dateIso"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_agenda_task_spaceId_dateIso` ON `${TABLE_NAME}` (`spaceId`, `dateIso`)"
+          },
+          {
+            "name": "index_agenda_task_spaceId_weekIso",
+            "unique": false,
+            "columnNames": [
+              "spaceId",
+              "weekIso"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_agenda_task_spaceId_weekIso` ON `${TABLE_NAME}` (`spaceId`, `weekIso`)"
+          }
+        ]
+      },
+      {
+        "tableName": "agenda_week_meta",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`spaceId` INTEGER NOT NULL, `weekIso` TEXT NOT NULL, `goalText` TEXT NOT NULL DEFAULT '', `rolloverDismissed` INTEGER NOT NULL DEFAULT 0, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`spaceId`, `weekIso`))",
+        "fields": [
+          {
+            "fieldPath": "spaceId",
+            "columnName": "spaceId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "weekIso",
+            "columnName": "weekIso",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "goalText",
+            "columnName": "goalText",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "rolloverDismissed",
+            "columnName": "rolloverDismissed",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "spaceId",
+            "weekIso"
+          ]
+        }
+      },
+      {
+        "tableName": "agenda_pinned_note",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`uuid` TEXT NOT NULL, `spaceId` INTEGER NOT NULL, `noteUuid` TEXT NOT NULL, `dateIso` TEXT, `position` INTEGER NOT NULL DEFAULT 0, `updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, PRIMARY KEY(`uuid`))",
+        "fields": [
+          {
+            "fieldPath": "uuid",
+            "columnName": "uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "spaceId",
+            "columnName": "spaceId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "noteUuid",
+            "columnName": "noteUuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dateIso",
+            "columnName": "dateIso",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deletedAt",
+            "columnName": "deletedAt",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "uuid"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_agenda_pinned_note_spaceId",
+            "unique": false,
+            "columnNames": [
+              "spaceId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_agenda_pinned_note_spaceId` ON `${TABLE_NAME}` (`spaceId`)"
+          },
+          {
+            "name": "index_agenda_pinned_note_spaceId_dateIso",
+            "unique": false,
+            "columnNames": [
+              "spaceId",
+              "dateIso"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_agenda_pinned_note_spaceId_dateIso` ON `${TABLE_NAME}` (`spaceId`, `dateIso`)"
+          }
+        ]
+      },
+      {
+        "tableName": "agenda_calendar_event_cache",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`accountEmail` TEXT NOT NULL, `calendarId` TEXT NOT NULL, `eventId` TEXT NOT NULL, `spaceId` INTEGER NOT NULL, `title` TEXT NOT NULL, `startEpochMs` INTEGER NOT NULL, `endEpochMs` INTEGER NOT NULL, `allDay` INTEGER NOT NULL DEFAULT 0, `timeZone` TEXT NOT NULL, `colorHex` TEXT, `location` TEXT, `etag` TEXT, `dirtyOp` TEXT, `updatedAt` INTEGER NOT NULL, `recurrenceRule` TEXT, `remindersEnabled` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`accountEmail`, `calendarId`, `eventId`))",
+        "fields": [
+          {
+            "fieldPath": "accountEmail",
+            "columnName": "accountEmail",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "calendarId",
+            "columnName": "calendarId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "eventId",
+            "columnName": "eventId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "spaceId",
+            "columnName": "spaceId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startEpochMs",
+            "columnName": "startEpochMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endEpochMs",
+            "columnName": "endEpochMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "allDay",
+            "columnName": "allDay",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "timeZone",
+            "columnName": "timeZone",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "colorHex",
+            "columnName": "colorHex",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "location",
+            "columnName": "location",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "etag",
+            "columnName": "etag",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "dirtyOp",
+            "columnName": "dirtyOp",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "recurrenceRule",
+            "columnName": "recurrenceRule",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "remindersEnabled",
+            "columnName": "remindersEnabled",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "accountEmail",
+            "calendarId",
+            "eventId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_agenda_calendar_event_cache_spaceId",
+            "unique": false,
+            "columnNames": [
+              "spaceId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_agenda_calendar_event_cache_spaceId` ON `${TABLE_NAME}` (`spaceId`)"
+          }
+        ]
+      },
+      {
+        "tableName": "agenda_event_note_link",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`uuid` TEXT NOT NULL, `spaceId` INTEGER NOT NULL, `calendarId` TEXT NOT NULL, `eventId` TEXT NOT NULL, `noteUuid` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, PRIMARY KEY(`uuid`))",
+        "fields": [
+          {
+            "fieldPath": "uuid",
+            "columnName": "uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "spaceId",
+            "columnName": "spaceId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "calendarId",
+            "columnName": "calendarId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "eventId",
+            "columnName": "eventId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "noteUuid",
+            "columnName": "noteUuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deletedAt",
+            "columnName": "deletedAt",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "uuid"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_agenda_event_note_link_spaceId",
+            "unique": false,
+            "columnNames": [
+              "spaceId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_agenda_event_note_link_spaceId` ON `${TABLE_NAME}` (`spaceId`)"
+          }
+        ]
+      },
+      {
+        "tableName": "agenda_google_task_sync",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`accountEmail` TEXT NOT NULL, `localKey` TEXT NOT NULL, `spaceId` INTEGER NOT NULL, `taskUuid` TEXT NOT NULL, `subtaskId` TEXT, `taskListId` TEXT NOT NULL, `googleTaskId` TEXT NOT NULL, `lastSyncedTitle` TEXT NOT NULL, `lastSyncedDueIso` TEXT, `lastSyncedDone` INTEGER NOT NULL, `lastSyncedLocalUpdatedAt` INTEGER NOT NULL, `lastSyncedRemoteUpdatedAt` INTEGER NOT NULL, PRIMARY KEY(`accountEmail`, `localKey`))",
+        "fields": [
+          {
+            "fieldPath": "accountEmail",
+            "columnName": "accountEmail",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localKey",
+            "columnName": "localKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "spaceId",
+            "columnName": "spaceId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "taskUuid",
+            "columnName": "taskUuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "subtaskId",
+            "columnName": "subtaskId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "taskListId",
+            "columnName": "taskListId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "googleTaskId",
+            "columnName": "googleTaskId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastSyncedTitle",
+            "columnName": "lastSyncedTitle",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastSyncedDueIso",
+            "columnName": "lastSyncedDueIso",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "lastSyncedDone",
+            "columnName": "lastSyncedDone",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastSyncedLocalUpdatedAt",
+            "columnName": "lastSyncedLocalUpdatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastSyncedRemoteUpdatedAt",
+            "columnName": "lastSyncedRemoteUpdatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "accountEmail",
+            "localKey"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_agenda_google_task_sync_accountEmail_googleTaskId",
+            "unique": false,
+            "columnNames": [
+              "accountEmail",
+              "googleTaskId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_agenda_google_task_sync_accountEmail_googleTaskId` ON `${TABLE_NAME}` (`accountEmail`, `googleTaskId`)"
+          },
+          {
+            "name": "index_agenda_google_task_sync_spaceId",
+            "unique": false,
+            "columnNames": [
+              "spaceId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_agenda_google_task_sync_spaceId` ON `${TABLE_NAME}` (`spaceId`)"
+          }
+        ]
+      },
+      {
+        "tableName": "semantic_vector",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`itemKey` TEXT NOT NULL, `ownerKind` TEXT NOT NULL, `ownerUuid` TEXT NOT NULL, `containerUuid` TEXT, `spaceUuid` TEXT, `modality` TEXT NOT NULL, `modelId` TEXT NOT NULL, `modelVersion` TEXT NOT NULL, `dims` INTEGER NOT NULL, `contentHash` TEXT NOT NULL, `vectorBytes` BLOB, `snippet` TEXT, `lineNumber` INTEGER, `sealedPayload` BLOB, `updatedAt` INTEGER NOT NULL DEFAULT 0, `deletedAt` INTEGER, PRIMARY KEY(`itemKey`))",
+        "fields": [
+          {
+            "fieldPath": "itemKey",
+            "columnName": "itemKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ownerKind",
+            "columnName": "ownerKind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ownerUuid",
+            "columnName": "ownerUuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "containerUuid",
+            "columnName": "containerUuid",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "spaceUuid",
+            "columnName": "spaceUuid",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "modality",
+            "columnName": "modality",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "modelId",
+            "columnName": "modelId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "modelVersion",
+            "columnName": "modelVersion",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dims",
+            "columnName": "dims",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "contentHash",
+            "columnName": "contentHash",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "vectorBytes",
+            "columnName": "vectorBytes",
+            "affinity": "BLOB"
+          },
+          {
+            "fieldPath": "snippet",
+            "columnName": "snippet",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "lineNumber",
+            "columnName": "lineNumber",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sealedPayload",
+            "columnName": "sealedPayload",
+            "affinity": "BLOB"
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "deletedAt",
+            "columnName": "deletedAt",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "itemKey"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_semantic_vector_ownerKind_ownerUuid",
+            "unique": false,
+            "columnNames": [
+              "ownerKind",
+              "ownerUuid"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_semantic_vector_ownerKind_ownerUuid` ON `${TABLE_NAME}` (`ownerKind`, `ownerUuid`)"
+          },
+          {
+            "name": "index_semantic_vector_containerUuid",
+            "unique": false,
+            "columnNames": [
+              "containerUuid"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_semantic_vector_containerUuid` ON `${TABLE_NAME}` (`containerUuid`)"
+          },
+          {
+            "name": "index_semantic_vector_spaceUuid",
+            "unique": false,
+            "columnNames": [
+              "spaceUuid"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_semantic_vector_spaceUuid` ON `${TABLE_NAME}` (`spaceUuid`)"
+          },
+          {
+            "name": "index_semantic_vector_modelId_modelVersion",
+            "unique": false,
+            "columnNames": [
+              "modelId",
+              "modelVersion"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_semantic_vector_modelId_modelVersion` ON `${TABLE_NAME}` (`modelId`, `modelVersion`)"
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '6b202c3350c43f870adad432c67ca606')"
+    ]
+  }
+}

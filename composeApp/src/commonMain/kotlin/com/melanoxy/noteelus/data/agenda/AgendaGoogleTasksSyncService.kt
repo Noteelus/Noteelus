@@ -4,7 +4,6 @@ import com.melanoxy.noteelus.data.drive.DriveAccount
 import com.melanoxy.noteelus.data.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveException
 import com.melanoxy.noteelus.data.local.dao.AgendaDao
-import com.melanoxy.noteelus.data.local.dao.SpaceDao
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaGoogleTaskSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec
@@ -12,13 +11,9 @@ import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaTaskEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
@@ -26,6 +21,8 @@ import kotlin.uuid.Uuid
 
 private const val DEFAULT_TASK_LIST_ID = "@default"
 private const val IMPORT_COMPLETED_RETENTION_MS = 30L * 24 * 60 * 60 * 1000L
+private const val NOTEELUS_TAG_PREFIX = "[noteelus:"
+private const val NOTEELUS_TAG_SUFFIX = "]"
 
 sealed interface AgendaGoogleTasksSyncStatus {
     data object Idle : AgendaGoogleTasksSyncStatus
@@ -36,21 +33,75 @@ sealed interface AgendaGoogleTasksSyncStatus {
     data class Error(val message: String) : AgendaGoogleTasksSyncStatus
 }
 
+data class AgendaGoogleTasksSyncOutcome(
+    val localChanged: Boolean = false,
+    val mappingsChanged: Boolean = false,
+)
+
+internal fun extractNoteelusLocalKey(notes: String?): String? {
+    if (notes.isNullOrBlank()) return null
+    for (rawLine in notes.lineSequence()) {
+        val line = rawLine.trim()
+        if (line.startsWith(NOTEELUS_TAG_PREFIX) && line.endsWith(NOTEELUS_TAG_SUFFIX)) {
+            val key = line.substring(NOTEELUS_TAG_PREFIX.length, line.length - NOTEELUS_TAG_SUFFIX.length).trim()
+            if (key.startsWith("task:") || key.startsWith("sub:")) return key
+        }
+    }
+    return null
+}
+
+internal fun extractTaskUuidFromLocalKey(localKey: String): String? = when {
+    localKey.startsWith("task:") -> localKey.removePrefix("task:").takeIf { it.isNotBlank() }
+    localKey.startsWith("sub:") -> localKey.removePrefix("sub:").substringBefore(':').takeIf { it.isNotBlank() }
+    else -> null
+}
+
+internal fun formatNoteelusGoogleTaskNotes(
+    localKey: String,
+    parentTitle: String? = null,
+    existingNotes: String? = null,
+): String {
+    val tag = "$NOTEELUS_TAG_PREFIX$localKey$NOTEELUS_TAG_SUFFIX"
+    val cleanParent = parentTitle?.trim()?.takeIf { it.isNotEmpty() }
+    if (cleanParent != null) {
+        return "$cleanParent\n$tag"
+    }
+    val preservedUserLines = existingNotes
+        ?.lineSequence()
+        ?.filterNot { line ->
+            val t = line.trim()
+            t.startsWith(NOTEELUS_TAG_PREFIX) && t.endsWith(NOTEELUS_TAG_SUFFIX)
+        }
+        ?.joinToString("\n")
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+    return if (preservedUserLines != null) "$preservedUserLines\n$tag" else tag
+}
+
+private fun AgendaTaskEntity.hasRichNoteelusData(): Boolean =
+    AgendaSubtaskCodec.decode(subtasksJson).isNotEmpty() ||
+        linkedNoteUuid != null ||
+        linkedAttachmentName != null ||
+        linkedEventId != null ||
+        linkedTaskUuid != null
+
+/**
+ * Deterministic ID-based bidirectional sync between Noteelus Agenda tasks and Google Tasks.
+ *
+ * Identity relies strictly on `agenda_google_task_sync` mappings (synced via Drive) and an
+ * explicit `[noteelus:<localKey>]` marker in Google Tasks `notes` — zero title-matching heuristics.
+ */
 class AgendaGoogleTasksSyncService(
     private val calendarAuth: CalendarAuth,
     private val driveAuth: DriveAuth,
     private val api: GoogleTasksApiClient,
     private val agendaDao: AgendaDao,
-    private val spaceDao: SpaceDao,
-    private val scope: CoroutineScope,
     private val clock: Clock = Clock.System,
-    private val beforeSync: suspend () -> Unit = {},
     private val onLocalUpdated: () -> Unit = {},
     private val onMappingsChanged: () -> Unit = {},
-    private val debounceMillis: Long = 2_500L,
+    private val syncLog: AgendaSyncLog? = null,
 ) {
     private val syncMutex = Mutex()
-    private var scheduledJob: Job? = null
 
     private val syncStateFlow = MutableStateFlow<AgendaGoogleTasksSyncStatus>(AgendaGoogleTasksSyncStatus.Idle)
     val syncState: StateFlow<AgendaGoogleTasksSyncStatus> = syncStateFlow.asStateFlow()
@@ -58,27 +109,9 @@ class AgendaGoogleTasksSyncService(
     private val needsReconnectEmailsFlow = MutableStateFlow<Set<String>>(emptySet())
     val needsReconnectEmails: StateFlow<Set<String>> = needsReconnectEmailsFlow.asStateFlow()
 
-    fun scheduleSync() {
-        scheduledJob?.cancel()
-        scheduledJob = scope.launch {
-            delay(debounceMillis)
-            try {
-                syncAllLiveSpaces()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-            }
-        }
-    }
-
-    suspend fun syncAllLiveSpaces() {
-        val spaces = spaceDao.liveSpaces().filterNot { it.isLanSpace }
-        syncForSpaces(spaces)
-    }
-
-    suspend fun syncForSpaces(spaces: List<SpaceEntity>) = syncMutex.withLock {
+    suspend fun syncForSpaces(spaces: List<SpaceEntity>): AgendaGoogleTasksSyncOutcome = syncMutex.withLock {
         val liveSpaces = spaces.filterNot { it.isLanSpace }
-        if (liveSpaces.isEmpty()) return@withLock
+        if (liveSpaces.isEmpty()) return@withLock AgendaGoogleTasksSyncOutcome()
 
         val primaryEmail = when (val acc = driveAuth.account.value) {
             is DriveAccount.SignedIn -> acc.email
@@ -88,7 +121,7 @@ class AgendaGoogleTasksSyncService(
 
         val homeSpace = liveSpaces.firstOrNull { it.driveAccountEmail.isNullOrBlank() }
             ?: liveSpaces.minByOrNull { it.id }
-            ?: return@withLock
+            ?: return@withLock AgendaGoogleTasksSyncOutcome()
 
         val spacesByEmailKey = linkedMapOf<String, MutableList<SpaceEntity>>()
         val displayEmailByKey = linkedMapOf<String, String>()
@@ -113,29 +146,29 @@ class AgendaGoogleTasksSyncService(
 
         if (spacesByEmailKey.isEmpty()) {
             syncStateFlow.value = AgendaGoogleTasksSyncStatus.Idle
-            return@withLock
+            return@withLock AgendaGoogleTasksSyncOutcome()
         }
 
         syncStateFlow.value = AgendaGoogleTasksSyncStatus.Syncing
         var anySynced = false
         var anyNeedsReconnect = false
         var anyError: Exception? = null
+        var anyLocalChanged = false
+        var anyMappingsChanged = false
 
         try {
-            // Pull Drive agenda.json (tasks, tombstones, and googleTaskMappings) before reconciling
-            // with Google Tasks so another device's newly pushed tasks are never imported as duplicates.
-            beforeSync()
-
             for ((emailKey, accountSpaces) in spacesByEmailKey) {
                 val email = displayEmailByKey[emailKey] ?: emailKey
                 try {
-                    val fetched = syncAccount(email, accountSpaces)
-                    if (fetched) {
-                        needsReconnectEmailsFlow.value = needsReconnectEmailsFlow.value - emailKey
-                        anySynced = true
-                    } else {
+                    val accountOutcome = syncAccount(email, accountSpaces)
+                    if (accountOutcome == null) {
                         needsReconnectEmailsFlow.value = needsReconnectEmailsFlow.value + emailKey
                         anyNeedsReconnect = true
+                    } else {
+                        needsReconnectEmailsFlow.value = needsReconnectEmailsFlow.value - emailKey
+                        anySynced = true
+                        if (accountOutcome.localChanged) anyLocalChanged = true
+                        if (accountOutcome.mappingsChanged) anyMappingsChanged = true
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -143,6 +176,11 @@ class AgendaGoogleTasksSyncService(
                     throw offline
                 } catch (e: Exception) {
                     anyError = e
+                    syncLog?.record(
+                        AgendaSyncPhase.TASKS,
+                        AgendaSyncOutcomeKind.ERROR,
+                        "account=$email: ${e::class.simpleName}: ${e.message.orEmpty()}",
+                    )
                 }
             }
 
@@ -156,9 +194,15 @@ class AgendaGoogleTasksSyncService(
             throw cancelled
         } catch (_: DriveException.Offline) {
             syncStateFlow.value = AgendaGoogleTasksSyncStatus.Offline
+            syncLog?.record(AgendaSyncPhase.TASKS, AgendaSyncOutcomeKind.SKIP, "offline")
         } catch (e: Exception) {
             syncStateFlow.value = AgendaGoogleTasksSyncStatus.Error(e.message ?: "Tasks sync error")
+            syncLog?.record(AgendaSyncPhase.TASKS, AgendaSyncOutcomeKind.ERROR, "${e::class.simpleName}: ${e.message.orEmpty()}")
         }
+        AgendaGoogleTasksSyncOutcome(
+            localChanged = anyLocalChanged,
+            mappingsChanged = anyMappingsChanged,
+        )
     }
 
     fun clearNeedsReconnect(email: String) {
@@ -179,14 +223,18 @@ class AgendaGoogleTasksSyncService(
         val taskUuid: String,
         val subtaskId: String?,
         val title: String,
-        val notes: String?,
+        val parentTitle: String?,
         val dueIso: String?,
         val done: Boolean,
         val localUpdatedAt: Long,
     ) {
-        fun toDraft() = GoogleTaskDraft(
+        fun toDraft(existingRemoteNotes: String? = null) = GoogleTaskDraft(
             title = title,
-            notes = notes,
+            notes = formatNoteelusGoogleTaskNotes(
+                localKey = localKey,
+                parentTitle = parentTitle,
+                existingNotes = existingRemoteNotes,
+            ),
             dueIso = dueIso,
             completed = done,
         )
@@ -195,11 +243,11 @@ class AgendaGoogleTasksSyncService(
     private suspend fun syncAccount(
         email: String,
         spacesForAccount: List<SpaceEntity>,
-    ): Boolean {
+    ): AgendaGoogleTasksSyncOutcome? {
         val remoteTasks = try {
             api.listTasks(email, DEFAULT_TASK_LIST_ID)
         } catch (_: TasksScopeMissingException) {
-            return false
+            return null
         }
 
         val accountKey = email.lowercase()
@@ -209,80 +257,13 @@ class AgendaGoogleTasksSyncService(
 
         val allTasks = spacesForAccount.flatMap { agendaDao.allTasksForSpace(it.id) }
         val workingTasksByUuid = allTasks.associateBy { it.uuid }.toMutableMap()
-        val mappingsByLocalKey = agendaDao.googleTaskSyncsForAccount(accountKey)
-            .associateBy { it.localKey }
-            .toMutableMap()
+        val existingMappings = agendaDao.googleTaskSyncsForAccount(accountKey)
+        val mappedLocalKeys = existingMappings.mapTo(HashSet(existingMappings.size)) { it.localKey }
+
         var localChanged = false
         var mappingsChanged = false
 
-        fun hasLiveRemoteMapping(localKey: String): Boolean {
-            val mapping = mappingsByLocalKey[localKey] ?: return false
-            val remote = remoteById[mapping.googleTaskId] ?: return false
-            return !remote.deleted && !remote.hidden
-        }
-
-        suspend fun softDeleteDuplicateTask(
-            task: AgendaTaskEntity,
-            preserveRemoteForPhase2: Boolean,
-        ) {
-            val deleted = task.copy(deletedAt = now, updatedAt = now)
-            agendaDao.upsertTask(deleted)
-            workingTasksByUuid[task.uuid] = deleted
-            localChanged = true
-            val localKey = "task:${task.uuid}"
-            if (preserveRemoteForPhase2 && localKey in mappingsByLocalKey) {
-                agendaDao.deleteGoogleTaskSync(accountKey, localKey)
-                mappingsByLocalKey.remove(localKey)
-                mappingsChanged = true
-            }
-        }
-
-        // Phase 0a: If multiple local items share the same googleTaskId (e.g. merged from two devices),
-        // keep the canonical winner and soft-delete any bare duplicate task instead of re-pushing it.
-        val mappingsByRemoteId = mappingsByLocalKey.values.groupBy { it.googleTaskId }
-        for ((_, sharedMappings) in mappingsByRemoteId) {
-            if (sharedMappings.size <= 1) continue
-            val ranked = sharedMappings.sortedWith(
-                compareByDescending<AgendaGoogleTaskSyncEntity> { workingTasksByUuid[it.taskUuid]?.deletedAt == null }
-                    .thenByDescending { it.subtaskId != null }
-                    .thenByDescending { workingTasksByUuid[it.taskUuid]?.hasRichNoteelusData() == true }
-                    .thenByDescending {
-                        val t = workingTasksByUuid[it.taskUuid]
-                        t != null && (t.done || AgendaBoardStatus.fromWire(t.boardStatus) != AgendaBoardStatus.TODO)
-                    }
-                    .thenBy { it.localKey }
-            )
-            val winner = ranked.first()
-            for (loser in ranked.drop(1)) {
-                agendaDao.deleteGoogleTaskSync(accountKey, loser.localKey)
-                mappingsByLocalKey.remove(loser.localKey)
-                mappingsChanged = true
-                if (loser.subtaskId == null && loser.taskUuid != winner.taskUuid) {
-                    val loserTask = workingTasksByUuid[loser.taskUuid]
-                    if (loserTask != null && loserTask.deletedAt == null && loserTask.isBareTask()) {
-                        val deleted = loserTask.copy(deletedAt = now, updatedAt = now)
-                        agendaDao.upsertTask(deleted)
-                        workingTasksByUuid[loserTask.uuid] = deleted
-                        localChanged = true
-                    }
-                }
-            }
-        }
-
-        // Phase 0b: Clean up bare top-level phantom subtasks and duplicate tasks (always keeping a survivor).
-        val localDuplicates = findDuplicateBareTasks(
-            allTasks = workingTasksByUuid.values,
-            hasLiveRemoteMapping = ::hasLiveRemoteMapping,
-        )
-        for (candidate in localDuplicates) {
-            softDeleteDuplicateTask(candidate.task, preserveRemoteForPhase2 = candidate.preserveRemoteForPhase2)
-        }
-
-        val existingMappings = mappingsByLocalKey.values.toList()
-        val mappedLocalKeys = existingMappings.mapTo(HashSet(existingMappings.size)) { it.localKey }
-
         val desiredByLocalKey = linkedMapOf<String, DesiredTaskSyncItem>()
-        val allActiveSubtaskTitles = HashSet<String>()
         for (task in workingTasksByUuid.values) {
             if (task.deletedAt != null) continue
             val isTaskDone = task.done || AgendaBoardStatus.fromWire(task.boardStatus) == AgendaBoardStatus.DONE
@@ -297,7 +278,7 @@ class AgendaGoogleTasksSyncService(
                     taskUuid = task.uuid,
                     subtaskId = null,
                     title = task.title,
-                    notes = null,
+                    parentTitle = null,
                     dueIso = task.dueDateIso ?: task.dateIso,
                     done = isTaskDone,
                     localUpdatedAt = task.updatedAt,
@@ -306,8 +287,6 @@ class AgendaGoogleTasksSyncService(
 
             val subtasks = AgendaSubtaskCodec.decode(task.subtasksJson)
             for (sub in subtasks) {
-                val normSubTitle = sub.title.trim().lowercase()
-                if (normSubTitle.isNotEmpty()) allActiveSubtaskTitles += normSubTitle
                 val subDueIso = sub.dueDateIso ?: continue
                 val subKey = "sub:${task.uuid}:${sub.id}"
                 if (!isArchived || subKey in mappedLocalKeys) {
@@ -317,90 +296,27 @@ class AgendaGoogleTasksSyncService(
                         taskUuid = task.uuid,
                         subtaskId = sub.id,
                         title = sub.title,
-                        notes = task.title.takeIf { it.isNotBlank() },
+                        parentTitle = task.title.takeIf { it.isNotBlank() },
                         dueIso = subDueIso,
                         done = sub.done,
-                        localUpdatedAt = task.updatedAt,
+                        localUpdatedAt = sub.updatedAt.takeIf { it > 0L } ?: task.updatedAt,
                     )
                 }
             }
         }
 
-        val activeMappedRemoteIds = existingMappings.asSequence()
-            .filter { m ->
-                m.localKey in desiredByLocalKey &&
-                    remoteById[m.googleTaskId]?.let { !it.deleted && !it.hidden } == true
-            }
-            .map { it.googleTaskId }
-            .toHashSet()
-
-        data class HandledEntry(
-            val item: DesiredTaskSyncItem,
-            val mapping: AgendaGoogleTaskSyncEntity,
-        )
+        val liveRemotesByTag = linkedMapOf<String, MutableList<GoogleTaskItem>>()
+        for (remote in remoteTasks.sortedBy { it.id }) {
+            if (remote.deleted || remote.hidden || remote.parent != null) continue
+            val tagKey = extractNoteelusLocalKey(remote.notes) ?: continue
+            liveRemotesByTag.getOrPut(tagKey) { mutableListOf() }.add(remote)
+        }
 
         val handledLocalKeys = HashSet<String>()
         val handledRemoteIds = HashSet<String>()
-        val handledBySignature = linkedMapOf<Pair<String, String?>, HandledEntry>()
-        val handledSubtasksByTitleAndParent = linkedMapOf<Pair<String, String>, HandledEntry>()
-        val handledByTitle = linkedMapOf<String, MutableList<HandledEntry>>()
+        val handledMappingsByLocalKey = linkedMapOf<String, AgendaGoogleTaskSyncEntity>()
 
-        fun recordHandledItem(
-            title: String,
-            dueIso: String?,
-            notes: String?,
-            item: DesiredTaskSyncItem,
-            mapping: AgendaGoogleTaskSyncEntity,
-        ) {
-            val normTitle = title.trim().lowercase()
-            if (normTitle.isEmpty()) return
-            val entry = HandledEntry(item, mapping)
-            val sigKey = normTitle to dueIso
-            val existingSig = handledBySignature[sigKey]
-            if (existingSig == null || existingSig.item.localKey == item.localKey) {
-                handledBySignature[sigKey] = entry
-            }
-            val titleList = handledByTitle.getOrPut(normTitle) { mutableListOf() }
-            val existingIdx = titleList.indexOfFirst { it.item.localKey == item.localKey }
-            if (existingIdx >= 0) {
-                titleList[existingIdx] = entry
-            } else {
-                titleList.add(entry)
-            }
-            val normNotes = notes?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
-            if (item.subtaskId != null && normNotes != null) {
-                val subKey = normTitle to normNotes
-                val existingSub = handledSubtasksByTitleAndParent[subKey]
-                if (existingSub == null || existingSub.item.localKey == item.localKey) {
-                    handledSubtasksByTitleAndParent[subKey] = entry
-                }
-            }
-        }
-
-        fun findSurvivingRemoteFor(desired: DesiredTaskSyncItem): GoogleTaskItem? {
-            val desiredTitleNorm = desired.title.trim().lowercase()
-            if (desiredTitleNorm.isEmpty()) return null
-            val desiredNotesNorm = desired.notes?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
-            val candidates = remoteTasks.filter { r ->
-                !r.deleted && !r.hidden && r.parent == null &&
-                    r.id !in handledRemoteIds && r.id !in activeMappedRemoteIds &&
-                    r.title.trim().lowercase() == desiredTitleNorm
-            }
-            if (candidates.isEmpty()) return null
-            val exactDue = candidates.filter { it.dueIso == desired.dueIso }
-            if (exactDue.isNotEmpty()) {
-                return exactDue.filter { it.notes?.trim()?.lowercase()?.takeIf { n -> n.isNotEmpty() } == desiredNotesNorm }
-                    .minByOrNull { it.id }
-                    ?: exactDue.minByOrNull { it.id }
-            }
-            if (desired.subtaskId != null && desiredNotesNorm != null) {
-                return candidates.filter { it.notes?.trim()?.lowercase()?.takeIf { n -> n.isNotEmpty() } == desiredNotesNorm }
-                    .minByOrNull { it.id }
-            }
-            return null
-        }
-
-        // Phase 1: Reconcile existing mappings (prioritizing active desired items & subtasks on duplicate googleTaskId)
+        // Phase 1: Reconcile existing mappings by exact googleTaskId
         val orderedMappings = existingMappings.sortedWith(
             compareByDescending<AgendaGoogleTaskSyncEntity> { it.localKey in desiredByLocalKey }
                 .thenByDescending { it.subtaskId != null }
@@ -415,6 +331,7 @@ class AgendaGoogleTasksSyncService(
             }
             handledLocalKeys += mapping.localKey
             handledRemoteIds += mapping.googleTaskId
+
             val desired = desiredByLocalKey[mapping.localKey]
             val remote = remoteById[mapping.googleTaskId]
 
@@ -428,51 +345,55 @@ class AgendaGoogleTasksSyncService(
             }
 
             if (remote == null || remote.deleted) {
-                // If another active remote copy exists (e.g. concurrent deduplication), rebind instead of deleting locally.
-                val surviving = findSurvivingRemoteFor(desired)
-                if (surviving != null) {
-                    handledRemoteIds += surviving.id
+                // Rebind if another active remote copy carries the exact same [noteelus:<localKey>] ID tag.
+                val survivingByTag = liveRemotesByTag[mapping.localKey]
+                    ?.firstOrNull { it.id !in handledRemoteIds }
+                if (survivingByTag != null) {
+                    handledRemoteIds += survivingByTag.id
+                    val draft = desired.toDraft(existingRemoteNotes = survivingByTag.notes)
                     val finalRemote = if (
-                        surviving.title != desired.title ||
-                        surviving.completed != desired.done ||
-                        surviving.notes != desired.notes ||
-                        surviving.dueIso != desired.dueIso
+                        survivingByTag.title != draft.title ||
+                        survivingByTag.completed != draft.completed ||
+                        survivingByTag.notes != draft.notes ||
+                        survivingByTag.dueIso != draft.dueIso
                     ) {
-                        api.patchTask(email, surviving.id, desired.toDraft(), mapping.taskListId)
+                        api.patchTask(email, survivingByTag.id, draft, mapping.taskListId)
                     } else {
-                        surviving
+                        survivingByTag
                     }
                     val rebound = mapping.copy(
                         accountEmail = accountKey,
-                        googleTaskId = surviving.id,
+                        googleTaskId = survivingByTag.id,
                         lastSyncedTitle = desired.title,
                         lastSyncedDueIso = desired.dueIso,
                         lastSyncedDone = desired.done,
                         lastSyncedLocalUpdatedAt = desired.localUpdatedAt,
-                        lastSyncedRemoteUpdatedAt = maxOf(finalRemote.updatedMs, surviving.updatedMs),
+                        lastSyncedRemoteUpdatedAt = maxOf(finalRemote.updatedMs, survivingByTag.updatedMs),
                     )
                     agendaDao.upsertGoogleTaskSync(rebound)
+                    handledMappingsByLocalKey[mapping.localKey] = rebound
                     mappingsChanged = true
-                    recordHandledItem(desired.title, desired.dueIso, desired.notes, desired, rebound)
                     continue
                 }
 
+                // Only propagate confirmed remote deletions (`remote.deleted == true`) that aren't superseded
+                // by a newer local edit, and NEVER delete rich Noteelus tasks (subtasks or links).
+                val confirmedRemoteDelete = remote != null && remote.deleted &&
+                    (remote.updatedMs == 0L || remote.updatedMs >= desired.localUpdatedAt)
                 val parent = workingTasksByUuid[mapping.taskUuid]
-                val remotelyDeletedAfterLocalEdit =
-                    remote == null || remote.updatedMs == 0L || remote.updatedMs >= desired.localUpdatedAt
-                if (parent != null && parent.deletedAt == null) {
+                if (confirmedRemoteDelete && parent != null && parent.deletedAt == null) {
                     if (mapping.subtaskId == null) {
-                        if (!parent.hasRichNoteelusData() && remotelyDeletedAfterLocalEdit) {
+                        if (!parent.hasRichNoteelusData()) {
                             val deleted = parent.copy(deletedAt = now, updatedAt = now)
                             agendaDao.upsertTask(deleted)
                             workingTasksByUuid[parent.uuid] = deleted
                             localChanged = true
                         }
                     } else {
-                        val subtasks = AgendaSubtaskCodec.decode(parent.subtasksJson)
-                        if (subtasks.any { it.id == mapping.subtaskId && it.dueDateIso != null }) {
+                        val subtasks = AgendaSubtaskCodec.decodeRaw(parent.subtasksJson)
+                        if (subtasks.any { it.deletedAt == null && it.id == mapping.subtaskId && it.dueDateIso != null }) {
                             val updatedSubtasks = subtasks.map { st ->
-                                if (st.id == mapping.subtaskId) st.copy(dueDateIso = null) else st
+                                if (st.id == mapping.subtaskId) st.copy(dueDateIso = null, updatedAt = now) else st
                             }
                             val updatedParent = parent.copy(
                                 subtasksJson = AgendaSubtaskCodec.encode(updatedSubtasks),
@@ -489,7 +410,7 @@ class AgendaGoogleTasksSyncService(
                 continue
             }
 
-            val localDirty = desired.title != mapping.lastSyncedTitle ||
+            val localContentDirty = desired.title != mapping.lastSyncedTitle ||
                 desired.dueIso != mapping.lastSyncedDueIso ||
                 desired.done != mapping.lastSyncedDone
             val remoteDirty = (remote.updatedMs > mapping.lastSyncedRemoteUpdatedAt) && (
@@ -497,9 +418,15 @@ class AgendaGoogleTasksSyncService(
                     remote.dueIso != mapping.lastSyncedDueIso ||
                     remote.completed != mapping.lastSyncedDone
                 )
+            val needsTagPatch = extractNoteelusLocalKey(remote.notes) != mapping.localKey
 
-            if (localDirty && (!remoteDirty || desired.localUpdatedAt >= remote.updatedMs)) {
-                val patched = api.patchTask(email, mapping.googleTaskId, desired.toDraft(), mapping.taskListId)
+            if (localContentDirty && (!remoteDirty || desired.localUpdatedAt >= remote.updatedMs)) {
+                val patched = api.patchTask(
+                    email,
+                    mapping.googleTaskId,
+                    desired.toDraft(existingRemoteNotes = remote.notes),
+                    mapping.taskListId,
+                )
                 val updatedMapping = mapping.copy(
                     accountEmail = accountKey,
                     lastSyncedTitle = desired.title,
@@ -509,8 +436,8 @@ class AgendaGoogleTasksSyncService(
                     lastSyncedRemoteUpdatedAt = maxOf(patched.updatedMs, remote.updatedMs),
                 )
                 agendaDao.upsertGoogleTaskSync(updatedMapping)
+                handledMappingsByLocalKey[mapping.localKey] = updatedMapping
                 mappingsChanged = true
-                recordHandledItem(desired.title, desired.dueIso, desired.notes, desired, updatedMapping)
             } else if (remoteDirty) {
                 val parent = workingTasksByUuid[mapping.taskUuid]
                 val nextLocalUpdatedAt = maxOf(now, remote.updatedMs)
@@ -520,11 +447,9 @@ class AgendaGoogleTasksSyncService(
                         val nextStatus = when {
                             remote.completed -> AgendaBoardStatus.DONE.wire
                             AgendaBoardStatus.fromWire(parent.boardStatus) == AgendaBoardStatus.DONE -> AgendaBoardStatus.TODO.wire
-                            parent.boardStatus == null && remote.dueIso == null -> AgendaBoardStatus.TODO.wire
+                            parent.boardStatus == null -> AgendaBoardStatus.TODO.wire
                             else -> parent.boardStatus
                         }
-                        val nextDateIso = if (parent.dateIso != null && nextStatus == null) remote.dueIso else null
-                        val nextDueDateIso = if (nextStatus != null) remote.dueIso else parent.dueDateIso
                         val nextCompletedAt = if (remote.completed) {
                             parent.completedAt ?: remote.updatedMs.takeIf { it > 0L } ?: nextLocalUpdatedAt
                         } else {
@@ -534,8 +459,9 @@ class AgendaGoogleTasksSyncService(
                             title = cleanTitle,
                             done = remote.completed,
                             boardStatus = nextStatus,
-                            dateIso = nextDateIso,
-                            dueDateIso = nextDueDateIso,
+                            dateIso = null,
+                            weekIso = null,
+                            dueDateIso = remote.dueIso,
                             completedAt = nextCompletedAt,
                             updatedAt = nextLocalUpdatedAt,
                         )
@@ -543,16 +469,17 @@ class AgendaGoogleTasksSyncService(
                         workingTasksByUuid[parent.uuid] = updatedParent
                         localChanged = true
                     } else {
-                        val subtasks = AgendaSubtaskCodec.decode(parent.subtasksJson)
+                        val subtasks = AgendaSubtaskCodec.decodeRaw(parent.subtasksJson)
                         var foundSub = false
                         val updatedSubtasks = subtasks.map { st ->
-                            if (st.id == mapping.subtaskId) {
+                            if (st.deletedAt == null && st.id == mapping.subtaskId) {
                                 foundSub = true
                                 val cleanTitle = remote.title.trim().ifBlank { st.title }
                                 st.copy(
                                     title = cleanTitle,
                                     done = remote.completed,
                                     dueDateIso = remote.dueIso,
+                                    updatedAt = nextLocalUpdatedAt,
                                 )
                             } else {
                                 st
@@ -569,54 +496,56 @@ class AgendaGoogleTasksSyncService(
                         }
                     }
                 }
+                var finalRemoteUpdatedMs = remote.updatedMs
+                if (needsTagPatch) {
+                    val taggedDraft = GoogleTaskDraft(
+                        title = remote.title,
+                        notes = formatNoteelusGoogleTaskNotes(
+                            localKey = mapping.localKey,
+                            parentTitle = desired.parentTitle,
+                            existingNotes = remote.notes,
+                        ),
+                        dueIso = remote.dueIso,
+                        completed = remote.completed,
+                    )
+                    val patched = api.patchTask(email, mapping.googleTaskId, taggedDraft, mapping.taskListId)
+                    finalRemoteUpdatedMs = maxOf(patched.updatedMs, remote.updatedMs)
+                }
                 val updatedMapping = mapping.copy(
                     accountEmail = accountKey,
                     lastSyncedTitle = remote.title,
                     lastSyncedDueIso = remote.dueIso,
                     lastSyncedDone = remote.completed,
                     lastSyncedLocalUpdatedAt = nextLocalUpdatedAt,
-                    lastSyncedRemoteUpdatedAt = remote.updatedMs,
+                    lastSyncedRemoteUpdatedAt = finalRemoteUpdatedMs,
                 )
                 agendaDao.upsertGoogleTaskSync(updatedMapping)
+                handledMappingsByLocalKey[mapping.localKey] = updatedMapping
                 mappingsChanged = true
-                recordHandledItem(remote.title, remote.dueIso, desired.notes, desired, updatedMapping)
+            } else if (needsTagPatch) {
+                val patched = api.patchTask(
+                    email,
+                    mapping.googleTaskId,
+                    desired.toDraft(existingRemoteNotes = remote.notes),
+                    mapping.taskListId,
+                )
+                val updatedMapping = mapping.copy(
+                    accountEmail = accountKey,
+                    lastSyncedRemoteUpdatedAt = maxOf(patched.updatedMs, remote.updatedMs),
+                )
+                agendaDao.upsertGoogleTaskSync(updatedMapping)
+                handledMappingsByLocalKey[mapping.localKey] = updatedMapping
+                mappingsChanged = true
             } else {
-                recordHandledItem(desired.title, desired.dueIso, desired.notes, desired, mapping)
+                handledMappingsByLocalKey[mapping.localKey] = mapping
             }
         }
 
-        // Phase 2: Match, deduplicate (canonical smallest ID wins), or import unmapped remote tasks
+        // Phase 2: Reconcile unmapped active remote tasks strictly by [noteelus:<localKey>] tag
         val defaultSpaceId = (
             spacesForAccount.firstOrNull { it.driveAccountEmail.isNullOrBlank() }
                 ?: spacesForAccount.first()
             ).id
-
-        val latestTombstoneDeletedAtByTitle = linkedMapOf<String, Long>()
-        for (task in workingTasksByUuid.values) {
-            val deletedAt = task.deletedAt ?: continue
-            val normTitle = task.title.trim().lowercase()
-            if (normTitle.isEmpty()) continue
-            val prev = latestTombstoneDeletedAtByTitle[normTitle]
-            if (prev == null || deletedAt > prev) {
-                latestTombstoneDeletedAtByTitle[normTitle] = deletedAt
-            }
-        }
-
-        val unmappedDesiredBySignature = linkedMapOf<Pair<String, String?>, MutableList<DesiredTaskSyncItem>>()
-        val unmappedSubtasksByTitleAndParent = linkedMapOf<Pair<String, String>, MutableList<DesiredTaskSyncItem>>()
-        val unmappedDesiredByTitle = linkedMapOf<String, MutableList<DesiredTaskSyncItem>>()
-        for (desired in desiredByLocalKey.values) {
-            if (desired.localKey in handledLocalKeys) continue
-            val normTitle = desired.title.trim().lowercase()
-            if (normTitle.isEmpty()) continue
-            val sig = normTitle to desired.dueIso
-            unmappedDesiredBySignature.getOrPut(sig) { mutableListOf() }.add(desired)
-            unmappedDesiredByTitle.getOrPut(normTitle) { mutableListOf() }.add(desired)
-            val normNotes = desired.notes?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
-            if (desired.subtaskId != null && normNotes != null) {
-                unmappedSubtasksByTitleAndParent.getOrPut(normTitle to normNotes) { mutableListOf() }.add(desired)
-            }
-        }
 
         for (remote in remoteTasks.sortedBy { it.id }) {
             if (remote.id in handledRemoteIds) continue
@@ -625,120 +554,101 @@ class AgendaGoogleTasksSyncService(
                 continue
             }
 
-            val normTitle = remote.title.trim().lowercase()
-            val normNotes = remote.notes?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
-            val sig = normTitle to remote.dueIso
-            val matched = unmappedDesiredBySignature[sig]?.firstOrNull { it.localKey !in handledLocalKeys }
-                ?: normNotes?.let { pn ->
-                    unmappedSubtasksByTitleAndParent[normTitle to pn]?.firstOrNull { it.localKey !in handledLocalKeys }
-                }
-                ?: unmappedDesiredByTitle[normTitle]?.firstOrNull { item ->
-                    item.localKey !in handledLocalKeys && (
-                        item.subtaskId != null ||
-                            item.dueIso == remote.dueIso ||
-                            item.dueIso == null ||
-                            remote.dueIso == null
+            val tagKey = extractNoteelusLocalKey(remote.notes)
+            if (tagKey != null) {
+                // Case 2a: Already handled this Noteelus item -> duplicate concurrent push; canonical smallest googleTaskId wins.
+                val existingMapping = handledMappingsByLocalKey[tagKey]
+                val existingDesired = desiredByLocalKey[tagKey]
+                if (existingMapping != null && existingDesired != null) {
+                    if (remote.id < existingMapping.googleTaskId) {
+                        val draft = existingDesired.toDraft(existingRemoteNotes = remote.notes)
+                        val finalRemote = if (
+                            remote.title != draft.title ||
+                            remote.completed != draft.completed ||
+                            remote.notes != draft.notes ||
+                            remote.dueIso != draft.dueIso
+                        ) {
+                            api.patchTask(email, remote.id, draft, existingMapping.taskListId)
+                        } else {
+                            remote
+                        }
+                        val rebound = existingMapping.copy(
+                            accountEmail = accountKey,
+                            googleTaskId = remote.id,
+                            lastSyncedTitle = existingDesired.title,
+                            lastSyncedDueIso = existingDesired.dueIso,
+                            lastSyncedDone = existingDesired.done,
+                            lastSyncedLocalUpdatedAt = existingDesired.localUpdatedAt,
+                            lastSyncedRemoteUpdatedAt = maxOf(finalRemote.updatedMs, remote.updatedMs),
                         )
-                }
-            if (matched != null) {
-                handledLocalKeys += matched.localKey
-                handledRemoteIds += remote.id
-                val finalRemote = if (
-                    remote.completed != matched.done ||
-                    remote.notes != matched.notes ||
-                    remote.dueIso != matched.dueIso
-                ) {
-                    api.patchTask(email, remote.id, matched.toDraft(), DEFAULT_TASK_LIST_ID)
-                } else {
-                    remote
-                }
-                val newMapping = AgendaGoogleTaskSyncEntity(
-                    accountEmail = accountKey,
-                    localKey = matched.localKey,
-                    spaceId = matched.spaceId,
-                    taskUuid = matched.taskUuid,
-                    subtaskId = matched.subtaskId,
-                    taskListId = DEFAULT_TASK_LIST_ID,
-                    googleTaskId = remote.id,
-                    lastSyncedTitle = matched.title,
-                    lastSyncedDueIso = matched.dueIso,
-                    lastSyncedDone = matched.done,
-                    lastSyncedLocalUpdatedAt = matched.localUpdatedAt,
-                    lastSyncedRemoteUpdatedAt = maxOf(finalRemote.updatedMs, remote.updatedMs),
-                )
-                agendaDao.upsertGoogleTaskSync(newMapping)
-                mappingsChanged = true
-                recordHandledItem(matched.title, matched.dueIso, matched.notes, matched, newMapping)
-                continue
-            }
-
-            // Deduplicate remote Google Tasks that mirror an already-handled local task or subtask.
-            // Canonical smallest googleTaskId always survives so concurrent devices converge on the same ID.
-            val existingEntry = handledBySignature[sig]?.takeIf { entry ->
-                normNotes == null || normNotes == entry.item.notes?.trim()?.lowercase()
-            } ?: normNotes?.let { pn -> handledSubtasksByTitleAndParent[normTitle to pn] }
-                ?: handledByTitle[normTitle]?.firstOrNull { entry ->
-                    entry.item.subtaskId != null ||
-                        entry.item.dueIso == remote.dueIso ||
-                        entry.item.dueIso == null ||
-                        remote.dueIso == null
+                        agendaDao.upsertGoogleTaskSync(rebound)
+                        api.deleteTask(email, existingMapping.googleTaskId, existingMapping.taskListId)
+                        handledMappingsByLocalKey[tagKey] = rebound
+                        mappingsChanged = true
+                    } else {
+                        api.deleteTask(email, remote.id, DEFAULT_TASK_LIST_ID)
+                    }
+                    handledRemoteIds += remote.id
+                    continue
                 }
 
-            if (existingEntry != null) {
-                val currentRemoteId = existingEntry.mapping.googleTaskId
-                if (remote.id < currentRemoteId) {
-                    val item = existingEntry.item
+                // Case 2b: Matches an active unmapped local Noteelus item -> bind cleanly by exact ID.
+                if (existingDesired != null && tagKey !in handledLocalKeys) {
+                    val draft = existingDesired.toDraft(existingRemoteNotes = remote.notes)
                     val finalRemote = if (
-                        remote.title != item.title ||
-                        remote.completed != item.done ||
-                        remote.notes != item.notes ||
-                        remote.dueIso != item.dueIso
+                        remote.title != draft.title ||
+                        remote.completed != draft.completed ||
+                        remote.notes != draft.notes ||
+                        remote.dueIso != draft.dueIso
                     ) {
-                        api.patchTask(email, remote.id, item.toDraft(), existingEntry.mapping.taskListId)
+                        api.patchTask(email, remote.id, draft, DEFAULT_TASK_LIST_ID)
                     } else {
                         remote
                     }
-                    val rebound = existingEntry.mapping.copy(
+                    val bound = AgendaGoogleTaskSyncEntity(
                         accountEmail = accountKey,
+                        localKey = existingDesired.localKey,
+                        spaceId = existingDesired.spaceId,
+                        taskUuid = existingDesired.taskUuid,
+                        subtaskId = existingDesired.subtaskId,
+                        taskListId = DEFAULT_TASK_LIST_ID,
                         googleTaskId = remote.id,
-                        lastSyncedTitle = item.title,
-                        lastSyncedDueIso = item.dueIso,
-                        lastSyncedDone = item.done,
-                        lastSyncedLocalUpdatedAt = item.localUpdatedAt,
+                        lastSyncedTitle = existingDesired.title,
+                        lastSyncedDueIso = existingDesired.dueIso,
+                        lastSyncedDone = existingDesired.done,
+                        lastSyncedLocalUpdatedAt = existingDesired.localUpdatedAt,
                         lastSyncedRemoteUpdatedAt = maxOf(finalRemote.updatedMs, remote.updatedMs),
                     )
-                    agendaDao.upsertGoogleTaskSync(rebound)
-                    api.deleteTask(email, currentRemoteId, existingEntry.mapping.taskListId)
-                    recordHandledItem(item.title, item.dueIso, item.notes, item, rebound)
+                    agendaDao.upsertGoogleTaskSync(bound)
+                    handledLocalKeys += existingDesired.localKey
+                    handledRemoteIds += remote.id
+                    handledMappingsByLocalKey[tagKey] = bound
                     mappingsChanged = true
-                } else {
-                    api.deleteTask(email, remote.id, DEFAULT_TASK_LIST_ID)
+                    continue
                 }
+
+                // Case 2c: Known Noteelus task UUID that was tombstoned or whose subtask was unscheduled/deleted -> remove remote copy.
+                val taggedTaskUuid = extractTaskUuidFromLocalKey(tagKey)
+                if (taggedTaskUuid != null && taggedTaskUuid in workingTasksByUuid) {
+                    api.deleteTask(email, remote.id, DEFAULT_TASK_LIST_ID)
+                    handledRemoteIds += remote.id
+                    continue
+                }
+
+                // Case 2d: Tagged by another Noteelus device whose Drive sync hasn't arrived yet -> skip safely (never duplicate or delete).
                 handledRemoteIds += remote.id
                 continue
             }
 
-            // Never import an orphan remote copy of an undated local subtask as a top-level task.
-            if (normTitle in allActiveSubtaskTitles) {
-                api.deleteTask(email, remote.id, DEFAULT_TASK_LIST_ID)
-                handledRemoteIds += remote.id
-                continue
-            }
-
-            // Never resurrect a task that was already deleted in Noteelus after this Google Task's last edit.
-            val tombstoneDeletedAt = latestTombstoneDeletedAtByTitle[normTitle]
-            if (tombstoneDeletedAt != null && remote.updatedMs in 1L..tombstoneDeletedAt) {
-                api.deleteTask(email, remote.id, DEFAULT_TASK_LIST_ID)
-                handledRemoteIds += remote.id
-                continue
-            }
-
+            // Untagged remote Google Task: genuine task created directly in Google Tasks -> import as a unified board task.
             val newUuid = Uuid.random().toString()
             val cleanTitle = remote.title.trim()
             val pos = agendaDao.nextTaskPosition(defaultSpaceId)
             val newTask = AgendaTaskEntity(
                 uuid = newUuid,
                 spaceId = defaultSpaceId,
+                dateIso = null,
+                weekIso = null,
                 title = cleanTitle,
                 done = remote.completed,
                 position = pos,
@@ -749,20 +659,22 @@ class AgendaGoogleTasksSyncService(
             )
             agendaDao.upsertTask(newTask)
             workingTasksByUuid[newUuid] = newTask
-            val importedItem = DesiredTaskSyncItem(
-                localKey = "task:$newUuid",
-                spaceId = defaultSpaceId,
-                taskUuid = newUuid,
-                subtaskId = null,
-                title = cleanTitle,
-                notes = remote.notes?.trim()?.takeIf { it.isNotEmpty() },
-                dueIso = remote.dueIso,
-                done = remote.completed,
-                localUpdatedAt = now,
+
+            val localKey = "task:$newUuid"
+            val taggedRemote = api.patchTask(
+                email,
+                remote.id,
+                GoogleTaskDraft(
+                    title = cleanTitle,
+                    notes = formatNoteelusGoogleTaskNotes(localKey = localKey, existingNotes = remote.notes),
+                    dueIso = remote.dueIso,
+                    completed = remote.completed,
+                ),
+                DEFAULT_TASK_LIST_ID,
             )
             val importedMapping = AgendaGoogleTaskSyncEntity(
                 accountEmail = accountKey,
-                localKey = importedItem.localKey,
+                localKey = localKey,
                 spaceId = defaultSpaceId,
                 taskUuid = newUuid,
                 subtaskId = null,
@@ -772,21 +684,21 @@ class AgendaGoogleTasksSyncService(
                 lastSyncedDueIso = remote.dueIso,
                 lastSyncedDone = remote.completed,
                 lastSyncedLocalUpdatedAt = now,
-                lastSyncedRemoteUpdatedAt = remote.updatedMs,
+                lastSyncedRemoteUpdatedAt = maxOf(taggedRemote.updatedMs, remote.updatedMs),
             )
             agendaDao.upsertGoogleTaskSync(importedMapping)
-            handledLocalKeys += importedItem.localKey
+            handledLocalKeys += localKey
             handledRemoteIds += remote.id
-            recordHandledItem(cleanTitle, remote.dueIso, importedItem.notes, importedItem, importedMapping)
+            handledMappingsByLocalKey[localKey] = importedMapping
             localChanged = true
             mappingsChanged = true
         }
 
-        // Phase 3: Push unmapped desired local items
+        // Phase 3: Push unmapped desired local items with deterministic [noteelus:<localKey>] tags
         for (desired in desiredByLocalKey.values) {
             if (desired.localKey in handledLocalKeys) continue
             if (desired.title.isBlank()) continue
-            val created = api.insertTask(email, desired.toDraft(), DEFAULT_TASK_LIST_ID)
+            val created = api.insertTask(email, desired.toDraft(existingRemoteNotes = null), DEFAULT_TASK_LIST_ID)
             val createdMapping = AgendaGoogleTaskSyncEntity(
                 accountEmail = accountKey,
                 localKey = desired.localKey,
@@ -803,15 +715,23 @@ class AgendaGoogleTasksSyncService(
             )
             agendaDao.upsertGoogleTaskSync(createdMapping)
             handledLocalKeys += desired.localKey
-            recordHandledItem(desired.title, desired.dueIso, desired.notes, desired, createdMapping)
+            handledMappingsByLocalKey[desired.localKey] = createdMapping
             mappingsChanged = true
         }
 
+        syncLog?.record(
+            AgendaSyncPhase.TASKS,
+            AgendaSyncOutcomeKind.OK,
+            "account=$email localChanged=$localChanged mappingsChanged=$mappingsChanged desired=${desiredByLocalKey.size}",
+        )
         if (localChanged) {
             onLocalUpdated()
         } else if (mappingsChanged) {
             onMappingsChanged()
         }
-        return true
+        return AgendaGoogleTasksSyncOutcome(
+            localChanged = localChanged,
+            mappingsChanged = mappingsChanged,
+        )
     }
 }

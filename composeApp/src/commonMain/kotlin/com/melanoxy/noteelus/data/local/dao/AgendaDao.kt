@@ -217,10 +217,10 @@ interface AgendaDao {
     )
     fun observeCalendarEventsInRange(spaceIds: List<Long>, startMs: Long, endMs: Long): Flow<List<AgendaCalendarEventCacheEntity>>
 
-    @Query("SELECT * FROM $AGENDA_CALENDAR_EVENT_CACHE_TABLE WHERE accountEmail = :accountEmail")
+    @Query("SELECT * FROM $AGENDA_CALENDAR_EVENT_CACHE_TABLE WHERE LOWER(accountEmail) = LOWER(:accountEmail)")
     suspend fun calendarEventsForAccount(accountEmail: String): List<AgendaCalendarEventCacheEntity>
 
-    @Query("SELECT * FROM $AGENDA_CALENDAR_EVENT_CACHE_TABLE WHERE accountEmail = :accountEmail AND calendarId = :calendarId")
+    @Query("SELECT * FROM $AGENDA_CALENDAR_EVENT_CACHE_TABLE WHERE LOWER(accountEmail) = LOWER(:accountEmail) AND calendarId = :calendarId")
     suspend fun calendarEventsForCalendar(accountEmail: String, calendarId: String): List<AgendaCalendarEventCacheEntity>
 
     @Query(
@@ -237,10 +237,10 @@ interface AgendaDao {
     )
     suspend fun activeCalendarEventsForSpaces(spaceIds: List<Long>): List<AgendaCalendarEventCacheEntity>
 
-    @Query("SELECT * FROM $AGENDA_CALENDAR_EVENT_CACHE_TABLE WHERE accountEmail = :accountEmail AND dirtyOp IS NOT NULL")
+    @Query("SELECT * FROM $AGENDA_CALENDAR_EVENT_CACHE_TABLE WHERE LOWER(accountEmail) = LOWER(:accountEmail) AND dirtyOp IS NOT NULL")
     suspend fun dirtyCalendarEventsForAccount(accountEmail: String): List<AgendaCalendarEventCacheEntity>
 
-    @Query("SELECT * FROM $AGENDA_CALENDAR_EVENT_CACHE_TABLE WHERE accountEmail = :accountEmail AND calendarId = :calendarId AND eventId = :eventId")
+    @Query("SELECT * FROM $AGENDA_CALENDAR_EVENT_CACHE_TABLE WHERE LOWER(accountEmail) = LOWER(:accountEmail) AND calendarId = :calendarId AND eventId = :eventId")
     suspend fun calendarEventByKey(accountEmail: String, calendarId: String, eventId: String): AgendaCalendarEventCacheEntity?
 
     @Upsert
@@ -249,16 +249,16 @@ interface AgendaDao {
     @Upsert
     suspend fun upsertCalendarEvents(events: List<AgendaCalendarEventCacheEntity>)
 
-    @Query("DELETE FROM $AGENDA_CALENDAR_EVENT_CACHE_TABLE WHERE accountEmail = :accountEmail AND calendarId = :calendarId AND eventId = :eventId")
+    @Query("DELETE FROM $AGENDA_CALENDAR_EVENT_CACHE_TABLE WHERE LOWER(accountEmail) = LOWER(:accountEmail) AND calendarId = :calendarId AND eventId = :eventId")
     suspend fun deleteCalendarEventByKey(accountEmail: String, calendarId: String, eventId: String)
 
-    @Query("DELETE FROM $AGENDA_CALENDAR_EVENT_CACHE_TABLE WHERE accountEmail = :accountEmail AND calendarId = :calendarId")
+    @Query("DELETE FROM $AGENDA_CALENDAR_EVENT_CACHE_TABLE WHERE LOWER(accountEmail) = LOWER(:accountEmail) AND calendarId = :calendarId")
     suspend fun deleteCalendarEventsForCalendar(accountEmail: String, calendarId: String)
 
-    @Query("DELETE FROM $AGENDA_CALENDAR_EVENT_CACHE_TABLE WHERE accountEmail = :accountEmail AND calendarId = :calendarId AND dirtyOp IS NULL")
+    @Query("DELETE FROM $AGENDA_CALENDAR_EVENT_CACHE_TABLE WHERE LOWER(accountEmail) = LOWER(:accountEmail) AND calendarId = :calendarId AND dirtyOp IS NULL")
     suspend fun deleteCleanCalendarEventsForCalendar(accountEmail: String, calendarId: String)
 
-    @Query("DELETE FROM $AGENDA_CALENDAR_EVENT_CACHE_TABLE WHERE accountEmail = :accountEmail")
+    @Query("DELETE FROM $AGENDA_CALENDAR_EVENT_CACHE_TABLE WHERE LOWER(accountEmail) = LOWER(:accountEmail)")
     suspend fun deleteAllCalendarEventsForAccount(accountEmail: String)
 
     // ---- Event Note Links ----
@@ -298,6 +298,9 @@ interface AgendaDao {
 
     @Query("DELETE FROM $AGENDA_GOOGLE_TASK_SYNC_TABLE WHERE LOWER(accountEmail) = LOWER(:accountEmail) AND localKey = :localKey")
     suspend fun deleteGoogleTaskSync(accountEmail: String, localKey: String)
+
+    @Query("DELETE FROM $AGENDA_GOOGLE_TASK_SYNC_TABLE WHERE spaceId = :spaceId AND taskUuid = :taskUuid")
+    suspend fun deleteGoogleTaskSyncsForTask(spaceId: Long, taskUuid: String)
 
     @Query("DELETE FROM $AGENDA_GOOGLE_TASK_SYNC_TABLE WHERE LOWER(accountEmail) = LOWER(:accountEmail)")
     suspend fun deleteGoogleTaskSyncsForAccount(accountEmail: String)

@@ -449,3 +449,18 @@ val MIGRATION_27_28 = object : Migration(27, 28) {
         connection.execSQL("ALTER TABLE `agenda_calendar_event_cache` ADD COLUMN `remindersEnabled` INTEGER NOT NULL DEFAULT 0")
     }
 }
+
+val MIGRATION_28_29 = object : Migration(28, 29) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            """
+            UPDATE `agenda_task`
+            SET `dueDateIso` = COALESCE(`dueDateIso`, `dateIso`),
+                `boardStatus` = COALESCE(`boardStatus`, CASE WHEN `done` = 1 THEN 'DONE' ELSE 'TODO' END),
+                `dateIso` = NULL,
+                `weekIso` = NULL
+            WHERE `boardStatus` IS NULL OR `dateIso` IS NOT NULL OR `weekIso` IS NOT NULL
+            """.trimIndent()
+        )
+    }
+}
