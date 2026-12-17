@@ -2464,4 +2464,25 @@
     <string name="agenda_event_days_count">%1$d j</string>
     <string name="agenda_event_prev_month_a11y">Mois précédent</string>
     <string name="agenda_event_next_month_a11y">Mois suivant</string>
+    <string name="lan_space_create_title">Nouvel espace LAN</string>
+    <string name="lan_space_create_with_peer_subtitle">Créer un espace LAN partagé et inviter %1$s.</string>
+    <string name="lan_space_password_optional_label">Mot de passe d’accès (facultatif)</string>
+    <string name="lan_space_password_optional_placeholder">Laisser vide pour un accès LAN ouvert</string>
+    <string name="lan_space_password_dialog_title">Mot de passe de l’espace LAN</string>
+    <string name="lan_space_password_dialog_text">Les pairs devront saisir ce mot de passe pour rejoindre ou synchroniser cet espace LAN.</string>
+    <string name="lan_space_set_password">Définir un mot de passe…</string>
+    <string name="lan_space_change_password">Modifier le mot de passe…</string>
+    <string name="lan_space_set_password_action">Enregistrer</string>
+    <string name="lan_space_remove_password">Supprimer le mot de passe</string>
+    <string name="lan_space_password_saved_snackbar">Mot de passe de l’espace LAN mis à jour</string>
+    <string name="lan_space_password_removed_snackbar">Mot de passe de l’espace LAN supprimé</string>
+    <string name="lan_space_enter_password">Saisir le mot de passe…</string>
+    <string name="lan_space_password_required">Mot de passe requis</string>
+    <string name="lan_space_join_password_title">Espace LAN protégé</string>
+    <string name="lan_space_join_password_message">Saisissez le mot de passe pour rejoindre « %1$s » (%2$s).</string>
+    <string name="lan_space_invite_password_message">%1$s vous invite à rejoindre l’espace LAN protégé « %2$s ».</string>
+    <string name="lan_space_unlock_title">Déverrouiller l’espace LAN</string>
+    <string name="lan_space_unlock_message">Saisissez le nouveau mot de passe de « %1$s » pour reprendre la synchronisation.</string>
+    <string name="lan_space_wrong_password">Mot de passe incorrect</string>
+    <string name="lan_space_peer_unreachable">Pair injoignable sur le réseau</string>
 </resources>

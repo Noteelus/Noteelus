@@ -2469,4 +2469,25 @@
     <string name="agenda_event_days_count">%1$d d</string>
     <string name="agenda_event_prev_month_a11y">Previous month</string>
     <string name="agenda_event_next_month_a11y">Next month</string>
+    <string name="lan_space_create_title">New LAN Space</string>
+    <string name="lan_space_create_with_peer_subtitle">Create a shared LAN Space and invite %1$s.</string>
+    <string name="lan_space_password_optional_label">Access password (optional)</string>
+    <string name="lan_space_password_optional_placeholder">Leave empty for open LAN access</string>
+    <string name="lan_space_password_dialog_title">LAN Space password</string>
+    <string name="lan_space_password_dialog_text">Peers will need this password to join or sync with this LAN Space.</string>
+    <string name="lan_space_set_password">Set password…</string>
+    <string name="lan_space_change_password">Change password…</string>
+    <string name="lan_space_set_password_action">Save password</string>
+    <string name="lan_space_remove_password">Remove password</string>
+    <string name="lan_space_password_saved_snackbar">LAN Space password updated</string>
+    <string name="lan_space_password_removed_snackbar">LAN Space password removed</string>
+    <string name="lan_space_enter_password">Enter password…</string>
+    <string name="lan_space_password_required">Password required</string>
+    <string name="lan_space_join_password_title">Protected LAN Space</string>
+    <string name="lan_space_join_password_message">Enter the password to join “%1$s” (%2$s).</string>
+    <string name="lan_space_invite_password_message">%1$s invited you to join the password-protected LAN Space “%2$s”.</string>
+    <string name="lan_space_unlock_title">Unlock LAN Space</string>
+    <string name="lan_space_unlock_message">Enter the new password for “%1$s” to resume syncing.</string>
+    <string name="lan_space_wrong_password">Incorrect password</string>
+    <string name="lan_space_peer_unreachable">Peer unreachable on the network</string>
 </resources>

@@ -1080,6 +1080,8 @@ fun ExplorerContent(
     val secondaryDriveEmails by actionBarUiState.secondaryDriveEmailsStateFlow.collectAsState()
     val lanPeers by actionBarUiState.lanPeersStateFlow.collectAsState()
     val lanRoomStatusByUuid by actionBarUiState.lanRoomStatusStateFlow.collectAsState()
+    val lanProtectedRoomUuids by actionBarUiState.lanProtectedRoomUuidsStateFlow.collectAsState()
+    val lanRoomAuthRequiredByUuid by actionBarUiState.lanRoomAuthRequiredStateFlow.collectAsState()
     val spaces = remember(spacesTree) { spacesTree.spaces.map { it.space } }
     val activeSpaceIndex = remember(spaces, spacesTree.activeSpaceId) {
         spaces.indexOfFirst { it.id == spacesTree.activeSpaceId }.coerceAtLeast(0)
@@ -1442,6 +1444,10 @@ fun ExplorerContent(
                         onDelete = { actionBarUiState.onActionClick(ActionBarAction.DeleteSpace(activeSpaceEntity.id)) },
                         lanStatus = lanRoomStatusByUuid[activeSpaceEntity.uuid],
                         onLeaveLanSpace = { actionBarUiState.onActionClick(ActionBarAction.LeaveLanSpace(activeSpaceEntity.id)) },
+                        isLanProtected = activeSpaceEntity.uuid in lanProtectedRoomUuids,
+                        lanAuthRequired = lanRoomAuthRequiredByUuid[activeSpaceEntity.uuid],
+                        onManageLanPassword = { actionBarUiState.onActionClick(ActionBarAction.ManageLanSpacePassword(activeSpaceEntity.id)) },
+                        onUnlockLanSpace = { actionBarUiState.onActionClick(ActionBarAction.UnlockLanSpace(activeSpaceEntity.id)) },
                         installedBrowsers = installedBrowsers,
                         linkBrowserOverrides = linkBrowserOverrides,
                         onSetLinkBrowser = { choice ->
@@ -1671,9 +1677,13 @@ fun ExplorerContent(
                         onDeleteSpace = { actionBarUiState.onActionClick(ActionBarAction.DeleteSpace(it)) },
                         lanPeers = lanPeers,
                         lanRoomStatusByUuid = lanRoomStatusByUuid,
+                        lanProtectedRoomUuids = lanProtectedRoomUuids,
+                        lanRoomAuthRequiredByUuid = lanRoomAuthRequiredByUuid,
                         onCreateLanSpace = { actionBarUiState.onActionClick(ActionBarAction.CreateLanSpace(it)) },
                         onJoinLanRoom = { room, peer -> actionBarUiState.onActionClick(ActionBarAction.JoinLanRoom(room, peer)) },
                         onLeaveLanSpace = { actionBarUiState.onActionClick(ActionBarAction.LeaveLanSpace(it)) },
+                        onManageLanPassword = { actionBarUiState.onActionClick(ActionBarAction.ManageLanSpacePassword(it)) },
+                        onUnlockLanSpace = { actionBarUiState.onActionClick(ActionBarAction.UnlockLanSpace(it)) },
                         installedBrowsers = installedBrowsers,
                         linkBrowserOverrides = linkBrowserOverrides,
                         onSetSpaceLinkBrowser = { spaceUuid, choice ->

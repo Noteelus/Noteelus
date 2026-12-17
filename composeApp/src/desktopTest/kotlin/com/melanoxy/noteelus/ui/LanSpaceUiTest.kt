@@ -16,6 +16,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.LAN_SPACE_ACCOUNT_SENTINEL
 import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.data.lock.InMemoryLockStore
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
@@ -34,8 +35,13 @@ import kotlinx.coroutines.withTimeout
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.a11y_space_new
 import noteelus.composeapp.generated.resources.a11y_space_new_with_lan
+import noteelus.composeapp.generated.resources.dialog_box_confirm_button
 import noteelus.composeapp.generated.resources.lan_space_badge
+import noteelus.composeapp.generated.resources.lan_space_create_title
 import noteelus.composeapp.generated.resources.lan_space_create_with_peer
+import noteelus.composeapp.generated.resources.lan_space_invite_accept
+import noteelus.composeapp.generated.resources.lan_space_join_password_title
+import noteelus.composeapp.generated.resources.lan_space_join_room
 import noteelus.composeapp.generated.resources.space_create_title
 import org.jetbrains.compose.resources.getString
 import java.util.Locale
@@ -123,13 +129,31 @@ class LanSpaceUiTest {
                     scene.popupCount == 1 && scene.popupTexts.any { it.first == createWithPeerText }
                 }
 
-                // Clicking "LAN Space with Pixel 9" creates a LAN Space slot & switches into it
+                // Clicking "LAN Space with Pixel 9" opens CreateLanSpaceDialog; confirm creation
                 val entryBounds = scene.popupTexts.first { it.first == createWithPeerText }.second
                 scene.clickAt(entryBounds.center.x, entryBounds.center.y)
-                app1.waitUntil("lan space created and active") {
-                    scene.clockMillis += 30
-                    scene.renderFrame()
-                    app1.noteRepository.getSpacesTreeFlow().first().activeBranch()?.space?.isLanSpace == true
+                app1.waitUntil("create LAN Space dialog opens") {
+                    app1.noteeManager.dialogs.lastOrNull()?.dialogTitleResourceId == Res.string.lan_space_create_title
+                }
+                val createDialog = app1.noteeManager.dialogs.last()
+                val confirmLabel = getString(Res.string.dialog_box_confirm_button)
+                TestScene(width = 560, height = 720, density = 1f) {
+                    NoteeTheme(themeMode = ThemeMode.Light) {
+                        createDialog.wholeContent!! { next -> if (next == null) app1.noteeManager.dialogs.clear() }
+                    }
+                }.use { dialogScene ->
+                    app1.waitUntil("confirm button renders") {
+                        dialogScene.clockMillis += 16
+                        dialogScene.renderFrame()
+                        dialogScene.texts.any { it.first == confirmLabel }
+                    }
+                    val confirmBounds = dialogScene.texts.first { it.first == confirmLabel }.second
+                    dialogScene.clickAt(confirmBounds.center.x, confirmBounds.center.y)
+                    app1.waitUntil("lan space created and active") {
+                        dialogScene.clockMillis += 30
+                        dialogScene.renderFrame()
+                        app1.noteRepository.getSpacesTreeFlow().first().activeBranch()?.space?.isLanSpace == true
+                    }
                 }
 
                 val renderedTexts = scene.texts.map { it.first }
@@ -151,6 +175,97 @@ class LanSpaceUiTest {
                 scene.clickOn(described(addPlainLabel))
                 val lastDialog = assertNotNull(app1.noteeManager.dialogs.lastOrNull())
                 assertEquals(Res.string.space_create_title, lastDialog.dialogTitleResourceId)
+            } finally {
+                scene.close()
+            }
+        } finally {
+            peerService.stop()
+            peerScope.cancel()
+            peerDb.close()
+            app1.lanSpaceService?.stop()
+            app1.close()
+        }
+    }
+
+    @Test
+    fun joiningPasswordProtectedLanRoomOpensPasswordPrompt(): Unit = runBlocking {
+        val app1 = EditorTestApp(
+            lanSpaceServiceFactory = { db, repo, scope ->
+                val t1 = FakeLanTransport(network, "ui-pwd-1", "iMac Pro", 6201)
+                LanSpaceService(
+                    transport = t1,
+                    database = db,
+                    noteRepository = repo,
+                    scope = scope,
+                    roomKeyStore = InMemoryLockStore(),
+                    passwordIterations = 1_000,
+                ).also { it.start() }
+            }
+        )
+        val peerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val peerDb = inMemoryNoteeDatabase()
+        val peerRepo = NoteRepositoryImp(
+            folderDao = peerDb.folderDao(),
+            noteDao = peerDb.noteDao(),
+            explorerOrderDao = peerDb.explorerOrderDao(),
+            trashDao = peerDb.trashDao(),
+            containerDao = peerDb.containerDao(),
+            applicationScope = peerScope,
+            autosaveDebounceMillis = 60_000,
+            appearanceState = AppearanceState(),
+            spaceDao = peerDb.spaceDao(),
+        )
+        val peerTransport = FakeLanTransport(network, "ui-pwd-2", "Pixel 9", 6202)
+        val peerService = LanSpaceService(
+            transport = peerTransport,
+            database = peerDb,
+            noteRepository = peerRepo,
+            scope = peerScope,
+            storage = InMemoryFileStorageManager(),
+            roomKeyStore = InMemoryLockStore(),
+            passwordIterations = 1_000,
+        )
+        peerService.start()
+        try {
+            app1.noteRepository.ensureDefaultSpace("Personal")
+            app1.noteRepository.createFolder(FolderEntity(name = "Notes"))
+            peerRepo.ensureDefaultSpace("Personal")
+            peerService.createLanSpace("Locked Studio", password = "secret")
+
+            val addWithLanLabel = getString(Res.string.a11y_space_new_with_lan)
+            val joinRoomText = getString(Res.string.lan_space_join_room, "Locked Studio", "Pixel 9")
+
+            val scene = TestScene(width = 560, height = 720, density = 1f) {
+                NoteeTheme(themeMode = ThemeMode.Light) {
+                    Column(Modifier.fillMaxSize()) {
+                        ExplorerContent(actionBarUiState = app1.sharedComponentViewModel.actionBarUiState)
+                    }
+                }
+            }
+            try {
+                app1.waitUntil("protected room discovered") {
+                    scene.clockMillis += 16
+                    scene.renderFrame()
+                    app1.lanSpaceService!!.discoveredPeersFlow.value.any { p ->
+                        p.activeRooms.any { it.roomName == "Locked Studio" && it.requiresPassword }
+                    } && scene.boundsOf(described(addWithLanLabel)) != null
+                }
+
+                scene.clickOn(described(addWithLanLabel))
+                app1.waitUntil("join menu entry appears") {
+                    scene.clockMillis += 30
+                    scene.renderFrame()
+                    scene.popupCount == 1 && scene.popupTexts.any { it.first == joinRoomText }
+                }
+
+                val joinBounds = scene.popupTexts.first { it.first == joinRoomText }.second
+                scene.clickAt(joinBounds.center.x, joinBounds.center.y)
+                app1.waitUntil("password prompt dialog opens") {
+                    app1.noteeManager.dialogs.lastOrNull()?.dialogTitleResourceId == Res.string.lan_space_join_password_title
+                }
+                val promptDialog = app1.noteeManager.dialogs.last()
+                assertNotNull(promptDialog.wholeContent)
+                assertEquals(Res.string.lan_space_join_password_title, promptDialog.dialogTitleResourceId)
             } finally {
                 scene.close()
             }

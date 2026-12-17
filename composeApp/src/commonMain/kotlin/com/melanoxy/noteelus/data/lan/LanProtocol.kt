@@ -17,6 +17,9 @@ data class LanRoomAnnouncement(
     val roomName: String,
     val accentColor: String? = null,
     val hostDeviceId: String,
+    val requiresPassword: Boolean = false,
+    val roomMetaUpdatedAtMillis: Long = 0L,
+    val passwordUpdatedAtMillis: Long = 0L,
 )
 
 @Serializable
@@ -69,7 +72,28 @@ data class LanInvitePrompt(
     val hostDeviceName: String,
     val host: String,
     val port: Int,
+    val requiresPassword: Boolean = false,
+    val roomMetaUpdatedAtMillis: Long = 0L,
 )
+
+@Serializable
+data class LanRoomAuthRequired(
+    val roomUuid: String,
+    val roomName: String,
+    val peerDeviceId: String,
+    val peerDeviceName: String,
+    val peerHost: String,
+    val peerPort: Int,
+    val saltBase64: String,
+    val iterations: Int,
+)
+
+sealed interface LanJoinResult {
+    data class Joined(val spaceId: Long, val roomName: String) : LanJoinResult
+    data object WrongPassword : LanJoinResult
+    data object PeerUnreachable : LanJoinResult
+    data object Failed : LanJoinResult
+}
 
 @Serializable
 data class LanContainerDto(
@@ -119,6 +143,10 @@ sealed interface LanMessage {
         val roomName: String,
         val accentColor: String? = null,
         val tcpPort: Int = 0,
+        val clientNonce: String? = null,
+        val requiresPassword: Boolean = false,
+        val verifyOnly: Boolean = false,
+        val roomMetaUpdatedAtMillis: Long = 0L,
     ) : LanMessage
 
     @Serializable
@@ -130,6 +158,47 @@ sealed interface LanMessage {
         val hostDeviceId: String,
         val hostDeviceName: String,
         val hostTcpPort: Int,
+        val requiresPassword: Boolean = false,
+        val roomMetaUpdatedAtMillis: Long = 0L,
+    ) : LanMessage
+
+    @Serializable
+    @SerialName("auth_challenge")
+    data class AuthChallenge(
+        val roomUuid: String,
+        val serverNonce: String,
+        val saltBase64: String,
+        val iterations: Int,
+        val passwordUpdatedAtMillis: Long = 0L,
+    ) : LanMessage
+
+    @Serializable
+    @SerialName("auth_response")
+    data class AuthResponse(
+        val roomUuid: String,
+        val proofBase64: String,
+        val clientNonce: String,
+    ) : LanMessage
+
+    @Serializable
+    @SerialName("auth_result")
+    data class AuthResult(
+        val roomUuid: String,
+        val accepted: Boolean,
+        val serverProofBase64: String? = null,
+        val reason: String? = null,
+        val roomName: String? = null,
+        val accentColor: String? = null,
+        val roomMetaUpdatedAtMillis: Long = 0L,
+    ) : LanMessage
+
+    @Serializable
+    @SerialName("room_security")
+    data class RoomSecurityUpdate(
+        val roomUuid: String,
+        val requiresPassword: Boolean,
+        val updatedAtMillis: Long,
+        val senderDeviceId: String,
     ) : LanMessage
 
     @Serializable
@@ -148,6 +217,7 @@ sealed interface LanMessage {
         val folders: List<LanFolderDto> = emptyList(),
         val notes: List<LanNoteDto> = emptyList(),
         val deleted: List<LanDeletedDto> = emptyList(),
+        val roomMetaUpdatedAtMillis: Long = 0L,
     ) : LanMessage
 
     @Serializable
@@ -189,6 +259,7 @@ sealed interface LanMessage {
         val notes: List<LanNoteDto> = emptyList(),
         val deleted: List<LanDeletedDto> = emptyList(),
         val senderDeviceId: String,
+        val roomMetaUpdatedAtMillis: Long = 0L,
     ) : LanMessage
 
     @Serializable

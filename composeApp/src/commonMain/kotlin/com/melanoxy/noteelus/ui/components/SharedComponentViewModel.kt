@@ -27,8 +27,10 @@ import com.melanoxy.noteelus.data.drive.SharedDriveService
 import com.melanoxy.noteelus.data.drive.SharedWithMeTree
 import com.melanoxy.noteelus.data.drive.attachmentNamesOf
 import com.melanoxy.noteelus.data.lan.LanInvitePrompt
+import com.melanoxy.noteelus.data.lan.LanJoinResult
 import com.melanoxy.noteelus.data.lan.LanPeer
 import com.melanoxy.noteelus.data.lan.LanRoomAnnouncement
+import com.melanoxy.noteelus.data.lan.LanRoomAuthRequired
 import com.melanoxy.noteelus.data.lan.LanRoomStatus
 import com.melanoxy.noteelus.data.lan.LanSpaceService
 import com.melanoxy.noteelus.data.local.domain.entities.space.SHARED_WITH_ME_ACCOUNT_SENTINEL
@@ -307,13 +309,22 @@ import noteelus.composeapp.generated.resources.share_drive_universal_link_copied
 import noteelus.composeapp.generated.resources.share_drive_updating
 import noteelus.composeapp.generated.resources.share_drive_uploading_attachments
 import noteelus.composeapp.generated.resources.share_drive_write_link_copied
+import noteelus.composeapp.generated.resources.lan_space_create_title
 import noteelus.composeapp.generated.resources.lan_space_created_snackbar
 import noteelus.composeapp.generated.resources.lan_space_default_name
 import noteelus.composeapp.generated.resources.lan_space_invite_accept
 import noteelus.composeapp.generated.resources.lan_space_invite_decline
 import noteelus.composeapp.generated.resources.lan_space_invite_message
+import noteelus.composeapp.generated.resources.lan_space_invite_password_message
 import noteelus.composeapp.generated.resources.lan_space_invite_title
+import noteelus.composeapp.generated.resources.lan_space_join_password_message
+import noteelus.composeapp.generated.resources.lan_space_join_password_title
 import noteelus.composeapp.generated.resources.lan_space_joined_snackbar
+import noteelus.composeapp.generated.resources.lan_space_password_dialog_title
+import noteelus.composeapp.generated.resources.lan_space_password_removed_snackbar
+import noteelus.composeapp.generated.resources.lan_space_password_saved_snackbar
+import noteelus.composeapp.generated.resources.lan_space_unlock_message
+import noteelus.composeapp.generated.resources.lan_space_unlock_title
 import noteelus.composeapp.generated.resources.shared_with_me_copied_to_space
 import noteelus.composeapp.generated.resources.shared_with_me_disconnected
 import noteelus.composeapp.generated.resources.action_item_files
@@ -395,6 +406,9 @@ import com.melanoxy.noteelus.data.local.domain.model.allNotes
 import com.melanoxy.noteelus.data.services.zipEntriesOfTreeWithMedia
 import com.melanoxy.noteelus.notee.noteeLinkedUuidsOf
 import com.melanoxy.noteelus.notee.parseNoteeBlocks
+import com.melanoxy.noteelus.ui.components.space.CreateLanSpaceDialog
+import com.melanoxy.noteelus.ui.components.space.LanSpacePasswordPromptDialog
+import com.melanoxy.noteelus.ui.components.space.ManageLanSpacePasswordDialog
 import com.melanoxy.noteelus.ui.components.space.SpaceNameAndColorFields
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderDown
 import org.jetbrains.compose.resources.StringResource
@@ -707,6 +721,12 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         ?: MutableStateFlow(emptyList())
 
     private val lanRoomStatusStateFlow: StateFlow<Map<String, LanRoomStatus>> = lanSpaceService?.roomStatusByUuidFlow
+        ?: MutableStateFlow(emptyMap())
+
+    private val lanProtectedRoomUuidsStateFlow: StateFlow<Set<String>> = lanSpaceService?.protectedRoomUuidsFlow
+        ?: MutableStateFlow(emptySet())
+
+    private val lanRoomAuthRequiredStateFlow: StateFlow<Map<String, LanRoomAuthRequired>> = lanSpaceService?.roomAuthRequiredByUuidFlow
         ?: MutableStateFlow(emptyMap())
 
     private val promptedInviteRoomUuids = mutableSetOf<String>()
@@ -1534,6 +1554,8 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             sharingExplorerKeyStateFlow = sharingExplorerKeyMutableStateFlow.asStateFlow(),
             lanPeersStateFlow = lanPeersStateFlow,
             lanRoomStatusStateFlow = lanRoomStatusStateFlow,
+            lanProtectedRoomUuidsStateFlow = lanProtectedRoomUuidsStateFlow,
+            lanRoomAuthRequiredStateFlow = lanRoomAuthRequiredStateFlow,
             installedBrowsersStateFlow = installedBrowsersStateFlow,
             linkBrowserOverridesStateFlow = linkBrowserPreferences.overridesFlow,
             deepSearchCorpusStateFlow = deepSearchCorpusStateFlow,
@@ -2010,6 +2032,8 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             is ActionBarAction.CreateLanSpace -> createLanSpace(actionBarAction.peer)
             is ActionBarAction.JoinLanRoom -> joinLanRoom(actionBarAction.room, actionBarAction.peer)
             is ActionBarAction.LeaveLanSpace -> leaveLanSpace(actionBarAction.spaceId)
+            is ActionBarAction.ManageLanSpacePassword -> manageLanSpacePasswordDialog(actionBarAction.spaceId)
+            is ActionBarAction.UnlockLanSpace -> unlockLanSpaceDialog(actionBarAction.spaceId)
         }
 
     }
@@ -3621,22 +3645,142 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         val service = lanSpaceService ?: return
         viewModelScope.launch {
             val baseName = getString(Res.string.lan_space_default_name)
-            val spaceName = if (peer != null) "LAN · ${peer.deviceName}" else baseName
-            val id = service.createLanSpace(name = spaceName, invitePeer = peer)
-            noteRepository.selectSpace(id, reopenLastNote = false)
-            val msg = getString(Res.string.lan_space_created_snackbar, spaceName)
-            noteeManager.triggerNoteeSuccessSnackBar(NativeText.StringText(msg))
+            val initialName = if (peer != null) "LAN · ${peer.deviceName}" else baseName
+            noteeManager.triggerNoteeDialogBox(
+                NoteeDialogBoxStateItem(
+                    dialogTitleResourceId = Res.string.lan_space_create_title,
+                    wholeContent = { steps ->
+                        CreateLanSpaceDialog(
+                            initialName = initialName,
+                            peerName = peer?.deviceName,
+                            onDismiss = { steps.show(null) },
+                            onCreate = { name, accentColor, password ->
+                                val id = service.createLanSpace(
+                                    name = name,
+                                    accentColor = accentColor,
+                                    invitePeer = peer,
+                                    password = password,
+                                )
+                                steps.show(null)
+                                noteRepository.selectSpace(id, reopenLastNote = false)
+                                val msg = getString(Res.string.lan_space_created_snackbar, name)
+                                noteeManager.triggerNoteeSuccessSnackBar(NativeText.StringText(msg))
+                            },
+                        )
+                    },
+                )
+            )
         }
     }
 
     private fun joinLanRoom(room: LanRoomAnnouncement, peer: LanPeer) {
         val service = lanSpaceService ?: return
+        if (!room.requiresPassword) {
+            viewModelScope.launch {
+                val id = service.joinLanRoom(room, peer)
+                if (id <= 0L) return@launch
+                noteRepository.selectSpace(id, reopenLastNote = false)
+                val msg = getString(Res.string.lan_space_joined_snackbar, room.roomName)
+                noteeManager.triggerNoteeSuccessSnackBar(NativeText.StringText(msg))
+            }
+            return
+        }
         viewModelScope.launch {
-            val id = service.joinLanRoom(room, peer)
-            if (id <= 0L) return@launch
-            noteRepository.selectSpace(id, reopenLastNote = false)
-            val msg = getString(Res.string.lan_space_joined_snackbar, room.roomName)
-            noteeManager.triggerNoteeSuccessSnackBar(NativeText.StringText(msg))
+            val message = getString(Res.string.lan_space_join_password_message, room.roomName, peer.deviceName)
+            noteeManager.triggerNoteeDialogBox(
+                NoteeDialogBoxStateItem(
+                    dialogTitleResourceId = Res.string.lan_space_join_password_title,
+                    wholeContent = { steps ->
+                        LanSpacePasswordPromptDialog(
+                            titleRes = Res.string.lan_space_join_password_title,
+                            message = message,
+                            confirmTextRes = Res.string.lan_space_invite_accept,
+                            dismissTextRes = Res.string.dialog_box_dismiss_button,
+                            icon = ActionbarIconPack.LanWifi,
+                            onDismiss = { steps.show(null) },
+                            onSubmitPassword = { password ->
+                                val result = service.verifyAndJoinLanRoom(room, peer, password)
+                                if (result is LanJoinResult.Joined) {
+                                    steps.show(null)
+                                    noteRepository.selectSpace(result.spaceId, reopenLastNote = false)
+                                    val msg = getString(Res.string.lan_space_joined_snackbar, result.roomName)
+                                    noteeManager.triggerNoteeSuccessSnackBar(NativeText.StringText(msg))
+                                }
+                                result
+                            },
+                        )
+                    },
+                )
+            )
+        }
+    }
+
+    private fun manageLanSpacePasswordDialog(spaceId: Long) {
+        val service = lanSpaceService ?: return
+        val space = spacesTreeStateFlow.value.spaces.firstOrNull { it.space.id == spaceId }?.space ?: return
+        if (!space.isLanSpace) return
+        val currentlyProtected = service.isRoomProtected(space.uuid)
+        noteeManager.triggerNoteeDialogBox(
+            NoteeDialogBoxStateItem(
+                dialogTitleResourceId = Res.string.lan_space_password_dialog_title,
+                wholeContent = { steps ->
+                    ManageLanSpacePasswordDialog(
+                        spaceName = space.name,
+                        currentlyProtected = currentlyProtected,
+                        onDismiss = { steps.show(null) },
+                        onSavePassword = { newPassword ->
+                            val ok = service.setLanSpacePassword(spaceId, newPassword)
+                            if (ok) {
+                                steps.show(null)
+                                noteeManager.triggerNoteeSuccessSnackBar(
+                                    NativeText.ResourceText(Res.string.lan_space_password_saved_snackbar)
+                                )
+                            }
+                            ok
+                        },
+                        onRemovePassword = {
+                            val ok = service.setLanSpacePassword(spaceId, null)
+                            if (ok) {
+                                steps.show(null)
+                                noteeManager.triggerNoteeSuccessSnackBar(
+                                    NativeText.ResourceText(Res.string.lan_space_password_removed_snackbar)
+                                )
+                            }
+                            ok
+                        },
+                    )
+                },
+            )
+        )
+    }
+
+    private fun unlockLanSpaceDialog(spaceId: Long) {
+        val service = lanSpaceService ?: return
+        val space = spacesTreeStateFlow.value.spaces.firstOrNull { it.space.id == spaceId }?.space ?: return
+        if (!space.isLanSpace) return
+        viewModelScope.launch {
+            val message = getString(Res.string.lan_space_unlock_message, space.name)
+            noteeManager.triggerNoteeDialogBox(
+                NoteeDialogBoxStateItem(
+                    dialogTitleResourceId = Res.string.lan_space_unlock_title,
+                    wholeContent = { steps ->
+                        LanSpacePasswordPromptDialog(
+                            titleRes = Res.string.lan_space_unlock_title,
+                            message = message,
+                            confirmTextRes = Res.string.dialog_box_confirm_button,
+                            dismissTextRes = Res.string.dialog_box_dismiss_button,
+                            onDismiss = { steps.show(null) },
+                            onSubmitPassword = { password ->
+                                val result = service.unlockLanRoom(space.uuid, password)
+                                if (result is LanJoinResult.Joined) {
+                                    steps.show(null)
+                                }
+                                result
+                            },
+                        )
+                    },
+                )
+            )
         }
     }
 
@@ -3650,24 +3794,58 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
 
     private fun showLanInviteDialog(invite: LanInvitePrompt) {
         val service = lanSpaceService ?: return
+        if (!invite.requiresPassword) {
+            viewModelScope.launch {
+                val message = getString(Res.string.lan_space_invite_message, invite.hostDeviceName, invite.roomName)
+                noteeManager.triggerNoteeDialogBox(
+                    NoteeDialogBoxStateItem(
+                        topCenterImageVector = ActionbarIconPack.LanWifi,
+                        dialogTitleResourceId = Res.string.lan_space_invite_title,
+                        dialogTextResourceId = Res.string.dialog_box_text_as_it_is,
+                        dialogTextArgument = message,
+                        dismissTextResourceId = Res.string.lan_space_invite_decline,
+                        confirmTextResourceId = Res.string.lan_space_invite_accept,
+                        onDismissRequest = { service.dismissInvite(invite.roomUuid) },
+                        onConfirmation = {
+                            val id = service.acceptInvite(invite)
+                            if (id > 0L) {
+                                noteRepository.selectSpace(id, reopenLastNote = false)
+                                val joinedMsg = getString(Res.string.lan_space_joined_snackbar, invite.roomName)
+                                noteeManager.triggerNoteeSuccessSnackBar(NativeText.StringText(joinedMsg))
+                            }
+                        },
+                    )
+                )
+            }
+            return
+        }
         viewModelScope.launch {
-            val message = getString(Res.string.lan_space_invite_message, invite.hostDeviceName, invite.roomName)
+            val message = getString(Res.string.lan_space_invite_password_message, invite.hostDeviceName, invite.roomName)
             noteeManager.triggerNoteeDialogBox(
                 NoteeDialogBoxStateItem(
-                    topCenterImageVector = ActionbarIconPack.LanWifi,
                     dialogTitleResourceId = Res.string.lan_space_invite_title,
-                    dialogTextResourceId = Res.string.dialog_box_text_as_it_is,
-                    dialogTextArgument = message,
-                    dismissTextResourceId = Res.string.lan_space_invite_decline,
-                    confirmTextResourceId = Res.string.lan_space_invite_accept,
-                    onDismissRequest = { service.dismissInvite(invite.roomUuid) },
-                    onConfirmation = {
-                        val id = service.acceptInvite(invite)
-                        if (id > 0L) {
-                            noteRepository.selectSpace(id, reopenLastNote = false)
-                            val joinedMsg = getString(Res.string.lan_space_joined_snackbar, invite.roomName)
-                            noteeManager.triggerNoteeSuccessSnackBar(NativeText.StringText(joinedMsg))
-                        }
+                    wholeContent = { steps ->
+                        LanSpacePasswordPromptDialog(
+                            titleRes = Res.string.lan_space_invite_title,
+                            message = message,
+                            confirmTextRes = Res.string.lan_space_invite_accept,
+                            dismissTextRes = Res.string.lan_space_invite_decline,
+                            icon = ActionbarIconPack.LanWifi,
+                            onDismiss = {
+                                service.dismissInvite(invite.roomUuid)
+                                steps.show(null)
+                            },
+                            onSubmitPassword = { password ->
+                                val result = service.acceptInviteWithPassword(invite, password)
+                                if (result is LanJoinResult.Joined) {
+                                    steps.show(null)
+                                    noteRepository.selectSpace(result.spaceId, reopenLastNote = false)
+                                    val joinedMsg = getString(Res.string.lan_space_joined_snackbar, result.roomName)
+                                    noteeManager.triggerNoteeSuccessSnackBar(NativeText.StringText(joinedMsg))
+                                }
+                                result
+                            },
+                        )
                     },
                 )
             )

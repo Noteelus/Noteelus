@@ -15,12 +15,14 @@ import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.SpacesTree
+import com.melanoxy.noteelus.data.lock.InMemoryLockStore
 import com.melanoxy.noteelus.data.repository.noteRepository.LiveRemoteMergeResult
 import com.melanoxy.noteelus.data.repository.noteRepository.LocalCursorLocation
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
+import com.melanoxy.noteelus.data.services.NoteeKeyStore
 import com.melanoxy.noteelus.notee.format.hasPendingImports
 import com.melanoxy.noteelus.notee.format.stripPendingImportEmbeds
 import kotlinx.coroutines.CancellationException
@@ -46,6 +48,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import kotlin.io.encoding.Base64
 import kotlin.time.Clock
@@ -58,6 +61,8 @@ private const val STRUCTURE_SYNC_DEBOUNCE_MS = 200L
 private const val FALLBACK_DIAL_AFTER_MS = 4_000L
 private const val ATTACHMENT_REQUEST_TIMEOUT_MS = 20_000L
 private const val SNAPSHOT_REQUEST_COOLDOWN_MS = 1_000L
+private const val AUTH_HANDSHAKE_TIMEOUT_MS = 10_000L
+private const val AUTH_REJECT_DELAY_MS = 250L
 
 /**
  * Synchronous real-time LAN Working Space engine.
@@ -75,6 +80,8 @@ class LanSpaceService(
     private val defaultFolderName: String = "Notes",
     private val noteFiles: NoteFiles? = null,
     private val versionHistory: NoteVersionHistoryStore? = null,
+    private val roomKeyStore: NoteeKeyStore = InMemoryLockStore(),
+    private val passwordIterations: Int = LAN_ROOM_PBKDF2_ITERATIONS,
 ) {
     private val spaceDao = database.spaceDao()
     private val containerDao = database.containerDao()
@@ -91,6 +98,14 @@ class LanSpaceService(
 
     private val pendingInvitesState = MutableStateFlow<List<LanInvitePrompt>>(emptyList())
     val pendingInvitesFlow: StateFlow<List<LanInvitePrompt>> = pendingInvitesState.asStateFlow()
+
+    private val protectedRoomUuidsState = MutableStateFlow<Set<String>>(emptySet())
+    val protectedRoomUuidsFlow: StateFlow<Set<String>> = protectedRoomUuidsState.asStateFlow()
+
+    private val roomAuthRequiredByUuidState = MutableStateFlow<Map<String, LanRoomAuthRequired>>(emptyMap())
+    val roomAuthRequiredByUuidFlow: StateFlow<Map<String, LanRoomAuthRequired>> = roomAuthRequiredByUuidState.asStateFlow()
+
+    fun isRoomProtected(roomUuid: String): Boolean = roomUuid in protectedRoomUuidsState.value
 
     private val remoteCursorsByKey = MutableStateFlow<Map<Pair<String, String>, LanRemoteCursor>>(emptyMap())
     private val remoteCursorsState = MutableStateFlow<List<LanRemoteCursor>>(emptyList())
@@ -127,7 +142,53 @@ class LanSpaceService(
         val roomUuid: String,
         val connection: LanConnection,
         val isOutbound: Boolean,
+        val cipher: LanSessionCipher? = null,
+    ) {
+        suspend fun sendFrame(plainFrame: ByteArray) {
+            if (cipher != null) {
+                cipher.sendEncrypted(connection, plainFrame)
+            } else {
+                connection.send(plainFrame)
+            }
+        }
+
+        suspend fun sendMessage(msg: LanMessage) {
+            sendFrame(encodeLanMessage(msg))
+        }
+    }
+
+    private data class PendingIncomingAuth(
+        val hello: LanMessage.Hello,
+        val space: SpaceEntity,
+        val credential: LanRoomCredential,
+        val serverNonce: String,
+        val timeoutJob: Job?,
     )
+
+    private enum class OutboundAuthPhase {
+        AWAITING_CHALLENGE,
+        AWAITING_RESULT,
+        AUTHENTICATED,
+    }
+
+    private sealed interface ProbeOutcome {
+        data class Authenticated(
+            val credential: LanRoomCredential,
+            val roomName: String?,
+            val accentColor: String?,
+            val roomMetaUpdatedAtMillis: Long,
+        ) : ProbeOutcome
+
+        data class OpenRoom(
+            val roomName: String?,
+            val accentColor: String?,
+            val roomMetaUpdatedAtMillis: Long,
+        ) : ProbeOutcome
+
+        data object WrongPassword : ProbeOutcome
+        data object PeerUnreachable : ProbeOutcome
+        data object Failed : ProbeOutcome
+    }
 
     private data class ChunkAccumulator(
         val totalChunks: Int,
@@ -171,12 +232,17 @@ class LanSpaceService(
         val containers: Map<String, SyncedContainer> = emptyMap(),
         val folders: Map<String, SyncedFolder> = emptyMap(),
         val notes: Map<String, SyncedNote> = emptyMap(),
+        val roomName: String = "",
+        val accentColor: String? = null,
+        val roomMetaLogicalTs: Long = 0L,
     )
 
     private val sessionsMutex = Mutex()
     private val sessionsByRoom = mutableMapOf<String, MutableMap<String, PeerSession>>()
+    private val inFlightDials = mutableSetOf<Pair<String, String>>()
     private val roomMutexesMutex = Mutex()
     private val roomMutexes = mutableMapOf<String, Mutex>()
+    private val pendingInitialJoinRoomUuids = mutableSetOf<String>()
 
     private val attachmentMutex = Mutex()
     private val attachmentSendSemaphore = Semaphore(3)
@@ -413,7 +479,7 @@ class LanSpaceService(
                     val bytes = encodeLanMessage(deltaToSend)
                     for (s in sessions) {
                         try {
-                            s.connection.send(bytes)
+                            s.sendFrame(bytes)
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (_: Exception) {
@@ -450,8 +516,12 @@ class LanSpaceService(
                 map.values.forEach { it.connection.close() }
             }
             sessionsByRoom.clear()
+            inFlightDials.clear()
             roomStatusByUuidState.value = emptyMap()
         }
+        roomAuthRequiredByUuidState.value = emptyMap()
+        protectedRoomUuidsState.value = emptySet()
+        pendingInitialJoinRoomUuids.clear()
         lastSyncedMd5ByNoteUuid.clear()
         lastSyncedContentByNoteUuid.clear()
         recentContentByNoteUuid.clear()
@@ -482,6 +552,7 @@ class LanSpaceService(
         name: String,
         accentColor: AccentColor? = null,
         invitePeer: LanPeer? = null,
+        password: String? = null,
     ): Long = withContext(NonCancellable) {
         val spaceId = noteRepository.createSpace(
             name = name,
@@ -490,6 +561,21 @@ class LanSpaceService(
         )
         val space = spaceDao.spaceById(spaceId)!!
         noteRepository.createFolder(FolderEntity(name = defaultFolderName, spaceId = spaceId))
+
+        val trimmedPassword = password?.takeIf { it.isNotEmpty() }
+        if (trimmedPassword != null) {
+            val nowMs = clock.now().toEpochMilliseconds()
+            val cred = withContext(Dispatchers.Default) {
+                deriveLanRoomCredential(
+                    roomUuid = space.uuid,
+                    password = trimmedPassword,
+                    iterations = passwordIterations,
+                    updatedAtMillis = nowMs,
+                )
+            }
+            saveLanRoomCredential(roomKeyStore, cred)
+        }
+
         refreshCachedAnnouncements()
         transport.notifyRoomsChanged()
 
@@ -504,6 +590,8 @@ class LanSpaceService(
                         hostDeviceId = transport.localDeviceId,
                         hostDeviceName = transport.localDeviceName,
                         hostTcpPort = transport.tcpPort,
+                        requiresPassword = trimmedPassword != null,
+                        roomMetaUpdatedAtMillis = space.updatedInstant.toEpochMilliseconds(),
                     )
                     conn.send(encodeLanMessage(invite))
                 } finally {
@@ -513,6 +601,53 @@ class LanSpaceService(
             }
         }
         spaceId
+    }
+
+    suspend fun setLanSpacePassword(spaceId: Long, newPassword: String?): Boolean = withContext(NonCancellable) {
+        val space = spaceDao.spaceById(spaceId)?.takeIf { it.deletedAt == null && it.isLanSpace }
+            ?: return@withContext false
+        val trimmed = newPassword?.takeIf { it.isNotEmpty() }
+        if (trimmed == null) {
+            val update = LanMessage.RoomSecurityUpdate(
+                roomUuid = space.uuid,
+                requiresPassword = false,
+                updatedAtMillis = roomMutexFor(space.uuid).withLock { nextRoomTimestampLocked(space.uuid) },
+                senderDeviceId = transport.localDeviceId,
+            )
+            val sessions = roomSessions(space.uuid)
+            if (sessions.isNotEmpty()) {
+                val bytes = encodeLanMessage(update)
+                for (s in sessions) {
+                    runCatching { s.sendFrame(bytes) }
+                }
+                delay(100L)
+            }
+            deleteLanRoomCredential(roomKeyStore, space.uuid)
+            closeSessionsForRoom(space.uuid)
+            roomAuthRequiredByUuidState.update { it - space.uuid }
+            refreshCachedAnnouncements()
+            transport.notifyRoomsChanged()
+            reconcilePeerConnections(discoveredPeersFlow.value)
+            true
+        } else {
+            val nowMs = clock.now().toEpochMilliseconds()
+            val cred = withContext(Dispatchers.Default) {
+                deriveLanRoomCredential(
+                    roomUuid = space.uuid,
+                    password = trimmed,
+                    iterations = passwordIterations,
+                    updatedAtMillis = nowMs,
+                )
+            }
+            if (!saveLanRoomCredential(roomKeyStore, cred)) {
+                return@withContext false
+            }
+            closeSessionsForRoom(space.uuid)
+            roomAuthRequiredByUuidState.update { it - space.uuid }
+            refreshCachedAnnouncements()
+            transport.notifyRoomsChanged()
+            true
+        }
     }
 
     suspend fun joinLanRoom(room: LanRoomAnnouncement, peer: LanPeer): Long = withContext(NonCancellable) {
@@ -528,19 +663,28 @@ class LanSpaceService(
             if (wasDeleted) {
                 spaceDao.hardDeleteSpaceContents(existing.id)
                 spaceDao.restoreSpaceRow(existing.id, now)
+                spaceDao.rename(existing.id, room.roomName, room.roomMetaUpdatedAtMillis)
                 clearRoomSyncState(room.roomUuid)
+                roomMutexFor(room.roomUuid).withLock {
+                    pendingInitialJoinRoomUuids += room.roomUuid
+                }
             } else {
                 sendLocalSnapshot = true
             }
             existing.id
         } else {
             clearRoomSyncState(room.roomUuid)
-            noteRepository.createSpace(
+            roomMutexFor(room.roomUuid).withLock {
+                pendingInitialJoinRoomUuids += room.roomUuid
+            }
+            val createdId = noteRepository.createSpace(
                 name = room.roomName,
                 accentColor = accent,
                 driveAccountEmail = LAN_SPACE_ACCOUNT_SENTINEL,
                 uuid = room.roomUuid,
             )
+            spaceDao.rename(createdId, room.roomName, room.roomMetaUpdatedAtMillis)
+            createdId
         }
         pendingInvitesState.update { list -> list.filterNot { it.roomUuid == room.roomUuid } }
         refreshCachedAnnouncements()
@@ -572,8 +716,288 @@ class LanSpaceService(
             roomName = invite.roomName,
             accentColor = invite.accentColor,
             hostDeviceId = invite.hostDeviceId,
+            requiresPassword = invite.requiresPassword,
+            roomMetaUpdatedAtMillis = invite.roomMetaUpdatedAtMillis,
         )
         return joinLanRoom(room, peer)
+    }
+
+    suspend fun verifyAndJoinLanRoom(
+        room: LanRoomAnnouncement,
+        peer: LanPeer,
+        password: String,
+    ): LanJoinResult = withContext(NonCancellable) {
+        when (val probe = probePeerPassword(room.roomUuid, room.roomName, peer, password)) {
+            is ProbeOutcome.Authenticated -> {
+                if (!saveLanRoomCredential(roomKeyStore, probe.credential)) {
+                    return@withContext LanJoinResult.Failed
+                }
+                roomAuthRequiredByUuidState.update { it - room.roomUuid }
+                val effectiveName = probe.roomName?.takeIf { it.isNotBlank() } ?: room.roomName
+                val resolvedRoom = room.copy(
+                    roomName = effectiveName,
+                    accentColor = probe.accentColor ?: room.accentColor,
+                    requiresPassword = true,
+                    roomMetaUpdatedAtMillis = maxOf(room.roomMetaUpdatedAtMillis, probe.roomMetaUpdatedAtMillis),
+                )
+                val spaceId = joinLanRoom(resolvedRoom, peer)
+                if (spaceId <= 0L) LanJoinResult.Failed else LanJoinResult.Joined(spaceId, effectiveName)
+            }
+
+            is ProbeOutcome.OpenRoom -> {
+                deleteLanRoomCredential(roomKeyStore, room.roomUuid)
+                roomAuthRequiredByUuidState.update { it - room.roomUuid }
+                val effectiveName = probe.roomName?.takeIf { it.isNotBlank() } ?: room.roomName
+                val resolvedRoom = room.copy(
+                    roomName = effectiveName,
+                    accentColor = probe.accentColor ?: room.accentColor,
+                    requiresPassword = false,
+                    roomMetaUpdatedAtMillis = maxOf(room.roomMetaUpdatedAtMillis, probe.roomMetaUpdatedAtMillis),
+                )
+                val spaceId = joinLanRoom(resolvedRoom, peer)
+                if (spaceId <= 0L) LanJoinResult.Failed else LanJoinResult.Joined(spaceId, effectiveName)
+            }
+
+            ProbeOutcome.WrongPassword -> LanJoinResult.WrongPassword
+            ProbeOutcome.PeerUnreachable -> LanJoinResult.PeerUnreachable
+            ProbeOutcome.Failed -> LanJoinResult.Failed
+        }
+    }
+
+    suspend fun acceptInviteWithPassword(invite: LanInvitePrompt, password: String): LanJoinResult {
+        val peer = discoveredPeersFlow.value.firstOrNull { it.deviceId == invite.hostDeviceId }
+            ?: LanPeer(
+                deviceId = invite.hostDeviceId,
+                deviceName = invite.hostDeviceName,
+                host = invite.host,
+                port = invite.port,
+            )
+        val room = LanRoomAnnouncement(
+            roomUuid = invite.roomUuid,
+            roomName = invite.roomName,
+            accentColor = invite.accentColor,
+            hostDeviceId = invite.hostDeviceId,
+            requiresPassword = invite.requiresPassword,
+            roomMetaUpdatedAtMillis = invite.roomMetaUpdatedAtMillis,
+        )
+        return verifyAndJoinLanRoom(room, peer, password)
+    }
+
+    suspend fun unlockLanRoom(roomUuid: String, password: String): LanJoinResult = withContext(NonCancellable) {
+        val space = spaceDao.spaceByUuid(roomUuid)?.takeIf { it.deletedAt == null && it.isLanSpace }
+            ?: return@withContext LanJoinResult.Failed
+        val authReq = roomAuthRequiredByUuidState.value[roomUuid]
+        val peer = discoveredPeersFlow.value.firstOrNull { p ->
+            p.activeRooms.any { it.roomUuid == roomUuid } || p.deviceId == authReq?.peerDeviceId
+        } ?: authReq?.takeIf { it.peerHost.isNotBlank() && it.peerPort > 0 }?.let { req ->
+            LanPeer(
+                deviceId = req.peerDeviceId,
+                deviceName = req.peerDeviceName,
+                host = req.peerHost,
+                port = req.peerPort,
+            )
+        } ?: return@withContext LanJoinResult.PeerUnreachable
+
+        when (val probe = probePeerPassword(roomUuid, space.name, peer, password)) {
+            is ProbeOutcome.Authenticated -> {
+                if (!saveLanRoomCredential(roomKeyStore, probe.credential)) {
+                    return@withContext LanJoinResult.Failed
+                }
+                roomAuthRequiredByUuidState.update { it - roomUuid }
+                refreshCachedAnnouncements()
+                transport.notifyRoomsChanged()
+                scope.launch {
+                    dialPeerForRoom(
+                        roomUuid = roomUuid,
+                        roomName = space.name,
+                        accentColor = space.accentColor?.name,
+                        peer = peer,
+                        requestSnapshot = true,
+                        sendLocalSnapshot = true,
+                    )
+                }
+                LanJoinResult.Joined(space.id, space.name)
+            }
+
+            is ProbeOutcome.OpenRoom -> {
+                deleteLanRoomCredential(roomKeyStore, roomUuid)
+                roomAuthRequiredByUuidState.update { it - roomUuid }
+                refreshCachedAnnouncements()
+                transport.notifyRoomsChanged()
+                scope.launch {
+                    dialPeerForRoom(
+                        roomUuid = roomUuid,
+                        roomName = space.name,
+                        accentColor = space.accentColor?.name,
+                        peer = peer,
+                        requestSnapshot = true,
+                        sendLocalSnapshot = true,
+                    )
+                }
+                LanJoinResult.Joined(space.id, space.name)
+            }
+
+            ProbeOutcome.WrongPassword -> LanJoinResult.WrongPassword
+            ProbeOutcome.PeerUnreachable -> LanJoinResult.PeerUnreachable
+            ProbeOutcome.Failed -> LanJoinResult.Failed
+        }
+    }
+
+    private suspend fun probePeerPassword(
+        roomUuid: String,
+        roomName: String,
+        peer: LanPeer,
+        password: String,
+    ): ProbeOutcome {
+        val conn = transport.connect(peer.host, peer.port) ?: return ProbeOutcome.PeerUnreachable
+        val clientNonce = generateLanNonceBase64()
+        return try {
+            withTimeoutOrNull(AUTH_HANDSHAKE_TIMEOUT_MS) {
+                var challenge: LanMessage.AuthChallenge? = null
+                var derivedCred: LanRoomCredential? = null
+                var outcome: ProbeOutcome? = null
+
+                conn.send(
+                    encodeLanMessage(
+                        LanMessage.Hello(
+                            deviceId = transport.localDeviceId,
+                            deviceName = transport.localDeviceName,
+                            roomUuid = roomUuid,
+                            roomName = roomName,
+                            tcpPort = transport.tcpPort,
+                            clientNonce = clientNonce,
+                            requiresPassword = true,
+                            verifyOnly = true,
+                        )
+                    )
+                )
+
+                conn.incoming.collect { frame ->
+                    if (outcome != null) return@collect
+                    val msg = decodeLanMessage(frame) ?: return@collect
+                    when (msg) {
+                        is LanMessage.AuthChallenge -> {
+                            if (msg.roomUuid != roomUuid) {
+                                outcome = ProbeOutcome.Failed
+                                conn.close()
+                                return@collect
+                            }
+                            challenge = msg
+                            val salt = runCatching { Base64.decode(msg.saltBase64) }.getOrNull()
+                            if (salt == null) {
+                                outcome = ProbeOutcome.Failed
+                                conn.close()
+                                return@collect
+                            }
+                            val nowMs = clock.now().toEpochMilliseconds()
+                            val cred = withContext(Dispatchers.Default) {
+                                deriveLanRoomCredential(
+                                    roomUuid = roomUuid,
+                                    password = password,
+                                    salt = salt,
+                                    iterations = msg.iterations,
+                                    updatedAtMillis = msg.passwordUpdatedAtMillis.takeIf { it > 0L } ?: nowMs,
+                                )
+                            }
+                            derivedCred = cred
+                            val proof = computeLanAuthProofBase64(
+                                roomKey = cred.keyBytes(),
+                                role = "client",
+                                roomUuid = roomUuid,
+                                deviceId = transport.localDeviceId,
+                                firstNonce = msg.serverNonce,
+                                secondNonce = clientNonce,
+                            ) ?: run {
+                                outcome = ProbeOutcome.Failed
+                                conn.close()
+                                return@collect
+                            }
+                            conn.send(
+                                encodeLanMessage(
+                                    LanMessage.AuthResponse(
+                                        roomUuid = roomUuid,
+                                        proofBase64 = proof,
+                                        clientNonce = clientNonce,
+                                    )
+                                )
+                            )
+                        }
+
+                        is LanMessage.AuthResult -> {
+                            if (msg.roomUuid != roomUuid) {
+                                outcome = ProbeOutcome.Failed
+                                conn.close()
+                                return@collect
+                            }
+                            if (!msg.accepted) {
+                                outcome = ProbeOutcome.WrongPassword
+                                conn.close()
+                                return@collect
+                            }
+                            if (msg.reason == "open") {
+                                outcome = ProbeOutcome.OpenRoom(
+                                    roomName = msg.roomName,
+                                    accentColor = msg.accentColor,
+                                    roomMetaUpdatedAtMillis = msg.roomMetaUpdatedAtMillis,
+                                )
+                                conn.close()
+                                return@collect
+                            }
+                            val cred = derivedCred
+                            val ch = challenge
+                            if (cred == null || ch == null) {
+                                outcome = ProbeOutcome.Failed
+                                conn.close()
+                                return@collect
+                            }
+                            val serverOk = verifyLanAuthProof(
+                                roomKey = cred.keyBytes(),
+                                role = "server",
+                                roomUuid = roomUuid,
+                                deviceId = peer.deviceId,
+                                firstNonce = clientNonce,
+                                secondNonce = ch.serverNonce,
+                                candidateBase64 = msg.serverProofBase64,
+                            )
+                            outcome = if (serverOk) {
+                                ProbeOutcome.Authenticated(
+                                    credential = cred,
+                                    roomName = msg.roomName,
+                                    accentColor = msg.accentColor,
+                                    roomMetaUpdatedAtMillis = msg.roomMetaUpdatedAtMillis,
+                                )
+                            } else {
+                                ProbeOutcome.Failed
+                            }
+                            conn.close()
+                        }
+
+                        is LanMessage.Hello -> {
+                            if (msg.roomUuid == roomUuid && !msg.requiresPassword) {
+                                outcome = ProbeOutcome.OpenRoom(
+                                    roomName = msg.roomName,
+                                    accentColor = msg.accentColor,
+                                    roomMetaUpdatedAtMillis = msg.roomMetaUpdatedAtMillis,
+                                )
+                                conn.close()
+                            }
+                        }
+
+                        else -> {
+                            outcome = ProbeOutcome.Failed
+                            conn.close()
+                        }
+                    }
+                }
+                outcome ?: ProbeOutcome.Failed
+            } ?: ProbeOutcome.PeerUnreachable
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            ProbeOutcome.Failed
+        } finally {
+            conn.close()
+        }
     }
 
     fun dismissInvite(roomUuid: String) {
@@ -589,6 +1013,8 @@ class LanSpaceService(
         val noteUuidsToClean = collectSpaceNoteUuids(space.id)
         closeSessionsForRoom(space.uuid)
         clearRoomSyncState(space.uuid)
+        deleteLanRoomCredential(roomKeyStore, space.uuid)
+        roomAuthRequiredByUuidState.update { it - space.uuid }
         noteRepository.deleteSpace(spaceId)
         spaceDao.hardDeleteSpaceData(spaceId)
         noteUuidsToClean.forEach { uuid -> runCatching { versionHistory?.deleteForNote(uuid) } }
@@ -598,78 +1024,257 @@ class LanSpaceService(
 
     private suspend fun handleIncomingConnection(conn: LanConnection) {
         var session: PeerSession? = null
-        var closedAfterFirst = false
+        var pendingAuth: PendingIncomingAuth? = null
+        var closed = false
         try {
             conn.incoming.collect { frame ->
-                if (closedAfterFirst) return@collect
+                if (closed) return@collect
                 val currentSession = session
-                if (currentSession == null) {
-                    when (val firstMsg = decodeLanMessage(frame)) {
-                        is LanMessage.Invite -> {
-                            closedAfterFirst = true
-                            val existingSpace = spaceDao.spaceByUuid(firstMsg.roomUuid)
-                            val alreadyJoined = existingSpace
-                                ?.takeIf { (it.deletedAt == null && it.isLanSpace) || !it.isLanSpace } != null
-                            if (!alreadyJoined && firstMsg.hostDeviceId != transport.localDeviceId) {
-                                val hostAddr = conn.remoteHost.ifBlank { "127.0.0.1" }
-                                pendingInvitesState.update { current ->
-                                    if (current.any { it.roomUuid == firstMsg.roomUuid }) current
-                                    else current + LanInvitePrompt(
-                                        roomUuid = firstMsg.roomUuid,
-                                        roomName = firstMsg.roomName,
-                                        accentColor = firstMsg.accentColor,
-                                        hostDeviceId = firstMsg.hostDeviceId,
-                                        hostDeviceName = firstMsg.hostDeviceName,
-                                        host = hostAddr,
-                                        port = firstMsg.hostTcpPort,
-                                    )
+                val currentPending = pendingAuth
+                when {
+                    currentSession == null && currentPending == null -> {
+                        when (val firstMsg = decodeLanMessage(frame)) {
+                            is LanMessage.Invite -> {
+                                closed = true
+                                val existingSpace = spaceDao.spaceByUuid(firstMsg.roomUuid)
+                                val alreadyJoined = existingSpace
+                                    ?.takeIf { (it.deletedAt == null && it.isLanSpace) || !it.isLanSpace } != null
+                                if (!alreadyJoined && firstMsg.hostDeviceId != transport.localDeviceId) {
+                                    val hostAddr = conn.remoteHost.ifBlank { "127.0.0.1" }
+                                    pendingInvitesState.update { current ->
+                                        if (current.any { it.roomUuid == firstMsg.roomUuid }) current
+                                        else current + LanInvitePrompt(
+                                            roomUuid = firstMsg.roomUuid,
+                                            roomName = firstMsg.roomName,
+                                            accentColor = firstMsg.accentColor,
+                                            hostDeviceId = firstMsg.hostDeviceId,
+                                            hostDeviceName = firstMsg.hostDeviceName,
+                                            host = hostAddr,
+                                            port = firstMsg.hostTcpPort,
+                                            requiresPassword = firstMsg.requiresPassword,
+                                            roomMetaUpdatedAtMillis = firstMsg.roomMetaUpdatedAtMillis,
+                                        )
+                                    }
                                 }
-                            }
-                            conn.close()
-                        }
-
-                        is LanMessage.Hello -> {
-                            if (firstMsg.deviceId == transport.localDeviceId) {
-                                closedAfterFirst = true
                                 conn.close()
-                                return@collect
                             }
-                            val space = spaceDao.spaceByUuid(firstMsg.roomUuid)
-                                ?.takeIf { it.deletedAt == null && it.isLanSpace }
-                            if (space == null) {
-                                closedAfterFirst = true
-                                conn.close()
-                                return@collect
-                            }
-                            val created = PeerSession(
-                                peerDeviceId = firstMsg.deviceId,
-                                peerDeviceName = firstMsg.deviceName,
-                                roomUuid = firstMsg.roomUuid,
-                                connection = conn,
-                                isOutbound = false,
-                            )
-                            if (!registerSession(created)) {
-                                closedAfterFirst = true
-                                return@collect
-                            }
-                            session = created
-                            sendHello(created, space)
-                            val (snapshot, localAttachments) = roomMutexFor(space.uuid).withLock {
-                                buildSnapshotLocked(space) to collectSpaceAttachmentNamesLocked(space)
-                            }
-                            conn.send(encodeLanMessage(snapshot))
-                            sendLocalCursorToSession(created)
-                            requestMissingAttachments(space.uuid, localAttachments, preferredSession = created, forceRetry = true)
-                        }
 
-                        else -> {
-                            closedAfterFirst = true
-                            conn.close()
+                            is LanMessage.Hello -> {
+                                if (firstMsg.deviceId == transport.localDeviceId) {
+                                    closed = true
+                                    conn.close()
+                                    return@collect
+                                }
+                                val space = spaceDao.spaceByUuid(firstMsg.roomUuid)
+                                    ?.takeIf { it.deletedAt == null && it.isLanSpace }
+                                if (space == null) {
+                                    closed = true
+                                    conn.close()
+                                    return@collect
+                                }
+                                val cred = loadLanRoomCredential(roomKeyStore, space.uuid)
+                                if (cred != null) {
+                                    val serverNonce = generateLanNonceBase64()
+                                    val timeoutJob = scope.launch {
+                                        delay(AUTH_HANDSHAKE_TIMEOUT_MS)
+                                        conn.close()
+                                    }
+                                    pendingAuth = PendingIncomingAuth(
+                                        hello = firstMsg,
+                                        space = space,
+                                        credential = cred,
+                                        serverNonce = serverNonce,
+                                        timeoutJob = timeoutJob,
+                                    )
+                                    conn.send(
+                                        encodeLanMessage(
+                                            LanMessage.AuthChallenge(
+                                                roomUuid = space.uuid,
+                                                serverNonce = serverNonce,
+                                                saltBase64 = cred.saltBase64,
+                                                iterations = cred.iterations,
+                                                passwordUpdatedAtMillis = cred.updatedAtMillis,
+                                            )
+                                        )
+                                    )
+                                    return@collect
+                                }
+
+                                if (firstMsg.verifyOnly) {
+                                    closed = true
+                                    conn.send(
+                                        encodeLanMessage(
+                                            LanMessage.AuthResult(
+                                                roomUuid = space.uuid,
+                                                accepted = true,
+                                                reason = "open",
+                                                roomName = space.name,
+                                                accentColor = space.accentColor?.name,
+                                                roomMetaUpdatedAtMillis = space.updatedInstant.toEpochMilliseconds(),
+                                            )
+                                        )
+                                    )
+                                    delay(100L)
+                                    conn.close()
+                                    return@collect
+                                }
+
+                                if (firstMsg.requiresPassword) {
+                                    closed = true
+                                    conn.close()
+                                    return@collect
+                                }
+
+                                val created = PeerSession(
+                                    peerDeviceId = firstMsg.deviceId,
+                                    peerDeviceName = firstMsg.deviceName,
+                                    roomUuid = firstMsg.roomUuid,
+                                    connection = conn,
+                                    isOutbound = false,
+                                )
+                                if (!registerSession(created)) {
+                                    closed = true
+                                    return@collect
+                                }
+                                session = created
+                                sendHello(created, space)
+                                val (snapshot, localAttachments) = roomMutexFor(space.uuid).withLock {
+                                    buildSnapshotLocked(space) to collectSpaceAttachmentNamesLocked(space)
+                                }
+                                created.sendMessage(snapshot)
+                                sendLocalCursorToSession(created)
+                                requestMissingAttachments(space.uuid, localAttachments, preferredSession = created, forceRetry = true)
+                            }
+
+                            else -> {
+                                closed = true
+                                conn.close()
+                            }
                         }
                     }
-                } else {
-                    val msg = decodeLanMessage(frame) ?: return@collect
-                    handleSessionMessage(currentSession, msg)
+
+                    currentSession == null && currentPending != null -> {
+                        currentPending.timeoutJob?.cancel()
+                        pendingAuth = null
+                        val authResp = decodeLanMessage(frame) as? LanMessage.AuthResponse
+                        if (authResp == null || authResp.roomUuid != currentPending.space.uuid) {
+                            closed = true
+                            conn.close()
+                            return@collect
+                        }
+                        val validClient = verifyLanAuthProof(
+                            roomKey = currentPending.credential.keyBytes(),
+                            role = "client",
+                            roomUuid = currentPending.space.uuid,
+                            deviceId = currentPending.hello.deviceId,
+                            firstNonce = currentPending.serverNonce,
+                            secondNonce = authResp.clientNonce,
+                            candidateBase64 = authResp.proofBase64,
+                        )
+                        if (!validClient) {
+                            closed = true
+                            delay(AUTH_REJECT_DELAY_MS)
+                            runCatching {
+                                conn.send(
+                                    encodeLanMessage(
+                                        LanMessage.AuthResult(
+                                            roomUuid = currentPending.space.uuid,
+                                            accepted = false,
+                                            reason = "wrong_password",
+                                        )
+                                    )
+                                )
+                            }
+                            delay(50L)
+                            conn.close()
+                            return@collect
+                        }
+
+                        val freshSpace = spaceDao.spaceByUuid(currentPending.space.uuid)
+                            ?.takeIf { it.deletedAt == null && it.isLanSpace }
+                        if (freshSpace == null) {
+                            closed = true
+                            conn.close()
+                            return@collect
+                        }
+                        val serverProof = computeLanAuthProofBase64(
+                            roomKey = currentPending.credential.keyBytes(),
+                            role = "server",
+                            roomUuid = freshSpace.uuid,
+                            deviceId = transport.localDeviceId,
+                            firstNonce = authResp.clientNonce,
+                            secondNonce = currentPending.serverNonce,
+                        )
+                        if (serverProof == null) {
+                            closed = true
+                            conn.close()
+                            return@collect
+                        }
+                        conn.send(
+                            encodeLanMessage(
+                                LanMessage.AuthResult(
+                                    roomUuid = freshSpace.uuid,
+                                    accepted = true,
+                                    serverProofBase64 = serverProof,
+                                    roomName = freshSpace.name,
+                                    accentColor = freshSpace.accentColor?.name,
+                                    roomMetaUpdatedAtMillis = freshSpace.updatedInstant.toEpochMilliseconds(),
+                                )
+                            )
+                        )
+                        if (currentPending.hello.verifyOnly) {
+                            closed = true
+                            delay(100L)
+                            conn.close()
+                            return@collect
+                        }
+
+                        val cipher = LanSessionCipher.create(
+                            roomKey = currentPending.credential.keyBytes(),
+                            roomUuid = freshSpace.uuid,
+                            clientNonce = authResp.clientNonce,
+                            serverNonce = currentPending.serverNonce,
+                            isClient = false,
+                        )
+                        if (cipher == null) {
+                            closed = true
+                            conn.close()
+                            return@collect
+                        }
+                        val created = PeerSession(
+                            peerDeviceId = currentPending.hello.deviceId,
+                            peerDeviceName = currentPending.hello.deviceName,
+                            roomUuid = freshSpace.uuid,
+                            connection = conn,
+                            isOutbound = false,
+                            cipher = cipher,
+                        )
+                        if (!registerSession(created)) {
+                            closed = true
+                            return@collect
+                        }
+                        session = created
+                        val (snapshot, localAttachments) = roomMutexFor(freshSpace.uuid).withLock {
+                            buildSnapshotLocked(freshSpace) to collectSpaceAttachmentNamesLocked(freshSpace)
+                        }
+                        created.sendMessage(snapshot)
+                        sendLocalCursorToSession(created)
+                        requestMissingAttachments(freshSpace.uuid, localAttachments, preferredSession = created, forceRetry = true)
+                    }
+
+                    currentSession != null -> {
+                        val plainFrame = if (currentSession.cipher != null) {
+                            currentSession.cipher.open(frame) ?: run {
+                                closed = true
+                                conn.close()
+                                return@collect
+                            }
+                        } else {
+                            frame
+                        }
+                        val msg = decodeLanMessage(plainFrame) ?: return@collect
+                        handleSessionMessage(currentSession, msg)
+                    }
                 }
             }
         } catch (cancelled: CancellationException) {
@@ -677,6 +1282,7 @@ class LanSpaceService(
         } catch (_: Exception) {
             // Connection closed or failed.
         } finally {
+            pendingAuth?.timeoutJob?.cancel()
             session?.let { unregisterSession(it) }
             conn.close()
         }
@@ -689,8 +1295,32 @@ class LanSpaceService(
 
         for (space in localSpaces) {
             val matchingPeers = peers.filter { p -> p.activeRooms.any { it.roomUuid == space.uuid } }
+            val localCred = loadLanRoomCredential(roomKeyStore, space.uuid)
             for (peer in matchingPeers) {
-                if (hasSession(space.uuid, peer.deviceId)) continue
+                val roomAnnouncement = peer.activeRooms.firstOrNull { it.roomUuid == space.uuid }
+                if (roomAnnouncement != null && roomAnnouncement.requiresPassword && (
+                        localCred == null ||
+                            (roomAnnouncement.passwordUpdatedAtMillis > 0L && roomAnnouncement.passwordUpdatedAtMillis > localCred.updatedAtMillis)
+                        )
+                ) {
+                    recordAuthRequired(
+                        roomUuid = space.uuid,
+                        roomName = space.name,
+                        peer = peer,
+                        saltBase64 = "",
+                        iterations = 0,
+                    )
+                    continue
+                }
+                if (localCred != null && roomAnnouncement != null && (
+                        !roomAnnouncement.requiresPassword ||
+                            (roomAnnouncement.passwordUpdatedAtMillis > 0L && roomAnnouncement.passwordUpdatedAtMillis < localCred.updatedAtMillis)
+                        )
+                ) {
+                    continue
+                }
+                if (space.uuid in roomAuthRequiredByUuidState.value) continue
+                if (hasSessionOrDialing(space.uuid, peer.deviceId)) continue
                 val key = space.uuid to peer.deviceId
                 val firstSeen = peerFirstNeededAtByRoomAndDevice.getOrPut(key) { now }
                 val shouldDial = transport.localDeviceId < peer.deviceId || (now - firstSeen >= FALLBACK_DIAL_AFTER_MS)
@@ -718,51 +1348,287 @@ class LanSpaceService(
         requestSnapshot: Boolean,
         sendLocalSnapshot: Boolean = true,
     ) {
-        if (hasSession(roomUuid, peer.deviceId)) return
-        val conn = transport.connect(peer.host, peer.port) ?: return
-        val session = PeerSession(
-            peerDeviceId = peer.deviceId,
-            peerDeviceName = peer.deviceName,
-            roomUuid = roomUuid,
-            connection = conn,
-            isOutbound = true,
-        )
-        if (!registerSession(session)) return
-        try {
-            val space = spaceDao.spaceByUuid(roomUuid)?.takeIf { it.deletedAt == null && it.isLanSpace }
-            sendHello(
-                session = session,
-                roomName = space?.name ?: roomName,
-                accentColor = space?.accentColor?.name ?: accentColor,
-            )
-            if (space != null && sendLocalSnapshot) {
-                val (snapshot, localAttachments) = roomMutexFor(roomUuid).withLock {
-                    buildSnapshotLocked(space) to collectSpaceAttachmentNamesLocked(space)
-                }
-                conn.send(encodeLanMessage(snapshot))
-                sendLocalCursorToSession(session)
-                requestMissingAttachments(roomUuid, localAttachments, preferredSession = session, forceRetry = true)
-            } else {
-                if (requestSnapshot) {
-                    conn.send(encodeLanMessage(LanMessage.SnapshotRequest(roomUuid)))
-                }
-                sendLocalCursorToSession(session)
-            }
-            runReadLoop(session)
+        if (!beginDial(roomUuid, peer.deviceId)) return
+        val conn = try {
+            transport.connect(peer.host, peer.port)
         } catch (cancelled: CancellationException) {
-            unregisterSession(session)
-            conn.close()
+            endDial(roomUuid, peer.deviceId)
             throw cancelled
         } catch (_: Exception) {
-            unregisterSession(session)
+            null
+        }
+        if (conn == null) {
+            endDial(roomUuid, peer.deviceId)
+            return
+        }
+
+        val localCred = loadLanRoomCredential(roomKeyStore, roomUuid)
+        if (localCred == null) {
+            val session = PeerSession(
+                peerDeviceId = peer.deviceId,
+                peerDeviceName = peer.deviceName,
+                roomUuid = roomUuid,
+                connection = conn,
+                isOutbound = true,
+            )
+            if (!registerSession(session)) {
+                endDial(roomUuid, peer.deviceId)
+                return
+            }
+            endDial(roomUuid, peer.deviceId)
+            try {
+                val space = spaceDao.spaceByUuid(roomUuid)?.takeIf { it.deletedAt == null && it.isLanSpace }
+                sendHello(
+                    session = session,
+                    roomName = space?.name ?: roomName,
+                    accentColor = space?.accentColor?.name ?: accentColor,
+                    roomMetaUpdatedAtMillis = space?.updatedInstant?.toEpochMilliseconds() ?: 0L,
+                )
+                if (space != null && sendLocalSnapshot) {
+                    val (snapshot, localAttachments) = roomMutexFor(roomUuid).withLock {
+                        buildSnapshotLocked(space) to collectSpaceAttachmentNamesLocked(space)
+                    }
+                    session.sendMessage(snapshot)
+                    sendLocalCursorToSession(session)
+                    requestMissingAttachments(roomUuid, localAttachments, preferredSession = session, forceRetry = true)
+                } else {
+                    if (requestSnapshot) {
+                        session.sendMessage(LanMessage.SnapshotRequest(roomUuid))
+                    }
+                    sendLocalCursorToSession(session)
+                }
+                runReadLoop(session, peer)
+            } catch (cancelled: CancellationException) {
+                unregisterSession(session)
+                conn.close()
+                throw cancelled
+            } catch (_: Exception) {
+                unregisterSession(session)
+                conn.close()
+            }
+            return
+        }
+
+        var session: PeerSession? = null
+        var phase = OutboundAuthPhase.AWAITING_CHALLENGE
+        var serverNonce = ""
+        var challengeSalt = ""
+        var challengeIterations = 0
+        val clientNonce = generateLanNonceBase64()
+        val handshakeTimeoutJob = scope.launch {
+            delay(AUTH_HANDSHAKE_TIMEOUT_MS)
+            if (phase != OutboundAuthPhase.AUTHENTICATED) {
+                conn.close()
+            }
+        }
+        try {
+            val space = spaceDao.spaceByUuid(roomUuid)?.takeIf { it.deletedAt == null && it.isLanSpace }
+            conn.send(
+                encodeLanMessage(
+                    LanMessage.Hello(
+                        deviceId = transport.localDeviceId,
+                        deviceName = transport.localDeviceName,
+                        roomUuid = roomUuid,
+                        roomName = space?.name ?: roomName,
+                        accentColor = space?.accentColor?.name ?: accentColor,
+                        tcpPort = transport.tcpPort,
+                        clientNonce = clientNonce,
+                        requiresPassword = true,
+                        roomMetaUpdatedAtMillis = space?.updatedInstant?.toEpochMilliseconds() ?: 0L,
+                    )
+                )
+            )
+            conn.incoming.collect { rawFrame ->
+                when (phase) {
+                    OutboundAuthPhase.AWAITING_CHALLENGE -> {
+                        val msg = decodeLanMessage(rawFrame)
+                        if (msg !is LanMessage.AuthChallenge || msg.roomUuid != roomUuid) {
+                            conn.close()
+                            return@collect
+                        }
+                        challengeSalt = msg.saltBase64
+                        challengeIterations = msg.iterations
+                        serverNonce = msg.serverNonce
+                        if (msg.saltBase64 != localCred.saltBase64 || msg.iterations != localCred.iterations) {
+                            if (msg.passwordUpdatedAtMillis == 0L || msg.passwordUpdatedAtMillis >= localCred.updatedAtMillis) {
+                                recordAuthRequired(roomUuid, space?.name ?: roomName, peer, msg.saltBase64, msg.iterations)
+                            }
+                            conn.close()
+                            return@collect
+                        }
+                        val clientProof = computeLanAuthProofBase64(
+                            roomKey = localCred.keyBytes(),
+                            role = "client",
+                            roomUuid = roomUuid,
+                            deviceId = transport.localDeviceId,
+                            firstNonce = msg.serverNonce,
+                            secondNonce = clientNonce,
+                        )
+                        if (clientProof == null) {
+                            conn.close()
+                            return@collect
+                        }
+                        phase = OutboundAuthPhase.AWAITING_RESULT
+                        conn.send(
+                            encodeLanMessage(
+                                LanMessage.AuthResponse(
+                                    roomUuid = roomUuid,
+                                    proofBase64 = clientProof,
+                                    clientNonce = clientNonce,
+                                )
+                            )
+                        )
+                    }
+
+                    OutboundAuthPhase.AWAITING_RESULT -> {
+                        val msg = decodeLanMessage(rawFrame)
+                        if (msg !is LanMessage.AuthResult || msg.roomUuid != roomUuid) {
+                            conn.close()
+                            return@collect
+                        }
+                        if (!msg.accepted) {
+                            recordAuthRequired(roomUuid, space?.name ?: roomName, peer, challengeSalt, challengeIterations)
+                            conn.close()
+                            return@collect
+                        }
+                        val serverOk = verifyLanAuthProof(
+                            roomKey = localCred.keyBytes(),
+                            role = "server",
+                            roomUuid = roomUuid,
+                            deviceId = peer.deviceId,
+                            firstNonce = clientNonce,
+                            secondNonce = serverNonce,
+                            candidateBase64 = msg.serverProofBase64,
+                        )
+                        if (!serverOk) {
+                            conn.close()
+                            return@collect
+                        }
+                        val cipher = LanSessionCipher.create(
+                            roomKey = localCred.keyBytes(),
+                            roomUuid = roomUuid,
+                            clientNonce = clientNonce,
+                            serverNonce = serverNonce,
+                            isClient = true,
+                        )
+                        if (cipher == null) {
+                            conn.close()
+                            return@collect
+                        }
+                        val created = PeerSession(
+                            peerDeviceId = peer.deviceId,
+                            peerDeviceName = peer.deviceName,
+                            roomUuid = roomUuid,
+                            connection = conn,
+                            isOutbound = true,
+                            cipher = cipher,
+                        )
+                        if (!registerSession(created)) {
+                            conn.close()
+                            return@collect
+                        }
+                        endDial(roomUuid, peer.deviceId)
+                        session = created
+                        phase = OutboundAuthPhase.AUTHENTICATED
+                        handshakeTimeoutJob.cancel()
+                        roomAuthRequiredByUuidState.update { it - roomUuid }
+
+                        val currentSpace = spaceDao.spaceByUuid(roomUuid)?.takeIf { it.deletedAt == null && it.isLanSpace }
+                        if (currentSpace != null && sendLocalSnapshot) {
+                            val (snapshot, localAttachments) = roomMutexFor(roomUuid).withLock {
+                                buildSnapshotLocked(currentSpace) to collectSpaceAttachmentNamesLocked(currentSpace)
+                            }
+                            created.sendMessage(snapshot)
+                            sendLocalCursorToSession(created)
+                            requestMissingAttachments(roomUuid, localAttachments, preferredSession = created, forceRetry = true)
+                        } else {
+                            if (requestSnapshot) {
+                                created.sendMessage(LanMessage.SnapshotRequest(roomUuid))
+                            }
+                            sendLocalCursorToSession(created)
+                        }
+                    }
+
+                    OutboundAuthPhase.AUTHENTICATED -> {
+                        val activeSession = session ?: return@collect
+                        val cipher = activeSession.cipher ?: return@collect
+                        val plainFrame = cipher.open(rawFrame) ?: run {
+                            conn.close()
+                            return@collect
+                        }
+                        val msg = decodeLanMessage(plainFrame) ?: return@collect
+                        handleSessionMessage(activeSession, msg)
+                    }
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Connection closed or failed.
+        } finally {
+            handshakeTimeoutJob.cancel()
+            endDial(roomUuid, peer.deviceId)
+            session?.let { unregisterSession(it) }
             conn.close()
         }
     }
 
-    private suspend fun runReadLoop(session: PeerSession) {
+    private fun recordAuthRequired(
+        roomUuid: String,
+        roomName: String,
+        peer: LanPeer,
+        saltBase64: String,
+        iterations: Int,
+    ) {
+        roomAuthRequiredByUuidState.update { current ->
+            current + (
+                roomUuid to LanRoomAuthRequired(
+                    roomUuid = roomUuid,
+                    roomName = roomName,
+                    peerDeviceId = peer.deviceId,
+                    peerDeviceName = peer.deviceName,
+                    peerHost = peer.host,
+                    peerPort = peer.port,
+                    saltBase64 = saltBase64,
+                    iterations = iterations,
+                )
+            )
+        }
+    }
+
+    private suspend fun runReadLoop(session: PeerSession, peer: LanPeer? = null) {
+        var firstFrame = true
         try {
             session.connection.incoming.collect { frame ->
-                val msg = decodeLanMessage(frame) ?: return@collect
+                val plainFrame = if (session.cipher != null) {
+                    session.cipher.open(frame) ?: run {
+                        session.connection.close()
+                        return@collect
+                    }
+                } else {
+                    frame
+                }
+                val msg = decodeLanMessage(plainFrame) ?: return@collect
+                if (firstFrame && session.cipher == null && msg is LanMessage.AuthChallenge && msg.roomUuid == session.roomUuid) {
+                    firstFrame = false
+                    val discoveredPeer = peer ?: discoveredPeersFlow.value.firstOrNull { it.deviceId == session.peerDeviceId }
+                    val spaceName = spaceDao.spaceByUuid(session.roomUuid)?.name.orEmpty()
+                    recordAuthRequired(
+                        roomUuid = session.roomUuid,
+                        roomName = spaceName,
+                        peer = discoveredPeer ?: LanPeer(
+                            deviceId = session.peerDeviceId,
+                            deviceName = session.peerDeviceName,
+                            host = session.connection.remoteHost,
+                            port = 0,
+                        ),
+                        saltBase64 = msg.saltBase64,
+                        iterations = msg.iterations,
+                    )
+                    session.connection.close()
+                    return@collect
+                }
+                firstFrame = false
                 handleSessionMessage(session, msg)
             }
         } finally {
@@ -777,6 +1643,26 @@ class LanSpaceService(
 
             is LanMessage.Invite -> Unit
 
+            is LanMessage.AuthChallenge -> Unit
+
+            is LanMessage.AuthResponse -> Unit
+
+            is LanMessage.AuthResult -> Unit
+
+            is LanMessage.RoomSecurityUpdate -> {
+                if (session.cipher != null && !msg.requiresPassword && msg.roomUuid == session.roomUuid) {
+                    deleteLanRoomCredential(roomKeyStore, msg.roomUuid)
+                    roomAuthRequiredByUuidState.update { it - msg.roomUuid }
+                    closeSessionsForRoom(msg.roomUuid)
+                    refreshCachedAnnouncements()
+                    transport.notifyRoomsChanged()
+                    scope.launch {
+                        delay(50L)
+                        reconcilePeerConnections(discoveredPeersFlow.value)
+                    }
+                }
+            }
+
             is LanMessage.SnapshotRequest -> {
                 if (msg.roomUuid == session.roomUuid) {
                     val space = spaceDao.spaceByUuid(session.roomUuid)?.takeIf { it.deletedAt == null && it.isLanSpace }
@@ -784,7 +1670,7 @@ class LanSpaceService(
                     val snapshot = roomMutexFor(session.roomUuid).withLock {
                         buildSnapshotLocked(space)
                     }
-                    session.connection.send(encodeLanMessage(snapshot))
+                    session.sendMessage(snapshot)
                 }
             }
 
@@ -799,6 +1685,7 @@ class LanSpaceService(
                         notes = msg.notes,
                         deleted = msg.deleted,
                         senderSession = session,
+                        roomMetaUpdatedAtMillis = msg.roomMetaUpdatedAtMillis,
                     )
                 }
             }
@@ -814,6 +1701,7 @@ class LanSpaceService(
                         notes = msg.notes,
                         deleted = msg.deleted,
                         senderSession = session,
+                        roomMetaUpdatedAtMillis = msg.roomMetaUpdatedAtMillis,
                     )
                 }
             }
@@ -851,7 +1739,7 @@ class LanSpaceService(
             }
 
             is LanMessage.Ping -> {
-                session.connection.send(encodeLanMessage(LanMessage.Pong(msg.ts)))
+                session.sendMessage(LanMessage.Pong(msg.ts))
             }
 
             is LanMessage.Pong -> Unit
@@ -1010,19 +1898,27 @@ class LanSpaceService(
             senderDeviceName = transport.localDeviceName,
             updatedAtMillis = clock.now().toEpochMilliseconds(),
         )
-        runCatching { session.connection.send(encodeLanMessage(msg)) }
+        runCatching { session.sendMessage(msg) }
     }
 
     private suspend fun onSpacesTreeChanged(tree: SpacesTree) {
         val lanBranches = tree.spaces.filter { it.space.isLanSpace && it.space.deletedAt == null }
+        val protectedUuids = linkedSetOf<String>()
         val announcements = lanBranches.map { branch ->
+            val cred = loadLanRoomCredential(roomKeyStore, branch.space.uuid)
+            val isProtected = cred != null
+            if (isProtected) protectedUuids += branch.space.uuid
             LanRoomAnnouncement(
                 roomUuid = branch.space.uuid,
                 roomName = branch.space.name,
                 accentColor = branch.space.accentColor?.name,
                 hostDeviceId = transport.localDeviceId,
+                requiresPassword = isProtected,
+                roomMetaUpdatedAtMillis = branch.space.updatedInstant.toEpochMilliseconds(),
+                passwordUpdatedAtMillis = cred?.updatedAtMillis ?: 0L,
             )
         }
+        protectedRoomUuidsState.value = protectedUuids
         val changedList = announcements != cachedAnnouncements
         cachedAnnouncements = announcements
         if (changedList) {
@@ -1044,7 +1940,7 @@ class LanSpaceService(
             if (deltaToSend != null) {
                 val bytes = encodeLanMessage(deltaToSend)
                 for (s in sessions) {
-                    runCatching { s.connection.send(bytes) }
+                    runCatching { s.sendFrame(bytes) }
                 }
             }
         }
@@ -1270,7 +2166,7 @@ class LanSpaceService(
         }
         broadcastMergedNoteId?.let { localEditSignal?.trySend(it) }
         if (requestSnapshot) {
-            runCatching { senderSession.connection.send(encodeLanMessage(LanMessage.SnapshotRequest(patch.roomUuid))) }
+            runCatching { senderSession.sendMessage(LanMessage.SnapshotRequest(patch.roomUuid)) }
         }
         requestMissingAttachments(patch.roomUuid, missingAttachments, preferredSession = senderSession)
     }
@@ -1484,24 +2380,49 @@ class LanSpaceService(
         notes: List<LanNoteDto>,
         deleted: List<LanDeletedDto>,
         senderSession: PeerSession,
+        roomMetaUpdatedAtMillis: Long = 0L,
     ) {
         val mutex = roomMutexFor(roomUuid)
         val missingAttachments = linkedSetOf<String>()
+        var spaceMetaChanged = false
         mutex.withLock {
             val space = spaceDao.spaceByUuid(roomUuid)?.takeIf { it.deletedAt == null && it.isLanSpace } ?: return@withLock
             val now = clock.now().toEpochMilliseconds()
-            if (roomName.isNotBlank() && roomName != space.name) {
-                spaceDao.rename(space.id, roomName, now)
+            val prevSynced = lastSyncedStructureByRoom[roomUuid]
+            val isInitialJoin = pendingInitialJoinRoomUuids.remove(roomUuid)
+            observeRoomTimestampLocked(roomUuid, roomMetaUpdatedAtMillis)
+            val localMetaTs = maxOf(
+                space.updatedInstant.toEpochMilliseconds(),
+                prevSynced?.roomMetaLogicalTs ?: 0L,
+            )
+            val remoteMetaWins = isInitialJoin || if (roomMetaUpdatedAtMillis > 0L) {
+                isRemoteNewer(roomMetaUpdatedAtMillis, localMetaTs, senderSession.peerDeviceId)
+            } else {
+                prevSynced == null
             }
-            accentColor?.let { raw -> runCatching { AccentColor.valueOf(raw) }.getOrNull() }?.let { accent ->
-                if (space.accentColor != accent) spaceDao.setAccentColor(space.id, accent, now)
+            val targetAccent = accentColor?.let { raw -> runCatching { AccentColor.valueOf(raw) }.getOrNull() }
+            var anyLocalWon = false
+
+            if (remoteMetaWins) {
+                val effectiveTs = roomMetaUpdatedAtMillis.takeIf { it > 0L } ?: now
+                if (roomName.isNotBlank() && roomName != space.name) {
+                    spaceDao.rename(space.id, roomName, effectiveTs)
+                    spaceMetaChanged = true
+                }
+                if (targetAccent != null && space.accentColor != targetAccent) {
+                    spaceDao.setAccentColor(space.id, targetAccent, effectiveTs)
+                    spaceMetaChanged = true
+                }
+            } else if (
+                (roomName.isNotBlank() && roomName != space.name) ||
+                (targetAccent != null && targetAccent != space.accentColor)
+            ) {
+                anyLocalWon = true
             }
 
             val deletedByKey = deleted.associateBy { it.kind to it.uuid }
             val departures = roomDepartureTombstones.getOrPut(roomUuid) { mutableMapOf() }
-            val prevSynced = lastSyncedStructureByRoom[roomUuid]
             val remoteTsByKey = mutableMapOf<Pair<String, String>, Long>()
-            var anyLocalWon = false
             val containerIdByUuid = mutableMapOf<String, Long>()
             val folderIdByUuid = mutableMapOf<String, Long>()
 
@@ -1947,6 +2868,12 @@ class LanSpaceService(
                     }
                 }
 
+                val refreshedSpace = spaceDao.spaceById(space.id) ?: space
+                val effectiveMetaTs = if (remoteMetaWins && roomMetaUpdatedAtMillis > 0L) {
+                    maxOf(localMetaTs, roomMetaUpdatedAtMillis)
+                } else {
+                    localMetaTs
+                }
                 val incomingDelta = LanMessage.SpaceStructureDelta(
                     roomUuid = roomUuid,
                     roomName = roomName,
@@ -1956,13 +2883,24 @@ class LanSpaceService(
                     notes = notes,
                     deleted = deleted,
                     senderDeviceId = senderSession.peerDeviceId,
+                    roomMetaUpdatedAtMillis = roomMetaUpdatedAtMillis,
                 )
-                val refreshedDelta = refreshSyncedSnapshotAfterApplyLocked(space, prevSynced, remoteTsByKey, incomingDelta)
+                val refreshedDelta = refreshSyncedSnapshotAfterApplyLocked(
+                    space = refreshedSpace,
+                    prevSynced = prevSynced,
+                    remoteTsByKey = remoteTsByKey,
+                    incomingDelta = incomingDelta,
+                    metaLogicalTs = effectiveMetaTs,
+                )
                 val refreshedHash = structureFingerprint(refreshedDelta)
                 if (!anyLocalWon && refreshedHash == structureFingerprint(incomingDelta)) {
                     lastStructureHashByRoomUuid[roomUuid] = refreshedHash
                 }
             }
+        }
+        if (spaceMetaChanged) {
+            refreshCachedAnnouncements()
+            transport.notifyRoomsChanged()
         }
         requestMissingAttachments(roomUuid, missingAttachments, preferredSession = senderSession)
     }
@@ -1977,6 +2915,7 @@ class LanSpaceService(
             folders = delta.folders,
             notes = delta.notes,
             deleted = delta.deleted,
+            roomMetaUpdatedAtMillis = delta.roomMetaUpdatedAtMillis,
         )
     }
 
@@ -2087,8 +3026,23 @@ class LanSpaceService(
             }
         }
 
+        val rawMetaTs = space.updatedInstant.toEpochMilliseconds()
+        val metaChanged = prev != null && (prev.roomName != space.name || prev.accentColor != space.accentColor?.name)
+        val metaLogicalTs = if (metaChanged) {
+            nextRoomTimestampLocked(space.uuid, rawMetaTs)
+        } else {
+            maxOf(rawMetaTs, prev?.roomMetaLogicalTs ?: 0L).also { observeRoomTimestampLocked(space.uuid, it) }
+        }
+
         if (updateSyncedSnapshot) {
-            lastSyncedStructureByRoom[space.uuid] = SyncedRoomSnapshot(nextContainers, nextFolders, nextNotes)
+            lastSyncedStructureByRoom[space.uuid] = SyncedRoomSnapshot(
+                containers = nextContainers,
+                folders = nextFolders,
+                notes = nextNotes,
+                roomName = space.name,
+                accentColor = space.accentColor?.name,
+                roomMetaLogicalTs = metaLogicalTs,
+            )
         }
 
         val liveContainers = allContainers.filter { it.deletedAt == null }.map { c ->
@@ -2147,6 +3101,7 @@ class LanSpaceService(
             notes = liveNotes,
             deleted = deletedList,
             senderDeviceId = transport.localDeviceId,
+            roomMetaUpdatedAtMillis = metaLogicalTs,
         )
     }
 
@@ -2155,6 +3110,7 @@ class LanSpaceService(
         prevSynced: SyncedRoomSnapshot?,
         remoteTsByKey: Map<Pair<String, String>, Long>,
         incomingDelta: LanMessage.SpaceStructureDelta,
+        metaLogicalTs: Long,
     ): LanMessage.SpaceStructureDelta {
         val allContainers = driveDao.allContainers().filter { it.spaceId == space.id && !it.isEncrypted }
         val containerById = allContainers.associateBy { it.id }
@@ -2219,7 +3175,15 @@ class LanSpaceService(
             observeRoomTimestampLocked(space.uuid, logicalTs)
             nextNotes[n.uuid] = SyncedNote(n.title, nFolderUuid, nContainerUuid, n.position, n.deletedAt?.toEpochMilliseconds(), logicalTs)
         }
-        lastSyncedStructureByRoom[space.uuid] = SyncedRoomSnapshot(nextContainers, nextFolders, nextNotes)
+        observeRoomTimestampLocked(space.uuid, metaLogicalTs)
+        lastSyncedStructureByRoom[space.uuid] = SyncedRoomSnapshot(
+            containers = nextContainers,
+            folders = nextFolders,
+            notes = nextNotes,
+            roomName = space.name,
+            accentColor = space.accentColor?.name,
+            roomMetaLogicalTs = metaLogicalTs,
+        )
         return buildDeltaLocked(space, updateSyncedSnapshot = false)
     }
 
@@ -2275,6 +3239,7 @@ class LanSpaceService(
             roomDepartureTombstones.remove(roomUuid)
             lastSnapshotRequestAtByRoom.remove(roomUuid)
             peerFirstNeededAtByRoomAndDevice.keys.removeAll { it.first == roomUuid }
+            pendingInitialJoinRoomUuids.remove(roomUuid)
         }
     }
 
@@ -2350,7 +3315,7 @@ class LanSpaceService(
             }
             if (targetSession != null) {
                 val sent = runCatching {
-                    targetSession.connection.send(encodeLanMessage(LanMessage.AttachmentRequest(roomUuid, name)))
+                    targetSession.sendMessage(LanMessage.AttachmentRequest(roomUuid, name))
                 }.isSuccess
                 if (!sent) {
                     failOverOrFailAttachmentRequest(roomUuid, name, targetSession.peerDeviceId)
@@ -2396,7 +3361,7 @@ class LanSpaceService(
         }
         if (nextSession != null) {
             val sent = runCatching {
-                nextSession.connection.send(encodeLanMessage(LanMessage.AttachmentRequest(roomUuid, storedName)))
+                nextSession.sendMessage(LanMessage.AttachmentRequest(roomUuid, storedName))
             }.isSuccess
             if (!sent) {
                 failOverOrFailAttachmentRequest(roomUuid, storedName, nextSession.peerDeviceId)
@@ -2411,7 +3376,7 @@ class LanSpaceService(
     private suspend fun sendAttachmentChunks(session: PeerSession, storedName: String) {
         if (!STORED_NAME.matches(storedName)) {
             runCatching {
-                session.connection.send(encodeLanMessage(LanMessage.AttachmentUnavailable(session.roomUuid, storedName, "invalid")))
+                session.sendMessage(LanMessage.AttachmentUnavailable(session.roomUuid, storedName, "invalid"))
             }
             return
         }
@@ -2419,13 +3384,13 @@ class LanSpaceService(
         val roomNames = roomSpace?.let { roomMutexFor(session.roomUuid).withLock { collectSpaceAttachmentNamesLocked(it) } }.orEmpty()
         if (storedName !in roomNames) {
             runCatching {
-                session.connection.send(encodeLanMessage(LanMessage.AttachmentUnavailable(session.roomUuid, storedName, "not-in-room")))
+                session.sendMessage(LanMessage.AttachmentUnavailable(session.roomUuid, storedName, "not-in-room"))
             }
             return
         }
         val mgr = storage ?: run {
             runCatching {
-                session.connection.send(encodeLanMessage(LanMessage.AttachmentUnavailable(session.roomUuid, storedName, "no-storage")))
+                session.sendMessage(LanMessage.AttachmentUnavailable(session.roomUuid, storedName, "no-storage"))
             }
             return
         }
@@ -2436,7 +3401,7 @@ class LanSpaceService(
                 val size = runCatching { mgr.fileSize(path) }.getOrNull()
                 if (size == null || size <= 0L || size > LAN_MAX_ATTACHMENT_BYTES) {
                     runCatching {
-                        session.connection.send(encodeLanMessage(LanMessage.AttachmentUnavailable(session.roomUuid, storedName, "missing-or-too-large")))
+                        session.sendMessage(LanMessage.AttachmentUnavailable(session.roomUuid, storedName, "missing-or-too-large"))
                     }
                     return@withPermit
                 }
@@ -2447,7 +3412,7 @@ class LanSpaceService(
                     val bytes = runCatching { mgr.readPiece(path, offset, len) }.getOrNull()
                     if (bytes == null) {
                         runCatching {
-                            session.connection.send(encodeLanMessage(LanMessage.AttachmentUnavailable(session.roomUuid, storedName, "read-failed")))
+                            session.sendMessage(LanMessage.AttachmentUnavailable(session.roomUuid, storedName, "read-failed"))
                         }
                         return@withPermit
                     }
@@ -2459,7 +3424,7 @@ class LanSpaceService(
                         totalChunks = totalChunks,
                         dataBase64 = Base64.encode(bytes),
                     )
-                    val sent = runCatching { session.connection.send(encodeLanMessage(chunkMsg)) }.isSuccess
+                    val sent = runCatching { session.sendMessage(chunkMsg) }.isSuccess
                     if (!sent) return@withPermit
                     if (chunkIdx + 1 < totalChunks) yield()
                 }
@@ -2574,23 +3539,40 @@ class LanSpaceService(
     }
 
     private suspend fun refreshCachedAnnouncements() {
-        cachedAnnouncements = spaceDao.liveSpaces()
-            .filter { it.isLanSpace }
-            .map { s ->
-                LanRoomAnnouncement(
-                    roomUuid = s.uuid,
-                    roomName = s.name,
-                    accentColor = s.accentColor?.name,
-                    hostDeviceId = transport.localDeviceId,
-                )
-            }
+        val spaces = spaceDao.liveSpaces().filter { it.isLanSpace }
+        val protectedUuids = linkedSetOf<String>()
+        cachedAnnouncements = spaces.map { s ->
+            val cred = loadLanRoomCredential(roomKeyStore, s.uuid)
+            val isProtected = cred != null
+            if (isProtected) protectedUuids += s.uuid
+            LanRoomAnnouncement(
+                roomUuid = s.uuid,
+                roomName = s.name,
+                accentColor = s.accentColor?.name,
+                hostDeviceId = transport.localDeviceId,
+                requiresPassword = isProtected,
+                roomMetaUpdatedAtMillis = s.updatedInstant.toEpochMilliseconds(),
+                passwordUpdatedAtMillis = cred?.updatedAtMillis ?: 0L,
+            )
+        }
+        protectedRoomUuidsState.value = protectedUuids
     }
 
     private suspend fun sendHello(session: PeerSession, space: SpaceEntity) {
-        sendHello(session, space.name, space.accentColor?.name)
+        sendHello(
+            session = session,
+            roomName = space.name,
+            accentColor = space.accentColor?.name,
+            roomMetaUpdatedAtMillis = space.updatedInstant.toEpochMilliseconds(),
+        )
     }
 
-    private suspend fun sendHello(session: PeerSession, roomName: String, accentColor: String?) {
+    private suspend fun sendHello(
+        session: PeerSession,
+        roomName: String,
+        accentColor: String?,
+        roomMetaUpdatedAtMillis: Long = 0L,
+    ) {
         val hello = LanMessage.Hello(
             deviceId = transport.localDeviceId,
             deviceName = transport.localDeviceName,
@@ -2598,14 +3580,15 @@ class LanSpaceService(
             roomName = roomName,
             accentColor = accentColor,
             tcpPort = transport.tcpPort,
+            roomMetaUpdatedAtMillis = roomMetaUpdatedAtMillis,
         )
-        session.connection.send(encodeLanMessage(hello))
+        session.sendMessage(hello)
     }
 
     private suspend fun broadcastToRoom(roomUuid: String, frame: ByteArray) {
         val sessions = roomSessions(roomUuid)
         for (s in sessions) {
-            runCatching { s.connection.send(frame) }
+            runCatching { s.sendFrame(frame) }
         }
     }
 
@@ -2615,6 +3598,21 @@ class LanSpaceService(
 
     private suspend fun hasSession(roomUuid: String, peerDeviceId: String): Boolean = sessionsMutex.withLock {
         sessionsByRoom[roomUuid]?.containsKey(peerDeviceId) == true
+    }
+
+    private suspend fun hasSessionOrDialing(roomUuid: String, peerDeviceId: String): Boolean = sessionsMutex.withLock {
+        sessionsByRoom[roomUuid]?.containsKey(peerDeviceId) == true || (roomUuid to peerDeviceId) in inFlightDials
+    }
+
+    private suspend fun beginDial(roomUuid: String, peerDeviceId: String): Boolean = sessionsMutex.withLock {
+        if (sessionsByRoom[roomUuid]?.containsKey(peerDeviceId) == true) return@withLock false
+        inFlightDials.add(roomUuid to peerDeviceId)
+    }
+
+    private suspend fun endDial(roomUuid: String, peerDeviceId: String) {
+        sessionsMutex.withLock {
+            inFlightDials.remove(roomUuid to peerDeviceId)
+        }
     }
 
     private suspend fun registerSession(session: PeerSession): Boolean = sessionsMutex.withLock {

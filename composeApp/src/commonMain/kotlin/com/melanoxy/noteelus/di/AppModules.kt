@@ -327,6 +327,8 @@ val repositoryModule = module {
             storage = getOrNull(),
             noteFiles = getOrNull(),
             versionHistory = get(),
+            roomKeyStore = getOrNull<com.melanoxy.noteelus.data.lan.LanRoomKeyStore>()?.store
+                ?: com.melanoxy.noteelus.data.lock.InMemoryLockStore(),
         )
     }
     single<DocumentFileRepository> { DocumentFileRepositoryImp(get()) }

@@ -51,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.data.lan.LanRoomAuthRequired
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.displayDriveAccountEmail
 import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
@@ -75,6 +76,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.BoxPlus
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Focus2
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderPlus
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Selector
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.SelectorInverted
@@ -112,6 +114,8 @@ fun ExplorerStudioHeader(
     secondaryDriveEmails: List<String>,
     isTouch: Boolean,
     onAction: (ActionBarAction) -> Unit,
+    isLanProtected: Boolean = false,
+    lanAuthRequired: LanRoomAuthRequired? = null,
     installedBrowsers: List<InstalledBrowser> = emptyList(),
     linkBrowserOverrides: Map<String, String> = emptyMap(),
 ) {
@@ -159,9 +163,18 @@ fun ExplorerStudioHeader(
                         ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = if (displayEmail == null && !space.isLanSpace) Modifier.weight(1f, fill = false) else Modifier,
+                        modifier = if (displayEmail == null || space.isLanSpace) Modifier.weight(1f, fill = false) else Modifier,
                     )
                     if (space.isLanSpace) {
+                        if (isLanProtected || lanAuthRequired != null) {
+                            Spacer(Modifier.width(4.dp))
+                            Icon(
+                                imageVector = ActionbarIconPack.Lock,
+                                contentDescription = null,
+                                tint = if (lanAuthRequired != null) Notee.colors.accent else Notee.colors.textMuted,
+                                modifier = Modifier.size(11.dp),
+                            )
+                        }
                         Text(
                             text = " · LAN",
                             style = TextStyle(
@@ -171,8 +184,7 @@ fun ExplorerStudioHeader(
                                 color = Notee.colors.textMuted,
                             ),
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
+                            softWrap = false,
                         )
                     } else displayEmail?.let { email ->
                         Text(
@@ -274,6 +286,10 @@ fun ExplorerStudioHeader(
                             onDownloadZip = { onAction(ActionBarAction.DownloadSpaceZip(space.id)) },
                             onDelete = { onAction(ActionBarAction.DeleteSpace(space.id)) },
                             onLeaveLanSpace = { onAction(ActionBarAction.LeaveLanSpace(space.id)) },
+                            isLanProtected = isLanProtected,
+                            lanAuthRequired = lanAuthRequired != null,
+                            onManageLanPassword = { onAction(ActionBarAction.ManageLanSpacePassword(space.id)) },
+                            onUnlockLanSpace = { onAction(ActionBarAction.UnlockLanSpace(space.id)) },
                             installedBrowsers = installedBrowsers,
                             linkBrowserOverrides = linkBrowserOverrides,
                             onSetLinkBrowser = { choice ->

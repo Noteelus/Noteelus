@@ -36,6 +36,8 @@ import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.LOCK_KEYCHAIN_SERVICE
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.IosDeviceSettings
+import com.melanoxy.noteelus.data.lan.LAN_ROOM_KEYCHAIN_SERVICE
+import com.melanoxy.noteelus.data.lan.LanRoomKeyStore
 import com.melanoxy.noteelus.data.lan.LanTransport
 import com.melanoxy.noteelus.data.lan.UnavailableLanTransport
 import com.melanoxy.noteelus.data.update.AppUpdater
@@ -77,6 +79,7 @@ actual fun platformModule() = module {
         com.melanoxy.noteelus.data.agenda.IosAgendaReminderNotifier()
     }
     single { AppLock(KeychainNoteeKeyStore(service = LOCK_KEYCHAIN_SERVICE), get(), get()) }
+    single { LanRoomKeyStore(KeychainNoteeKeyStore(service = LAN_ROOM_KEYCHAIN_SERVICE)) }
     single {
         AppUpdater(
             currentVersion = getAppVersion(),

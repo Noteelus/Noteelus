@@ -126,6 +126,8 @@ sealed class ActionBarAction {
         val peer: com.melanoxy.noteelus.data.lan.LanPeer,
     ) : ActionBarAction()
     data class LeaveLanSpace(val spaceId: Long) : ActionBarAction()
+    data class ManageLanSpacePassword(val spaceId: Long) : ActionBarAction()
+    data class UnlockLanSpace(val spaceId: Long) : ActionBarAction()
 }
 
 enum class EncryptionAction { Encrypt, Lock, Unlock, ChangePassword, RemoveEncryption, ResumeEncryption, EnableSystemUnlock, DisableSystemUnlock, RecoverFiles }

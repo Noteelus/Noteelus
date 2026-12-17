@@ -2440,4 +2440,25 @@
     <string name="agenda_event_days_count">%1$d 天</string>
     <string name="agenda_event_prev_month_a11y">上个月</string>
     <string name="agenda_event_next_month_a11y">下个月</string>
+    <string name="lan_space_create_title">新建局域网空间</string>
+    <string name="lan_space_create_with_peer_subtitle">创建共享局域网空间并邀请 %1$s。</string>
+    <string name="lan_space_password_optional_label">访问密码（可选）</string>
+    <string name="lan_space_password_optional_placeholder">留空表示开放局域网访问</string>
+    <string name="lan_space_password_dialog_title">局域网空间密码</string>
+    <string name="lan_space_password_dialog_text">其他设备需要此密码才能加入或同步此局域网空间。</string>
+    <string name="lan_space_set_password">设置密码…</string>
+    <string name="lan_space_change_password">更改密码…</string>
+    <string name="lan_space_set_password_action">保存密码</string>
+    <string name="lan_space_remove_password">移除密码</string>
+    <string name="lan_space_password_saved_snackbar">局域网空间密码已更新</string>
+    <string name="lan_space_password_removed_snackbar">局域网空间密码已移除</string>
+    <string name="lan_space_enter_password">输入密码…</string>
+    <string name="lan_space_password_required">需要密码</string>
+    <string name="lan_space_join_password_title">受保护的局域网空间</string>
+    <string name="lan_space_join_password_message">请输入密码以加入“%1$s”（%2$s）。</string>
+    <string name="lan_space_invite_password_message">%1$s 邀请您加入受密码保护的局域网空间“%2$s”。</string>
+    <string name="lan_space_unlock_title">解锁局域网空间</string>
+    <string name="lan_space_unlock_message">请输入“%1$s”的新密码以恢复同步。</string>
+    <string name="lan_space_wrong_password">密码错误</string>
+    <string name="lan_space_peer_unreachable">无法在网络上联系到此设备</string>
 </resources>
