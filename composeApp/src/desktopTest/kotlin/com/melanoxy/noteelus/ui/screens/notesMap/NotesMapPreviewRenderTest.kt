@@ -214,6 +214,32 @@ class NotesMapPreviewRenderTest {
     )
 
     @Test
+    fun runtimeShadersCompileCleanlyOnDesktopSkia() {
+        val kit = NotesMapShaderKit()
+        assertTrue(kit.isAvailable, "All NotesMap SkSL shaders must compile cleanly on Desktop Skia")
+        assertTrue(
+            kit.geminiStarBrush(
+                center = Offset(100f, 100f),
+                radiusPx = 24f,
+                timeSec = 0f,
+                tiltY = 0.2f,
+                tiltX = -0.15f,
+                spinZ = 0f,
+                baseColor = Color(0xFFFF6B57),
+                alpha = 1f,
+                lightPos = Offset.Zero,
+                isDark = true,
+                intensity = 1f,
+            ) != null,
+            "Gemini 3D star shader must produce a valid ShaderBrush",
+        )
+        assertTrue(
+            kit.waveformBrush(width = 240f, height = 34f, timeSec = 0.3f, baseColor = Color(0xFF4C8BF5), isDark = false) != null,
+            "Prismatic waveform shader must produce a valid ShaderBrush",
+        )
+    }
+
+    @Test
     fun inspectorOnlyOpensOnSelectionNotHover() {
         val centerNode = NotesMapNode(
             id = "n-center",
@@ -470,7 +496,7 @@ class NotesMapPreviewRenderTest {
             indexedSealedVectors = 2,
         )
 
-        TestScene(width = 2560, height = 1600, density = 2f) {
+        TestScene(width = 2560, height = 1600, density = 2f, isDrawnByTheTestOnlyAtFirst = true) {
             NoteeTheme(themeMode = themeMode, darkBackground = darkBg, accent = AccentColor.Coral) {
                 Row(
                     modifier = Modifier.fillMaxSize().background(Notee.colors.windowBg),
