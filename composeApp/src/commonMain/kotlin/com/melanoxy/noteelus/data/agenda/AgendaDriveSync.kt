@@ -144,58 +144,70 @@ data class AgendaDrivePayload(
 fun mergeAgendaPayloads(
     local: AgendaDrivePayload,
     remote: AgendaDrivePayload,
-): AgendaDrivePayload = AgendaDrivePayload(
-    schemaVersion = maxOf(local.schemaVersion, remote.schemaVersion, AGENDA_SCHEMA_VERSION),
-    templates = mergeByKey(
-        local.templates,
-        remote.templates,
-        keyOf = { it.uuid },
-        updatedAtOf = { it.updatedAt },
-        isDeleted = { it.deletedAt != null },
-    ),
-    magnetInstances = mergeByKey(
-        local.magnetInstances,
-        remote.magnetInstances,
-        keyOf = { it.uuid },
-        updatedAtOf = { it.updatedAt },
-        isDeleted = { it.deletedAt != null },
-    ),
-    tasks = mergeByKey(
+): AgendaDrivePayload {
+    val mergedTasks = mergeByKey(
         local.tasks,
         remote.tasks,
         keyOf = { it.uuid },
         updatedAtOf = { it.updatedAt },
         isDeleted = { it.deletedAt != null },
-    ),
-    weekMetas = mergeByKey(
-        local.weekMetas,
-        remote.weekMetas,
-        keyOf = { it.weekIso },
-        updatedAtOf = { it.updatedAt },
-        isDeleted = { false },
-    ),
-    pinnedNotes = mergeByKey(
-        local.pinnedNotes,
-        remote.pinnedNotes,
-        keyOf = { it.uuid },
-        updatedAtOf = { it.updatedAt },
-        isDeleted = { it.deletedAt != null },
-    ),
-    eventNoteLinks = mergeByKey(
-        local.eventNoteLinks,
-        remote.eventNoteLinks,
-        keyOf = { it.uuid },
-        updatedAtOf = { it.updatedAt },
-        isDeleted = { it.deletedAt != null },
-    ),
-    googleTaskMappings = mergeByKey(
+    )
+    val deletedTaskUuids = mergedTasks.asSequence()
+        .filter { it.deletedAt != null }
+        .map { it.uuid }
+        .toHashSet()
+    val activeTaskUuids = mergedTasks.asSequence()
+        .filter { it.deletedAt == null }
+        .map { it.uuid }
+        .toHashSet()
+    val mergedMappings = mergeByKey(
         local.googleTaskMappings.map { it.copy(accountEmail = it.accountEmail.lowercase()) },
         remote.googleTaskMappings.map { it.copy(accountEmail = it.accountEmail.lowercase()) },
         keyOf = { "${it.accountEmail.lowercase()}|${it.localKey}" },
         updatedAtOf = { maxOf(it.lastSyncedRemoteUpdatedAt, it.lastSyncedLocalUpdatedAt) },
         isDeleted = { false },
-    ),
-)
+    ).filter { it.taskUuid !in deletedTaskUuids && (mergedTasks.isEmpty() || it.taskUuid in activeTaskUuids) }
+    return AgendaDrivePayload(
+        schemaVersion = maxOf(local.schemaVersion, remote.schemaVersion, AGENDA_SCHEMA_VERSION),
+        templates = mergeByKey(
+            local.templates,
+            remote.templates,
+            keyOf = { it.uuid },
+            updatedAtOf = { it.updatedAt },
+            isDeleted = { it.deletedAt != null },
+        ),
+        magnetInstances = mergeByKey(
+            local.magnetInstances,
+            remote.magnetInstances,
+            keyOf = { it.uuid },
+            updatedAtOf = { it.updatedAt },
+            isDeleted = { it.deletedAt != null },
+        ),
+        tasks = mergedTasks,
+        weekMetas = mergeByKey(
+            local.weekMetas,
+            remote.weekMetas,
+            keyOf = { it.weekIso },
+            updatedAtOf = { it.updatedAt },
+            isDeleted = { false },
+        ),
+        pinnedNotes = mergeByKey(
+            local.pinnedNotes,
+            remote.pinnedNotes,
+            keyOf = { it.uuid },
+            updatedAtOf = { it.updatedAt },
+            isDeleted = { it.deletedAt != null },
+        ),
+        eventNoteLinks = mergeByKey(
+            local.eventNoteLinks,
+            remote.eventNoteLinks,
+            keyOf = { it.uuid },
+            updatedAtOf = { it.updatedAt },
+            isDeleted = { it.deletedAt != null },
+        ),
+        googleTaskMappings = mergedMappings,
+    )
+}
 
 private inline fun <T> mergeByKey(
     local: List<T>,

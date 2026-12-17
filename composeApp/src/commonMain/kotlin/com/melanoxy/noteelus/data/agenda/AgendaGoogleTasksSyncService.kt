@@ -269,16 +269,10 @@ class AgendaGoogleTasksSyncService(
             }
         }
 
-        // Phase 0b: Clean up bare top-level phantom subtasks, duplicate tasks, and stale tombstoned clones.
+        // Phase 0b: Clean up bare top-level phantom subtasks and duplicate tasks (always keeping a survivor).
         val localDuplicates = findDuplicateBareTasks(
             allTasks = workingTasksByUuid.values,
             hasLiveRemoteMapping = ::hasLiveRemoteMapping,
-            remoteUpdatedMsForTask = { taskUuid ->
-                val mapping = mappingsByLocalKey["task:$taskUuid"]
-                mapping?.let { m ->
-                    remoteById[m.googleTaskId]?.updatedMs?.takeIf { it > 0L } ?: m.lastSyncedRemoteUpdatedAt
-                } ?: 0L
-            },
         )
         for (candidate in localDuplicates) {
             softDeleteDuplicateTask(candidate.task, preserveRemoteForPhase2 = candidate.preserveRemoteForPhase2)
@@ -464,9 +458,11 @@ class AgendaGoogleTasksSyncService(
                 }
 
                 val parent = workingTasksByUuid[mapping.taskUuid]
+                val remotelyDeletedAfterLocalEdit =
+                    remote == null || remote.updatedMs == 0L || remote.updatedMs >= desired.localUpdatedAt
                 if (parent != null && parent.deletedAt == null) {
                     if (mapping.subtaskId == null) {
-                        if (!parent.hasRichNoteelusData()) {
+                        if (!parent.hasRichNoteelusData() && remotelyDeletedAfterLocalEdit) {
                             val deleted = parent.copy(deletedAt = now, updatedAt = now)
                             agendaDao.upsertTask(deleted)
                             workingTasksByUuid[parent.uuid] = deleted
@@ -731,7 +727,7 @@ class AgendaGoogleTasksSyncService(
 
             // Never resurrect a task that was already deleted in Noteelus after this Google Task's last edit.
             val tombstoneDeletedAt = latestTombstoneDeletedAtByTitle[normTitle]
-            if (tombstoneDeletedAt != null && (remote.updatedMs == 0L || remote.updatedMs <= tombstoneDeletedAt)) {
+            if (tombstoneDeletedAt != null && remote.updatedMs in 1L..tombstoneDeletedAt) {
                 api.deleteTask(email, remote.id, DEFAULT_TASK_LIST_ID)
                 handledRemoteIds += remote.id
                 continue

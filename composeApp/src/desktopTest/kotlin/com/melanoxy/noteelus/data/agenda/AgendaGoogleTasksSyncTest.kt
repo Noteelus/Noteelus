@@ -466,7 +466,7 @@ class AgendaGoogleTasksSyncTest {
     }
 
     @Test
-    fun cleansUpLocalBareDuplicatesPhantomSubtasksAndStaleDeletedClones() = runTest {
+    fun cleansUpLocalBareDuplicatesPhantomSubtasksAndUnmappedDeletedRemotes() = runTest {
         val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
         val space = db.spaceDao().spaceById(spaceId)!!
 
@@ -495,23 +495,19 @@ class AgendaGoogleTasksSyncTest {
         val phantomPhotos1 = repo.addBoardTask(spaceId, "Photos d'identité", dueDateIso = null)
         val phantomPhotos2 = repo.addBoardTask(spaceId, "Photos d'identité", dueDateIso = "2026-12-16")
 
-        // Tombstone for a task already deleted on Desktop, plus 2 zombie clones imported earlier on Android
+        // Tombstone for a task already deleted on Desktop
         val deletedOAuthUuid = repo.addBoardTask(spaceId, "Vérifier validation Branding Google OAuth", dueDateIso = null)
         val remoteOldTime = nowMs - 10_000L
         val tombstoneTime = nowMs - 5_000L
         db.agendaDao().upsertTask(
             db.agendaDao().taskByUuid(deletedOAuthUuid)!!.copy(deletedAt = tombstoneTime, updatedAt = tombstoneTime)
         )
-        val zombie1 = repo.addBoardTask(spaceId, "Vérifier validation Branding Google OAuth", dueDateIso = null)
-        val zombie2 = repo.addBoardTask(spaceId, "Vérifier validation Branding Google OAuth", dueDateIso = null)
 
-        // Remote Google Tasks also has orphan duplicates & an undated subtask leftover
+        // Remote Google Tasks also has orphan duplicates, an undated subtask leftover, and an old deleted remote
         fakeApi.remoteById["gt-dup-idcard"] = GoogleTaskItem(id = "gt-dup-idcard", title = "Carte d'identité renouvellement", updatedMs = remoteOldTime)
         fakeApi.remoteById["gt-dup-photos-1"] = GoogleTaskItem(id = "gt-dup-photos-1", title = "Photos d'identité", dueIso = null, updatedMs = remoteOldTime)
         fakeApi.remoteById["gt-dup-photos-2"] = GoogleTaskItem(id = "gt-dup-photos-2", title = "Photos d'identité", dueIso = "2026-12-16", updatedMs = remoteOldTime)
         fakeApi.remoteById["gt-orphan-undated-sub"] = GoogleTaskItem(id = "gt-orphan-undated-sub", title = "Pré-inscription", dueIso = null, updatedMs = remoteOldTime)
-        fakeApi.remoteById["gt-zombie-1"] = GoogleTaskItem(id = "gt-zombie-1", title = "Vérifier validation Branding Google OAuth", updatedMs = remoteOldTime)
-        fakeApi.remoteById["gt-zombie-2"] = GoogleTaskItem(id = "gt-zombie-2", title = "Vérifier validation Branding Google OAuth", updatedMs = remoteOldTime)
         fakeApi.remoteById["gt-zombie-unmapped"] = GoogleTaskItem(id = "gt-zombie-unmapped", title = "Vérifier validation Branding Google OAuth", updatedMs = remoteOldTime)
 
         db.agendaDao().upsertGoogleTaskSyncs(
@@ -544,24 +540,6 @@ class AgendaGoogleTasksSyncTest {
                     lastSyncedDueIso = "2026-12-16",
                     lastSyncedRemoteUpdatedAt = remoteOldTime,
                 ),
-                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaGoogleTaskSyncEntity(
-                    accountEmail = "perso@example.com",
-                    localKey = "task:$zombie1",
-                    spaceId = spaceId,
-                    taskUuid = zombie1,
-                    googleTaskId = "gt-zombie-1",
-                    lastSyncedTitle = "Vérifier validation Branding Google OAuth",
-                    lastSyncedRemoteUpdatedAt = remoteOldTime,
-                ),
-                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaGoogleTaskSyncEntity(
-                    accountEmail = "perso@example.com",
-                    localKey = "task:$zombie2",
-                    spaceId = spaceId,
-                    taskUuid = zombie2,
-                    googleTaskId = "gt-zombie-2",
-                    lastSyncedTitle = "Vérifier validation Branding Google OAuth",
-                    lastSyncedRemoteUpdatedAt = remoteOldTime,
-                ),
             )
         )
 
@@ -584,6 +562,46 @@ class AgendaGoogleTasksSyncTest {
         syncService.syncForSpaces(listOf(space))
         assertEquals(setOf(oauthUuid, idCardUuid), db.agendaDao().allActiveTasksForSpace(spaceId).map { it.uuid }.toSet())
         assertEquals(3, fakeApi.remoteById.values.count { !it.deleted })
+    }
+
+    @Test
+    fun deduplicatingBareDuplicateNeverDeletesSurvivingOriginalOnSubsequentSyncs() = runTest {
+        val spaceId = db.spaceDao().insertLast(SpaceEntity(name = "Perso"))
+        val space = db.spaceDao().spaceById(spaceId)!!
+
+        // Original bare WAITING task + a bare TODO duplicate with the same title
+        val originalUuid = repo.addBoardTask(
+            spaceId,
+            "Vérifier validation Branding Google OAuth",
+            status = AgendaBoardStatus.WAITING,
+            dueDateIso = "2026-12-17",
+        )
+        val duplicateUuid = repo.addBoardTask(
+            spaceId,
+            "Vérifier validation Branding Google OAuth",
+            status = AgendaBoardStatus.TODO,
+            dueDateIso = "2026-12-17",
+        )
+
+        // Sync #1 removes only the duplicate, creating a tombstone newer than originalUuid.updatedAt
+        nowMs += 5_000L
+        syncService.syncForSpaces(listOf(space))
+
+        assertTrue(db.agendaDao().taskByUuid(duplicateUuid)?.deletedAt != null)
+        assertNull(db.agendaDao().taskByUuid(originalUuid)?.deletedAt)
+        assertEquals(AgendaBoardStatus.WAITING.wire, db.agendaDao().taskByUuid(originalUuid)?.boardStatus)
+
+        // Sync #2 and #3 must NEVER delete the surviving bare original because of the duplicate's tombstone
+        nowMs += 5_000L
+        syncService.syncForSpaces(listOf(space))
+        nowMs += 5_000L
+        syncService.syncForSpaces(listOf(space))
+
+        val surviving = db.agendaDao().taskByUuid(originalUuid)
+        assertNull(surviving?.deletedAt, "Surviving bare task must never be deleted by a sibling tombstone")
+        assertEquals(AgendaBoardStatus.WAITING.wire, surviving?.boardStatus)
+        assertEquals(listOf(originalUuid), db.agendaDao().allActiveTasksForSpace(spaceId).map { it.uuid })
+        assertEquals(1, fakeApi.remoteById.values.count { !it.deleted && it.title == "Vérifier validation Branding Google OAuth" })
     }
 
     @Test

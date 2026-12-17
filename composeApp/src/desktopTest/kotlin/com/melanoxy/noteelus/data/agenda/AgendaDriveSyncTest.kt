@@ -249,4 +249,28 @@ class AgendaDriveSyncTest {
         assertEquals("2026-12-16", subMapping.lastSyncedDueIso)
         assertEquals("gt-task-2", merged.googleTaskMappings.single { it.localKey == "task:t2" }.googleTaskId)
     }
+
+    @Test
+    fun mergeAgendaPayloadsPrunesGoogleTaskMappingsForDeletedTasks() {
+        val merged = mergeAgendaPayloads(
+            local = AgendaDrivePayload(
+                tasks = listOf(
+                    AgendaTaskDto("t-live", title = "Active task", updatedAt = 500L),
+                    AgendaTaskDto("t-dead", title = "Deleted task", updatedAt = 600L, deletedAt = 600L),
+                ),
+                googleTaskMappings = listOf(
+                    AgendaGoogleTaskMappingDto("perso@example.com", "task:t-live", "t-live", googleTaskId = "gt-live"),
+                ),
+            ),
+            remote = AgendaDrivePayload(
+                tasks = listOf(
+                    AgendaTaskDto("t-dead", title = "Deleted task", updatedAt = 200L),
+                ),
+                googleTaskMappings = listOf(
+                    AgendaGoogleTaskMappingDto("perso@example.com", "task:t-dead", "t-dead", googleTaskId = "gt-dead"),
+                ),
+            ),
+        )
+        assertEquals(listOf("task:t-live"), merged.googleTaskMappings.map { it.localKey })
+    }
 }
