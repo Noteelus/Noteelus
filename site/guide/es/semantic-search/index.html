@@ -14,8 +14,8 @@
 <link rel="alternate" hreflang="fr" href="https://noteelus.github.io/guide/fr/semantic-search/">
 <link rel="alternate" hreflang="tr" href="https://noteelus.github.io/guide/tr/semantic-search/">
 <link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/guide/semantic-search/">
-<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
-<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=4">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=4">
 <meta name="theme-color" content="#FAF9F5">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Noteelus">
@@ -26,8 +26,8 @@
 <script>
 (function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
 </script>
-<link rel="stylesheet" href="/assets/site.css?v=25">
-<link rel="stylesheet" href="/assets/guide.css?v=4">
+<link rel="stylesheet" href="/assets/site.css?v=26">
+<link rel="stylesheet" href="/assets/guide.css?v=5">
 </head>
 <body>
 
@@ -38,7 +38,7 @@
         <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
       </button>
       <a class="brand" href="/">
-        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <picture><source type="image/webp" srcset="/assets/icon-64.webp?v=4"><img src="/assets/icon-64.png?v=4" width="28" height="28" decoding="async" alt=""></picture>
         <span>Noteelus</span>
       </a>
       <a class="guide-pill" href="/guide/es/">Guía</a>
@@ -51,12 +51,12 @@
         </span>
         <span class="guide-search-kbd">⌘K</span>
       </button>
-      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="Oscuro" title="Cambiar Claro / Oscuro">
+      <button type="button" class="icon-btn icon-only" data-theme-toggle data-label-light="Claro" data-label-dark="Oscuro" aria-pressed="false" aria-label="Oscuro" title="Cambiar Claro / Oscuro">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
       </button>
       <div class="lang-menu" data-lang-menu><button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Idioma" title="Idioma"><svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg><span class="lang-name-full" data-lang-full>Español</span><span class="lang-name-short" data-lang-short>ES</span><svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg></button><div class="lang-popover" data-lang-popover role="listbox" aria-label="Idioma" hidden><button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="false"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="false"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="false"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="true"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="false"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="false"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="false"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button></div></div>
       <span class="tools-sep" aria-hidden="true"></span>
-      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+      <a class="btn small" href="/download/" data-i18n="nav.download">Descargar</a>
     </div>
   </div>
 </header>
@@ -80,7 +80,7 @@
     <p class="guide-lead">Busca notas, fotos, vídeos, audios y copias del portapapeles por significado en tu ordenador, y explora tu Mapa de notas en ordenador y móvil.</p>
     <p>Encuentra notas, documentos PDF, fotos, vídeos, grabaciones de voz y elementos copiados por su significado en macOS y Windows, incluso cuando no recuerdas las palabras exactas.</p>
 <p>La búsqueda funciona de forma local en tu ordenador con <strong>EmbeddingGemma 2 (Q4, Apache 2.0)</strong> sobre ONNX Runtime. Tus datos no se envían a ningún servicio de IA externo y la función permanece desactivada hasta que decides activarla y descargar un paquete.</p>
-<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-semantic-search.jpg" loading="lazy" decoding="async" alt="Ajustes de Búsqueda semántica en Noteelus con los paquetes modulares de Texto, Visión y Audio, sincronización de índice en Google Drive, resultados híbridos de Búsqueda rápida y la tarjeta del Mapa de notas."><img class="theme-dark" src="/assets/guide/guide-semantic-search-dark.jpg" loading="lazy" decoding="async" alt="Ajustes de Búsqueda semántica en Noteelus con los paquetes modulares de Texto, Visión y Audio, sincronización de índice en Google Drive, resultados híbridos de Búsqueda rápida y la tarjeta del Mapa de notas."></div><figcaption>Activa la búsqueda semántica en Ajustes -&gt; Búsqueda semántica, elige los paquetes que necesitas y explora notas relacionadas en Búsqueda rápida y Mapa de notas en ordenador y móvil.</figcaption></figure>
+<figure class="guide-figure"><div class="frame"><picture class="theme-light"><source type="image/avif" srcset="/assets/guide/guide-semantic-search-800.avif 800w, /assets/guide/guide-semantic-search.avif 1400w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-semantic-search.jpg" width="1400" height="1158" loading="lazy" decoding="async" alt="Ajustes de Búsqueda semántica en Noteelus con los paquetes modulares de Texto, Visión y Audio, sincronización de índice en Google Drive, resultados híbridos de Búsqueda rápida y la tarjeta del Mapa de notas."></picture><picture class="theme-dark"><source type="image/avif" srcset="/assets/guide/guide-semantic-search-dark-800.avif 800w, /assets/guide/guide-semantic-search-dark.avif 1400w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-semantic-search-dark.jpg" width="1400" height="1158" loading="lazy" decoding="async" alt="Ajustes de Búsqueda semántica en Noteelus con los paquetes modulares de Texto, Visión y Audio, sincronización de índice en Google Drive, resultados híbridos de Búsqueda rápida y la tarjeta del Mapa de notas."></picture></div><figcaption>Activa la búsqueda semántica en Ajustes -&gt; Búsqueda semántica, elige los paquetes que necesitas y explora notas relacionadas en Búsqueda rápida y Mapa de notas en ordenador y móvil.</figcaption></figure>
 <h2 id="1-activar-y-descargar-paquetes-del-modelo">1. Activar y descargar paquetes del modelo<a class="guide-anchor" href="#1-activar-y-descargar-paquetes-del-modelo" aria-label="Enlace a 1. Activar y descargar paquetes del modelo">#</a></h2>
 <ol><li>Abre <strong>Ajustes → Búsqueda semántica</strong> en el ordenador.</li><li>Activa <strong>Activar búsqueda semántica</strong>.</li><li>Descarga bajo demanda los paquetes que necesites:</li></ol>
 <ul><li><strong>Texto y documentos (~206 MB)</strong>: indexa notas, bloques de código, adjuntos PDF/DOCX/ODT/RTF/Markdown, la búsqueda MCP y el texto del portapapeles.</li><li><strong>Visión (+109 MB, opcional)</strong>: indexa fotos, GIF, fotogramas de vídeo e imágenes copiadas para encontrarlos por descripción sin añadir pies de foto.</li><li><strong>Audio (+189 MB, opcional)</strong>: indexa notas de voz y archivos de audio por significado.</li></ul>
@@ -90,7 +90,7 @@
 <p>Una vez instalada, la búsqueda por significado se combina con la búsqueda por palabras clave en cinco lugares de Noteelus:</p>
 <ul><li><strong>Búsqueda rápida (<code>⌘P</code> / <code>Ctrl+P</code>) y Explorador</strong>: los resultados exactos aparecen al instante, seguidos tras una breve pausa por coincidencias semánticas con las etiquetas <strong>Semántica</strong>, <strong>Visual</strong> o <strong>Audio</strong>.</li><li><strong>Mapa de notas (<code>⇧⌘G</code> / <code>Ctrl+Shift+G</code>)</strong>: abre el icono del mapa en la barra lateral para explorar tus notas indexadas como una constelación 2D con grupos temáticos, enlaces <code>::note</code>, vista radar Local centrada en una nota, conceptos clave, notas más cercanas y bloques vectorizados.</li><li><strong>Biblioteca de archivos</strong>: abre la galería de archivos y describe el contenido de una foto, vídeo, audio o PDF para localizarlo sin recordar el nombre del archivo.</li><li><strong>Historial del portapapeles (Maccy)</strong>: busca por idea entre textos, enlaces y capturas copiadas (los vectores solo se guardan en local en <code>clipboard-history/vectors.bin</code>, nunca en Drive, y se eliminan en cuanto caducan o se borran).</li><li><strong>Asistentes de IA (MCP)</strong>: con el servidor MCP local activo, la herramienta <code>search_notes</code> admite los modos <code>hybrid</code> (predeterminado), <code>lexical</code> y <code>semantic</code>.</li></ul>
 <h2 id="3-explora-el-mapa-de-notas">3. Explora el Mapa de notas<a class="guide-anchor" href="#3-explora-el-mapa-de-notas" aria-label="Enlace a 3. Explora el Mapa de notas">#</a></h2>
-<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-notes-map.jpg" loading="lazy" decoding="async" alt="Mapa de notas interactivo en Noteelus con nebulosas de grupos temáticos, conexiones semánticas, enlaces ::note, adjuntos indexados e inspector flotante con conceptos clave, notas más cercanas, onda vectorial 256D y bloques vectorizados."><img class="theme-dark" src="/assets/guide/guide-notes-map-dark.jpg" loading="lazy" decoding="async" alt="Mapa de notas interactivo en Noteelus con nebulosas de grupos temáticos, conexiones semánticas, enlaces ::note, adjuntos indexados e inspector flotante con conceptos clave, notas más cercanas, onda vectorial 256D y bloques vectorizados."></div><figcaption>Abre el Mapa de notas desde la barra lateral o con ⇧⌘G / Ctrl+Shift+G para explorar grupos semánticos, conexiones y bloques vectorizados.</figcaption></figure>
+<figure class="guide-figure"><div class="frame"><picture class="theme-light"><source type="image/avif" srcset="/assets/guide/guide-notes-map-800.avif 800w, /assets/guide/guide-notes-map.avif 1400w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-notes-map.jpg" width="1400" height="876" loading="lazy" decoding="async" alt="Mapa de notas interactivo en Noteelus con nebulosas de grupos temáticos, conexiones semánticas, enlaces ::note, adjuntos indexados e inspector flotante con conceptos clave, notas más cercanas, onda vectorial 256D y bloques vectorizados."></picture><picture class="theme-dark"><source type="image/avif" srcset="/assets/guide/guide-notes-map-dark-800.avif 800w, /assets/guide/guide-notes-map-dark.avif 1400w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-notes-map-dark.jpg" width="1400" height="876" loading="lazy" decoding="async" alt="Mapa de notas interactivo en Noteelus con nebulosas de grupos temáticos, conexiones semánticas, enlaces ::note, adjuntos indexados e inspector flotante con conceptos clave, notas más cercanas, onda vectorial 256D y bloques vectorizados."></picture></div><figcaption>Abre el Mapa de notas desde la barra lateral o con ⇧⌘G / Ctrl+Shift+G para explorar grupos semánticos, conexiones y bloques vectorizados.</figcaption></figure>
 <ul><li><strong>Abrir el mapa</strong>: pulsa el icono de mapa en la barra lateral o usa <code>⇧⌘G</code> (<code>Ctrl+Shift+G</code> en Windows y Linux).</li><li><strong>Vistas Todo y Local</strong>: alterna entre <strong>Todo</strong> (constelación 2D completa con nebulosas temáticas, conexiones semánticas, enlaces <code>::note</code> y filtros por Espacio o similitud) y <strong>Local</strong> (anillos concéntricos de cercanía centrados en la nota seleccionada).</li><li><strong>Inspector flotante</strong>: selecciona cualquier nodo para ver sus conceptos clave, las notas más cercanas con porcentaje de similitud, la huella vectorial 256D y los bloques vectorizados, abrir la nota o pasar a la vista Local.</li><li><strong>Reindexación automática</strong>: al editar una nota, el motor actualiza sus vectores en segundo plano. También puedes lanzar una reindexación manual desde el indicador superior izquierdo del mapa o en <strong>Ajustes → Búsqueda semántica</strong>.</li></ul>
 <h2 id="4-móvil-y-sincronización-con-google-drive">4. Móvil y sincronización con Google Drive<a class="guide-anchor" href="#4-móvil-y-sincronización-con-google-drive" aria-label="Enlace a 4. Móvil y sincronización con Google Drive">#</a></h2>
 <p>Los teléfonos no descargan los modelos ONNX ni calculan embeddings en local. Activa <strong>Sincronizar índice mediante Google Drive</strong> en tu ordenador:</p>
@@ -120,21 +120,21 @@
 
 <footer class="site-footer">
   <nav class="foot-links">
-    <a href="/" data-i18n="foot.home">Home</a>
-    <a href="/guide/es/" data-i18n="nav.guide">Guide</a>
-    <a href="/community/" data-i18n="nav.community">Community</a>
-    <a href="/download/" data-i18n="nav.download">Download</a>
-    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
-    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
-    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="/" data-i18n="foot.home">Inicio</a>
+    <a href="/guide/es/" data-i18n="nav.guide">Guía</a>
+    <a href="/community/" data-i18n="nav.community">Comunidad</a>
+    <a href="/download/" data-i18n="nav.download">Descargar</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Novedades</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Política de privacidad</a>
+    <a href="/terms.html" data-i18n="foot.terms">Términos de uso</a>
     <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
     <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
   </nav>
   <div>© 2026 Noteelus</div>
 </footer>
 
-<script src="/assets/i18n.js?v=19"></script>
-<script src="/assets/site.js?v=14"></script>
-<script src="/assets/guide.js?v=2"></script>
+<script src="/assets/i18n.js?v=20" defer></script>
+<script src="/assets/site.js?v=15" defer></script>
+<script src="/assets/guide.js?v=2" defer></script>
 </body>
 </html>

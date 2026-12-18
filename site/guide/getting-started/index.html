@@ -14,8 +14,8 @@
 <link rel="alternate" hreflang="fr" href="https://noteelus.github.io/guide/fr/getting-started/">
 <link rel="alternate" hreflang="tr" href="https://noteelus.github.io/guide/tr/getting-started/">
 <link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/guide/getting-started/">
-<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
-<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=4">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=4">
 <meta name="theme-color" content="#FAF9F5">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Noteelus">
@@ -29,8 +29,8 @@
 <script>
 (function(){try{var p=new URLSearchParams(location.search).get('lang');var s=p||localStorage.getItem('noteelus_lang');var m=function(t){if(!t)return'';var n=String(t).trim().replace(/_/g,'-').toLowerCase();if(n==='zh'||n==='zh-cn'||n.indexOf('zh-hans')===0)return'zh-cn';if(n==='pt'||n==='pt-br'||n.indexOf('pt-br-')===0)return'pt-br';if(n==='ru'||n.indexOf('ru-')===0)return'ru';if(n==='es'||n.indexOf('es-')===0)return'es';if(n==='fr'||n.indexOf('fr-')===0)return'fr';if(n==='tr'||n.indexOf('tr-')===0)return'tr';if(n==='en'||n.indexOf('en-')===0)return'en';return'';};var c=m(s);if(!c){var ls=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||navigator.userLanguage||'en'];for(var i=0;i<ls.length;i++){c=m(ls[i]);if(c)break;}}if(c&&c!=='en'){var sl=document.documentElement.getAttribute('data-guide-slug')||'';location.replace('/guide/'+c+'/'+(sl?sl+'/':'')+location.hash);}}catch(_){}})();
 </script>
-<link rel="stylesheet" href="/assets/site.css?v=25">
-<link rel="stylesheet" href="/assets/guide.css?v=4">
+<link rel="stylesheet" href="/assets/site.css?v=26">
+<link rel="stylesheet" href="/assets/guide.css?v=5">
 </head>
 <body>
 
@@ -41,7 +41,7 @@
         <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
       </button>
       <a class="brand" href="/">
-        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <picture><source type="image/webp" srcset="/assets/icon-64.webp?v=4"><img src="/assets/icon-64.png?v=4" width="28" height="28" decoding="async" alt=""></picture>
         <span>Noteelus</span>
       </a>
       <a class="guide-pill" href="/guide/">Guide</a>
@@ -54,7 +54,7 @@
         </span>
         <span class="guide-search-kbd">⌘K</span>
       </button>
-      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="Dark" title="Toggle Light / Dark">
+      <button type="button" class="icon-btn icon-only" data-theme-toggle data-label-light="Light" data-label-dark="Dark" aria-pressed="false" aria-label="Dark" title="Toggle Light / Dark">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
       </button>
       <div class="lang-menu" data-lang-menu><button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Language" title="Language"><svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg><span class="lang-name-full" data-lang-full>English</span><span class="lang-name-short" data-lang-short>EN</span><svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg></button><div class="lang-popover" data-lang-popover role="listbox" aria-label="Language" hidden><button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="true"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="false"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="false"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="false"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="false"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="false"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="false"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button></div></div>
@@ -89,12 +89,12 @@
 <h2 id="2-pick-how-you-prefer-to-write">2. Pick How You Prefer to Write<a class="guide-anchor" href="#2-pick-how-you-prefer-to-write" aria-label="Link to 2. Pick How You Prefer to Write">#</a></h2>
 <p>You can work directly on the finished page or side by side with the plain-text editor:</p>
 <ul><li><strong>Clean Page</strong>: Fold the left editor pane when reading or presenting. You can still tick checkboxes, change recipe or budget numbers, add map stops, and right-click (or choose <strong>Insert a block</strong>) to add headings, lists, photos, or tables directly on the page.</li><li><strong>Split View (Desktop)</strong>: Keep the editor open on the left and the rendered page on the right so edits update live as you type, with the formatting toolbar at the bottom.</li><li><strong>Phone Layout (Android)</strong>: Read lists, itineraries, and recipes comfortably on a small screen, and tap into editing whenever you want to add something.</li></ul>
-<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/comp-mobile.jpg?v=5" loading="lazy" decoding="async" alt="Noteelus on a smartphone displaying a Lisbon trip note."><img class="theme-dark" src="/assets/comp-mobile-dark.jpg?v=5" loading="lazy" decoding="async" alt="Noteelus on a smartphone displaying a Lisbon trip note."></div><figcaption>Read and update trip plans, checklists, and notes on Android (iPhone &amp; iPad coming soon).</figcaption></figure>
+<figure class="guide-figure"><div class="frame"><picture class="theme-light"><source type="image/avif" srcset="/assets/comp-mobile-420.avif?v=5 420w, /assets/comp-mobile.avif?v=5 840w" sizes="260px"><img src="/assets/comp-mobile.jpg?v=5" width="840" height="1454" loading="lazy" decoding="async" alt="Noteelus on a smartphone displaying a Lisbon trip note."></picture><picture class="theme-dark"><source type="image/avif" srcset="/assets/comp-mobile-dark-420.avif?v=5 420w, /assets/comp-mobile-dark.avif?v=5 840w" sizes="260px"><img src="/assets/comp-mobile-dark.jpg?v=5" width="840" height="1454" loading="lazy" decoding="async" alt="Noteelus on a smartphone displaying a Lisbon trip note."></picture></div><figcaption>Read and update trip plans, checklists, and notes on Android (iPhone &amp; iPad coming soon).</figcaption></figure>
 <h2 id="3-themes-languages-window-pin">3. Themes, Languages &amp; Window Pin<a class="guide-anchor" href="#3-themes-languages-window-pin" aria-label="Link to 3. Themes, Languages &amp; Window Pin">#</a></h2>
 <p>Open <strong>Settings</strong> (the gear icon in the left bar) to adjust how Noteelus looks and behaves:</p>
 <ul><li><strong>Themes</strong>: Follow <strong>System</strong>, use <strong>Light</strong> paper during the day, or pick one of three dark palettes (<strong>Graphite</strong>, <strong>Ink</strong>, or <strong>Moka</strong>), along with your preferred accent color.</li><li><strong>7 Interface Languages</strong>: Switch anytime between <strong>System</strong> or <strong>English</strong>, <strong>Français</strong>, <strong>Español</strong>, <strong>Português (Brasil)</strong>, <strong>Русский</strong>, <strong>Türkçe</strong>, and <strong>简体中文</strong>.</li><li><strong>Keep Window on Top</strong>: Click the pin button in the window bar (or enable <strong>Keep on top of other windows</strong> in Settings) to keep a recipe, checklist, or meeting note visible above your browser or video call.</li><li><strong>Open This Guide From Settings</strong>: Go to <strong>Settings → About → User Guide</strong> inside the app whenever you want to come back here.</li></ul>
-<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/comp-themes.jpg?v=5" loading="lazy" decoding="async" alt="Noteelus in Light Paper and Dark Ink themes."><img class="theme-dark" src="/assets/comp-themes-dark.jpg?v=5" loading="lazy" decoding="async" alt="Noteelus in Light Paper and Dark Ink themes."></div><figcaption>Light Paper for daytime reading and Graphite, Ink, or Moka for evening work.</figcaption></figure>
-<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-settings.jpg" loading="lazy" decoding="async" alt="Noteelus Settings panel showing Language, Google Drive, Lock, and Appearance."><img class="theme-dark" src="/assets/guide/guide-settings-dark.jpg" loading="lazy" decoding="async" alt="Noteelus Settings panel showing Language, Google Drive, Lock, and Appearance."></div><figcaption>Language, optional Google Drive sync, auto-lock timing, and theme options in Settings.</figcaption></figure>
+<figure class="guide-figure"><div class="frame"><picture class="theme-light"><source type="image/avif" srcset="/assets/comp-themes-800.avif?v=5 800w, /assets/comp-themes.avif?v=5 1400w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/comp-themes.jpg?v=5" width="1400" height="934" loading="lazy" decoding="async" alt="Noteelus in Light Paper and Dark Ink themes."></picture><picture class="theme-dark"><source type="image/avif" srcset="/assets/comp-themes-dark-800.avif?v=5 800w, /assets/comp-themes-dark.avif?v=5 1400w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/comp-themes-dark.jpg?v=5" width="1400" height="934" loading="lazy" decoding="async" alt="Noteelus in Light Paper and Dark Ink themes."></picture></div><figcaption>Light Paper for daytime reading and Graphite, Ink, or Moka for evening work.</figcaption></figure>
+<figure class="guide-figure"><div class="frame"><picture class="theme-light"><source type="image/avif" srcset="/assets/guide/guide-settings-800.avif 800w, /assets/guide/guide-settings.avif 1400w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-settings.jpg" width="1400" height="864" loading="lazy" decoding="async" alt="Noteelus Settings panel showing Language, Google Drive, Lock, and Appearance."></picture><picture class="theme-dark"><source type="image/avif" srcset="/assets/guide/guide-settings-dark-800.avif 800w, /assets/guide/guide-settings-dark.avif 1400w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-settings-dark.jpg" width="1400" height="864" loading="lazy" decoding="async" alt="Noteelus Settings panel showing Language, Google Drive, Lock, and Appearance."></picture></div><figcaption>Language, optional Google Drive sync, auto-lock timing, and theme options in Settings.</figcaption></figure>
     <nav class="guide-pager" aria-label="Guide pages">
       <a class="pager-card" href="/guide/"><span class="pager-dir">← Previous</span><span class="pager-title">Welcome to Noteelus</span></a>
       <a class="pager-card is-next" href="/guide/travel-journal/"><span class="pager-dir">Next →</span><span class="pager-title">Plan &amp; Relive Trips</span></a>
@@ -130,8 +130,8 @@
   <div>© 2026 Noteelus</div>
 </footer>
 
-<script src="/assets/i18n.js?v=19"></script>
-<script src="/assets/site.js?v=14"></script>
-<script src="/assets/guide.js?v=2"></script>
+<script src="/assets/i18n.js?v=20" defer></script>
+<script src="/assets/site.js?v=15" defer></script>
+<script src="/assets/guide.js?v=2" defer></script>
 </body>
 </html>

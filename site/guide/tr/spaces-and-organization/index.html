@@ -14,8 +14,8 @@
 <link rel="alternate" hreflang="fr" href="https://noteelus.github.io/guide/fr/spaces-and-organization/">
 <link rel="alternate" hreflang="tr" href="https://noteelus.github.io/guide/tr/spaces-and-organization/">
 <link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/guide/spaces-and-organization/">
-<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
-<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=4">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=4">
 <meta name="theme-color" content="#FAF9F5">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Noteelus">
@@ -26,8 +26,8 @@
 <script>
 (function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
 </script>
-<link rel="stylesheet" href="/assets/site.css?v=25">
-<link rel="stylesheet" href="/assets/guide.css?v=4">
+<link rel="stylesheet" href="/assets/site.css?v=26">
+<link rel="stylesheet" href="/assets/guide.css?v=5">
 </head>
 <body>
 
@@ -38,7 +38,7 @@
         <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
       </button>
       <a class="brand" href="/">
-        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <picture><source type="image/webp" srcset="/assets/icon-64.webp?v=4"><img src="/assets/icon-64.png?v=4" width="28" height="28" decoding="async" alt=""></picture>
         <span>Noteelus</span>
       </a>
       <a class="guide-pill" href="/guide/tr/">Kılavuz</a>
@@ -51,12 +51,12 @@
         </span>
         <span class="guide-search-kbd">⌘K</span>
       </button>
-      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="Koyu" title="Açık / Koyu temayı değiştir">
+      <button type="button" class="icon-btn icon-only" data-theme-toggle data-label-light="Açık" data-label-dark="Koyu" aria-pressed="false" aria-label="Koyu" title="Açık / Koyu temayı değiştir">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
       </button>
       <div class="lang-menu" data-lang-menu><button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Dil" title="Dil"><svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg><span class="lang-name-full" data-lang-full>Türkçe</span><span class="lang-name-short" data-lang-short>TR</span><svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg></button><div class="lang-popover" data-lang-popover role="listbox" aria-label="Dil" hidden><button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="false"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="false"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="false"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="false"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="false"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="false"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="true"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button></div></div>
       <span class="tools-sep" aria-hidden="true"></span>
-      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+      <a class="btn small" href="/download/" data-i18n="nav.download">İndir</a>
     </div>
   </div>
 </header>
@@ -81,7 +81,7 @@
     <p><strong>Alanlar</strong> ile iş projelerini, kişisel notları ve gezi planlarını birbirinden ayırın; her bölümde bağlantıları hangi web tarayıcısının açacağını seçin ve klavyeden istediğiniz nota geçin.</p>
 <h2 id="hayatınızın-farklı-bölümleri-i-çin-ayrı-alanlar">Hayatınızın Farklı Bölümleri İçin Ayrı Alanlar<a class="guide-anchor" href="#hayatınızın-farklı-bölümleri-i-çin-ayrı-alanlar" aria-label="Bağlantı: Hayatınızın Farklı Bölümleri İçin Ayrı Alanlar">#</a></h2>
 <p>Sol kenar çubuğunun alt kısmından <strong>Alanlar</strong> arasında geçiş yapın (örneğin <strong>Kişisel</strong>, <strong>İş</strong> ve <strong>Seyahat</strong>).</p>
-<figure class="guide-figure"><div class="frame"><video src="/assets/clips/spaces.mp4?v=6" poster="/assets/clips/spaces.jpg?v=6" data-src-light="/assets/clips/spaces.mp4?v=6" data-src-dark="/assets/clips/spaces-dark.mp4?v=6" data-poster-light="/assets/clips/spaces.jpg?v=6" data-poster-dark="/assets/clips/spaces-dark.jpg?v=6" muted loop playsinline preload="none" aria-label="Noteelus&#x27;ta Kişisel, İş ve Seyahat Alanları arasında geçiş yapma."></video></div><figcaption>Her biri kendi rengine ve klasör ağacına sahip Kişisel, İş ve Seyahat Alanları arasında geçiş yapın.</figcaption></figure>
+<figure class="guide-figure"><div class="frame"><video data-small width="1440" height="890" style="aspect-ratio:1440/890" data-webm-light="/assets/clips/spaces.webm?v=6" data-webm-dark="/assets/clips/spaces-dark.webm?v=6" data-src-light="/assets/clips/spaces.mp4?v=6" data-src-dark="/assets/clips/spaces-dark.mp4?v=6" data-poster-light="/assets/clips/spaces.webp?v=6" data-poster-dark="/assets/clips/spaces-dark.webp?v=6" muted loop playsinline preload="none" aria-label="Noteelus&#x27;ta Kişisel, İş ve Seyahat Alanları arasında geçiş yapma."></video></div><figcaption>Her biri kendi rengine ve klasör ağacına sahip Kişisel, İş ve Seyahat Alanları arasında geçiş yapın.</figcaption></figure>
 <p>Her Alan şunlara kendi başına sahip olabilir:</p>
 <ul><li><strong>Vurgu rengi</strong>: Hangi Alanın açık olduğunu bir bakışta anlayabilirsiniz.</li><li><strong>Kapsayıcılar, Klasörler ve Notlar</strong> (kilitli özel klasörler veya Anahtar Zincirleri dahil).</li><li><strong>Google Drive hesabı</strong> (veya cihazınızda <strong>Yalnızca yerel</strong> kalabilir).</li><li><strong>Bağlantıları açmak için tercih edilen web tarayıcısı</strong>.</li></ul>
 <h2 id="choose-which-web-browser-opens-your-links">Bağlantılarınızı Hangi Web Tarayıcısının Açacağını Seçin<a class="guide-anchor" href="#choose-which-web-browser-opens-your-links" aria-label="Bağlantı: Bağlantılarınızı Hangi Web Tarayıcısının Açacağını Seçin">#</a></h2>
@@ -93,7 +93,7 @@
 <aside class="callout is-note"><div class="callout-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.2v3.6M8 4.9h.01"/></svg><span>Bilgisayar başına kaydedilir</span></div><p>Tarayıcı seçimleri her cihazda yerel olarak saklanır; bu nedenle Mac&#x27;te Safari&#x27;yi seçmek Windows bilgisayarda Edge veya Firefox seçimini etkilemez.</p></aside>
 <h2 id="özel-simgeler-favoriler-ve-hızlı-arama">Özel Simgeler, Favoriler ve Hızlı Arama<a class="guide-anchor" href="#özel-simgeler-favoriler-ve-hızlı-arama" aria-label="Bağlantı: Özel Simgeler, Favoriler ve Hızlı Arama">#</a></h2>
 <ul><li><strong>127 Özel Not Simgesi</strong>: Herhangi bir nota (veya sekmesine) sağ tıklayın ve 8 kategoride arama yaparak bir simge (cüzdan, küre, tarif, kontrol listesi vb.) atamak için <strong>Simge…</strong> seçeneğini seçin.</li><li><strong>Favoriler</strong>: Sık açtığınız notları yer imine ekleyin ve Gezgin&#x27;i tek tıkla Favoriler&#x27;e göre filtreleyin.</li><li><strong>Hızlı Komut Paleti (<code>⌘P</code> / <code>Ctrl+P</code>)</strong>: Tüm Alanlarda not aramak, <strong>Dosyalar</strong> galerisini açmak, yeni not oluşturmak veya <strong>Ayarlar</strong>&#x27;ı açmak için Mac&#x27;te <kbd>⌘P</kbd> (Windows/Linux&#x27;ta <kbd>Ctrl+P</kbd>) tuşlarına basın ya da sağ üstteki arama çubuğuna tıklayın.</li></ul>
-<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-quick-palette.jpg" loading="lazy" decoding="async" alt="Kişisel ve Seyahat Alanları içinde arama yapan Noteelus Hızlı Komut Paleti."><img class="theme-dark" src="/assets/guide/guide-quick-palette-dark.jpg" loading="lazy" decoding="async" alt="Kişisel ve Seyahat Alanları içinde arama yapan Noteelus Hızlı Komut Paleti."></div><figcaption>Tüm Alanlarda not bulmak veya hızlı eylemleri çalıştırmak için ⌘P (veya Ctrl+P) tuşlarına basın.</figcaption></figure>
+<figure class="guide-figure"><div class="frame"><picture class="theme-light"><source type="image/avif" srcset="/assets/guide/guide-quick-palette-800.avif 800w, /assets/guide/guide-quick-palette.avif 1400w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-quick-palette.jpg" width="1400" height="864" loading="lazy" decoding="async" alt="Kişisel ve Seyahat Alanları içinde arama yapan Noteelus Hızlı Komut Paleti."></picture><picture class="theme-dark"><source type="image/avif" srcset="/assets/guide/guide-quick-palette-dark-800.avif 800w, /assets/guide/guide-quick-palette-dark.avif 1400w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-quick-palette-dark.jpg" width="1400" height="864" loading="lazy" decoding="async" alt="Kişisel ve Seyahat Alanları içinde arama yapan Noteelus Hızlı Komut Paleti."></picture></div><figcaption>Tüm Alanlarda not bulmak veya hızlı eylemleri çalıştırmak için ⌘P (veya Ctrl+P) tuşlarına basın.</figcaption></figure>
 <h2 id="çöp-kutusu-ve-sürüm-geçmişi">Çöp Kutusu ve Sürüm Geçmişi<a class="guide-anchor" href="#çöp-kutusu-ve-sürüm-geçmişi" aria-label="Bağlantı: Çöp Kutusu ve Sürüm Geçmişi">#</a></h2>
 <ul><li><strong>Çöp Kutusu</strong>: Silinen notlar, klasörler ve kapsayıcılar siz geri yükleyene veya Çöp Kutusunu boşaltana kadar <strong>Ayarlar → Çöp kutusu</strong> bölümünde kalır.</li><li><strong>Sürüm Geçmişi</strong>: Noteelus zaman içinde notlarınızın yerel anlık kopyalarını tutar; böylece yanlışlıkla bir içeriğin üzerine yazarsanız önceki düzenlemeleri inceleyip geri yükleyebilirsiniz.</li></ul>
     <nav class="guide-pager" aria-label="Kılavuz sayfaları">
@@ -118,21 +118,21 @@
 
 <footer class="site-footer">
   <nav class="foot-links">
-    <a href="/" data-i18n="foot.home">Home</a>
-    <a href="/guide/tr/" data-i18n="nav.guide">Guide</a>
-    <a href="/community/" data-i18n="nav.community">Community</a>
-    <a href="/download/" data-i18n="nav.download">Download</a>
-    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
-    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
-    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="/" data-i18n="foot.home">Ana sayfa</a>
+    <a href="/guide/tr/" data-i18n="nav.guide">Rehber</a>
+    <a href="/community/" data-i18n="nav.community">Topluluk</a>
+    <a href="/download/" data-i18n="nav.download">İndir</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Yenilikler</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Gizlilik Politikası</a>
+    <a href="/terms.html" data-i18n="foot.terms">Kullanım Koşulları</a>
     <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
     <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
   </nav>
   <div>© 2026 Noteelus</div>
 </footer>
 
-<script src="/assets/i18n.js?v=19"></script>
-<script src="/assets/site.js?v=14"></script>
-<script src="/assets/guide.js?v=2"></script>
+<script src="/assets/i18n.js?v=20" defer></script>
+<script src="/assets/site.js?v=15" defer></script>
+<script src="/assets/guide.js?v=2" defer></script>
 </body>
 </html>

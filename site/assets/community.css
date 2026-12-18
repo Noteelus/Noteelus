@@ -29,6 +29,10 @@
   padding-bottom: 72px;
 }
 
+#com-list-view {
+  min-height: 440px;
+}
+
 .com-head {
   padding-bottom: 20px;
 }

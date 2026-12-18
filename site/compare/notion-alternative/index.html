@@ -9,8 +9,8 @@
 <link rel="alternate" hreflang="en" href="https://noteelus.github.io/compare/notion-alternative/">
 <link rel="alternate" hreflang="fr" href="https://noteelus.github.io/fr/alternative-notion/">
 <link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/compare/notion-alternative/">
-<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
-<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=4">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=4">
 <meta name="theme-color" content="#FAF9F5">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Noteelus">
@@ -78,9 +78,9 @@
 }
 </script>
 <script>
-(function(){var d=false;try{var s=localStorage.getItem("noteelus_theme");d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);}catch(_){d=!!(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);}if(d)document.documentElement.setAttribute("data-theme","dark");})();
+(function(){var d=false;try{var s=localStorage.getItem("noteelus_theme");d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);}catch(_){d=!!(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);}if(d)document.documentElement.setAttribute("data-theme","dark");try{var nm=function(t){if(!t)return"";var n=String(t).trim().replace(/_/g,"-").toLowerCase();return n==="zh"||n==="zh-cn"||n.indexOf("zh-hans")===0?"zh-CN":n==="pt"||n==="pt-br"||n.indexOf("pt-br-")===0?"pt-BR":n==="ru"||n.indexOf("ru-")===0?"ru":n==="es"||n.indexOf("es-")===0?"es":n==="fr"||n.indexOf("fr-")===0?"fr":n==="tr"||n.indexOf("tr-")===0?"tr":n==="en"||n.indexOf("en-")===0?"en":"";};var lg=nm(new URLSearchParams(location.search).get("lang"))||nm(localStorage.getItem("noteelus_lang"));if(!lg){var ls=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||"en"];for(var i=0;i<ls.length&&!lg;i++)lg=nm(ls[i]);}if(lg&&lg!=="en"){document.documentElement.setAttribute("data-initial-lang","en");document.documentElement.lang=lg;var sc=document.createElement("script");sc.src="/assets/i18n/"+lg+".js?v=20";sc.async=true;sc.setAttribute("data-i18n-bundle",lg);document.head.appendChild(sc);}}catch(_){}})();
 </script>
-<link rel="stylesheet" href="/assets/site.css?v=25">
+<link rel="stylesheet" href="/assets/site.css?v=26">
 <link rel="stylesheet" href="/assets/compare.css?v=1">
 </head>
 <body>
@@ -89,7 +89,7 @@
   <div class="topbar-inner">
     <div class="topbar-left">
       <a class="brand" href="/">
-        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <picture><source type="image/webp" srcset="/assets/icon-64.webp?v=4"><img src="/assets/icon-64.png?v=4" width="28" height="28" decoding="async" alt=""></picture>
         <span>Noteelus</span>
       </a>
       <nav class="topbar-nav" aria-label="Primary">
@@ -240,16 +240,16 @@
     <div class="cmp-media-grid">
       <figure class="cmp-media-item">
         <div class="frame">
-          <img class="theme-light" src="/assets/hero-window.png" width="1440" height="874" loading="lazy" decoding="async" alt="Noteelus main window in Light Paper mode showing a Lisbon Weekend note with photos, checklist, and budget.">
-          <img class="theme-dark" src="/assets/hero-window-dark.png" width="1440" height="874" loading="lazy" decoding="async" alt="Noteelus main window in Dark Ink mode showing a Lisbon Weekend note with photos, checklist, and budget.">
+          <picture class="theme-light"><source type="image/avif" srcset="/assets/hero-window-800.avif?v=6 800w, /assets/hero-window.avif?v=6 1600w" sizes="(max-width: 720px) calc(100vw - 48px), 396px"><img src="/assets/hero-window.png" width="1600" height="988" loading="lazy" decoding="async" alt="Noteelus main window in Light Paper mode showing a Lisbon Weekend note with photos, checklist, and budget."></picture>
+          <picture class="theme-dark"><source type="image/avif" srcset="/assets/hero-window-dark-800.avif?v=6 800w, /assets/hero-window-dark.avif?v=6 1600w" sizes="(max-width: 720px) calc(100vw - 48px), 396px"><img src="/assets/hero-window-dark.png" width="1600" height="988" loading="lazy" decoding="async" alt="Noteelus main window in Dark Ink mode showing a Lisbon Weekend note with photos, checklist, and budget."></picture>
         </div>
         <figcaption><strong>Plain text, live totals, and photos</strong> in one calm desktop window on Mac and Windows.</figcaption>
       </figure>
 
       <figure class="cmp-media-item">
         <div class="frame">
-          <img class="theme-light" src="/assets/comp-vault.jpg?v=4" width="1400" height="936" loading="lazy" decoding="async" alt="Noteelus password-locked private folder dialog in Light Paper mode.">
-          <img class="theme-dark" src="/assets/comp-vault-dark.jpg?v=4" width="1400" height="936" loading="lazy" decoding="async" alt="Noteelus password-locked private folder dialog in Dark Ink mode.">
+          <picture class="theme-light"><source type="image/avif" srcset="/assets/comp-vault-800.avif?v=6 800w, /assets/comp-vault.avif?v=6 1400w" sizes="(max-width: 720px) calc(100vw - 48px), 396px"><img src="/assets/comp-vault.jpg?v=4" width="1400" height="942" loading="lazy" decoding="async" alt="Noteelus password-locked private folder dialog in Light Paper mode."></picture>
+          <picture class="theme-dark"><source type="image/avif" srcset="/assets/comp-vault-dark-800.avif?v=6 800w, /assets/comp-vault-dark.avif?v=6 1400w" sizes="(max-width: 720px) calc(100vw - 48px), 396px"><img src="/assets/comp-vault-dark.jpg?v=4" width="1400" height="942" loading="lazy" decoding="async" alt="Noteelus password-locked private folder dialog in Dark Ink mode."></picture>
         </div>
         <figcaption><strong>Locked private containers</strong> encrypted locally before storage or optional Google Drive sync.</figcaption>
       </figure>
@@ -320,7 +320,7 @@
   <div>© 2026 Noteelus</div>
 </footer>
 
-<script src="/assets/i18n.js?v=19" defer></script>
-<script src="/assets/site.js?v=14" defer></script>
+<script src="/assets/i18n.js?v=20" defer></script>
+<script src="/assets/site.js?v=15" defer></script>
 </body>
 </html>
