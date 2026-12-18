@@ -288,7 +288,7 @@ class NoteIconPickerUiTest {
     @Test
     fun renderLightAndDarkPreview() = runBlocking<Unit> {
         if (System.getenv("NOTEELUS_RENDER_PREVIEW") != "1") return@runBlocking
-        val outFile = File("/Users/maguillaud/.gemini/antigravity/brain/afc488b9-4705-48fd-8513-7c27c4151c31/note_icon_preview_light_dark.png")
+        val outFile = File(System.getProperty("java.io.tmpdir"), "note_icon_preview_light_dark.png")
         outFile.parentFile?.mkdirs()
 
         val folder = FolderEntity(id = 1L, name = "Projets")

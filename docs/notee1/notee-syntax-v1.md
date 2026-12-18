@@ -8,7 +8,7 @@ Nothing in it is built yet beyond the M0 and M1 commits named in section 12. It 
 
 **What it is.** The merged draft (draft.md, "Markdown + directives" with both judges' grafts) after a second attack (break2.py), with every critical, high and medium break fixed and the cheap low ones too. Section 14 says where each break went. The cheat sheet is also kept as its own file, cheat-sheet-fr.md.
 
-**Evidence files** (all in /private/tmp/claude-501/-Users-maguillaud-Documents-AndroidStudioProjects-Noteelus/97c9ee86-b52d-49b3-a3d0-e6b51b145d4a/scratchpad/syntax/):
+**Evidence files** (archived under `<workspace>/scratchpad/syntax/`):
 - final_proto.py and ghcheck/final.out: a throwaway prototype of what changed after the second attack. It covers the block structure (unclosed fences and `:::`, line ends, BOM), the attribute lexer, numbers, write-back, display, column names, where an autolink ends, and timings.
 - draft_proto_fixed.py (made by make_fixed_proto.py) and ghcheck/break_fixed.out: the draft's prototype with fixes F1 to F7 (API host, depth caps, bare values, lazy `if`, empty and decimal-comma cells).
 - break2.py and ghcheck/break2.out: the second attack, cases N01 to N17 and B…, and the "tested, no break" list.

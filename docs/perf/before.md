@@ -618,7 +618,7 @@ The same readings over the whole first half second of the steps that animate, lo
 - app: Noteelus 1.0.0, packaged
 - system: Mac OS X 27.0.1 aarch64, 14 processors
 - Java: 21.0.6+7-LTS, OpenJDK 64-Bit Server VM (mixed mode)
-- Java options: -Dcompose.application.resources.dir=/Users/maguillaud/Documents/AndroidStudioProjects/Noteelus/.claude/worktrees/agent-a10415840bce29d27/composeApp/build/compose/binaries/main-release/app/Noteelus.app/Contents/app/resources -Dcompose.application.configure.swing.globals=true -Dskiko.library.path=/Users/maguillaud/Documents/AndroidStudioProjects/Noteelus/.claude/worktrees/agent-a10415840bce29d27/composeApp/build/compose/binaries/main-release/app/Noteelus.app/Contents/app
+- Java options: -Dcompose.application.resources.dir=<workspace>/.claude/worktrees/agent-a10415840bce29d27/composeApp/build/compose/binaries/main-release/app/Noteelus.app/Contents/app/resources -Dcompose.application.configure.swing.globals=true -Dskiko.library.path=<workspace>/.claude/worktrees/agent-a10415840bce29d27/composeApp/build/compose/binaries/main-release/app/Noteelus.app/Contents/app
 - garbage collector: G1 Young Generation, G1 Concurrent GC, G1 Old Generation
 - renderer: METAL (GraphicsApi: METAL)
 - vsync: default (on)
