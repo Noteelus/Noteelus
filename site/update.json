@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.248",
+  "version": "1.0.249",
   "publishedAt": "2026-12-18",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.248",
-  "summary": "- Fixed severe UI and typing lag on Windows by caching `getPlatform()` once and replacing the per-recomposition `wmic` subprocess with a single JNA Windows registry lookup (`SystemManufacturer`). - Fixed an Android crash in **Notes Map** (`IllegalArgumentException: Software rendering doesn't support RuntimeShader`) by rendering `RuntimeShader` directly on the hardware-accelerated Compose canvas instead of an offscreen `ImageBitmap`, with automatic Compose oval fallback on software canvases. - Fixed crash report URL truncation for oversized `crash.log` entries so the newest crash's exception header and top stack frames are preserved instead of truncated from the top.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.249",
+  "summary": "- Cached `appDataDirectory()` on Desktop and replaced repeated Windows `attrib.exe` subprocess calls with Java NIO `dos:hidden`. - Virtualized editor `LineNumbers` to only compose visible viewport lines and cached gutter metrics and map fence checks, eliminating lag on long notes. - Skipped full-document syntax highlighting on selection-only cursor movements in `NoteEditorSession`. - Switched Windows Launch at Startup to direct JNA registry access, removed synchronous browser-launch waits on macOS/Linux, and batched `FileDeviceSettings` disk flushes.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.248-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.248/Noteelus-1.0.248-mac-apple-silicon.pkg",
-      "size": 150984387,
-      "sha256": "749ba490f7fc92764fc0abd7a6299adb2606d48d5babf648eaf42f7dd5f9d3d6"
+      "name": "Noteelus-1.0.249-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.249/Noteelus-1.0.249-mac-apple-silicon.pkg",
+      "size": 151004989,
+      "sha256": "baff5f4387f2298176fa16bf9ac3f59519903ae136fae1c4448e754330f1c302"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.248-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.248/Noteelus-1.0.248-mac-intel.pkg",
-      "size": 164276823,
-      "sha256": "c869ecd8bc9aee428e615d618c3707f9dddbb02aaf5ee7ad55db6f9b7cf9a129"
+      "name": "Noteelus-1.0.249-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.249/Noteelus-1.0.249-mac-intel.pkg",
+      "size": 164292681,
+      "sha256": "8fdef604fd3e382062ffb164f3361e3b38b5c66fa7316cc5643de2201bd5f5f4"
     },
     "windows": {
-      "name": "Noteelus-1.0.248-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.248/Noteelus-1.0.248-windows.exe",
-      "size": 114078898,
-      "sha256": "9af74bd577fd2e2e557a208ec89aae6023ff8123f6c2299861c96f44e00b49f5"
+      "name": "Noteelus-1.0.249-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.249/Noteelus-1.0.249-windows.exe",
+      "size": 114097253,
+      "sha256": "f6612bbc68ecd79e5e9633ea8481472c18b74e70a4f3cb370157da66709eb5ee"
     },
     "android": {
-      "name": "Noteelus-1.0.248-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.248/Noteelus-1.0.248-android.apk",
+      "name": "Noteelus-1.0.249-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.249/Noteelus-1.0.249-android.apk",
       "size": 16978162,
-      "sha256": "fa006970826d5da5c0eca5f9942c6c95d30392752097e92f5f58e02db6092e5c"
+      "sha256": "e6efcf2bc0a24e3431bdfa036a4c074328d300762d788bd49b8b1a53294e3b3d"
     }
   }
 }
