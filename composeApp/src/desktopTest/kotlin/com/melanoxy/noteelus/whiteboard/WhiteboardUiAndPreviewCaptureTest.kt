@@ -14,12 +14,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.scene.ComposeScenePointer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -52,6 +59,7 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWhite
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWhiteboard.rememberWhiteboardRenderAssets
 import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardEditor
 import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardEditorState
+import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardTool
 import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardNoteCardDisplay
 import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardPeekNote
 import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardPickableNote
@@ -600,6 +608,106 @@ class WhiteboardUiAndPreviewCaptureTest {
         }
         System.getenv("NOTEELUS_CAPTURE_THICKNESS_PATH")?.takeIf { it.isNotBlank() }?.let { path ->
             File(path).apply { parentFile?.mkdirs() }.writeBytes(bytes)
+        }
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
+    @Test
+    fun handToolPinchZoomDoesNotJumpWhenOneFingerLiftsFirst() {
+        val state = WhiteboardEditorState(
+            WhiteboardDocument(
+                backdrop = BoardBackdrop.DOTS,
+                camera = BoardCamera(panX = 120f, panY = 200f, zoom = 1f),
+                elements = emptyList(),
+            )
+        ).apply {
+            selectTool(WhiteboardTool.HAND)
+        }
+
+        val scene = ImageComposeScene(width = 390, height = 844, density = Density(1f)) {
+            NoteeTheme(themeMode = ThemeMode.Dark, darkBackground = DarkBackground.Graphite, accent = AccentColor.Coral) {
+                WhiteboardEditor(
+                    state = state,
+                    title = "Tableau blanc",
+                    pickableNotes = emptyList(),
+                    assets = rememberWhiteboardRenderAssets(emptyMap(), emptyMap()),
+                    forceShowChrome = true,
+                )
+            }
+        }
+        try {
+            scene.render(0L)
+            val p1 = PointerId(1L)
+            val p2 = PointerId(2L)
+
+            // 1. Finger 1 presses at (100, 400)
+            scene.sendPointerEvent(
+                eventType = PointerEventType.Press,
+                pointers = listOf(ComposeScenePointer(p1, Offset(100f, 400f), pressed = true, type = PointerType.Touch)),
+                timeMillis = 16L,
+            )
+            scene.render(16_000_000L)
+
+            // 2. Finger 2 presses at (260, 400)
+            scene.sendPointerEvent(
+                eventType = PointerEventType.Press,
+                pointers = listOf(
+                    ComposeScenePointer(p1, Offset(100f, 400f), pressed = true, type = PointerType.Touch),
+                    ComposeScenePointer(p2, Offset(260f, 400f), pressed = true, type = PointerType.Touch),
+                ),
+                timeMillis = 32L,
+            )
+            scene.render(32_000_000L)
+
+            // 3. Pinch out cleanly: p1 moves to (60, 400), p2 moves to (340, 320)
+            scene.sendPointerEvent(
+                eventType = PointerEventType.Move,
+                pointers = listOf(
+                    ComposeScenePointer(p1, Offset(60f, 400f), pressed = true, type = PointerType.Touch),
+                    ComposeScenePointer(p2, Offset(340f, 320f), pressed = true, type = PointerType.Touch),
+                ),
+                timeMillis = 48L,
+            )
+            scene.render(48_000_000L)
+
+            val camRightAfterPinch = state.document.camera
+            assertTrue(camRightAfterPinch.zoom > 1.3f, "Pinch zoom must increase zoom, got ${camRightAfterPinch.zoom}")
+
+            // 4. Lift finger 1 while finger 2 stays down at (340, 320) — must NOT jump!
+            scene.sendPointerEvent(
+                eventType = PointerEventType.Release,
+                pointers = listOf(
+                    ComposeScenePointer(p1, Offset(60f, 400f), pressed = false, type = PointerType.Touch),
+                    ComposeScenePointer(p2, Offset(340f, 320f), pressed = true, type = PointerType.Touch),
+                ),
+                timeMillis = 64L,
+            )
+            scene.render(64_000_000L)
+
+            val camAfterFirstLift = state.document.camera
+            assertTrue(
+                kotlin.math.abs(camAfterFirstLift.panX - camRightAfterPinch.panX) < 0.01f &&
+                    kotlin.math.abs(camAfterFirstLift.panY - camRightAfterPinch.panY) < 0.01f,
+                "Camera jumped on first-finger release: before=$camRightAfterPinch after=$camAfterFirstLift",
+            )
+
+            // 5. Lift finger 2 — must remain exact
+            scene.sendPointerEvent(
+                eventType = PointerEventType.Release,
+                pointers = listOf(
+                    ComposeScenePointer(p2, Offset(340f, 320f), pressed = false, type = PointerType.Touch),
+                ),
+                timeMillis = 80L,
+            )
+            scene.render(80_000_000L)
+
+            assertTrue(
+                kotlin.math.abs(state.document.camera.panX - camRightAfterPinch.panX) < 0.01f &&
+                    kotlin.math.abs(state.document.camera.panY - camRightAfterPinch.panY) < 0.01f,
+                "Camera jumped on final release: before=$camRightAfterPinch after=${state.document.camera}",
+            )
+        } finally {
+            scene.close()
         }
     }
 }

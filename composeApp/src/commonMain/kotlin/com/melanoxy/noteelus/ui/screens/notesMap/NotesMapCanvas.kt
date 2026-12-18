@@ -468,6 +468,7 @@ fun NotesMapContent(
                 searchMatchingIds = searchMatchingIds,
                 hasActiveSearch = foldedQuery.isNotBlank(),
                 similarityThreshold = filterState.similarityThreshold,
+                topReservedDp = if (isCompactWidth) 96f else 56f,
                 rightReservedDp = animatedRightReservedDp,
                 zoom = zoom,
                 panOffset = panOffset,
@@ -500,172 +501,177 @@ fun NotesMapContent(
         }
 
         // ---- 2. Floating Top Overlay Bar ----
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-                // Left glass capsule: Title + Coverage indicator
-                Surface(
-                    modifier = Modifier.shadow(6.dp, RoundedCornerShape(11.dp), clip = false),
-                    shape = RoundedCornerShape(11.dp),
-                    color = glassBg,
-                    border = BorderStroke(0.6.dp, glassBorder),
-                ) {
-                    Row(
-                        modifier = Modifier.height(34.dp).padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text(
-                            text = labels.title,
-                            style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = textColor),
-                            maxLines = 1,
-                        )
-                        Box(Modifier.width(1.dp).height(14.dp).background(glassBorder))
-                        CoverageInlineTrigger(
-                            coverage = graph.coverage,
-                            snapshot = semanticSnapshot,
-                            labels = labels,
-                            isSelected = filterState.showDiagnosticsPopover,
-                            onClick = {
-                                onFilterChange(
-                                    filterState.copy(
-                                        showDiagnosticsPopover = !filterState.showDiagnosticsPopover,
-                                        showFiltersPopover = false,
-                                    )
-                                )
-                            },
-                        )
-                    }
-                }
+        val renderToolbarControls: @Composable (includeClose: Boolean) -> Unit = { includeClose ->
+            if (isCompactWidth) {
+                GlassSegmentedCompactInline(
+                    mode = filterState.viewMode,
+                    localEnabled = localCenterId != null,
+                    globalLabel = labels.modeGlobal,
+                    localLabel = labels.modeLocal,
+                    onSelect = { nextMode ->
+                        zoom = 1f
+                        panOffset = Offset.Zero
+                        onFilterChange(filterState.copy(viewMode = nextMode))
+                    },
+                )
+                Box(Modifier.width(1.dp).height(14.dp).background(glassBorder))
+            }
 
-                // Center floating segmented pill (desktop/tablet)
-                if (!isCompactWidth) {
-                    GlassSegmentedControl(
-                        mode = filterState.viewMode,
-                        localEnabled = localCenterId != null,
-                        globalLabel = labels.modeGlobal,
-                        localLabel = labels.modeLocal,
-                        glassBg = glassBg,
-                        glassBorder = glassBorder,
-                        onSelect = { nextMode ->
-                            zoom = 1f
-                            panOffset = Offset.Zero
-                            onFilterChange(filterState.copy(viewMode = nextMode))
+            BorderlessSearchInput(
+                value = filterState.searchQuery,
+                placeholder = labels.searchHint,
+                clearA11y = labels.clearSearchA11y,
+                onValueChange = { onFilterChange(filterState.copy(searchQuery = it)) },
+                widthDp = if (isCompactWidth) 74 else 148,
+            )
+
+            Box(Modifier.width(1.dp).height(14.dp).background(glassBorder))
+
+            Box {
+                val selectedSpace = spaces.firstOrNull { it.id == filterState.selectedSpaceId }
+                val chipDot = selectedSpace?.let { accentColorOf(it.accentColor ?: defaultAccent) }
+                InlineCapsuleAction(
+                    label = selectedSpace?.name ?: labels.allSpaces,
+                    dotColor = chipDot,
+                    isActive = filterState.selectedSpaceId != null,
+                    onClick = { spaceMenuOpen = true },
+                )
+                if (spaceMenuOpen) {
+                    val spaceEntries = buildList<NoteeMenuEntry> {
+                        add(
+                            NoteeMenuEntry.Action(
+                                label = labels.allSpaces,
+                                onClick = {
+                                    spaceMenuOpen = false
+                                    zoom = 1f
+                                    panOffset = Offset.Zero
+                                    onFilterChange(filterState.copy(selectedSpaceId = null))
+                                },
+                            )
+                        )
+                        if (spaces.isNotEmpty()) add(NoteeMenuEntry.Divider)
+                        for (sp in spaces) {
+                            add(
+                                NoteeMenuEntry.Action(
+                                    label = sp.name,
+                                    dotColor = accentColorOf(sp.accentColor ?: defaultAccent),
+                                    onClick = {
+                                        spaceMenuOpen = false
+                                        zoom = 1f
+                                        panOffset = Offset.Zero
+                                        onFilterChange(filterState.copy(selectedSpaceId = sp.id))
+                                    },
+                                )
+                            )
+                        }
+                    }
+                    NoteeMenu(
+                        expanded = true,
+                        onDismissRequest = { spaceMenuOpen = false },
+                        entries = spaceEntries,
+                    )
+                }
+            }
+
+            InlineCapsuleAction(
+                label = labels.filtersButton,
+                dotColor = if (filterState.hasNonDefaultDisplayFilters()) accentColor else null,
+                isActive = filterState.showFiltersPopover,
+                onClick = {
+                    onFilterChange(
+                        filterState.copy(
+                            showFiltersPopover = !filterState.showFiltersPopover,
+                            showDiagnosticsPopover = false,
+                        )
+                    )
+                },
+            )
+
+            if (includeClose) {
+                Box(Modifier.width(1.dp).height(14.dp).background(glassBorder))
+
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .semantics { contentDescription = labels.closeA11y }
+                        .clickable(role = Role.Button, onClick = onClose),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = NoteeIconPack.X,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                        tint = textMuted,
+                    )
+                }
+            }
+        }
+
+        val renderHeaderTitleCapsule: @Composable (Modifier) -> Unit = { capsuleModifier ->
+            Surface(
+                modifier = capsuleModifier.shadow(6.dp, RoundedCornerShape(11.dp), clip = false),
+                shape = RoundedCornerShape(11.dp),
+                color = glassBg,
+                border = BorderStroke(0.6.dp, glassBorder),
+            ) {
+                Row(
+                    modifier = Modifier.height(34.dp).padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = labels.title,
+                        style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = textColor),
+                        maxLines = 1,
+                    )
+                    Box(Modifier.width(1.dp).height(14.dp).background(glassBorder))
+                    CoverageInlineTrigger(
+                        coverage = graph.coverage,
+                        snapshot = semanticSnapshot,
+                        labels = labels,
+                        isSelected = filterState.showDiagnosticsPopover,
+                        onClick = {
+                            onFilterChange(
+                                filterState.copy(
+                                    showDiagnosticsPopover = !filterState.showDiagnosticsPopover,
+                                    showFiltersPopover = false,
+                                )
+                            )
                         },
                     )
                 }
+            }
+        }
 
-                // Right unified floating toolbar capsule
-                Surface(
-                    modifier = Modifier.shadow(6.dp, RoundedCornerShape(11.dp), clip = false),
-                    shape = RoundedCornerShape(11.dp),
-                    color = glassBg,
-                    border = BorderStroke(0.6.dp, glassBorder),
+        if (isCompactWidth) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Row(
+                    renderHeaderTitleCapsule(Modifier.weight(1f, fill = false).padding(end = 8.dp))
+
+                    Surface(
                         modifier = Modifier
-                            .height(34.dp)
-                            .horizontalScroll(rememberScrollState())
-                            .padding(start = 10.dp, end = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            .size(34.dp)
+                            .shadow(6.dp, RoundedCornerShape(11.dp), clip = false),
+                        shape = RoundedCornerShape(11.dp),
+                        color = glassBg,
+                        border = BorderStroke(0.6.dp, glassBorder),
                     ) {
-                        if (isCompactWidth) {
-                            GlassSegmentedCompactInline(
-                                mode = filterState.viewMode,
-                                localEnabled = localCenterId != null,
-                                globalLabel = labels.modeGlobal,
-                                localLabel = labels.modeLocal,
-                                onSelect = { nextMode ->
-                                    zoom = 1f
-                                    panOffset = Offset.Zero
-                                    onFilterChange(filterState.copy(viewMode = nextMode))
-                                },
-                            )
-                            Box(Modifier.width(1.dp).height(14.dp).background(glassBorder))
-                        }
-
-                        BorderlessSearchInput(
-                            value = filterState.searchQuery,
-                            placeholder = labels.searchHint,
-                            clearA11y = labels.clearSearchA11y,
-                            onValueChange = { onFilterChange(filterState.copy(searchQuery = it)) },
-                            widthDp = if (isCompactWidth) 110 else 148,
-                        )
-
-                        Box(Modifier.width(1.dp).height(14.dp).background(glassBorder))
-
-                        Box {
-                            val selectedSpace = spaces.firstOrNull { it.id == filterState.selectedSpaceId }
-                            val chipDot = selectedSpace?.let { accentColorOf(it.accentColor ?: defaultAccent) }
-                            InlineCapsuleAction(
-                                label = selectedSpace?.name ?: labels.allSpaces,
-                                dotColor = chipDot,
-                                isActive = filterState.selectedSpaceId != null,
-                                onClick = { spaceMenuOpen = true },
-                            )
-                            if (spaceMenuOpen) {
-                                val spaceEntries = buildList<NoteeMenuEntry> {
-                                    add(
-                                        NoteeMenuEntry.Action(
-                                            label = labels.allSpaces,
-                                            onClick = {
-                                                spaceMenuOpen = false
-                                                zoom = 1f
-                                                panOffset = Offset.Zero
-                                                onFilterChange(filterState.copy(selectedSpaceId = null))
-                                            },
-                                        )
-                                    )
-                                    if (spaces.isNotEmpty()) add(NoteeMenuEntry.Divider)
-                                    for (sp in spaces) {
-                                        add(
-                                            NoteeMenuEntry.Action(
-                                                label = sp.name,
-                                                dotColor = accentColorOf(sp.accentColor ?: defaultAccent),
-                                                onClick = {
-                                                    spaceMenuOpen = false
-                                                    zoom = 1f
-                                                    panOffset = Offset.Zero
-                                                    onFilterChange(filterState.copy(selectedSpaceId = sp.id))
-                                                },
-                                            )
-                                        )
-                                    }
-                                }
-                                NoteeMenu(
-                                    expanded = true,
-                                    onDismissRequest = { spaceMenuOpen = false },
-                                    entries = spaceEntries,
-                                )
-                            }
-                        }
-
-                        InlineCapsuleAction(
-                            label = labels.filtersButton,
-                            dotColor = if (filterState.hasNonDefaultDisplayFilters()) accentColor else null,
-                            isActive = filterState.showFiltersPopover,
-                            onClick = {
-                                onFilterChange(
-                                    filterState.copy(
-                                        showFiltersPopover = !filterState.showFiltersPopover,
-                                        showDiagnosticsPopover = false,
-                                    )
-                                )
-                            },
-                        )
-
-                        Box(Modifier.width(1.dp).height(14.dp).background(glassBorder))
-
                         Box(
                             modifier = Modifier
-                                .size(24.dp)
-                                .clip(RoundedCornerShape(6.dp))
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(11.dp))
                                 .pointerHoverIcon(PointerIcon.Hand)
                                 .semantics { contentDescription = labels.closeA11y }
                                 .clickable(role = Role.Button, onClick = onClose),
@@ -680,6 +686,71 @@ fun NotesMapContent(
                         }
                     }
                 }
+
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .shadow(6.dp, RoundedCornerShape(11.dp), clip = false),
+                    shape = RoundedCornerShape(11.dp),
+                    color = glassBg,
+                    border = BorderStroke(0.6.dp, glassBorder),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(34.dp)
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        renderToolbarControls(false)
+                    }
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                renderHeaderTitleCapsule(Modifier)
+
+                GlassSegmentedControl(
+                    mode = filterState.viewMode,
+                    localEnabled = localCenterId != null,
+                    globalLabel = labels.modeGlobal,
+                    localLabel = labels.modeLocal,
+                    glassBg = glassBg,
+                    glassBorder = glassBorder,
+                    onSelect = { nextMode ->
+                        zoom = 1f
+                        panOffset = Offset.Zero
+                        onFilterChange(filterState.copy(viewMode = nextMode))
+                    },
+                )
+
+                Surface(
+                    modifier = Modifier.shadow(6.dp, RoundedCornerShape(11.dp), clip = false),
+                    shape = RoundedCornerShape(11.dp),
+                    color = glassBg,
+                    border = BorderStroke(0.6.dp, glassBorder),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .height(34.dp)
+                            .horizontalScroll(rememberScrollState())
+                            .padding(start = 10.dp, end = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        renderToolbarControls(true)
+                    }
+                }
+            }
         }
 
         // ---- 3. Quiet Borderless Legend (Bottom-Left) ----
@@ -687,14 +758,19 @@ fun NotesMapContent(
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .padding(start = 18.dp, bottom = 16.dp),
+                    .padding(
+                        start = if (isCompactWidth) 12.dp else 18.dp,
+                        end = if (isCompactWidth) 104.dp else 18.dp,
+                        bottom = 16.dp,
+                    )
+                    .horizontalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (isCompactWidth) 6.dp else 12.dp),
             ) {
-                LegendItemDot(color = accentColor, filled = true, label = labels.legendIndexed)
-                LegendItemDot(color = textMuted.copy(alpha = 0.7f), filled = false, label = labels.legendUnindexed)
-                LegendItemLine(color = textMuted.copy(alpha = 0.7f), dashed = false, label = labels.legendSemantic)
-                LegendItemLine(color = linkColor, dashed = false, label = labels.legendExplicit)
+                LegendItemDot(color = accentColor, filled = true, label = labels.legendIndexed, compact = isCompactWidth)
+                LegendItemDot(color = textMuted.copy(alpha = 0.7f), filled = false, label = labels.legendUnindexed, compact = isCompactWidth)
+                LegendItemLine(color = textMuted.copy(alpha = 0.7f), dashed = false, label = labels.legendSemantic, compact = isCompactWidth)
+                LegendItemLine(color = linkColor, dashed = false, label = labels.legendExplicit, compact = isCompactWidth)
             }
         }
 
@@ -741,7 +817,12 @@ fun NotesMapContent(
             Surface(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(horizontal = 16.dp, vertical = 48.dp)
+                    .padding(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = if (isCompactWidth) 96.dp else 48.dp,
+                        bottom = if (isCompactWidth) 56.dp else 48.dp,
+                    )
                     .widthIn(max = 520.dp)
                     .shadow(8.dp, RoundedCornerShape(12.dp), clip = false),
                 shape = RoundedCornerShape(12.dp),
@@ -778,7 +859,7 @@ fun NotesMapContent(
                 Surface(
                     modifier = surfaceModifier.shadow(14.dp, RoundedCornerShape(16.dp), clip = false),
                     shape = RoundedCornerShape(16.dp),
-                    color = glassBg,
+                    color = if (useFloatingRightSheet) glassBg else cardBg.copy(alpha = 0.97f),
                     border = BorderStroke(0.6.dp, glassBorder),
                 ) {
                     EditorialInspectorBody(
@@ -871,7 +952,7 @@ fun NotesMapContent(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .padding(top = 54.dp, start = 16.dp, end = 16.dp),
+                    .padding(top = if (isCompactWidth) 96.dp else 54.dp, start = 16.dp, end = 16.dp),
             ) {
                 if (filterState.showDiagnosticsPopover) {
                     DiagnosticsPopoverCard(
@@ -1821,14 +1902,14 @@ private fun SmallAccentButton(
 }
 
 @Composable
-private fun LegendItemDot(color: Color, filled: Boolean, label: String) {
+private fun LegendItemDot(color: Color, filled: Boolean, label: String, compact: Boolean = false) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 5.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(6.5.dp)
+                .size(if (compact) 5.5.dp else 6.5.dp)
                 .then(
                     if (filled) Modifier.background(color, CircleShape)
                     else Modifier.border(1.1.dp, color, CircleShape)
@@ -1836,18 +1917,19 @@ private fun LegendItemDot(color: Color, filled: Boolean, label: String) {
         )
         Text(
             text = label,
-            style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textMuted),
+            style = NoteeStyle().copy(fontSize = if (compact) 9.5.sp else 10.5.sp, color = Notee.colors.textMuted),
+            maxLines = 1,
         )
     }
 }
 
 @Composable
-private fun LegendItemLine(color: Color, dashed: Boolean, label: String) {
+private fun LegendItemLine(color: Color, dashed: Boolean, label: String, compact: Boolean = false) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 5.dp),
     ) {
-        Canvas(modifier = Modifier.width(14.dp).height(6.dp)) {
+        Canvas(modifier = Modifier.width(if (compact) 10.dp else 14.dp).height(6.dp)) {
             val y = size.height * 0.5f
             drawLine(
                 color = color,
@@ -1860,7 +1942,8 @@ private fun LegendItemLine(color: Color, dashed: Boolean, label: String) {
         }
         Text(
             text = label,
-            style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textMuted),
+            style = NoteeStyle().copy(fontSize = if (compact) 9.5.sp else 10.5.sp, color = Notee.colors.textMuted),
+            maxLines = 1,
         )
     }
 }

@@ -391,6 +391,7 @@ fun WhiteboardEditorCanvas(
                         if (isMiddle || state.isSpacePanHeld || state.activeTool == WhiteboardTool.HAND) {
                             down.consume()
                             state.isActivelyInteracting = true
+                            var activePointerId: androidx.compose.ui.input.pointer.PointerId? = down.id
                             var prevPos = startScreen
                             try {
                                 while (true) {
@@ -398,13 +399,16 @@ fun WhiteboardEditorCanvas(
                                     val pressed = ev.changes.filter { it.pressed }
                                     if (pressed.isEmpty()) break
                                     if (pressed.size >= 2) {
+                                        activePointerId = null
                                         handlePinchZoomPan(pressed, state)
                                     } else {
                                         val c = pressed.first()
-                                        val delta = c.position - prevPos
+                                        if (c.id == activePointerId) {
+                                            state.panBy(c.position - prevPos)
+                                        }
+                                        activePointerId = c.id
                                         prevPos = c.position
                                         c.consume()
-                                        state.panBy(delta)
                                     }
                                 }
                             } finally {
@@ -591,12 +595,13 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.han
 ) {
     val c0 = pressed[0]
     val c1 = pressed[1]
+    c0.consume()
+    c1.consume()
+    if (!c0.previousPressed || !c1.previousPressed) return
     val prevCentroid = (c0.previousPosition + c1.previousPosition) * 0.5f
     val currCentroid = (c0.position + c1.position) * 0.5f
     val prevDist = (c0.previousPosition - c1.previousPosition).getDistance()
     val currDist = (c0.position - c1.position).getDistance()
-    c0.consume()
-    c1.consume()
     state.panBy(currCentroid - prevCentroid)
     if (prevDist > 4f && currDist > 4f) {
         state.zoomAround(currCentroid, currDist / prevDist, commit = false)
@@ -658,17 +663,20 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.han
         state.isActivelyInteracting = true
         try {
             var moved = false
+            var hadMultiTouch = false
             while (true) {
                 val ev = awaitPointerEvent()
                 val pressed = ev.changes.filter { it.pressed }
                 if (pressed.isEmpty()) break
                 if (pressed.size >= 2) {
+                    hadMultiTouch = true
                     state.marqueeWorldRect = null
                     handlePinchZoomPan(pressed, state)
                     continue
                 }
                 val c = pressed.first()
                 c.consume()
+                if (hadMultiTouch) continue
                 if ((c.position - downPosition).getDistance() > 4f) moved = true
                 if (moved) {
                     val curW = screenToWorld(c.position, state.document.camera)
@@ -714,6 +722,7 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.han
     val movingBounds = WhiteboardGeometry.contentBoundsOf(movingElements)
 
     var didDrag = false
+    var hadMultiTouch = false
     state.isActivelyInteracting = true
     try {
         while (true) {
@@ -721,11 +730,13 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.han
             val pressed = ev.changes.filter { it.pressed }
             if (pressed.isEmpty()) break
             if (pressed.size >= 2) {
+                hadMultiTouch = true
                 handlePinchZoomPan(pressed, state)
                 continue
             }
             val c = pressed.first()
             c.consume()
+            if (hadMultiTouch) continue
             val dist = (c.position - downPosition).getDistance()
             if (!didDrag && dist < 4f) continue
             didDrag = true

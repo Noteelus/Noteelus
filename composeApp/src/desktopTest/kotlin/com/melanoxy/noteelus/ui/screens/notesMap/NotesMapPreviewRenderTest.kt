@@ -466,6 +466,217 @@ class NotesMapPreviewRenderTest {
         renderVariant("notes-map-preview-light.png", ThemeMode.Light, DarkBackground.Graphite, NotesMapViewMode.GLOBAL, outDir)
         renderVariant("notes-map-preview-dark.png", ThemeMode.Dark, DarkBackground.Graphite, NotesMapViewMode.GLOBAL, outDir)
         renderVariant("notes-map-local-dark.png", ThemeMode.Dark, DarkBackground.Graphite, NotesMapViewMode.LOCAL, outDir)
+        renderMobileVariant("notes-map-mobile-dark.png", ThemeMode.Dark, sampleGraph(), indexedSnapshot(), outDir)
+        renderMobileVariant("notes-map-mobile-light.png", ThemeMode.Light, sampleGraph(), indexedSnapshot(), outDir)
+        renderMobileVariant(
+            "notes-map-mobile-unindexed-dark.png",
+            ThemeMode.Dark,
+            sampleUnindexedMobileGraph(),
+            SemanticSettingsSnapshot(isDesktopEngineSupported = false, enabled = false, indexedNoteVectors = 0),
+            outDir,
+        )
+    }
+
+    @Test
+    fun mobileCompactLayoutFitsAllControlsAndPreventsLegendOverlap() {
+        val spaces = listOf(
+            NotesMapSpaceOption(1L, "Travail", AccentColor.Blue),
+            NotesMapSpaceOption(2L, "Perso", AccentColor.Coral),
+            NotesMapSpaceOption(3L, "Maison", AccentColor.Green),
+        )
+        val unindexedSnapshot = SemanticSettingsSnapshot(isDesktopEngineSupported = false, enabled = false, indexedNoteVectors = 0)
+        var closeClicks = 0
+
+        TestScene(width = 390, height = 844, density = 1f) {
+            NoteeTheme(themeMode = ThemeMode.Dark, darkBackground = DarkBackground.Graphite, accent = AccentColor.Coral) {
+                NotesMapContent(
+                    graph = sampleUnindexedMobileGraph(),
+                    filterState = NotesMapFilterState(viewMode = NotesMapViewMode.GLOBAL),
+                    onFilterChange = {},
+                    spaces = spaces,
+                    openNoteId = null,
+                    selectedNodeId = null,
+                    onSelectNode = {},
+                    semanticSnapshot = unindexedSnapshot,
+                    defaultAccent = AccentColor.Coral,
+                    labels = frenchLabels(),
+                    onOpenNote = {},
+                    onOpenSettings = {},
+                    onReindexNow = {},
+                    onClose = { closeClicks++ },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }.use { scene ->
+            scene.renderFrame()
+
+            val titleBox = scene.texts.firstOrNull { it.first == "Carte des notes" }?.second
+            val coverageBox = scene.texts.firstOrNull { it.first == "0 / 29 indexées" }?.second
+            val filtersBox = scene.texts.firstOrNull { it.first == "Filtres" }?.second
+            val spacesBox = scene.texts.firstOrNull { it.first == "Tous les espaces" }?.second
+            val explicitLegendBox = scene.texts.firstOrNull { it.first == "::note" }?.second
+            val zoomMinusBox = scene.texts.firstOrNull { it.first == "−" }?.second
+
+            assertTrue(titleBox != null && coverageBox != null, "Header title and coverage badge must render")
+            assertTrue(spacesBox != null && filtersBox != null, "Mobile second toolbar row must render spaces and filters actions")
+            assertTrue(filtersBox.right <= 376f, "Filters action must stay unclipped inside 390px viewport (right=${filtersBox.right})")
+            assertTrue(filtersBox.top > titleBox.bottom, "Toolbar controls row must sit cleanly below header row")
+            assertTrue(explicitLegendBox != null && zoomMinusBox != null, "Legend and zoom controls must render")
+            assertTrue(
+                explicitLegendBox.right <= 286f && explicitLegendBox.right < zoomMinusBox.left,
+                "Bottom legend right (${explicitLegendBox.right}) must fit unclipped before zoom capsule left (${zoomMinusBox.left})",
+            )
+
+            // Verify standalone top-right close capsule is visible and clickable inside viewport
+            scene.clickAt(390f - 14f - 17f, 10f + 17f)
+            scene.renderFrame()
+            assertEquals(1, closeClicks, "Top-right close capsule must be exposed and clickable on compact mobile widths")
+
+            // Verify unindexed ring places labels on both left and right halves of canvas
+            val bmp = Image.makeFromEncoded(scene.pngAtTheClock()).toComposeImageBitmap().toPixelMap()
+            val bg = bmp[20, 200]
+            var rightLabelPixels = 0
+            for (y in 260..580 step 2) {
+                for (x in 215..365 step 2) {
+                    val c = bmp[x, y]
+                    val lumDiff = kotlin.math.abs(c.red - bg.red) + kotlin.math.abs(c.green - bg.green) + kotlin.math.abs(c.blue - bg.blue)
+                    if (lumDiff > 0.45f) rightLabelPixels++
+                }
+            }
+            assertTrue(
+                rightLabelPixels >= 40,
+                "Expected readable note labels on right half of unindexed 0/29 ring, found $rightLabelPixels bright pixels",
+            )
+        }
+    }
+
+    private fun indexedSnapshot() = SemanticSettingsSnapshot(
+        isDesktopEngineSupported = true,
+        enabled = true,
+        installedVersion = "2026.03",
+        textPack = SemanticPackState.Installed("2026.03", 206L * 1024 * 1024),
+        indexedNoteVectors = 30,
+        indexedFileVectors = 1,
+        indexedSealedVectors = 2,
+    )
+
+    private fun sampleUnindexedMobileGraph(): NotesMapGraph {
+        val titles = listOf(
+            "Bienvenue",
+            "Budget du voyage",
+            "La valise",
+            "Lisbonne : le programme",
+            "Liste de lecture",
+            "Menu de la semaine",
+            "Notes sur « Le Comte de Monte-Cristo »",
+            "Notes techniques",
+            "Projet Atlas : suivi",
+            "Réunion du 10 novembre",
+            "Tarte aux pommes",
+            "Syntaxe en un coup d’œil",
+            "Idées de cadeaux",
+            "Brouillon article",
+            "Recette ramen",
+            "Checklist départ",
+            "Architecture sync",
+            "Journal de bord",
+            "Livres à acheter",
+            "Rendez-vous dentiste",
+            "Cours de piano",
+            "Plan week-end",
+            "Citations favorites",
+            "Révisions Kotlin",
+            "Design system",
+            "Playlist été",
+            "Appels à passer",
+            "Maintenance vélo",
+            "Objectifs trimestre",
+        )
+        val accents = listOf(AccentColor.Coral, AccentColor.Blue, AccentColor.Green, AccentColor.Violet)
+        val nodes = titles.mapIndexed { idx, title ->
+            val angle = Math.PI * 0.42 + (2.0 * Math.PI * idx / titles.size)
+            val x = (0.72 * kotlin.math.cos(angle)).toFloat()
+            val y = (0.72 * kotlin.math.sin(angle)).toFloat()
+            val hasExplicit = idx in 0..11
+            NotesMapNode(
+                id = "u$idx",
+                kind = NotesMapNodeKind.NOTE,
+                noteId = (idx + 1).toLong(),
+                noteUuid = "uuid-u$idx",
+                title = title,
+                icon = null,
+                spaceId = ((idx % 3) + 1).toLong(),
+                spaceName = "Perso",
+                spaceAccentColor = accents[idx % accents.size],
+                containerColor = null,
+                pathLabel = "Racine",
+                snippet = null,
+                isIndexed = false,
+                isEncryptedUnlocked = false,
+                isFavorite = false,
+                chunkCount = 0,
+                explicitLinkCount = if (idx == 0) 11 else if (hasExplicit) 1 else 0,
+                semanticNeighborCount = 0,
+                x = x,
+                y = y,
+            )
+        }
+        val edges = (1..11).map { targetIdx ->
+            NotesMapEdge(
+                sourceId = "u0",
+                targetId = "u$targetIdx",
+                kind = NotesMapEdgeKind.EXPLICIT_LINK,
+                weight = 1f,
+            )
+        }
+        return NotesMapGraph(
+            nodes = nodes,
+            edges = edges,
+            coverage = NotesMapCoverage(totalAccessibleNotes = titles.size, indexedNotes = 0),
+            clusters = emptyList(),
+        )
+    }
+
+    private fun renderMobileVariant(
+        fileName: String,
+        themeMode: ThemeMode,
+        graph: NotesMapGraph,
+        snapshot: SemanticSettingsSnapshot,
+        outDir: File?,
+    ) {
+        val spaces = listOf(
+            NotesMapSpaceOption(1L, "Travail", AccentColor.Blue),
+            NotesMapSpaceOption(2L, "Perso", AccentColor.Coral),
+            NotesMapSpaceOption(3L, "Maison", AccentColor.Green),
+        )
+        TestScene(width = 780, height = 1688, density = 2f, isDrawnByTheTestOnlyAtFirst = true) {
+            NoteeTheme(themeMode = themeMode, darkBackground = DarkBackground.Graphite, accent = AccentColor.Coral) {
+                NotesMapContent(
+                    graph = graph,
+                    filterState = NotesMapFilterState(viewMode = NotesMapViewMode.GLOBAL),
+                    onFilterChange = {},
+                    spaces = spaces,
+                    openNoteId = 1L,
+                    selectedNodeId = if (graph.coverage.indexedNotes > 0) "n5" else null,
+                    onSelectNode = {},
+                    semanticSnapshot = snapshot,
+                    defaultAccent = AccentColor.Coral,
+                    labels = frenchLabels(),
+                    onOpenNote = {},
+                    onOpenSettings = {},
+                    onReindexNow = {},
+                    onClose = {},
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }.use { scene ->
+            scene.renderFrame()
+            val pngBytes = scene.pngAtTheClock()
+            assertTrue(pngBytes.isNotEmpty())
+            if (outDir != null) {
+                File(outDir, fileName).writeBytes(pngBytes)
+            }
+        }
     }
 
     private fun renderVariant(

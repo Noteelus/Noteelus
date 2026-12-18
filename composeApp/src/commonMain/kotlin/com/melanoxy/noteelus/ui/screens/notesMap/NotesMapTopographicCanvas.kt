@@ -157,6 +157,7 @@ internal fun SwissTopographicCanvas(
     searchMatchingIds: Set<String>,
     hasActiveSearch: Boolean,
     similarityThreshold: Float,
+    topReservedDp: Float = 56f,
     rightReservedDp: Float,
     zoom: Float,
     panOffset: Offset,
@@ -182,6 +183,7 @@ internal fun SwissTopographicCanvas(
     val focusedId = hoveredNodeId ?: selectedNodeId ?: if (isLocalRadar) localCenterId else null
     val latestNodes by rememberUpdatedState(graph.nodes)
     val latestBounds by rememberUpdatedState(bounds)
+    val latestTopReservedDp by rememberUpdatedState(topReservedDp)
     val latestRightReservedDp by rememberUpdatedState(rightReservedDp)
     val latestZoom by rememberUpdatedState(zoom)
     val latestPanOffset by rememberUpdatedState(panOffset)
@@ -220,6 +222,7 @@ internal fun SwissTopographicCanvas(
     }
 
     val rippleProgress = rippleAnim.value
+    val hasIndexedNodes = remember(graph.nodes) { graph.nodes.any { it.isIndexed } }
 
     val labelOrder = remember(
         graph.nodes,
@@ -257,7 +260,7 @@ internal fun SwissTopographicCanvas(
                             width = size.width.toFloat(),
                             height = size.height.toFloat(),
                             rightReservedPx = latestRightReservedDp * density,
-                            topReservedPx = 56f * density,
+                            topReservedPx = latestTopReservedDp * density,
                             bottomReservedPx = 42f * density,
                             bounds = latestBounds,
                             zoom = currentZoom,
@@ -287,7 +290,7 @@ internal fun SwissTopographicCanvas(
                                             width = size.width.toFloat(),
                                             height = size.height.toFloat(),
                                             rightReservedPx = latestRightReservedDp * density,
-                                            topReservedPx = 56f * density,
+                                            topReservedPx = latestTopReservedDp * density,
                                             bottomReservedPx = 42f * density,
                                             bounds = latestBounds,
                                             zoom = currentZoom,
@@ -305,7 +308,7 @@ internal fun SwissTopographicCanvas(
                                             width = size.width.toFloat(),
                                             height = size.height.toFloat(),
                                             rightReservedPx = latestRightReservedDp * density,
-                                            topReservedPx = 56f * density,
+                                            topReservedPx = latestTopReservedDp * density,
                                             bottomReservedPx = 42f * density,
                                             bounds = latestBounds,
                                             zoom = latestZoom,
@@ -336,7 +339,7 @@ internal fun SwissTopographicCanvas(
                                 width = size.width.toFloat(),
                                 height = size.height.toFloat(),
                                 rightReservedPx = latestRightReservedDp * density,
-                                topReservedPx = 56f * density,
+                                topReservedPx = latestTopReservedDp * density,
                                 bottomReservedPx = 42f * density,
                                 bounds = latestBounds,
                                 zoom = latestZoom,
@@ -371,7 +374,7 @@ internal fun SwissTopographicCanvas(
                 width = w,
                 height = h,
                 rightReservedPx = rightInsetPx,
-                topReservedPx = 56f * density,
+                topReservedPx = topReservedDp * density,
                 bottomReservedPx = 42f * density,
                 bounds = bounds,
                 zoom = zoom,
@@ -453,6 +456,8 @@ internal fun SwissTopographicCanvas(
 
             // 6. Original Borderless Editorial Labels + Quiet On-Line Similarity % Badges
             val maxLabelX = (w - rightInsetPx - 8.dp.toPx()).coerceAtLeast(100f)
+            val minLabelTopPx = (topReservedDp - 2f).coerceAtLeast(16f).dp.toPx()
+            val minLabelBottomInsetPx = (if (topReservedDp > 60f) 54f else 36f).dp.toPx()
             val placedLabelRects = ArrayList<Rect>(64)
             drawOriginalNodeLabels(
                 topoCache = topoCache,
@@ -467,8 +472,11 @@ internal fun SwissTopographicCanvas(
                 focusedNeighborhood = focusedNeighborhood,
                 searchMatchingIds = searchMatchingIds,
                 hasActiveSearch = hasActiveSearch,
+                hasIndexedNodes = hasIndexedNodes,
                 zoom = zoom,
                 maxLabelX = maxLabelX,
+                minLabelTopPx = minLabelTopPx,
+                minLabelBottomInsetPx = minLabelBottomInsetPx,
                 windowBg = windowBg,
                 cardBg = cardBg,
                 textColor = textColor,
@@ -483,6 +491,8 @@ internal fun SwissTopographicCanvas(
                     topoCache = topoCache,
                     edgePctBadges = edgePctBadges,
                     maxLabelX = maxLabelX,
+                    minLabelTopPx = (topReservedDp - 4f).coerceAtLeast(16f).dp.toPx(),
+                    minLabelBottomInsetPx = (if (topReservedDp > 60f) 50f else 32f).dp.toPx(),
                     windowBg = windowBg,
                     textMeasurer = textMeasurer,
                     placedLabelRects = placedLabelRects,
@@ -1130,8 +1140,11 @@ private fun DrawScope.drawOriginalNodeLabels(
     focusedNeighborhood: Set<String>,
     searchMatchingIds: Set<String>,
     hasActiveSearch: Boolean,
+    hasIndexedNodes: Boolean,
     zoom: Float,
     maxLabelX: Float,
+    minLabelTopPx: Float,
+    minLabelBottomInsetPx: Float,
     windowBg: Color,
     cardBg: Color,
     textColor: Color,
@@ -1147,6 +1160,11 @@ private fun DrawScope.drawOriginalNodeLabels(
         zoom >= 1.6f -> 60
         else -> 28
     }
+    val nodeObstacles = labelOrder.map { n ->
+        val p = vp.toScreen(n.x, n.y)
+        val nr = originalNodeRadiusPx(n, density, isLocalRadar, localCenterId) + 3.dp.toPx()
+        n.id to Rect(p.x - nr, p.y - nr, p.x + nr, p.y + nr)
+    }
 
     for (node in labelOrder) {
         if (placedLabelRects.size >= maxLabels) break
@@ -1160,10 +1178,10 @@ private fun DrawScope.drawOriginalNodeLabels(
         val keepMutedAmbient = focusedId != null && !isHero && !isNeighborOfFocus && node.isIndexed
 
         if (hasActiveSearch && !isHero && !isNeighborOfFocus) continue
-        if (!node.isIndexed && !isHero && !isNeighborOfFocus && zoom < 1.1f && node.explicitLinkCount == 0) continue
+        if (!node.isIndexed && hasIndexedNodes && !isHero && !isNeighborOfFocus && zoom < 1.1f && node.explicitLinkCount == 0) continue
 
         val pos = vp.toScreen(node.x, node.y)
-        if (pos.x < 0f || pos.x > maxLabelX || pos.y < 52.dp.toPx() || pos.y > h - 32.dp.toPx()) continue
+        if (pos.x < 0f || pos.x > maxLabelX || pos.y < (minLabelTopPx - 2.dp.toPx()) || pos.y > h - (minLabelBottomInsetPx - 4.dp.toPx())) continue
 
         val truncated = if (node.title.length > 26) node.title.take(25) + "…" else node.title
         val textAlpha = when {
@@ -1191,7 +1209,7 @@ private fun DrawScope.drawOriginalNodeLabels(
         val hGap = 7.dp.toPx()
         val rightLeft = (pos.x + r + hGap).coerceIn(minLeft, maxLeft)
         val leftLeft = (pos.x - r - hGap - boxW).coerceIn(minLeft, maxLeft)
-        val midTop = (pos.y - boxH * 0.5f).coerceIn(54.dp.toPx(), (h - 36.dp.toPx() - boxH).coerceAtLeast(54.dp.toPx()))
+        val midTop = (pos.y - boxH * 0.5f).coerceIn(minLabelTopPx, (h - minLabelBottomInsetPx - boxH).coerceAtLeast(minLabelTopPx))
         val candidates = listOf(
             Rect(boxLeft, pos.y + r + gap, boxLeft + boxW, pos.y + r + gap + boxH),
             Rect(boxLeft, pos.y - r - gap - boxH, boxLeft + boxW, pos.y - r - gap),
@@ -1200,9 +1218,10 @@ private fun DrawScope.drawOriginalNodeLabels(
         )
         val padCollision = 4.dp.toPx()
         val chosen = candidates.firstOrNull { cand ->
-            cand.top >= 54.dp.toPx() &&
-                cand.bottom <= h - 36.dp.toPx() &&
-                placedLabelRects.none { it.overlaps(cand.inflate(padCollision)) }
+            cand.top >= minLabelTopPx &&
+                cand.bottom <= h - minLabelBottomInsetPx &&
+                placedLabelRects.none { it.overlaps(cand.inflate(padCollision)) } &&
+                nodeObstacles.none { (nid, nRect) -> nid != node.id && nRect.overlaps(cand) }
         } ?: if (isPrimaryFocus) candidates.first() else continue
 
         placedLabelRects += chosen
@@ -1239,6 +1258,8 @@ private fun DrawScope.drawOriginalEdgeSimilarityBadges(
     topoCache: NotesMapTopoCache,
     edgePctBadges: List<EdgePctCandidate>,
     maxLabelX: Float,
+    minLabelTopPx: Float,
+    minLabelBottomInsetPx: Float,
     windowBg: Color,
     textMeasurer: TextMeasurer,
     placedLabelRects: MutableList<Rect>,
@@ -1271,8 +1292,8 @@ private fun DrawScope.drawOriginalEdgeSimilarityBadges(
             val overlapsText = placedLabelRects.any { it.overlaps(rect.inflate(3.dp.toPx())) }
             val insideViewport = rect.left >= 8.dp.toPx() &&
                 rect.right <= maxLabelX &&
-                rect.top >= 52.dp.toPx() &&
-                rect.bottom <= h - 32.dp.toPx()
+                rect.top >= minLabelTopPx &&
+                rect.bottom <= h - minLabelBottomInsetPx
             if (insideViewport && !tooCloseToEnd && !overlapsText) rect else null
         } ?: continue
 
