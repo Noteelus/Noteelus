@@ -3,6 +3,8 @@ package com.melanoxy.noteelus.data.services
 import com.melanoxy.noteelus.data.capture.MacLoginItemNative
 import com.melanoxy.noteelus.data.mcp.BACKGROUND_ARGUMENT
 import com.melanoxy.noteelus.data.mcp.resolveNoteelusExecutablePath
+import com.sun.jna.platform.win32.Advapi32Util
+import com.sun.jna.platform.win32.WinReg
 import java.awt.GraphicsEnvironment
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -17,6 +19,55 @@ object DefaultMacLoginItemBridge : MacLoginItemBridge {
     override fun isAvailable(): Boolean = MacLoginItemNative.isAvailable()
     override fun isEnabled(): Boolean = MacLoginItemNative.isEnabled()
     override fun setEnabled(enabled: Boolean): Boolean = MacLoginItemNative.setEnabled(enabled)
+}
+
+interface WindowsAutoStartRegistryBridge {
+    fun isAvailable(): Boolean
+    fun isEnabled(): Boolean
+    fun setEnabled(commandLine: String): Boolean
+    fun clear(): Boolean
+}
+
+object DefaultWindowsAutoStartRegistryBridge : WindowsAutoStartRegistryBridge {
+    override fun isAvailable(): Boolean =
+        System.getProperty("os.name").orEmpty().lowercase().contains("win")
+
+    override fun isEnabled(): Boolean = runCatching {
+        Advapi32Util.registryValueExists(
+            WinReg.HKEY_CURRENT_USER,
+            DesktopAutoStart.WIN_RUN_SUBKEY,
+            DesktopAutoStart.WIN_VALUE_NAME,
+        )
+    }.getOrDefault(false)
+
+    override fun setEnabled(commandLine: String): Boolean = runCatching {
+        if (!Advapi32Util.registryKeyExists(WinReg.HKEY_CURRENT_USER, DesktopAutoStart.WIN_RUN_SUBKEY)) {
+            Advapi32Util.registryCreateKey(WinReg.HKEY_CURRENT_USER, DesktopAutoStart.WIN_RUN_SUBKEY)
+        }
+        Advapi32Util.registrySetStringValue(
+            WinReg.HKEY_CURRENT_USER,
+            DesktopAutoStart.WIN_RUN_SUBKEY,
+            DesktopAutoStart.WIN_VALUE_NAME,
+            commandLine,
+        )
+        true
+    }.getOrDefault(false)
+
+    override fun clear(): Boolean = runCatching {
+        if (Advapi32Util.registryValueExists(
+                WinReg.HKEY_CURRENT_USER,
+                DesktopAutoStart.WIN_RUN_SUBKEY,
+                DesktopAutoStart.WIN_VALUE_NAME,
+            )
+        ) {
+            Advapi32Util.registryDeleteValue(
+                WinReg.HKEY_CURRENT_USER,
+                DesktopAutoStart.WIN_RUN_SUBKEY,
+                DesktopAutoStart.WIN_VALUE_NAME,
+            )
+        }
+        true
+    }.getOrDefault(false)
 }
 
 enum class DesktopAutoStartOs {
@@ -48,6 +99,7 @@ class DesktopAutoStart(
     },
     private val commandRunner: (List<String>) -> AutoStartCommandResult = ::runProcessCommand,
     private val macLoginItemBridge: MacLoginItemBridge = DefaultMacLoginItemBridge,
+    private val windowsRegistryBridge: WindowsAutoStartRegistryBridge = DefaultWindowsAutoStartRegistryBridge,
 ) {
     val macLaunchAgentFile: File
         get() = File(userHome, "Library/LaunchAgents/$MAC_AGENT_LABEL.plist")
@@ -65,7 +117,9 @@ class DesktopAutoStart(
             } else {
                 macLaunchAgentFile.isFile
             }
-            DesktopAutoStartOs.WINDOWS -> {
+            DesktopAutoStartOs.WINDOWS -> if (windowsRegistryBridge.isAvailable()) {
+                windowsRegistryBridge.isEnabled()
+            } else {
                 val res = commandRunner(listOf("reg.exe", "query", WIN_RUN_KEY, "/v", WIN_VALUE_NAME))
                 res.exitCode == 0 && res.output.contains(WIN_VALUE_NAME, ignoreCase = true)
             }
@@ -161,6 +215,11 @@ class DesktopAutoStart(
     }
 
     private fun setWindowsEnabled(enabled: Boolean): Boolean {
+        if (windowsRegistryBridge.isAvailable()) {
+            if (!enabled) return windowsRegistryBridge.clear()
+            val exe = executablePathProvider() ?: return false
+            return windowsRegistryBridge.setEnabled("\"$exe\" $BACKGROUND_ARGUMENT")
+        }
         if (!enabled) {
             commandRunner(listOf("reg.exe", "delete", WIN_RUN_KEY, "/v", WIN_VALUE_NAME, "/f"))
             return true
@@ -211,6 +270,7 @@ class DesktopAutoStart(
         const val MAC_AGENT_LABEL = "com.melanoxy.noteelus.autostart"
         const val MAC_BUNDLE_ID = "com.melanoxy.noteelus"
         const val WIN_RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
+        const val WIN_RUN_SUBKEY = "Software\\Microsoft\\Windows\\CurrentVersion\\Run"
         const val WIN_VALUE_NAME = "Noteelus"
 
         fun detectOs(): DesktopAutoStartOs {

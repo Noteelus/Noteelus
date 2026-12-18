@@ -124,4 +124,34 @@ class DeviceSettingsTest {
         assertEquals(1_796_000_000_000L, reloaded.long("update.lastCheckMillis"))
         assertEquals("1.0.71", reloaded.string("update.dismissedVersion"))
     }
+
+    @Test
+    fun batchFlushesOnceAndSkipsUnchangedValues() {
+        var flushes = 0
+        val settings = FileDeviceSettings(file) { flushes++ }
+
+        settings.batch {
+            setString("a", "one")
+            setInt("b", 42)
+            setBoolean("c", true)
+            setFloat("d", 1.5f)
+        }
+        assertEquals(1, flushes)
+
+        // Repeating the same values inside or outside batch should not flush to disk
+        settings.batch {
+            setString("a", "one")
+            setInt("b", 42)
+            setBoolean("c", true)
+            setFloat("d", 1.5f)
+        }
+        settings.setString("a", "one")
+        assertEquals(1, flushes)
+
+        val reloaded = FileDeviceSettings(file)
+        assertEquals("one", reloaded.string("a"))
+        assertEquals(42, reloaded.int("b"))
+        assertEquals(true, reloaded.boolean("c"))
+        assertEquals(1.5f, reloaded.float("d"))
+    }
 }

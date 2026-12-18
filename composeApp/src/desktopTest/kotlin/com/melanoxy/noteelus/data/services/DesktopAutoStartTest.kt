@@ -331,4 +331,42 @@ class DesktopAutoStartTest {
             database.close()
         }
     }
+
+    @Test
+    fun windowsRegistryBridgeTogglesAutostartWithoutSpawningRegExe() {
+        val commands = mutableListOf<List<String>>()
+        var storedCommand: String? = null
+        val registryBridge = object : WindowsAutoStartRegistryBridge {
+            override fun isAvailable(): Boolean = true
+            override fun isEnabled(): Boolean = storedCommand != null
+            override fun setEnabled(commandLine: String): Boolean {
+                storedCommand = commandLine
+                return true
+            }
+            override fun clear(): Boolean {
+                storedCommand = null
+                return true
+            }
+        }
+        val autoStart = DesktopAutoStart(
+            os = DesktopAutoStartOs.WINDOWS,
+            userHome = tempDir,
+            executablePathProvider = { "C:\\Program Files\\Noteelus\\Noteelus.exe" },
+            environmentEnabled = { true },
+            commandRunner = { cmd ->
+                commands += cmd
+                AutoStartCommandResult(0, "")
+            },
+            windowsRegistryBridge = registryBridge,
+        )
+
+        assertFalse(autoStart.isEnabled())
+        assertTrue(autoStart.setEnabled(true))
+        assertTrue(autoStart.isEnabled())
+        assertEquals("\"C:\\Program Files\\Noteelus\\Noteelus.exe\" --background", storedCommand)
+
+        assertTrue(autoStart.setEnabled(false))
+        assertFalse(autoStart.isEnabled())
+        assertEquals(emptyList(), commands)
+    }
 }

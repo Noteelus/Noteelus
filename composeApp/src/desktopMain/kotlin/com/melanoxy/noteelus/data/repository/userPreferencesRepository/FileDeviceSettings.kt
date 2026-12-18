@@ -9,8 +9,13 @@ import java.util.Properties
 // The settings of a computer kept out of the database, in a small properties file beside it. A file
 // that cannot be read is as if empty; each write replaces it whole, so that a crash in the middle
 // leaves the one before
-class FileDeviceSettings(private val file: File) : DeviceSettings {
+class FileDeviceSettings(
+    private val file: File,
+    private val onFlush: () -> Unit = {},
+) : DeviceSettings {
     private val lock = Any()
+    private var batchDepth = 0
+    private var batchDirty = false
     private val properties by lazy {
         Properties().apply { runCatching { if (file.isFile) file.inputStream().use(::load) } }
     }
@@ -35,8 +40,31 @@ class FileDeviceSettings(private val file: File) : DeviceSettings {
 
     override fun setString(key: String, value: String) = write(key, value)
 
+    override fun batch(block: DeviceSettings.() -> Unit) = synchronized(lock) {
+        batchDepth++
+        try {
+            block()
+        } finally {
+            batchDepth--
+            if (batchDepth == 0 && batchDirty) {
+                batchDirty = false
+                flushToDisk()
+            }
+        }
+    }
+
     private fun write(key: String, value: String) = synchronized(lock) {
+        if (properties.getProperty(key) == value) return
         properties.setProperty(key, value)
+        if (batchDepth > 0) {
+            batchDirty = true
+        } else {
+            flushToDisk()
+        }
+    }
+
+    private fun flushToDisk() {
+        onFlush()
         runCatching {
             file.parentFile?.mkdirs()
             val written = File(file.parentFile, "${file.name}.tmp")
@@ -48,6 +76,5 @@ class FileDeviceSettings(private val file: File) : DeviceSettings {
                 Files.move(written.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
             }
         }
-        Unit
     }
 }
