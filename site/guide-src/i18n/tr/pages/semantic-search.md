@@ -4,7 +4,7 @@ macOS ve Windows üzerinde tam kelimeleri hatırlamadığınızda bile notları,
 
 Her şey bilgisayarınızda ONNX Runtime üzerinde çalışan **EmbeddingGemma 2 (Q4, Apache 2.0)** modeliyle yerel olarak yürütülür. Verileriniz hiçbir dış yapay zeka sunucusuna gönderilmez ve siz etkinleştirip bir paket indirene kadar özellik kapalı kalır.
 
-::media{light="/assets/guide/guide-semantic-search.jpg" dark="/assets/guide/guide-semantic-search-dark.jpg" alt="Modüler Metin, Görsel ve Ses model paketlerini, Google Drive dizin eşitlemesini, Anlamsal ve Görsel etiketli Hızlı Arama sonuçlarını ve Not Haritası kartını gösteren Noteelus Anlamsal arama ayarları." caption="Ayarlar -> Anlamsal arama bölümünden yerel aramayı açın, istediğiniz paketleri indirin ve ilişkili notları Hızlı Arama ile Not Haritasında keşfedin."}
+::media{light="/assets/guide/guide-semantic-search.jpg?v=2" dark="/assets/guide/guide-semantic-search-dark.jpg?v=2" alt="Modüler Metin, Görsel ve Ses model paketlerini, Google Drive dizin eşitlemesini, Anlamsal ve Görsel etiketli Hızlı Arama sonuçlarını ve Not Haritası kartını gösteren Noteelus Anlamsal arama ayarları." caption="Ayarlar -> Anlamsal arama bölümünden yerel aramayı açın, istediğiniz paketleri indirin ve ilişkili notları Hızlı Arama ile Not Haritasında keşfedin."}
 
 ## 1. Etkinleştirme ve Model Paketlerini İndirme
 
@@ -31,7 +31,7 @@ Kurulumun ardından anlam tabanlı arama, Noteelus içinde beş yerde anahtar ke
 
 ## 3. Not Haritasını Keşfedin
 
-::media{light="/assets/guide/guide-notes-map.jpg" dark="/assets/guide/guide-notes-map-dark.jpg" alt="Konu kümelerini, anlamsal bağlantıları, ::note bağlantılarını, dizinlenmiş ekleri ve anahtar kavramlar, en yakın notlar, 256B vektör dalga formu ile vektörleştirilmiş blokları gösteren yüzen cam denetçiyi sunan Noteelus Not Haritası." caption="Anlamsal kümeleri, not bağlantılarını ve vektörleştirilmiş bölümleri keşfetmek için yan çubuktan veya ⇧⌘G / Ctrl+Shift+G ile Not Haritasını açın."}
+::media{light="/assets/guide/guide-notes-map.jpg?v=2" dark="/assets/guide/guide-notes-map-dark.jpg?v=2" alt="Konu kümelerini, anlamsal bağlantıları, ::note bağlantılarını, dizinlenmiş ekleri ve anahtar kavramlar, en yakın notlar, 256B vektör dalga formu ile vektörleştirilmiş blokları gösteren yüzen cam denetçiyi sunan Noteelus Not Haritası." caption="Anlamsal kümeleri, not bağlantılarını ve vektörleştirilmiş bölümleri keşfetmek için yan çubuktan veya ⇧⌘G / Ctrl+Shift+G ile Not Haritasını açın."}
 
 - **Haritayı açma**: yan çubuktaki harita simgesine tıklayın veya `⇧⌘G` (`Windows` ve `Linux` üzerinde `Ctrl+Shift+G`) kısayolunu kullanın.
 - **Tümü ve Yerel görünümleri**: **Tümü** (konu kümesi bulutları, anlamsal bağlantılar, `::note` bağlantıları ile Alan ve benzerlik eşiği filtreleri içeren tam 2B görünüm) ile **Yerel** (seçili not etrafında eş merkezli yakınlık halkaları) arasında geçiş yapın.

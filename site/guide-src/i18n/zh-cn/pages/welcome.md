@@ -4,7 +4,7 @@ Noteelus 是一款支持 macOS、Windows 与 Android 的离线笔记本。你可
 
 所有数据都存储在你自己的电脑或手机本地。无需注册 Noteelus 账号，也不会向 Noteelus 服务器发送任何内容。
 
-::video{light="/assets/clips/split-live.mp4?v=9" dark="/assets/clips/split-live-dark.mp4?v=9" poster-light="/assets/clips/split-live.jpg?v=9" poster-dark="/assets/clips/split-live-dark.jpg?v=9" alt="Noteelus 在全屏阅读视图中展示里斯本周末旅行笔记，浏览行程和预算表格后，切换到带侧边栏、文件树和并排分屏的视图。" caption="在全屏视图中直接阅读和更新笔记，需要时可随时切换到侧边栏、文件浏览器或并排编辑视图。"}
+::video{light="/assets/clips/split-live.mp4?v=10" dark="/assets/clips/split-live-dark.mp4?v=10" poster-light="/assets/clips/split-live.jpg?v=10" poster-dark="/assets/clips/split-live-dark.jpg?v=10" alt="Noteelus 在全屏阅读视图中展示里斯本周末旅行笔记，浏览行程和预算表格后，切换到带侧边栏、文件树和并排分屏的视图。" caption="在全屏视图中直接阅读和更新笔记，需要时可随时切换到侧边栏、文件浏览器或并排编辑视图。"}
 
 ## 选择主题
 

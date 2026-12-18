@@ -4,7 +4,7 @@
 
 该功能完全在你的电脑本地运行，基于 **EmbeddingGemma 2（Q4，Apache 2.0）** 与 ONNX Runtime。数据不会发送到任何外部 AI 服务器，在你主动启用并下载模型包之前，它始终保持关闭。
 
-::media{light="/assets/guide/guide-semantic-search.jpg" dark="/assets/guide/guide-semantic-search-dark.jpg" alt="Noteelus 语义搜索设置界面，显示文本、视觉和音频模块包、Google Drive 索引同步开关、带语义与视觉标签的混合快速搜索预览以及笔记地图卡片。" caption="在 设置 -> 语义搜索 中开启本地语义搜索，按需下载模型包，并在桌面端和手机端通过快速搜索与笔记地图探索关联笔记。"}
+::media{light="/assets/guide/guide-semantic-search.jpg?v=2" dark="/assets/guide/guide-semantic-search-dark.jpg?v=2" alt="Noteelus 语义搜索设置界面，显示文本、视觉和音频模块包、Google Drive 索引同步开关、带语义与视觉标签的混合快速搜索预览以及笔记地图卡片。" caption="在 设置 -> 语义搜索 中开启本地语义搜索，按需下载模型包，并在桌面端和手机端通过快速搜索与笔记地图探索关联笔记。"}
 
 ## 1. 启用并下载模型包
 
@@ -31,7 +31,7 @@
 
 ## 3. 探索笔记地图
 
-::media{light="/assets/guide/guide-notes-map.jpg" dark="/assets/guide/guide-notes-map-dark.jpg" alt="Noteelus 交互式笔记地图，展示主题聚类星云、语义连线、::note 链接、已索引附件节点，以及显示核心概念、最相近笔记、256 维向量波形与向量化段落的悬浮玻璃检查器。" caption="从侧边栏或按 ⇧⌘G / Ctrl+Shift+G 打开笔记地图，探索语义聚类、笔记关联与向量化段落。"}
+::media{light="/assets/guide/guide-notes-map.jpg?v=2" dark="/assets/guide/guide-notes-map-dark.jpg?v=2" alt="Noteelus 交互式笔记地图，展示主题聚类星云、语义连线、::note 链接、已索引附件节点，以及显示核心概念、最相近笔记、256 维向量波形与向量化段落的悬浮玻璃检查器。" caption="从侧边栏或按 ⇧⌘G / Ctrl+Shift+G 打开笔记地图，探索语义聚类、笔记关联与向量化段落。"}
 
 - **打开地图**：点击侧边栏中的地图图标，或按下 `⇧⌘G`（Windows 和 Linux 为 `Ctrl+Shift+G`）。
 - **全部与局部视图**：可在 **全部**（完整的 2D 星图，包含主题聚类星云、语义连线、显式 `::note` 链接及按空间和相似度阈值筛选的附件节点）与 **局部**（以选中笔记为中心的同心圆相似度雷达）之间切换。

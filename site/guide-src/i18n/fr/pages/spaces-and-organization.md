@@ -6,7 +6,7 @@ Séparez vos projets professionnels, vos notes personnelles et vos séjours grâ
 
 Basculez entre vos **Espaces** en bas de la barre latérale gauche (par exemple **Personnel**, **Travail** et **Voyages**).
 
-::video{light="/assets/clips/spaces.mp4?v=6" dark="/assets/clips/spaces-dark.mp4?v=6" poster-light="/assets/clips/spaces.jpg?v=6" poster-dark="/assets/clips/spaces-dark.jpg?v=6" alt="Passage entre les Espaces Personnel, Travail et Voyages dans Noteelus." caption="Passez entre les Espaces Personnel, Travail et Voyages, chacun avec sa couleur et son arborescence de dossiers."}
+::video{light="/assets/clips/spaces.mp4?v=7" dark="/assets/clips/spaces-dark.mp4?v=7" poster-light="/assets/clips/spaces.jpg?v=7" poster-dark="/assets/clips/spaces-dark.jpg?v=7" alt="Passage entre les Espaces Personnel, Travail et Voyages dans Noteelus." caption="Passez entre les Espaces Personnel, Travail et Voyages, chacun avec sa couleur et son arborescence de dossiers."}
 
 Chaque Espace peut disposer de ses propres réglages :
 
@@ -41,7 +41,7 @@ Choix Note  →  Choix Dossier  →  Choix Conteneur  →  Choix Espace  →  Pa
 - **Favoris** : ajoutez vos notes fréquentes aux favoris et filtrez l'Explorateur sur les favoris en un clic.
 - **Recherche rapide et commandes (`⌘P` / `Ctrl+P`)** : appuyez sur [[⌘P]] sur Mac (ou [[Ctrl+P]] sous Windows/Linux), ou cliquez sur la barre de recherche en haut à droite, pour chercher des notes dans tous vos Espaces, ouvrir **Fichiers**, créer une nouvelle note ou ouvrir les **Réglages**.
 
-::media{light="/assets/guide/guide-quick-palette.jpg" dark="/assets/guide/guide-quick-palette-dark.jpg" alt="Palette de recherche rapide Noteelus effectuant une recherche dans les Espaces Personnel et Voyages." caption="Appuyez sur ⌘P (ou Ctrl+P) pour retrouver une note dans tous vos Espaces ou lancer des actions rapides."}
+::media{light="/assets/guide/guide-quick-palette.jpg?v=2" dark="/assets/guide/guide-quick-palette-dark.jpg?v=2" alt="Palette de recherche rapide Noteelus effectuant une recherche dans les Espaces Personnel et Voyages." caption="Appuyez sur ⌘P (ou Ctrl+P) pour retrouver une note dans tous vos Espaces ou lancer des actions rapides."}
 
 ## Corbeille et historique des versions
 

@@ -4,7 +4,7 @@ Retrouvez vos notes, documents PDF, photos, vidéos, enregistrements vocaux et �
 
 Tout s'exécute localement sur votre ordinateur grâce au modèle ouvert **EmbeddingGemma 2 (Q4, licence Apache 2.0)** sur ONNX Runtime. Aucune donnée n'est envoyée vers un service d'IA externe, et la fonction reste inactive tant que vous ne l'activez pas.
 
-::media{light="/assets/guide/guide-semantic-search.jpg" dark="/assets/guide/guide-semantic-search-dark.jpg" alt="Réglages de la Recherche sémantique dans Noteelus montrant les packs Texte, Vision et Audio, la synchronisation d'index Google Drive, la Recherche rapide hybride avec badges Sémantique et Visuel et la Carte des notes interactive." caption="Activez la recherche sémantique dans Réglages -> Recherche sémantique, téléchargez les packs utiles et explorez vos notes liées dans DeepSearch et la Carte des notes sur ordinateur et téléphone."}
+::media{light="/assets/guide/guide-semantic-search.jpg?v=2" dark="/assets/guide/guide-semantic-search-dark.jpg?v=2" alt="Réglages de la Recherche sémantique dans Noteelus montrant les packs Texte, Vision et Audio, la synchronisation d'index Google Drive, la Recherche rapide hybride avec badges Sémantique et Visuel et la Carte des notes interactive." caption="Activez la recherche sémantique dans Réglages -> Recherche sémantique, téléchargez les packs utiles et explorez vos notes liées dans DeepSearch et la Carte des notes sur ordinateur et téléphone."}
 
 ## 1. Activer et télécharger les packs
 
@@ -31,7 +31,7 @@ Une fois activée, la recherche par le sens complète la recherche par mots-clé
 
 ## 3. Explorer la Carte des notes
 
-::media{light="/assets/guide/guide-notes-map.jpg" dark="/assets/guide/guide-notes-map-dark.jpg" alt="Carte des notes interactive dans Noteelus affichant les nébuleuses thématiques, liens sémantiques, liens ::note, médias indexés et l'inspecteur en verre flottant avec concepts clés, notes les plus proches, empreinte vecteur 256D et blocs vectorisés." caption="Ouvrez la Carte des notes depuis la barre latérale ou via ⇧⌘G / Ctrl+Shift+G pour explorer vos clusters sémantiques, liens et passages vectorisés."}
+::media{light="/assets/guide/guide-notes-map.jpg?v=2" dark="/assets/guide/guide-notes-map-dark.jpg?v=2" alt="Carte des notes interactive dans Noteelus affichant les nébuleuses thématiques, liens sémantiques, liens ::note, médias indexés et l'inspecteur en verre flottant avec concepts clés, notes les plus proches, empreinte vecteur 256D et blocs vectorisés." caption="Ouvrez la Carte des notes depuis la barre latérale ou via ⇧⌘G / Ctrl+Shift+G pour explorer vos clusters sémantiques, liens et passages vectorisés."}
 
 - **Ouvrir la carte** : cliquez sur l'icône carte dans la barre latérale ou utilisez `⇧⌘G` (`Ctrl+Shift+G` sous Windows et Linux).
 - **Vues Tout et Locale** : basculez entre **Tout** (la constellation 2D complète avec nébuleuses par thème, liens sémantiques, liens explicites `::note`, médias joints et filtres par Espace ou seuil de similarité) et **Local** (anneaux concentriques de proximité centrés sur la note sélectionnée).

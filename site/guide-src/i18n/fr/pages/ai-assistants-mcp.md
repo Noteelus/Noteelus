@@ -4,7 +4,7 @@ Connectez vos assistants IA locaux tels que Claude Desktop, Claude Code, Cursor 
 
 Tout fonctionne en local sur votre ordinateur grâce au protocole MCP (Model Context Protocol). Vos données ne transitent par aucun serveur Noteelus, et le serveur MCP reste désactivé tant que vous ne l'activez pas volontairement.
 
-::media{light="/assets/guide/guide-mcp-server.jpg" dark="/assets/guide/guide-mcp-server-dark.jpg" alt="Réglages du Connecteur IA (MCP) dans Noteelus montrant l'activation du serveur, les permissions, le filtrage par Espaces, l'installation en un clic pour Claude Desktop, Cursor, Claude Code et Antigravity, les boutons de copie manuelle, le journal d'activité récente et la notification flottante d'édition MCP." caption="Activez le serveur MCP local dans Réglages -> Connecteur IA (MCP), choisissez vos Espaces et permissions, puis connectez vos assistants IA en un clic."}
+::media{light="/assets/guide/guide-mcp-server.jpg?v=2" dark="/assets/guide/guide-mcp-server-dark.jpg?v=2" alt="Réglages du Connecteur IA (MCP) dans Noteelus montrant l'activation du serveur, les permissions, le filtrage par Espaces, l'installation en un clic pour Claude Desktop, Cursor, Claude Code et Antigravity, les boutons de copie manuelle, le journal d'activité récente et la notification flottante d'édition MCP." caption="Activez le serveur MCP local dans Réglages -> Connecteur IA (MCP), choisissez vos Espaces et permissions, puis connectez vos assistants IA en un clic."}
 
 ## 1. Activer et connecter en un clic
 

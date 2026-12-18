@@ -17,13 +17,13 @@ Activa **Editar antes de importar** dentro de **Adjuntar archivo(s)** para ajust
 - Gira 90° a la izquierda o a la derecha, voltea horizontal o verticalmente y comprueba el tamaño final en vivo.
 - Escribe una leyenda opcional debajo de la vista previa antes de hacer clic en **Añadir**.
 
-::media{light="/assets/guide/guide-image-editor.jpg" dark="/assets/guide/guide-image-editor-dark.jpg" alt="Editor de fotos asistido de Noteelus mostrando una foto del atardecer en Lisboa con marco de recorte interactivo, proporciones predefinidas y botones de giro y volteo." caption="Recorta, gira, voltea y añade leyendas a las fotos antes de insertarlas en una nota."}
+::media{light="/assets/guide/guide-image-editor.jpg?v=2" dark="/assets/guide/guide-image-editor-dark.jpg?v=2" alt="Editor de fotos asistido de Noteelus mostrando una foto del atardecer en Lisboa con marco de recorte interactivo, proporciones predefinidas y botones de giro y volteo." caption="Recorta, gira, voltea y añade leyendas a las fotos antes de insertarlas en una nota."}
 
 ## Editor de vídeo asistido {#assisted-video-editor}
 
 Recorta el inicio y el final de un clip, elimina una pausa intermedia o silencia un audio ruidoso dentro de Noteelus. El editor de vídeo funciona tanto **antes de importar** como **después de importar** (haz clic en **••• → Editar video** en cualquier vídeo que ya esté en una nota).
 
-::media{light="/assets/guide/guide-video-editor.jpg" dark="/assets/guide/guide-video-editor-dark.jpg" alt="Editor de vídeo asistido de Noteelus mostrando una línea de tiempo con fragmentos conservados y cortados, controles de inicio y fin y selector de pista de audio." caption="Recorta los extremos, elimina fragmentos intermedios, previsualiza el corte con Espacio y elige la pista de audio."}
+::media{light="/assets/guide/guide-video-editor.jpg?v=2" dark="/assets/guide/guide-video-editor-dark.jpg?v=2" alt="Editor de vídeo asistido de Noteelus mostrando una línea de tiempo con fragmentos conservados y cortados, controles de inicio y fin y selector de pista de audio." caption="Recorta los extremos, elimina fragmentos intermedios, previsualiza el corte con Espacio y elige la pista de audio."}
 
 ### Cómo recortar o cortar un vídeo
 
@@ -44,4 +44,4 @@ Haz clic en **Archivos** en la barra izquierda (o pulsa [[⇧⌘F]] / [[Ctrl+Shi
 - Consulta **qué notas usan cada archivo** y salta directamente a cualquiera de ellas.
 - Haz clic en **Guardar una copia…** en cualquier imagen, vídeo, archivo de audio o PDF para exportarlo fuera de Noteelus.
 
-::media{light="/assets/comp-files-gallery.jpg?v=4" dark="/assets/comp-files-gallery-dark.jpg?v=4" alt="Galería unificada de archivos de Noteelus mostrando fotos, GIF, vídeos, notas de voz y PDF." caption="Explora en una sola galería todas las fotos, vídeos, notas de voz y PDF de tus notas."}
+::media{light="/assets/comp-files-gallery.jpg?v=5" dark="/assets/comp-files-gallery-dark.jpg?v=5" alt="Galería unificada de archivos de Noteelus mostrando fotos, GIF, vídeos, notas de voz y PDF." caption="Explora en una sola galería todas las fotos, vídeos, notas de voz y PDF de tus notas."}

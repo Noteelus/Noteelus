@@ -2,7 +2,7 @@
 
 Organisez votre semaine dans une vue globale réunissant rendez-vous, magnets réutilisables, tâches, notes liées aux jours et cap de la semaine.
 
-::media{light="/assets/guide/guide-agenda.jpg" dark="/assets/guide/guide-agenda-dark.jpg" alt="Agenda hebdomadaire Noteelus montrant la barre de magnets, les sept colonnes de jours avec créneaux horaires, tâches, notes du jour, magnets posés et la section Cette semaine." caption="Agenda hebdomadaire sur ordinateur en vue Colonnes avec créneaux horaires, magnets, notes liées et section Cette semaine."}
+::media{light="/assets/guide/guide-agenda.jpg?v=2" dark="/assets/guide/guide-agenda-dark.jpg?v=2" alt="Agenda hebdomadaire Noteelus montrant la barre de magnets, les sept colonnes de jours avec créneaux horaires, tâches, notes du jour, magnets posés et la section Cette semaine." caption="Agenda hebdomadaire sur ordinateur en vue Colonnes avec créneaux horaires, magnets, notes liées et section Cette semaine."}
 
 ## 1. Ouvrir et parcourir l'Agenda
 

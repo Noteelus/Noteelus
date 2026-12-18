@@ -4,7 +4,7 @@
 
 所有通信都通过 Model Context Protocol（MCP）在你自己的电脑本地完成。你的数据不会经过任何 Noteelus 服务器，而且 MCP 在你手动开启之前保持关闭状态。
 
-::media{light="/assets/guide/guide-mcp-server.jpg" dark="/assets/guide/guide-mcp-server-dark.jpg" alt="Noteelus 的 AI 连接器 (MCP) 设置界面，展示服务器开关、权限切换、空间筛选、Claude Desktop、Cursor、Claude Code 和 Antigravity 一键配置、手动连接按钮、近期活动日志以及浮动 MCP 编辑提示。" caption="在 设置 -> AI 连接器 (MCP) 中开启本地 MCP 服务器，选择要开放的空间与权限，并一键连接支持的 AI 应用。"}
+::media{light="/assets/guide/guide-mcp-server.jpg?v=2" dark="/assets/guide/guide-mcp-server-dark.jpg?v=2" alt="Noteelus 的 AI 连接器 (MCP) 设置界面，展示服务器开关、权限切换、空间筛选、Claude Desktop、Cursor、Claude Code 和 Antigravity 一键配置、手动连接按钮、近期活动日志以及浮动 MCP 编辑提示。" caption="在 设置 -> AI 连接器 (MCP) 中开启本地 MCP 服务器，选择要开放的空间与权限，并一键连接支持的 AI 应用。"}
 
 ## 1. 一键开启并连接
 

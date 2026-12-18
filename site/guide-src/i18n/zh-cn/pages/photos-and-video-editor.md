@@ -17,13 +17,13 @@
 - 向左或向右旋转 90°、水平或垂直翻转，并实时查看输出分辨率。
 - 在点击**添加**前，还可以在预览下方填写可选的文件说明。
 
-::media{light="/assets/guide/guide-image-editor.jpg" dark="/assets/guide/guide-image-editor-dark.jpg" alt="Noteelus 辅助图片编辑器，显示带交互式裁剪框、比例预设与旋转翻转按钮的里斯本日落照片。" caption="在将照片插入笔记前，可先完成裁剪、旋转、翻转与添加说明。"}
+::media{light="/assets/guide/guide-image-editor.jpg?v=2" dark="/assets/guide/guide-image-editor-dark.jpg?v=2" alt="Noteelus 辅助图片编辑器，显示带交互式裁剪框、比例预设与旋转翻转按钮的里斯本日落照片。" caption="在将照片插入笔记前，可先完成裁剪、旋转、翻转与添加说明。"}
 
 ## 辅助视频编辑器 {#assisted-video-editor}
 
 直接在 Noteelus 中裁剪视频开头和结尾、剪除中间的停顿片段，或静音噪杂音轨。视频编辑器支持在**导入前**使用，也支持在**导入后**使用（在笔记内任一视频上点击 **••• → 编辑视频**）。
 
-::media{light="/assets/guide/guide-video-editor.jpg" dark="/assets/guide/guide-video-editor-dark.jpg" alt="Noteelus 辅助视频编辑器，显示带有保留与剪除片段、起点/终点控制和音轨选择器的胶片时间轴。" caption="裁剪片头片尾、剪除中间片段、按空格键预览成片效果，并选择需要保留的音轨。"}
+::media{light="/assets/guide/guide-video-editor.jpg?v=2" dark="/assets/guide/guide-video-editor-dark.jpg?v=2" alt="Noteelus 辅助视频编辑器，显示带有保留与剪除片段、起点/终点控制和音轨选择器的胶片时间轴。" caption="裁剪片头片尾、剪除中间片段、按空格键预览成片效果，并选择需要保留的音轨。"}
 
 ### 如何裁剪或剪除视频片段
 
@@ -44,4 +44,4 @@
 - 查看**每个文件在哪些笔记中使用**，并直接跳转过去。
 - 在任意图片、视频、音频或 PDF 上点击**另存副本…**，即可将其导出到 Noteelus 之外。
 
-::media{light="/assets/comp-files-gallery.jpg?v=4" dark="/assets/comp-files-gallery-dark.jpg?v=4" alt="Noteelus 统一文件图库，集中展示照片、GIF、视频、语音备忘录和 PDF。" caption="在一个图库中浏览笔记里的全部照片、视频、语音记录和 PDF 文档。"}
+::media{light="/assets/comp-files-gallery.jpg?v=5" dark="/assets/comp-files-gallery-dark.jpg?v=5" alt="Noteelus 统一文件图库，集中展示照片、GIF、视频、语音备忘录和 PDF。" caption="在一个图库中浏览笔记里的全部照片、视频、语音记录和 PDF 文档。"}

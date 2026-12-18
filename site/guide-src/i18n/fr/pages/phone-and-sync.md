@@ -11,7 +11,7 @@ Si Noteelus est déjà installé sur votre Mac ou PC Windows, vous pouvez transf
 3. Ouvrez le lien, autorisez l'installation lorsqu'elle est demandée et lancez Noteelus.
 4. Si votre ordinateur est connecté à Google Drive, connectez-vous au même compte Google sur votre téléphone pour récupérer vos notes.
 
-::media{light="/assets/guide/guide-phone-install.jpg" dark="/assets/guide/guide-phone-install-dark.jpg" alt="Fenêtre Installer sur mon téléphone de Noteelus affichant un QR code et les étapes d'installation sur Android." caption="Envoyez le programme d'installation Android directement depuis votre ordinateur via le Wi-Fi local avec un QR code."}
+::media{light="/assets/guide/guide-phone-install.jpg?v=2" dark="/assets/guide/guide-phone-install-dark.jpg?v=2" alt="Fenêtre Installer sur mon téléphone de Noteelus affichant un QR code et les étapes d'installation sur Android." caption="Envoyez le programme d'installation Android directement depuis votre ordinateur via le Wi-Fi local avec un QR code."}
 
 ## 2. Synchroniser entre appareils avec Google Drive & Agenda
 
@@ -34,7 +34,7 @@ Dans **Réglages → Google Drive → Stockage par défaut**, choisissez comment
 - **Médias volumineux sur Drive (≥ 3 Mo)** : garde les petites images en local tout en laissant les vidéos et gros fichiers sur Drive, avec lecture vidéo en streaming à la demande.
 - **En ligne uniquement (Drive)** : réduit au minimum l'espace utilisé sur l'appareil en ne récupérant les pièces jointes qu'au moment où vous les ouvrez.
 
-::media{light="/assets/comp-mobile.jpg?v=5" dark="/assets/comp-mobile-dark.jpg?v=5" alt="Noteelus sur Android affichant une note de voyage synchronisée." caption="Consultez et modifiez vos notes synchronisées sur Android (iPhone et iPad bientôt disponibles)."}
+::media{light="/assets/comp-mobile.jpg?v=6" dark="/assets/comp-mobile-dark.jpg?v=6" alt="Noteelus sur Android affichant une note de voyage synchronisée." caption="Consultez et modifiez vos notes synchronisées sur Android (iPhone et iPad bientôt disponibles)."}
 
 ## 4. Sauvegardes ZIP locales et exports
 

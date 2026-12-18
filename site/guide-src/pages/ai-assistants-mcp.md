@@ -4,7 +4,7 @@ Connect local AI assistants such as Claude Desktop, Claude Code, Cursor, or Anti
 
 Everything runs locally on your computer through the Model Context Protocol (MCP). Your data never passes through a Noteelus cloud server, and MCP stays turned off until you explicitly enable it.
 
-::media{light="/assets/guide/guide-mcp-server.jpg" dark="/assets/guide/guide-mcp-server-dark.jpg" alt="Noteelus AI Connector (MCP) settings showing server controls, permissions, Space filters, one-click assistant setup for Claude Desktop, Cursor, Claude Code, and Antigravity, manual connection buttons, recent activity log, and a floating MCP edit notification." caption="Enable the local MCP server in Settings -> AI Connector (MCP), choose which Spaces and permissions to expose, and connect supported AI apps in one click."}
+::media{light="/assets/guide/guide-mcp-server.jpg?v=2" dark="/assets/guide/guide-mcp-server-dark.jpg?v=2" alt="Noteelus AI Connector (MCP) settings showing server controls, permissions, Space filters, one-click assistant setup for Claude Desktop, Cursor, Claude Code, and Antigravity, manual connection buttons, recent activity log, and a floating MCP edit notification." caption="Enable the local MCP server in Settings -> AI Connector (MCP), choose which Spaces and permissions to expose, and connect supported AI apps in one click."}
 
 ## 1. Enable & Connect in One Click
 

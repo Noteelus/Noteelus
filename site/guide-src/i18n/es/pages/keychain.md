@@ -2,7 +2,7 @@
 
 Noteelus incluye un **Llavero** integrado para guardar inicios de sesión de sitios web, códigos 2FA de 6 dígitos, tarjetas de pago y contraseñas de Wi-Fi junto a tus cuadernos.
 
-::media{light="/assets/guide/guide-keychain.jpg" dark="/assets/guide/guide-keychain-dark.jpg" alt="Llavero de Noteelus mostrando inicios de sesión guardados, código 2FA en vivo de 6 dígitos, URL del sitio web, campos personalizados y tarjetas de pago." caption="Organiza inicios de sesión, códigos 2FA de 6 dígitos en vivo, tarjetas de pago y notas privadas en un Llavero cifrado."}
+::media{light="/assets/guide/guide-keychain.jpg?v=2" dark="/assets/guide/guide-keychain-dark.jpg?v=2" alt="Llavero de Noteelus mostrando inicios de sesión guardados, código 2FA en vivo de 6 dígitos, URL del sitio web, campos personalizados y tarjetas de pago." caption="Organiza inicios de sesión, códigos 2FA de 6 dígitos en vivo, tarjetas de pago y notas privadas en un Llavero cifrado."}
 
 ## Crear un Llavero
 

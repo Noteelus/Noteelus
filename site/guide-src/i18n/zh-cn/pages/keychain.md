@@ -2,7 +2,7 @@
 
 Noteelus 内置**钥匙串**，可将网站登录信息、6 位 2FA 登录验证码、银行卡和 Wi-Fi 密码安全存放在你的笔记本旁边。
 
-::media{light="/assets/guide/guide-keychain.jpg" dark="/assets/guide/guide-keychain-dark.jpg" alt="Noteelus 钥匙串展示已保存的登录信息、实时 6 位 2FA 验证码、网站网址、自定义字段与银行卡。" caption="在加密钥匙串中井井有条地管理网站登录信息、实时 6 位 2FA 验证码、银行卡和私密笔记。"}
+::media{light="/assets/guide/guide-keychain.jpg?v=2" dark="/assets/guide/guide-keychain-dark.jpg?v=2" alt="Noteelus 钥匙串展示已保存的登录信息、实时 6 位 2FA 验证码、网站网址、自定义字段与银行卡。" caption="在加密钥匙串中井井有条地管理网站登录信息、实时 6 位 2FA 验证码、银行卡和私密笔记。"}
 
 ## 创建钥匙串
 

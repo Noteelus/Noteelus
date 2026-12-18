@@ -4,7 +4,7 @@ Noteelus es un cuaderno sin conexión para macOS, Windows y Android. Úsalo para
 
 Todo se guarda en local en tu ordenador o teléfono. No necesitas crear ninguna cuenta de Noteelus y nada se envía a un servidor de Noteelus.
 
-::video{light="/assets/clips/split-live.mp4?v=9" dark="/assets/clips/split-live-dark.mp4?v=9" poster-light="/assets/clips/split-live.jpg?v=9" poster-dark="/assets/clips/split-live-dark.jpg?v=9" alt="Noteelus mostrando una nota de viaje de fin de semana en Lisboa en vista limpia a pantalla completa, desplazándose por las tablas de itinerario y presupuesto y cambiando luego a la barra lateral, el explorador y la vista dividida." caption="Lee y actualiza una nota directamente en la vista formateada a pantalla completa y cambia al panel lateral, el explorador o la vista dividida cuando lo necesites."}
+::video{light="/assets/clips/split-live.mp4?v=10" dark="/assets/clips/split-live-dark.mp4?v=10" poster-light="/assets/clips/split-live.jpg?v=10" poster-dark="/assets/clips/split-live-dark.jpg?v=10" alt="Noteelus mostrando una nota de viaje de fin de semana en Lisboa en vista limpia a pantalla completa, desplazándose por las tablas de itinerario y presupuesto y cambiando luego a la barra lateral, el explorador y la vista dividida." caption="Lee y actualiza una nota directamente en la vista formateada a pantalla completa y cambia al panel lateral, el explorador o la vista dividida cuando lo necesites."}
 
 ## Elige un tema
 

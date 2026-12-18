@@ -2,7 +2,7 @@
 
 Noteelus; web sitesi girişlerini, 6 haneli 2FA doğrulama kodlarını, ödeme kartlarını ve Wi-Fi parolalarını hemen not defterlerinizin yanında saklamanız için yerleşik bir **Anahtar Zinciri** içerir.
 
-::media{light="/assets/guide/guide-keychain.jpg" dark="/assets/guide/guide-keychain-dark.jpg" alt="Kayıtlı girişleri, canlı 6 haneli 2FA kodunu, web sitesi URL'sini, özel alanları ve ödeme kartlarını görüntüleyen Noteelus Anahtar Zinciri." caption="Web sitesi girişlerini, canlı 6 haneli 2FA kodlarını, ödeme kartlarını ve özel notları şifreli bir Anahtar Zincirinde düzenleyin."}
+::media{light="/assets/guide/guide-keychain.jpg?v=2" dark="/assets/guide/guide-keychain-dark.jpg?v=2" alt="Kayıtlı girişleri, canlı 6 haneli 2FA kodunu, web sitesi URL'sini, özel alanları ve ödeme kartlarını görüntüleyen Noteelus Anahtar Zinciri." caption="Web sitesi girişlerini, canlı 6 haneli 2FA kodlarını, ödeme kartlarını ve özel notları şifreli bir Anahtar Zincirinde düzenleyin."}
 
 ## Anahtar Zinciri Oluşturma
 

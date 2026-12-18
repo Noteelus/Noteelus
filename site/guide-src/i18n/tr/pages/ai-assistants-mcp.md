@@ -4,7 +4,7 @@ Claude Desktop, Claude Code, Cursor veya Antigravity gibi yerel yapay zeka asist
 
 Her şey Model Context Protocol (MCP) üzerinden bilgisayarınızda yerel olarak çalışır. Verileriniz hiçbir Noteelus sunucusundan geçmez ve siz açıkça etkinleştirene kadar MCP kapalı kalır.
 
-::media{light="/assets/guide/guide-mcp-server.jpg" dark="/assets/guide/guide-mcp-server-dark.jpg" alt="Sunucu denetimlerini, izinleri, Alan filtrelerini, Claude Desktop, Cursor, Claude Code ve Antigravity için tek tıkla kurulumu, manuel bağlantı düğmelerini, son etkinlik günlüğünü ve kayan MCP düzenleme bildirimini gösteren Noteelus Yapay Zeka Bağlayıcısı (MCP) ayarları." caption="Ayarlar -> Yapay Zeka Bağlayıcısı (MCP) bölümünden yerel MCP sunucusunu açın, izinleri ve Alanları seçin, desteklenen uygulamaları tek tıkla bağlayın."}
+::media{light="/assets/guide/guide-mcp-server.jpg?v=2" dark="/assets/guide/guide-mcp-server-dark.jpg?v=2" alt="Sunucu denetimlerini, izinleri, Alan filtrelerini, Claude Desktop, Cursor, Claude Code ve Antigravity için tek tıkla kurulumu, manuel bağlantı düğmelerini, son etkinlik günlüğünü ve kayan MCP düzenleme bildirimini gösteren Noteelus Yapay Zeka Bağlayıcısı (MCP) ayarları." caption="Ayarlar -> Yapay Zeka Bağlayıcısı (MCP) bölümünden yerel MCP sunucusunu açın, izinleri ve Alanları seçin, desteklenen uygulamaları tek tıkla bağlayın."}
 
 ## 1. Tek Tıkla Etkinleştirin ve Bağlayın
 

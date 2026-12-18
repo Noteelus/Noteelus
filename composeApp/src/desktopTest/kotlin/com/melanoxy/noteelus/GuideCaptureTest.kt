@@ -40,6 +40,8 @@ import com.melanoxy.noteelus.data.agenda.AgendaDate
 import com.melanoxy.noteelus.data.agenda.AgendaDesktopViewMode
 import com.melanoxy.noteelus.data.agenda.AgendaMagnetInstanceView
 import com.melanoxy.noteelus.data.agenda.AgendaPinnedNoteView
+import com.melanoxy.noteelus.data.agenda.AgendaScheduledSubtaskView
+import com.melanoxy.noteelus.data.agenda.AgendaSubtaskView
 import com.melanoxy.noteelus.data.agenda.AgendaTaskView
 import com.melanoxy.noteelus.data.agenda.AgendaWeekSnapshot
 import com.melanoxy.noteelus.data.capture.CaptureDestinationKind
@@ -94,10 +96,13 @@ import com.melanoxy.noteelus.ui.screens.notesMap.NotesMapLabels
 import com.melanoxy.noteelus.ui.screens.notesMap.NotesMapSpaceOption
 import com.melanoxy.noteelus.ui.screens.notesMap.NotesMapViewMode
 import com.melanoxy.noteelus.ui.screens.settings.SemanticSettingsSection
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetInstanceEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetTemplateEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaPinnedNoteEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaTaskEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
@@ -1021,7 +1026,7 @@ class GuideCaptureTest {
                                     onClearUnpinned = {},
                                     initialDestMenuOpen = true,
                                     autoFocusClipboardSearch = false,
-                                    modifier = Modifier.width(288.dp).height(366.dp),
+                                    modifier = Modifier.width(288.dp).height(396.dp),
                                 )
 
                                 // Clipboard tab preview
@@ -1371,7 +1376,24 @@ class GuideCaptureTest {
             linkedNoteTitle = linkedTitle,
         )
 
-        val snapshot = AgendaWeekSnapshot(
+            val lisbonSubtasks = listOf(
+                AgendaSubtask(id = "s1", title = "Book Alfama transfer", done = true),
+                AgendaSubtask(id = "s2", title = "Print boarding passes", done = false, dueDateIso = thu.toIso()),
+                AgendaSubtask(id = "s3", title = "Pack rain jacket", done = false),
+            )
+            val scheduledPassSubtask = AgendaScheduledSubtaskView(
+                parentTaskUuid = "bt1",
+                parentTaskTitle = "Prepare Lisbon trip",
+                parentTaskPriority = true,
+                parentTaskBoardStatus = AgendaBoardStatus.TODO.wire,
+                subtaskView = AgendaSubtaskView(
+                    subtask = lisbonSubtasks[1],
+                    linkedNoteId = null,
+                    linkedNoteTitle = null,
+                ),
+            )
+
+            val snapshot = AgendaWeekSnapshot(
             weekStart = mon,
             weekIso = mon.isoWeekKey(),
             templates = templates,
@@ -1399,13 +1421,101 @@ class GuideCaptureTest {
             ),
             dayTasksByDay = mapOf(
                 mon.toIso() to listOf(
-                    AgendaTaskView(AgendaTaskEntity("t1", 1L, dateIso = mon.toIso(), title = "Send slides", done = true), null, null),
+                    AgendaTaskView(
+                        AgendaTaskEntity(
+                            "t1",
+                            1L,
+                            dateIso = mon.toIso(),
+                            title = "Send slides",
+                            done = true,
+                            boardStatus = AgendaBoardStatus.DONE.wire,
+                        ),
+                        null,
+                        null,
+                    ),
                 ),
                 thu.toIso() to listOf(
-                    AgendaTaskView(AgendaTaskEntity("t2", 1L, dateIso = thu.toIso(), title = "Pick up dry cleaning", priority = true), null, null),
+                    AgendaTaskView(
+                        AgendaTaskEntity(
+                            "t2",
+                            1L,
+                            dateIso = thu.toIso(),
+                            title = "Pick up dry cleaning",
+                            priority = true,
+                            boardStatus = AgendaBoardStatus.TODO.wire,
+                        ),
+                        null,
+                        null,
+                    ),
                 ),
                 fri.toIso() to listOf(
-                    AgendaTaskView(AgendaTaskEntity("t3", 1L, dateIso = fri.toIso(), title = "Check-in flight"), 42L, "Lisbon Weekend"),
+                    AgendaTaskView(
+                        AgendaTaskEntity(
+                            "t3",
+                            1L,
+                            dateIso = fri.toIso(),
+                            title = "Check-in flight",
+                            boardStatus = AgendaBoardStatus.TODO.wire,
+                        ),
+                        42L,
+                        "Lisbon Weekend",
+                    ),
+                ),
+            ),
+            daySubtasksByDay = mapOf(
+                thu.toIso() to listOf(scheduledPassSubtask),
+            ),
+            boardTodoTasks = listOf(
+                AgendaTaskView(
+                    task = AgendaTaskEntity(
+                        uuid = "bt1",
+                        spaceId = 1L,
+                        title = "Prepare Lisbon trip",
+                        priority = true,
+                        linkedNoteUuid = "note-lisbon",
+                        boardStatus = AgendaBoardStatus.TODO.wire,
+                        dueDateIso = fri.toIso(),
+                        subtasksJson = AgendaSubtaskCodec.encode(lisbonSubtasks),
+                    ),
+                    linkedNoteId = 42L,
+                    linkedNoteTitle = "Lisbon Weekend",
+                    linkedNoteIcon = "compass",
+                ),
+                AgendaTaskView(
+                    task = AgendaTaskEntity(
+                        uuid = "bt2",
+                        spaceId = 1L,
+                        title = "Book train tickets for holidays",
+                        boardStatus = AgendaBoardStatus.TODO.wire,
+                        dueDateIso = sat.toIso(),
+                    ),
+                    linkedNoteId = null,
+                    linkedNoteTitle = null,
+                ),
+            ),
+            boardWaitingTasks = listOf(
+                AgendaTaskView(
+                    task = AgendaTaskEntity(
+                        uuid = "bt3",
+                        spaceId = 1L,
+                        title = "Reply from hotel on late check-in",
+                        boardStatus = AgendaBoardStatus.WAITING.wire,
+                    ),
+                    linkedNoteId = null,
+                    linkedNoteTitle = null,
+                ),
+            ),
+            boardDoneTasks = listOf(
+                AgendaTaskView(
+                    task = AgendaTaskEntity(
+                        uuid = "bt4",
+                        spaceId = 1L,
+                        title = "Renew transit pass",
+                        done = true,
+                        boardStatus = AgendaBoardStatus.DONE.wire,
+                    ),
+                    linkedNoteId = null,
+                    linkedNoteTitle = null,
                 ),
             ),
             weeklyTasks = listOf(

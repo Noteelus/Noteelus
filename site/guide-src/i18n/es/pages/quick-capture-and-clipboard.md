@@ -11,7 +11,7 @@ Por defecto, al cerrar la ventana principal de Noteelus la aplicación sigue abi
 - **Selector Guardar en**: En la parte inferior de la pestaña **Capturas**, las capturas van por defecto al **Portapapeles** para que puedas pegarlas al instante. Abre el menú desplegable cuando quieras para cambiar el destino: **Portapapeles**, **Capturas (nota Inbox)**, **Nota abierta actual**, **Nueva nota** o una **nota específica** elegida en **Ajustes → Bandeja, Capturas y Portapapeles**.
 - **Tarjeta de vista previa o guardado directo**: Después de cada captura, una tarjeta flotante te permite confirmar o cambiar el destino, añadir una leyenda, copiar el resultado, pulsar **Editar** para anotar una imagen o cancelar. Si prefieres guardar directamente en tu destino sin vista previa, activa **Guardado directo silencioso** en **Ajustes → Bandeja, Capturas y Portapapeles**.
 
-::media{light="/assets/guide/guide-tray-capture.jpg" dark="/assets/guide/guide-tray-capture-dark.jpg" alt="Ventana emergente de la barra de menús de Noteelus mostrando el menú de Capturas con el desplegable Guardar en abierto en Portapapeles y la pestaña compacta Portapapeles al lado." caption="Haz clic izquierdo en # en tu barra del sistema para iniciar capturas, cambiar el destino (Portapapeles por defecto) o revisar tu historial reciente."}
+::media{light="/assets/guide/guide-tray-capture.jpg?v=2" dark="/assets/guide/guide-tray-capture-dark.jpg?v=2" alt="Ventana emergente de la barra de menús de Noteelus mostrando el menú de Capturas con el desplegable Guardar en abierto en Portapapeles y la pestaña compacta Portapapeles al lado." caption="Haz clic izquierdo en # en tu barra del sistema para iniciar capturas, cambiar el destino (Portapapeles por defecto) o revisar tu historial reciente."}
 
 ## 2. Capturas de pantalla, anotaciones rápidas y desplazamiento manual
 
@@ -51,7 +51,7 @@ Pulsa [[⌃⇧4]] (o [[Ctrl+Alt+Shift+4]] en Windows) o elige **Grabar vídeo** 
 
 Para ver la sintaxis completa de `:::webclip` y sus atributos, consulta [Clips web (Tarjetas web)](/guide/writing-and-formatting/#web-clips-visual-cards).
 
-::media{light="/assets/guide/guide-webclip-easel.jpg" dark="/assets/guide/guide-webclip-easel-dark.jpg" alt="Nota de Noteelus mostrando una tarjeta webclip Marcador y una captura visual sin conexión de Tarjeta web." caption="Guarda tarjetas compactas de Marcador o capturas completas de Tarjeta web directamente dentro de cualquier nota."}
+::media{light="/assets/guide/guide-webclip-easel.jpg?v=2" dark="/assets/guide/guide-webclip-easel-dark.jpg?v=2" alt="Nota de Noteelus mostrando una tarjeta webclip Marcador y una captura visual sin conexión de Tarjeta web." caption="Guarda tarjetas compactas de Marcador o capturas completas de Tarjeta web directamente dentro de cualquier nota."}
 
 ## 5. Historial local del portapapeles y nota vinculada opcional
 
@@ -69,7 +69,7 @@ En **Ajustes → Bandeja, Capturas y Portapapeles**, puedes vincular el historia
 - Elige si los elementos más recientes aparecen arriba o abajo en la nota, y si quieres incluir el nombre de la aplicación de origen y las imágenes copiadas.
 - Las contraseñas y elementos ocultos nunca se escriben en la nota vinculada, y vaciar el historial más tarde no borra lo que ya quedó guardado en la nota.
 
-::media{light="/assets/guide/guide-clipboard-palette.jpg" dark="/assets/guide/guide-clipboard-palette-dark.jpg" alt="Paleta flotante del historial del portapapeles de Noteelus mostrando búsqueda, elementos fijados, miniatura de imagen, etiqueta de nota vinculada y atajos de pegado." caption="Pulsa ⌃⇧V (o Ctrl+Alt+Shift+V) desde cualquier app para buscar, fijar, pegar al instante o añadir elementos a una nota de Noteelus."}
+::media{light="/assets/guide/guide-clipboard-palette.jpg?v=2" dark="/assets/guide/guide-clipboard-palette-dark.jpg?v=2" alt="Paleta flotante del historial del portapapeles de Noteelus mostrando búsqueda, elementos fijados, miniatura de imagen, etiqueta de nota vinculada y atajos de pegado." caption="Pulsa ⌃⇧V (o Ctrl+Alt+Shift+V) desde cualquier app para buscar, fijar, pegar al instante o añadir elementos a una nota de Noteelus."}
 
 ## 6. Permisos y aplicación bloqueada
 

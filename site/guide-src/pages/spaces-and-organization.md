@@ -6,7 +6,7 @@ Keep work projects, personal notes, and travel plans separated with **Spaces**, 
 
 Switch between **Spaces** along the bottom of the left sidebar (for example **Personal**, **Work**, and **Travel**).
 
-::video{light="/assets/clips/spaces.mp4?v=6" dark="/assets/clips/spaces-dark.mp4?v=6" poster-light="/assets/clips/spaces.jpg?v=6" poster-dark="/assets/clips/spaces-dark.jpg?v=6" alt="Switching across Personal, Work, and Travel Spaces in Noteelus." caption="Switch between Personal, Work, and Travel Spaces, each with its own color and folder tree."}
+::video{light="/assets/clips/spaces.mp4?v=7" dark="/assets/clips/spaces-dark.mp4?v=7" poster-light="/assets/clips/spaces.jpg?v=7" poster-dark="/assets/clips/spaces-dark.jpg?v=7" alt="Switching across Personal, Work, and Travel Spaces in Noteelus." caption="Switch between Personal, Work, and Travel Spaces, each with its own color and folder tree."}
 
 Each Space can have its own:
 
@@ -41,7 +41,7 @@ Note choice  →  Folder choice  →  Container choice  →  Space choice  →  
 - **Favorites**: Bookmark notes you open often and filter the Explorer to Favorites with one click.
 - **Quick Command Palette (`⌘P` / `Ctrl+P`)**: Press [[⌘P]] on Mac (or [[Ctrl+P]] on Windows/Linux), or click the search bar at the top right, to search notes across all Spaces, open **Files**, create a new note, or open **Settings**.
 
-::media{light="/assets/guide/guide-quick-palette.jpg" dark="/assets/guide/guide-quick-palette-dark.jpg" alt="Noteelus Quick Command Palette searching across Personal and Travel Spaces." caption="Press ⌘P (or Ctrl+P) to find notes across all Spaces or run quick actions."}
+::media{light="/assets/guide/guide-quick-palette.jpg?v=2" dark="/assets/guide/guide-quick-palette-dark.jpg?v=2" alt="Noteelus Quick Command Palette searching across Personal and Travel Spaces." caption="Press ⌘P (or Ctrl+P) to find notes across all Spaces or run quick actions."}
 
 ## Trash & Version History
 

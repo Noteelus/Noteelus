@@ -6,7 +6,7 @@
 
 在左侧边栏底部切换不同的**空间**（例如**个人**、**工作**与**旅行**）。
 
-::video{light="/assets/clips/spaces.mp4?v=6" dark="/assets/clips/spaces-dark.mp4?v=6" poster-light="/assets/clips/spaces.jpg?v=6" poster-dark="/assets/clips/spaces-dark.jpg?v=6" alt="在 Noteelus 中切换个人、工作与旅行空间。" caption="在个人、工作与旅行空间之间自由切换，每个空间都有自己的配色与文件夹结构。"}
+::video{light="/assets/clips/spaces.mp4?v=7" dark="/assets/clips/spaces-dark.mp4?v=7" poster-light="/assets/clips/spaces.jpg?v=7" poster-dark="/assets/clips/spaces-dark.jpg?v=7" alt="在 Noteelus 中切换个人、工作与旅行空间。" caption="在个人、工作与旅行空间之间自由切换，每个空间都有自己的配色与文件夹结构。"}
 
 每个空间都可以独立设置：
 
@@ -41,7 +41,7 @@
 - **收藏夹**：将常用笔记加入收藏，一键即可在文件浏览器中只看收藏笔记。
 - **快速命令面板（`⌘P` / `Ctrl+P`）**：在 Mac 上按 [[⌘P]]（Windows/Linux 上按 [[Ctrl+P]]），或点击右上角搜索栏，即可跨所有空间搜索笔记、打开**文件**、新建笔记或进入**设置**。
 
-::media{light="/assets/guide/guide-quick-palette.jpg" dark="/assets/guide/guide-quick-palette-dark.jpg" alt="Noteelus 快速命令面板正在跨个人和旅行空间搜索笔记。" caption="按 ⌘P（或 Ctrl+P）即可跨所有空间查找笔记或执行快捷操作。"}
+::media{light="/assets/guide/guide-quick-palette.jpg?v=2" dark="/assets/guide/guide-quick-palette-dark.jpg?v=2" alt="Noteelus 快速命令面板正在跨个人和旅行空间搜索笔记。" caption="按 ⌘P（或 Ctrl+P）即可跨所有空间查找笔记或执行快捷操作。"}
 
 ## 回收站与历史版本
 

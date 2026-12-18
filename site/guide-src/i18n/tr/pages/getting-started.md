@@ -23,7 +23,7 @@ Doğrudan tamamlanmış sayfa üzerinde çalışabilir veya düz metin düzenley
 - **Bölünmüş Görünüm (Masaüstü)**: Solda düzenleyiciyi, sağda işlenmiş sayfayı açık tutun; siz yazarken değişiklikler anında güncellenir ve biçimlendirme araç çubuğu altta yer alır.
 - **Telefon Düzeni (Android)**: Küçük ekranda listeleri, gezi planlarını ve tarifleri rahatça okuyun; bir şey eklemek istediğinizde dokunarak düzenlemeye geçin.
 
-::media{light="/assets/comp-mobile.jpg?v=5" dark="/assets/comp-mobile-dark.jpg?v=5" alt="Lizbon gezi notunu görüntüleyen bir akıllı telefonda Noteelus." caption="Gezi planlarını, kontrol listelerini ve notları Android'de okuyup güncelleyin (iPhone ve iPad yakında)."}
+::media{light="/assets/comp-mobile.jpg?v=6" dark="/assets/comp-mobile-dark.jpg?v=6" alt="Lizbon gezi notunu görüntüleyen bir akıllı telefonda Noteelus." caption="Gezi planlarını, kontrol listelerini ve notları Android'de okuyup güncelleyin (iPhone ve iPad yakında)."}
 
 ## 3. Temalar, Diller ve Pencereyi Üstte Tutma
 
@@ -34,6 +34,6 @@ Noteelus'un görünümünü ve davranışını ayarlamak için **Ayarlar**'ı (s
 - **Pencereyi Üstte Tut**: Bir tarifi, kontrol listesini veya toplantı notunu tarayıcınızın ya da görüntülü görüşmenizin üzerinde görünür tutmak için pencere çubuğundaki raptiye düğmesine tıklayın (veya Ayarlar'da **Her zaman üstte** seçeneğini açın).
 - **Bu Kılavuzu Ayarlar'dan Açın**: Buraya geri dönmek istediğinizde uygulama içinde **Ayarlar → Hakkında → Kullanım kılavuzu** yolunu izleyin.
 
-::media{light="/assets/comp-themes.jpg?v=5" dark="/assets/comp-themes-dark.jpg?v=5" alt="Açık Kağıt ve Koyu Mürekkep temalarında Noteelus." caption="Gündüz okuma için Açık Kağıt, akşam çalışmaları için Grafit, Mürekkep veya Moka."}
+::media{light="/assets/comp-themes.jpg?v=6" dark="/assets/comp-themes-dark.jpg?v=6" alt="Açık Kağıt ve Koyu Mürekkep temalarında Noteelus." caption="Gündüz okuma için Açık Kağıt, akşam çalışmaları için Grafit, Mürekkep veya Moka."}
 
-::media{light="/assets/guide/guide-settings.jpg" dark="/assets/guide/guide-settings-dark.jpg" alt="Dil, Google Drive, Kilit ve Görünüm seçeneklerini gösteren Noteelus Ayarlar paneli." caption="Ayarlar'da dil, isteğe bağlı Google Drive eşitlemesi, otomatik kilitleme süresi ve tema seçenekleri."}
+::media{light="/assets/guide/guide-settings.jpg?v=2" dark="/assets/guide/guide-settings-dark.jpg?v=2" alt="Dil, Google Drive, Kilit ve Görünüm seçeneklerini gösteren Noteelus Ayarlar paneli." caption="Ayarlar'da dil, isteğe bağlı Google Drive eşitlemesi, otomatik kilitleme süresi ve tema seçenekleri."}

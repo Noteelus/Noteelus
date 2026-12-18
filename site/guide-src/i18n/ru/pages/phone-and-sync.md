@@ -11,7 +11,7 @@
 3. Откройте ссылку, разрешите установку по запросу системы и запустите Noteelus.
 4. Если на компьютере подключён Google Drive, войдите в тот же аккаунт Google на телефоне, чтобы загрузить свои заметки.
 
-::media{light="/assets/guide/guide-phone-install.jpg" dark="/assets/guide/guide-phone-install-dark.jpg" alt="Окно «Установка на телефон» в Noteelus с QR-кодом и пошаговой инструкцией для Android." caption="Передайте установщик Android прямо с компьютера по локальной сети Wi-Fi с помощью QR-кода."}
+::media{light="/assets/guide/guide-phone-install.jpg?v=2" dark="/assets/guide/guide-phone-install-dark.jpg?v=2" alt="Окно «Установка на телефон» в Noteelus с QR-кодом и пошаговой инструкцией для Android." caption="Передайте установщик Android прямо с компьютера по локальной сети Wi-Fi с помощью QR-кода."}
 
 ## 2. Синхронизация устройств через Google Drive и Календарь
 
@@ -34,7 +34,7 @@
 - **Крупные медиа на Drive (≥ 3 МБ)**: держит небольшие фото на устройстве, а крупные видео и файлы хранит на Drive и подгружает видео по нажатию воспроизведения.
 - **Только онлайн (Drive)**: экономит место на диске, загружая вложения только при открытии.
 
-::media{light="/assets/comp-mobile.jpg?v=5" dark="/assets/comp-mobile-dark.jpg?v=5" alt="Noteelus на Android показывает синхронизированную заметку о поездке." caption="Просматривайте и редактируйте синхронизированные заметки на Android (версия для iPhone и iPad скоро выйдет)."}
+::media{light="/assets/comp-mobile.jpg?v=6" dark="/assets/comp-mobile-dark.jpg?v=6" alt="Noteelus на Android показывает синхронизированную заметку о поездке." caption="Просматривайте и редактируйте синхронизированные заметки на Android (версия для iPhone и iPad скоро выйдет)."}
 
 ## 4. Локальные резервные копии ZIP и экспорт
 

@@ -17,13 +17,13 @@ Toggle **Edit before import** inside **Join File(s)** to adjust a photo before a
 - Rotate left or right by 90°, flip horizontally or vertically, and check the output dimensions live.
 - Enter an optional caption below the preview before clicking **Add**.
 
-::media{light="/assets/guide/guide-image-editor.jpg" dark="/assets/guide/guide-image-editor-dark.jpg" alt="Noteelus Assisted Photo Editor showing a Lisbon sunset photo with interactive crop frame, aspect ratio presets, and rotate/flip buttons." caption="Crop, rotate, flip, and caption photos before inserting them into a note."}
+::media{light="/assets/guide/guide-image-editor.jpg?v=2" dark="/assets/guide/guide-image-editor-dark.jpg?v=2" alt="Noteelus Assisted Photo Editor showing a Lisbon sunset photo with interactive crop frame, aspect ratio presets, and rotate/flip buttons." caption="Crop, rotate, flip, and caption photos before inserting them into a note."}
 
 ## Assisted Video Editor
 
 Trim the start and end of a clip, cut out a pause in the middle, or mute noisy audio right inside Noteelus. The Video Editor works both **before import** and **after import** (click **••• → Edit** on any video already inside a note).
 
-::media{light="/assets/guide/guide-video-editor.jpg" dark="/assets/guide/guide-video-editor-dark.jpg" alt="Noteelus Assisted Video Editor showing a filmstrip timeline with kept and cut passages, Start/End controls, and audio track selector." caption="Trim ends, cut out middle passages, preview your cut with Spacebar, and choose the audio track."}
+::media{light="/assets/guide/guide-video-editor.jpg?v=2" dark="/assets/guide/guide-video-editor-dark.jpg?v=2" alt="Noteelus Assisted Video Editor showing a filmstrip timeline with kept and cut passages, Start/End controls, and audio track selector." caption="Trim ends, cut out middle passages, preview your cut with Spacebar, and choose the audio track."}
 
 ### How to Trim or Cut a Video
 
@@ -44,4 +44,4 @@ Click **Files** in the left rail (or press [[⇧⌘F]] / [[Ctrl+Shift+F]]) to br
 - See **which notes reference each file** and jump straight to any of them.
 - Click **Save a copy…** on any image, video, audio file, or PDF to export it outside Noteelus.
 
-::media{light="/assets/comp-files-gallery.jpg?v=4" dark="/assets/comp-files-gallery-dark.jpg?v=4" alt="Noteelus unified Files Gallery displaying photos, GIFs, videos, voice memos, and PDFs." caption="Browse every photo, video, voice note, and PDF across your notes in one gallery."}
+::media{light="/assets/comp-files-gallery.jpg?v=5" dark="/assets/comp-files-gallery-dark.jpg?v=5" alt="Noteelus unified Files Gallery displaying photos, GIFs, videos, voice memos, and PDFs." caption="Browse every photo, video, voice note, and PDF across your notes in one gallery."}

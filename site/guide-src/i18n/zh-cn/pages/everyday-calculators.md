@@ -6,7 +6,7 @@ Noteelus 可以直接在普通笔记中汇总数据、换算用量并更新图�
 
 在食谱笔记顶部放置一个**份数**计数器。每当你把人数改成 2、6 或 10 位客人时，表格里所有食材的重量都会立即更新。你还可以添加一个“是 / 否”开关（例如*自制酥皮？*），用来显示对应的制作说明。
 
-::media{light="/assets/guide/guide-recipe.jpg" dark="/assets/guide/guide-recipe-dark.jpg" alt="Noteelus 中的祖母苹果派食谱笔记，包含份数计数器、自制酥皮开关与自动换算的食材表。" caption="在页面上修改“需要几人份？”，所有食材用量就会自动重新计算。"}
+::media{light="/assets/guide/guide-recipe.jpg?v=2" dark="/assets/guide/guide-recipe-dark.jpg?v=2" alt="Noteelus 中的祖母苹果派食谱笔记，包含份数计数器、自制酥皮开关与自动换算的食材表。" caption="在页面上修改“需要几人份？”，所有食材用量就会自动重新计算。"}
 
 > [!tip] 下厨时使用更方便
 > 在电脑上将窗口置顶（*保持在其他窗口之上*），或通过[电脑与手机同步](/guide/phone-and-sync/)在 Android 手机上打开食谱。你甚至可以在步骤下方附带一段厨房计时提示音。
@@ -15,7 +15,7 @@ Noteelus 可以直接在普通笔记中汇总数据、换算用量并更新图�
 
 在一张简单的表格中记下计划支出和实际支出。每当你修改一个数字，行内差额、列合计、剩余余额以及嵌入图表都会立即同步更新。
 
-::media{light="/assets/guide/guide-smart-notes.jpg" dark="/assets/guide/guide-smart-notes-dark.jpg" alt="Noteelus 并排视图中的月度预算笔记，包含互动预算卡片、自动计算的支出表格以及计划与实际对比柱状图。" caption="修改笔记或表格中的任意数字，合计金额、剩余预算和柱状图都会立即更新。"}
+::media{light="/assets/guide/guide-smart-notes.jpg?v=2" dark="/assets/guide/guide-smart-notes-dark.jpg?v=2" alt="Noteelus 并排视图中的月度预算笔记，包含互动预算卡片、自动计算的支出表格以及计划与实际对比柱状图。" caption="修改笔记或表格中的任意数字，合计金额、剩余预算和柱状图都会立即更新。"}
 
 :::example[实时月度预算示例]
 ::var[月度预算 ($)]{budget=2200}

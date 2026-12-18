@@ -17,13 +17,13 @@ Activez **Éditer avant l'import** dans **Joindre des fichiers** pour retoucher 
 - Pivotez à gauche ou à droite de 90°, appliquez un miroir horizontal ou vertical et vérifiez les dimensions finales en direct.
 - Ajoutez une description facultative sous l'aperçu avant de cliquer sur **Ajouter**.
 
-::media{light="/assets/guide/guide-image-editor.jpg" dark="/assets/guide/guide-image-editor-dark.jpg" alt="Éditeur photo assisté de Noteelus affichant un coucher de soleil à Lisbonne avec cadre de recadrage interactif, formats prédéfinis et boutons de rotation/miroir." caption="Recadrez, pivotez, retournez et légendez vos photos avant de les insérer dans une note."}
+::media{light="/assets/guide/guide-image-editor.jpg?v=2" dark="/assets/guide/guide-image-editor-dark.jpg?v=2" alt="Éditeur photo assisté de Noteelus affichant un coucher de soleil à Lisbonne avec cadre de recadrage interactif, formats prédéfinis et boutons de rotation/miroir." caption="Recadrez, pivotez, retournez et légendez vos photos avant de les insérer dans une note."}
 
 ## Éditeur vidéo assisté {#assisted-video-editor}
 
 Raccourcissez le début et la fin d'un clip, supprimez un temps mort au milieu ou coupez une bande-son bruyante directement dans Noteelus. L'éditeur vidéo fonctionne **avant l'import** comme **après l'import** (cliquez sur **••• → Éditer la vidéo** sur n'importe quelle vidéo déjà insérée dans une note).
 
-::media{light="/assets/guide/guide-video-editor.jpg" dark="/assets/guide/guide-video-editor-dark.jpg" alt="Éditeur vidéo assisté de Noteelus montrant une frise avec passages conservés et coupés, boutons Début/Fin et sélecteur de piste audio." caption="Coupez les extrémités ou des passages au milieu, vérifiez le montage avec Espace et choisissez la piste audio."}
+::media{light="/assets/guide/guide-video-editor.jpg?v=2" dark="/assets/guide/guide-video-editor-dark.jpg?v=2" alt="Éditeur vidéo assisté de Noteelus montrant une frise avec passages conservés et coupés, boutons Début/Fin et sélecteur de piste audio." caption="Coupez les extrémités ou des passages au milieu, vérifiez le montage avec Espace et choisissez la piste audio."}
 
 ### Comment découper une vidéo
 
@@ -44,4 +44,4 @@ Cliquez sur **Fichiers** dans la barre de gauche (ou appuyez sur [[⇧⌘F]] / [
 - Voyez **quelles notes utilisent chaque fichier** et ouvrez l'une d'elles en un clic.
 - Cliquez sur **Enregistrer une copie…** sur n'importe quelle image, vidéo, piste audio ou PDF pour l'exporter hors de Noteelus.
 
-::media{light="/assets/comp-files-gallery.jpg?v=4" dark="/assets/comp-files-gallery-dark.jpg?v=4" alt="Galerie unifiée Fichiers de Noteelus affichant photos, GIF, vidéos, mémos vocaux et PDF." caption="Parcourez toutes vos photos, vidéos, notes vocales et PDF dans une seule galerie."}
+::media{light="/assets/comp-files-gallery.jpg?v=5" dark="/assets/comp-files-gallery-dark.jpg?v=5" alt="Galerie unifiée Fichiers de Noteelus affichant photos, GIF, vidéos, mémos vocaux et PDF." caption="Parcourez toutes vos photos, vidéos, notes vocales et PDF dans une seule galerie."}

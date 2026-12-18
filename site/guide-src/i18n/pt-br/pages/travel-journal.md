@@ -2,7 +2,7 @@
 
 Reúna seu roteiro, lista de bagagem, PDFs de hotel, fotos da viagem e mapa da rota em uma só nota. Tudo funciona offline, inclusive no avião em Modo Avião.
 
-::media{light="/assets/guide/guide-travel-trip.jpg" dark="/assets/guide/guide-travel-trip-dark.jpg" alt="Uma nota de viagem de fim de semana em Lisboa no Noteelus exibindo fotos, seletor de bairro, programação colorida por status e lista de verificação." caption="Fotos da viagem, detalhes editáveis dos viajantes, programação colorida e lista de bagagem na mesma página."}
+::media{light="/assets/guide/guide-travel-trip.jpg?v=2" dark="/assets/guide/guide-travel-trip-dark.jpg?v=2" alt="Uma nota de viagem de fim de semana em Lisboa no Noteelus exibindo fotos, seletor de bairro, programação colorida por status e lista de verificação." caption="Fotos da viagem, detalhes editáveis dos viajantes, programação colorida e lista de bagagem na mesma página."}
 
 ## Organize uma viagem inteira em um Espaço
 
@@ -18,7 +18,7 @@ Dentro de um Espaço dedicado a **Viagens**, você mantém cada viagem estrutura
 
 Adicione um **globo 3D** interativo ou um **mapa de rota 2D** diretamente dentro de qualquer nota de viagem. As linhas costeiras do mundo e **7.467 cidades** já vêm integradas no Noteelus, então os mapas abrem e giram sem nenhuma conexão com a internet.
 
-::video{light="/assets/clips/maps.mp4?v=5" dark="/assets/clips/maps-dark.mp4?v=5" poster-light="/assets/clips/maps.jpg?v=5" poster-dark="/assets/clips/maps-dark.jpg?v=5" alt="Alternando entre um globo 3D giratório e um mapa de rota 2D no Noteelus." caption="Alterne entre um globo 3D pontilhado e um mapa de rota 2D totalmente offline."}
+::video{light="/assets/clips/maps.mp4?v=6" dark="/assets/clips/maps-dark.mp4?v=6" poster-light="/assets/clips/maps.jpg?v=6" poster-dark="/assets/clips/maps-dark.jpg?v=6" alt="Alternando entre um globo 3D giratório e um mapa de rota 2D no Noteelus." caption="Alterne entre um globo 3D pontilhado e um mapa de rota 2D totalmente offline."}
 
 ### Montando um mapa de roteiro
 
@@ -30,9 +30,9 @@ Adicione um **globo 3D** interativo ou um **mapa de rota 2D** diretamente dentro
 3. Clique em qualquer parada para definir uma data, escolher o meio de transporte (**Voo**, **Terrestre**, **Barco** ou **A pé**), adicionar uma nota curta ou anexar mais fotos. Quando você anexa uma foto a uma parada que ainda não tem data, o Noteelus preenche a data automaticamente pelos metadados da foto.
 4. **Modo de linha do tempo com fotos**: Assim que alguma parada tiver fotos ou notas, o Noteelus muda para o layout **Completa** de linha do tempo abaixo do mapa, combinando cada parada com suas fotos lado a lado. Você pode alternar a linha do tempo entre **Completa**, **Mínima** e **Desativada** a qualquer momento em **Configurações do mapa**.
 
-::media{light="/assets/comp-map-3d.jpg?v=5" dark="/assets/comp-map-3d-dark.jpg?v=5" alt="Globo 3D exibindo paradas em Paris, Tóquio, Hakone, Quioto e Seul." caption="A visualização Globo 3D calcula a distância total, a duração da viagem e destaca os países visitados."}
+::media{light="/assets/comp-map-3d.jpg?v=6" dark="/assets/comp-map-3d-dark.jpg?v=6" alt="Globo 3D exibindo paradas em Paris, Tóquio, Hakone, Quioto e Seul." caption="A visualização Globo 3D calcula a distância total, a duração da viagem e destaca os países visitados."}
 
-::media{light="/assets/guide/guide-map-2d-photos.jpg" dark="/assets/guide/guide-map-2d-photos-dark.jpg" alt="Mapa de rota 2D passando por Paris, Zurique e Lisboa com a linha do tempo alternada completa de fotos abaixo." caption="Visualização Blueprint 2D combinada com a linha do tempo de fotos Completa mostrando notas, datas e fotos de cada parada."}
+::media{light="/assets/guide/guide-map-2d-photos.jpg?v=2" dark="/assets/guide/guide-map-2d-photos-dark.jpg?v=2" alt="Mapa de rota 2D passando por Paris, Zurique e Lisboa com a linha do tempo alternada completa de fotos abaixo." caption="Visualização Blueprint 2D combinada com a linha do tempo de fotos Completa mostrando notas, datas e fotos de cada parada."}
 
 > [!tip] Salve o enquadramento exato para exportar em PDF
 > Mova, gire ou dê zoom no mapa até ficar do jeito desejado. O Noteelus salva essa visão da câmera na nota para que reabrir ou clicar em **Exportar como PDF** mantenha o mesmo enquadramento sem botões da interface sobre o mapa.

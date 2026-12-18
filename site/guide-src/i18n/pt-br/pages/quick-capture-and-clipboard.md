@@ -11,7 +11,7 @@ Por padrão, fechar a janela principal mantém o Noteelus rodando em segundo pla
 - **Seletor Salvar em**: Na parte inferior da aba **Capturas**, as capturas vão por padrão para a **Área de transferência** para ficarem prontas para colar na hora. Abra o menu **Salvar em** quando quiser mudar o destino: **Área de transferência**, **Capturas (nota Inbox)**, **Nota aberta atual**, **Nova nota** ou uma **nota específica** escolhida em **Configurações → Bandeja, Capturas e Área de transferência**.
 - **Cartão de prévia ou gravação direta**: Após cada captura, um cartão flutuante permite confirmar ou trocar o destino, adicionar legenda, copiar o resultado, clicar em **Editar** para anotar uma imagem ou cancelar. Se preferir salvar direto no destino sem prévia, ative **Gravação direta silenciosa** em **Configurações → Bandeja, Capturas e Área de transferência**.
 
-::media{light="/assets/guide/guide-tray-capture.jpg" dark="/assets/guide/guide-tray-capture-dark.jpg" alt="Menu da bandeja do Noteelus na barra de menus mostrando a aba Capturas com o menu Salvar em aberto em Área de transferência e a aba compacta Área de transferência lado a lado." caption="Clique com o botão esquerdo em # na barra para iniciar capturas, trocar o destino em Salvar em (Área de transferência por padrão) ou consultar seus itens copiados recentemente."}
+::media{light="/assets/guide/guide-tray-capture.jpg?v=2" dark="/assets/guide/guide-tray-capture-dark.jpg?v=2" alt="Menu da bandeja do Noteelus na barra de menus mostrando a aba Capturas com o menu Salvar em aberto em Área de transferência e a aba compacta Área de transferência lado a lado." caption="Clique com o botão esquerdo em # na barra para iniciar capturas, trocar o destino em Salvar em (Área de transferência por padrão) ou consultar seus itens copiados recentemente."}
 
 ## 2. Capturas de tela, anotações rápidas e captura com rolagem manual
 
@@ -51,7 +51,7 @@ Pressione [[⌃⇧4]] (ou [[Ctrl+Alt+Shift+4]] no Windows) ou escolha **Gravar v
 
 Para ver a sintaxe `:::webclip` e os atributos, consulte [Web Clips (Cartões web)](/guide/writing-and-formatting/#web-clips-visual-cards).
 
-::media{light="/assets/guide/guide-webclip-easel.jpg" dark="/assets/guide/guide-webclip-easel-dark.jpg" alt="Nota do Noteelus exibindo um cartão de web clip no formato Marcador e um cartão visual offline no formato Cartão web." caption="Salve Marcadores compactos ou capturas completas de Cartão web dentro de qualquer nota."}
+::media{light="/assets/guide/guide-webclip-easel.jpg?v=2" dark="/assets/guide/guide-webclip-easel-dark.jpg?v=2" alt="Nota do Noteelus exibindo um cartão de web clip no formato Marcador e um cartão visual offline no formato Cartão web." caption="Salve Marcadores compactos ou capturas completas de Cartão web dentro de qualquer nota."}
 
 ## 5. Histórico local da área de transferência e nota vinculada opcional
 
@@ -69,7 +69,7 @@ Em **Configurações → Bandeja, Capturas e Área de transferência**, você po
 - Escolha se os itens mais novos aparecem no topo ou no final da nota, e se deseja incluir o nome do aplicativo de origem e imagens copiadas.
 - Senhas e itens ocultos nunca são gravados na nota vinculada, e limpar o histórico depois não apaga os registros já salvos na nota.
 
-::media{light="/assets/guide/guide-clipboard-palette.jpg" dark="/assets/guide/guide-clipboard-palette-dark.jpg" alt="Paleta flutuante do Histórico da área de transferência do Noteelus mostrando busca, itens fixados, miniatura de imagem, rótulo da nota vinculada e atalhos de colagem pelo teclado." caption="Pressione ⌃⇧V (ou Ctrl+Alt+Shift+V) de qualquer aplicativo para pesquisar, fixar, colar na hora ou enviar itens para uma nota do Noteelus."}
+::media{light="/assets/guide/guide-clipboard-palette.jpg?v=2" dark="/assets/guide/guide-clipboard-palette-dark.jpg?v=2" alt="Paleta flutuante do Histórico da área de transferência do Noteelus mostrando busca, itens fixados, miniatura de imagem, rótulo da nota vinculada e atalhos de colagem pelo teclado." caption="Pressione ⌃⇧V (ou Ctrl+Alt+Shift+V) de qualquer aplicativo para pesquisar, fixar, colar na hora ou enviar itens para uma nota do Noteelus."}
 
 ## 6. Permissões e aplicativo bloqueado
 

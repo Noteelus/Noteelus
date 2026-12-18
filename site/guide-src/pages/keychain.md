@@ -2,7 +2,7 @@
 
 Noteelus includes a built-in **Keychain** for storing website logins, 6-digit 2FA sign-in codes, payment cards, and Wi-Fi passwords right next to your notebooks.
 
-::media{light="/assets/guide/guide-keychain.jpg" dark="/assets/guide/guide-keychain-dark.jpg" alt="Noteelus Keychain displaying saved logins, live 6-digit 2FA code, website URL, custom fields, and payment cards." caption="Organize website logins, live 6-digit 2FA codes, payment cards, and private notes in an encrypted Keychain."}
+::media{light="/assets/guide/guide-keychain.jpg?v=2" dark="/assets/guide/guide-keychain-dark.jpg?v=2" alt="Noteelus Keychain displaying saved logins, live 6-digit 2FA code, website URL, custom fields, and payment cards." caption="Organize website logins, live 6-digit 2FA codes, payment cards, and private notes in an encrypted Keychain."}
 
 ## Creating a Keychain
 

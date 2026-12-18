@@ -2,7 +2,7 @@
 
 Plan your week visually in one global board combining calendar events, recurring magnet tiles, tasks, day-linked notes, and your weekly focus.
 
-::media{light="/assets/guide/guide-agenda.jpg" dark="/assets/guide/guide-agenda-dark.jpg" alt="Noteelus Weekly Agenda showing the Magnet dock, seven day columns with timed events, day tasks, day notes, placed magnets, and the collapsible This week strip." caption="Desktop Weekly Agenda in 7-day Columns view with timed events, magnets, day notes, and the collapsible This week section."}
+::media{light="/assets/guide/guide-agenda.jpg?v=2" dark="/assets/guide/guide-agenda-dark.jpg?v=2" alt="Noteelus Weekly Agenda showing the Magnet dock, seven day columns with timed events, day tasks, day notes, placed magnets, and the collapsible This week strip." caption="Desktop Weekly Agenda in 7-day Columns view with timed events, magnets, day notes, and the collapsible This week section."}
 
 ## 1. Opening & Navigating the Agenda
 
