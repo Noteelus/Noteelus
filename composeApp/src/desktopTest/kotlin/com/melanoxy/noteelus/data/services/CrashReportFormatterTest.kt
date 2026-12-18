@@ -114,4 +114,22 @@ class CrashReportFormatterTest {
             extractCrashTitle(report, version = "1.0.205", keepEnd = true),
         )
     }
+
+    @Test
+    fun buildGitHubCrashIssueUrlKeepEndPreservesNewestCrashHeaderWhenSingleEntryIsOversized() {
+        val oversized = buildString {
+            append("2026-12-17T01:00:00Z\nNoteelus 1.0.246 — Android 16\njava.lang.IllegalStateException: OLD_CRASH\n")
+            append("\tat com.melanoxy.noteelus.OldFrame(Old.kt:1)\n\n")
+            append("2026-12-18T07:57:02Z\nNoteelus 1.0.247 — Android 16\njava.lang.IllegalArgumentException: NEWEST_HEADER\n")
+            repeat(500) { append("\tat com.melanoxy.noteelus.Frame$it(File.kt:$it)\n") }
+        }
+
+        val url = buildGitHubCrashIssueUrl(oversized, version = "1.0.247", system = "Android 16", keepEnd = true)
+
+        assertTrue(url.length <= 7_000, "URL length was ${url.length}")
+        assertContains(url, "NEWEST_HEADER")
+        assertContains(url, "Frame0")
+        assertFalse("OLD_CRASH" in url)
+        assertContains(url, "truncated")
+    }
 }

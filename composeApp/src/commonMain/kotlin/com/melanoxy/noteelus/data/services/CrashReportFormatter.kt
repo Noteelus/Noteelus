@@ -142,6 +142,33 @@ fun buildGitHubCrashIssueUrl(
     val fullUrl = urlFor(report)
     if (fullUrl.length <= MAX_GITHUB_ISSUE_URL_LENGTH) return fullUrl
 
+    if (keepEnd) {
+        val latestEntry = relevantCrashSlice(report, keepEnd = true)
+        val hasEarlierEntries = latestEntry.length < report.length
+        val prefix = if (hasEarlierEntries) TRUNCATED_PREFIX else ""
+        if (urlFor(prefix + latestEntry).length > MAX_GITHUB_ISSUE_URL_LENGTH) {
+            var low = 0
+            var high = latestEntry.length
+            var best = urlFor(prefix + TRUNCATED_SUFFIX.trim())
+            while (low <= high) {
+                val mid = (low + high) ushr 1
+                val candidateReport = if (mid == 0) {
+                    prefix + TRUNCATED_SUFFIX.trim()
+                } else {
+                    prefix + latestEntry.take(mid).trimEnd() + TRUNCATED_SUFFIX
+                }
+                val candidateUrl = urlFor(candidateReport)
+                if (candidateUrl.length <= MAX_GITHUB_ISSUE_URL_LENGTH) {
+                    best = candidateUrl
+                    low = mid + 1
+                } else {
+                    high = mid - 1
+                }
+            }
+            return best
+        }
+    }
+
     var low = 0
     var high = report.length
     var best = urlFor(if (keepEnd) TRUNCATED_PREFIX.trim() else TRUNCATED_SUFFIX.trim())
