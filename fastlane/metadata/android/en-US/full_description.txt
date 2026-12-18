@@ -1,0 +1,14 @@
+Noteelus is an offline-first Markdown notes app built with Kotlin Multiplatform. Your notes stay stored locally on your device, with no account required and no telemetry.
+
+Features:
+- Plain-text Markdown editor with live calculations, interactive tables, and charts
+- Offline 2D and 3D travel maps built directly from your notes
+- Spaces to organize distinct notebooks and projects
+- Weekly Agenda view for planning tasks and events
+- Infinite whiteboard for sketches and visual thinking
+- Client-side encrypted folders and vaults using AES-256-GCM
+- Local multimodal semantic search across notes, PDFs, and attachments
+- Optional Google Drive sync and optional Google Calendar & Tasks integration
+
+Source code is licensed under GNU AGPL-3.0:
+https://github.com/Noteelus/Noteelus

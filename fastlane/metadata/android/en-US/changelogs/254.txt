@@ -1,0 +1,5 @@
+v1.0.253:
+- Overhauled local semantic search and multimodal embeddings with fewer false positives
+- Added PDF page badges and jump-to-page from search, plus a Similar filter in Files Gallery
+- Improved concurrency, background indexing speed, and memory safety for locked vaults
+- Fixed quick-capture selector z-ordering and stability issues
