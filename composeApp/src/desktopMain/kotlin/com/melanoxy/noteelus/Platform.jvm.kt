@@ -1,24 +1,42 @@
 package com.melanoxy.noteelus
 
-actual fun getPlatform(): Platform = Platform(
-    name = "Java ${System.getProperty("java.version")}",
-    platformCategory = PlatformCategory.DESKTOP,
-    platformOs = if(System.getProperty("os.name").contains("Mac")) PlatformOs.MAC else PlatformOs.WINDOWS,
-    osVersion = System.getProperty("os.version"),
-    model = System.getProperty("os.arch"),
-    brand = try {
-        if (System.getProperty("os.name").contains("Mac", ignoreCase = true)) {
-            "Apple"
-        } else if (System.getProperty("os.name").contains("Windows", ignoreCase = true)) {
-            // Use WMIC command on Windows to get the manufacturer
-            val process = ProcessBuilder("wmic", "computersystem", "get", "manufacturer").start()
-            process.inputStream.bufferedReader().useLines { lines ->
-                lines.drop(1).firstOrNull()?.trim() ?: "Unknown"
-            }
-        } else {
-            "Unknown"
-        }
-    } catch (e: Exception) {
-        "Unknown"
+import com.sun.jna.platform.win32.Advapi32Util
+import com.sun.jna.platform.win32.WinReg
+
+private fun readWindowsSystemManufacturer(): String? =
+    Advapi32Util.registryGetStringValue(
+        WinReg.HKEY_LOCAL_MACHINE,
+        "HARDWARE\\DESCRIPTION\\System\\BIOS",
+        "SystemManufacturer",
+    )
+
+internal fun buildDesktopPlatform(
+    javaVersion: String = System.getProperty("java.version").orEmpty(),
+    osName: String = System.getProperty("os.name").orEmpty(),
+    osVersion: String = System.getProperty("os.version").orEmpty(),
+    osArch: String = System.getProperty("os.arch").orEmpty(),
+    windowsManufacturerProvider: () -> String? = ::readWindowsSystemManufacturer,
+): Platform {
+    val isMac = osName.contains("Mac", ignoreCase = true)
+    val isWindows = osName.contains("Windows", ignoreCase = true)
+    val brand = when {
+        isMac -> "Apple"
+        isWindows -> runCatching { windowsManufacturerProvider()?.trim() }
+            .getOrNull()
+            ?.takeIf { it.isNotEmpty() }
+            ?: "Unknown"
+        else -> "Unknown"
     }
-)
+    return Platform(
+        name = "Java $javaVersion",
+        platformCategory = PlatformCategory.DESKTOP,
+        platformOs = if (isMac) PlatformOs.MAC else PlatformOs.WINDOWS,
+        osVersion = osVersion,
+        model = osArch,
+        brand = brand,
+    )
+}
+
+private val cachedPlatform: Platform by lazy { buildDesktopPlatform() }
+
+actual fun getPlatform(): Platform = cachedPlatform

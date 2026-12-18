@@ -11,11 +11,15 @@ import platform.UIKit.UIDevice
     override val brand: String = UIDevice.currentDevice.systemName()
 }*/
 
-actual fun getPlatform(): Platform = Platform(
-    name = UIDevice.currentDevice.systemName() + " " + UIDevice.currentDevice.systemVersion,
-    platformCategory = PlatformCategory.MOBILE,
-    platformOs = PlatformOs.IOS,
-    osVersion = UIDevice.currentDevice.systemVersion,
-    model = UIDevice.currentDevice.model,
-    brand = UIDevice.currentDevice.systemName()
-)//IOSPlatform()
+private val cachedPlatform: Platform by lazy {
+    Platform(
+        name = UIDevice.currentDevice.systemName() + " " + UIDevice.currentDevice.systemVersion,
+        platformCategory = PlatformCategory.MOBILE,
+        platformOs = PlatformOs.IOS,
+        osVersion = UIDevice.currentDevice.systemVersion,
+        model = UIDevice.currentDevice.model,
+        brand = UIDevice.currentDevice.systemName(),
+    )
+}
+
+actual fun getPlatform(): Platform = cachedPlatform
