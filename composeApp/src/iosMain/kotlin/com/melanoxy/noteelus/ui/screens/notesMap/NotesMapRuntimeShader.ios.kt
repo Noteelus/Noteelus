@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.ui.screens.notesMap
 
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.asComposeShader
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
 
@@ -34,3 +35,5 @@ private class IosSkikoNotesMapShaderHandle(
 internal actual fun compileNotesMapShader(sksl: String): NotesMapShaderHandle? = runCatching {
     IosSkikoNotesMapShaderHandle(RuntimeEffect.makeForShader(sksl))
 }.getOrNull()
+
+internal actual fun DrawScope.supportsRuntimeShaderOnCanvas(): Boolean = true

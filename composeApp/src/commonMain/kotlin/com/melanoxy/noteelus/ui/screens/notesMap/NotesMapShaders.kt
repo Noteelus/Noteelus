@@ -147,10 +147,11 @@ internal data class TopographicLobe(
  * Returns null when runtime shaders are unsupported on the current platform
  * so the caller can seamlessly use a Compose Canvas fallback.
  */
-internal class NotesMapShaderKit {
-    private val topographicCluster: NotesMapShaderHandle? = compileNotesMapShader(NotesMapShaders.TOPOGRAPHIC_CLUSTER_SHADER_SKSL)
-
+internal class NotesMapShaderKit(
+    private val topographicCluster: NotesMapShaderHandle? = compileNotesMapShader(NotesMapShaders.TOPOGRAPHIC_CLUSTER_SHADER_SKSL),
+) {
     val isAvailable: Boolean get() = topographicCluster != null
+    val supportsOffscreenBitmap: Boolean get() = topographicCluster?.supportsOffscreenBitmap == true
 
     fun topographicClusterBrush(
         color: Color,

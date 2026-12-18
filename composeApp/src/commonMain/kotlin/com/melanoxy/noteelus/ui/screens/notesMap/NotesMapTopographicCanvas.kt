@@ -703,6 +703,35 @@ private fun buildWorldTopographicIslands(
     return islands
 }
 
+private fun DrawScope.drawFallbackTopographicIsland(
+    island: WorldTopographicIsland,
+    vp: ViewportTransform,
+    isDark: Boolean,
+    isLocalRadar: Boolean,
+) {
+    val ringCount = when {
+        island.memberCount >= 6 || isLocalRadar -> 5
+        island.memberCount >= 4 -> 4
+        island.memberCount == 3 -> 3
+        else -> 2
+    }
+    val center = vp.toScreen(island.worldCenter.x, island.worldCenter.y)
+    val rxMax = island.worldRadiusX * vp.scale
+    val ryMax = island.worldRadiusY * vp.scale
+    val baseAlpha = if (isDark) 0.25f else 0.22f
+    for (ring in 1..ringCount) {
+        val frac = ring / ringCount.toFloat()
+        val rx = rxMax * frac
+        val ry = ryMax * frac
+        drawOval(
+            color = island.color.copy(alpha = baseAlpha * (0.65f + 0.35f * (1f - frac))),
+            topLeft = Offset(center.x - rx, center.y - ry),
+            size = Size(rx * 2f, ry * 2f),
+            style = Stroke(width = 0.9.dp.toPx()),
+        )
+    }
+}
+
 private fun DrawScope.drawCachedTopographicField(
     topoCache: NotesMapTopoCache,
     shaderKit: NotesMapShaderKit,
@@ -716,32 +745,57 @@ private fun DrawScope.drawCachedTopographicField(
     if (worldIslands.isEmpty() || size.width < 4f || size.height < 4f) return
     val viewportRect = Rect(0f, 0f, size.width, size.height)
 
-    if (!shaderKit.isAvailable) {
+    if (!shaderKit.isAvailable || !supportsRuntimeShaderOnCanvas()) {
         for (island in worldIslands) {
             val tl = vp.toScreen(island.worldBounds.left, island.worldBounds.top)
             val br = vp.toScreen(island.worldBounds.right, island.worldBounds.bottom)
-            val screenRect = Rect(tl.x, tl.y, br.x, br.y)
-            if (!screenRect.overlaps(viewportRect)) continue
-            val ringCount = when {
-                island.memberCount >= 6 || isLocalRadar -> 5
-                island.memberCount >= 4 -> 4
-                island.memberCount == 3 -> 3
-                else -> 2
-            }
-            val center = vp.toScreen(island.worldCenter.x, island.worldCenter.y)
-            val rxMax = island.worldRadiusX * vp.scale
-            val ryMax = island.worldRadiusY * vp.scale
-            val baseAlpha = if (isDark) 0.25f else 0.22f
-            for (ring in 1..ringCount) {
-                val frac = ring / ringCount.toFloat()
-                val rx = rxMax * frac
-                val ry = ryMax * frac
-                drawOval(
-                    color = island.color.copy(alpha = baseAlpha * (0.65f + 0.35f * (1f - frac))),
-                    topLeft = Offset(center.x - rx, center.y - ry),
-                    size = Size(rx * 2f, ry * 2f),
-                    style = Stroke(width = 0.9.dp.toPx()),
+            if (!Rect(tl.x, tl.y, br.x, br.y).overlaps(viewportRect)) continue
+            drawFallbackTopographicIsland(island, vp, isDark, isLocalRadar)
+        }
+        return
+    }
+
+    if (!shaderKit.supportsOffscreenBitmap) {
+        if (topoCache.entries.isNotEmpty()) topoCache.entries.clear()
+        val invScaleSq = 1f / (vp.scale * vp.scale).coerceAtLeast(1e-6f)
+        for (island in worldIslands) {
+            val tl = vp.toScreen(island.worldBounds.left, island.worldBounds.top)
+            val br = vp.toScreen(island.worldBounds.right, island.worldBounds.bottom)
+            val screenW = (br.x - tl.x).roundToInt()
+            val screenH = (br.y - tl.y).roundToInt()
+            if (screenW <= 2 || screenH <= 2) continue
+            if (!Rect(tl.x, tl.y, br.x, br.y).overlaps(viewportRect)) continue
+
+            val drawLeft = max(tl.x, 0f)
+            val drawTop = max(tl.y, 0f)
+            val drawRight = min(br.x, size.width)
+            val drawBottom = min(br.y, size.height)
+            if (drawRight <= drawLeft || drawBottom <= drawTop) continue
+
+            val screenLobes = island.lobes.map { lobe ->
+                TopographicLobe(
+                    center = vp.toScreen(lobe.center.x, lobe.center.y),
+                    invSigmaSq = lobe.invSigmaSq * invScaleSq,
+                    weight = lobe.weight,
                 )
+            }
+            val brush = shaderKit.topographicClusterBrush(
+                color = island.color,
+                isDark = isDark,
+                focusBoost = if (isLocalRadar) 0.55f else 0.15f,
+                density = density.coerceAtLeast(0.75f),
+                focusPos = null,
+                lobes = screenLobes,
+            )
+            val drawn = brush != null && runCatching {
+                drawRect(
+                    brush = brush,
+                    topLeft = Offset(drawLeft, drawTop),
+                    size = Size(drawRight - drawLeft, drawBottom - drawTop),
+                )
+            }.isSuccess
+            if (!drawn) {
+                drawFallbackTopographicIsland(island, vp, isDark, isLocalRadar)
             }
         }
         return
