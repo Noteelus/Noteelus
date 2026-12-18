@@ -6,7 +6,7 @@ Separa proyectos de trabajo, notas personales y planes de viaje con **Espacios**
 
 Cambia entre **Espacios** en la parte inferior de la barra lateral izquierda (por ejemplo **Personal**, **Trabajo** y **Viajes**).
 
-::video{light="/assets/clips/spaces.mp4?v=7" dark="/assets/clips/spaces-dark.mp4?v=7" poster-light="/assets/clips/spaces.jpg?v=7" poster-dark="/assets/clips/spaces-dark.jpg?v=7" alt="Cambio entre los Espacios Personal, Trabajo y Viajes en Noteelus." caption="Cambia entre los Espacios Personal, Trabajo y Viajes, cada uno con su propio color y árbol de carpetas."}
+::video{light="/assets/clips/spaces.mp4?v=8" dark="/assets/clips/spaces-dark.mp4?v=8" poster-light="/assets/clips/spaces.jpg?v=8" poster-dark="/assets/clips/spaces-dark.jpg?v=8" alt="Cambio entre los Espacios Personal, Trabajo y Viajes en Noteelus." caption="Cambia entre los Espacios Personal, Trabajo y Viajes, cada uno con su propio color y árbol de carpetas."}
 
 Cada Espacio puede tener su propio:
 

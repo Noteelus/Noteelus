@@ -295,11 +295,36 @@ class ShowcaseCaptureTest {
         Two weeks across Tokyo, Hakone, Kyoto and Seoul with routes, dates, and offline maps saved right inside the note.
 
         ```map-3d Japan 2026 {height=410 style=dots color=orange unit=km view=36.0,136.5,1.25}
-        - Paris | 48.8566, 2.3522 | FR | 2026-04-01 | flight | Evening departure from CDG
-        - Tokyo | 35.6762, 139.6503 | JP | 2026-04-02 | land | Yanaka walk & blossoms
-        - Hakone | 35.2324, 139.1069 | JP | 2026-04-05 | land | Ryokan facing Mt. Fuji
-        - Kyoto | 35.0116, 135.7681 | JP | 2026-04-07 | land | Fushimi Inari at sunrise
-        - Seoul | 37.5665, 126.9780 | KR | 2026-04-12 | flight | Bukchon Hanok village
+        - Paris
+          coords: 48.8566, 2.3522
+          country: FR
+          date: 2026-04-01
+          mode: flight
+          Evening departure from CDG
+        - Tokyo
+          coords: 35.6762, 139.6503
+          country: JP
+          date: 2026-04-02
+          mode: land
+          Yanaka walk & blossoms
+        - Hakone
+          coords: 35.2324, 139.1069
+          country: JP
+          date: 2026-04-05
+          mode: land
+          Ryokan facing Mt. Fuji
+        - Kyoto
+          coords: 35.0116, 135.7681
+          country: JP
+          date: 2026-04-07
+          mode: land
+          Fushimi Inari at sunrise
+        - Seoul
+          coords: 37.5665, 126.9780
+          country: KR
+          date: 2026-04-12
+          mode: flight
+          Bukchon Hanok village
         ```
     """.trimIndent()
 

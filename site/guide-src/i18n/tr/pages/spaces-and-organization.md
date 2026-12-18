@@ -6,7 +6,7 @@
 
 Sol kenar çubuğunun alt kısmından **Alanlar** arasında geçiş yapın (örneğin **Kişisel**, **İş** ve **Seyahat**).
 
-::video{light="/assets/clips/spaces.mp4?v=7" dark="/assets/clips/spaces-dark.mp4?v=7" poster-light="/assets/clips/spaces.jpg?v=7" poster-dark="/assets/clips/spaces-dark.jpg?v=7" alt="Noteelus'ta Kişisel, İş ve Seyahat Alanları arasında geçiş yapma." caption="Her biri kendi rengine ve klasör ağacına sahip Kişisel, İş ve Seyahat Alanları arasında geçiş yapın."}
+::video{light="/assets/clips/spaces.mp4?v=8" dark="/assets/clips/spaces-dark.mp4?v=8" poster-light="/assets/clips/spaces.jpg?v=8" poster-dark="/assets/clips/spaces-dark.jpg?v=8" alt="Noteelus'ta Kişisel, İş ve Seyahat Alanları arasında geçiş yapma." caption="Her biri kendi rengine ve klasör ağacına sahip Kişisel, İş ve Seyahat Alanları arasında geçiş yapın."}
 
 Her Alan şunlara kendi başına sahip olabilir:
 

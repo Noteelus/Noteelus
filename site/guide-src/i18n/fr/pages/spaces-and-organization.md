@@ -6,7 +6,7 @@ Séparez vos projets professionnels, vos notes personnelles et vos séjours grâ
 
 Basculez entre vos **Espaces** en bas de la barre latérale gauche (par exemple **Personnel**, **Travail** et **Voyages**).
 
-::video{light="/assets/clips/spaces.mp4?v=7" dark="/assets/clips/spaces-dark.mp4?v=7" poster-light="/assets/clips/spaces.jpg?v=7" poster-dark="/assets/clips/spaces-dark.jpg?v=7" alt="Passage entre les Espaces Personnel, Travail et Voyages dans Noteelus." caption="Passez entre les Espaces Personnel, Travail et Voyages, chacun avec sa couleur et son arborescence de dossiers."}
+::video{light="/assets/clips/spaces.mp4?v=8" dark="/assets/clips/spaces-dark.mp4?v=8" poster-light="/assets/clips/spaces.jpg?v=8" poster-dark="/assets/clips/spaces-dark.jpg?v=8" alt="Passage entre les Espaces Personnel, Travail et Voyages dans Noteelus." caption="Passez entre les Espaces Personnel, Travail et Voyages, chacun avec sa couleur et son arborescence de dossiers."}
 
 Chaque Espace peut disposer de ses propres réglages :
 

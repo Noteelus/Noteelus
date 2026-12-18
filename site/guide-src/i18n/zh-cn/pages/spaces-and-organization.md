@@ -6,7 +6,7 @@
 
 在左侧边栏底部切换不同的**空间**（例如**个人**、**工作**与**旅行**）。
 
-::video{light="/assets/clips/spaces.mp4?v=7" dark="/assets/clips/spaces-dark.mp4?v=7" poster-light="/assets/clips/spaces.jpg?v=7" poster-dark="/assets/clips/spaces-dark.jpg?v=7" alt="在 Noteelus 中切换个人、工作与旅行空间。" caption="在个人、工作与旅行空间之间自由切换，每个空间都有自己的配色与文件夹结构。"}
+::video{light="/assets/clips/spaces.mp4?v=8" dark="/assets/clips/spaces-dark.mp4?v=8" poster-light="/assets/clips/spaces.jpg?v=8" poster-dark="/assets/clips/spaces-dark.jpg?v=8" alt="在 Noteelus 中切换个人、工作与旅行空间。" caption="在个人、工作与旅行空间之间自由切换，每个空间都有自己的配色与文件夹结构。"}
 
 每个空间都可以独立设置：
 
