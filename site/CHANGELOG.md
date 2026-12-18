@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.246] - 2026-12-18
+- Fixed the **Notes Map** mobile portrait layout: split the top bar into a 2-row compact header so Search, Spaces, Filters, and Close stay unclipped, prevented the bottom legend from colliding with zoom controls, and balanced labels across unindexed rings.
+- Fixed the **Whiteboard** mobile editor chrome so floating toolbars stay clear of the phone status bar and navigation bar (`safeDrawingPadding`), and fixed camera jumps when releasing one finger after a two-finger Hand pinch-zoom.
+
 ## [1.0.245] - 2026-12-18
 - Removed the 50 MiB file limits across **MCP** (`attach_file` and `read_attachment`), **Semantic Search** media/document indexing (including loopback HTTP Range streaming for encrypted audio and video without writing plaintext temp files to disk), and **`.zip` import** (refactored `ZipArchive` and DEFLATE to stream from disk via `RandomAccessByteSource` on Desktop, Android, and iOS).
 

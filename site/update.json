@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.245",
+  "version": "1.0.246",
   "publishedAt": "2026-12-18",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.245",
-  "summary": "- Removed the 50 MiB file limits across **MCP** (`attach_file` and `read_attachment`), **Semantic Search** media/document indexing (including loopback HTTP Range streaming for encrypted audio and video without writing plaintext temp files to disk), and **`.zip` import** (refactored `ZipArchive` and DEFLATE to stream from disk via `RandomAccessByteSource` on Desktop, Android, and iOS).",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.246",
+  "summary": "- Fixed the **Notes Map** mobile portrait layout: split the top bar into a 2-row compact header so Search, Spaces, Filters, and Close stay unclipped, prevented the bottom legend from colliding with zoom controls, and balanced labels across unindexed rings. - Fixed the **Whiteboard** mobile editor chrome so floating toolbars stay clear of the phone status bar and navigation bar (`safeDrawingPadding`), and fixed camera jumps when releasing one finger after a two-finger Hand pinch-zoom.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.245-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.245/Noteelus-1.0.245-mac-apple-silicon.pkg",
-      "size": 150805390,
-      "sha256": "afe49e0994af611cd357a8fc80d679a3c4cda46b1e01ae8dc84fdddc6c86b505"
+      "name": "Noteelus-1.0.246-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.246/Noteelus-1.0.246-mac-apple-silicon.pkg",
+      "size": 150812258,
+      "sha256": "a3b7f383ee39acaa0f52d9e1171243475868902b3f061006450cf7bcb0654d46"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.245-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.245/Noteelus-1.0.245-mac-intel.pkg",
-      "size": 164096282,
-      "sha256": "88f18ba53aac5f5a225523342e0896701a935f993219fb44200dbf75fa6ab2a0"
+      "name": "Noteelus-1.0.246-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.246/Noteelus-1.0.246-mac-intel.pkg",
+      "size": 164102404,
+      "sha256": "4faed35e317083c4fddace98aa95df3183c28f441e8efbeb9b94a227fb2635e0"
     },
     "windows": {
-      "name": "Noteelus-1.0.245-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.245/Noteelus-1.0.245-windows.exe",
-      "size": 113899286,
-      "sha256": "de9d446fbb4b49690b35dce5268e20ffe71ebcd9d1ee1b28133de11cb2a6ad17"
+      "name": "Noteelus-1.0.246-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.246/Noteelus-1.0.246-windows.exe",
+      "size": 113906577,
+      "sha256": "eb7e8b3bfd1284454f7e00476ca94a89793aff4771c360b5f631f3478cd71a26"
     },
     "android": {
-      "name": "Noteelus-1.0.245-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.245/Noteelus-1.0.245-android.apk",
+      "name": "Noteelus-1.0.246-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.246/Noteelus-1.0.246-android.apk",
       "size": 16863474,
-      "sha256": "4a40d258f2646ef1af9835ebdcc3ed85819d9fe6e20907ce7a7bea6541b399ee"
+      "sha256": "0694ec167c095f913f40cdc6afcb5bebe4568cf2eb7808404709717d4cb6e00a"
     }
   }
 }
