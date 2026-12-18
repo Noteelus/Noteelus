@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.248] - 2026-12-18
+- Fixed severe UI and typing lag on Windows by caching `getPlatform()` once and replacing the per-recomposition `wmic` subprocess with a single JNA Windows registry lookup (`SystemManufacturer`).
+- Fixed an Android crash in **Notes Map** (`IllegalArgumentException: Software rendering doesn't support RuntimeShader`) by rendering `RuntimeShader` directly on the hardware-accelerated Compose canvas instead of an offscreen `ImageBitmap`, with automatic Compose oval fallback on software canvases.
+- Fixed crash report URL truncation for oversized `crash.log` entries so the newest crash's exception header and top stack frames are preserved instead of truncated from the top.
+
 ## [1.0.247] - 2026-12-18
 - Replaced the legacy macOS `osascript` notification fallback with native **UserNotifications** (`UNUserNotificationCenter`) integration in `libnoteelus_capture.dylib`: Agenda reminders now appear as genuine macOS Notification Center banners with the Noteelus app icon, structured title/subtitle/body hierarchy, Notification Center thread grouping, foreground presentation, click-to-open navigation to the exact task or event (including cold launches), and scheduled delivery when reminders are queued.
 
