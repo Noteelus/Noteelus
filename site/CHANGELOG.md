@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.250] - 2026-12-18
+- Enriched the built-in onboarding demo notes (without adding extra notes) with an embedded **Infinite Whiteboard** (`schema-atlas.noteeboard`) in *Atlas — Notes techniques* and *Syntaxe*, plus a **Webclip** bookmark card in *Syntaxe*.
+
 ## [1.0.249] - 2026-12-18
 - Cached `appDataDirectory()` on Desktop and replaced repeated Windows `attrib.exe` subprocess calls with Java NIO `dos:hidden`.
 - Virtualized editor `LineNumbers` to only compose visible viewport lines and cached gutter metrics and map fence checks, eliminating lag on long notes.

@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.249",
+  "version": "1.0.250",
   "publishedAt": "2026-12-18",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.249",
-  "summary": "- Cached `appDataDirectory()` on Desktop and replaced repeated Windows `attrib.exe` subprocess calls with Java NIO `dos:hidden`. - Virtualized editor `LineNumbers` to only compose visible viewport lines and cached gutter metrics and map fence checks, eliminating lag on long notes. - Skipped full-document syntax highlighting on selection-only cursor movements in `NoteEditorSession`. - Switched Windows Launch at Startup to direct JNA registry access, removed synchronous browser-launch waits on macOS/Linux, and batched `FileDeviceSettings` disk flushes.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.250",
+  "summary": "- Enriched the built-in onboarding demo notes (without adding extra notes) with an embedded **Infinite Whiteboard** (`schema-atlas.noteeboard`) in *Atlas \u2014 Notes techniques* and *Syntaxe*, plus a **Webclip** bookmark card in *Syntaxe*.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.249-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.249/Noteelus-1.0.249-mac-apple-silicon.pkg",
-      "size": 151004989,
-      "sha256": "baff5f4387f2298176fa16bf9ac3f59519903ae136fae1c4448e754330f1c302"
+      "name": "Noteelus-1.0.250-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.250/Noteelus-1.0.250-mac-apple-silicon.pkg",
+      "size": 151000677,
+      "sha256": "5eea13232d0dfa6be3b328c01525760eaa10e1a2854db154e57b91d624ed5f30"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.249-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.249/Noteelus-1.0.249-mac-intel.pkg",
-      "size": 164292681,
-      "sha256": "8fdef604fd3e382062ffb164f3361e3b38b5c66fa7316cc5643de2201bd5f5f4"
+      "name": "Noteelus-1.0.250-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.250/Noteelus-1.0.250-mac-intel.pkg",
+      "size": 164294754,
+      "sha256": "dcf7e77e42064ca49901b4115e345f6501117790cf648569c404f8bb920315de"
     },
     "windows": {
-      "name": "Noteelus-1.0.249-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.249/Noteelus-1.0.249-windows.exe",
-      "size": 114097253,
-      "sha256": "f6612bbc68ecd79e5e9633ea8481472c18b74e70a4f3cb370157da66709eb5ee"
+      "name": "Noteelus-1.0.250-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.250/Noteelus-1.0.250-windows.exe",
+      "size": 114093318,
+      "sha256": "23c5a28ab74fed4e4f91a307f8cd2123cb9e8d99ff2630a4224214a235f06922"
     },
     "android": {
-      "name": "Noteelus-1.0.249-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.249/Noteelus-1.0.249-android.apk",
-      "size": 16978162,
-      "sha256": "e6efcf2bc0a24e3431bdfa036a4c074328d300762d788bd49b8b1a53294e3b3d"
+      "name": "Noteelus-1.0.250-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.250/Noteelus-1.0.250-android.apk",
+      "size": 16979706,
+      "sha256": "8172cf3f9a1caf7cee1332b34e5f6d30409030174ff33e3858c8348e0f2e72e3"
     }
   }
 }
