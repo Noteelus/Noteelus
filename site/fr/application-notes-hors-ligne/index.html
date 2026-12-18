@@ -9,8 +9,8 @@
 <link rel="alternate" hreflang="fr" href="https://noteelus.github.io/fr/application-notes-hors-ligne/">
 <link rel="alternate" hreflang="en" href="https://noteelus.github.io/compare/math-charts-notes-app/">
 <link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/compare/math-charts-notes-app/">
-<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
-<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=4">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=4">
 <meta name="theme-color" content="#FAF9F5">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Noteelus">
@@ -81,7 +81,7 @@
 <script>
 (function(){var d=false;try{var s=localStorage.getItem("noteelus_theme");d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);}catch(_){d=!!(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);}if(d)document.documentElement.setAttribute("data-theme","dark");})();
 </script>
-<link rel="stylesheet" href="/assets/site.css?v=25">
+<link rel="stylesheet" href="/assets/site.css?v=26">
 <link rel="stylesheet" href="/assets/compare.css?v=1">
 </head>
 <body>
@@ -90,7 +90,7 @@
   <div class="topbar-inner">
     <div class="topbar-left">
       <a class="brand" href="/">
-        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <picture><source type="image/webp" srcset="/assets/icon-64.webp?v=4"><img src="/assets/icon-64.png?v=4" width="28" height="28" decoding="async" alt=""></picture>
         <span>Noteelus</span>
       </a>
       <nav class="topbar-nav" aria-label="Navigation principale">
@@ -109,7 +109,7 @@
       </nav>
     </div>
     <div class="tools">
-      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="Sombre" title="Mode clair / sombre">
+      <button type="button" class="icon-btn icon-only" data-theme-toggle data-label-light="Clair" data-label-dark="Sombre" aria-pressed="false" aria-label="Sombre" title="Mode clair / sombre">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
       </button>
       <a class="btn small" href="/download/">Télécharger</a>
@@ -164,15 +164,15 @@
     <div class="cmp-media-grid">
       <figure class="cmp-media-item">
         <div class="frame">
-          <img class="theme-light" src="/assets/clips/split-live.jpg?v=10" width="1440" height="874" loading="lazy" decoding="async" alt="Noteelus en mode clair affichant une note de voyage avec budget calculé automatiquement.">
-          <img class="theme-dark" src="/assets/clips/split-live-dark.jpg?v=10" width="1440" height="874" loading="lazy" decoding="async" alt="Noteelus en mode sombre affichant une note de voyage avec budget calculé automatiquement.">
+          <picture class="theme-light"><source type="image/avif" srcset="/assets/clips/split-live-800.avif?v=6 800w, /assets/clips/split-live.avif?v=6 1440w" sizes="(max-width: 720px) calc(100vw - 48px), 396px"><img src="/assets/clips/split-live.jpg?v=10" width="1440" height="874" loading="lazy" decoding="async" alt="Noteelus en mode clair affichant une note de voyage avec budget calculé automatiquement."></picture>
+          <picture class="theme-dark"><source type="image/avif" srcset="/assets/clips/split-live-dark-800.avif?v=6 800w, /assets/clips/split-live-dark.avif?v=6 1440w" sizes="(max-width: 720px) calc(100vw - 48px), 396px"><img src="/assets/clips/split-live-dark.jpg?v=10" width="1440" height="874" loading="lazy" decoding="async" alt="Noteelus en mode sombre affichant une note de voyage avec budget calculé automatiquement."></picture>
         </div>
         <figcaption><strong>Notes, tâches et budgets</strong> qui se recalculent automatiquement à chaque modification.</figcaption>
       </figure>
       <figure class="cmp-media-item">
         <div class="frame">
-          <img class="theme-light" src="/assets/comp-files-gallery.jpg" width="1400" height="936" loading="lazy" decoding="async" alt="Galerie unifiée des fichiers dans Noteelus en mode clair regroupant photos, vidéos, sons et PDF.">
-          <img class="theme-dark" src="/assets/comp-files-gallery-dark.jpg" width="1400" height="936" loading="lazy" decoding="async" alt="Galerie unifiée des fichiers dans Noteelus en mode sombre regroupant photos, vidéos, sons et PDF.">
+          <picture class="theme-light"><source type="image/avif" srcset="/assets/comp-files-gallery-800.avif?v=6 800w, /assets/comp-files-gallery.avif?v=6 1400w" sizes="(max-width: 720px) calc(100vw - 48px), 396px"><img src="/assets/comp-files-gallery.jpg" width="1400" height="972" loading="lazy" decoding="async" alt="Galerie unifiée des fichiers dans Noteelus en mode clair regroupant photos, vidéos, sons et PDF."></picture>
+          <picture class="theme-dark"><source type="image/avif" srcset="/assets/comp-files-gallery-dark-800.avif?v=6 800w, /assets/comp-files-gallery-dark.avif?v=6 1400w" sizes="(max-width: 720px) calc(100vw - 48px), 396px"><img src="/assets/comp-files-gallery-dark.jpg" width="1400" height="972" loading="lazy" decoding="async" alt="Galerie unifiée des fichiers dans Noteelus en mode sombre regroupant photos, vidéos, sons et PDF."></picture>
         </div>
         <figcaption><strong>Galerie unifiée des fichiers</strong> avec filtres par photos, vidéos, audios, GIF et PDF.</figcaption>
       </figure>
@@ -242,8 +242,6 @@
   </nav>
   <div>© 2026 Noteelus</div>
 </footer>
-
-<script src="/assets/i18n.js?v=19" defer></script>
-<script src="/assets/site.js?v=14" defer></script>
+<script src="/assets/site.js?v=15" defer></script>
 </body>
 </html>

@@ -14,8 +14,8 @@
 <link rel="alternate" hreflang="fr" href="https://noteelus.github.io/guide/fr/travel-journal/">
 <link rel="alternate" hreflang="tr" href="https://noteelus.github.io/guide/tr/travel-journal/">
 <link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/guide/travel-journal/">
-<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
-<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=4">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=4">
 <meta name="theme-color" content="#FAF9F5">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Noteelus">
@@ -26,8 +26,8 @@
 <script>
 (function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
 </script>
-<link rel="stylesheet" href="/assets/site.css?v=25">
-<link rel="stylesheet" href="/assets/guide.css?v=4">
+<link rel="stylesheet" href="/assets/site.css?v=26">
+<link rel="stylesheet" href="/assets/guide.css?v=5">
 </head>
 <body>
 
@@ -38,7 +38,7 @@
         <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
       </button>
       <a class="brand" href="/">
-        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <picture><source type="image/webp" srcset="/assets/icon-64.webp?v=4"><img src="/assets/icon-64.png?v=4" width="28" height="28" decoding="async" alt=""></picture>
         <span>Noteelus</span>
       </a>
       <a class="guide-pill" href="/guide/pt-br/">Guia</a>
@@ -51,12 +51,12 @@
         </span>
         <span class="guide-search-kbd">⌘K</span>
       </button>
-      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="Escuro" title="Alternar Claro / Escuro">
+      <button type="button" class="icon-btn icon-only" data-theme-toggle data-label-light="Claro" data-label-dark="Escuro" aria-pressed="false" aria-label="Escuro" title="Alternar Claro / Escuro">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
       </button>
       <div class="lang-menu" data-lang-menu><button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Idioma" title="Idioma"><svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg><span class="lang-name-full" data-lang-full>Português (Brasil)</span><span class="lang-name-short" data-lang-short>PT</span><svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg></button><div class="lang-popover" data-lang-popover role="listbox" aria-label="Idioma" hidden><button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="false"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="false"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="false"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="false"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="true"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="false"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="false"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button></div></div>
       <span class="tools-sep" aria-hidden="true"></span>
-      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+      <a class="btn small" href="/download/" data-i18n="nav.download">Baixar</a>
     </div>
   </div>
 </header>
@@ -79,19 +79,19 @@
     <h1>Planejar e reviver viagens</h1>
     <p class="guide-lead">Reúna seu roteiro, lista de bagagem, PDFs de hotel, fotos e mapas de rota 3D ou 2D offline em uma única nota de viagem.</p>
     <p>Reúna seu roteiro, lista de bagagem, PDFs de hotel, fotos da viagem e mapa da rota em uma só nota. Tudo funciona offline, inclusive no avião em Modo Avião.</p>
-<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-travel-trip.jpg" loading="lazy" decoding="async" alt="Uma nota de viagem de fim de semana em Lisboa no Noteelus exibindo fotos, seletor de bairro, programação colorida por status e lista de verificação."><img class="theme-dark" src="/assets/guide/guide-travel-trip-dark.jpg" loading="lazy" decoding="async" alt="Uma nota de viagem de fim de semana em Lisboa no Noteelus exibindo fotos, seletor de bairro, programação colorida por status e lista de verificação."></div><figcaption>Fotos da viagem, detalhes editáveis dos viajantes, programação colorida e lista de bagagem na mesma página.</figcaption></figure>
+<figure class="guide-figure"><div class="frame"><picture class="theme-light"><source type="image/avif" srcset="/assets/guide/guide-travel-trip-800.avif 800w, /assets/guide/guide-travel-trip.avif 1400w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-travel-trip.jpg" width="1400" height="998" loading="lazy" decoding="async" alt="Uma nota de viagem de fim de semana em Lisboa no Noteelus exibindo fotos, seletor de bairro, programação colorida por status e lista de verificação."></picture><picture class="theme-dark"><source type="image/avif" srcset="/assets/guide/guide-travel-trip-dark-800.avif 800w, /assets/guide/guide-travel-trip-dark.avif 1400w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-travel-trip-dark.jpg" width="1400" height="998" loading="lazy" decoding="async" alt="Uma nota de viagem de fim de semana em Lisboa no Noteelus exibindo fotos, seletor de bairro, programação colorida por status e lista de verificação."></picture></div><figcaption>Fotos da viagem, detalhes editáveis dos viajantes, programação colorida e lista de bagagem na mesma página.</figcaption></figure>
 <h2 id="organize-uma-viagem-inteira-em-um-espaço">Organize uma viagem inteira em um Espaço<a class="guide-anchor" href="#organize-uma-viagem-inteira-em-um-espaço" aria-label="Link para Organize uma viagem inteira em um Espaço">#</a></h2>
 <p>Dentro de um Espaço dedicado a <strong>Viagens</strong>, você mantém cada viagem estruturada e fácil de consultar pelo caminho:</p>
 <ul><li><strong>Detalhes da viagem no topo</strong>: Guarde horários de voo, número de viajantes e bairro do hotel em campos editáveis. Atualizar a quantidade de viajantes recalcula automaticamente os cálculos de orçamento vinculados.</li><li><strong>Plano diário com cores</strong>: Pinte células na tabela de programação para marcar dias cheios em azul, ingressos comprados em verde e horários de voo em vermelho.</li><li><strong>Passagens e confirmações anexadas</strong>: Arraste cartões de embarque, bilhetes de trem e PDFs de reserva de hotel direto para a nota para que fiquem acessíveis offline.</li><li><strong>Lista de bagagem interativa</strong>: Marque itens no computador em casa ou no celular Android enquanto arruma as malas.</li><li><strong>Subnotas vinculadas</strong>: Vincule notas separadas de <strong>Lista de bagagem</strong> e <strong>Orçamento da viagem</strong> no final do roteiro para navegar rápido.</li></ul>
 <h2 id="globos-3d-e-mapas-de-rota-2d-offline">Globos 3D e mapas de rota 2D offline<a class="guide-anchor" href="#globos-3d-e-mapas-de-rota-2d-offline" aria-label="Link para Globos 3D e mapas de rota 2D offline">#</a></h2>
 <p>Adicione um <strong>globo 3D</strong> interativo ou um <strong>mapa de rota 2D</strong> diretamente dentro de qualquer nota de viagem. As linhas costeiras do mundo e <strong>7.467 cidades</strong> já vêm integradas no Noteelus, então os mapas abrem e giram sem nenhuma conexão com a internet.</p>
-<figure class="guide-figure"><div class="frame"><video src="/assets/clips/maps.mp4?v=5" poster="/assets/clips/maps.jpg?v=5" data-src-light="/assets/clips/maps.mp4?v=5" data-src-dark="/assets/clips/maps-dark.mp4?v=5" data-poster-light="/assets/clips/maps.jpg?v=5" data-poster-dark="/assets/clips/maps-dark.jpg?v=5" muted loop playsinline preload="none" aria-label="Alternando entre um globo 3D giratório e um mapa de rota 2D no Noteelus."></video></div><figcaption>Alterne entre um globo 3D pontilhado e um mapa de rota 2D totalmente offline.</figcaption></figure>
+<figure class="guide-figure"><div class="frame"><video data-small width="1440" height="834" style="aspect-ratio:1440/834" data-webm-light="/assets/clips/maps.webm?v=5" data-webm-dark="/assets/clips/maps-dark.webm?v=5" data-src-light="/assets/clips/maps.mp4?v=5" data-src-dark="/assets/clips/maps-dark.mp4?v=5" data-poster-light="/assets/clips/maps.webp?v=5" data-poster-dark="/assets/clips/maps-dark.webp?v=5" muted loop playsinline preload="none" aria-label="Alternando entre um globo 3D giratório e um mapa de rota 2D no Noteelus."></video></div><figcaption>Alterne entre um globo 3D pontilhado e um mapa de rota 2D totalmente offline.</figcaption></figure>
 <h3 id="montando-um-mapa-de-roteiro">Montando um mapa de roteiro<a class="guide-anchor" href="#montando-um-mapa-de-roteiro" aria-label="Link para Montando um mapa de roteiro">#</a></h3>
 <ol><li>Clique no ícone do globo na barra de ferramentas (ou clique com o botão direito em uma linha vazia) para inserir um mapa.</li><li>Passe o mouse sobre o mapa e clique em <strong>Adicionar etapa</strong> para incluir uma parada de três formas:</li></ol>
 <ul><li><strong>Pesquisar uma cidade ou país</strong>: Digite o nome de uma cidade ou país para escolher entre mais de <strong>7.400 lugares</strong> totalmente offline. Precisa de uma cidade menor, vila ou bairro? Clique em <strong>Pesquisar online (OSM)</strong> no mesmo menu de busca para localizar sob demanda.</li><li><strong>Detectar uma cidade por uma foto</strong>: Clique em <strong>Do EXIF da foto</strong> e escolha uma foto da viagem. O Noteelus lê localmente no seu dispositivo as coordenadas GPS e a data da foto, detecta a cidade mais próxima automaticamente, marca o ponto e anexa a foto à nova parada.</li><li><strong>Marcar um ponto diretamente</strong>: Clique em <strong>Marcar no mapa</strong> e depois clique em qualquer ponto do globo ou mapa 2D.</li></ul>
 <ol><li>Clique em qualquer parada para definir uma data, escolher o meio de transporte (<strong>Voo</strong>, <strong>Terrestre</strong>, <strong>Barco</strong> ou <strong>A pé</strong>), adicionar uma nota curta ou anexar mais fotos. Quando você anexa uma foto a uma parada que ainda não tem data, o Noteelus preenche a data automaticamente pelos metadados da foto.</li><li><strong>Modo de linha do tempo com fotos</strong>: Assim que alguma parada tiver fotos ou notas, o Noteelus muda para o layout <strong>Completa</strong> de linha do tempo abaixo do mapa, combinando cada parada com suas fotos lado a lado. Você pode alternar a linha do tempo entre <strong>Completa</strong>, <strong>Mínima</strong> e <strong>Desativada</strong> a qualquer momento em <strong>Configurações do mapa</strong>.</li></ol>
-<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/comp-map-3d.jpg?v=5" loading="lazy" decoding="async" alt="Globo 3D exibindo paradas em Paris, Tóquio, Hakone, Quioto e Seul."><img class="theme-dark" src="/assets/comp-map-3d-dark.jpg?v=5" loading="lazy" decoding="async" alt="Globo 3D exibindo paradas em Paris, Tóquio, Hakone, Quioto e Seul."></div><figcaption>A visualização Globo 3D calcula a distância total, a duração da viagem e destaca os países visitados.</figcaption></figure>
-<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-map-2d-photos.jpg" loading="lazy" decoding="async" alt="Mapa de rota 2D passando por Paris, Zurique e Lisboa com a linha do tempo alternada completa de fotos abaixo."><img class="theme-dark" src="/assets/guide/guide-map-2d-photos-dark.jpg" loading="lazy" decoding="async" alt="Mapa de rota 2D passando por Paris, Zurique e Lisboa com a linha do tempo alternada completa de fotos abaixo."></div><figcaption>Visualização Blueprint 2D combinada com a linha do tempo de fotos Completa mostrando notas, datas e fotos de cada parada.</figcaption></figure>
+<figure class="guide-figure"><div class="frame"><picture class="theme-light"><source type="image/avif" srcset="/assets/comp-map-3d-800.avif?v=5 800w, /assets/comp-map-3d.avif?v=5 1400w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/comp-map-3d.jpg?v=5" width="1400" height="810" loading="lazy" decoding="async" alt="Globo 3D exibindo paradas em Paris, Tóquio, Hakone, Quioto e Seul."></picture><picture class="theme-dark"><source type="image/avif" srcset="/assets/comp-map-3d-dark-800.avif?v=5 800w, /assets/comp-map-3d-dark.avif?v=5 1400w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/comp-map-3d-dark.jpg?v=5" width="1400" height="810" loading="lazy" decoding="async" alt="Globo 3D exibindo paradas em Paris, Tóquio, Hakone, Quioto e Seul."></picture></div><figcaption>A visualização Globo 3D calcula a distância total, a duração da viagem e destaca os países visitados.</figcaption></figure>
+<figure class="guide-figure"><div class="frame"><picture class="theme-light"><source type="image/avif" srcset="/assets/guide/guide-map-2d-photos-800.avif 800w, /assets/guide/guide-map-2d-photos.avif 1400w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-map-2d-photos.jpg" width="1400" height="1474" loading="lazy" decoding="async" alt="Mapa de rota 2D passando por Paris, Zurique e Lisboa com a linha do tempo alternada completa de fotos abaixo."></picture><picture class="theme-dark"><source type="image/avif" srcset="/assets/guide/guide-map-2d-photos-dark-800.avif 800w, /assets/guide/guide-map-2d-photos-dark.avif 1400w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-map-2d-photos-dark.jpg" width="1400" height="1474" loading="lazy" decoding="async" alt="Mapa de rota 2D passando por Paris, Zurique e Lisboa com a linha do tempo alternada completa de fotos abaixo."></picture></div><figcaption>Visualização Blueprint 2D combinada com a linha do tempo de fotos Completa mostrando notas, datas e fotos de cada parada.</figcaption></figure>
 <aside class="callout is-tip"><div class="callout-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8a4.2 4.2 0 0 0-2.5 7.6c.4.3.7.8.7 1.3v.6h3.6v-.6c0-.5.3-1 .7-1.3A4.2 4.2 0 0 0 8 1.8z"/><path d="M6.4 13.5h3.2"/></svg><span>Salve o enquadramento exato para exportar em PDF</span></div><p>Mova, gire ou dê zoom no mapa até ficar do jeito desejado. O Noteelus salva essa visão da câmera na nota para que reabrir ou clicar em <strong>Exportar como PDF</strong> mantenha o mesmo enquadramento sem botões da interface sobre o mapa.</p></aside>
 <p><em>(Para ver todas as opções de texto, como altura, estilo wireframe ou milhas/km, consulte <a href="/guide/pt-br/formulas-and-charts/#map-settings-reference">Fórmulas, campos e gráficos ao vivo</a>.)</em></p>
     <nav class="guide-pager" aria-label="Páginas do guia">
@@ -116,21 +116,21 @@
 
 <footer class="site-footer">
   <nav class="foot-links">
-    <a href="/" data-i18n="foot.home">Home</a>
-    <a href="/guide/pt-br/" data-i18n="nav.guide">Guide</a>
-    <a href="/community/" data-i18n="nav.community">Community</a>
-    <a href="/download/" data-i18n="nav.download">Download</a>
-    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
-    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
-    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="/" data-i18n="foot.home">Início</a>
+    <a href="/guide/pt-br/" data-i18n="nav.guide">Guia</a>
+    <a href="/community/" data-i18n="nav.community">Comunidade</a>
+    <a href="/download/" data-i18n="nav.download">Baixar</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Novidades</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Privacidade</a>
+    <a href="/terms.html" data-i18n="foot.terms">Termos de uso</a>
     <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
     <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
   </nav>
   <div>© 2026 Noteelus</div>
 </footer>
 
-<script src="/assets/i18n.js?v=19"></script>
-<script src="/assets/site.js?v=14"></script>
-<script src="/assets/guide.js?v=2"></script>
+<script src="/assets/i18n.js?v=20" defer></script>
+<script src="/assets/site.js?v=15" defer></script>
+<script src="/assets/guide.js?v=2" defer></script>
 </body>
 </html>

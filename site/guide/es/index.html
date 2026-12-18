@@ -14,8 +14,8 @@
 <link rel="alternate" hreflang="fr" href="https://noteelus.github.io/guide/fr/">
 <link rel="alternate" hreflang="tr" href="https://noteelus.github.io/guide/tr/">
 <link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/guide/">
-<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
-<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=4">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=4">
 <meta name="theme-color" content="#FAF9F5">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Noteelus">
@@ -26,8 +26,8 @@
 <script>
 (function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
 </script>
-<link rel="stylesheet" href="/assets/site.css?v=25">
-<link rel="stylesheet" href="/assets/guide.css?v=4">
+<link rel="stylesheet" href="/assets/site.css?v=26">
+<link rel="stylesheet" href="/assets/guide.css?v=5">
 </head>
 <body>
 
@@ -38,7 +38,7 @@
         <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
       </button>
       <a class="brand" href="/">
-        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <picture><source type="image/webp" srcset="/assets/icon-64.webp?v=4"><img src="/assets/icon-64.png?v=4" width="28" height="28" decoding="async" alt=""></picture>
         <span>Noteelus</span>
       </a>
       <a class="guide-pill" href="/guide/es/">Guía</a>
@@ -51,12 +51,12 @@
         </span>
         <span class="guide-search-kbd">⌘K</span>
       </button>
-      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="Oscuro" title="Cambiar Claro / Oscuro">
+      <button type="button" class="icon-btn icon-only" data-theme-toggle data-label-light="Claro" data-label-dark="Oscuro" aria-pressed="false" aria-label="Oscuro" title="Cambiar Claro / Oscuro">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
       </button>
       <div class="lang-menu" data-lang-menu><button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Idioma" title="Idioma"><svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg><span class="lang-name-full" data-lang-full>Español</span><span class="lang-name-short" data-lang-short>ES</span><svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg></button><div class="lang-popover" data-lang-popover role="listbox" aria-label="Idioma" hidden><button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="false"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="false"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="false"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="true"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="false"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="false"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="false"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button></div></div>
       <span class="tools-sep" aria-hidden="true"></span>
-      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+      <a class="btn small" href="/download/" data-i18n="nav.download">Descargar</a>
     </div>
   </div>
 </header>
@@ -80,7 +80,7 @@
     <p class="guide-lead">Un cuaderno local para tus viajes, presupuestos, recetas, fotos y contraseñas en ordenador y teléfono.</p>
     <p>Noteelus es un cuaderno sin conexión para macOS, Windows y Android. Úsalo para planificar viajes, ajustar recetas, llevar presupuestos, recortar vídeos, separar el trabajo de tus notas personales y guardar documentos privados o contraseñas bajo llave en tus propios dispositivos.</p>
 <p>Todo se guarda en local en tu ordenador o teléfono. No necesitas crear ninguna cuenta de Noteelus y nada se envía a un servidor de Noteelus.</p>
-<figure class="guide-figure"><div class="frame"><video src="/assets/clips/split-live.mp4?v=9" poster="/assets/clips/split-live.jpg?v=9" data-src-light="/assets/clips/split-live.mp4?v=9" data-src-dark="/assets/clips/split-live-dark.mp4?v=9" data-poster-light="/assets/clips/split-live.jpg?v=9" data-poster-dark="/assets/clips/split-live-dark.jpg?v=9" muted loop playsinline preload="none" aria-label="Noteelus mostrando una nota de viaje de fin de semana en Lisboa en vista limpia a pantalla completa, desplazándose por las tablas de itinerario y presupuesto y cambiando luego a la barra lateral, el explorador y la vista dividida."></video></div><figcaption>Lee y actualiza una nota directamente en la vista formateada a pantalla completa y cambia al panel lateral, el explorador o la vista dividida cuando lo necesites.</figcaption></figure>
+<figure class="guide-figure"><div class="frame"><video data-small width="1440" height="874" style="aspect-ratio:1440/874" data-webm-light="/assets/clips/split-live.webm?v=9" data-webm-dark="/assets/clips/split-live-dark.webm?v=9" data-src-light="/assets/clips/split-live.mp4?v=9" data-src-dark="/assets/clips/split-live-dark.mp4?v=9" data-poster-light="/assets/clips/split-live.webp?v=9" data-poster-dark="/assets/clips/split-live-dark.webp?v=9" muted loop playsinline preload="none" aria-label="Noteelus mostrando una nota de viaje de fin de semana en Lisboa en vista limpia a pantalla completa, desplazándose por las tablas de itinerario y presupuesto y cambiando luego a la barra lateral, el explorador y la vista dividida."></video></div><figcaption>Lee y actualiza una nota directamente en la vista formateada a pantalla completa y cambia al panel lateral, el explorador o la vista dividida cuando lo necesites.</figcaption></figure>
 <h2 id="elige-un-tema">Elige un tema<a class="guide-anchor" href="#elige-un-tema" aria-label="Enlace a Elige un tema">#</a></h2>
 <div class="guide-cards"><a class="guide-card" href="/guide/es/travel-journal/"><span class="guide-card-title">Planificar y recordar viajes</span><span class="guide-card-desc">Reúne tu itinerario, lista de equipaje, PDF de hoteles, fotos y mapas 3D o 2D sin conexión en una sola nota.</span></a><a class="guide-card" href="/guide/es/everyday-calculators/"><span class="guide-card-title">Presupuestos, recetas y listas</span><span class="guide-card-desc">Cambia el número de raciones o una cifra del presupuesto y deja que las tablas y gráficos se recalculen al instante.</span></a><a class="guide-card" href="/guide/es/spaces-and-organization/"><span class="guide-card-title">Espacios, navegadores y búsqueda</span><span class="guide-card-desc">Separa Personal, Trabajo y Viajes y elige qué navegador abre los enlaces en cada Espacio.</span></a><a class="guide-card" href="/guide/es/weekly-agenda/"><span class="guide-card-title">Agenda semanal e imanes</span><span class="guide-card-desc">Organiza tu semana con imanes reutilizables, tareas, notas vinculadas al día, un panel lateral para notas y Google Calendar opcional.</span></a><a class="guide-card" href="/guide/es/photos-and-video-editor/"><span class="guide-card-title">Fotos, vídeos y editor asistido</span><span class="guide-card-desc">Recorta fotos, elimina fragmentos de vídeos, elige pistas de audio y explora todos tus archivos en una galería.</span></a><a class="guide-card" href="/guide/es/quick-capture-and-clipboard/"><span class="guide-card-title">Capturas en barra y portapapeles</span><span class="guide-card-desc">Haz capturas de pantalla, páginas con desplazamiento manual, vídeos con audio, clips web, texto OCR e historial local del portapapeles desde la barra del sistema.</span></a><a class="guide-card" href="/guide/es/phone-and-sync/"><span class="guide-card-title">Sincronización entre ordenador y móvil</span><span class="guide-card-desc">Envía la app de Android a tu teléfono con un código QR y sincroniza entre dispositivos mediante tu propio Google Drive.</span></a><a class="guide-card" href="/guide/es/teamwork-and-sharing/"><span class="guide-card-title">Colaboración, enlaces y Wi-Fi local</span><span class="guide-card-desc">Comparte un plan de viaje con un enlace o edita notas en tiempo real en la misma red Wi-Fi con Espacios LAN.</span></a><a class="guide-card" href="/guide/es/ai-assistants-mcp/"><span class="guide-card-title">Asistentes de IA (MCP)</span><span class="guide-card-desc">Conecta Claude, Cursor o Antigravity en local para buscar y editar notas, fórmulas, agenda y archivos adjuntos.</span></a><a class="guide-card" href="/guide/es/semantic-search/"><span class="guide-card-title">Búsqueda semántica y visual</span><span class="guide-card-desc">Encuentra notas, fotos, vídeos, audios y copias del portapapeles por significado en tu ordenador, y explora el Mapa de notas en ordenador y móvil.</span></a><a class="guide-card" href="/guide/es/privacy-and-vaults/"><span class="guide-card-title">Carpetas privadas bloqueadas</span><span class="guide-card-desc">Protege pasaportes, documentos fiscales y diarios personales con contraseña o biometría.</span></a><a class="guide-card" href="/guide/es/keychain/"><span class="guide-card-title">Contraseñas, códigos 2FA y tarjetas</span><span class="guide-card-desc">Guarda inicios de sesión, códigos 2FA de 6 dígitos y tarjetas de pago con autocompletado en Android y escritura automática en escritorio.</span></a></div>
 <h2 id="primeros-pasos-sencillos">Primeros pasos sencillos<a class="guide-anchor" href="#primeros-pasos-sencillos" aria-label="Enlace a Primeros pasos sencillos">#</a></h2>
@@ -108,21 +108,21 @@
 
 <footer class="site-footer">
   <nav class="foot-links">
-    <a href="/" data-i18n="foot.home">Home</a>
-    <a href="/guide/es/" data-i18n="nav.guide">Guide</a>
-    <a href="/community/" data-i18n="nav.community">Community</a>
-    <a href="/download/" data-i18n="nav.download">Download</a>
-    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
-    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
-    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="/" data-i18n="foot.home">Inicio</a>
+    <a href="/guide/es/" data-i18n="nav.guide">Guía</a>
+    <a href="/community/" data-i18n="nav.community">Comunidad</a>
+    <a href="/download/" data-i18n="nav.download">Descargar</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Novedades</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Política de privacidad</a>
+    <a href="/terms.html" data-i18n="foot.terms">Términos de uso</a>
     <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
     <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
   </nav>
   <div>© 2026 Noteelus</div>
 </footer>
 
-<script src="/assets/i18n.js?v=19"></script>
-<script src="/assets/site.js?v=14"></script>
-<script src="/assets/guide.js?v=2"></script>
+<script src="/assets/i18n.js?v=20" defer></script>
+<script src="/assets/site.js?v=15" defer></script>
+<script src="/assets/guide.js?v=2" defer></script>
 </body>
 </html>

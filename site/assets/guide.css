@@ -689,6 +689,12 @@
   width: 100%;
   height: auto;
 }
+.guide-figure video {
+  object-fit: cover;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
 .guide-figure figcaption {
   margin-top: 9px;
   font-size: 13px;

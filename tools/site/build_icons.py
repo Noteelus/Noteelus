@@ -38,10 +38,29 @@ def main():
             check=True,
             stdout=subprocess.DEVNULL,
         )
-        for name, size in (("icon-512.png", 512), ("icon-256.png", 256), ("icon-64.png", 64), ("favicon-64.png", 64)):
+        for name, size in (("icon-512.png", 512), ("icon-256.png", 256), ("icon-112.png", 112), ("icon-64.png", 64), ("favicon-64.png", 64)):
             dest = os.path.join(out_dir, name)
             subprocess.run(["sips", "-z", str(size), str(size), mac, "--out", dest], check=True, stdout=subprocess.DEVNULL)
             print("wrote", dest)
+
+    pillow_helper = os.path.join(ROOT, "tools", "site", "pillow_python.sh")
+    if os.path.isfile(pillow_helper):
+        py = subprocess.check_output([pillow_helper], text=True).strip()
+        subprocess.run(
+            [
+                py,
+                "-c",
+                (
+                    "import os, sys; from PIL import Image; d = sys.argv[1]\n"
+                    "for n in ('icon-512.png','icon-256.png','icon-112.png','icon-64.png','favicon-64.png'):\n"
+                    "    p = os.path.join(d, n); im = Image.open(p); im.save(p, 'PNG', optimize=True)\n"
+                    "    if n in ('icon-256.png','icon-112.png','icon-64.png'):\n"
+                    "        im.save(os.path.join(d, n[:-4] + '.webp'), 'WEBP', quality=90, method=6)\n"
+                ),
+                out_dir,
+            ],
+            check=True,
+        )
 
 
 if __name__ == "__main__":

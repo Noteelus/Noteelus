@@ -18,5 +18,8 @@ for src in "$RAW"/*.png; do
     "$FFMPEG" -y -loglevel error -i "$src" -vf "scale=1400:-2:flags=lanczos" -q:v 2 "$OUT/$base.jpg"
 done
 
+# AVIF variants (full + 800 px) served first via <picture>; the JPGs stay as fallback
+"$(tools/site/pillow_python.sh)" tools/site/optimize_images.py scan "$OUT"
+
 echo "=== Encoded guide assets ==="
-ls -lh "$OUT"/*.jpg
+ls -lh "$OUT"/*.jpg "$OUT"/*.avif

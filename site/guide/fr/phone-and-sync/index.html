@@ -14,8 +14,8 @@
 <link rel="alternate" hreflang="fr" href="https://noteelus.github.io/guide/fr/phone-and-sync/">
 <link rel="alternate" hreflang="tr" href="https://noteelus.github.io/guide/tr/phone-and-sync/">
 <link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/guide/phone-and-sync/">
-<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
-<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=4">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=4">
 <meta name="theme-color" content="#FAF9F5">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Noteelus">
@@ -26,8 +26,8 @@
 <script>
 (function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
 </script>
-<link rel="stylesheet" href="/assets/site.css?v=25">
-<link rel="stylesheet" href="/assets/guide.css?v=4">
+<link rel="stylesheet" href="/assets/site.css?v=26">
+<link rel="stylesheet" href="/assets/guide.css?v=5">
 </head>
 <body>
 
@@ -38,7 +38,7 @@
         <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
       </button>
       <a class="brand" href="/">
-        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <picture><source type="image/webp" srcset="/assets/icon-64.webp?v=4"><img src="/assets/icon-64.png?v=4" width="28" height="28" decoding="async" alt=""></picture>
         <span>Noteelus</span>
       </a>
       <a class="guide-pill" href="/guide/fr/">Guide</a>
@@ -51,12 +51,12 @@
         </span>
         <span class="guide-search-kbd">⌘K</span>
       </button>
-      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="Sombre" title="Basculer Clair / Sombre">
+      <button type="button" class="icon-btn icon-only" data-theme-toggle data-label-light="Clair" data-label-dark="Sombre" aria-pressed="false" aria-label="Sombre" title="Basculer Clair / Sombre">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
       </button>
       <div class="lang-menu" data-lang-menu><button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Langue" title="Langue"><svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg><span class="lang-name-full" data-lang-full>Français</span><span class="lang-name-short" data-lang-short>FR</span><svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg></button><div class="lang-popover" data-lang-popover role="listbox" aria-label="Langue" hidden><button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="false"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="false"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="false"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="false"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="false"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="true"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="false"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button></div></div>
       <span class="tools-sep" aria-hidden="true"></span>
-      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+      <a class="btn small" href="/download/" data-i18n="nav.download">Télécharger</a>
     </div>
   </div>
 </header>
@@ -82,7 +82,7 @@
 <h2 id="1-installer-noteelus-sur-téléphone-android-par-qr-code">1. Installer Noteelus sur téléphone Android par QR code<a class="guide-anchor" href="#1-installer-noteelus-sur-téléphone-android-par-qr-code" aria-label="Lien vers 1. Installer Noteelus sur téléphone Android par QR code">#</a></h2>
 <p>Si Noteelus est déjà installé sur votre Mac ou PC Windows, vous pouvez transférer l&#x27;application Android directement sur votre réseau Wi-Fi domestique :</p>
 <ol><li>Ouvrez <strong>Réglages → Installer sur mon téléphone</strong> sur votre ordinateur.</li><li>Scannez le QR code avec l&#x27;appareil photo de votre téléphone Android (les deux appareils doivent être sur le même réseau Wi-Fi).</li><li>Ouvrez le lien, autorisez l&#x27;installation lorsqu&#x27;elle est demandée et lancez Noteelus.</li><li>Si votre ordinateur est connecté à Google Drive, connectez-vous au même compte Google sur votre téléphone pour récupérer vos notes.</li></ol>
-<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-phone-install.jpg" loading="lazy" decoding="async" alt="Fenêtre Installer sur mon téléphone de Noteelus affichant un QR code et les étapes d&#x27;installation sur Android."><img class="theme-dark" src="/assets/guide/guide-phone-install-dark.jpg" loading="lazy" decoding="async" alt="Fenêtre Installer sur mon téléphone de Noteelus affichant un QR code et les étapes d&#x27;installation sur Android."></div><figcaption>Envoyez le programme d&#x27;installation Android directement depuis votre ordinateur via le Wi-Fi local avec un QR code.</figcaption></figure>
+<figure class="guide-figure"><div class="frame"><picture class="theme-light"><source type="image/avif" srcset="/assets/guide/guide-phone-install-800.avif 800w, /assets/guide/guide-phone-install.avif 1400w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-phone-install.jpg" width="1400" height="1106" loading="lazy" decoding="async" alt="Fenêtre Installer sur mon téléphone de Noteelus affichant un QR code et les étapes d&#x27;installation sur Android."></picture><picture class="theme-dark"><source type="image/avif" srcset="/assets/guide/guide-phone-install-dark-800.avif 800w, /assets/guide/guide-phone-install-dark.avif 1400w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-phone-install-dark.jpg" width="1400" height="1106" loading="lazy" decoding="async" alt="Fenêtre Installer sur mon téléphone de Noteelus affichant un QR code et les étapes d&#x27;installation sur Android."></picture></div><figcaption>Envoyez le programme d&#x27;installation Android directement depuis votre ordinateur via le Wi-Fi local avec un QR code.</figcaption></figure>
 <h2 id="2-synchroniser-entre-appareils-avec-google-drive-agenda">2. Synchroniser entre appareils avec Google Drive &amp; Agenda<a class="guide-anchor" href="#2-synchroniser-entre-appareils-avec-google-drive-agenda" aria-label="Lien vers 2. Synchroniser entre appareils avec Google Drive &amp; Agenda">#</a></h2>
 <p>La synchronisation avec Google Drive et Google Agenda est facultative. Lorsque vous l&#x27;activez dans <strong>Réglages → Google Drive &amp; Agenda</strong> :</p>
 <ul><li><strong>Limité à son propre dossier Drive</strong> : Noteelus crée un unique dossier <code>Noteelus</code> dans votre Google Drive et n&#x27;a accès qu&#x27;aux fichiers qu&#x27;il y crée. Il ne peut voir aucun autre fichier ni aucune autre photo de votre Drive.</li><li><strong>Synchronisation directe</strong> : les données circulent directement entre vos appareils et votre Google Drive, sans aucun serveur intermédiaire Noteelus.</li><li><strong>Un compte Google par Espace</strong> : synchronisez <strong>Personnel</strong> avec votre Gmail personnel, <strong>Travail</strong> avec votre compte professionnel, et gardez un Espace privé strictement en <strong>Local uniquement</strong>.</li><li><strong>Connexion unique pour Agenda et Drive</strong> : une seule connexion Google autorise à la fois Drive et Google Agenda (vous pouvez aussi ajouter des comptes dédiés à l&#x27;agenda). Les magnets, tâches, objectifs et notes épinglées se synchronisent en privé dans votre dossier Drive <code>Noteelus</code>.</li><li><strong>Protection contre les conflits</strong> : si vous modifiez la même note hors ligne sur deux appareils, Noteelus conserve les deux versions au lieu d&#x27;écraser votre travail en silence.</li></ul>
@@ -90,7 +90,7 @@
 <h2 id="3-économiser-l-espace-téléphone-avec-le-stockage-intelligent">3. Économiser l&#x27;espace téléphone avec le stockage intelligent<a class="guide-anchor" href="#3-économiser-l-espace-téléphone-avec-le-stockage-intelligent" aria-label="Lien vers 3. Économiser l&#x27;espace téléphone avec le stockage intelligent">#</a></h2>
 <p>Dans <strong>Réglages → Google Drive → Stockage par défaut</strong>, choisissez comment les pièces jointes sont conservées sur chaque appareil :</p>
 <ul><li><strong>Garder en local</strong> : conserve chaque photo, vidéo et PDF téléchargés hors ligne sur cet appareil.</li><li><strong>Médias volumineux sur Drive (≥ 3 Mo)</strong> : garde les petites images en local tout en laissant les vidéos et gros fichiers sur Drive, avec lecture vidéo en streaming à la demande.</li><li><strong>En ligne uniquement (Drive)</strong> : réduit au minimum l&#x27;espace utilisé sur l&#x27;appareil en ne récupérant les pièces jointes qu&#x27;au moment où vous les ouvrez.</li></ul>
-<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/comp-mobile.jpg?v=5" loading="lazy" decoding="async" alt="Noteelus sur Android affichant une note de voyage synchronisée."><img class="theme-dark" src="/assets/comp-mobile-dark.jpg?v=5" loading="lazy" decoding="async" alt="Noteelus sur Android affichant une note de voyage synchronisée."></div><figcaption>Consultez et modifiez vos notes synchronisées sur Android (iPhone et iPad bientôt disponibles).</figcaption></figure>
+<figure class="guide-figure"><div class="frame"><picture class="theme-light"><source type="image/avif" srcset="/assets/comp-mobile-420.avif?v=5 420w, /assets/comp-mobile.avif?v=5 840w" sizes="260px"><img src="/assets/comp-mobile.jpg?v=5" width="840" height="1454" loading="lazy" decoding="async" alt="Noteelus sur Android affichant une note de voyage synchronisée."></picture><picture class="theme-dark"><source type="image/avif" srcset="/assets/comp-mobile-dark-420.avif?v=5 420w, /assets/comp-mobile-dark.avif?v=5 840w" sizes="260px"><img src="/assets/comp-mobile-dark.jpg?v=5" width="840" height="1454" loading="lazy" decoding="async" alt="Noteelus sur Android affichant une note de voyage synchronisée."></picture></div><figcaption>Consultez et modifiez vos notes synchronisées sur Android (iPhone et iPad bientôt disponibles).</figcaption></figure>
 <h2 id="4-sauvegardes-zip-locales-et-exports">4. Sauvegardes ZIP locales et exports<a class="guide-anchor" href="#4-sauvegardes-zip-locales-et-exports" aria-label="Lien vers 4. Sauvegardes ZIP locales et exports">#</a></h2>
 <p>Même sans Google Drive, vous pouvez sauvegarder ou exporter tout votre carnet à tout moment :</p>
 <ul><li><strong>Sauvegarde automatique en ZIP</strong> : choisissez un dossier sur votre ordinateur ou disque externe dans <strong>Réglages → Sauvegarde automatique</strong> pour enregistrer régulièrement des archives <code>.zip</code> (les 7 dernières sont conservées).</li><li><strong>Exporter en PDF ou image</strong> : enregistrez n&#x27;importe quelle note en PDF imprimable (avec tableaux, graphiques et cartes cadrées) ou en image haute résolution.</li><li><strong>Télécharger en Markdown + <code>media/</code></strong> : exportez une note, un dossier, un conteneur ou tout un Espace. Les photos, vidéos et PDF associés sont regroupés automatiquement dans un dossier <code>media/</code> à l&#x27;intérieur d&#x27;une archive <code>.zip</code> pour rester lisibles partout.</li></ul>
@@ -116,21 +116,21 @@
 
 <footer class="site-footer">
   <nav class="foot-links">
-    <a href="/" data-i18n="foot.home">Home</a>
+    <a href="/" data-i18n="foot.home">Accueil</a>
     <a href="/guide/fr/" data-i18n="nav.guide">Guide</a>
-    <a href="/community/" data-i18n="nav.community">Community</a>
-    <a href="/download/" data-i18n="nav.download">Download</a>
-    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
-    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
-    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="/community/" data-i18n="nav.community">Communauté</a>
+    <a href="/download/" data-i18n="nav.download">Télécharger</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Mises à jour</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Confidentialité</a>
+    <a href="/terms.html" data-i18n="foot.terms">Conditions d&#x27;utilisation</a>
     <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
     <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
   </nav>
   <div>© 2026 Noteelus</div>
 </footer>
 
-<script src="/assets/i18n.js?v=19"></script>
-<script src="/assets/site.js?v=14"></script>
-<script src="/assets/guide.js?v=2"></script>
+<script src="/assets/i18n.js?v=20" defer></script>
+<script src="/assets/site.js?v=15" defer></script>
+<script src="/assets/guide.js?v=2" defer></script>
 </body>
 </html>

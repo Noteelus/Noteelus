@@ -14,8 +14,8 @@
 <link rel="alternate" hreflang="fr" href="https://noteelus.github.io/guide/fr/">
 <link rel="alternate" hreflang="tr" href="https://noteelus.github.io/guide/tr/">
 <link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/guide/">
-<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
-<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=4">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=4">
 <meta name="theme-color" content="#FAF9F5">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Noteelus">
@@ -26,8 +26,8 @@
 <script>
 (function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
 </script>
-<link rel="stylesheet" href="/assets/site.css?v=25">
-<link rel="stylesheet" href="/assets/guide.css?v=4">
+<link rel="stylesheet" href="/assets/site.css?v=26">
+<link rel="stylesheet" href="/assets/guide.css?v=5">
 </head>
 <body>
 
@@ -38,7 +38,7 @@
         <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
       </button>
       <a class="brand" href="/">
-        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <picture><source type="image/webp" srcset="/assets/icon-64.webp?v=4"><img src="/assets/icon-64.png?v=4" width="28" height="28" decoding="async" alt=""></picture>
         <span>Noteelus</span>
       </a>
       <a class="guide-pill" href="/guide/ru/">Справка</a>
@@ -51,12 +51,12 @@
         </span>
         <span class="guide-search-kbd">⌘K</span>
       </button>
-      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="Тёмная" title="Переключить светлую / тёмную тему">
+      <button type="button" class="icon-btn icon-only" data-theme-toggle data-label-light="Светлая" data-label-dark="Тёмная" aria-pressed="false" aria-label="Тёмная" title="Переключить светлую / тёмную тему">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
       </button>
       <div class="lang-menu" data-lang-menu><button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Язык" title="Язык"><svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg><span class="lang-name-full" data-lang-full>Русский</span><span class="lang-name-short" data-lang-short>RU</span><svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg></button><div class="lang-popover" data-lang-popover role="listbox" aria-label="Язык" hidden><button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="false"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="false"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="true"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="false"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="false"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="false"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="false"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button></div></div>
       <span class="tools-sep" aria-hidden="true"></span>
-      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+      <a class="btn small" href="/download/" data-i18n="nav.download">Скачать</a>
     </div>
   </div>
 </header>
@@ -80,7 +80,7 @@
     <p class="guide-lead">Локальный блокнот для поездок, бюджетов, рецептов, фото и паролей на компьютере и телефоне.</p>
     <p>Noteelus работает без подключения к интернету на macOS, Windows и Android. Приложение помогает планировать поездки, пересчитывать рецепты, вести бюджет, обрезать видео, разделять рабочие и личные записи, а также хранить важные документы и пароли под замком на ваших устройствах.</p>
 <p>Все данные хранятся локально на компьютере или телефоне. Создавать аккаунт Noteelus не нужно, и на серверы Noteelus ничего не отправляется.</p>
-<figure class="guide-figure"><div class="frame"><video src="/assets/clips/split-live.mp4?v=9" poster="/assets/clips/split-live.jpg?v=9" data-src-light="/assets/clips/split-live.mp4?v=9" data-src-dark="/assets/clips/split-live-dark.mp4?v=9" data-poster-light="/assets/clips/split-live.jpg?v=9" data-poster-dark="/assets/clips/split-live-dark.jpg?v=9" muted loop playsinline preload="none" aria-label="Noteelus показывает заметку о выходных в Лиссабоне в полноэкранном режиме просмотра, пролистывает маршрут и бюджетные таблицы, затем переключается на боковую панель, проводник и раздельный экран."></video></div><figcaption>Читайте и обновляйте заметку прямо в полноэкранном просмотре, а при необходимости переключайтесь на боковую панель, проводник или режим рядом.</figcaption></figure>
+<figure class="guide-figure"><div class="frame"><video data-small width="1440" height="874" style="aspect-ratio:1440/874" data-webm-light="/assets/clips/split-live.webm?v=9" data-webm-dark="/assets/clips/split-live-dark.webm?v=9" data-src-light="/assets/clips/split-live.mp4?v=9" data-src-dark="/assets/clips/split-live-dark.mp4?v=9" data-poster-light="/assets/clips/split-live.webp?v=9" data-poster-dark="/assets/clips/split-live-dark.webp?v=9" muted loop playsinline preload="none" aria-label="Noteelus показывает заметку о выходных в Лиссабоне в полноэкранном режиме просмотра, пролистывает маршрут и бюджетные таблицы, затем переключается на боковую панель, проводник и раздельный экран."></video></div><figcaption>Читайте и обновляйте заметку прямо в полноэкранном просмотре, а при необходимости переключайтесь на боковую панель, проводник или режим рядом.</figcaption></figure>
 <h2 id="выберите-тему">Выберите тему<a class="guide-anchor" href="#выберите-тему" aria-label="Ссылка на Выберите тему">#</a></h2>
 <div class="guide-cards"><a class="guide-card" href="/guide/ru/travel-journal/"><span class="guide-card-title">Планирование и дневник поездок</span><span class="guide-card-desc">Соберите маршрут, список вещей, PDF с бронями, фото и офлайн 3D- или 2D-карту в одной заметке.</span></a><a class="guide-card" href="/guide/ru/everyday-calculators/"><span class="guide-card-title">Бюджеты, рецепты и списки</span><span class="guide-card-desc">Измените число порций или сумму в бюджете, и таблицы с графиками пересчитаются сразу.</span></a><a class="guide-card" href="/guide/ru/spaces-and-organization/"><span class="guide-card-title">Пространства, браузеры и поиск</span><span class="guide-card-desc">Разделите Личное, Работу и Поездки и выберите, какой браузер открывает ссылки в каждом пространстве.</span></a><a class="guide-card" href="/guide/ru/weekly-agenda/"><span class="guide-card-title">Еженедельник и магниты</span><span class="guide-card-desc">Планируйте неделю с магнитами, задачами, прикреплёнными заметками, боковой панелью заметки и Google Календарём.</span></a><a class="guide-card" href="/guide/ru/photos-and-video-editor/"><span class="guide-card-title">Фото, видео и встроенный редактор</span><span class="guide-card-desc">Обрезайте фото, вырезайте лишние фрагменты из видео, выбирайте звуковую дорожку и просматривайте все файлы в единой галерее.</span></a><a class="guide-card" href="/guide/ru/quick-capture-and-clipboard/"><span class="guide-card-title">Захват из трея и буфер обмена</span><span class="guide-card-desc">Делайте снимки экрана, снимки с ручной прокруткой, запись видео со звуком, веб-карточки, распознавание текста (OCR) и открывайте локальную историю буфера обмена из системной панели.</span></a><a class="guide-card" href="/guide/ru/phone-and-sync/"><span class="guide-card-title">Синхронизация компьютера и телефона</span><span class="guide-card-desc">Передайте приложение Android на телефон по QR-коду и синхронизируйте устройства через собственный Google Drive.</span></a><a class="guide-card" href="/guide/ru/teamwork-and-sharing/"><span class="guide-card-title">Совместная работа и локальный Wi-Fi</span><span class="guide-card-desc">Отправьте план поездки по ссылке или редактируйте заметки вместе в одной сети Wi-Fi через LAN-пространства.</span></a><a class="guide-card" href="/guide/ru/ai-assistants-mcp/"><span class="guide-card-title">ИИ-ассистенты (MCP)</span><span class="guide-card-desc">Подключите Claude, Cursor или Antigravity локально для поиска и правки заметок, формул, еженедельника и вложений.</span></a><a class="guide-card" href="/guide/ru/semantic-search/"><span class="guide-card-title">Семантический и визуальный поиск</span><span class="guide-card-desc">Находите заметки, фото, видео, аудио и буфер обмена по смыслу на компьютере и изучайте Карту заметок на компьютере и телефоне.</span></a><a class="guide-card" href="/guide/ru/privacy-and-vaults/"><span class="guide-card-title">Личные папки под замком</span><span class="guide-card-desc">Закройте сканы паспортов, налоговые документы и личный дневник паролем или биометрией.</span></a><a class="guide-card" href="/guide/ru/keychain/"><span class="guide-card-title">Пароли, коды 2FA и карты</span><span class="guide-card-desc">Храните логины, 6-значные коды 2FA и банковские карты с автозаполнением на Android и автовводом на компьютере.</span></a></div>
 <h2 id="простой-старт">Простой старт<a class="guide-anchor" href="#простой-старт" aria-label="Ссылка на Простой старт">#</a></h2>
@@ -108,21 +108,21 @@
 
 <footer class="site-footer">
   <nav class="foot-links">
-    <a href="/" data-i18n="foot.home">Home</a>
-    <a href="/guide/ru/" data-i18n="nav.guide">Guide</a>
-    <a href="/community/" data-i18n="nav.community">Community</a>
-    <a href="/download/" data-i18n="nav.download">Download</a>
-    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
-    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
-    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="/" data-i18n="foot.home">Главная</a>
+    <a href="/guide/ru/" data-i18n="nav.guide">Руководство</a>
+    <a href="/community/" data-i18n="nav.community">Сообщество</a>
+    <a href="/download/" data-i18n="nav.download">Скачать</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Обновления</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Политика конфиденциальности</a>
+    <a href="/terms.html" data-i18n="foot.terms">Условия использования</a>
     <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
     <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
   </nav>
   <div>© 2026 Noteelus</div>
 </footer>
 
-<script src="/assets/i18n.js?v=19"></script>
-<script src="/assets/site.js?v=14"></script>
-<script src="/assets/guide.js?v=2"></script>
+<script src="/assets/i18n.js?v=20" defer></script>
+<script src="/assets/site.js?v=15" defer></script>
+<script src="/assets/guide.js?v=2" defer></script>
 </body>
 </html>

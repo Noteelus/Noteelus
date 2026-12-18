@@ -5,6 +5,7 @@ import json
 import pathlib
 import re
 import shutil
+import struct
 import sys
 
 SITE_DIR = pathlib.Path(__file__).resolve().parent.parent
@@ -13,7 +14,7 @@ OUT_DIR = SITE_DIR / "guide"
 SITEMAP_XML = SITE_DIR / "sitemap.xml"
 
 BASE_URL = "https://noteelus.github.io"
-ASSET_VERSION = "25"
+ASSET_VERSION = "26"
 
 LANGUAGES = [
     {"code": "en", "prefix": "", "full": "English", "short": "EN", "src": GUIDE_SRC},
@@ -267,6 +268,136 @@ def check_asset(url_path: str, warnings: list[str], source_name: str) -> None:
     target = SITE_DIR / clean
     if not target.exists():
         warnings.append(f"{source_name}: missing asset {url_path} ({target})")
+
+
+_IMAGE_SIZE_CACHE: dict[pathlib.Path, tuple[int, int] | None] = {}
+_CHROME_DICT_CACHE: dict[str, dict[str, str]] = {}
+
+
+def _load_chrome_dict(lang_code: str) -> dict[str, str]:
+    if lang_code in _CHROME_DICT_CACHE:
+        return _CHROME_DICT_CACHE[lang_code]
+    en_src = (SITE_DIR / "assets" / "i18n.js").read_text(encoding="utf-8")
+    m_en = re.search(r"var dict = \{\s*en:\s*(\{[\s\S]*?\n    \})\n  \};", en_src)
+    en_dict = json.loads(m_en.group(1)) if m_en else {}
+    _CHROME_DICT_CACHE["en"] = en_dict
+    if lang_code == "en":
+        return en_dict
+    bundle = SITE_DIR / "assets" / "i18n" / f"{lang_code}.js"
+    if bundle.is_file():
+        b_src = bundle.read_text(encoding="utf-8")
+        m_b = re.search(r"=\s*(\{[\s\S]*?\n  \});", b_src)
+        if m_b:
+            merged = dict(en_dict)
+            merged.update(json.loads(m_b.group(1)))
+            _CHROME_DICT_CACHE[lang_code] = merged
+            return merged
+    return en_dict
+
+
+def _read_image_size(url_path: str) -> tuple[int, int] | None:
+    if not url_path or not url_path.startswith("/assets/"):
+        return None
+    target = SITE_DIR / url_path.split("?", 1)[0].lstrip("/")
+    if target in _IMAGE_SIZE_CACHE:
+        return _IMAGE_SIZE_CACHE[target]
+    if not target.is_file():
+        _IMAGE_SIZE_CACHE[target] = None
+        return None
+    size: tuple[int, int] | None = None
+    with target.open("rb") as f:
+        head = f.read(32)
+        if head[:8] == b"\x89PNG\r\n\x1a\n" and head[12:16] == b"IHDR":
+            size = struct.unpack(">II", head[16:24])
+        elif head[:4] == b"RIFF" and head[8:12] == b"WEBP":
+            kind = head[12:16]
+            if kind == b"VP8 ":
+                w, h = struct.unpack("<HH", head[26:30])
+                size = (w & 0x3FFF, h & 0x3FFF)
+            elif kind == b"VP8L":
+                bits = struct.unpack("<I", head[21:25])[0]
+                size = ((bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1)
+            elif kind == b"VP8X":
+                size = (int.from_bytes(head[24:27], "little") + 1, int.from_bytes(head[27:30], "little") + 1)
+        elif head[:2] == b"\xff\xd8":
+            f.seek(2)
+            while True:
+                b = f.read(1)
+                while b and b != b"\xff":
+                    b = f.read(1)
+                while b == b"\xff":
+                    b = f.read(1)
+                if not b:
+                    break
+                marker = b[0]
+                if marker in (0xD8, 0xD9) or 0xD0 <= marker <= 0xD7:
+                    continue
+                length = struct.unpack(">H", f.read(2))[0]
+                if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+                    data = f.read(5)
+                    h, w = struct.unpack(">HH", data[1:5])
+                    size = (w, h)
+                    break
+                f.seek(length - 2, 1)
+    _IMAGE_SIZE_CACHE[target] = size
+    return size
+
+
+def _render_guide_picture(theme_cls: str, url_path: str, alt_escaped: str) -> str:
+    clean, _, query = url_path.partition("?")
+    q = f"?{query}" if query else ""
+    dims = _read_image_size(url_path)
+    dim_attr = f' width="{dims[0]}" height="{dims[1]}"' if dims else ""
+    stem, _ = clean.rsplit(".", 1) if "." in clean else (clean, "")
+    avif_rel = f"{stem}.avif"
+    if (SITE_DIR / avif_rel.lstrip("/")).is_file() and dims:
+        full_w = dims[0]
+        small_w = 800 if full_w > 1000 else (full_w // 2 + (full_w // 2) % 2 if full_w >= 640 else None)
+        srcset_parts = []
+        if small_w and (SITE_DIR / f"{stem}-{small_w}.avif".lstrip("/")).is_file():
+            srcset_parts.append(f"{html.escape(f'{stem}-{small_w}.avif{q}', quote=True)} {small_w}w")
+        srcset_parts.append(f"{html.escape(f'{avif_rel}{q}', quote=True)} {full_w}w")
+        sizes = "260px" if full_w <= 900 else "(max-width: 760px) calc(100vw - 64px), 680px"
+        return (
+            f'<picture class="{theme_cls}">'
+            f'<source type="image/avif" srcset="{", ".join(srcset_parts)}" sizes="{sizes}">'
+            f'<img src="{html.escape(url_path, quote=True)}"{dim_attr} loading="lazy" decoding="async" alt="{alt_escaped}">'
+            "</picture>"
+        )
+    return f'<img class="{theme_cls}" src="{html.escape(url_path, quote=True)}"{dim_attr} loading="lazy" decoding="async" alt="{alt_escaped}">'
+
+
+def _render_guide_video(light: str, dark: str, p_light: str, p_dark: str, alt_escaped: str) -> str:
+    def swap_ext(url_path: str, new_ext: str) -> str | None:
+        clean, _, query = url_path.partition("?")
+        if "." not in clean:
+            return None
+        cand = f"{clean.rsplit('.', 1)[0]}.{new_ext}"
+        if (SITE_DIR / cand.lstrip("/")).is_file():
+            return f"{cand}?{query}" if query else cand
+        return None
+
+    dims = _read_image_size(p_light)
+    dim_attr = f'width="{dims[0]}" height="{dims[1]}" style="aspect-ratio:{dims[0]}/{dims[1]}" ' if dims else ""
+    webm_l = swap_ext(light, "webm")
+    webm_d = swap_ext(dark, "webm")
+    webm_attr = (
+        f'data-webm-light="{html.escape(webm_l, quote=True)}" data-webm-dark="{html.escape(webm_d, quote=True)}" '
+        if webm_l and webm_d
+        else ""
+    )
+    pl_final = swap_ext(p_light, "webp") or p_light
+    pd_final = swap_ext(p_dark, "webp") or p_dark
+    clean_l = light.split("?", 1)[0]
+    stem_l = clean_l.rsplit(".", 1)[0] if "." in clean_l else clean_l
+    has_small = (SITE_DIR / f"{stem_l}-720.mp4".lstrip("/")).is_file()
+    small_attr = "data-small " if has_small else ""
+    return (
+        f"<video {small_attr}{dim_attr}{webm_attr}"
+        f'data-src-light="{html.escape(light, quote=True)}" data-src-dark="{html.escape(dark, quote=True)}" '
+        f'data-poster-light="{html.escape(pl_final, quote=True)}" data-poster-dark="{html.escape(pd_final, quote=True)}" '
+        f'muted loop playsinline preload="none" aria-label="{alt_escaped}"></video>'
+    )
 
 
 def localize_guide_href(href: str, url_prefix: str) -> str:
@@ -585,8 +716,8 @@ def render_blocks(
             out.append(
                 '<figure class="guide-figure">'
                 '<div class="frame">'
-                f'<img class="theme-light" src="{html.escape(light, quote=True)}" loading="lazy" decoding="async" alt="{alt}">'
-                f'<img class="theme-dark" src="{html.escape(dark, quote=True)}" loading="lazy" decoding="async" alt="{alt}">'
+                f'{_render_guide_picture("theme-light", light, alt)}'
+                f'{_render_guide_picture("theme-dark", dark, alt)}'
                 "</div>"
                 f"{cap_html}"
                 "</figure>"
@@ -611,10 +742,7 @@ def render_blocks(
             out.append(
                 '<figure class="guide-figure">'
                 '<div class="frame">'
-                f'<video src="{html.escape(light, quote=True)}" poster="{html.escape(p_light, quote=True)}" '
-                f'data-src-light="{html.escape(light, quote=True)}" data-src-dark="{html.escape(dark, quote=True)}" '
-                f'data-poster-light="{html.escape(p_light, quote=True)}" data-poster-dark="{html.escape(p_dark, quote=True)}" '
-                f'muted loop playsinline preload="none" aria-label="{alt}"></video>'
+                f"{_render_guide_video(light, dark, p_light, p_dark, alt)}"
                 "</div>"
                 f"{cap_html}"
                 "</figure>"
@@ -879,6 +1007,16 @@ def render_page(
     )
 
     lang_menu_html = render_lang_menu(lang_cfg, ui)
+    chrome = _load_chrome_dict(lang_code)
+    t_light = html.escape(chrome.get("theme.light", "Light"), quote=True)
+    t_dark = html.escape(chrome.get("theme.dark", ui["theme_dark"]), quote=True)
+    lbl_download = html.escape(chrome.get("nav.download", "Download"))
+    lbl_home = html.escape(chrome.get("foot.home", "Home"))
+    lbl_guide = html.escape(chrome.get("nav.guide", "Guide"))
+    lbl_community = html.escape(chrome.get("nav.community", "Community"))
+    lbl_updates = html.escape(chrome.get("nav.updates", "Updates"))
+    lbl_priv = html.escape(chrome.get("foot.priv", "Privacy Policy"))
+    lbl_terms = html.escape(chrome.get("foot.terms", "Terms of Use"))
 
     return f"""<!doctype html>
 <html lang="{html.escape(lang_code, quote=True)}" data-guide-lang="{html.escape(lang_code, quote=True)}" data-guide-slug="{html.escape(slug, quote=True)}" data-guide-search="{html.escape(search_url, quote=True)}" data-copied-label="{html.escape(ui['copied'], quote=True)}" data-search-empty="{html.escape(ui['search_empty'], quote=True)}" class="guide-page">
@@ -890,8 +1028,8 @@ def render_page(
 <link rel="canonical" href="{canonical}">
 {hreflang_links}
 {x_default}
-<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
-<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=4">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=4">
 <meta name="theme-color" content="#FAF9F5">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Noteelus">
@@ -903,7 +1041,7 @@ def render_page(
 (function(){{try{{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}}catch(_){{if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}}}})();
 </script>
 {auto_lang_redirect}<link rel="stylesheet" href="/assets/site.css?v={ASSET_VERSION}">
-<link rel="stylesheet" href="/assets/guide.css?v=4">
+<link rel="stylesheet" href="/assets/guide.css?v=5">
 </head>
 <body>
 
@@ -914,7 +1052,7 @@ def render_page(
         <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
       </button>
       <a class="brand" href="/">
-        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <picture><source type="image/webp" srcset="/assets/icon-64.webp?v=4"><img src="/assets/icon-64.png?v=4" width="28" height="28" decoding="async" alt=""></picture>
         <span>Noteelus</span>
       </a>
       <a class="guide-pill" href="{guide_home}">{html.escape(ui['guide_pill'])}</a>
@@ -927,12 +1065,12 @@ def render_page(
         </span>
         <span class="guide-search-kbd">⌘K</span>
       </button>
-      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="{html.escape(ui['theme_dark'], quote=True)}" title="{html.escape(ui['theme_toggle_title'], quote=True)}">
+      <button type="button" class="icon-btn icon-only" data-theme-toggle data-label-light="{t_light}" data-label-dark="{t_dark}" aria-pressed="false" aria-label="{t_dark}" title="{html.escape(ui['theme_toggle_title'], quote=True)}">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
       </button>
       {lang_menu_html}
       <span class="tools-sep" aria-hidden="true"></span>
-      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+      <a class="btn small" href="/download/" data-i18n="nav.download">{lbl_download}</a>
     </div>
   </div>
 </header>
@@ -977,22 +1115,22 @@ def render_page(
 
 <footer class="site-footer">
   <nav class="foot-links">
-    <a href="/" data-i18n="foot.home">Home</a>
-    <a href="{guide_home}" data-i18n="nav.guide">Guide</a>
-    <a href="/community/" data-i18n="nav.community">Community</a>
-    <a href="/download/" data-i18n="nav.download">Download</a>
-    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
-    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
-    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="/" data-i18n="foot.home">{lbl_home}</a>
+    <a href="{guide_home}" data-i18n="nav.guide">{lbl_guide}</a>
+    <a href="/community/" data-i18n="nav.community">{lbl_community}</a>
+    <a href="/download/" data-i18n="nav.download">{lbl_download}</a>
+    <a href="/release-notes/" data-i18n="nav.updates">{lbl_updates}</a>
+    <a href="/privacy.html" data-i18n="foot.priv">{lbl_priv}</a>
+    <a href="/terms.html" data-i18n="foot.terms">{lbl_terms}</a>
     <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
     <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
   </nav>
   <div>© 2026 Noteelus</div>
 </footer>
 
-<script src="/assets/i18n.js?v=19"></script>
-<script src="/assets/site.js?v=14"></script>
-<script src="/assets/guide.js?v=2"></script>
+<script src="/assets/i18n.js?v=20" defer></script>
+<script src="/assets/site.js?v=15" defer></script>
+<script src="/assets/guide.js?v=2" defer></script>
 </body>
 </html>
 """

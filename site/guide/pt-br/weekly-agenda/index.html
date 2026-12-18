@@ -14,8 +14,8 @@
 <link rel="alternate" hreflang="fr" href="https://noteelus.github.io/guide/fr/weekly-agenda/">
 <link rel="alternate" hreflang="tr" href="https://noteelus.github.io/guide/tr/weekly-agenda/">
 <link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/guide/weekly-agenda/">
-<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
-<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=4">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=4">
 <meta name="theme-color" content="#FAF9F5">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Noteelus">
@@ -26,8 +26,8 @@
 <script>
 (function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
 </script>
-<link rel="stylesheet" href="/assets/site.css?v=25">
-<link rel="stylesheet" href="/assets/guide.css?v=4">
+<link rel="stylesheet" href="/assets/site.css?v=26">
+<link rel="stylesheet" href="/assets/guide.css?v=5">
 </head>
 <body>
 
@@ -38,7 +38,7 @@
         <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
       </button>
       <a class="brand" href="/">
-        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <picture><source type="image/webp" srcset="/assets/icon-64.webp?v=4"><img src="/assets/icon-64.png?v=4" width="28" height="28" decoding="async" alt=""></picture>
         <span>Noteelus</span>
       </a>
       <a class="guide-pill" href="/guide/pt-br/">Guia</a>
@@ -51,12 +51,12 @@
         </span>
         <span class="guide-search-kbd">⌘K</span>
       </button>
-      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="Escuro" title="Alternar Claro / Escuro">
+      <button type="button" class="icon-btn icon-only" data-theme-toggle data-label-light="Claro" data-label-dark="Escuro" aria-pressed="false" aria-label="Escuro" title="Alternar Claro / Escuro">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
       </button>
       <div class="lang-menu" data-lang-menu><button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Idioma" title="Idioma"><svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg><span class="lang-name-full" data-lang-full>Português (Brasil)</span><span class="lang-name-short" data-lang-short>PT</span><svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg></button><div class="lang-popover" data-lang-popover role="listbox" aria-label="Idioma" hidden><button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="false"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="false"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="false"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="false"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="true"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="false"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="false"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button></div></div>
       <span class="tools-sep" aria-hidden="true"></span>
-      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+      <a class="btn small" href="/download/" data-i18n="nav.download">Baixar</a>
     </div>
   </div>
 </header>
@@ -79,7 +79,7 @@
     <h1>Agenda semanal e ímãs</h1>
     <p class="guide-lead">Organize sua semana com ímãs reutilizáveis, tarefas, notas do dia, um painel lateral para notas e Google Agenda opcional.</p>
     <p>Organize sua semana em um quadro único reunindo compromissos, ímãs reutilizáveis, tarefas, notas ligadas a dias e seu foco semanal.</p>
-<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-agenda.jpg" loading="lazy" decoding="async" alt="Agenda semanal do Noteelus com barra de ímãs, sete colunas diárias com horários, tarefas, notas do dia, ímãs posicionados e a faixa inferior Esta semana."><img class="theme-dark" src="/assets/guide/guide-agenda-dark.jpg" loading="lazy" decoding="async" alt="Agenda semanal do Noteelus com barra de ímãs, sete colunas diárias com horários, tarefas, notas do dia, ímãs posicionados e a faixa inferior Esta semana."></div><figcaption>Agenda semanal no computador em modo Colunas com horários, ímãs, notas do dia e faixa Esta semana.</figcaption></figure>
+<figure class="guide-figure"><div class="frame"><picture class="theme-light"><source type="image/avif" srcset="/assets/guide/guide-agenda-800.avif 800w, /assets/guide/guide-agenda.avif 1600w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-agenda.jpg" width="1600" height="1058" loading="lazy" decoding="async" alt="Agenda semanal do Noteelus com barra de ímãs, sete colunas diárias com horários, tarefas, notas do dia, ímãs posicionados e a faixa inferior Esta semana."></picture><picture class="theme-dark"><source type="image/avif" srcset="/assets/guide/guide-agenda-dark-800.avif 800w, /assets/guide/guide-agenda-dark.avif 1600w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-agenda-dark.jpg" width="1600" height="1058" loading="lazy" decoding="async" alt="Agenda semanal do Noteelus com barra de ímãs, sete colunas diárias com horários, tarefas, notas do dia, ímãs posicionados e a faixa inferior Esta semana."></picture></div><figcaption>Agenda semanal no computador em modo Colunas com horários, ímãs, notas do dia e faixa Esta semana.</figcaption></figure>
 <h2 id="1-abrir-e-navegar-na-agenda">1. Abrir e navegar na Agenda<a class="guide-anchor" href="#1-abrir-e-navegar-na-agenda" aria-label="Link para 1. Abrir e navegar na Agenda">#</a></h2>
 <ul><li><strong>Abrir a Agenda</strong>: Clique no ícone de calendário na parte inferior da barra lateral esquerda ou pressione <kbd>⇧⌘A</kbd> (macOS) / <kbd>Ctrl+Shift+A</kbd> (Windows e Linux).</li><li><strong>Modo Colunas ou Lista</strong>: Alterne entre <strong>Colunas</strong> (7 dias lado a lado com linha horária) e <strong>Lista</strong> (faixas horizontais com painel Foco ao lado) no canto superior direito. Em janelas estreitas, o modo <strong>Lista</strong> compacto é ativado automaticamente.</li><li><strong>Ir para qualquer data</strong>: Use <code>&lt;</code> / <code>&gt;</code> ou clique no título da data (<code>Quinta-feira 10 Dezembro 2026</code>) para voltar a <strong>Hoje</strong> ou pular para uma semana, mês ou ano.</li><li><strong>No celular</strong>: No Android, o botão de alternância na barra troca entre visualização <strong>Dia</strong> e <strong>Semana</strong>.</li></ul>
 <h2 id="2-ímãs-reutilizáveis-e-notas-do-dia">2. Ímãs reutilizáveis e notas do dia<a class="guide-anchor" href="#2-ímãs-reutilizáveis-e-notas-do-dia" aria-label="Link para 2. Ímãs reutilizáveis e notas do dia">#</a></h2>
@@ -116,21 +116,21 @@
 
 <footer class="site-footer">
   <nav class="foot-links">
-    <a href="/" data-i18n="foot.home">Home</a>
-    <a href="/guide/pt-br/" data-i18n="nav.guide">Guide</a>
-    <a href="/community/" data-i18n="nav.community">Community</a>
-    <a href="/download/" data-i18n="nav.download">Download</a>
-    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
-    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
-    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="/" data-i18n="foot.home">Início</a>
+    <a href="/guide/pt-br/" data-i18n="nav.guide">Guia</a>
+    <a href="/community/" data-i18n="nav.community">Comunidade</a>
+    <a href="/download/" data-i18n="nav.download">Baixar</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Novidades</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Privacidade</a>
+    <a href="/terms.html" data-i18n="foot.terms">Termos de uso</a>
     <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
     <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
   </nav>
   <div>© 2026 Noteelus</div>
 </footer>
 
-<script src="/assets/i18n.js?v=19"></script>
-<script src="/assets/site.js?v=14"></script>
-<script src="/assets/guide.js?v=2"></script>
+<script src="/assets/i18n.js?v=20" defer></script>
+<script src="/assets/site.js?v=15" defer></script>
+<script src="/assets/guide.js?v=2" defer></script>
 </body>
 </html>

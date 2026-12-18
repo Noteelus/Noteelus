@@ -285,6 +285,83 @@ def build_manifest(
     raise RuntimeError("Could not fetch published GitHub release and no local complete release exists in dist/.")
 
 
+def _format_mb(size: int | None) -> str:
+    if not size:
+        return ""
+    mb = round(size / (1024 * 1024))
+    return f"{mb} MB" if mb > 0 else f"{max(1, round(size / 1024))} KB"
+
+
+def sync_download_html(manifest: dict, download_html_path: pathlib.Path) -> None:
+    if not download_html_path.is_file():
+        return
+    ver = manifest.get("version")
+    assets = manifest.get("assets")
+    if not isinstance(ver, str) or not isinstance(assets, dict):
+        return
+    seed_assets = {}
+    for k in ("mac-apple-silicon", "mac-intel", "windows", "android"):
+        item = assets.get(k)
+        if isinstance(item, dict):
+            seed_assets[k] = {"name": item.get("name"), "url": item.get("url"), "size": item.get("size")}
+    seed_json = json.dumps({"version": ver, "assets": seed_assets}, separators=(",", ":"))
+    text = download_html_path.read_text(encoding="utf-8")
+    text = re.sub(
+        r'<script id="nl-release-seed">[\s\S]*?</script>',
+        f'<script id="nl-release-seed">window.__nlRelease={seed_json};</script>',
+        text,
+        count=1,
+    )
+    text = re.sub(
+        r'(<span class="os-badge" id="release-version">)[^<]*(</span>)',
+        rf"\g<1>v{ver}\g<2>",
+        text,
+        count=1,
+    )
+    mac = seed_assets.get("mac-apple-silicon") or {}
+    if mac.get("url"):
+        text = re.sub(
+            r'(id="os-primary-cta"[^>]*\bhref=")[^"]*(")',
+            rf"\g<1>{mac['url']}\g<2>",
+            text,
+            count=1,
+        )
+    if mac.get("name"):
+        sz = _format_mb(mac.get("size"))
+        meta_txt = f"{mac['name']} · {sz}" if sz else mac["name"]
+        text = re.sub(
+            r'(<p class="dl-file-meta" id="detected-file-meta">)[^<]*(</p>)',
+            rf"\g<1>{meta_txt}\g<2>",
+            text,
+            count=1,
+        )
+    row_map = [
+        ("mac", seed_assets.get("mac-apple-silicon")),
+        ("mac-intel", seed_assets.get("mac-intel")),
+        ("win", seed_assets.get("windows")),
+        ("android", seed_assets.get("android")),
+    ]
+    for dom_key, item in row_map:
+        if not item:
+            continue
+        sz = _format_mb(item.get("size"))
+        if sz:
+            text = re.sub(
+                rf'(<span class="dl-row-size" id="size-{re.escape(dom_key)}">)[^<]*(</span>)',
+                rf"\g<1>{sz}\g<2>",
+                text,
+                count=1,
+            )
+        if item.get("url"):
+            text = re.sub(
+                rf'(id="dl-{re.escape(dom_key)}"[^>]*\bhref=")[^"]*(")',
+                rf"\g<1>{item['url']}\g<2>",
+                text,
+                count=1,
+            )
+    download_html_path.write_text(text, encoding="utf-8")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Build site/update.json from CHANGELOG.md and dist/")
     parser.add_argument("--dist", type=pathlib.Path, default=DEFAULT_DIST, help="Directory with built installers")
@@ -305,6 +382,8 @@ def main():
     )
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    if args.out.resolve() == DEFAULT_OUT.resolve():
+        sync_download_html(manifest, SITE_DIR / "download" / "index.html")
     present = sum(1 for a in manifest["assets"].values() if a["sha256"] is not None)
     print(f"Wrote {args.out} (v{manifest['version']}, {present}/{len(manifest['assets'])} checksums)")
 

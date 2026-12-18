@@ -14,8 +14,8 @@
 <link rel="alternate" hreflang="fr" href="https://noteelus.github.io/guide/fr/ai-assistants-mcp/">
 <link rel="alternate" hreflang="tr" href="https://noteelus.github.io/guide/tr/ai-assistants-mcp/">
 <link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/guide/ai-assistants-mcp/">
-<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
-<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=4">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=4">
 <meta name="theme-color" content="#FAF9F5">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Noteelus">
@@ -29,8 +29,8 @@
 <script>
 (function(){try{var p=new URLSearchParams(location.search).get('lang');var s=p||localStorage.getItem('noteelus_lang');var m=function(t){if(!t)return'';var n=String(t).trim().replace(/_/g,'-').toLowerCase();if(n==='zh'||n==='zh-cn'||n.indexOf('zh-hans')===0)return'zh-cn';if(n==='pt'||n==='pt-br'||n.indexOf('pt-br-')===0)return'pt-br';if(n==='ru'||n.indexOf('ru-')===0)return'ru';if(n==='es'||n.indexOf('es-')===0)return'es';if(n==='fr'||n.indexOf('fr-')===0)return'fr';if(n==='tr'||n.indexOf('tr-')===0)return'tr';if(n==='en'||n.indexOf('en-')===0)return'en';return'';};var c=m(s);if(!c){var ls=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||navigator.userLanguage||'en'];for(var i=0;i<ls.length;i++){c=m(ls[i]);if(c)break;}}if(c&&c!=='en'){var sl=document.documentElement.getAttribute('data-guide-slug')||'';location.replace('/guide/'+c+'/'+(sl?sl+'/':'')+location.hash);}}catch(_){}})();
 </script>
-<link rel="stylesheet" href="/assets/site.css?v=25">
-<link rel="stylesheet" href="/assets/guide.css?v=4">
+<link rel="stylesheet" href="/assets/site.css?v=26">
+<link rel="stylesheet" href="/assets/guide.css?v=5">
 </head>
 <body>
 
@@ -41,7 +41,7 @@
         <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
       </button>
       <a class="brand" href="/">
-        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <picture><source type="image/webp" srcset="/assets/icon-64.webp?v=4"><img src="/assets/icon-64.png?v=4" width="28" height="28" decoding="async" alt=""></picture>
         <span>Noteelus</span>
       </a>
       <a class="guide-pill" href="/guide/">Guide</a>
@@ -54,7 +54,7 @@
         </span>
         <span class="guide-search-kbd">⌘K</span>
       </button>
-      <button type="button" class="icon-btn icon-only" data-theme-toggle aria-pressed="false" aria-label="Dark" title="Toggle Light / Dark">
+      <button type="button" class="icon-btn icon-only" data-theme-toggle data-label-light="Light" data-label-dark="Dark" aria-pressed="false" aria-label="Dark" title="Toggle Light / Dark">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
       </button>
       <div class="lang-menu" data-lang-menu><button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Language" title="Language"><svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg><span class="lang-name-full" data-lang-full>English</span><span class="lang-name-short" data-lang-short>EN</span><svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg></button><div class="lang-popover" data-lang-popover role="listbox" aria-label="Language" hidden><button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="true"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="false"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="false"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="false"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="false"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="false"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="false"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button></div></div>
@@ -83,7 +83,7 @@
     <p class="guide-lead">Connect local AI assistants such as Claude, Cursor, or Antigravity to your notes, live formulas, agenda, and attachments.</p>
     <p>Connect local AI assistants such as Claude Desktop, Claude Code, Cursor, or Antigravity directly to your Noteelus notes, live formulas, Weekly Agenda, and attachments on macOS and Windows.</p>
 <p>Everything runs locally on your computer through the Model Context Protocol (MCP). Your data never passes through a Noteelus cloud server, and MCP stays turned off until you explicitly enable it.</p>
-<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-mcp-server.jpg" loading="lazy" decoding="async" alt="Noteelus AI Connector (MCP) settings showing server controls, permissions, Space filters, one-click assistant setup for Claude Desktop, Cursor, Claude Code, and Antigravity, manual connection buttons, recent activity log, and a floating MCP edit notification."><img class="theme-dark" src="/assets/guide/guide-mcp-server-dark.jpg" loading="lazy" decoding="async" alt="Noteelus AI Connector (MCP) settings showing server controls, permissions, Space filters, one-click assistant setup for Claude Desktop, Cursor, Claude Code, and Antigravity, manual connection buttons, recent activity log, and a floating MCP edit notification."></div><figcaption>Enable the local MCP server in Settings -&gt; AI Connector (MCP), choose which Spaces and permissions to expose, and connect supported AI apps in one click.</figcaption></figure>
+<figure class="guide-figure"><div class="frame"><picture class="theme-light"><source type="image/avif" srcset="/assets/guide/guide-mcp-server-800.avif 800w, /assets/guide/guide-mcp-server.avif 1400w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-mcp-server.jpg" width="1400" height="998" loading="lazy" decoding="async" alt="Noteelus AI Connector (MCP) settings showing server controls, permissions, Space filters, one-click assistant setup for Claude Desktop, Cursor, Claude Code, and Antigravity, manual connection buttons, recent activity log, and a floating MCP edit notification."></picture><picture class="theme-dark"><source type="image/avif" srcset="/assets/guide/guide-mcp-server-dark-800.avif 800w, /assets/guide/guide-mcp-server-dark.avif 1400w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-mcp-server-dark.jpg" width="1400" height="998" loading="lazy" decoding="async" alt="Noteelus AI Connector (MCP) settings showing server controls, permissions, Space filters, one-click assistant setup for Claude Desktop, Cursor, Claude Code, and Antigravity, manual connection buttons, recent activity log, and a floating MCP edit notification."></picture></div><figcaption>Enable the local MCP server in Settings -&gt; AI Connector (MCP), choose which Spaces and permissions to expose, and connect supported AI apps in one click.</figcaption></figure>
 <h2 id="1-enable-connect-in-one-click">1. Enable &amp; Connect in One Click<a class="guide-anchor" href="#1-enable-connect-in-one-click" aria-label="Link to 1. Enable &amp; Connect in One Click">#</a></h2>
 <ol><li>Open <strong>Settings → AI Connector (MCP)</strong> on desktop.</li><li>Turn on <strong>Enable local MCP server</strong>. Noteelus starts a local server bound strictly to <code>127.0.0.1</code> (default port <code>41731</code>) and displays a green <strong>Listening</strong> status pill.</li><li>Under <strong>Connect an AI assistant</strong>, click <strong>Install</strong> next to <strong>Claude Desktop</strong>, <strong>Cursor</strong>, <strong>Claude Code</strong>, or <strong>Antigravity</strong>. Noteelus updates that app&#x27;s MCP configuration file cleanly while preserving any other MCP servers you already use.</li><li>Restart your AI assistant (or reload its MCP servers) so the <code>noteelus</code> tools appear.</li></ol>
 <p>If Noteelus is closed when your assistant calls a tool, the <code>Noteelus --mcp</code> launcher wakes Noteelus quietly in the menu bar or system tray and relays the request.</p>
@@ -151,8 +151,8 @@
   <div>© 2026 Noteelus</div>
 </footer>
 
-<script src="/assets/i18n.js?v=19"></script>
-<script src="/assets/site.js?v=14"></script>
-<script src="/assets/guide.js?v=2"></script>
+<script src="/assets/i18n.js?v=20" defer></script>
+<script src="/assets/site.js?v=15" defer></script>
+<script src="/assets/guide.js?v=2" defer></script>
 </body>
 </html>

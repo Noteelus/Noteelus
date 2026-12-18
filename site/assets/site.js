@@ -16,16 +16,52 @@
     return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   }
 
+  // Video bytes wait for the window load event so they never compete with the LCP poster,
+  // CSS, or above-the-fold images. Posters are attached lazily too (except the hero's).
+  var pageLoaded = document.readyState === "complete";
+
+  // Videos marked data-small ship 720 px variants (name-720.ext) for phones and narrow columns.
+  function wantsSmall(v) {
+    if (!v.hasAttribute("data-small")) return false;
+    if (v.dataset.small) return v.dataset.small === "1";
+    var small;
+    if (v.hasAttribute("data-eager-video") && typeof window.__nlHeroSmall === "boolean") {
+      small = window.__nlHeroSmall; // same decision as the <head> poster preload
+    } else {
+      var w = v.clientWidth || (v.parentNode && v.parentNode.clientWidth) || window.innerWidth;
+      small = w * Math.min(window.devicePixelRatio || 1, 2) <= 800;
+    }
+    v.dataset.small = small ? "1" : "0";
+    return small;
+  }
+
+  function sized(v, url) {
+    return url && wantsSmall(v) ? url.replace(/(\.[a-z0-9]+)(\?[^#]*)?$/i, "-720$1$2") : url;
+  }
+
   function resolveVideoSrc(v, isDark) {
     if (supportsWebm) {
       var webm = isDark ? v.getAttribute("data-webm-dark") : v.getAttribute("data-webm-light");
-      if (webm) return webm;
+      if (webm) return sized(v, webm);
     }
-    return isDark ? v.getAttribute("data-src-dark") : v.getAttribute("data-src-light");
+    return sized(v, isDark ? v.getAttribute("data-src-dark") : v.getAttribute("data-src-light"));
+  }
+
+  function setPoster(v, url) {
+    if (url && v.getAttribute("poster") !== url) {
+      v.setAttribute("poster", url);
+      v.style.backgroundImage = "url(" + url + ")";
+    }
   }
 
   function hydrateVideo(v) {
-    var pending = v.dataset ? v.dataset.pendingSrc : null;
+    if (!v.dataset) return;
+    if (v.dataset.pendingPoster) {
+      setPoster(v, v.dataset.pendingPoster);
+      delete v.dataset.pendingPoster;
+    }
+    if (!pageLoaded) return;
+    var pending = v.dataset.pendingSrc;
     if (pending) {
       if (v.getAttribute("src") !== pending) {
         v.setAttribute("src", pending);
@@ -39,16 +75,21 @@
     var isDark = theme === "dark";
     document.querySelectorAll("video[data-src-light][data-src-dark]").forEach(function (v) {
       var targetSrc = resolveVideoSrc(v, isDark);
-      var targetPoster = isDark ? v.getAttribute("data-poster-dark") : v.getAttribute("data-poster-light");
-      if (targetPoster && v.getAttribute("poster") !== targetPoster) {
-        v.setAttribute("poster", targetPoster);
-        v.style.backgroundImage = "url(" + targetPoster + ")";
-      }
-      if (!targetSrc) return;
+      var targetPoster = sized(v, isDark ? v.getAttribute("data-poster-dark") : v.getAttribute("data-poster-light"));
       var currentSrc = v.getAttribute("src");
       var rect = v.getBoundingClientRect();
       var nearViewport = rect.height > 0 && rect.top < window.innerHeight * 1.35 && rect.bottom > -window.innerHeight * 0.35;
-      var shouldLoadNow = v.hasAttribute("data-eager-video") || Boolean(currentSrc) || (nearViewport && !v.closest("[hidden]"));
+      var visible = nearViewport && !v.closest("[hidden]");
+      if (targetPoster) {
+        if (v.hasAttribute("poster") || v.hasAttribute("data-eager-video") || visible) {
+          setPoster(v, targetPoster);
+          delete v.dataset.pendingPoster;
+        } else {
+          v.dataset.pendingPoster = targetPoster;
+        }
+      }
+      if (!targetSrc) return;
+      var shouldLoadNow = Boolean(currentSrc) || (pageLoaded && (v.hasAttribute("data-eager-video") || visible));
       if (!shouldLoadNow) {
         if (v.dataset) v.dataset.pendingSrc = targetSrc;
         return;
@@ -74,10 +115,14 @@
       try { localStorage.setItem("noteelus_theme", theme); } catch (_) {}
     }
     var lang = root.lang || "en";
-    var d = window.NoteelusI18n && window.NoteelusI18n.dict && (window.NoteelusI18n.dict[lang] || window.NoteelusI18n.dict.en);
+    var i18nDicts = window.NoteelusI18n && window.NoteelusI18n.dict;
+    var exactDict = i18nDicts && i18nDicts[lang];
+    var fallbackDict = i18nDicts && i18nDicts.en;
     document.querySelectorAll("[data-theme-toggle]").forEach(function (btn) {
       btn.setAttribute("aria-pressed", theme === "dark" ? "true" : "false");
-      var nextTxt = d ? (theme === "dark" ? d["theme.light"] : d["theme.dark"]) : (theme === "dark" ? "Light" : "Dark");
+      var attrLbl = btn.getAttribute(theme === "dark" ? "data-label-light" : "data-label-dark");
+      var d = exactDict || (!attrLbl && fallbackDict) || null;
+      var nextTxt = d ? (theme === "dark" ? d["theme.light"] : d["theme.dark"]) : (attrLbl || (theme === "dark" ? "Light" : "Dark"));
       btn.setAttribute("aria-label", nextTxt);
       btn.setAttribute("title", nextTxt);
       var lbl = btn.querySelector("[data-theme-label]");
@@ -92,6 +137,13 @@
     if (savedTheme === "dark" || savedTheme === "light") initialTheme = savedTheme;
   } catch (_) {}
   applyTheme(initialTheme, false);
+
+  if (!pageLoaded) {
+    window.addEventListener("load", function () {
+      pageLoaded = true;
+      syncThemeVideos(document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light");
+    });
+  }
 
   if (window.matchMedia) {
     var mq = window.matchMedia("(prefers-color-scheme: dark)");
@@ -128,7 +180,9 @@
           var vid = v.querySelector("video");
           if (vid) {
             if (active && !reduceMotion) {
+              pageLoaded = true; // explicit user request: load right away
               hydrateVideo(vid);
+              if (!vid.getAttribute("src")) syncThemeVideos(document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light");
               var p = vid.play();
               if (p && p.catch) p.catch(function () {});
             } else {
@@ -144,16 +198,22 @@
     videos.forEach(function (v) {
       if (v.poster) v.style.backgroundImage = "url(" + v.poster + ")";
     });
-    if (!reduceMotion && "IntersectionObserver" in window && videos.length) {
+    if ("IntersectionObserver" in window && videos.length) {
       var io = new IntersectionObserver(function (entries) {
         entries.forEach(function (e) {
           var v = e.target;
           var insideHidden = v.closest("[hidden]");
           if (e.isIntersecting && !insideHidden) {
+            if (v.dataset && v.dataset.pendingPoster) {
+              setPoster(v, v.dataset.pendingPoster);
+              delete v.dataset.pendingPoster;
+            }
+            if (reduceMotion) return;
             hydrateVideo(v);
+            if (!v.getAttribute("src")) return;
             var p = v.play();
             if (p && p.catch) p.catch(function () {});
-          } else {
+          } else if (!reduceMotion) {
             v.pause();
           }
         });
@@ -272,7 +332,16 @@
 
     // Platform + Architecture Auto-Detection & GitHub Releases Loader (/download/)
     var detected = detectPlatformAndArch();
-    var releaseState = { tag: null, assets: null };
+    var seeded = window.__nlRelease || null;
+    var releaseState = {
+      tag: seeded && seeded.version ? "v" + seeded.version : null,
+      assets: seeded && seeded.assets ? {
+        mac: seeded.assets["mac-apple-silicon"] || null,
+        "mac-intel": seeded.assets["mac-intel"] || null,
+        win: seeded.assets.windows || null,
+        android: seeded.assets.android || null
+      } : null
+    };
 
     function currentDict() {
       var lang = document.documentElement.lang || "en";
@@ -373,12 +442,14 @@
           ctaEl.href = activeAsset && activeAsset.url ? activeAsset.url : FALLBACK_RELEASES;
         }
         if (fileMetaEl) {
+          fileMetaEl.hidden = false;
           if (activeAsset && activeAsset.name) {
             var sz = formatBytes(activeAsset.size);
             fileMetaEl.textContent = sz ? activeAsset.name + " · " + sz : activeAsset.name;
-            fileMetaEl.hidden = false;
+            fileMetaEl.classList.remove("is-empty");
           } else {
-            fileMetaEl.hidden = true;
+            fileMetaEl.textContent = "\u00a0";
+            fileMetaEl.classList.add("is-empty");
           }
         }
         if (guideEl && d && d[meta.guide]) guideEl.innerHTML = d[meta.guide];
@@ -410,8 +481,9 @@
         var s = document.getElementById("size-" + p);
         if (s) {
           var txt = asset ? formatBytes(asset.size) : "";
-          s.textContent = txt;
-          s.hidden = !txt;
+          s.hidden = false;
+          s.textContent = txt || "\u00a0";
+          s.classList.toggle("is-empty", !txt);
         }
       });
     }
