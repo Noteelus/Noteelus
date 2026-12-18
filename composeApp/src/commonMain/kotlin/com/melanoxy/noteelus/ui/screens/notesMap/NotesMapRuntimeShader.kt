@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.ui.screens.notesMap
 
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.drawscope.DrawScope
 
 /**
  * Platform-agnostic runtime fragment shader handle backed by Skia [org.jetbrains.skia.RuntimeEffect]
@@ -10,6 +11,7 @@ import androidx.compose.ui.graphics.ShaderBrush
  * to fall back smoothly to layered Compose Canvas brushes.
  */
 internal interface NotesMapShaderHandle {
+    val supportsOffscreenBitmap: Boolean get() = true
     fun setFloat(name: String, v0: Float)
     fun setFloat2(name: String, v0: Float, v1: Float)
     fun setFloat3(name: String, v0: Float, v1: Float, v2: Float)
@@ -18,3 +20,5 @@ internal interface NotesMapShaderHandle {
 }
 
 internal expect fun compileNotesMapShader(sksl: String): NotesMapShaderHandle?
+
+internal expect fun DrawScope.supportsRuntimeShaderOnCanvas(): Boolean
