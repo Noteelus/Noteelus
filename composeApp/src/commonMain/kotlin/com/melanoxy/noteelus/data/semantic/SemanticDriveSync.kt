@@ -170,7 +170,8 @@ class SemanticDriveSyncService(
         val remoteFile: DriveFile? = accountDrive.listSemanticIndexFiles(spaceFolderId).firstOrNull()
         val remoteSnapshot: SemanticIndexSnapshotV1? = remoteFile?.let { file ->
             val raw = runCatching { accountDrive.download(file.id) }.getOrNull() ?: return@let null
-            runCatching { semanticSyncJson.decodeFromString<SemanticIndexSnapshotV1>(raw) }.getOrNull()
+            val json = decodeSemanticSnapshotWire(raw) ?: return@let null
+            runCatching { semanticSyncJson.decodeFromString<SemanticIndexSnapshotV1>(json) }.getOrNull()
         }
 
         if (remoteSnapshot == null && localDtos.isEmpty()) return
@@ -202,7 +203,8 @@ class SemanticDriveSyncService(
             entries = mergedDtos,
         )
         if (remoteFile == null || outSnapshot.entries != remoteSnapshot?.entries) {
-            val encoded = semanticSyncJson.encodeToString(SemanticIndexSnapshotV1.serializer(), outSnapshot)
+            val encodedJson = semanticSyncJson.encodeToString(SemanticIndexSnapshotV1.serializer(), outSnapshot)
+            val encoded = encodeSemanticSnapshotWire(encodedJson)
             val props = mapOf(
                 DRIVE_KIND to DRIVE_KIND_SEMANTIC_INDEX,
                 DRIVE_UUID to space.syncUuid,
@@ -242,7 +244,8 @@ class SemanticDriveSyncService(
         val remoteFile: DriveFile? = accountDrive.listSealedSemanticIndexFiles(containerFolderId).firstOrNull()
         val remoteSnapshot: SemanticIndexSnapshotV1? = remoteFile?.let { file ->
             val raw = runCatching { accountDrive.download(file.id) }.getOrNull() ?: return@let null
-            runCatching { semanticSyncJson.decodeFromString<SemanticIndexSnapshotV1>(raw) }.getOrNull()
+            val json = decodeSemanticSnapshotWire(raw) ?: return@let null
+            runCatching { semanticSyncJson.decodeFromString<SemanticIndexSnapshotV1>(json) }.getOrNull()
         }
 
         if (remoteSnapshot == null && localDtos.isEmpty()) return
@@ -274,7 +277,8 @@ class SemanticDriveSyncService(
             entries = mergedDtos,
         )
         if (remoteFile == null || outSnapshot.entries != remoteSnapshot?.entries) {
-            val encoded = semanticSyncJson.encodeToString(SemanticIndexSnapshotV1.serializer(), outSnapshot)
+            val encodedJson = semanticSyncJson.encodeToString(SemanticIndexSnapshotV1.serializer(), outSnapshot)
+            val encoded = encodeSemanticSnapshotWire(encodedJson)
             val props = mapOf(
                 DRIVE_KIND to DRIVE_KIND_SEALED_SEMANTIC_INDEX,
                 DRIVE_UUID to containerUuid,

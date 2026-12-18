@@ -9,11 +9,7 @@ import com.melanoxy.noteelus.data.local.dao.DocumentFileDao
 import com.melanoxy.noteelus.data.local.dao.SemanticVectorDao
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.holdsItsText
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_MODALITY_AUDIO
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_MODALITY_IMAGE
 import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_MODALITY_SEALED
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_MODALITY_TEXT
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_MODALITY_VIDEO
 import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_FILE
 import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_NOTE
 import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_SEALED_FILE
@@ -29,8 +25,12 @@ import com.melanoxy.noteelus.data.services.MediaEditorEngine
 import com.melanoxy.noteelus.data.services.galleryKindOf
 import com.melanoxy.noteelus.data.services.memoryForAnImport
 import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.notee.NoteeBlock
+import com.melanoxy.noteelus.notee.noteeBoardKindOf
 import com.melanoxy.noteelus.notee.noteeEmbedSpansOf
 import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
+import com.melanoxy.noteelus.notee.parseNoteeBlocksUnprobed
+import com.melanoxy.noteelus.notee.parseNoteeBoardFence
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -56,13 +56,23 @@ import kotlin.time.Clock
 private const val INDEX_DEBOUNCE_MILLIS = 1_500L
 private const val MAX_PLAIN_TEXT_INDEX_BYTES = 512 * 1024
 private val STRUCTURED_DOC_EXTENSIONS = setOf("pdf", "docx", "odt", "rtf", "html", "htm", "xhtml")
-private val TEXT_ATTACHMENT_EXTENSIONS = setOf(
-    "pdf", "docx", "odt", "rtf", "html", "htm", "xhtml",
-    "txt", "md", "markdown", "json", "csv", "tsv", "xml", "yaml", "yml",
+private val TEXT_ATTACHMENT_EXTENSIONS =
+    STRUCTURED_DOC_EXTENSIONS +
+        DesktopAttachmentExtractor.OFFICE_ARCHIVE_EXTENSIONS +
+        DesktopAttachmentExtractor.PLAIN_CODE_AND_TEXT_EXTENSIONS
+
+private val INLINE_STORED_EMBED_RE = Regex("""!\[([^\]]*)\]\(([^)\s]+)\)""")
+
+private data class DocumentFileMeta(
+    val fileName: String,
+    val description: String?,
 )
 
 private data class IndexTargetNote(
     val note: NoteEntity,
+    val resolvedTitle: String,
+    val resolvedContent: String,
+    val pathLabel: String,
     val spaceUuid: String,
     val containerUuid: String?, // null for plain
     val isEncrypted: Boolean,
@@ -71,15 +81,30 @@ private data class IndexTargetNote(
 private data class IndexTargetAttachment(
     val storedName: String,
     val displayName: String,
-    val legend: String?,
+    val description: String?,
+    val legends: List<String>,
+    val hostNoteTitles: List<String>,
     val spaceUuid: String,
     val containerUuid: String?, // null for plain
     val isEncrypted: Boolean,
-)
+) {
+    val primaryLegend: String? get() = legends.firstOrNull()
+}
 
 /**
  * Incremental background indexer on Desktop for plain notes/attachments and unlocked encrypted containers.
- * Strictly skips `isKeychain` containers and trashed notes; pauses when `AppLock` is locked.
+ *
+ * Key optimizations & extraction capabilities:
+ * - Batch-decrypts unlocked sealed notes once per pass (never 2×N sequential DB/vault calls).
+ * - Uses head+tail [fastFileFingerprint] / [fastReaderFingerprint] for ALL attachments before loading
+ *   full bytes into RAM, avoiding repeated multi-MB reads and MD5 hashing on unchanged files.
+ * - Extracts attachments from standalone embed lines, inline embeds (lists/quotes/paragraphs), maps,
+ *   AND whiteboard fences (`board` / `board-canvas`).
+ * - Indexes notes with Space/Container/Folder path context and section-heading continuation chunks.
+ * - Indexes PDFs page-by-page via PDFBox (recording 1-based page numbers in `lineNumber`) with an
+ *   automatic Vision fallback for scanned image-only PDFs; supports XLSX/PPTX/ODS/ODP and code files.
+ * - Passes cleaned multimodal titles (filtering noisy camera/screenshot names) to Vision/Video/Audio.
+ * - Strictly skips `isKeychain` containers and trashed notes; pauses when `AppLock` is locked.
  */
 class DesktopSemanticIndexer(
     private val noteRepository: NoteRepository,
@@ -97,6 +122,7 @@ class DesktopSemanticIndexer(
     private val lanLocalMediaVersion: StateFlow<Long>? = null,
     private val scope: CoroutineScope,
     private val clock: Clock = Clock.System,
+    private val onIndexMutated: () -> Unit = {},
 ) {
     private val indexMutex = Mutex()
     private var observerJob: Job? = null
@@ -153,10 +179,14 @@ class DesktopSemanticIndexer(
         val audioReady = cfg.audioEnabled && packs[SemanticPackKind.AUDIO] is SemanticPackState.Installed
 
         val tree = noteRepository.getSpacesTreeFlow().first()
-        val fileNames: Map<String, String> = documentFileDao?.getAllDocumentFilesFlow()?.first()?.associate {
-            it.filePath.substringAfterLast('/').substringAfterLast('\\') to it.fileName
+        val fileMetaByStored: Map<String, DocumentFileMeta> = documentFileDao?.getAllDocumentFilesFlow()?.first()?.associate {
+            val stored = it.filePath.substringAfterLast('/').substringAfterLast('\\')
+            stored to DocumentFileMeta(
+                fileName = it.fileName,
+                description = it.fileDescription?.takeIf { d -> d.isNotBlank() },
+            )
         }.orEmpty()
-        val (noteTargets, attachmentTargets, lockedContainerUuids) = collectTargets(tree, fileNames)
+        val (noteTargets, attachmentTargets, lockedContainerUuids) = collectTargets(tree, fileMetaByStored)
 
         val totalWork = noteTargets.size + attachmentTargets.size
         val existingRows = vectorDao.getAllLive()
@@ -195,13 +225,8 @@ class DesktopSemanticIndexer(
                 if (appLock?.state?.value?.isLocked == true) break
                 processed++
                 val ownerKind = if (target.isEncrypted) SEMANTIC_OWNER_SEALED_NOTE else SEMANTIC_OWNER_NOTE
-                val resolvedNote = if (target.note.holdsItsText) {
-                    target.note
-                } else {
-                    noteRepository.withTheirTexts(listOf(target.note)).firstOrNull() ?: continue
-                }
-                val contentHash = sha256Hex("${modelVersion}|n3|${resolvedNote.title}|${resolvedNote.content}")
-                val currentRows = existingByOwner[ownerKind to resolvedNote.uuid].orEmpty()
+                val contentHash = sha256Hex("${modelVersion}|n4|${target.pathLabel}|${target.resolvedTitle}|${target.resolvedContent}")
+                val currentRows = existingByOwner[ownerKind to target.note.uuid].orEmpty()
                 if (!forceRebuild && currentRows.isNotEmpty() && currentRows.all { it.contentHash == contentHash && it.modelVersion == modelVersion }) {
                     continue
                 }
@@ -210,13 +235,13 @@ class DesktopSemanticIndexer(
                     isIndexing = true,
                     indexedCount = processed,
                     totalCount = totalWork,
-                    currentLabel = resolvedNote.title.ifBlank { null },
+                    currentLabel = target.resolvedTitle.ifBlank { null },
                 )
 
-                val chunks = SemanticTextChunker.chunkNote(resolvedNote.title, resolvedNote.content)
+                val chunks = SemanticTextChunker.chunkNote(target.resolvedTitle, target.resolvedContent)
                 if (chunks.isEmpty()) {
                     if (currentRows.isNotEmpty()) {
-                        vectorDao.markDeletedByOwner(ownerKind, resolvedNote.uuid, now)
+                        vectorDao.markDeletedByOwner(ownerKind, target.note.uuid, now)
                         mutated = true
                     }
                     continue
@@ -224,17 +249,21 @@ class DesktopSemanticIndexer(
 
                 val newEntities = ArrayList<SemanticVectorEntity>(chunks.size)
                 for (chunk in chunks) {
-                    val vec = engine.embedDocument(resolvedNote.title, chunk.text)
+                    val vec = engine.embedDocument(
+                        title = target.resolvedTitle,
+                        content = chunk.text,
+                        pathContext = target.pathLabel,
+                    )
                     val quantized = SemanticVectorCodec.quantizeInt8(vec)
                     val itemKey = if (target.isEncrypted) {
-                        "sealed-note:${target.containerUuid}:${resolvedNote.uuid}:${chunk.chunkIndex}"
+                        "sealed-note:${target.containerUuid}:${target.note.uuid}:${chunk.chunkIndex}"
                     } else {
-                        "note:${resolvedNote.uuid}:${chunk.chunkIndex}"
+                        "note:${target.note.uuid}:${chunk.chunkIndex}"
                     }
                     val entity = buildEntity(
                         itemKey = itemKey,
                         ownerKind = ownerKind,
-                        ownerUuid = resolvedNote.uuid,
+                        ownerUuid = target.note.uuid,
                         spaceUuid = if (target.isEncrypted) null else target.spaceUuid,
                         containerUuid = target.containerUuid,
                         modality = SemanticModality.TEXT,
@@ -258,7 +287,7 @@ class DesktopSemanticIndexer(
                 }
             }
 
-            // 2. Index attachments (document text + optional Vision + optional Audio)
+            // 2. Index attachments (document text + PDF pages/scans + Office/code + Vision + Audio)
             for (att in attachmentTargets) {
                 if (appLock?.state?.value?.isLocked == true) break
                 processed++
@@ -289,12 +318,12 @@ class DesktopSemanticIndexer(
                     GalleryKind.Picture, GalleryKind.Gif -> "v=$visionReady"
                     GalleryKind.Video -> "v=$visionReady:a=$audioReady"
                     GalleryKind.Sound -> "a=$audioReady"
-                    GalleryKind.Other -> "t=true"
+                    GalleryKind.Other -> if (ext == "pdf") "t=true:v=$visionReady" else "t=true"
                 }
 
-                var resolvedBytes: ByteArray? = null
                 var plainPosterBytes: ByteArray? = null
                 var sealedShownPath: String? = null
+                // Always compute lightweight head+tail fingerprint BEFORE reading full bytes into RAM!
                 val fingerprint: String = when (kind) {
                     GalleryKind.Video -> {
                         if (!att.isEncrypted) {
@@ -310,9 +339,10 @@ class DesktopSemanticIndexer(
                                 continue
                             }
                         } else {
-                            val poster = if (visionReady) {
+                            val posterFile = if (visionReady) {
                                 val v = vault
-                                v?.shownPosterPathOf(att.containerUuid!!, att.storedName)?.let { v.openPicture(it) }
+                                val shownPoster = v?.shownPosterPathOf(att.containerUuid!!, att.storedName)
+                                shownPoster?.let { v.openPicture(it) }
                             } else {
                                 null
                             }
@@ -324,11 +354,11 @@ class DesktopSemanticIndexer(
                             val sealedAudioFp = shownPath?.let { p ->
                                 vault?.openSealedFileReader(p)?.asThreadSafeSource(prefetchChunks = 0)?.use { fastReaderFingerprint(it) }
                             }
-                            if (poster == null && sealedAudioFp == null) continue
-                            plainPosterBytes = poster
+                            if (posterFile == null && sealedAudioFp == null) continue
+                            plainPosterBytes = posterFile
                             sealedShownPath = if (sealedAudioFp != null) shownPath else null
                             buildString {
-                                if (poster != null) append("sealed-poster:${poster.size}:${md5Hex(poster)}")
+                                if (posterFile != null) append("sealed-poster:${posterFile.size}:${md5Hex(posterFile)}")
                                 if (sealedAudioFp != null) {
                                     if (isNotEmpty()) append('|')
                                     append("sealed-stream:$sealedAudioFp")
@@ -347,30 +377,26 @@ class DesktopSemanticIndexer(
                             "sealed-stream|$sealedAudioFp"
                         }
                     }
-                    GalleryKind.Other -> {
-                        if (ext !in STRUCTURED_DOC_EXTENSIONS) {
-                            if (!att.isEncrypted) {
-                                val file = plainSourceFile ?: continue
-                                "text-prefix|" + withContext(Dispatchers.IO) { fastFileFingerprint(file) }
-                            } else {
-                                val shownPath = vault?.shownPathOf(att.containerUuid!!, att.storedName) ?: continue
-                                val fp = vault.openSealedFileReader(shownPath)?.asThreadSafeSource(prefetchChunks = 0)?.use { fastReaderFingerprint(it) } ?: continue
-                                "sealed-text-prefix|$fp"
-                            }
+                    GalleryKind.Other, GalleryKind.Picture, GalleryKind.Gif -> {
+                        if (!att.isEncrypted) {
+                            val file = plainSourceFile ?: continue
+                            "fast|" + withContext(Dispatchers.IO) { fastFileFingerprint(file) }
                         } else {
-                            val b = readAttachmentBytes(att.storedName, att.containerUuid) ?: continue
-                            resolvedBytes = b
-                            "${b.size}|${md5Hex(b)}"
+                            val shownPath = vault?.shownPathOf(att.containerUuid!!, att.storedName) ?: continue
+                            val fp = vault.openSealedFileReader(shownPath)?.asThreadSafeSource(prefetchChunks = 0)?.use { fastReaderFingerprint(it) } ?: continue
+                            "sealed-fast|$fp"
                         }
-                    }
-                    GalleryKind.Picture, GalleryKind.Gif -> {
-                        val b = readAttachmentBytes(att.storedName, att.containerUuid) ?: continue
-                        resolvedBytes = b
-                        "${b.size}|${md5Hex(b)}"
                     }
                 }
 
-                val contentHash = sha256Hex("${modelVersion}|m3|${modalitySignature}|${att.displayName}|${att.legend.orEmpty()}|${fingerprint}")
+                val multimodalTitle = SemanticTextChunker.cleanSemanticAttachmentTitle(
+                    displayName = att.displayName,
+                    legends = att.legends,
+                    description = att.description,
+                    hostNoteTitles = att.hostNoteTitles,
+                )
+                val metaSig = "${att.displayName}|${att.description.orEmpty()}|${att.legends.joinToString("\u001F")}|${multimodalTitle.orEmpty()}"
+                val contentHash = sha256Hex("${modelVersion}|m4|${modalitySignature}|${metaSig}|${fingerprint}")
                 if (!forceRebuild && currentRows.isNotEmpty() && currentRows.all { it.contentHash == contentHash && it.modelVersion == modelVersion }) {
                     continue
                 }
@@ -385,8 +411,10 @@ class DesktopSemanticIndexer(
                 val newEntities = mutableListOf<SemanticVectorEntity>()
                 when (kind) {
                     GalleryKind.Picture, GalleryKind.Gif -> {
-                        val imgBytes = resolvedBytes ?: continue
-                        val vec = runMediaCatching(att.storedName, "image") { engine.embedImage(imgBytes) } ?: continue
+                        val imgBytes = readAttachmentBytes(att.storedName, att.containerUuid) ?: continue
+                        val vec = runMediaCatching(att.storedName, "image") {
+                            engine.embedImage(imgBytes, title = multimodalTitle)
+                        } ?: continue
                         val quantized = SemanticVectorCodec.quantizeInt8(vec)
                         val itemKey = fileItemKey(att, 0)
                         buildEntity(
@@ -399,7 +427,7 @@ class DesktopSemanticIndexer(
                             modelVersion = modelVersion,
                             contentHash = contentHash,
                             vectorBytes = quantized,
-                            snippet = att.legend ?: att.displayName,
+                            snippet = att.primaryLegend ?: att.description ?: att.displayName,
                             lineNumber = null,
                             nowMillis = now,
                         )?.let { newEntities += it }
@@ -421,7 +449,9 @@ class DesktopSemanticIndexer(
                                 }
                             }
                             if (frames.isNotEmpty()) {
-                                val vec = runMediaCatching(att.storedName, "video") { engine.embedVideoFrames(frames) }
+                                val vec = runMediaCatching(att.storedName, "video") {
+                                    engine.embedVideoFrames(frames, title = multimodalTitle)
+                                }
                                 if (vec != null) {
                                     val quantized = SemanticVectorCodec.quantizeInt8(vec)
                                     buildEntity(
@@ -434,7 +464,7 @@ class DesktopSemanticIndexer(
                                         modelVersion = modelVersion,
                                         contentHash = contentHash,
                                         vectorBytes = quantized,
-                                        snippet = att.legend ?: att.displayName,
+                                        snippet = att.primaryLegend ?: att.description ?: att.displayName,
                                         lineNumber = null,
                                         nowMillis = now,
                                     )?.let { newEntities += it }
@@ -454,6 +484,7 @@ class DesktopSemanticIndexer(
                                     randomAccessSource = null,
                                     stage = "video-audio",
                                     startItemIdx = 1,
+                                    title = multimodalTitle,
                                     nowMillis = now,
                                     out = newEntities,
                                 )
@@ -470,6 +501,7 @@ class DesktopSemanticIndexer(
                                         randomAccessSource = ts,
                                         stage = "video-audio",
                                         startItemIdx = 1,
+                                        title = multimodalTitle,
                                         nowMillis = now,
                                         out = newEntities,
                                     )
@@ -490,6 +522,7 @@ class DesktopSemanticIndexer(
                                 randomAccessSource = null,
                                 stage = "audio",
                                 startItemIdx = 0,
+                                title = multimodalTitle,
                                 nowMillis = now,
                                 out = newEntities,
                             )
@@ -506,6 +539,7 @@ class DesktopSemanticIndexer(
                                     randomAccessSource = ts,
                                     stage = "audio",
                                     startItemIdx = 0,
+                                    title = multimodalTitle,
                                     nowMillis = now,
                                     out = newEntities,
                                 )
@@ -513,33 +547,17 @@ class DesktopSemanticIndexer(
                         }
                     }
                     GalleryKind.Other -> {
-                        val docBytes = if (ext !in STRUCTURED_DOC_EXTENSIONS) {
-                            readAttachmentPrefix(att.storedName, att.containerUuid, MAX_PLAIN_TEXT_INDEX_BYTES) ?: continue
-                        } else {
-                            resolvedBytes ?: continue
-                        }
-                        val extracted = extractAttachmentTextFromBytes(docBytes, att.displayName, ext) ?: continue
-                        val chunks = SemanticTextChunker.chunkNote(att.displayName, extracted, maxChunks = 12)
-                        for (chunk in chunks) {
-                            val vec = runMediaCatching(att.storedName, "document") {
-                                engine.embedDocument(att.displayName, chunk.text)
-                            } ?: continue
-                            val quantized = SemanticVectorCodec.quantizeInt8(vec)
-                            buildEntity(
-                                itemKey = fileItemKey(att, chunk.chunkIndex),
-                                ownerKind = ownerKind,
-                                ownerUuid = att.storedName,
-                                spaceUuid = if (att.isEncrypted) null else att.spaceUuid,
-                                containerUuid = att.containerUuid,
-                                modality = SemanticModality.TEXT,
-                                modelVersion = modelVersion,
-                                contentHash = contentHash,
-                                vectorBytes = quantized,
-                                snippet = chunk.snippet,
-                                lineNumber = chunk.lineNumber,
-                                nowMillis = now,
-                            )?.let { newEntities += it }
-                        }
+                        indexDocumentAttachment(
+                            att = att,
+                            ext = ext,
+                            ownerKind = ownerKind,
+                            modelVersion = modelVersion,
+                            contentHash = contentHash,
+                            multimodalTitle = multimodalTitle,
+                            visionReady = visionReady,
+                            nowMillis = now,
+                            out = newEntities,
+                        )
                     }
                 }
 
@@ -558,7 +576,138 @@ class DesktopSemanticIndexer(
         }
 
         if (mutated) {
+            onIndexMutated()
             driveSyncService?.scheduleSync()
+        }
+    }
+
+    private suspend fun indexDocumentAttachment(
+        att: IndexTargetAttachment,
+        ext: String,
+        ownerKind: String,
+        modelVersion: String,
+        contentHash: String,
+        multimodalTitle: String?,
+        visionReady: Boolean,
+        nowMillis: Long,
+        out: MutableList<SemanticVectorEntity>,
+    ) {
+        val docTitle = multimodalTitle ?: att.displayName
+        val isStructuredOrOffice = ext in STRUCTURED_DOC_EXTENSIONS || ext in DesktopAttachmentExtractor.OFFICE_ARCHIVE_EXTENSIONS
+        val docBytes = if (!isStructuredOrOffice) {
+            readAttachmentPrefix(att.storedName, att.containerUuid, MAX_PLAIN_TEXT_INDEX_BYTES) ?: return
+        } else {
+            readAttachmentBytes(att.storedName, att.containerUuid) ?: return
+        }
+
+        if (ext == "pdf") {
+            val pages = DesktopAttachmentExtractor.extractPdfPages(docBytes)
+            val totalNonWs = pages.sumOf { (_, txt) -> txt.count { !it.isWhitespace() } }
+            if (totalNonWs >= DesktopAttachmentExtractor.SCANNED_PDF_MIN_CHARS) {
+                val chunks = SemanticTextChunker.chunkPagedDocument(
+                    title = docTitle,
+                    pages = pages,
+                    maxChunks = SemanticTextChunker.MAX_CHUNKS_PER_ATTACHMENT,
+                )
+                emitTextDocumentChunks(att, docTitle, ownerKind, modelVersion, contentHash, chunks, nowMillis, out)
+                return
+            }
+            // Fallback 1: try pure-Kotlin PDF text extractor if PDFBox failed
+            val fallbackText = extractAttachmentTextFromBytes(docBytes, att.displayName, ext)
+            if (!fallbackText.isNullOrBlank() && fallbackText.count { !it.isWhitespace() } >= DesktopAttachmentExtractor.SCANNED_PDF_MIN_CHARS) {
+                val chunks = SemanticTextChunker.chunkPlainDocument(
+                    title = docTitle,
+                    rawText = fallbackText,
+                    maxChunks = SemanticTextChunker.MAX_CHUNKS_PER_ATTACHMENT,
+                )
+                emitTextDocumentChunks(att, docTitle, ownerKind, modelVersion, contentHash, chunks, nowMillis, out)
+                return
+            }
+            // Fallback 2: scanned image-only PDF -> render first pages with PDFBox and embed via Vision!
+            if (visionReady) {
+                val renderedPages = DesktopAttachmentExtractor.renderPdfPagesAsPng(docBytes)
+                for ((pageNum, pngBytes) in renderedPages) {
+                    val vec = runMediaCatching(att.storedName, "pdf-vision-p$pageNum") {
+                        engine.embedImage(pngBytes, title = "$docTitle · p.$pageNum")
+                    } ?: continue
+                    val quantized = SemanticVectorCodec.quantizeInt8(vec)
+                    val baseLabel = att.primaryLegend ?: att.description ?: att.displayName
+                    val snippet = if (renderedPages.size > 1) "$baseLabel · p.$pageNum" else baseLabel
+                    buildEntity(
+                        itemKey = fileItemKey(att, pageNum - 1),
+                        ownerKind = ownerKind,
+                        ownerUuid = att.storedName,
+                        spaceUuid = if (att.isEncrypted) null else att.spaceUuid,
+                        containerUuid = att.containerUuid,
+                        modality = SemanticModality.IMAGE,
+                        modelVersion = modelVersion,
+                        contentHash = contentHash,
+                        vectorBytes = quantized,
+                        snippet = snippet,
+                        lineNumber = pageNum,
+                        nowMillis = nowMillis,
+                    )?.let { out += it }
+                }
+            }
+            return
+        }
+
+        if (ext == "pptx") {
+            val slides = DesktopAttachmentExtractor.extractPptxSlides(docBytes)
+            if (slides.isEmpty()) return
+            val chunks = SemanticTextChunker.chunkPagedDocument(
+                title = docTitle,
+                pages = slides,
+                maxChunks = SemanticTextChunker.MAX_CHUNKS_PER_ATTACHMENT,
+            )
+            emitTextDocumentChunks(att, docTitle, ownerKind, modelVersion, contentHash, chunks, nowMillis, out)
+            return
+        }
+
+        val extracted: String? = when (ext) {
+            "xlsx" -> DesktopAttachmentExtractor.extractXlsxText(docBytes)
+            "ods", "odp" -> DesktopAttachmentExtractor.extractOdfText(docBytes)
+            else -> extractAttachmentTextFromBytes(docBytes, att.displayName, ext)
+        }
+        if (extracted.isNullOrBlank()) return
+        val chunks = if (ext == "md" || ext == "markdown") {
+            SemanticTextChunker.chunkNote(docTitle, extracted, maxChunks = SemanticTextChunker.MAX_CHUNKS_PER_ATTACHMENT)
+        } else {
+            SemanticTextChunker.chunkPlainDocument(docTitle, extracted, maxChunks = SemanticTextChunker.MAX_CHUNKS_PER_ATTACHMENT)
+        }
+        emitTextDocumentChunks(att, docTitle, ownerKind, modelVersion, contentHash, chunks, nowMillis, out)
+    }
+
+    private suspend fun emitTextDocumentChunks(
+        att: IndexTargetAttachment,
+        docTitle: String,
+        ownerKind: String,
+        modelVersion: String,
+        contentHash: String,
+        chunks: List<SemanticTextChunk>,
+        nowMillis: Long,
+        out: MutableList<SemanticVectorEntity>,
+    ) {
+        val hostContext = att.hostNoteTitles.firstOrNull()
+        for (chunk in chunks) {
+            val vec = runMediaCatching(att.storedName, "document") {
+                engine.embedDocument(docTitle, chunk.text, pathContext = hostContext)
+            } ?: continue
+            val quantized = SemanticVectorCodec.quantizeInt8(vec)
+            buildEntity(
+                itemKey = fileItemKey(att, chunk.chunkIndex),
+                ownerKind = ownerKind,
+                ownerUuid = att.storedName,
+                spaceUuid = if (att.isEncrypted) null else att.spaceUuid,
+                containerUuid = att.containerUuid,
+                modality = SemanticModality.TEXT,
+                modelVersion = modelVersion,
+                contentHash = contentHash,
+                vectorBytes = quantized,
+                snippet = chunk.snippet,
+                lineNumber = chunk.lineNumber,
+                nowMillis = nowMillis,
+            )?.let { out += it }
         }
     }
 
@@ -573,6 +722,7 @@ class DesktopSemanticIndexer(
         randomAccessSource: RandomAccessByteSource? = null,
         stage: String,
         startItemIdx: Int,
+        title: String? = null,
         nowMillis: Long,
         out: MutableList<SemanticVectorEntity>,
     ) {
@@ -583,9 +733,10 @@ class DesktopSemanticIndexer(
                 allowTempFile = !att.isEncrypted,
                 sourceFile = plainSourceFile,
                 randomAccessSource = randomAccessSource,
+                title = title,
             )
         }.orEmpty()
-        val baseLabel = att.legend ?: att.displayName
+        val baseLabel = att.primaryLegend ?: att.description ?: att.displayName
         vectors.forEachIndexed { windowIdx, vec ->
             val quantized = SemanticVectorCodec.quantizeInt8(vec)
             val windowSnippet = if (windowIdx == 0) {
@@ -833,8 +984,6 @@ class DesktopSemanticIndexer(
     private suspend fun extractVideoKeyframes(storedName: String, encryptedContainerUuid: String?): List<DecodedRgbImage> {
         val editor = mediaEditorEngine ?: return emptyList()
         if (encryptedContainerUuid != null) {
-            // Do not write decrypted video files to disk just for background indexing;
-            // use sealed video poster if already captured!
             val v = vault ?: return emptyList()
             val posterPath = v.shownPosterPathOf(encryptedContainerUuid, storedName) ?: return emptyList()
             val posterBytes = v.openPicture(posterPath) ?: return emptyList()
@@ -869,48 +1018,90 @@ class DesktopSemanticIndexer(
         return DecodedRgbImage(width = width, height = height, rgbBytes = rgb)
     }
 
-    private suspend fun collectTargets(
-        tree: SpacesTree,
-        fileNames: Map<String, String>,
-    ): Triple<List<IndexTargetNote>, List<IndexTargetAttachment>, Set<String>> {
-        val notes = mutableListOf<IndexTargetNote>()
-        val attachments = mutableListOf<IndexTargetAttachment>()
-        val lockedContainers = HashSet<String>()
-        val seenNoteUuids = HashSet<String>()
-        val seenFileKeys = HashSet<String>()
+    private class AttachmentAcc(
+        val storedName: String,
+        val displayName: String,
+        val description: String?,
+        val spaceUuid: String,
+        val containerUuid: String?,
+        val isEncrypted: Boolean,
+    ) {
+        val legends = LinkedHashSet<String>()
+        val hostNoteTitles = LinkedHashSet<String>()
+    }
 
-        suspend fun addNote(note: NoteEntity, spaceUuid: String, containerUuid: String?, isEncrypted: Boolean) {
-            if (note.deletedAt != null || !seenNoteUuids.add(note.uuid)) return
-            notes += IndexTargetNote(note, spaceUuid, containerUuid, isEncrypted)
-            val content = if (note.holdsItsText) note.content
-            else noteRepository.withTheirTexts(listOf(note)).firstOrNull()?.content.orEmpty()
-            fun addAttachment(dest: String, alt: String) {
-                if (!STORED_NAME.matches(dest)) return
-                val fKey = "${containerUuid.orEmpty()}:$dest"
-                if (!seenFileKeys.add(fKey)) return
-                val legend = alt.takeIf { it.isNotBlank() }
-                attachments += IndexTargetAttachment(
-                    storedName = dest,
-                    displayName = fileNames[dest] ?: legend ?: dest,
-                    legend = legend,
-                    spaceUuid = spaceUuid,
-                    containerUuid = containerUuid,
-                    isEncrypted = isEncrypted,
-                )
-            }
+    private data class RawTargetNote(
+        val note: NoteEntity,
+        val pathLabel: String,
+        val spaceUuid: String,
+        val containerUuid: String?,
+        val isEncrypted: Boolean,
+    )
+
+    internal fun extractAttachmentsFromContent(content: String): List<Pair<String, String>> {
+        val found = ArrayList<Pair<String, String>>()
+        val hasBangBracket = "![" in content
+        if (hasBangBracket) {
             for (line in content.lineSequence()) {
                 if ("![" !in line) continue
-                val spans = noteeEmbedSpansOf(line) ?: continue
-                for (span in spans) {
-                    addAttachment(span.embed.dest, span.embed.alt)
+                val spans = noteeEmbedSpansOf(line)
+                if (spans != null) {
+                    for (span in spans) {
+                        if (STORED_NAME.matches(span.embed.dest)) {
+                            found += span.embed.dest to span.embed.alt
+                        }
+                    }
+                } else {
+                    // Catch inline embeds inside lists, quotes, paragraphs, or webclips
+                    for (match in INLINE_STORED_EMBED_RE.findAll(line)) {
+                        val dest = match.groupValues[2]
+                        if (STORED_NAME.matches(dest)) {
+                            found += dest to match.groupValues[1]
+                        }
+                    }
                 }
             }
             for (embed in noteeMapEmbedsIn(content)) {
-                addAttachment(embed.dest, embed.alt)
+                if (STORED_NAME.matches(embed.dest)) {
+                    found += embed.dest to embed.alt
+                }
             }
+        }
+        if ("```board" in content.lowercase()) {
+            fun collectBoard(block: NoteeBlock) {
+                when (block) {
+                    is NoteeBlock.Code -> if (noteeBoardKindOf(block.language) != null) {
+                        val spec = parseNoteeBoardFence(block)
+                        for ((dest, caption) in spec.imageEmbeds) {
+                            if (STORED_NAME.matches(dest)) {
+                                found += dest to caption
+                            }
+                        }
+                    }
+                    is NoteeBlock.Container -> block.blocks.forEach(::collectBoard)
+                    else -> Unit
+                }
+            }
+            parseNoteeBlocksUnprobed(content).forEach(::collectBoard)
+        }
+        return found
+    }
+
+    private suspend fun collectTargets(
+        tree: SpacesTree,
+        fileMetaByStored: Map<String, DocumentFileMeta>,
+    ): Triple<List<IndexTargetNote>, List<IndexTargetAttachment>, Set<String>> {
+        val rawNotes = mutableListOf<RawTargetNote>()
+        val lockedContainers = HashSet<String>()
+        val seenNoteUuids = HashSet<String>()
+
+        fun addRawNote(note: NoteEntity, pathLabel: String, spaceUuid: String, containerUuid: String?, isEncrypted: Boolean) {
+            if (note.deletedAt != null || !seenNoteUuids.add(note.uuid)) return
+            rawNotes += RawTargetNote(note, pathLabel, spaceUuid, containerUuid, isEncrypted)
         }
 
         for (branch in tree.spaces) {
+            val spaceName = branch.space.name.trim()
             for (cb in branch.tree.containers) {
                 if (cb.container.isKeychain) continue
                 if (cb.isLocked) {
@@ -919,15 +1110,76 @@ class DesktopSemanticIndexer(
                 }
                 val isEnc = cb.container.isEncrypted
                 val contUuid = cb.container.uuid.takeIf { isEnc }
+                val contName = cb.container.name.trim()
                 for (fb in cb.folders) {
-                    for (n in fb.notes) addNote(n, branch.space.uuid, contUuid, isEnc)
+                    val path = listOf(spaceName, contName, fb.folder.name.trim()).filter { it.isNotEmpty() }.joinToString(" / ")
+                    for (n in fb.notes) addRawNote(n, path, branch.space.uuid, contUuid, isEnc)
                 }
-                for (n in cb.notes) addNote(n, branch.space.uuid, contUuid, isEnc)
+                val contPath = listOf(spaceName, contName).filter { it.isNotEmpty() }.joinToString(" / ")
+                for (n in cb.notes) addRawNote(n, contPath, branch.space.uuid, contUuid, isEnc)
             }
             for (fb in branch.tree.folders) {
-                for (n in fb.notes) addNote(n, branch.space.uuid, null, false)
+                val path = listOf(spaceName, fb.folder.name.trim()).filter { it.isNotEmpty() }.joinToString(" / ")
+                for (n in fb.notes) addRawNote(n, path, branch.space.uuid, null, false)
             }
         }
+
+        // Batch-decrypt all sealed notes ONCE per pass instead of 2×N sequential DB+vault roundtrips
+        val needText = rawNotes.filter { !it.note.holdsItsText }.map { it.note }
+        val decryptedByUuid: Map<String, NoteEntity> = if (needText.isNotEmpty()) {
+            noteRepository.withTheirTexts(needText).associateBy { it.uuid }
+        } else {
+            emptyMap()
+        }
+
+        val notes = ArrayList<IndexTargetNote>(rawNotes.size)
+        val attachmentsByKey = LinkedHashMap<String, AttachmentAcc>()
+
+        for (raw in rawNotes) {
+            val resolved = if (raw.note.holdsItsText) raw.note else (decryptedByUuid[raw.note.uuid] ?: continue)
+            notes += IndexTargetNote(
+                note = resolved,
+                resolvedTitle = resolved.title,
+                resolvedContent = resolved.content,
+                pathLabel = raw.pathLabel,
+                spaceUuid = raw.spaceUuid,
+                containerUuid = raw.containerUuid,
+                isEncrypted = raw.isEncrypted,
+            )
+
+            val hostTitle = resolved.title.trim().takeIf { it.isNotEmpty() }
+            for ((dest, alt) in extractAttachmentsFromContent(resolved.content)) {
+                val fKey = "${raw.containerUuid.orEmpty()}:$dest"
+                val legend = alt.trim().takeIf { it.isNotEmpty() }
+                val meta = fileMetaByStored[dest]
+                val acc = attachmentsByKey.getOrPut(fKey) {
+                    AttachmentAcc(
+                        storedName = dest,
+                        displayName = meta?.fileName ?: legend ?: dest,
+                        description = meta?.description,
+                        spaceUuid = raw.spaceUuid,
+                        containerUuid = raw.containerUuid,
+                        isEncrypted = raw.isEncrypted,
+                    )
+                }
+                if (legend != null) acc.legends += legend
+                if (hostTitle != null) acc.hostNoteTitles += hostTitle
+            }
+        }
+
+        val attachments = attachmentsByKey.values.map { acc ->
+            IndexTargetAttachment(
+                storedName = acc.storedName,
+                displayName = acc.displayName,
+                description = acc.description,
+                legends = acc.legends.toList(),
+                hostNoteTitles = acc.hostNoteTitles.toList(),
+                spaceUuid = acc.spaceUuid,
+                containerUuid = acc.containerUuid,
+                isEncrypted = acc.isEncrypted,
+            )
+        }
+
         return Triple(notes, attachments, lockedContainers)
     }
 }

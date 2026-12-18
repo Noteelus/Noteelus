@@ -2,6 +2,8 @@ package com.melanoxy.noteelus.data.semantic
 
 import com.melanoxy.noteelus.data.local.dao.SemanticVectorDao
 import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_MODALITY_AUDIO
+import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_MODALITY_IMAGE
+import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_MODALITY_TEXT
 import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_MODALITY_VIDEO
 import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_FILE
 import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_NOTE
@@ -32,6 +34,7 @@ import kotlin.math.sqrt
 
 enum class NotesMapNodeKind {
     NOTE,
+    DOCUMENT,
     IMAGE,
     VIDEO,
     AUDIO,
@@ -579,7 +582,9 @@ class NotesMapEngine(
             val kind = when (acc.modality) {
                 SEMANTIC_MODALITY_VIDEO -> NotesMapNodeKind.VIDEO
                 SEMANTIC_MODALITY_AUDIO -> NotesMapNodeKind.AUDIO
-                else -> NotesMapNodeKind.IMAGE
+                SEMANTIC_MODALITY_TEXT -> NotesMapNodeKind.DOCUMENT
+                SEMANTIC_MODALITY_IMAGE -> NotesMapNodeKind.IMAGE
+                else -> NotesMapNodeKind.DOCUMENT
             }
             nodes += NotesMapNode(
                 id = fId,

@@ -107,7 +107,11 @@ import noteelus.composeapp.generated.resources.gallery_filter_sounds
 import noteelus.composeapp.generated.resources.gallery_filter_videos
 import noteelus.composeapp.generated.resources.gallery_library_add
 import noteelus.composeapp.generated.resources.gallery_library_chosen
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import com.melanoxy.noteelus.data.semantic.SemanticSearchBridge
 import noteelus.composeapp.generated.resources.gallery_library_clear
+import noteelus.composeapp.generated.resources.gallery_similar_files_action
 import noteelus.composeapp.generated.resources.gallery_library_hint_pointer
 import noteelus.composeapp.generated.resources.gallery_library_hint_touch
 import noteelus.composeapp.generated.resources.gallery_library_used_in
@@ -435,6 +439,28 @@ internal fun LibraryBottom(
             }
         }
     }
+    val semanticSnap by SemanticSearchBridge.settingsFlow.collectAsState()
+    val singleSimilarCandidate = chosen.singleOrNull()?.takeIf { semanticSnap.totalVectors > 0 }
+    val findSimilar: (@Composable (Modifier) -> Unit)? = singleSimilarCandidate?.let { file ->
+        { modifier ->
+            OutlinedButton(
+                onClick = {
+                    state.query = ""
+                    state.similarAnchor = file
+                },
+                modifier = modifier.pointerHoverIcon(PointerIcon.Hand),
+                shape = RoundedCornerShape(CornerShapeInSize),
+                border = BorderStroke(1.dp, Notee.colors.border),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = Notee.colors.insetBg.compositeOver(Notee.colors.dialogBg),
+                    contentColor = Notee.colors.textDefault,
+                ),
+                contentPadding = PaddingValues(horizontal = 14.dp),
+            ) {
+                Text(text = stringResource(Res.string.gallery_similar_files_action), maxLines = 1)
+            }
+        }
+    }
     val add: @Composable (Modifier) -> Unit = { modifier ->
         Button(
             onClick = { onAdd(goes) },
@@ -447,21 +473,26 @@ internal fun LibraryBottom(
     }
     if (isNarrow) Column(around) {
         what(Modifier.fillMaxWidth())
-        if (openSingle != null || goes.isNotEmpty()) Row(
+        if (findSimilar != null || openSingle != null || goes.isNotEmpty()) Row(
             modifier = Modifier.padding(top = 12.dp).fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (findSimilar != null) findSimilar(Modifier.weight(1f).height(44.dp))
             if (openSingle != null) openSingle(Modifier.weight(1f).height(44.dp))
             if (goes.isNotEmpty()) add(Modifier.weight(1f).height(44.dp))
         }
     } else Row(around.heightIn(min = CHOSEN_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
         what(Modifier.weight(1f))
-        if (openSingle != null) {
+        if (findSimilar != null) {
             Spacer(Modifier.width(12.dp))
+            findSimilar(Modifier.height(CONTROL))
+        }
+        if (openSingle != null) {
+            Spacer(Modifier.width(if (findSimilar != null) 8.dp else 12.dp))
             openSingle(Modifier.height(CONTROL))
         }
         if (goes.isNotEmpty()) {
-            Spacer(Modifier.width(if (openSingle != null) 8.dp else 16.dp))
+            Spacer(Modifier.width(if (openSingle != null || findSimilar != null) 8.dp else 16.dp))
             add(Modifier.height(CONTROL))
         }
     }

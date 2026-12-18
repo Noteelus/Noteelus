@@ -8,7 +8,14 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
 import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /**
  * Pure-Kotlin Hugging Face `tokenizer.json` BPE tokenizer for Gemma 4 / EmbeddingGemma 2:
@@ -123,11 +130,65 @@ class Gemma4BpeTokenizer private constructor(
         return out
     }
 
+    /**
+     * Wraps video frame placeholders with EmbeddingGemma 2's asymmetric document prompt
+     * (`title: <title|none> | text: <|image><|video|>...<image|>`).
+     */
+    fun encodeVideoDocument(frameCount: Int, softTokensPerFrame: Int, title: String? = null): LongArray {
+        val cleanTitle = title?.trim()?.takeIf { it.isNotEmpty() } ?: "none"
+        val prefixIds = encode(
+            text = "title: $cleanTitle | text: ",
+            addBos = false,
+            addEos = false,
+            maxLength = 64,
+        )
+        val frames = frameCount.coerceAtLeast(1)
+        val perFrame = softTokensPerFrame.coerceAtLeast(1)
+        val blockLen = 2 + perFrame
+        val out = LongArray(2 + prefixIds.size + frames * blockLen)
+        var idx = 0
+        out[idx++] = bosId.toLong()
+        prefixIds.copyInto(out, idx)
+        idx += prefixIds.size
+        repeat(frames) {
+            out[idx++] = BOI_TOKEN_ID
+            repeat(perFrame) { out[idx++] = VIDEO_TOKEN_ID }
+            out[idx++] = EOI_TOKEN_ID
+        }
+        out[idx] = eosId.toLong()
+        return out
+    }
+
     fun encodeAudioPlaceholder(numSoftTokens: Int): LongArray {
         val count = numSoftTokens.coerceAtLeast(1)
         val out = LongArray(4 + count)
         var idx = 0
         out[idx++] = bosId.toLong()
+        out[idx++] = BOA_TOKEN_ID
+        repeat(count) { out[idx++] = AUDIO_TOKEN_ID }
+        out[idx++] = EOA_TOKEN_ID
+        out[idx] = eosId.toLong()
+        return out
+    }
+
+    /**
+     * Wraps audio soft-token placeholders with EmbeddingGemma 2's asymmetric document prompt
+     * (`title: <title|none> | text: <|audio><|audio|>...<audio|>`).
+     */
+    fun encodeAudioDocument(numSoftTokens: Int, title: String? = null): LongArray {
+        val cleanTitle = title?.trim()?.takeIf { it.isNotEmpty() } ?: "none"
+        val prefixIds = encode(
+            text = "title: $cleanTitle | text: ",
+            addBos = false,
+            addEos = false,
+            maxLength = 64,
+        )
+        val count = numSoftTokens.coerceAtLeast(1)
+        val out = LongArray(4 + prefixIds.size + count)
+        var idx = 0
+        out[idx++] = bosId.toLong()
+        prefixIds.copyInto(out, idx)
+        idx += prefixIds.size
         out[idx++] = BOA_TOKEN_ID
         repeat(count) { out[idx++] = AUDIO_TOKEN_ID }
         out[idx++] = EOA_TOKEN_ID
@@ -242,9 +303,135 @@ class Gemma4BpeTokenizer private constructor(
         const val EOA_TOKEN_ID = 258883L
         const val VIDEO_TOKEN_ID = 258884L
 
+        private const val CACHE_MAGIC = 0x4E425431 // "NBT1"
+        private const val CACHE_FORMAT_VERSION = 1
+
         private val json = Json { ignoreUnknownKeys = true }
 
-        fun fromFile(file: File): Gemma4BpeTokenizer = fromJsonString(file.readText(Charsets.UTF_8))
+        /**
+         * Loads `tokenizer.json`, accelerating cold starts via a compact binary cache (`tokenizer.nbt`)
+         * keyed on the source file's size and last-modified timestamp (avoiding re-parsing 32 MB JSON).
+         */
+        fun fromFile(file: File): Gemma4BpeTokenizer {
+            val cacheFile = File(file.parentFile ?: file.absoluteFile.parentFile, "${file.name}.nbt")
+            val srcSize = file.length()
+            val srcMtime = file.lastModified()
+            if (cacheFile.isFile) {
+                readBinaryCache(cacheFile, srcSize, srcMtime)?.let { return it }
+            }
+            val parsed = fromJsonString(file.readText(Charsets.UTF_8))
+            runCatching { writeBinaryCache(cacheFile, parsed, srcSize, srcMtime) }
+            return parsed
+        }
+
+        private fun readBinaryCache(cacheFile: File, expectedSize: Long, expectedMtime: Long): Gemma4BpeTokenizer? =
+            runCatching {
+                DataInputStream(BufferedInputStream(cacheFile.inputStream(), 65_536)).use { inp ->
+                    if (inp.readInt() != CACHE_MAGIC) return@runCatching null
+                    if (inp.readInt() != CACHE_FORMAT_VERSION) return@runCatching null
+                    if (inp.readLong() != expectedSize || inp.readLong() != expectedMtime) return@runCatching null
+                    val bosId = inp.readInt()
+                    val eosId = inp.readInt()
+                    val padId = inp.readInt()
+                    val unkId = inp.readInt()
+
+                    val vocabCount = inp.readInt()
+                    if (vocabCount !in 1..2_000_000) return@runCatching null
+                    val vocab = HashMap<String, Int>((vocabCount * 4) / 3 + 16)
+                    repeat(vocabCount) {
+                        val len = inp.readUnsignedShort()
+                        val bytes = ByteArray(len)
+                        inp.readFully(bytes)
+                        val token = String(bytes, Charsets.UTF_8)
+                        val id = inp.readInt()
+                        vocab[token] = id
+                    }
+
+                    val mergeCount = inp.readInt()
+                    if (mergeCount !in 0..5_000_000) return@runCatching null
+                    val mergeRanks = HashMap<Long, Int>((mergeCount * 4) / 3 + 16)
+                    repeat(mergeCount) {
+                        val pair = inp.readLong()
+                        val rank = inp.readInt()
+                        mergeRanks[pair] = rank
+                    }
+
+                    val specialCount = inp.readInt()
+                    if (specialCount !in 0..100_000) return@runCatching null
+                    val specials = ArrayList<Pair<String, Int>>(specialCount)
+                    repeat(specialCount) {
+                        val len = inp.readUnsignedShort()
+                        val bytes = ByteArray(len)
+                        inp.readFully(bytes)
+                        val tok = String(bytes, Charsets.UTF_8)
+                        val id = inp.readInt()
+                        specials += tok to id
+                    }
+
+                    val byteTokens = IntArray(256) { inp.readInt() }
+                    Gemma4BpeTokenizer(
+                        vocab = vocab,
+                        mergeRanks = mergeRanks,
+                        specialTokens = specials,
+                        byteTokens = byteTokens,
+                        bosId = bosId,
+                        eosId = eosId,
+                        padId = padId,
+                        unkId = unkId,
+                    )
+                }
+            }.getOrNull()
+
+        private fun writeBinaryCache(
+            cacheFile: File,
+            tok: Gemma4BpeTokenizer,
+            srcSize: Long,
+            srcMtime: Long,
+        ) {
+            val parent = cacheFile.parentFile ?: return
+            val tmp = File(parent, "${cacheFile.name}.tmp")
+            DataOutputStream(BufferedOutputStream(tmp.outputStream(), 65_536)).use { out ->
+                out.writeInt(CACHE_MAGIC)
+                out.writeInt(CACHE_FORMAT_VERSION)
+                out.writeLong(srcSize)
+                out.writeLong(srcMtime)
+                out.writeInt(tok.bosId)
+                out.writeInt(tok.eosId)
+                out.writeInt(tok.padId)
+                out.writeInt(tok.unkId)
+
+                out.writeInt(tok.vocab.size)
+                for ((token, id) in tok.vocab) {
+                    val bytes = token.toByteArray(Charsets.UTF_8)
+                    out.writeShort(bytes.size)
+                    out.write(bytes)
+                    out.writeInt(id)
+                }
+
+                out.writeInt(tok.mergeRanks.size)
+                for ((pair, rank) in tok.mergeRanks) {
+                    out.writeLong(pair)
+                    out.writeInt(rank)
+                }
+
+                out.writeInt(tok.specialTokens.size)
+                for ((token, id) in tok.specialTokens) {
+                    val bytes = token.toByteArray(Charsets.UTF_8)
+                    out.writeShort(bytes.size)
+                    out.write(bytes)
+                    out.writeInt(id)
+                }
+
+                for (bid in tok.byteTokens) {
+                    out.writeInt(bid)
+                }
+            }
+            try {
+                Files.move(tmp.toPath(), cacheFile.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(tmp.toPath(), cacheFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+        }
 
         fun fromJsonString(rawJson: String): Gemma4BpeTokenizer {
             val root = json.parseToJsonElement(rawJson).jsonObject

@@ -15,16 +15,25 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.FloatBuffer
 import java.nio.LongBuffer
+import java.util.concurrent.atomic.AtomicInteger
 
-private const val TEXT_IDLE_UNLOAD_MILLIS = 2L * 60 * 1000L
+private const val TEXT_IDLE_UNLOAD_MILLIS = 5L * 60 * 1000L
 private const val MEDIA_ENCODER_IDLE_UNLOAD_MILLIS = 20L * 1000L
 private const val BACKBONE_HIDDEN_DIM = 512L
 
 /**
  * Thread-safe lazy ONNX Runtime inference engine for EmbeddingGemma 2 (`q4` modular packs).
- * Releases heavy Vision/Audio encoders quickly after media bursts ([MEDIA_ENCODER_IDLE_UNLOAD_MILLIS]
- * or explicitly when indexing finishes) and unloads the text backbone after [TEXT_IDLE_UNLOAD_MILLIS]
- * of inactivity so resting RAM returns to 0 MB.
+ *
+ * Key concurrency & latency properties:
+ * - Separate mutexes for `textSession`, `visionSession`, and `audioSession` (never nested) so
+ *   heavy vision/audio encoding (0.6–2.2 s) NEVER blocks interactive text search queries (~20 ms).
+ * - Interactive query priority counter (`pendingInteractiveQueries`) so background indexing yields
+ *   before entering the text backbone whenever a user search query is queued.
+ * - Uses higher intra-op thread parallelism + CPU arena for media encoders (~35% faster vision),
+ *   and explicitly releases heavy media encoders right after indexing bursts ([unloadMediaEncoders]).
+ * - Unloads the text backbone after [TEXT_IDLE_UNLOAD_MILLIS] (5 min) of inactivity so resting RAM
+ *   returns to 0 MB, while `Gemma4BpeTokenizer` uses a binary cache (`tokenizer.json.nbt`) to keep
+ *   cold-start wake-up fast.
  */
 class OnnxEmbeddingGemmaEngine(
     private val modelDirProvider: () -> File?,
@@ -36,13 +45,21 @@ class OnnxEmbeddingGemmaEngine(
     private val mediaIdleUnloadMillis: Long = MEDIA_ENCODER_IDLE_UNLOAD_MILLIS,
 ) : AutoCloseable {
 
-    private val mutex = Mutex()
+    private val textMutex = Mutex()
+    private val visionMutex = Mutex()
+    private val audioMutex = Mutex()
+    private val pendingInteractiveQueries = AtomicInteger(0)
+
     private var textIdleJob: Job? = null
     private var visionIdleJob: Job? = null
     private var audioIdleJob: Job? = null
 
-    private var loadedDirPath: String? = null
-    private var env: OrtEnvironment? = null
+    @Volatile
+    private var loadedTextDirPath: String? = null
+    private var loadedVisionDirPath: String? = null
+    private var loadedAudioDirPath: String? = null
+
+    @Volatile
     private var textSession: OrtSession? = null
     private var visionSession: OrtSession? = null
     private var audioSession: OrtSession? = null
@@ -50,44 +67,71 @@ class OnnxEmbeddingGemmaEngine(
 
     val isWarm: Boolean get() = textSession != null
 
-    suspend fun embedQuery(query: String): FloatArray =
-        embedTextFormatted(SemanticTextChunker.formatQuery(query))
+    suspend fun embedQuery(
+        query: String,
+        task: SemanticQueryTask = SemanticTextChunker.detectQueryTask(query),
+    ): FloatArray {
+        pendingInteractiveQueries.incrementAndGet()
+        return try {
+            embedTextFormatted(SemanticTextChunker.formatQuery(query, task), interactive = true)
+        } finally {
+            pendingInteractiveQueries.decrementAndGet()
+        }
+    }
 
-    suspend fun embedDocument(title: String?, content: String): FloatArray =
-        embedTextFormatted(SemanticTextChunker.formatDocument(title, content))
+    suspend fun embedDocument(
+        title: String?,
+        content: String,
+        pathContext: String? = null,
+    ): FloatArray =
+        embedTextFormatted(SemanticTextChunker.formatDocument(title, content, pathContext), interactive = false)
 
-    suspend fun embedTextFormatted(formattedText: String): FloatArray = withContext(Dispatchers.Default) {
-        mutex.withLock {
-            val dir = ensureTextLoaded()
+    suspend fun embedTextFormatted(
+        formattedText: String,
+        interactive: Boolean = false,
+    ): FloatArray = withContext(Dispatchers.Default) {
+        if (!interactive) yieldIfInteractiveQueryWaiting()
+        textMutex.withLock {
+            val ortEnv = OrtEnvironment.getEnvironment()
+            val dir = ensureTextLoadedLocked(ortEnv)
             val tok = requireNotNull(tokenizer)
             val ids = tok.encode(formattedText, addBos = true, addEos = true, maxLength = Gemma4BpeTokenizer.DEFAULT_MAX_TOKENS)
             runTextSession(
                 session = requireNotNull(textSession),
-                ortEnv = requireNotNull(env),
+                ortEnv = ortEnv,
                 inputIds = ids,
                 imageFeatures = null,
                 videoFeatures = null,
                 audioFeatures = null,
             ).also {
-                loadedDirPath = dir.absolutePath
+                loadedTextDirPath = dir.absolutePath
                 touchTextIdleTimer()
             }
         }
     }
 
-    suspend fun embedImage(encodedImageBytes: ByteArray): FloatArray = withContext(Dispatchers.Default) {
-        mutex.withLock {
-            ensureTextLoaded()
-            val vSession = ensureVisionLoaded()
-            val ortEnv = requireNotNull(env)
+    suspend fun embedImage(
+        encodedImageBytes: ByteArray,
+        title: String? = null,
+        maxSoftTokens: Int = Gemma4ImagePreprocessor.DEFAULT_IMAGE_MAX_SOFT_TOKENS,
+    ): FloatArray = withContext(Dispatchers.Default) {
+        val ortEnv = OrtEnvironment.getEnvironment()
+        val prep = Gemma4ImagePreprocessor.preprocessEncodedImage(
+            encodedBytes = encodedImageBytes,
+            maxSoftTokens = maxSoftTokens,
+        )
+        val imageFeatures = visionMutex.withLock {
+            val vSession = ensureVisionLoadedLocked(ortEnv)
+            runVisionSession(vSession, ortEnv, prep).also {
+                touchVisionIdleTimer()
+            }
+        }
+        val softCount = prep.softTokensPerImage.sum()
+        yieldIfInteractiveQueryWaiting()
+        textMutex.withLock {
+            ensureTextLoadedLocked(ortEnv)
             val tok = requireNotNull(tokenizer)
-            val prep = Gemma4ImagePreprocessor.preprocessEncodedImage(
-                encodedBytes = encodedImageBytes,
-                maxSoftTokens = Gemma4ImagePreprocessor.DEFAULT_IMAGE_MAX_SOFT_TOKENS,
-            )
-            val imageFeatures = runVisionSession(vSession, ortEnv, prep)
-            val softCount = prep.softTokensPerImage.sum()
-            val ids = tok.encodeImageDocument(softCount)
+            val ids = tok.encodeImageDocument(softCount, title = title)
             runTextSession(
                 session = requireNotNull(textSession),
                 ortEnv = ortEnv,
@@ -97,27 +141,34 @@ class OnnxEmbeddingGemmaEngine(
                 audioFeatures = null,
             ).also {
                 touchTextIdleTimer()
-                touchVisionIdleTimer()
             }
         }
     }
 
-    suspend fun embedVideoFrames(frames: List<DecodedRgbImage>): FloatArray = withContext(Dispatchers.Default) {
+    suspend fun embedVideoFrames(
+        frames: List<DecodedRgbImage>,
+        title: String? = null,
+    ): FloatArray = withContext(Dispatchers.Default) {
         require(frames.isNotEmpty()) { "Video frames list must not be empty" }
-        mutex.withLock {
-            ensureTextLoaded()
-            val vSession = ensureVisionLoaded()
-            val ortEnv = requireNotNull(env)
+        val ortEnv = OrtEnvironment.getEnvironment()
+        val sampled = Gemma4ImagePreprocessor.sampleUniformFrames(frames)
+        val prep = Gemma4ImagePreprocessor.preprocessRgbImages(
+            images = sampled,
+            maxSoftTokens = Gemma4ImagePreprocessor.DEFAULT_VIDEO_MAX_SOFT_TOKENS,
+        )
+        val videoFeatures = visionMutex.withLock {
+            val vSession = ensureVisionLoadedLocked(ortEnv)
+            runVisionSession(vSession, ortEnv, prep).also {
+                touchVisionIdleTimer()
+            }
+        }
+        val perFrameSoft = prep.softTokensPerImage.firstOrNull()
+            ?: error("No soft tokens produced for video")
+        yieldIfInteractiveQueryWaiting()
+        textMutex.withLock {
+            ensureTextLoadedLocked(ortEnv)
             val tok = requireNotNull(tokenizer)
-            val sampled = Gemma4ImagePreprocessor.sampleUniformFrames(frames)
-            val prep = Gemma4ImagePreprocessor.preprocessRgbImages(
-                images = sampled,
-                maxSoftTokens = Gemma4ImagePreprocessor.DEFAULT_VIDEO_MAX_SOFT_TOKENS,
-            )
-            val videoFeatures = runVisionSession(vSession, ortEnv, prep)
-            val perFrameSoft = prep.softTokensPerImage.firstOrNull()
-                ?: error("No soft tokens produced for video")
-            val ids = tok.encodeVideoPlaceholders(sampled.size, perFrameSoft)
+            val ids = tok.encodeVideoDocument(sampled.size, perFrameSoft, title = title)
             runTextSession(
                 session = requireNotNull(textSession),
                 ortEnv = ortEnv,
@@ -127,18 +178,23 @@ class OnnxEmbeddingGemmaEngine(
                 audioFeatures = null,
             ).also {
                 touchTextIdleTimer()
-                touchVisionIdleTimer()
             }
         }
     }
 
-    suspend fun embedAudio(audioBytes: ByteArray, extension: String, allowTempFile: Boolean = true): FloatArray? =
+    suspend fun embedAudio(
+        audioBytes: ByteArray,
+        extension: String,
+        allowTempFile: Boolean = true,
+        title: String? = null,
+    ): FloatArray? =
         embedAudioWindows(
             audioBytes = audioBytes,
             extension = extension,
             allowTempFile = allowTempFile,
             sourceFile = null,
             maxWindows = 1,
+            title = title,
         ).firstOrNull()
 
     suspend fun embedAudioWindows(
@@ -148,6 +204,7 @@ class OnnxEmbeddingGemmaEngine(
         sourceFile: File? = null,
         randomAccessSource: RandomAccessByteSource? = null,
         maxWindows: Int = Gemma4AudioPreprocessor.MAX_AUDIO_WINDOWS,
+        title: String? = null,
     ): List<FloatArray> = withContext(Dispatchers.Default) {
         val maxDurationSeconds = (maxWindows * (Gemma4AudioPreprocessor.MAX_SAMPLES / Gemma4AudioPreprocessor.SAMPLING_RATE)) + 1
         val waveform = Gemma4AudioPreprocessor.decodeTo16kMono(
@@ -160,51 +217,61 @@ class OnnxEmbeddingGemmaEngine(
         ) ?: return@withContext emptyList()
         val windows = Gemma4AudioPreprocessor.extractFeatureWindows(waveform, maxWindows = maxWindows)
         if (windows.isEmpty()) return@withContext emptyList()
-        mutex.withLock {
-            ensureTextLoaded()
-            val aSession = ensureAudioLoaded()
-            val ortEnv = requireNotNull(env)
-            val tok = requireNotNull(tokenizer)
-            val out = ArrayList<FloatArray>(windows.size)
-            for (prep in windows) {
-                val audioFeatures = runAudioSession(aSession, ortEnv, prep)
-                val ids = tok.encodeAudioPlaceholder(prep.numSoftTokens)
-                out += runTextSession(
+
+        val ortEnv = OrtEnvironment.getEnvironment()
+        val out = ArrayList<FloatArray>(windows.size)
+        for (prep in windows) {
+            val audioFeatures = audioMutex.withLock {
+                val aSession = ensureAudioLoadedLocked(ortEnv)
+                runAudioSession(aSession, ortEnv, prep).also {
+                    touchAudioIdleTimer()
+                }
+            }
+            yieldIfInteractiveQueryWaiting()
+            out += textMutex.withLock {
+                ensureTextLoadedLocked(ortEnv)
+                val tok = requireNotNull(tokenizer)
+                val ids = tok.encodeAudioDocument(prep.numSoftTokens, title = title)
+                runTextSession(
                     session = requireNotNull(textSession),
                     ortEnv = ortEnv,
                     inputIds = ids,
                     imageFeatures = null,
                     videoFeatures = null,
                     audioFeatures = audioFeatures,
-                )
+                ).also {
+                    touchTextIdleTimer()
+                }
             }
-            touchTextIdleTimer()
-            touchAudioIdleTimer()
-            out
+        }
+        out
+    }
+
+    private suspend fun yieldIfInteractiveQueryWaiting() {
+        var waited = 0
+        while (pendingInteractiveQueries.get() > 0 && waited < 40) {
+            delay(10L)
+            waited++
         }
     }
 
     suspend fun unload() {
-        mutex.withLock {
-            unloadLocked()
+        unloadVision()
+        unloadAudio()
+        textMutex.withLock {
+            unloadTextLocked()
         }
     }
 
     suspend fun unloadVision() {
-        mutex.withLock {
-            visionIdleJob?.cancel()
-            visionIdleJob = null
-            runCatching { visionSession?.close() }
-            visionSession = null
+        visionMutex.withLock {
+            unloadVisionLocked()
         }
     }
 
     suspend fun unloadAudio() {
-        mutex.withLock {
-            audioIdleJob?.cancel()
-            audioIdleJob = null
-            runCatching { audioSession?.close() }
-            audioSession = null
+        audioMutex.withLock {
+            unloadAudioLocked()
         }
     }
 
@@ -212,46 +279,47 @@ class OnnxEmbeddingGemmaEngine(
      * Releases heavy multimodal encoder sessions (Vision/Audio) while keeping the text backbone warm.
      */
     suspend fun unloadMediaEncoders() {
-        mutex.withLock {
-            visionIdleJob?.cancel()
-            visionIdleJob = null
-            audioIdleJob?.cancel()
-            audioIdleJob = null
-            runCatching { visionSession?.close() }
-            runCatching { audioSession?.close() }
-            visionSession = null
-            audioSession = null
-        }
+        unloadVision()
+        unloadAudio()
     }
 
     override fun close() {
-        unloadLocked()
+        unloadVisionLocked()
+        unloadAudioLocked()
+        unloadTextLocked()
     }
 
-    private fun unloadLocked() {
+    private fun unloadTextLocked() {
         textIdleJob?.cancel()
         textIdleJob = null
-        visionIdleJob?.cancel()
-        visionIdleJob = null
-        audioIdleJob?.cancel()
-        audioIdleJob = null
         runCatching { textSession?.close() }
-        runCatching { visionSession?.close() }
-        runCatching { audioSession?.close() }
         textSession = null
-        visionSession = null
-        audioSession = null
         tokenizer = null
-        loadedDirPath = null
+        loadedTextDirPath = null
         onWarmStateChanged(false)
     }
 
-    private fun ensureTextLoaded(): File {
+    private fun unloadVisionLocked() {
+        visionIdleJob?.cancel()
+        visionIdleJob = null
+        runCatching { visionSession?.close() }
+        visionSession = null
+        loadedVisionDirPath = null
+    }
+
+    private fun unloadAudioLocked() {
+        audioIdleJob?.cancel()
+        audioIdleJob = null
+        runCatching { audioSession?.close() }
+        audioSession = null
+        loadedAudioDirPath = null
+    }
+
+    private fun ensureTextLoadedLocked(ortEnv: OrtEnvironment): File {
         val dir = modelDirProvider() ?: error("Semantic model is not installed")
-        if (loadedDirPath != null && loadedDirPath != dir.absolutePath) {
-            unloadLocked()
+        if (loadedTextDirPath != null && loadedTextDirPath != dir.absolutePath) {
+            unloadTextLocked()
         }
-        val ortEnv = env ?: OrtEnvironment.getEnvironment().also { env = it }
         if (tokenizer == null) {
             val tokFile = File(dir, "tokenizer.json")
             require(tokFile.isFile) { "Missing tokenizer.json in ${dir.absolutePath}" }
@@ -260,34 +328,53 @@ class OnnxEmbeddingGemmaEngine(
         if (textSession == null) {
             val modelFile = File(dir, "onnx/model_q4.onnx")
             require(modelFile.isFile) { "Missing onnx/model_q4.onnx in ${dir.absolutePath}" }
-            textSession = createCpuSession(ortEnv, modelFile, enableCpuArena = true)
-            loadedDirPath = dir.absolutePath
+            val threads = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 6)
+            textSession = createCpuSession(ortEnv, modelFile, threads = threads, enableCpuArena = true)
+            loadedTextDirPath = dir.absolutePath
             onWarmStateChanged(true)
         }
         return dir
     }
 
-    private fun ensureVisionLoaded(): OrtSession {
+    private fun ensureVisionLoadedLocked(ortEnv: OrtEnvironment): OrtSession {
         check(visionAllowedProvider()) { "Vision semantic pack is disabled or not installed" }
+        val dir = modelDirProvider() ?: error("Semantic model is not installed")
+        if (loadedVisionDirPath != null && loadedVisionDirPath != dir.absolutePath) {
+            unloadVisionLocked()
+        }
         visionSession?.let { return it }
-        val dir = ensureTextLoaded()
         val modelFile = File(dir, "onnx/vision_encoder_q4.onnx")
         require(modelFile.isFile) { "Missing onnx/vision_encoder_q4.onnx" }
-        return createCpuSession(requireNotNull(env), modelFile, enableCpuArena = false).also { visionSession = it }
+        val threads = (Runtime.getRuntime().availableProcessors() - 2).coerceIn(2, 8)
+        return createCpuSession(ortEnv, modelFile, threads = threads, enableCpuArena = true).also {
+            visionSession = it
+            loadedVisionDirPath = dir.absolutePath
+        }
     }
 
-    private fun ensureAudioLoaded(): OrtSession {
+    private fun ensureAudioLoadedLocked(ortEnv: OrtEnvironment): OrtSession {
         check(audioAllowedProvider()) { "Audio semantic pack is disabled or not installed" }
+        val dir = modelDirProvider() ?: error("Semantic model is not installed")
+        if (loadedAudioDirPath != null && loadedAudioDirPath != dir.absolutePath) {
+            unloadAudioLocked()
+        }
         audioSession?.let { return it }
-        val dir = ensureTextLoaded()
         val modelFile = File(dir, "onnx/audio_encoder_q4.onnx")
         require(modelFile.isFile) { "Missing onnx/audio_encoder_q4.onnx" }
-        return createCpuSession(requireNotNull(env), modelFile, enableCpuArena = false).also { audioSession = it }
+        val threads = (Runtime.getRuntime().availableProcessors() - 2).coerceIn(2, 8)
+        return createCpuSession(ortEnv, modelFile, threads = threads, enableCpuArena = true).also {
+            audioSession = it
+            loadedAudioDirPath = dir.absolutePath
+        }
     }
 
-    private fun createCpuSession(ortEnv: OrtEnvironment, modelFile: File, enableCpuArena: Boolean): OrtSession {
+    private fun createCpuSession(
+        ortEnv: OrtEnvironment,
+        modelFile: File,
+        threads: Int,
+        enableCpuArena: Boolean,
+    ): OrtSession {
         return OrtSession.SessionOptions().use { opts ->
-            val threads = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
             opts.setIntraOpNumThreads(threads)
             opts.setInterOpNumThreads(1)
             opts.setMemoryPatternOptimization(false)

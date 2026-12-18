@@ -53,6 +53,7 @@ import noteelus.composeapp.generated.resources.notes_map_filters_button
 import noteelus.composeapp.generated.resources.notes_map_inspector_chunks
 import noteelus.composeapp.generated.resources.notes_map_inspector_chunks_more
 import noteelus.composeapp.generated.resources.notes_map_inspector_concepts
+import noteelus.composeapp.generated.resources.notes_map_inspector_document
 import noteelus.composeapp.generated.resources.notes_map_inspector_encrypted
 import noteelus.composeapp.generated.resources.notes_map_inspector_indexed_chunks
 import noteelus.composeapp.generated.resources.notes_map_inspector_links_stat
@@ -160,10 +161,12 @@ fun NotesMapScreen(
         filterState.selectedSpaceId,
         filterState.showMediaNodes,
         semanticSnapshot.installedVersion,
+        semanticSnapshot.indexProgress.isIndexing,
         untitledLabel,
     ) {
         if (engine == null) return@LaunchedEffect
-        delay(120)
+        // Throttle rebuilds while background indexing streams new vectors so the map stays responsive
+        delay(if (semanticSnapshot.indexProgress.isIndexing) 1_200L else 120L)
         val built = withContext(Dispatchers.Default) {
             engine.buildGraph(
                 spacesTree = spacesTree,
@@ -233,6 +236,7 @@ private fun rememberNotesMapLabels(): NotesMapLabels {
     val filterUnindexedNotes = stringResource(Res.string.notes_map_filter_unindexed)
     val inspectorUnindexedChip = stringResource(Res.string.notes_map_inspector_unindexed)
     val inspectorMediaChip = stringResource(Res.string.notes_map_inspector_media)
+    val inspectorDocumentChip = stringResource(Res.string.notes_map_inspector_document)
     val inspectorOpenNote = stringResource(Res.string.notes_map_inspector_open)
     val inspectorCenterLocal = stringResource(Res.string.notes_map_inspector_local)
     val inspectorEncryptedBadge = stringResource(Res.string.notes_map_inspector_encrypted)
@@ -284,6 +288,7 @@ private fun rememberNotesMapLabels(): NotesMapLabels {
         filterUnindexedNotes,
         inspectorUnindexedChip,
         inspectorMediaChip,
+        inspectorDocumentChip,
         inspectorOpenNote,
         inspectorCenterLocal,
         inspectorEncryptedBadge,
@@ -332,6 +337,7 @@ private fun rememberNotesMapLabels(): NotesMapLabels {
             inspectorIndexedChip = { chunks -> inspectorChunksFmt.replace("999111", chunks.toString()) },
             inspectorUnindexedChip = inspectorUnindexedChip,
             inspectorMediaChip = inspectorMediaChip,
+            inspectorDocumentChip = inspectorDocumentChip,
             inspectorLinksStat = { a, b -> inspectorLinksFmt.replace("999111", a.toString()).replace("999222", b.toString()) },
             inspectorConceptsTitle = inspectorConceptsTitle,
             inspectorVectorLabel = inspectorVectorLabel,

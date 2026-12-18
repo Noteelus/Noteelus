@@ -2294,6 +2294,11 @@
     <string name="notes_map_inspector_indexed_chunks">Dizinde · %1$d parça</string>
     <string name="notes_map_inspector_unindexed">Henüz dizinlenmedi</string>
     <string name="notes_map_inspector_media">Dizinlenen medya</string>
+    <string name="notes_map_inspector_document">Dizinlenen belge</string>
+    <string name="top_bar_search_page_badge">s.%1$d</string>
+    <string name="gallery_similar_files_action">Benzerler</string>
+    <string name="gallery_similar_to_chip">%1$s ile benzer</string>
+    <string name="gallery_similar_clear_a11y">Benzer dosya filtresini temizle</string>
     <string name="notes_map_inspector_links_stat">%1$d ::note · %2$d anlamsal</string>
     <string name="notes_map_inspector_concepts">Ana kavramlar</string>
     <string name="notes_map_inspector_vector_label">256D vektör</string>

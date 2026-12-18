@@ -188,6 +188,8 @@ import noteelus.composeapp.generated.resources.gallery_filter_videos
 import noteelus.composeapp.generated.resources.gallery_no_match
 import noteelus.composeapp.generated.resources.gallery_search
 import noteelus.composeapp.generated.resources.semantic_badge_audio
+import noteelus.composeapp.generated.resources.gallery_similar_clear_a11y
+import noteelus.composeapp.generated.resources.gallery_similar_to_chip
 import noteelus.composeapp.generated.resources.semantic_badge_text
 import noteelus.composeapp.generated.resources.semantic_badge_visual
 import noteelus.composeapp.generated.resources.gallery_size_bytes
@@ -270,6 +272,8 @@ class NoteFilesGalleryState(
     // The tags chosen in the library (NoteFilesLibrary.kt): none shows every file
     var tags by mutableStateOf<Set<GalleryTag>>(emptySet())
     var semanticMatches by mutableStateOf<Map<String, Pair<Float, SemanticModality>>>(emptyMap())
+    var similarAnchor by mutableStateOf<GalleryFile?>(null)
+    var similarMatches by mutableStateOf<Map<String, Pair<Float, SemanticModality>>>(emptyMap())
     val chosen = mutableStateListOf<String>()
     var current by mutableStateOf(0)
 
@@ -308,16 +312,29 @@ class NoteFilesGalleryState(
             file.legends.any { it.contains(typed, ignoreCase = true) }
 
     fun semanticOnlyModalityOf(file: GalleryFile): SemanticModality? {
+        if (similarAnchor != null) {
+            if (file.storedName == similarAnchor?.storedName) return null
+            return similarMatches[file.storedName]?.second
+        }
         val typed = query.trim()
         if (typed.length < 2 || matchesLexically(file, typed)) return null
         return semanticMatches[file.storedName]?.second
     }
 
     // What shows: the filter's kinds, with every tag chosen, whose name, legend, description or
-    // extension holds the search (followed by semantic-only multimodal matches when enabled)
+    // extension holds the search (followed by semantic-only multimodal matches when enabled),
+    // or files semantically similar to [similarAnchor] when reverse-similarity mode is active.
     fun shown(): List<GalleryFile> {
-        val typed = query.trim()
+        val anchor = similarAnchor
         val eligible = files.filter { filter.takes(it.kind) && tags.all { tag -> tag.holdsFor(it) } }
+        if (anchor != null) {
+            val similarRanked = eligible
+                .filter { it.storedName != anchor.storedName && it.storedName in similarMatches }
+                .sortedByDescending { similarMatches[it.storedName]?.first ?: 0f }
+            val anchorIfEligible = eligible.firstOrNull { it.storedName == anchor.storedName }
+            return if (anchorIfEligible != null) listOf(anchorIfEligible) + similarRanked else similarRanked
+        }
+        val typed = query.trim()
         if (typed.isEmpty()) return eligible
         val lexical = eligible.filter { matchesLexically(it, typed) }
         if (typed.length < 2 || semanticMatches.isEmpty()) return lexical
@@ -398,6 +415,8 @@ class NoteFilesGalleryState(
         query = ""
         tags = emptySet()
         semanticMatches = emptyMap()
+        similarAnchor = null
+        similarMatches = emptyMap()
     }
 }
 
@@ -433,11 +452,23 @@ fun NoteFilesGalleryDialog(
     LaunchedEffect(state) { if (!state.open()) close() }
     LaunchedEffect(state.query, state.side) {
         val trimmed = state.query.trim()
+        if (trimmed.isNotEmpty() && state.similarAnchor != null) {
+            state.similarAnchor = null
+            state.similarMatches = emptyMap()
+        }
         if (trimmed.length < 2 || state.files.isEmpty()) {
             state.semanticMatches = emptyMap()
         } else {
             delay(140L)
             state.semanticMatches = SemanticSearchBridge.searchGalleryFiles(trimmed, state.files)
+        }
+    }
+    LaunchedEffect(state.similarAnchor, state.side) {
+        val anchor = state.similarAnchor
+        if (anchor == null || state.files.size < 2) {
+            state.similarMatches = emptyMap()
+        } else {
+            state.similarMatches = SemanticSearchBridge.findSimilarFiles(anchor.storedName, state.files)
         }
     }
     DisposableEffect(state) {
@@ -595,6 +626,53 @@ private fun GalleryContent(
                 } else Row(Modifier.fillMaxWidth().padding(start = side, end = side, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f).padding(end = 12.dp)) { search(Modifier.widthIn(max = 320.dp).fillMaxWidth()) }
                     if (filters.isNotEmpty()) GalleryFilters(state, filters, Modifier, showsCounts = showsCounts, fills = false)
+                }
+            }
+            state.similarAnchor?.let { anchor ->
+                if (!isTight) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = side, end = side, top = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val chipShape = RoundedCornerShape(999.dp)
+                        Row(
+                            modifier = Modifier
+                                .clip(chipShape)
+                                .background(Notee.colors.accent.copy(alpha = 0.14f))
+                                .border(1.dp, Notee.colors.accent.copy(alpha = 0.35f), chipShape)
+                                .padding(start = 10.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.gallery_similar_to_chip, titleOf(anchor)),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = words(12.sp, FontWeight.Medium, Notee.colors.accent),
+                                modifier = Modifier.widthIn(max = 280.dp),
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .clip(CircleShape)
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .clickable(role = Role.Button) {
+                                        state.similarAnchor = null
+                                        state.similarMatches = emptyMap()
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = NoteeIconPack.X,
+                                    contentDescription = stringResource(Res.string.gallery_similar_clear_a11y),
+                                    tint = Notee.colors.accent,
+                                    modifier = Modifier.size(12.dp),
+                                )
+                            }
+                        }
+                    }
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth().padding(top = if (isNarrow) 10.dp else 14.dp)) {

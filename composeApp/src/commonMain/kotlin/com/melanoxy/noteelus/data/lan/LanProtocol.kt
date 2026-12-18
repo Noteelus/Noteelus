@@ -294,6 +294,21 @@ sealed interface LanMessage {
     @Serializable
     @SerialName("pong")
     data class Pong(val ts: Long) : LanMessage
+
+    @Serializable
+    @SerialName("semantic_query_req")
+    data class SemanticQueryRequest(
+        val requestId: String,
+        val query: String,
+    ) : LanMessage
+
+    @Serializable
+    @SerialName("semantic_query_res")
+    data class SemanticQueryResponse(
+        val requestId: String,
+        val modelVersion: String? = null,
+        val vectorB64: String? = null,
+    ) : LanMessage
 }
 
 val lanJson = Json {

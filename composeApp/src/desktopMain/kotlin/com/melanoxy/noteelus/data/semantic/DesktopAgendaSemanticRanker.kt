@@ -16,7 +16,7 @@ data class ExtractedSemanticRow(
 
 private const val MAX_QUERY_CACHE = 32
 private const val MAX_EPHEMERAL_DOC_CACHE = 1024
-private const val MAX_EPHEMERAL_CANDIDATES = 120
+private const val MAX_EPHEMERAL_CANDIDATES = 48
 private const val HOST_NOTE_ATTACHMENT_FALLBACK_FACTOR = 0.92f
 
 /**
@@ -29,6 +29,7 @@ class DesktopAgendaSemanticRanker(
     private val extractRowPayload: suspend (SemanticVectorEntity) -> ExtractedSemanticRow?,
     private val embedQuery: suspend (String) -> FloatArray,
     private val embedDocument: suspend (String) -> FloatArray,
+    private val cachedRowsProvider: (suspend (String) -> List<CachedSemanticVector>?)? = null,
 ) {
     private val cacheLock = Any()
     private var cachedModelVersion: String? = null
@@ -90,40 +91,63 @@ class DesktopAgendaSemanticRanker(
             val allNoteScores = HashMap<String, Float>()
             val directFileScores = HashMap<String, Pair<Float, SemanticModality>>()
 
-            val rows = vectorDao.getLiveForModel(SEMANTIC_MODEL_ID, modelVersion)
-            for (row in rows) {
-                val isNote = row.ownerKind == SEMANTIC_OWNER_NOTE || row.ownerKind == SEMANTIC_OWNER_SEALED_NOTE
-                val isFile = row.ownerKind == SEMANTIC_OWNER_FILE || row.ownerKind == SEMANTIC_OWNER_SEALED_FILE
-                if (isNote && row.ownerUuid !in allNeededNotes) continue
-                if (isFile && row.ownerUuid !in attachmentStoredNames) continue
-                if (!isNote && !isFile) continue
-
-                val extracted = extractRowPayload(row) ?: continue
-                val score = SemanticVectorCodec.dotProductQuantized(queryVec, extracted.vectorBytes)
-                if (isNote) {
-                    val prev = allNoteScores[row.ownerUuid]
-                    if (prev == null || score > prev) {
-                        allNoteScores[row.ownerUuid] = score
+            val cached = cachedRowsProvider?.invoke(modelVersion)
+            if (cached != null) {
+                for (row in cached) {
+                    val isNote = row.ownerKind == SEMANTIC_OWNER_NOTE || row.ownerKind == SEMANTIC_OWNER_SEALED_NOTE
+                    val isFile = row.ownerKind == SEMANTIC_OWNER_FILE || row.ownerKind == SEMANTIC_OWNER_SEALED_FILE
+                    if (isNote && row.ownerUuid !in allNeededNotes) continue
+                    if (isFile && row.ownerUuid !in attachmentStoredNames) continue
+                    if (!isNote && !isFile) continue
+                    val score = SemanticVectorCodec.dotProductQuantized(queryVec, row.vectorBytes)
+                    if (isNote) {
+                        val prev = allNoteScores[row.ownerUuid]
+                        if (prev == null || score > prev) allNoteScores[row.ownerUuid] = score
+                    } else {
+                        val prev = directFileScores[row.ownerUuid]
+                        if (prev == null || score > prev.first) directFileScores[row.ownerUuid] = score to row.modality
                     }
-                } else {
-                    val prev = directFileScores[row.ownerUuid]
-                    if (prev == null || score > prev.first) {
-                        directFileScores[row.ownerUuid] = score to extracted.modality
+                }
+            } else {
+                val rows = vectorDao.getLiveForModel(SEMANTIC_MODEL_ID, modelVersion)
+                for (row in rows) {
+                    val isNote = row.ownerKind == SEMANTIC_OWNER_NOTE || row.ownerKind == SEMANTIC_OWNER_SEALED_NOTE
+                    val isFile = row.ownerKind == SEMANTIC_OWNER_FILE || row.ownerKind == SEMANTIC_OWNER_SEALED_FILE
+                    if (isNote && row.ownerUuid !in allNeededNotes) continue
+                    if (isFile && row.ownerUuid !in attachmentStoredNames) continue
+                    if (!isNote && !isFile) continue
+
+                    val extracted = extractRowPayload(row) ?: continue
+                    val score = SemanticVectorCodec.dotProductQuantized(queryVec, extracted.vectorBytes)
+                    if (isNote) {
+                        val prev = allNoteScores[row.ownerUuid]
+                        if (prev == null || score > prev) {
+                            allNoteScores[row.ownerUuid] = score
+                        }
+                    } else {
+                        val prev = directFileScores[row.ownerUuid]
+                        if (prev == null || score > prev.first) {
+                            directFileScores[row.ownerUuid] = score to extracted.modality
+                        }
                     }
                 }
             }
 
             if (noteUuids.isNotEmpty()) {
+                val noteCutoff = SemanticRanking.adaptiveSearchCutoff(
+                    allCandidateScores = allNoteScores.entries.filter { it.key in noteUuids }.map { it.value },
+                    baseFloor = minScore,
+                )
                 noteScores = allNoteScores.entries
                     .asSequence()
-                    .filter { (uuid, score) -> uuid in noteUuids && score >= minScore }
+                    .filter { (uuid, score) -> uuid in noteUuids && score >= noteCutoff }
                     .sortedByDescending { it.value }
                     .take(limitPerKind)
                     .associate { it.key to it.value }
             }
 
             if (attachmentStoredNames.isNotEmpty()) {
-                val bestAtt = HashMap<String, Pair<Float, SemanticModality>>()
+                val rawAtt = HashMap<String, Pair<Float, SemanticModality>>()
                 for (storedName in attachmentStoredNames) {
                     val direct = directFileScores[storedName]
                     val hostFallbackScore = attachmentHostNoteUuids[storedName]
@@ -140,12 +164,17 @@ class DesktopAgendaSemanticRanker(
                         hostFallbackScore != null -> hostFallbackScore to SemanticModality.TEXT
                         else -> null
                     }
-                    if (chosen != null && chosen.first >= minScore) {
-                        bestAtt[storedName] = chosen
+                    if (chosen != null) {
+                        rawAtt[storedName] = chosen
                     }
                 }
-                attachmentScores = bestAtt.entries
+                val attCutoff = SemanticRanking.adaptiveSearchCutoff(
+                    allCandidateScores = rawAtt.values.map { it.first },
+                    baseFloor = minScore,
+                )
+                attachmentScores = rawAtt.entries
                     .asSequence()
+                    .filter { it.value.first >= attCutoff }
                     .sortedByDescending { it.value.first }
                     .take(limitPerKind)
                     .associate { it.key to it.value }
@@ -183,21 +212,24 @@ class DesktopAgendaSemanticRanker(
         limit: Int,
     ): Map<String, Float> {
         if (candidates.isEmpty()) return emptyMap()
-        val scored = HashMap<String, Float>()
+        val allScored = HashMap<String, Float>()
         for (candidate in candidates.take(MAX_EPHEMERAL_CANDIDATES)) {
             val text = candidate.text.trim()
             if (text.length < 2) continue
             val docVec = getOrComputeEphemeralDocVector(modelVersion, text) ?: continue
             val score = SemanticVectorCodec.dotProductQuantized(queryVec, docVec)
-            if (score >= minScore) {
-                val prev = scored[candidate.id]
-                if (prev == null || score > prev) {
-                    scored[candidate.id] = score
-                }
+            val prev = allScored[candidate.id]
+            if (prev == null || score > prev) {
+                allScored[candidate.id] = score
             }
         }
-        return scored.entries
+        val cutoff = SemanticRanking.adaptiveSearchCutoff(
+            allCandidateScores = allScored.values,
+            baseFloor = minScore,
+        )
+        return allScored.entries
             .asSequence()
+            .filter { it.value >= cutoff }
             .sortedByDescending { it.value }
             .take(limit)
             .associate { it.key to it.value }

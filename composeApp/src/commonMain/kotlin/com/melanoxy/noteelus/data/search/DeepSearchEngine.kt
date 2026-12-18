@@ -176,6 +176,7 @@ data class DeepSearchOccurrence(
     val previewLines: List<DeepSearchPreviewLine>,
     val fileDisplayName: String? = null,
     val fileStoredName: String? = null,
+    val filePageNumber: Int? = null,
     val semanticScore: Float? = null,
     val semanticModality: com.melanoxy.noteelus.data.semantic.SemanticModality? = null,
     val isSemanticOnly: Boolean = false,
@@ -315,14 +316,14 @@ private fun splitLinesWithOffsets(content: String, fileNamesByStoredName: Map<St
                             }
                         }
                         body.startsWith("![") -> {
-                            val spans = noteeEmbedSpansOf(trimmedStart)
+                            val spans = noteeEmbedSpansOf(body)
                             if (spans != null) {
                                 val found = mutableListOf<DeepSearchAttachment>()
                                 for (span in spans) {
                                     val dest = span.embed.dest
                                     if (!STORED_NAME.matches(dest)) continue
-                                    val absStart = leadingSpaces + span.start
-                                    val destStart = line.indexOf(dest, startIndex = leadingSpaces + span.altEnd)
+                                    val absStart = bodyAbs + span.start
+                                    val destStart = line.indexOf(dest, startIndex = bodyAbs + span.altEnd)
                                     if (destStart >= 0) {
                                         hiddenRanges += destStart until (destStart + dest.length)
                                     }

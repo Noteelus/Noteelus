@@ -154,6 +154,7 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttac
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeView
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeViewer
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.PendingPdfJumpBridge
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeLargeEntriesOf
 import androidx.compose.runtime.collectAsState
 import com.melanoxy.noteelus.data.local.domain.model.EDITOR_LINE_SPACING_DEFAULT
@@ -190,6 +191,18 @@ fun CompositionScreen(
     }
 
     val largeViewer = remember { NoteeLargeViewer() }
+    LaunchedEffect(largeViewer, compositionUiState) {
+        PendingPdfJumpBridge.pending.collectLatest { jump ->
+            if (jump == null) return@collectLatest
+            val built = compositionUiState.builtTextStateFlow.first { it != null && it.noteId == jump.noteId }
+            if (built == null) return@collectLatest
+            snapshotFlow { largeViewer.entries }
+                .first { entries -> entries.any { it.file.name.equals(jump.storedName, ignoreCase = true) } }
+            if (largeViewer.openByStoredName(jump.storedName, initialPdfPage = jump.pageIndexZeroBased)) {
+                PendingPdfJumpBridge.consume(jump)
+            }
+        }
+    }
     val paneSelection = remember { PaneNoteSelection() }
     LaunchedEffect(paneSelection.active) {
         val sel = paneSelection.active

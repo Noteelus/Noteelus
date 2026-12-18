@@ -2266,6 +2266,11 @@
     <string name="notes_map_inspector_indexed_chunks">已索引 · %1$d 片段</string>
     <string name="notes_map_inspector_unindexed">尚未索引</string>
     <string name="notes_map_inspector_media">已索引媒体</string>
+    <string name="notes_map_inspector_document">已索引文档</string>
+    <string name="top_bar_search_page_badge">第%1$d页</string>
+    <string name="gallery_similar_files_action">相似项</string>
+    <string name="gallery_similar_to_chip">与 %1$s 相似</string>
+    <string name="gallery_similar_clear_a11y">清除相似文件筛选</string>
     <string name="notes_map_inspector_links_stat">%1$d ::note · %2$d 语义</string>
     <string name="notes_map_inspector_concepts">核心概念</string>
     <string name="notes_map_inspector_vector_label">256 维向量特征</string>

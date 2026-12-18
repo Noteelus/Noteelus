@@ -454,12 +454,16 @@ val repositoryModule = module {
         )
     }
     single {
+        val koinScope = this
         com.melanoxy.noteelus.data.semantic.SyncedSemanticSearchService(
             vectorDao = get(),
             noteRepository = get(),
             settingsStore = get(),
             vault = getOrNull(),
             scope = get(),
+            remoteQueryEmbedder = { query ->
+                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.lan.LanSpaceService>()?.requestRemoteQueryEmbedding(query)
+            },
         )
     }
 }

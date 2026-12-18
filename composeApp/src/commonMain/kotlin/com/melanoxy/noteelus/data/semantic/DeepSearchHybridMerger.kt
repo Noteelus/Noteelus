@@ -94,14 +94,18 @@ object DeepSearchHybridMerger {
         allCandidateNoteIds.addAll(lexicalOccurrencesByNoteId.keys)
         allCandidateNoteIds.addAll(semanticRankByNoteId.keys)
 
-        // Score every note via RRF
+        // Score every note via confidence-weighted RRF so high-margin semantic hits outrank borderline ones
         val rrfScores = HashMap<Long, Double>(allCandidateNoteIds.size)
         for (noteId in allCandidateNoteIds) {
             val lRank = lexicalRankByNoteId[noteId]
             val sRank = semanticRankByNoteId[noteId]
             var score = 0.0
             if (lRank != null) score += LEXICAL_WEIGHT / (RRF_K + lRank + 1)
-            if (sRank != null) score += SEMANTIC_WEIGHT / (RRF_K + sRank + 1)
+            if (sRank != null) {
+                val hitScore = bestSemanticHitByNoteId[noteId]?.score ?: MIN_SEMANTIC_SCORE
+                val confidenceGain = (0.65 + 0.70 * ((hitScore - MIN_SEMANTIC_SCORE) / 0.25f).coerceIn(0f, 1f))
+                score += (SEMANTIC_WEIGHT * confidenceGain) / (RRF_K + sRank + 1)
+            }
             rrfScores[noteId] = score
         }
 
@@ -173,12 +177,20 @@ object DeepSearchHybridMerger {
                 }
             }
 
-            // Append semantic-only attachment hits for this note (e.g., matching a photo/audio by text!)
+            // Append semantic-only attachment hits for this note (e.g., matching a photo/audio/PDF by text!)
             val extraFileHits = fileHitsByNoteId[noteId].orEmpty()
             val addedStored = HashSet<String>()
             for ((_, hit, _) in extraFileHits) {
                 if (!addedStored.add(hit.ownerUuid)) continue
                 val att = doc.attachments.firstOrNull { it.storedName == hit.ownerUuid } ?: continue
+                val isPdf = att.storedName.endsWith(".pdf", ignoreCase = true)
+                val pdfPage = hit.lineNumber?.takeIf { isPdf && it >= 1 }
+                val rawSnippet = hit.snippet?.takeIf { it.isNotBlank() }
+                val filePreview = if (rawSnippet != null) {
+                    listOf(DeepSearchPreviewLine(lineNumber = pdfPage ?: att.lineNumber, text = rawSnippet, isMatchLine = true))
+                } else {
+                    emptyList()
+                }
                 occs += DeepSearchOccurrence(
                     id = "sem-file-${doc.noteId}-${att.storedName}",
                     spaceId = doc.spaceId,
@@ -193,12 +205,13 @@ object DeepSearchHybridMerger {
                     pathLabel = doc.pathLabel,
                     isUnlockedEncrypted = doc.isUnlockedEncrypted,
                     lineNumber = att.lineNumber,
-                    snippet = hit.snippet?.takeIf { it.isNotBlank() } ?: attachedInNoteFormatter(doc.title),
+                    snippet = rawSnippet ?: attachedInNoteFormatter(doc.title),
                     matchOffsetInNote = att.offsetInNote,
                     matchLengthInNote = att.lengthInNote,
-                    previewLines = emptyList(),
+                    previewLines = filePreview,
                     fileDisplayName = att.displayName,
                     fileStoredName = att.storedName,
+                    filePageNumber = pdfPage,
                     semanticScore = hit.score,
                     semanticModality = hit.modality,
                     isSemanticOnly = true,

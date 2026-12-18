@@ -14,6 +14,8 @@ import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntit
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.holdsItsText
+import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_FILE
+import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_SEALED_FILE
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.FolderBranch
@@ -29,6 +31,7 @@ import com.melanoxy.noteelus.data.search.DeepSearchResults
 import com.melanoxy.noteelus.data.search.DeepSearchScope
 import com.melanoxy.noteelus.data.search.buildDeepSearchCorpus
 import com.melanoxy.noteelus.data.semantic.DeepSearchHybridMerger
+import com.melanoxy.noteelus.data.semantic.SemanticModality
 import com.melanoxy.noteelus.data.semantic.SemanticSearchService
 import com.melanoxy.noteelus.data.services.NoteSnapshotReason
 import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
@@ -242,6 +245,8 @@ class McpServerEngine(
                 "get_workspace_tree" -> toolGetWorkspaceTree(args).also { activitySummary = "Listed workspace tree" }
                 "get_active_context" -> toolGetActiveContext(args).also { activitySummary = "Read active context" }
                 "search_notes" -> toolSearchNotes(args).also { activitySummary = "Search « ${args.str("query").orEmpty()} »" }
+                "find_similar_notes" -> toolFindSimilarNotes(args, trackNote("Similar notes for"))
+                "search_attachments" -> toolSearchAttachments(args).also { activitySummary = "Search attachments « ${args.str("query").orEmpty()} »" }
                 "read_note" -> toolReadNote(args, trackNote("Read"))
                 "evaluate_note" -> toolEvaluateNote(args) { id, title ->
                     activityNoteId = id
@@ -698,18 +703,153 @@ class McpServerEngine(
                                     occ.semanticScore?.let { s ->
                                         put("semantic_score", kotlin.math.round(s * 1000.0) / 1000.0)
                                     }
+                                    occ.semanticModality?.let { mod ->
+                                        put("modality", mod.wire.lowercase())
+                                    }
                                     put("note_id", occ.noteId)
                                     uuidByNoteId[occ.noteId]?.let { put("note_uuid", it) }
                                     put("note_title", occ.noteTitle)
                                     put("path", occ.pathLabel)
                                     put("is_encrypted", occ.isUnlockedEncrypted)
                                     occ.lineNumber?.let { put("line", it) }
+                                    occ.filePageNumber?.let { put("page", it) }
                                     put("snippet", occ.snippet)
                                     occ.fileDisplayName?.let { put("file_name", it) }
                                     occ.fileStoredName?.let { put("stored_name", it) }
                                 })
                             }
                         })
+                    })
+                }
+            })
+        })
+    }
+
+    private suspend fun toolFindSimilarNotes(args: JsonObject, onResolved: (Long, String) -> Unit): McpToolCallResult =
+        withAccessibleNote(args, onResolved) { resolved, tree ->
+            val limit = (args.int("limit") ?: 5).coerceIn(1, 20)
+            val svc = semanticSearch
+                ?: return@withAccessibleNote McpToolCallResult.error(
+                    "Semantic search is not available in this session.",
+                    code = "SEMANTIC_UNAVAILABLE",
+                )
+            val allowedSpaceIds = tree.spaces.mapTo(HashSet()) { it.space.id }
+            val items = svc.findSimilarNotes(resolved.note.uuid, limit = (limit * 3).coerceAtMost(60))
+                .filter { item -> item.spaceId == null || item.spaceId in allowedSpaceIds }
+                .take(limit)
+            McpToolCallResult.json(buildJsonObject {
+                put("source_note_id", resolved.note.id)
+                put("source_note_uuid", resolved.note.uuid)
+                put("source_note_title", resolved.note.title)
+                put("total", items.size)
+                put("similar_notes", buildJsonArray {
+                    items.forEach { item ->
+                        add(buildJsonObject {
+                            put("note_id", item.noteId)
+                            put("note_uuid", item.noteUuid)
+                            put("title", item.title)
+                            put("space", item.spaceName)
+                            put("path", item.pathLabel)
+                            put("similarity", kotlin.math.round(item.similarity * 1000.0) / 1000.0)
+                        })
+                    }
+                })
+            })
+        }
+
+    private suspend fun toolSearchAttachments(args: JsonObject): McpToolCallResult {
+        val query = args.str("query")?.trim().orEmpty()
+        if (query.isEmpty()) return McpToolCallResult.error("query must not be empty.", code = "INVALID_PARAMS")
+        val spaceFilter = args.str("space")
+        val modalityArg = (args.str("modality") ?: "all").lowercase()
+        val wantedModality: SemanticModality? = when (modalityArg) {
+            "all" -> null
+            "text" -> SemanticModality.TEXT
+            "image" -> SemanticModality.IMAGE
+            "video" -> SemanticModality.VIDEO
+            "audio" -> SemanticModality.AUDIO
+            else -> return McpToolCallResult.error(
+                "modality must be 'all', 'text', 'image', 'video', or 'audio'.",
+                code = "INVALID_PARAMS",
+            )
+        }
+        val limit = (args.int("limit") ?: 20).coerceIn(1, 60)
+        val svc = semanticSearch
+            ?: return McpToolCallResult.error("Semantic search is not available in this session.", code = "SEMANTIC_UNAVAILABLE")
+
+        val tree = allowedSpacesTree()
+        val filteredTree = if (!spaceFilter.isNullOrBlank()) {
+            val branch = findSpaceBranch(tree, spaceFilter)
+                ?: return McpToolCallResult.error("Space '$spaceFilter' not found or not allowed.", code = "SPACE_NOT_FOUND")
+            SpacesTree(spaces = listOf(branch), activeSpaceId = branch.space.id)
+        } else tree
+
+        val unlockedBodies = HashMap<Long, String>()
+        val uuidByNoteId = HashMap<Long, String>()
+        for (branch in filteredTree.spaces) {
+            for (cb in branch.tree.containers) {
+                if (cb.isLocked) continue
+                val notesInCb = cb.notes + cb.folders.flatMap { it.notes }
+                notesInCb.forEach { uuidByNoteId[it.id] = it.uuid }
+                if (cb.container.isEncrypted && notesInCb.isNotEmpty()) {
+                    noteRepository.withTheirTexts(notesInCb).forEach { unlockedBodies[it.id] = it.content }
+                }
+            }
+            branch.tree.folders.forEach { fb -> fb.notes.forEach { uuidByNoteId[it.id] = it.uuid } }
+        }
+        val editorState = noteRepository.noteEditorSession.editorStateFlow.value
+        val corpus = buildDeepSearchCorpus(
+            spacesTree = filteredTree,
+            fileNamesByStoredName = fileNamesByStoredName(),
+            unlockedEncryptedBodies = unlockedBodies,
+            activeEditorNoteId = editorState.noteId,
+            activeEditorText = editorState.noteId?.let { editorState.textFieldValue.text },
+        )
+
+        val hostsByStored = HashMap<String, MutableList<Pair<com.melanoxy.noteelus.data.search.DeepSearchDocument, com.melanoxy.noteelus.data.search.DeepSearchAttachment>>>()
+        for (doc in corpus.documents) {
+            for (att in doc.attachments) {
+                hostsByStored.getOrPut(att.storedName) { mutableListOf() }.add(doc to att)
+            }
+        }
+
+        val hits = svc.searchNotesAndFiles(
+            query = query,
+            scope = DeepSearchScope.ALL_SPACES,
+            corpus = corpus,
+            noteUuidByNoteId = uuidByNoteId,
+            limit = (limit * 3).coerceAtMost(120),
+        ).filter { hit ->
+            val isFile = hit.ownerKind == SEMANTIC_OWNER_FILE || hit.ownerKind == SEMANTIC_OWNER_SEALED_FILE
+            isFile && (wantedModality == null || hit.modality == wantedModality)
+        }.take(limit)
+
+        return McpToolCallResult.json(buildJsonObject {
+            put("query", query)
+            put("modality", modalityArg)
+            put("total", hits.size)
+            put("attachments", buildJsonArray {
+                hits.forEach { hit ->
+                    val hosts = hostsByStored[hit.ownerUuid].orEmpty()
+                    val firstHost = hosts.firstOrNull()
+                    val isPdf = hit.ownerUuid.endsWith(".pdf", ignoreCase = true)
+                    add(buildJsonObject {
+                        put("stored_name", hit.ownerUuid)
+                        firstHost?.second?.displayName?.let { put("file_name", it) }
+                        put("modality", hit.modality.wire.lowercase())
+                        put("semantic_score", kotlin.math.round(hit.score * 1000.0) / 1000.0)
+                        hit.snippet?.let { put("snippet", it) }
+                        if (isPdf && hit.lineNumber != null && hit.lineNumber >= 1) {
+                            put("page", hit.lineNumber)
+                        }
+                        firstHost?.first?.let { doc ->
+                            put("note_id", doc.noteId)
+                            uuidByNoteId[doc.noteId]?.let { put("note_uuid", it) }
+                            put("note_title", doc.title)
+                            put("space", doc.spaceName)
+                            put("path", doc.pathLabel)
+                            put("is_encrypted", doc.isUnlockedEncrypted)
+                        }
                     })
                 }
             })

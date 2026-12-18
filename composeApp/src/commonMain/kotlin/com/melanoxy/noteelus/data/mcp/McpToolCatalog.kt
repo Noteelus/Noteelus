@@ -62,6 +62,27 @@ object McpToolCatalog {
             annotations = McpToolAnnotations(title = "Search Notes", readOnlyHint = true, idempotentHint = true),
         ),
         McpToolDefinition(
+            name = "find_similar_notes",
+            description = "Find semantically related notes for a given note using local EmbeddingGemma 2 vectors (with anisotropy removal), scoped strictly to allowed Spaces.",
+            inputSchema = schemaObject {
+                put("uuid", propString("Source note UUID (preferred)."))
+                put("note_id", propInt("Local numeric note ID (alternative to uuid)."))
+                put("limit", propInt("Maximum similar notes to return (default 5, max 20)."))
+            },
+            annotations = McpToolAnnotations(title = "Find Similar Notes", readOnlyHint = true, idempotentHint = true),
+        ),
+        McpToolDefinition(
+            name = "search_attachments",
+            description = "Multimodal semantic search across attached documents, images, scanned PDFs, audio, and videos in allowed Spaces.",
+            inputSchema = schemaObject(required = listOf("query")) {
+                put("query", propString("Natural language description or keywords to match attachments."))
+                put("space", propString("Optional Space name or UUID to scope search."))
+                put("modality", propString("Optional modality filter: 'all' (default), 'text', 'image', 'video', or 'audio'.", enum = listOf("all", "text", "image", "video", "audio")))
+                put("limit", propInt("Maximum attachment matches to return (default 20, max 60)."))
+            },
+            annotations = McpToolAnnotations(title = "Search Attachments", readOnlyHint = true, idempotentHint = true),
+        ),
+        McpToolDefinition(
             name = "read_note",
             description = "Read a note by UUID or numeric note_id, including content_hash, evaluated Notee 1 fields/tables, diagnostics, and embedded attachments.",
             inputSchema = schemaObject {
