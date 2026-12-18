@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.252] - 2026-12-18
+- Added YouTube-style left/right double-tap seeking (±5s) in mobile fullscreen and large-view video playback, with rapid follow-up tap chaining (`+10s`, `+15s`, `-5s`…), reliable thumb-hold double-tap timing, and a translucent seek indicator badge while keeping single-tap control toggling intact.
+
 ## [1.0.250] - 2026-12-18
 - Enriched the built-in onboarding demo notes (without adding extra notes) with an embedded **Infinite Whiteboard** (`schema-atlas.noteeboard`) in *Atlas — Notes techniques* and *Syntaxe*, plus a **Webclip** bookmark card in *Syntaxe*.
 

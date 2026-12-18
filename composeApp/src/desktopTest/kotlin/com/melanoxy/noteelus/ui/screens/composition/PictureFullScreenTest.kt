@@ -387,6 +387,88 @@ class PictureFullScreenTest {
     }
 
     @Test
+    fun touchFullScreenVideoDoubleTapRecognizesRealisticThumbHoldAcrossTimeout() = runBlocking {
+        val screen = scene(width = 400, isTouch = true)
+        openNote("![film](v.mp4)")
+        screen.tapOn(assertNotNull(screen.boundsOf(described(FULLSCREEN))))
+        screen.waitLarge("video fullscreen opens viewer")
+        repeat(6) { screen.clockMillis += 100; screen.renderFrame() }
+
+        screen.tapOn(screen.allBoundsOf(described(PLAY)).last())
+        app.waitUntil("video plays") {
+            app.videoPlayer.loaded.any { it.path.endsWith("/v.mp4") && it.isPlaying }
+        }
+        val player = app.videoPlayer.loaded.single { it.path.endsWith("/v.mp4") }
+        repeat(6) { screen.clockMillis += 100; screen.renderFrame() }
+
+        // Hide controls
+        val visiblePauseCount = screen.allBoundsOf(described(PAUSE)).size
+        screen.tapOn(Offset(200f, 150f))
+        app.waitUntil("controls hidden") {
+            screen.clockMillis += 200
+            screen.renderFrame()
+            screen.allBoundsOf(described(PAUSE)).size == visiblePauseCount - 1
+        }
+
+        // Tap 1, wait 210ms (down2 - up1 <= 300ms), then hold Tap 2 for 130ms (up2 - up1 ~ 340ms > 300ms)
+        screen.tapOn(Offset(340f, 300f))
+        delay(210)
+        screen.touchDown(Offset(330f, 305f), isLongPress = false)
+        delay(130)
+        screen.touchUp(Offset(330f, 305f))
+
+        app.waitUntil("double tap across up-timeout still seeks +5s") {
+            screen.clockMillis += 100
+            screen.renderFrame()
+            player.positionMillis >= 5_000L && screen.boundsOf(text("+5s")) != null
+        }
+
+        screen.back()
+        screen.waitClosed()
+    }
+
+    @Test
+    fun touchStageVideoDoubleTapLeftRightSeeks() = runBlocking {
+        val screen = scene(width = 400, isTouch = true)
+        openNote("![film](v.mp4)")
+        // Tap top-left of the video poster (clear of center Play button) to reveal Agrandir
+        screen.tapOn(Offset(60f, 80f))
+        screen.waitShown("touch video controls", OPEN)
+        screen.tapOn(assertNotNull(screen.boundsOf(described(OPEN))))
+        screen.waitLarge("video stage opens viewer")
+        repeat(6) { screen.clockMillis += 100; screen.renderFrame() }
+
+        // Start playback via the Play control inside Stage
+        screen.tapOn(screen.allBoundsOf(described(PLAY)).last())
+        app.waitUntil("video plays in stage") {
+            app.videoPlayer.loaded.any { it.path.endsWith("/v.mp4") && it.isPlaying }
+        }
+        val player = app.videoPlayer.loaded.single { it.path.endsWith("/v.mp4") }
+        repeat(6) { screen.clockMillis += 100; screen.renderFrame() }
+
+        // Double-tap right side of the video in Stage
+        screen.tapOn(Offset(340f, 300f))
+        screen.tapOn(Offset(340f, 300f))
+        app.waitUntil("stage double tap right seeks +5s and shows badge") {
+            screen.clockMillis += 100
+            screen.renderFrame()
+            player.positionMillis >= 5_000L && screen.boundsOf(text("+5s")) != null
+        }
+
+        // Double-tap left side of the video in Stage rewinds back to 0s
+        screen.tapOn(Offset(60f, 300f))
+        screen.tapOn(Offset(60f, 300f))
+        app.waitUntil("stage double tap left rewinds to 0s and shows badge") {
+            screen.clockMillis += 100
+            screen.renderFrame()
+            player.positionMillis < 1_000L && screen.boundsOf(text("-5s")) != null
+        }
+
+        screen.back()
+        screen.waitClosed()
+    }
+
+    @Test
     fun navigatingBetweenVideosDoesNotAutoPlayBeforeUserPlaysOnce() = runBlocking {
         val screen = scene(width = 400, isTouch = true)
         openNote("![v1](v.mp4)\n\n![p](land.png)\n\n![v2](v2.mp4)")
