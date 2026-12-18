@@ -1,0 +1,5 @@
+v1.0.253 :
+- Refonte de la recherche sémantique locale et des embeddings multimodaux (moins de faux positifs)
+- Ajout des badges de page PDF (accès direct à la page) et du filtre Similaires dans la galerie
+- Amélioration de la concurrence, de la vitesse d'indexation et de la sécurité mémoire des coffres
+- Correction du z-ordering du sélecteur de capture rapide et de la stabilité

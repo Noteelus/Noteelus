@@ -1,0 +1,14 @@
+Noteelus est une application de notes Markdown hors ligne conçue avec Kotlin Multiplatform. Vos notes restent stockées localement sur votre appareil, sans compte obligatoire ni télémétrie.
+
+Fonctionnalités :
+- Éditeur Markdown en texte brut avec calculs en direct, tableaux interactifs et graphiques
+- Cartes de voyage 2D et 3D hors ligne générées à partir de vos notes
+- Espaces pour organiser vos carnets et projets séparément
+- Agenda hebdomadaire pour planifier tâches et événements
+- Tableau blanc infini pour schémas et prise de notes visuelle
+- Dossiers et coffres chiffrés côté client en AES-256-GCM
+- Recherche sémantique multimodale locale (notes, PDF et pièces jointes)
+- Synchronisation Google Drive et intégration Google Calendar / Tasks optionnelles
+
+Code source sous licence GNU AGPL-3.0 :
+https://github.com/Noteelus/Noteelus
