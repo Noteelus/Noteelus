@@ -277,8 +277,8 @@ val compileMacCaptureDylib = tasks.register<Exec>("compileMacCaptureDylib") {
         clang -Wall -arch arm64 -arch x86_64 -mmacosx-version-min=11.0 -shared -fobjc-arc -O2 \
             -framework Foundation -framework AppKit -framework CoreGraphics -framework Carbon -framework AVFoundation \
             -framework CoreMedia -framework CoreVideo -framework AudioToolbox -framework Vision \
-            -framework WebKit -framework QuartzCore -framework ImageIO -weak_framework ScreenCaptureKit \
-            -weak_framework ServiceManagement \
+            -framework WebKit -framework QuartzCore -framework ImageIO -framework UserNotifications \
+            -weak_framework ScreenCaptureKit -weak_framework ServiceManagement \
             -install_name @rpath/libnoteelus_capture.dylib \
             "${macCaptureSource.absolutePath}" -o "$outDylib" && \
         codesign --force --sign - "$outDylib"
@@ -328,7 +328,7 @@ compose.desktop {
             targetFormats(TargetFormat.Pkg, TargetFormat.Deb)
             // The name the installed app goes by; its data folder is named apart, in appDataDirectory()
             packageName = "Noteelus"
-            packageVersion = "1.0.246"
+            packageVersion = "1.0.247"
             // Only the Java modules the app needs go in the installer. The list is a file, shared
             // with the Windows build; a module missing from it only fails when the feature that
             // needs it is first used, so it says why each one is there

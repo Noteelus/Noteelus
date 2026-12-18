@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.246",
+  "version": "1.0.247",
   "publishedAt": "2026-12-18",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.246",
-  "summary": "- Fixed the **Notes Map** mobile portrait layout: split the top bar into a 2-row compact header so Search, Spaces, Filters, and Close stay unclipped, prevented the bottom legend from colliding with zoom controls, and balanced labels across unindexed rings. - Fixed the **Whiteboard** mobile editor chrome so floating toolbars stay clear of the phone status bar and navigation bar (`safeDrawingPadding`), and fixed camera jumps when releasing one finger after a two-finger Hand pinch-zoom.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.247",
+  "summary": "- Replaced the legacy macOS `osascript` notification fallback with native **UserNotifications** (`UNUserNotificationCenter`) integration in `libnoteelus_capture.dylib`: Agenda reminders now appear as genuine macOS Notification Center banners with the Noteelus app icon, structured title/subtitle/body hierarchy, Notification Center thread grouping, foreground presentation, click-to-open navigation to the exact task or event (including cold launches), and scheduled delivery when reminders are queued.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.246-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.246/Noteelus-1.0.246-mac-apple-silicon.pkg",
-      "size": 150812258,
-      "sha256": "a3b7f383ee39acaa0f52d9e1171243475868902b3f061006450cf7bcb0654d46"
+      "name": "Noteelus-1.0.247-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.247/Noteelus-1.0.247-mac-apple-silicon.pkg",
+      "size": 150863143,
+      "sha256": "4560d0f9950b39fe5bbe5349c00e66d1e953d7b9c2624100eb823db75ccde1a1"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.246-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.246/Noteelus-1.0.246-mac-intel.pkg",
-      "size": 164102404,
-      "sha256": "4faed35e317083c4fddace98aa95df3183c28f441e8efbeb9b94a227fb2635e0"
+      "name": "Noteelus-1.0.247-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.247/Noteelus-1.0.247-mac-intel.pkg",
+      "size": 164155667,
+      "sha256": "92fed8cb525644c6a8e96096a88bfd099ae85b9142ee2f040b7db0e6d94f6c1a"
     },
     "windows": {
-      "name": "Noteelus-1.0.246-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.246/Noteelus-1.0.246-windows.exe",
-      "size": 113906577,
-      "sha256": "eb7e8b3bfd1284454f7e00476ca94a89793aff4771c360b5f631f3478cd71a26"
+      "name": "Noteelus-1.0.247-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.247/Noteelus-1.0.247-windows.exe",
+      "size": 113950048,
+      "sha256": "e6284b7e485c003fa4e48be6d9576fb385e7fd0f5c42eb4e96cf5d530a90fcc3"
     },
     "android": {
-      "name": "Noteelus-1.0.246-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.246/Noteelus-1.0.246-android.apk",
+      "name": "Noteelus-1.0.247-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.247/Noteelus-1.0.247-android.apk",
       "size": 16863474,
-      "sha256": "0694ec167c095f913f40cdc6afcb5bebe4568cf2eb7808404709717d4cb6e00a"
+      "sha256": "94bb40807209b6a7d133ef3c7d04f267625ef8b4eb2262e7f6c70d155ddcc95d"
     }
   }
 }

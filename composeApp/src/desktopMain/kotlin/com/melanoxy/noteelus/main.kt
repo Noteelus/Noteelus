@@ -91,6 +91,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.melanoxy.noteelus.data.agenda.AgendaReminderService
+import com.melanoxy.noteelus.data.agenda.MacNotificationNative
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.ui.agenda.DesktopAgendaReminderToastWindow
 import com.melanoxy.noteelus.data.capture.DesktopCaptureCoordinator
@@ -168,6 +169,7 @@ fun main(args: Array<String>) {
 private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
     if (perfRun == null) {
         MacLoginItemNative.installLoginLaunchObserver()
+        MacNotificationNative.installEarly()
     }
     val startInBackground = perfRun == null && args.any { it == BACKGROUND_ARGUMENT }
     val initialFiles = if (perfRun == null) extractFileArguments(args) else emptyList()
@@ -382,20 +384,39 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
                     isMainWindowVisible = true
                     reopenRequestSeq += 1
                 }
+                MacNotificationNative.setClickHandler { payload ->
+                    javax.swing.SwingUtilities.invokeLater {
+                        val dateIso = payload.dateIso?.takeIf { it.isNotBlank() }
+                        if (dateIso != null) {
+                            agendaReminderService.requestOpenFromExternal(
+                                dateIso = dateIso,
+                                calendarId = payload.calendarId,
+                                eventId = payload.eventId,
+                                taskUuid = payload.taskUuid,
+                                subtaskId = payload.subtaskId,
+                            )
+                        } else {
+                            agendaReminderService.onRequestFocusWindow?.invoke()
+                        }
+                    }
+                }
                 agendaReminderService.start()
                 onDispose {
+                    MacNotificationNative.setClickHandler(null)
                     agendaReminderService.onRequestFocusWindow = null
                     agendaReminderService.stop()
                 }
             }
             val activeReminderBanner by agendaReminderService.activeBanner.collectAsState()
-            DesktopAgendaReminderToastWindow(
-                batch = activeReminderBanner,
-                appearance = appearance,
-                onOpenItem = agendaReminderService::requestOpenFromReminder,
-                onOpenBatch = agendaReminderService::requestOpenFromBatch,
-                onDismiss = agendaReminderService::dismissBanner,
-            )
+            if (!isMac() || !MacNotificationNative.shouldSuppressDesktopToast()) {
+                DesktopAgendaReminderToastWindow(
+                    batch = activeReminderBanner,
+                    appearance = appearance,
+                    onOpenItem = agendaReminderService::requestOpenFromReminder,
+                    onOpenBatch = agendaReminderService::requestOpenFromBatch,
+                    onDismiss = agendaReminderService::dismissBanner,
+                )
+            }
         }
         val semanticCoordinator = remember(perfRun) {
             if (perfRun != null) null

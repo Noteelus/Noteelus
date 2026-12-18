@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.247] - 2026-12-18
+- Replaced the legacy macOS `osascript` notification fallback with native **UserNotifications** (`UNUserNotificationCenter`) integration in `libnoteelus_capture.dylib`: Agenda reminders now appear as genuine macOS Notification Center banners with the Noteelus app icon, structured title/subtitle/body hierarchy, Notification Center thread grouping, foreground presentation, click-to-open navigation to the exact task or event (including cold launches), and scheduled delivery when reminders are queued.
+
 ## [1.0.246] - 2026-12-18
 - Fixed the **Notes Map** mobile portrait layout: split the top bar into a 2-row compact header so Search, Spaces, Filters, and Close stay unclipped, prevented the bottom legend from colliding with zoom controls, and balanced labels across unindexed rings.
 - Fixed the **Whiteboard** mobile editor chrome so floating toolbars stay clear of the phone status bar and navigation bar (`safeDrawingPadding`), and fixed camera jumps when releasing one finger after a two-finger Hand pinch-zoom.

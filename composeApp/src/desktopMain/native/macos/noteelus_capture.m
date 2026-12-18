@@ -10,6 +10,7 @@
 #import <Carbon/Carbon.h>
 #import <QuartzCore/QuartzCore.h>
 #import <ImageIO/ImageIO.h>
+#import <UserNotifications/UserNotifications.h>
 #if __has_include(<ScreenCaptureKit/ScreenCaptureKit.h>)
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
 #endif
@@ -3971,6 +3972,393 @@ int32_t ncap_was_launched_as_login_item(void) {
     }
 #endif
     return 0;
+}
+
+// ---- NATIVE USER NOTIFICATIONS (UNUserNotificationCenter) ----
+
+typedef void (*ncap_notif_click_cb)(const char *payloadJsonUtf8);
+
+static BOOL ncap_notif_bundle_valid(void) {
+    NSBundle *bundle = [NSBundle mainBundle];
+    if (!bundle) return NO;
+    NSString *bundleId = bundle.bundleIdentifier;
+    if (bundleId.length == 0) return NO;
+    NSString *ext = bundle.bundleURL.pathExtension.lowercaseString;
+    return [ext isEqualToString:@"app"];
+}
+
+static UNUserNotificationCenter *ncap_notif_center(void) {
+    if (!ncap_notif_bundle_valid()) return nil;
+    if (NSClassFromString(@"UNUserNotificationCenter") == nil) return nil;
+    @try {
+        return [UNUserNotificationCenter currentNotificationCenter];
+    } @catch (__unused NSException *ex) {
+        return nil;
+    }
+}
+
+static _Atomic int32_t gNotifAuthStatus = -1;
+
+static int32_t ncap_notif_status_from_settings(UNNotificationSettings *settings) {
+    if (!settings) return 0;
+    switch (settings.authorizationStatus) {
+        case UNAuthorizationStatusDenied:
+            return 1;
+        case UNAuthorizationStatusAuthorized:
+            return 2;
+        case UNAuthorizationStatusProvisional:
+            return 2;
+        default:
+            return 0;
+    }
+}
+
+@interface NcapNotificationDelegate : NSObject <UNUserNotificationCenterDelegate>
+@end
+
+static NcapNotificationDelegate *gNotifDelegate = nil;
+static ncap_notif_click_cb gNotifClickCb = NULL;
+static NSString *gPendingClickPayloadJson = nil;
+
+static NcapNotificationDelegate *ncap_notif_ensure_delegate(UNUserNotificationCenter *center) {
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        gNotifDelegate = [NcapNotificationDelegate new];
+    });
+    if (center && center.delegate != gNotifDelegate) {
+        center.delegate = gNotifDelegate;
+    }
+    return gNotifDelegate;
+}
+
+@implementation NcapNotificationDelegate
+
+- (void)userNotificationCenter:(UNUserNotificationCenter *)center
+       willPresentNotification:(UNNotification *)notification
+         withCompletionHandler:(void (^)(UNNotificationPresentationOptions options))completionHandler {
+    (void)center;
+    (void)notification;
+    if (!completionHandler) return;
+    if (@available(macOS 11.0, *)) {
+        completionHandler(UNNotificationPresentationOptionBanner | UNNotificationPresentationOptionList | UNNotificationPresentationOptionSound);
+    } else {
+        completionHandler(UNNotificationPresentationOptionAlert | UNNotificationPresentationOptionSound);
+    }
+}
+
+- (void)userNotificationCenter:(UNUserNotificationCenter *)center
+didReceiveNotificationResponse:(UNNotificationResponse *)response
+         withCompletionHandler:(void (^)(void))completionHandler {
+    (void)center;
+    @try {
+        NSString *actionId = response.actionIdentifier;
+        if (![actionId isEqualToString:UNNotificationDismissActionIdentifier]) {
+            NSDictionary *userInfo = response.notification.request.content.userInfo;
+            id rawPayload = userInfo[@"noteelus_payload"];
+            NSString *payload = [rawPayload isKindOfClass:[NSString class]] && ((NSString *)rawPayload).length > 0
+                ? (NSString *)rawPayload
+                : @"{}";
+            NSString *payloadCopy = [payload copy];
+
+            ncap_run_on_main_async(^{
+                if (!NSApp) return;
+                if ([NSApp activationPolicy] != NSApplicationActivationPolicyRegular) {
+                    [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+                }
+                if (@available(macOS 14.0, *)) {
+                    [NSApp activate];
+                } else {
+                    [NSApp activateIgnoringOtherApps:YES];
+                }
+            });
+
+            ncap_notif_click_cb cb = NULL;
+            @synchronized(gNotifDelegate) {
+                cb = gNotifClickCb;
+                if (!cb) {
+                    gPendingClickPayloadJson = payloadCopy;
+                }
+            }
+            if (cb) {
+                dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), ^{
+                    const char *utf8 = payloadCopy.UTF8String ?: "{}";
+                    cb(utf8);
+                });
+            }
+        }
+    } @finally {
+        if (completionHandler) {
+            completionHandler();
+        }
+    }
+}
+
+@end
+
+int32_t ncap_notif_available(void) {
+    return ncap_notif_center() != nil ? 1 : 0;
+}
+
+void ncap_notif_install(ncap_notif_click_cb cb) {
+    UNUserNotificationCenter *center = ncap_notif_center();
+    if (!center) return;
+    NcapNotificationDelegate *delegate = ncap_notif_ensure_delegate(center);
+    [center getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
+        atomic_store(&gNotifAuthStatus, ncap_notif_status_from_settings(settings));
+    }];
+    NSString *pendingToFlush = nil;
+    @synchronized(delegate) {
+        gNotifClickCb = cb;
+        if (cb != NULL && gPendingClickPayloadJson != nil) {
+            pendingToFlush = gPendingClickPayloadJson;
+            gPendingClickPayloadJson = nil;
+        }
+    }
+    if (cb != NULL && pendingToFlush != nil) {
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), ^{
+            const char *utf8 = pendingToFlush.UTF8String ?: "{}";
+            cb(utf8);
+        });
+    }
+}
+
+int32_t ncap_notif_auth_status(void) {
+    UNUserNotificationCenter *center = ncap_notif_center();
+    if (!center) return -1;
+    int32_t cached = atomic_load(&gNotifAuthStatus);
+    if (cached >= 0) return cached;
+    if ([NSThread isMainThread]) {
+        [center getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
+            atomic_store(&gNotifAuthStatus, ncap_notif_status_from_settings(settings));
+        }];
+        return 0;
+    }
+    dispatch_semaphore_t sem = dispatch_semaphore_create(0);
+    __block int32_t resolved = 0;
+    [center getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
+        resolved = ncap_notif_status_from_settings(settings);
+        atomic_store(&gNotifAuthStatus, resolved);
+        dispatch_semaphore_signal(sem);
+    }];
+    dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(300 * NSEC_PER_MSEC)));
+    int32_t latest = atomic_load(&gNotifAuthStatus);
+    return latest >= 0 ? latest : 0;
+}
+
+void ncap_notif_request_auth(void) {
+    UNUserNotificationCenter *center = ncap_notif_center();
+    if (!center) return;
+    ncap_notif_ensure_delegate(center);
+    [center getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
+        int32_t status = ncap_notif_status_from_settings(settings);
+        atomic_store(&gNotifAuthStatus, status);
+        if (settings.authorizationStatus == UNAuthorizationStatusNotDetermined) {
+            UNAuthorizationOptions opts = UNAuthorizationOptionAlert | UNAuthorizationOptionSound | UNAuthorizationOptionBadge;
+            [center requestAuthorizationWithOptions:opts completionHandler:^(BOOL granted, __unused NSError *err) {
+                atomic_store(&gNotifAuthStatus, granted ? 2 : 1);
+            }];
+        }
+    }];
+}
+
+static UNMutableNotificationContent *ncap_notif_build_content(
+    NSString *title,
+    NSString *subtitle,
+    NSString *body,
+    NSString *threadId,
+    NSString *payload,
+    BOOL playSound
+) {
+    UNMutableNotificationContent *content = [UNMutableNotificationContent new];
+    content.title = title ?: @"";
+    if (subtitle.length > 0) {
+        content.subtitle = subtitle;
+    }
+    content.body = body ?: @"";
+    if (threadId.length > 0) {
+        content.threadIdentifier = threadId;
+    }
+    if (playSound) {
+        content.sound = [UNNotificationSound defaultSound];
+    }
+    if (payload.length > 0) {
+        content.userInfo = @{@"noteelus_payload": payload};
+    }
+    if (@available(macOS 12.0, *)) {
+        content.interruptionLevel = UNNotificationInterruptionLevelActive;
+    }
+    return content;
+}
+
+int32_t ncap_notif_deliver(
+    const char *identifierUtf8,
+    const char *titleUtf8,
+    const char *subtitleUtf8,
+    const char *bodyUtf8,
+    const char *threadIdUtf8,
+    const char *payloadJsonUtf8,
+    int32_t playSound,
+    double delaySeconds
+) {
+    UNUserNotificationCenter *center = ncap_notif_center();
+    if (!center) return 0;
+    ncap_notif_ensure_delegate(center);
+
+    NSString *identifier = (identifierUtf8 && identifierUtf8[0] != '\0')
+        ? [NSString stringWithUTF8String:identifierUtf8]
+        : [[NSUUID UUID] UUIDString];
+    NSString *title = titleUtf8 ? [NSString stringWithUTF8String:titleUtf8] : @"";
+    NSString *subtitle = subtitleUtf8 ? [NSString stringWithUTF8String:subtitleUtf8] : @"";
+    NSString *body = bodyUtf8 ? [NSString stringWithUTF8String:bodyUtf8] : @"";
+    NSString *threadId = threadIdUtf8 ? [NSString stringWithUTF8String:threadIdUtf8] : @"";
+    NSString *payload = payloadJsonUtf8 ? [NSString stringWithUTF8String:payloadJsonUtf8] : @"";
+
+    UNMutableNotificationContent *content = ncap_notif_build_content(
+        title, subtitle, body, threadId, payload, playSound != 0
+    );
+    UNNotificationTrigger *trigger = (delaySeconds > 0.0)
+        ? [UNTimeIntervalNotificationTrigger triggerWithTimeInterval:delaySeconds repeats:NO]
+        : nil;
+    UNNotificationRequest *req = [UNNotificationRequest requestWithIdentifier:identifier
+                                                                      content:content
+                                                                      trigger:trigger];
+
+    [center getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
+        int32_t status = ncap_notif_status_from_settings(settings);
+        atomic_store(&gNotifAuthStatus, status);
+        if (status == 2) {
+            [center addNotificationRequest:req withCompletionHandler:nil];
+        } else if (settings.authorizationStatus == UNAuthorizationStatusNotDetermined) {
+            UNAuthorizationOptions opts = UNAuthorizationOptionAlert | UNAuthorizationOptionSound | UNAuthorizationOptionBadge;
+            [center requestAuthorizationWithOptions:opts completionHandler:^(BOOL granted, __unused NSError *err) {
+                atomic_store(&gNotifAuthStatus, granted ? 2 : 1);
+                if (granted) {
+                    [center addNotificationRequest:req withCompletionHandler:nil];
+                }
+            }];
+        }
+    }];
+    return atomic_load(&gNotifAuthStatus) != 1 ? 1 : 0;
+}
+
+void ncap_notif_remove_pending_ids(const char *idsNewlineUtf8) {
+    UNUserNotificationCenter *center = ncap_notif_center();
+    if (!center || !idsNewlineUtf8) return;
+    NSString *raw = [NSString stringWithUTF8String:idsNewlineUtf8];
+    if (raw.length == 0) return;
+    NSMutableArray<NSString *> *ids = [NSMutableArray array];
+    for (NSString *line in [raw componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]]) {
+        if (line.length > 0) {
+            [ids addObject:line];
+        }
+    }
+    if (ids.count > 0) {
+        [center removePendingNotificationRequestsWithIdentifiers:ids];
+    }
+}
+
+void ncap_notif_remove_pending_with_prefix(const char *prefixUtf8) {
+    UNUserNotificationCenter *center = ncap_notif_center();
+    if (!center || !prefixUtf8) return;
+    NSString *prefix = [NSString stringWithUTF8String:prefixUtf8];
+    if (prefix.length == 0) return;
+    [center getPendingNotificationRequestsWithCompletionHandler:^(NSArray<UNNotificationRequest *> *requests) {
+        NSMutableArray<NSString *> *ids = [NSMutableArray array];
+        for (UNNotificationRequest *req in requests) {
+            if ([req.identifier hasPrefix:prefix]) {
+                [ids addObject:req.identifier];
+            }
+        }
+        if (ids.count > 0) {
+            [center removePendingNotificationRequestsWithIdentifiers:ids];
+        }
+    }];
+}
+
+int32_t ncap_notif_sync_scheduled(const char *prefixUtf8, const char *itemsJsonUtf8) {
+    UNUserNotificationCenter *center = ncap_notif_center();
+    if (!center || !prefixUtf8) return 0;
+    ncap_notif_ensure_delegate(center);
+
+    NSString *prefix = [NSString stringWithUTF8String:prefixUtf8];
+    if (prefix.length == 0) return 0;
+
+    NSArray *parsedItems = @[];
+    if (itemsJsonUtf8 && itemsJsonUtf8[0] != '\0') {
+        NSString *jsonStr = [NSString stringWithUTF8String:itemsJsonUtf8];
+        NSData *jsonData = [jsonStr dataUsingEncoding:NSUTF8StringEncoding];
+        if (jsonData) {
+            id obj = [NSJSONSerialization JSONObjectWithData:jsonData options:0 error:nil];
+            if ([obj isKindOfClass:[NSArray class]]) {
+                parsedItems = (NSArray *)obj;
+            }
+        }
+    }
+    NSArray *itemsCopy = [parsedItems copy];
+
+    void (^replacePending)(BOOL) = ^(BOOL authorizedToAdd) {
+        [center getPendingNotificationRequestsWithCompletionHandler:^(NSArray<UNNotificationRequest *> *requests) {
+            NSMutableArray<NSString *> *staleIds = [NSMutableArray array];
+            for (UNNotificationRequest *req in requests) {
+                if ([req.identifier hasPrefix:prefix]) {
+                    [staleIds addObject:req.identifier];
+                }
+            }
+            if (staleIds.count > 0) {
+                [center removePendingNotificationRequestsWithIdentifiers:staleIds];
+            }
+            if (!authorizedToAdd || itemsCopy.count == 0) return;
+            for (id entry in itemsCopy) {
+                if (![entry isKindOfClass:[NSDictionary class]]) continue;
+                NSDictionary *dict = (NSDictionary *)entry;
+                id rawId = dict[@"id"];
+                id rawTitle = dict[@"title"];
+                id rawSubtitle = dict[@"subtitle"];
+                id rawBody = dict[@"body"];
+                id rawThreadId = dict[@"threadId"];
+                id rawPayload = dict[@"payload"];
+                id rawDelay = dict[@"delaySec"];
+                id rawSound = dict[@"sound"];
+
+                NSString *reqId = [rawId isKindOfClass:[NSString class]] ? (NSString *)rawId : @"";
+                if (reqId.length == 0) continue;
+                double delaySec = [rawDelay respondsToSelector:@selector(doubleValue)] ? [rawDelay doubleValue] : 0.0;
+                if (delaySec <= 0.0) continue;
+
+                NSString *title = [rawTitle isKindOfClass:[NSString class]] ? (NSString *)rawTitle : @"";
+                NSString *subtitle = [rawSubtitle isKindOfClass:[NSString class]] ? (NSString *)rawSubtitle : @"";
+                NSString *body = [rawBody isKindOfClass:[NSString class]] ? (NSString *)rawBody : @"";
+                NSString *threadId = [rawThreadId isKindOfClass:[NSString class]] ? (NSString *)rawThreadId : @"";
+                NSString *payload = [rawPayload isKindOfClass:[NSString class]] ? (NSString *)rawPayload : @"";
+                BOOL playSound = [rawSound respondsToSelector:@selector(boolValue)] ? [rawSound boolValue] : NO;
+
+                UNMutableNotificationContent *content = ncap_notif_build_content(
+                    title, subtitle, body, threadId, payload, playSound
+                );
+                UNTimeIntervalNotificationTrigger *trigger =
+                    [UNTimeIntervalNotificationTrigger triggerWithTimeInterval:delaySec repeats:NO];
+                UNNotificationRequest *req = [UNNotificationRequest requestWithIdentifier:reqId
+                                                                                  content:content
+                                                                                  trigger:trigger];
+                [center addNotificationRequest:req withCompletionHandler:nil];
+            }
+        }];
+    };
+
+    [center getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
+        int32_t status = ncap_notif_status_from_settings(settings);
+        atomic_store(&gNotifAuthStatus, status);
+        if (settings.authorizationStatus == UNAuthorizationStatusNotDetermined && itemsCopy.count > 0) {
+            UNAuthorizationOptions opts = UNAuthorizationOptionAlert | UNAuthorizationOptionSound | UNAuthorizationOptionBadge;
+            [center requestAuthorizationWithOptions:opts completionHandler:^(BOOL granted, __unused NSError *err) {
+                atomic_store(&gNotifAuthStatus, granted ? 2 : 1);
+                replacePending(granted);
+            }];
+        } else {
+            replacePending(status == 2);
+        }
+    }];
+    return 1;
 }
 
 #pragma clang diagnostic pop
