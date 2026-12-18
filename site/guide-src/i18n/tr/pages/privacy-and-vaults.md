@@ -2,7 +2,7 @@
 
 Varsayılan olarak notlarınız hesap açmadan veya bir sunucuya veri göndermeden kendi cihazlarınızda kalır. **Pasaportlar, vergi belgeleri, tıbbi kayıtlar veya kişisel bir günlük** gibi hassas klasörler için herhangi bir **Kapsayıcı** öğesini kendi parolasıyla kilitleyebilirsiniz.
 
-::media{light="/assets/comp-vault.jpg?v=4" dark="/assets/comp-vault-dark.jpg?v=4" alt="Noteelus'ta kilitli Özel Kasa kapsayıcısı ve parola kilit açma penceresi." caption="Kilitli klasörler başlıkları, not metnini ve ekli dosyaları parolanızın veya biyometrik doğrulamanın arkasında gizler."}
+::media{light="/assets/comp-vault.jpg?v=5" dark="/assets/comp-vault-dark.jpg?v=5" alt="Noteelus'ta kilitli Özel Kasa kapsayıcısı ve parola kilit açma penceresi." caption="Kilitli klasörler başlıkları, not metnini ve ekli dosyaları parolanızın veya biyometrik doğrulamanın arkasında gizler."}
 
 ## Kapsayıcıyı Kilitleme
 

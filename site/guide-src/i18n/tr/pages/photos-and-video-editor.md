@@ -17,13 +17,13 @@ Bir fotoğrafı notunuza eklemeden önce ayarlamak için **Dosya Ekle** içinde 
 - 90° sola veya sağa döndürün, yatay ya da dikey çevirin ve çıktı boyutlarını canlı olarak kontrol edin.
 - **Ekle**'ye tıklamadan önce önizlemenin altına isteğe bağlı bir açıklama yazın.
 
-::media{light="/assets/guide/guide-image-editor.jpg" dark="/assets/guide/guide-image-editor-dark.jpg" alt="Etkileşimli kırpma çerçevesi, en-boy oranı hazır ayarları ve döndürme/çevirme düğmeleriyle Lizbon gün batımı fotoğrafını gösteren Noteelus Yardımlı Fotoğraf Düzenleyici." caption="Fotoğrafları bir nota eklemeden önce kırpın, döndürün, çevirin ve açıklama ekleyin."}
+::media{light="/assets/guide/guide-image-editor.jpg?v=2" dark="/assets/guide/guide-image-editor-dark.jpg?v=2" alt="Etkileşimli kırpma çerçevesi, en-boy oranı hazır ayarları ve döndürme/çevirme düğmeleriyle Lizbon gün batımı fotoğrafını gösteren Noteelus Yardımlı Fotoğraf Düzenleyici." caption="Fotoğrafları bir nota eklemeden önce kırpın, döndürün, çevirin ve açıklama ekleyin."}
 
 ## Yardımlı Video Düzenleyici {#assisted-video-editor}
 
 Bir klibin başını ve sonunu kırpın, ortasındaki bir duraksamayı kesin veya gürültülü sesi doğrudan Noteelus içinde kapatın. Video Düzenleyici hem **içe aktarmadan önce** hem de **içe aktardıktan sonra** çalışır (notun içindeki herhangi bir videoda **••• → Düzenle**'ye tıklayın).
 
-::media{light="/assets/guide/guide-video-editor.jpg" dark="/assets/guide/guide-video-editor-dark.jpg" alt="Korunan ve kesilen bölümleri gösteren film şeridi zaman çizelgesi, Başlangıç/Bitiş denetimleri ve ses parçası seçicisiyle Noteelus Yardımlı Video Düzenleyici." caption="Başları ve sonları kırpın, aradaki bölümleri kesin, kesiminizi Boşluk tuşuyla önizleyin ve ses parçasını seçin."}
+::media{light="/assets/guide/guide-video-editor.jpg?v=2" dark="/assets/guide/guide-video-editor-dark.jpg?v=2" alt="Korunan ve kesilen bölümleri gösteren film şeridi zaman çizelgesi, Başlangıç/Bitiş denetimleri ve ses parçası seçicisiyle Noteelus Yardımlı Video Düzenleyici." caption="Başları ve sonları kırpın, aradaki bölümleri kesin, kesiminizi Boşluk tuşuyla önizleyin ve ses parçasını seçin."}
 
 ### Bir Videoyu Kırpma veya Kesme Adımları
 
@@ -44,4 +44,4 @@ Tüm çalışma alanınızdaki her eke göz atmak için sol çubukta **Dosyalar*
 - **Her dosyanın hangi notlarda kullanıldığını** görün ve doğrudan bunlardan birine geçin.
 - Herhangi bir resmi, videoyu, ses dosyasını veya PDF'yi Noteelus dışına aktarmak için **Kopyasını kaydet…**'e tıklayın.
 
-::media{light="/assets/comp-files-gallery.jpg?v=4" dark="/assets/comp-files-gallery-dark.jpg?v=4" alt="Fotoğrafları, GIF'leri, videoları, sesli notları ve PDF'leri görüntüleyen Noteelus birleşik Dosyalar Galerisi." caption="Notlarınızdaki her fotoğrafı, videoyu, sesli notu ve PDF'yi tek bir galeride gezin."}
+::media{light="/assets/comp-files-gallery.jpg?v=5" dark="/assets/comp-files-gallery-dark.jpg?v=5" alt="Fotoğrafları, GIF'leri, videoları, sesli notları ve PDF'leri görüntüleyen Noteelus birleşik Dosyalar Galerisi." caption="Notlarınızdaki her fotoğrafı, videoyu, sesli notu ve PDF'yi tek bir galeride gezin."}

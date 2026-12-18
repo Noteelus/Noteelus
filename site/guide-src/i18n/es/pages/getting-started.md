@@ -23,7 +23,7 @@ Puedes trabajar directamente sobre la página terminada o en paralelo con el edi
 - **Vista dividida (escritorio)**: Mantén el editor abierto a la izquierda y la nota renderizada a la derecha para ver los cambios en vivo mientras escribes, con la barra de formato abajo.
 - **Diseño móvil (Android)**: Consulta listas, itinerarios y recetas cómodamente en una pantalla pequeña y toca para editar en cualquier momento.
 
-::media{light="/assets/comp-mobile.jpg?v=5" dark="/assets/comp-mobile-dark.jpg?v=5" alt="Noteelus en un teléfono móvil mostrando una nota de viaje a Lisboa." caption="Lee y actualiza planes de viaje, listas y notas en Android (iPhone y iPad próximamente)."}
+::media{light="/assets/comp-mobile.jpg?v=6" dark="/assets/comp-mobile-dark.jpg?v=6" alt="Noteelus en un teléfono móvil mostrando una nota de viaje a Lisboa." caption="Lee y actualiza planes de viaje, listas y notas en Android (iPhone y iPad próximamente)."}
 
 ## 3. Temas, idiomas y ventana fijada
 
@@ -34,6 +34,6 @@ Abre **Ajustes** (el icono de engranaje en la barra izquierda) para adaptar cóm
 - **Mantener ventana encima**: Haz clic en el icono de chincheta de la barra de ventana (o activa **Mantener encima de otras ventanas** en Ajustes) para mantener una receta, una lista o unas notas de reunión visibles sobre tu navegador o videollamada.
 - **Abre esta guía desde Ajustes**: Ve a **Ajustes → Acerca de → Guía de usuario** dentro de la app cuando quieras volver aquí.
 
-::media{light="/assets/comp-themes.jpg?v=5" dark="/assets/comp-themes-dark.jpg?v=5" alt="Noteelus con los temas Claro y Oscuro Tinta." caption="Papel claro para leer de día y Grafito, Tinta o Moca para trabajar de noche."}
+::media{light="/assets/comp-themes.jpg?v=6" dark="/assets/comp-themes-dark.jpg?v=6" alt="Noteelus con los temas Claro y Oscuro Tinta." caption="Papel claro para leer de día y Grafito, Tinta o Moca para trabajar de noche."}
 
-::media{light="/assets/guide/guide-settings.jpg" dark="/assets/guide/guide-settings-dark.jpg" alt="Panel de Ajustes de Noteelus mostrando Idioma, Google Drive, Bloqueo y Apariencia." caption="Idioma, sincronización opcional con Google Drive, tiempo de bloqueo automático y opciones de tema en Ajustes."}
+::media{light="/assets/guide/guide-settings.jpg?v=2" dark="/assets/guide/guide-settings-dark.jpg?v=2" alt="Panel de Ajustes de Noteelus mostrando Idioma, Google Drive, Bloqueo y Apariencia." caption="Idioma, sincronización opcional con Google Drive, tiempo de bloqueo automático y opciones de tema en Ajustes."}

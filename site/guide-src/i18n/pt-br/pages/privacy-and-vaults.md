@@ -2,7 +2,7 @@
 
 Por padrão, suas notas permanecem nos seus próprios dispositivos sem criar conta nem enviar dados para um servidor. Para pastas sensíveis como **passaportes, documentos fiscais, exames médicos ou um diário pessoal**, você pode trancar qualquer **Contêiner** com a própria senha.
 
-::media{light="/assets/comp-vault.jpg?v=4" dark="/assets/comp-vault-dark.jpg?v=4" alt="Contêiner criptografado trancado e janela de desbloqueio por senha no Noteelus." caption="Pastas bloqueadas escondem títulos, texto das notas e arquivos anexados atrás da sua senha ou biometria."}
+::media{light="/assets/comp-vault.jpg?v=5" dark="/assets/comp-vault-dark.jpg?v=5" alt="Contêiner criptografado trancado e janela de desbloqueio por senha no Noteelus." caption="Pastas bloqueadas escondem títulos, texto das notas e arquivos anexados atrás da sua senha ou biometria."}
 
 ## Bloqueando um contêiner
 

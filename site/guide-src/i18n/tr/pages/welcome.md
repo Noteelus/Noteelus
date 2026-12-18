@@ -4,7 +4,7 @@ Noteelus; macOS, Windows ve Android için çevrimdışı çalışan bir not deft
 
 Her şey bilgisayarınızda veya telefonunuzda yerel olarak saklanır. Noteelus hesabı açmanız gerekmez ve hiçbir Noteelus sunucusuna veri gönderilmez.
 
-::video{light="/assets/clips/split-live.mp4?v=9" dark="/assets/clips/split-live-dark.mp4?v=9" poster-light="/assets/clips/split-live.jpg?v=9" poster-dark="/assets/clips/split-live-dark.jpg?v=9" alt="Tam Ekran Biçimli Görünümde Lizbon Hafta Sonu seyahat notunu gösteren, gezi planı ve bütçe tablolarında gezinen, ardından yan çubuk, Gezgin ve Bölünmüş Görünüm ile Biçimli Görünüme geçen Noteelus." caption="Notunuzu doğrudan Tam Ekran Biçimli Görünümde okuyup güncelleyin; gerektiğinde yan çubuğa, Gezgine veya Bölünmüş Görünüme geçin."}
+::video{light="/assets/clips/split-live.mp4?v=10" dark="/assets/clips/split-live-dark.mp4?v=10" poster-light="/assets/clips/split-live.jpg?v=10" poster-dark="/assets/clips/split-live-dark.jpg?v=10" alt="Tam Ekran Biçimli Görünümde Lizbon Hafta Sonu seyahat notunu gösteren, gezi planı ve bütçe tablolarında gezinen, ardından yan çubuk, Gezgin ve Bölünmüş Görünüm ile Biçimli Görünüme geçen Noteelus." caption="Notunuzu doğrudan Tam Ekran Biçimli Görünümde okuyup güncelleyin; gerektiğinde yan çubuğa, Gezgine veya Bölünmüş Görünüme geçin."}
 
 ## Bir Konu Seçin
 

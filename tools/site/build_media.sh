@@ -97,9 +97,11 @@ encode_sequence() {
         -vf "scale='min(1440,iw)':-2:flags=lanczos" -q:v 5 \
         "$CLIPS/$slug.jpg"
 
-    # WebP posters (1440 + 720 px) + AVIF stills (1440 + 800 px) used by the site
+    # WebP posters (1440 + 720 px) + AVIF stills for split-live (1440 + 800 px) used by the site
     "$PY" "$OPT" poster "$frame_dir/frame_${poster_frame}.png" "$CLIPS/$slug"
-    "$PY" "$OPT" still "$frame_dir/frame_${poster_frame}.png" "$CLIPS/$slug" --width 1440
+    if [ "$slug" = "split" ] || [ "$slug" = "split-dark" ]; then
+        "$PY" "$OPT" still "$frame_dir/frame_${poster_frame}.png" "$CLIPS/$slug" --width 1440
+    fi
 
     if [ "$make_gif" = "true" ]; then
         palette="$(mktemp -t palette).png"

@@ -11,7 +11,7 @@ Varsayılan olarak, ana Noteelus penceresini kapatmak Noteelus'u menü çubuğun
 - **Kaydetme hedefi seçicisi**: **Yakalamalar** sekmesinin altında, yakalamalar varsayılan olarak **Pano** hedefine gider; böylece ekran görüntüleri ve parçalar hemen yapıştırılmaya hazır olur. Yakalamaların gideceği yeri değiştirmek için istediğiniz zaman **Şuraya kaydet** açılır menüsünü açın: **Pano**, **Captures (Gelen Kutusu notu)**, **Etkin açık not**, **Yeni not** veya **Ayarlar → Tepsi, Yakalama & Pano** bölümünden seçilen **belirli bir not**.
 - **Önizleme kartı veya sessiz kaydetme**: Her yakalamadan sonra kayan bir önizleme kartı hedefi onaylamanıza veya değiştirmenize, açıklama eklemenize, sonucu kopyalamanıza, bir görsele açıklama işaretlemek için **Düzenle**'ye tıklamanıza ya da iptal etmenize olanak tanır. Önizleme adımı olmadan doğrudan hedefinize kaydetmeyi tercih ediyorsanız **Ayarlar → Tepsi, Yakalama & Pano** bölümünde **Sessiz doğrudan kaydetme** seçeneğini etkinleştirin.
 
-::media{light="/assets/guide/guide-tray-capture.jpg" dark="/assets/guide/guide-tray-capture-dark.jpg" alt="Yakalamalar menüsünde Şuraya kaydet açılır listesi Pano üzerinde açıkken ve kompakt Pano sekmesini yan yana gösteren Noteelus menü çubuğu tepsi penceresi." caption="Yakalamaları başlatmak, Şuraya kaydet hedefini (varsayılan olarak Pano) değiştirmek veya son pano öğelerinize göz atmak için menü çubuğundaki # simgesine sol tıklayın."}
+::media{light="/assets/guide/guide-tray-capture.jpg?v=2" dark="/assets/guide/guide-tray-capture-dark.jpg?v=2" alt="Yakalamalar menüsünde Şuraya kaydet açılır listesi Pano üzerinde açıkken ve kompakt Pano sekmesini yan yana gösteren Noteelus menü çubuğu tepsi penceresi." caption="Yakalamaları başlatmak, Şuraya kaydet hedefini (varsayılan olarak Pano) değiştirmek veya son pano öğelerinize göz atmak için menü çubuğundaki # simgesine sol tıklayın."}
 
 ## 2. Ekran Görüntüleri, Hızlı İşaretlemeler ve Manuel Kaydırmalı Yakalama
 
@@ -51,7 +51,7 @@ Hareket ve ses yakalamak için [[⌃⇧4]] (Windows'ta [[Ctrl+Alt+Shift+4]]) tu�
 
 Ham `:::webclip` sözdizimi ve öznitelikleri için [Web Klipleri (Görsel Kartlar)](/guide/writing-and-formatting/#web-clips-visual-cards) bölümüne bakın.
 
-::media{light="/assets/guide/guide-webclip-easel.jpg" dark="/assets/guide/guide-webclip-easel-dark.jpg" alt="Bir Yer imi web klip kartı ve çevrimdışı bir Web kartı anlık görüntüsü görüntüleyen Noteelus notu." caption="Herhangi bir notun içine doğrudan kompakt Yer imleri veya tam Web kartı anlık görüntüleri kaydedin."}
+::media{light="/assets/guide/guide-webclip-easel.jpg?v=2" dark="/assets/guide/guide-webclip-easel-dark.jpg?v=2" alt="Bir Yer imi web klip kartı ve çevrimdışı bir Web kartı anlık görüntüsü görüntüleyen Noteelus notu." caption="Herhangi bir notun içine doğrudan kompakt Yer imleri veya tam Web kartı anlık görüntüleri kaydedin."}
 
 ## 5. Yerel Pano Geçmişi ve İsteğe Bağlı Bağlı Not
 
@@ -69,7 +69,7 @@ Kopyaladığınız metinlerde, bağlantılarda, görsellerde ve dosyalarda arama
 - Yeni öğelerin notun üstünde mi yoksa altında mı görüneceğini ve kaynak uygulama adıyla kopyalanan görsellerin dahil edilip edilmeyeceğini seçin.
 - Parolalar ve gizli öğeler bağlı nota asla yazılmaz ve daha sonra pano geçmişini temizlemek notta zaten kaydedilmiş girişleri silmez.
 
-::media{light="/assets/guide/guide-clipboard-palette.jpg" dark="/assets/guide/guide-clipboard-palette-dark.jpg" alt="Arama, sabitlenmiş öğeler, görsel küçük resmi, bağlı not etiketi ve klavye yapıştırma kısayollarını gösteren Noteelus kayan Pano Geçmişi paleti." caption="Arama yapmak, sabitlemek, hemen geri yapıştırmak veya öğeleri bir Noteelus notuna eklemek için herhangi bir uygulamadan ⌃⇧V (veya Ctrl+Alt+Shift+V) tuşlarına basın."}
+::media{light="/assets/guide/guide-clipboard-palette.jpg?v=2" dark="/assets/guide/guide-clipboard-palette-dark.jpg?v=2" alt="Arama, sabitlenmiş öğeler, görsel küçük resmi, bağlı not etiketi ve klavye yapıştırma kısayollarını gösteren Noteelus kayan Pano Geçmişi paleti." caption="Arama yapmak, sabitlemek, hemen geri yapıştırmak veya öğeleri bir Noteelus notuna eklemek için herhangi bir uygulamadan ⌃⇧V (veya Ctrl+Alt+Shift+V) tuşlarına basın."}
 
 ## 6. İzinler ve Kilitli Uygulama
 

@@ -11,7 +11,7 @@ Si ya tienes Noteelus instalado en tu Mac o PC con Windows, puedes enviar la app
 3. Abre el enlace, permite la instalación cuando se solicite e inicia Noteelus.
 4. Si tu ordenador está conectado a Google Drive, inicia sesión con la misma cuenta de Google en tu teléfono para descargar tus notas.
 
-::media{light="/assets/guide/guide-phone-install.jpg" dark="/assets/guide/guide-phone-install-dark.jpg" alt="Ventana Instalar en mi teléfono de Noteelus mostrando un código QR e instrucciones paso a paso para Android." caption="Envía el instalador de Android directamente desde tu ordenador por Wi-Fi local con un código QR."}
+::media{light="/assets/guide/guide-phone-install.jpg?v=2" dark="/assets/guide/guide-phone-install-dark.jpg?v=2" alt="Ventana Instalar en mi teléfono de Noteelus mostrando un código QR e instrucciones paso a paso para Android." caption="Envía el instalador de Android directamente desde tu ordenador por Wi-Fi local con un código QR."}
 
 ## 2. Sincroniza entre dispositivos con Google Drive y Agenda
 
@@ -34,7 +34,7 @@ En **Ajustes → Google Drive → Almacenamiento multimedia predeterminado**, de
 - **Archivos grandes en Drive** (vídeos y archivos ≥ 3 MB en Drive): Guarda las fotos pequeñas en local mientras deja vídeos y archivos más pesados en Drive, reproduciendo los vídeos bajo demanda cuando pulsas Reproducir.
 - **Todo en línea**: Reduce al mínimo el uso de almacenamiento local descargando los adjuntos solo cuando los abres.
 
-::media{light="/assets/comp-mobile.jpg?v=5" dark="/assets/comp-mobile-dark.jpg?v=5" alt="Noteelus en Android mostrando una nota de viaje sincronizada." caption="Consulta y edita tus notas sincronizadas en Android (iPhone y iPad próximamente)."}
+::media{light="/assets/comp-mobile.jpg?v=6" dark="/assets/comp-mobile-dark.jpg?v=6" alt="Noteelus en Android mostrando una nota de viaje sincronizada." caption="Consulta y edita tus notas sincronizadas en Android (iPhone y iPad próximamente)."}
 
 ## 4. Copias de seguridad locales en ZIP y exportaciones
 

@@ -11,7 +11,7 @@ If Noteelus is already installed on your Mac or Windows PC, you can transfer the
 3. Open the link, allow the install when asked, and launch Noteelus.
 4. If your computer is connected to Google Drive, sign in to the same Google account on your phone to pull down your notes.
 
-::media{light="/assets/guide/guide-phone-install.jpg" dark="/assets/guide/guide-phone-install-dark.jpg" alt="Noteelus Install on my phone dialog showing a QR code and step-by-step Android installation instructions." caption="Send the Android installer directly from your computer over local Wi-Fi with a QR code."}
+::media{light="/assets/guide/guide-phone-install.jpg?v=2" dark="/assets/guide/guide-phone-install-dark.jpg?v=2" alt="Noteelus Install on my phone dialog showing a QR code and step-by-step Android installation instructions." caption="Send the Android installer directly from your computer over local Wi-Fi with a QR code."}
 
 ## 2. Sync Across Devices With Google Drive & Calendar
 
@@ -34,7 +34,7 @@ In **Settings → Google Drive → Default media storage**, decide how attachmen
 - **Large media (≥ 3 MB on Drive)**: Keeps small photos local while storing larger videos and files on Drive, streaming videos on demand when you press Play.
 - **All online**: Minimizes local disk usage by fetching attachments only when you open them.
 
-::media{light="/assets/comp-mobile.jpg?v=5" dark="/assets/comp-mobile-dark.jpg?v=5" alt="Noteelus on Android showing a synced travel note." caption="View and edit synced notes on Android (iPhone & iPad coming soon)."}
+::media{light="/assets/comp-mobile.jpg?v=6" dark="/assets/comp-mobile-dark.jpg?v=6" alt="Noteelus on Android showing a synced travel note." caption="View and edit synced notes on Android (iPhone & iPad coming soon)."}
 
 ## 4. Local ZIP Backups & Exports
 

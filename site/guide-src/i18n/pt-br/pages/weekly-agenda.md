@@ -2,7 +2,7 @@
 
 Organize sua semana em um quadro único reunindo compromissos, ímãs reutilizáveis, tarefas, notas ligadas a dias e seu foco semanal.
 
-::media{light="/assets/guide/guide-agenda.jpg" dark="/assets/guide/guide-agenda-dark.jpg" alt="Agenda semanal do Noteelus com barra de ímãs, sete colunas diárias com horários, tarefas, notas do dia, ímãs posicionados e a faixa inferior Esta semana." caption="Agenda semanal no computador em modo Colunas com horários, ímãs, notas do dia e faixa Esta semana."}
+::media{light="/assets/guide/guide-agenda.jpg?v=2" dark="/assets/guide/guide-agenda-dark.jpg?v=2" alt="Agenda semanal do Noteelus com barra de ímãs, sete colunas diárias com horários, tarefas, notas do dia, ímãs posicionados e a faixa inferior Esta semana." caption="Agenda semanal no computador em modo Colunas com horários, ímãs, notas do dia e faixa Esta semana."}
 
 ## 1. Abrir e navegar na Agenda
 

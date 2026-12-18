@@ -11,7 +11,7 @@
 3. 打开链接，按提示允许安装并启动 Noteelus。
 4. 如果电脑连接了 Google Drive，在手机上登录同一个 Google 账号即可拉取你的笔记。
 
-::media{light="/assets/guide/guide-phone-install.jpg" dark="/assets/guide/guide-phone-install-dark.jpg" alt="Noteelus 安装到手机对话框，显示二维码和分步 Android 安装说明。" caption="通过本地 Wi-Fi 用二维码直接从电脑将 Android 安装包发送至手机。"}
+::media{light="/assets/guide/guide-phone-install.jpg?v=2" dark="/assets/guide/guide-phone-install-dark.jpg?v=2" alt="Noteelus 安装到手机对话框，显示二维码和分步 Android 安装说明。" caption="通过本地 Wi-Fi 用二维码直接从电脑将 Android 安装包发送至手机。"}
 
 ## 2. 使用 Google Drive 与日历在多设备间同步
 
@@ -34,7 +34,7 @@ Google Drive 和 Google 日历同步完全可选。当你在**设置 → Google 
 - **大型媒体存至 Google Drive（≥ 3 MB）**：小尺寸照片保留在本地，较大的视频和文件仅存于 Drive；点击播放时再按需流式加载视频。
 - **仅在线**：最大限度节省本地存储空间，仅在打开附件时从云端获取。
 
-::media{light="/assets/comp-mobile.jpg?v=5" dark="/assets/comp-mobile-dark.jpg?v=5" alt="Android 上的 Noteelus 正在显示已同步的旅行笔记。" caption="在 Android 上查看和编辑已同步的笔记（iPhone 与 iPad 版即将推出）。"}
+::media{light="/assets/comp-mobile.jpg?v=6" dark="/assets/comp-mobile-dark.jpg?v=6" alt="Android 上的 Noteelus 正在显示已同步的旅行笔记。" caption="在 Android 上查看和编辑已同步的笔记（iPhone 与 iPad 版即将推出）。"}
 
 ## 4. 本地 ZIP 备份与导出
 

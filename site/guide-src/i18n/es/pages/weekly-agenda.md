@@ -2,7 +2,7 @@
 
 Organiza tu semana en un tablero global que combina citas del calendario, imanes reutilizables, tareas, notas vinculadas al día y tu foco semanal.
 
-::media{light="/assets/guide/guide-agenda.jpg" dark="/assets/guide/guide-agenda-dark.jpg" alt="Agenda semanal de Noteelus mostrando la barra de imanes, siete columnas de días con franjas horarias, tareas, notas del día, imanes colocados y la franja inferior Esta semana." caption="Agenda semanal en escritorio en vista Columnas con horarios, imanes, notas vinculadas y sección Esta semana."}
+::media{light="/assets/guide/guide-agenda.jpg?v=2" dark="/assets/guide/guide-agenda-dark.jpg?v=2" alt="Agenda semanal de Noteelus mostrando la barra de imanes, siete columnas de días con franjas horarias, tareas, notas del día, imanes colocados y la franja inferior Esta semana." caption="Agenda semanal en escritorio en vista Columnas con horarios, imanes, notas vinculadas y sección Esta semana."}
 
 ## 1. Abrir y recorrer la Agenda
 

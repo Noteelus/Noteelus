@@ -23,7 +23,7 @@ Vous pouvez travailler directement sur la page mise en forme ou côte à côte a
 - **Vue partagée (ordinateur)** : gardez l'éditeur ouvert à gauche et la page rendue à droite afin que vos saisies se mettent à jour en direct, avec la barre d'outils de mise en forme en bas.
 - **Affichage mobile (Android)** : consultez confortablement vos listes, itinéraires et recettes sur petit écran, et basculez vers l'éditeur dès que vous souhaitez modifier du texte.
 
-::media{light="/assets/comp-mobile.jpg?v=5" dark="/assets/comp-mobile-dark.jpg?v=5" alt="Noteelus sur smartphone affichant une note de voyage à Lisbonne." caption="Lisez et mettez à jour vos programmes de voyage, listes et notes sur Android (iPhone et iPad bientôt disponibles)."}
+::media{light="/assets/comp-mobile.jpg?v=6" dark="/assets/comp-mobile-dark.jpg?v=6" alt="Noteelus sur smartphone affichant une note de voyage à Lisbonne." caption="Lisez et mettez à jour vos programmes de voyage, listes et notes sur Android (iPhone et iPad bientôt disponibles)."}
 
 ## 3. Thèmes, langues et fenêtre épinglée
 
@@ -34,6 +34,6 @@ Ouvrez les **Réglages** (l'icône d'engrenage dans la barre de gauche) pour per
 - **Garder la fenêtre au premier plan** : cliquez sur le bouton épingle dans la barre de fenêtre (ou activez **Toujours au premier plan** dans les Réglages) pour garder une recette, une liste ou une prise de notes visible au-dessus de votre navigateur ou appel vidéo.
 - **Rouvrir ce guide depuis les Réglages** : rendez-vous dans **Réglages → À propos → Guide utilisateur** à tout moment depuis l'application.
 
-::media{light="/assets/comp-themes.jpg?v=5" dark="/assets/comp-themes-dark.jpg?v=5" alt="Noteelus dans les thèmes Papier clair et Encre sombre." caption="Papier clair pour la lecture de jour et Graphite, Encre ou Moka pour travailler le soir."}
+::media{light="/assets/comp-themes.jpg?v=6" dark="/assets/comp-themes-dark.jpg?v=6" alt="Noteelus dans les thèmes Papier clair et Encre sombre." caption="Papier clair pour la lecture de jour et Graphite, Encre ou Moka pour travailler le soir."}
 
-::media{light="/assets/guide/guide-settings.jpg" dark="/assets/guide/guide-settings-dark.jpg" alt="Panneau des Réglages Noteelus montrant Langue, Google Drive, Verrouillage et Apparence." caption="Langue, synchronisation Google Drive optionnelle, délai de verrouillage automatique et options de thème dans les Réglages."}
+::media{light="/assets/guide/guide-settings.jpg?v=2" dark="/assets/guide/guide-settings-dark.jpg?v=2" alt="Panneau des Réglages Noteelus montrant Langue, Google Drive, Verrouillage et Apparence." caption="Langue, synchronisation Google Drive optionnelle, délai de verrouillage automatique et options de thème dans les Réglages."}

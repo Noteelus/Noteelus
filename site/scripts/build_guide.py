@@ -1035,7 +1035,7 @@ def render_page(
 <meta property="og:site_name" content="Noteelus">
 <meta property="og:title" content="{html.escape(title)}">
 <meta property="og:description" content="{desc}">
-<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=6">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=7">
 <meta property="og:url" content="{canonical}">
 <script>
 (function(){{try{{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}}catch(_){{if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}}}})();

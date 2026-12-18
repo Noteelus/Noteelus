@@ -2,7 +2,7 @@
 
 O Noteelus inclui um **Chaveiro** integrado para guardar logins de sites, códigos 2FA de 6 dígitos, cartões de pagamento e senhas de Wi-Fi ao lado dos seus cadernos.
 
-::media{light="/assets/guide/guide-keychain.jpg" dark="/assets/guide/guide-keychain-dark.jpg" alt="Chaveiro do Noteelus exibindo logins salvos, código 2FA de 6 dígitos ao vivo, URL do site, campos personalizados e cartões de pagamento." caption="Organize logins de sites, códigos 2FA de 6 dígitos ao vivo, cartões de pagamento e notas privadas em um Chaveiro criptografado."}
+::media{light="/assets/guide/guide-keychain.jpg?v=2" dark="/assets/guide/guide-keychain-dark.jpg?v=2" alt="Chaveiro do Noteelus exibindo logins salvos, código 2FA de 6 dígitos ao vivo, URL do site, campos personalizados e cartões de pagamento." caption="Organize logins de sites, códigos 2FA de 6 dígitos ao vivo, cartões de pagamento e notas privadas em um Chaveiro criptografado."}
 
 ## Criando um Chaveiro
 

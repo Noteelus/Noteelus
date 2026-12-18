@@ -11,7 +11,7 @@
 - **保存目标选择器**：在**捕获**标签页底部，捕获内容默认存入**剪贴板**，方便截图和文本随时粘贴。你可以随时打开**保存到**下拉菜单切换目标：**剪贴板**、**Captures（收件箱笔记）**、**当前打开的笔记**、**新建笔记**，或在**设置 → 托盘、截屏与剪贴板**中指定的**特定笔记**。
 - **预览卡片与静默保存**：每次捕获后都会弹出浮动预览卡片，让你确认或切换保存目标、添加说明、复制结果、点击**编辑**标注图片，或取消操作。如果你希望跳过预览步骤直接存入目标，可以在**设置 → 托盘、截屏与剪贴板**中开启**静默直接保存**。
 
-::media{light="/assets/guide/guide-tray-capture.jpg" dark="/assets/guide/guide-tray-capture-dark.jpg" alt="Noteelus 菜单栏托盘弹出窗口，并排展示默认选中剪贴板的捕获菜单以及紧凑的剪贴板标签页。" caption="左键点击菜单栏中的 # 图标即可发起捕获、切换保存目标（默认为剪贴板），或浏览最近的剪贴板记录。"}
+::media{light="/assets/guide/guide-tray-capture.jpg?v=2" dark="/assets/guide/guide-tray-capture-dark.jpg?v=2" alt="Noteelus 菜单栏托盘弹出窗口，并排展示默认选中剪贴板的捕获菜单以及紧凑的剪贴板标签页。" caption="左键点击菜单栏中的 # 图标即可发起捕获、切换保存目标（默认为剪贴板），或浏览最近的剪贴板记录。"}
 
 ## 2. 屏幕截图、快捷标注与手动滚动截长图
 
@@ -51,7 +51,7 @@
 
 如需查看原始 `:::webclip` 语法与属性，请参阅[Webclip（网页卡片）](/guide/writing-and-formatting/#web-clips-visual-cards)。
 
-::media{light="/assets/guide/guide-webclip-easel.jpg" dark="/assets/guide/guide-webclip-easel-dark.jpg" alt="Noteelus 笔记中展示书签 Webclip 卡片和离线网页卡片快照。" caption="直接在任意笔记中保存紧凑书签或完整的网页卡片快照。"}
+::media{light="/assets/guide/guide-webclip-easel.jpg?v=2" dark="/assets/guide/guide-webclip-easel-dark.jpg?v=2" alt="Noteelus 笔记中展示书签 Webclip 卡片和离线网页卡片快照。" caption="直接在任意笔记中保存紧凑书签或完整的网页卡片快照。"}
 
 ## 5. 本地剪贴板历史与可选关联笔记
 
@@ -69,7 +69,7 @@
 - 可选择最新内容插在笔记顶部还是底部，以及是否附带来源应用名称和复制的图片。
 - 密码和敏感隐藏项绝不会被写入关联笔记，日后清空剪贴板历史也不会删掉已经保存到笔记中的记录。
 
-::media{light="/assets/guide/guide-clipboard-palette.jpg" dark="/assets/guide/guide-clipboard-palette-dark.jpg" alt="Noteelus 悬浮剪贴板历史面板，显示搜索框、置顶条目、图片缩略图、关联笔记标签及键盘粘贴快捷键。" caption="在任意应用中按 ⌃⇧V（或 Ctrl+Alt+Shift+V）即可搜索、置顶、立即粘贴或将条目追加到 Noteelus 笔记。"}
+::media{light="/assets/guide/guide-clipboard-palette.jpg?v=2" dark="/assets/guide/guide-clipboard-palette-dark.jpg?v=2" alt="Noteelus 悬浮剪贴板历史面板，显示搜索框、置顶条目、图片缩略图、关联笔记标签及键盘粘贴快捷键。" caption="在任意应用中按 ⌃⇧V（或 Ctrl+Alt+Shift+V）即可搜索、置顶、立即粘贴或将条目追加到 Noteelus 笔记。"}
 
 ## 6. 系统权限与锁定时捕获
 

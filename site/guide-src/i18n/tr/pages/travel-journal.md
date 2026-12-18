@@ -2,7 +2,7 @@
 
 Gezi planınızı, bavul listenizi, otel PDF'lerini, gezi fotoğraflarınızı ve rota haritanızı tek bir notta bir arada tutun. Uçakta Uçak Modu açıkken bile her şey çevrimdışı çalışır.
 
-::media{light="/assets/guide/guide-travel-trip.jpg" dark="/assets/guide/guide-travel-trip-dark.jpg" alt="Fotoğraflar, semt seçici, renk kodlu program ve kontrol listesi gösteren Noteelus Lizbon Hafta Sonu gezi notu." caption="Gezi fotoğrafları, düzenlenebilir yolcu bilgileri, renk kodlu program ve bavul kontrol listesi tek sayfada."}
+::media{light="/assets/guide/guide-travel-trip.jpg?v=2" dark="/assets/guide/guide-travel-trip-dark.jpg?v=2" alt="Fotoğraflar, semt seçici, renk kodlu program ve kontrol listesi gösteren Noteelus Lizbon Hafta Sonu gezi notu." caption="Gezi fotoğrafları, düzenlenebilir yolcu bilgileri, renk kodlu program ve bavul kontrol listesi tek sayfada."}
 
 ## Tüm Geziyi Tek Bir Alanda Düzenleyin
 
@@ -18,7 +18,7 @@ Ayrı bir **Seyahat** Alanı içinde her gezinizi düzenli ve yoldayken kolayca 
 
 Herhangi bir gezi notunun içine doğrudan etkileşimli bir **3D küre** veya **2D rota haritası** ekleyin. Dünya kıyı şeritleri ve **7.467 şehir** Noteelus'un içinde yerleşiktir; bu sayede haritalar internet bağlantısı olmadan açılır ve döner.
 
-::video{light="/assets/clips/maps.mp4?v=5" dark="/assets/clips/maps-dark.mp4?v=5" poster-light="/assets/clips/maps.jpg?v=5" poster-dark="/assets/clips/maps-dark.jpg?v=5" alt="Noteelus içinde dönen 3D küre ile 2D rota haritası arasında geçiş yapma." caption="Noktalı 3D küre ile 2D rota haritası arasında tamamen çevrimdışı geçiş yapın."}
+::video{light="/assets/clips/maps.mp4?v=6" dark="/assets/clips/maps-dark.mp4?v=6" poster-light="/assets/clips/maps.jpg?v=6" poster-dark="/assets/clips/maps-dark.jpg?v=6" alt="Noteelus içinde dönen 3D küre ile 2D rota haritası arasında geçiş yapma." caption="Noktalı 3D küre ile 2D rota haritası arasında tamamen çevrimdışı geçiş yapın."}
 
 ### Gezi Haritası Oluşturma
 
@@ -30,9 +30,9 @@ Herhangi bir gezi notunun içine doğrudan etkileşimli bir **3D küre** veya **
 3. Tarih belirlemek, ulaşım türü seçmek (**Uçak**, **Kara yolu**, **Tekne** veya **Yürüyüş**), kısa not yazmak veya daha fazla fotoğraf eklemek için herhangi bir durağa tıklayın. Henüz tarihi olmayan bir durağa fotoğraf eklediğinizde Noteelus, çekim tarihini fotoğrafın meta verilerinden otomatik olarak doldurur.
 4. **Fotoğraf zaman çizelgesi modu**: Herhangi bir durakta fotoğraf veya not olduğunda Noteelus, haritanın altında **Tam** zaman çizelgesi düzenine geçerek her durağı fotoğraflarıyla yan yana eşleştirir. Zaman çizelgesini harita ayarlarından istediğiniz zaman **Tam**, **Sade** ve **Kapalı** arasında değiştirebilirsiniz.
 
-::media{light="/assets/comp-map-3d.jpg?v=5" dark="/assets/comp-map-3d-dark.jpg?v=5" alt="Paris, Tokyo, Hakone, Kyoto ve Seul duraklarını gösteren 3D küre." caption="3D Küre görünümü toplam mesafeyi ve gezi süresini hesaplar, ziyaret edilen ülkeleri vurgular."}
+::media{light="/assets/comp-map-3d.jpg?v=6" dark="/assets/comp-map-3d-dark.jpg?v=6" alt="Paris, Tokyo, Hakone, Kyoto ve Seul duraklarını gösteren 3D küre." caption="3D Küre görünümü toplam mesafeyi ve gezi süresini hesaplar, ziyaret edilen ülkeleri vurgular."}
 
-::media{light="/assets/guide/guide-map-2d-photos.jpg" dark="/assets/guide/guide-map-2d-photos-dark.jpg" alt="Altında tam dönüşümlü fotoğraf zaman çizelgesiyle Paris, Zürih ve Lizbon'u kapsayan 2D seyahat rota haritası." caption="Her durağın notlarını, tarihlerini ve gezi fotoğraflarını gösteren Tam fotoğraf zaman çizelgesiyle eşleştirilmiş 2D Plan görünümü."}
+::media{light="/assets/guide/guide-map-2d-photos.jpg?v=2" dark="/assets/guide/guide-map-2d-photos-dark.jpg?v=2" alt="Altında tam dönüşümlü fotoğraf zaman çizelgesiyle Paris, Zürih ve Lizbon'u kapsayan 2D seyahat rota haritası." caption="Her durağın notlarını, tarihlerini ve gezi fotoğraflarını gösteren Tam fotoğraf zaman çizelgesiyle eşleştirilmiş 2D Plan görünümü."}
 
 > [!tip] PDF dışa aktarımı için tam açınızı kaydedin
 > Doğru görünümü bulana kadar haritayı kaydırın, döndürün veya yakınlaştırın. Noteelus bu kamera açısını notun içine kaydeder; böylece notu yeniden açtığınızda veya **PDF olarak dışa aktar**'a tıkladığınızda harita üzerinde hiçbir arayüz düğmesi olmadan aynı kadraj korunur.

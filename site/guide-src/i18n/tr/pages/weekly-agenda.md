@@ -2,7 +2,7 @@
 
 Takvim etkinliklerini, tekrar kullanılabilir mıknatıs kartlarını, görevleri, güne bağlı notları ve haftalık odağınızı tek bir panoda planlayın.
 
-::media{light="/assets/guide/guide-agenda.jpg" dark="/assets/guide/guide-agenda-dark.jpg" alt="Mıknatıs çubuğu, saatlik etkinlikli yedi gün sütunu, günlük görevler, gün notları, yerleştirilmiş mıknatıslar ve Bu hafta şeridini gösteren Noteelus Haftalık Ajanda." caption="Masaüstünde saatlik zaman çizelgesi, mıknatıslar, gün notları ve katlanabilir Bu hafta bölümüyle Sütunlar görünümünde Haftalık Ajanda."}
+::media{light="/assets/guide/guide-agenda.jpg?v=2" dark="/assets/guide/guide-agenda-dark.jpg?v=2" alt="Mıknatıs çubuğu, saatlik etkinlikli yedi gün sütunu, günlük görevler, gün notları, yerleştirilmiş mıknatıslar ve Bu hafta şeridini gösteren Noteelus Haftalık Ajanda." caption="Masaüstünde saatlik zaman çizelgesi, mıknatıslar, gün notları ve katlanabilir Bu hafta bölümüyle Sütunlar görünümünde Haftalık Ajanda."}
 
 ## 1. Ajandayı Açma ve Gezinme
 

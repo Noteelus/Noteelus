@@ -11,7 +11,7 @@ Par défaut, fermer la fenêtre principale laisse Noteelus actif dans la barre d
 - **Sélecteur Enregistrer dans** : en bas de l'onglet **Captures**, les captures vont par défaut dans **Presse-papiers** pour être prêtes à coller tout de suite. Ouvrez le menu déroulant **Enregistrer dans** à tout moment pour changer la destination : **Presse-papiers**, **Captures (Inbox)**, **Note active**, **Nouvelle note** ou une **note spécifique** choisie dans **Réglages → Tray, Captures & Presse-papiers**.
 - **Carte d'aperçu ou enregistrement direct** : après chaque capture, une petite fenêtre d'aperçu permet de confirmer ou changer la destination, ajouter une légende, copier le résultat, cliquer sur **Éditer** pour annoter une image ou annuler. Si vous préférez enregistrer sans étape de confirmation, activez **Enregistrement direct silencieux** dans **Réglages → Tray, Captures & Presse-papiers**.
 
-::media{light="/assets/guide/guide-tray-capture.jpg" dark="/assets/guide/guide-tray-capture-dark.jpg" alt="Fenêtre tray de Noteelus montrant l'onglet Captures avec le menu Enregistrer dans ouvert sur Presse-papiers et l'onglet Presse-papiers côte à côte." caption="Faites un clic gauche sur # dans la barre de menu pour lancer une capture, changer la destination Enregistrer dans (Presse-papiers par défaut) ou parcourir votre presse-papiers récent."}
+::media{light="/assets/guide/guide-tray-capture.jpg?v=2" dark="/assets/guide/guide-tray-capture-dark.jpg?v=2" alt="Fenêtre tray de Noteelus montrant l'onglet Captures avec le menu Enregistrer dans ouvert sur Presse-papiers et l'onglet Presse-papiers côte à côte." caption="Faites un clic gauche sur # dans la barre de menu pour lancer une capture, changer la destination Enregistrer dans (Presse-papiers par défaut) ou parcourir votre presse-papiers récent."}
 
 ## 2. Captures d'écran, annotations et capture défilante
 
@@ -51,7 +51,7 @@ Appuyez sur [[⌃⇧4]] (ou [[Ctrl+Alt+Shift+4]] sous Windows) ou choisissez **E
 
 Pour la syntaxe brute `:::webclip` et ses attributs, consultez [Webclips (Cartes web)](/guide/writing-and-formatting/#web-clips-visual-cards).
 
-::media{light="/assets/guide/guide-webclip-easel.jpg" dark="/assets/guide/guide-webclip-easel-dark.jpg" alt="Note Noteelus affichant un Webclip en mode Signet et une capture hors ligne en mode Carte web." caption="Enregistrez des Signets compacts ou des aperçus complets en Carte web directement dans vos notes."}
+::media{light="/assets/guide/guide-webclip-easel.jpg?v=2" dark="/assets/guide/guide-webclip-easel-dark.jpg?v=2" alt="Note Noteelus affichant un Webclip en mode Signet et une capture hors ligne en mode Carte web." caption="Enregistrez des Signets compacts ou des aperçus complets en Carte web directement dans vos notes."}
 
 ## 5. Historique local du presse-papiers et note liée
 
@@ -69,7 +69,7 @@ Dans **Réglages → Tray, Captures & Presse-papiers**, vous pouvez lier l'histo
 - Choisissez si les éléments les plus récents s'ajoutent en haut ou en bas de la note, et s'il faut inclure le nom de l'application source et les images copiées.
 - Les mots de passe et contenus confidentiels ne sont jamais écrits dans la note liée, et vider l'historique du presse-papiers plus tard n'efface pas les entrées déjà enregistrées dans la note.
 
-::media{light="/assets/guide/guide-clipboard-palette.jpg" dark="/assets/guide/guide-clipboard-palette-dark.jpg" alt="Palette flottante Historique du presse-papiers de Noteelus avec recherche, éléments épinglés, miniature d'image, libellé de note liée et raccourcis clavier." caption="Appuyez sur ⌃⇧V (ou Ctrl+Alt+Shift+V) depuis n'importe quelle application pour chercher, épingler, recoller aussitôt ou ajouter un élément à une note Noteelus."}
+::media{light="/assets/guide/guide-clipboard-palette.jpg?v=2" dark="/assets/guide/guide-clipboard-palette-dark.jpg?v=2" alt="Palette flottante Historique du presse-papiers de Noteelus avec recherche, éléments épinglés, miniature d'image, libellé de note liée et raccourcis clavier." caption="Appuyez sur ⌃⇧V (ou Ctrl+Alt+Shift+V) depuis n'importe quelle application pour chercher, épingler, recoller aussitôt ou ajouter un élément à une note Noteelus."}
 
 ## 6. Autorisations et application verrouillée
 

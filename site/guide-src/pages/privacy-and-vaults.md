@@ -2,7 +2,7 @@
 
 By default, your notes stay on your own devices without creating an account or sending data to a server. For sensitive folders such as **passports, tax documents, medical records, or a personal journal**, you can lock any **Container** with its own password.
 
-::media{light="/assets/comp-vault.jpg?v=4" dark="/assets/comp-vault-dark.jpg?v=4" alt="Locked Private Vault container and password unlock dialog in Noteelus." caption="Locked folders hide titles, note text, and attached files behind your password or biometrics."}
+::media{light="/assets/comp-vault.jpg?v=5" dark="/assets/comp-vault-dark.jpg?v=5" alt="Locked Private Vault container and password unlock dialog in Noteelus." caption="Locked folders hide titles, note text, and attached files behind your password or biometrics."}
 
 ## Locking a Container
 

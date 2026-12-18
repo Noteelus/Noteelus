@@ -2,7 +2,7 @@
 
 Por defecto, tus notas se quedan en tus propios dispositivos sin crear ninguna cuenta ni enviar datos a un servidor. Para carpetas sensibles como **pasaportes, documentos fiscales, historiales médicos o un diario personal**, puedes proteger cualquier **Contenedor** con su propia contraseña.
 
-::media{light="/assets/comp-vault.jpg?v=4" dark="/assets/comp-vault-dark.jpg?v=4" alt="Contenedor privado bloqueado y diálogo de desbloqueo con contraseña en Noteelus." caption="Las carpetas bloqueadas ocultan títulos, texto de las notas y archivos adjuntos detrás de tu contraseña o biometría."}
+::media{light="/assets/comp-vault.jpg?v=5" dark="/assets/comp-vault-dark.jpg?v=5" alt="Contenedor privado bloqueado y diálogo de desbloqueo con contraseña en Noteelus." caption="Las carpetas bloqueadas ocultan títulos, texto de las notas y archivos adjuntos detrás de tu contraseña o biometría."}
 
 ## Bloquear un contenedor
 

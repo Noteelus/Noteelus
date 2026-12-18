@@ -4,7 +4,7 @@ Noteelus est un carnet hors ligne pour macOS, Windows et Android. Utilisez-le po
 
 Tout reste enregistré localement sur votre ordinateur ou votre téléphone. Vous n'avez aucun compte Noteelus à créer, et aucune donnée n'est envoyée vers un serveur Noteelus.
 
-::video{light="/assets/clips/split-live.mp4?v=9" dark="/assets/clips/split-live-dark.mp4?v=9" poster-light="/assets/clips/split-live.jpg?v=9" poster-dark="/assets/clips/split-live-dark.jpg?v=9" alt="Noteelus affichant une note de voyage Week-end à Lisbonne en vue complète, parcourant l'itinéraire et le tableau de budget, puis basculant vers la vue avec barre latérale, Explorateur et écran partagé." caption="Lisez et mettez à jour une note directement en pleine page, puis affichez la barre latérale, l'Explorateur ou la vue partagée quand vous en avez besoin."}
+::video{light="/assets/clips/split-live.mp4?v=10" dark="/assets/clips/split-live-dark.mp4?v=10" poster-light="/assets/clips/split-live.jpg?v=10" poster-dark="/assets/clips/split-live-dark.jpg?v=10" alt="Noteelus affichant une note de voyage Week-end à Lisbonne en vue complète, parcourant l'itinéraire et le tableau de budget, puis basculant vers la vue avec barre latérale, Explorateur et écran partagé." caption="Lisez et mettez à jour une note directement en pleine page, puis affichez la barre latérale, l'Explorateur ou la vue partagée quand vous en avez besoin."}
 
 ## Choisir un sujet
 

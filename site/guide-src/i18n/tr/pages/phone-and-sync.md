@@ -11,7 +11,7 @@ Bilgisayarınızda Noteelus zaten kuruluysa Android uygulamasını doğrudan ev 
 3. Bağlantıyı açın, istendiğinde kuruluma izin verin ve Noteelus'u başlatın.
 4. Bilgisayarınız Google Drive'a bağlıysa notlarınızı indirmek için telefonunuzda aynı Google hesabıyla oturum açın.
 
-::media{light="/assets/guide/guide-phone-install.jpg" dark="/assets/guide/guide-phone-install-dark.jpg" alt="Bir QR kodu ve adım adım Android kurulum yönergelerini gösteren Noteelus Telefonuma yükle penceresi." caption="Android yükleyicisini bir QR koduyla yerel Wi-Fi üzerinden doğrudan bilgisayarınızdan gönderin."}
+::media{light="/assets/guide/guide-phone-install.jpg?v=2" dark="/assets/guide/guide-phone-install-dark.jpg?v=2" alt="Bir QR kodu ve adım adım Android kurulum yönergelerini gösteren Noteelus Telefonuma yükle penceresi." caption="Android yükleyicisini bir QR koduyla yerel Wi-Fi üzerinden doğrudan bilgisayarınızdan gönderin."}
 
 ## 2. Google Drive ve Ajanda ile Cihazlar Arasında Eşitleyin
 
@@ -34,7 +34,7 @@ Google Drive ve Google Takvim eşitlemesi isteğe bağlıdır. **Ayarlar → Goo
 - **Büyük medyalar Drive'da (≥ 3 MB)**: Küçük fotoğrafları yerelde tutarken daha büyük videoları ve dosyaları Drive'da saklar; Oynat'a bastığınızda videoları isteğe bağlı olarak akışla oynatır.
 - **Tümü çevrimiçi**: Ekleri yalnızca açtığınızda getirerek yerel disk kullanımını en aza indirir.
 
-::media{light="/assets/comp-mobile.jpg?v=5" dark="/assets/comp-mobile-dark.jpg?v=5" alt="Eşitlenmiş bir seyahat notunu gösteren Android'de Noteelus." caption="Eşitlenmiş notları Android'de görüntüleyin ve düzenleyin (iPhone ve iPad yakında)."}
+::media{light="/assets/comp-mobile.jpg?v=6" dark="/assets/comp-mobile-dark.jpg?v=6" alt="Eşitlenmiş bir seyahat notunu gösteren Android'de Noteelus." caption="Eşitlenmiş notları Android'de görüntüleyin ve düzenleyin (iPhone ve iPad yakında)."}
 
 ## 4. Yerel ZIP Yedekleri ve Dışa Aktarmalar
 

@@ -23,7 +23,7 @@ Noteelus 打开即可直接使用，无需登录账号，也不要求联网。
 - **并排视图（桌面端）**：左侧保留纯文本编辑器，右侧实时显示渲染后的页面，输入时即时更新，底部配有格式工具栏。
 - **手机布局（Android）**：在小屏幕上舒适地浏览清单、行程和食谱，需要补充内容时轻触即可进入编辑。
 
-::media{light="/assets/comp-mobile.jpg?v=5" dark="/assets/comp-mobile-dark.jpg?v=5" alt="智能手机上的 Noteelus 正在显示里斯本旅行笔记。" caption="在 Android 上查看和更新旅行计划、清单与笔记（iPhone 与 iPad 版即将推出）。"}
+::media{light="/assets/comp-mobile.jpg?v=6" dark="/assets/comp-mobile-dark.jpg?v=6" alt="智能手机上的 Noteelus 正在显示里斯本旅行笔记。" caption="在 Android 上查看和更新旅行计划、清单与笔记（iPhone 与 iPad 版即将推出）。"}
 
 ## 3. 主题、语言与窗口置顶
 
@@ -34,6 +34,6 @@ Noteelus 打开即可直接使用，无需登录账号，也不要求联网。
 - **保持窗口置顶**：点击窗口栏上的图钉按钮（或在设置中开启**保持在其他窗口之上**），即可将食谱、清单或会议纪要固定在浏览器或视频通话窗口上方。
 - **从设置中打开本指南**：随时在应用内前往**设置 → 关于 → 使用指南**，即可回到本页面。
 
-::media{light="/assets/comp-themes.jpg?v=5" dark="/assets/comp-themes-dark.jpg?v=5" alt="Noteelus 的浅色纸张与深色墨黑主题对比。" caption="白天使用浅色纸张主题，夜间切换为石墨灰、墨黑或摩卡棕。"}
+::media{light="/assets/comp-themes.jpg?v=6" dark="/assets/comp-themes-dark.jpg?v=6" alt="Noteelus 的浅色纸张与深色墨黑主题对比。" caption="白天使用浅色纸张主题，夜间切换为石墨灰、墨黑或摩卡棕。"}
 
-::media{light="/assets/guide/guide-settings.jpg" dark="/assets/guide/guide-settings-dark.jpg" alt="Noteelus 设置面板，显示语言、Google Drive、锁定和外观选项。" caption="在设置中管理语言、可选 Google Drive 同步、自动锁定时间与主题选项。"}
+::media{light="/assets/guide/guide-settings.jpg?v=2" dark="/assets/guide/guide-settings-dark.jpg?v=2" alt="Noteelus 设置面板，显示语言、Google Drive、锁定和外观选项。" caption="在设置中管理语言、可选 Google Drive 同步、自动锁定时间与主题选项。"}

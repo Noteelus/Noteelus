@@ -4,7 +4,7 @@ O Noteelus é um caderno offline para macOS, Windows e Android. Use o app para p
 
 Tudo fica armazenado localmente no seu computador ou celular. Você não precisa criar uma conta no Noteelus, e nada é enviado para um servidor do Noteelus.
 
-::video{light="/assets/clips/split-live.mp4?v=9" dark="/assets/clips/split-live-dark.mp4?v=9" poster-light="/assets/clips/split-live.jpg?v=9" poster-dark="/assets/clips/split-live-dark.jpg?v=9" alt="Noteelus exibindo uma nota de viagem de fim de semana em Lisboa em tela cheia, rolando pelas tabelas de roteiro e orçamento e alternando para a visualização com barra lateral, Explorador e tela dividida." caption="Leia e atualize uma nota diretamente na visualização em tela cheia e alterne para a barra lateral, o Explorador ou a tela dividida quando precisar."}
+::video{light="/assets/clips/split-live.mp4?v=10" dark="/assets/clips/split-live-dark.mp4?v=10" poster-light="/assets/clips/split-live.jpg?v=10" poster-dark="/assets/clips/split-live-dark.jpg?v=10" alt="Noteelus exibindo uma nota de viagem de fim de semana em Lisboa em tela cheia, rolando pelas tabelas de roteiro e orçamento e alternando para a visualização com barra lateral, Explorador e tela dividida." caption="Leia e atualize uma nota diretamente na visualização em tela cheia e alterne para a barra lateral, o Explorador ou a tela dividida quando precisar."}
 
 ## Escolha um assunto
 

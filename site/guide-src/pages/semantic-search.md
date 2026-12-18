@@ -4,7 +4,7 @@ Find notes, PDF documents, photos, videos, voice recordings, and copied snippets
 
 Semantic search is powered locally on your computer by **EmbeddingGemma 2 (Q4, Apache 2.0)** running on ONNX Runtime. Nothing is sent to a remote AI service, and semantic search stays turned off until you choose to enable it and download a pack.
 
-::media{light="/assets/guide/guide-semantic-search.jpg" dark="/assets/guide/guide-semantic-search-dark.jpg" alt="Noteelus Semantic search settings showing modular Text, Vision, and Audio model packs, Google Drive index sync, hybrid Quick Search results with Semantic and Visual tags, and the interactive Notes Map constellation." caption="Enable local semantic search in Settings -> Semantic search, choose which packs to download, and explore related notes in DeepSearch and Notes Map across desktop and phone."}
+::media{light="/assets/guide/guide-semantic-search.jpg?v=2" dark="/assets/guide/guide-semantic-search-dark.jpg?v=2" alt="Noteelus Semantic search settings showing modular Text, Vision, and Audio model packs, Google Drive index sync, hybrid Quick Search results with Semantic and Visual tags, and the interactive Notes Map constellation." caption="Enable local semantic search in Settings -> Semantic search, choose which packs to download, and explore related notes in DeepSearch and Notes Map across desktop and phone."}
 
 ## 1. Enable & Download Model Packs
 
@@ -31,7 +31,7 @@ Once installed, semantic search works alongside exact keyword search across five
 
 ## 3. Explore Your Notes Map
 
-::media{light="/assets/guide/guide-notes-map.jpg" dark="/assets/guide/guide-notes-map-dark.jpg" alt="Interactive Notes Map in Noteelus showing thematic cluster nebulas, semantic connections, ::note links, attached media nodes, and the floating glass inspector with key concepts, closest notes, 256D vector waveform, and vectorized blocks." caption="Open Notes Map from the side rail or with ⇧⌘G / Ctrl+Shift+G to explore semantic clusters, note connections, and vectorized passages."}
+::media{light="/assets/guide/guide-notes-map.jpg?v=2" dark="/assets/guide/guide-notes-map-dark.jpg?v=2" alt="Interactive Notes Map in Noteelus showing thematic cluster nebulas, semantic connections, ::note links, attached media nodes, and the floating glass inspector with key concepts, closest notes, 256D vector waveform, and vectorized blocks." caption="Open Notes Map from the side rail or with ⇧⌘G / Ctrl+Shift+G to explore semantic clusters, note connections, and vectorized passages."}
 
 - **Open the map**: Click the map icon in the side rail or press `⇧⌘G` (`Ctrl+Shift+G` on Windows and Linux).
 - **All & Local views**: Switch between **All** (the full 2D constellation with thematic cluster nebulas, semantic connections, explicit `::note` links, and optional media or unindexed notes filtered by Space and similarity threshold) and **Local** (concentric similarity rings centered on the selected note).

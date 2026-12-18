@@ -2,7 +2,7 @@
 
 在一个全局视图中集中安排每周计划，将日历日程、可重复磁贴、待办任务、日期笔记和本周目标结合在一起。
 
-::media{light="/assets/guide/guide-agenda.jpg" dark="/assets/guide/guide-agenda-dark.jpg" alt="Noteelus 每周日程界面，显示磁贴栏、带时间轴的七天栏、每日任务、日期笔记、已放置磁贴及底部本周栏。" caption="桌面端分栏视图下的每周日程，包含时间轴日程、磁贴、关联笔记与可折叠的本周栏。"}
+::media{light="/assets/guide/guide-agenda.jpg?v=2" dark="/assets/guide/guide-agenda-dark.jpg?v=2" alt="Noteelus 每周日程界面，显示磁贴栏、带时间轴的七天栏、每日任务、日期笔记、已放置磁贴及底部本周栏。" caption="桌面端分栏视图下的每周日程，包含时间轴日程、磁贴、关联笔记与可折叠的本周栏。"}
 
 ## 1. 打开与浏览日程
 

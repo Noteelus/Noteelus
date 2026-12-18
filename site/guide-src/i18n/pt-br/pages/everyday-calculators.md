@@ -6,7 +6,7 @@ O Noteelus calcula totais, escala quantidades e atualiza gráficos dentro de not
 
 Coloque um contador de **Porções** no topo de uma nota de receita. Sempre que você mudar esse número para 2, 6 ou 10 pessoas, o peso de cada ingrediente na tabela se atualiza na hora. Você também pode incluir um seletor Sim / Não (como *Massa caseira?*) para exibir instruções correspondentes.
 
-::media{light="/assets/guide/guide-recipe.jpg" dark="/assets/guide/guide-recipe-dark.jpg" alt="Nota de receita Torta de Maçã da Vovó no Noteelus com contador de porções, seletor de massa caseira e tabela de ingredientes com escala automática." caption="Altere 'Quantas porções?' na página para recalcular automaticamente a quantidade de cada ingrediente."}
+::media{light="/assets/guide/guide-recipe.jpg?v=2" dark="/assets/guide/guide-recipe-dark.jpg?v=2" alt="Nota de receita Torta de Maçã da Vovó no Noteelus com contador de porções, seletor de massa caseira e tabela de ingredientes com escala automática." caption="Altere 'Quantas porções?' na página para recalcular automaticamente a quantidade de cada ingrediente."}
 
 > [!tip] Prático na cozinha
 > Fixe a janela no topo no computador (*Sempre no topo*) ou abra a receita no celular Android via [Sincronização entre computador e celular](/guide/phone-and-sync/). Você pode até anexar um áudio curto de timer logo abaixo dos passos.
@@ -15,7 +15,7 @@ Coloque um contador de **Porções** no topo de uma nota de receita. Sempre que 
 
 Anote despesas planejadas e reais em uma tabela simples. Sempre que você altera um número, as diferenças por linha, os totais das colunas, o saldo restante e os gráficos embutidos são atualizados imediatamente.
 
-::media{light="/assets/guide/guide-smart-notes.jpg" dark="/assets/guide/guide-smart-notes-dark.jpg" alt="Nota de Orçamento Mensal no Noteelus em tela dividida com cartão interativo de orçamento, tabela Despesas calculada e gráfico de barras Planejado vs Gasto." caption="Edite um número na nota ou na tabela para atualizar totais, saldo restante e gráficos de barras imediatamente."}
+::media{light="/assets/guide/guide-smart-notes.jpg?v=2" dark="/assets/guide/guide-smart-notes-dark.jpg?v=2" alt="Nota de Orçamento Mensal no Noteelus em tela dividida com cartão interativo de orçamento, tabela Despesas calculada e gráfico de barras Planejado vs Gasto." caption="Edite um número na nota ou na tabela para atualizar totais, saldo restante e gráficos de barras imediatamente."}
 
 :::example[Exemplo de orçamento mensal ao vivo]
 ::var[Orçamento mensal (R$)]{budget=2200}

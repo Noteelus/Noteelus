@@ -2,7 +2,7 @@
 
 Noteelus intègre un **Trousseau** pour conserver vos identifiants de sites web, codes 2FA à 6 chiffres, cartes bancaires et mots de passe Wi-Fi juste à côté de vos carnets.
 
-::media{light="/assets/guide/guide-keychain.jpg" dark="/assets/guide/guide-keychain-dark.jpg" alt="Trousseau Noteelus affichant identifiants enregistrés, code 2FA à 6 chiffres en direct, URL du site, champs personnalisés et cartes bancaires." caption="Classez identifiants web, codes 2FA à 6 chiffres en direct, cartes bancaires et notes secrètes dans un Trousseau chiffré."}
+::media{light="/assets/guide/guide-keychain.jpg?v=2" dark="/assets/guide/guide-keychain-dark.jpg?v=2" alt="Trousseau Noteelus affichant identifiants enregistrés, code 2FA à 6 chiffres en direct, URL du site, champs personnalisés et cartes bancaires." caption="Classez identifiants web, codes 2FA à 6 chiffres en direct, cartes bancaires et notes secrètes dans un Trousseau chiffré."}
 
 ## Créer un Trousseau
 

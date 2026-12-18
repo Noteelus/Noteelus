@@ -4,7 +4,7 @@ Encuentra notas, documentos PDF, fotos, vídeos, grabaciones de voz y elementos 
 
 La búsqueda funciona de forma local en tu ordenador con **EmbeddingGemma 2 (Q4, Apache 2.0)** sobre ONNX Runtime. Tus datos no se envían a ningún servicio de IA externo y la función permanece desactivada hasta que decides activarla y descargar un paquete.
 
-::media{light="/assets/guide/guide-semantic-search.jpg" dark="/assets/guide/guide-semantic-search-dark.jpg" alt="Ajustes de Búsqueda semántica en Noteelus con los paquetes modulares de Texto, Visión y Audio, sincronización de índice en Google Drive, resultados híbridos de Búsqueda rápida y la tarjeta del Mapa de notas." caption="Activa la búsqueda semántica en Ajustes -> Búsqueda semántica, elige los paquetes que necesitas y explora notas relacionadas en Búsqueda rápida y Mapa de notas en ordenador y móvil."}
+::media{light="/assets/guide/guide-semantic-search.jpg?v=2" dark="/assets/guide/guide-semantic-search-dark.jpg?v=2" alt="Ajustes de Búsqueda semántica en Noteelus con los paquetes modulares de Texto, Visión y Audio, sincronización de índice en Google Drive, resultados híbridos de Búsqueda rápida y la tarjeta del Mapa de notas." caption="Activa la búsqueda semántica en Ajustes -> Búsqueda semántica, elige los paquetes que necesitas y explora notas relacionadas en Búsqueda rápida y Mapa de notas en ordenador y móvil."}
 
 ## 1. Activar y descargar paquetes del modelo
 
@@ -31,7 +31,7 @@ Una vez instalada, la búsqueda por significado se combina con la búsqueda por 
 
 ## 3. Explora el Mapa de notas
 
-::media{light="/assets/guide/guide-notes-map.jpg" dark="/assets/guide/guide-notes-map-dark.jpg" alt="Mapa de notas interactivo en Noteelus con nebulosas de grupos temáticos, conexiones semánticas, enlaces ::note, adjuntos indexados e inspector flotante con conceptos clave, notas más cercanas, onda vectorial 256D y bloques vectorizados." caption="Abre el Mapa de notas desde la barra lateral o con ⇧⌘G / Ctrl+Shift+G para explorar grupos semánticos, conexiones y bloques vectorizados."}
+::media{light="/assets/guide/guide-notes-map.jpg?v=2" dark="/assets/guide/guide-notes-map-dark.jpg?v=2" alt="Mapa de notas interactivo en Noteelus con nebulosas de grupos temáticos, conexiones semánticas, enlaces ::note, adjuntos indexados e inspector flotante con conceptos clave, notas más cercanas, onda vectorial 256D y bloques vectorizados." caption="Abre el Mapa de notas desde la barra lateral o con ⇧⌘G / Ctrl+Shift+G para explorar grupos semánticos, conexiones y bloques vectorizados."}
 
 - **Abrir el mapa**: pulsa el icono de mapa en la barra lateral o usa `⇧⌘G` (`Ctrl+Shift+G` en Windows y Linux).
 - **Vistas Todo y Local**: alterna entre **Todo** (constelación 2D completa con nebulosas temáticas, conexiones semánticas, enlaces `::note` y filtros por Espacio o similitud) y **Local** (anillos concéntricos de cercanía centrados en la nota seleccionada).
