@@ -2,6 +2,14 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.253] - 2026-12-18
+- Overhauled local semantic search and multimodal embeddings (**EmbeddingGemma 2**):
+  - Added anisotropy removal and note centroids (including linked attachments) in **Similar Notes**, plus adaptive z-score/margin thresholding and confidence-weighted RRF across **DeepSearch (`⌘P`)**, **Explorer**, **Files Gallery**, **Agenda**, **Settings**, and **Clipboard History**, dramatically cutting false positives.
+  - Split ONNX Runtime mutexes (`text`, `vision`, `audio`) with interactive query priority so background image/audio indexing never stalls search, added a binary tokenizer cache (`tokenizer.json.nbt`), increased Vision/Audio CPU parallelism (~35% faster image indexing), added an in-memory vector cache (zeroed immediately on container/`AppLock`) with a query LRU cache, and switched unchanged attachments to fast head+tail fingerprinting with single-pass batch decryption for sealed notes.
+  - Expanded content indexing: fixed whiteboard (`board` / `board-canvas`) and inline embed extraction, added `NotesMapNodeKind.DOCUMENT` for PDF/Office files on **Notes Map**, extracted `:::webclip` excerpts/domains, added Space/Folder path context and section-heading continuations, added page-by-page PDF indexing via PDFBox with a **Vision fallback for scanned PDFs** (first 3 pages), added `.xlsx`, `.pptx`, `.ods`, `.odp`, and source-code attachment support, and passed filtered multimodal titles to Vision, Video, and Audio encoders.
+  - Added **PDF page badges (`p.N`) and jump-to-page** from `⌘P`/Explorer, a **Similar** reverse-similarity filter in the **Files Gallery** (Desktop and mobile), enriched **MCP** (`modality` & `page` in `search_notes`, plus new `find_similar_notes` and `search_attachments` tools), transparent **DEFLATE** compression for Drive semantic index sync, and an optional authenticated **LAN query-embedding relay** for mobile semantic search.
+- Fixed quick-capture selector z-ordering above native popups and stabilized the capture pipeline.
+
 ## [1.0.252] - 2026-12-18
 - Added YouTube-style left/right double-tap seeking (±5s) in mobile fullscreen and large-view video playback, with rapid follow-up tap chaining (`+10s`, `+15s`, `-5s`…), reliable thumb-hold double-tap timing, and a translucent seek indicator badge while keeping single-tap control toggling intact.
 

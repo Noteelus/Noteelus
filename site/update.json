@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.250",
+  "version": "1.0.253",
   "publishedAt": "2026-12-18",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.250",
-  "summary": "- Enriched the built-in onboarding demo notes (without adding extra notes) with an embedded **Infinite Whiteboard** (`schema-atlas.noteeboard`) in *Atlas \u2014 Notes techniques* and *Syntaxe*, plus a **Webclip** bookmark card in *Syntaxe*.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.253",
+  "summary": "- Overhauled local semantic search and multimodal embeddings (**EmbeddingGemma 2**): - Added anisotropy removal and note centroids (including linked attachments) in **Similar Notes**, plus adaptive z-score/margin thresholding and confidence-weighted RRF across **DeepSearch (`\u2318P`)**, **Explorer**, **Files Gallery**, **Agenda**, **Settings**, and **Clipboard History**, dramatically cutting false positives. - Split ONNX Runtime mutexes (`text`, `vision`, `audio`) with interactive query priority so background image/audio indexing never stalls search, added a binary tokenizer cache (`tokenizer.json.nbt`), increased Vision/Audio CPU parallelism (~35% faster image indexing), added an in-memory vector cache (zeroed immediately on container/`AppLock`) with a query LRU cache, and switched unchanged attachments to fast head+tail fingerprinting with single-pass batch decryption for sealed notes. - Expanded content indexing: fixed whiteboard (`board` / `board-canvas`) and inline embed extraction, added `NotesMapNodeKind.DOCUMENT` for PDF/Office files on **Notes Map**, extracted `:::webclip` excerpts/domains, added Space/Folder path context and section-heading continuations, added page-by-page PDF indexing via PDFBox with a **Vision fallback for scanned PDFs** (first 3 pages), added `.xlsx`, `.pptx`, `.ods`, `.odp`, and source-code attachment support, and passed filtered multimodal titles to Vision, Video, and Audio encoders. - Added **PDF page badges (`p.N`) and jump-to-page** from `\u2318P`/Explorer, a **Similar** reverse-similarity filter in the **Files Gallery** (Desktop and mobile), enriched **MCP** (`modality` & `page` in `search_notes`, plus new `find_similar_notes` and `search_attachments` tools), transparent **DEFLATE** compression for Drive semantic index sync, and an optional authenticated **LAN query-embedding relay** for mobile semantic search. - Fixed quick-capture selector z-ordering above native popups and stabilized the capture pipeline.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.250-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.250/Noteelus-1.0.250-mac-apple-silicon.pkg",
-      "size": 151000677,
-      "sha256": "5eea13232d0dfa6be3b328c01525760eaa10e1a2854db154e57b91d624ed5f30"
+      "name": "Noteelus-1.0.253-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.253/Noteelus-1.0.253-mac-apple-silicon.pkg",
+      "size": 151258817,
+      "sha256": "e8d7921c0109f93c2a89823e760c12f6c069c3fbfd38678cdcecf8a153cb76f1"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.250-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.250/Noteelus-1.0.250-mac-intel.pkg",
-      "size": 164294754,
-      "sha256": "dcf7e77e42064ca49901b4115e345f6501117790cf648569c404f8bb920315de"
+      "name": "Noteelus-1.0.253-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.253/Noteelus-1.0.253-mac-intel.pkg",
+      "size": 164544164,
+      "sha256": "965e0a93c94a5eb806069f42fb99980278b7a9fb94e534576542927dade57303"
     },
     "windows": {
-      "name": "Noteelus-1.0.250-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.250/Noteelus-1.0.250-windows.exe",
-      "size": 114093318,
-      "sha256": "23c5a28ab74fed4e4f91a307f8cd2123cb9e8d99ff2630a4224214a235f06922"
+      "name": "Noteelus-1.0.253-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.253/Noteelus-1.0.253-windows.exe",
+      "size": 114346077,
+      "sha256": "1318b7a97bdada811cea7b236199aa50a76dc1637ff3a49c8f1390197b4a74cf"
     },
     "android": {
-      "name": "Noteelus-1.0.250-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.250/Noteelus-1.0.250-android.apk",
-      "size": 16979706,
-      "sha256": "8172cf3f9a1caf7cee1332b34e5f6d30409030174ff33e3858c8348e0f2e72e3"
+      "name": "Noteelus-1.0.253-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.253/Noteelus-1.0.253-android.apk",
+      "size": 16996774,
+      "sha256": "eddbb49bb5b0cfc545028ec853f8f5b9db3ff386980b647bc1aecc59224aedd9"
     }
   }
 }
