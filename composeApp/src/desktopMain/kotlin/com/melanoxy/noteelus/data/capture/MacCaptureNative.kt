@@ -28,6 +28,10 @@ internal interface NoteelusCaptureLib : Library {
         fun invoke()
     }
 
+    fun interface NotifClickCallback : Callback {
+        fun invoke(payloadJsonUtf8: String?)
+    }
+
     fun interface SelectorResultCallback : Callback {
         fun invoke(
             status: Int,
@@ -204,9 +208,27 @@ internal interface NoteelusCaptureLib : Library {
     fun ncap_login_item_is_enabled(): Int
     fun ncap_login_item_set_enabled(enabled: Int, errBuf: ByteArray, errLen: Int): Int
     fun ncap_was_launched_as_login_item(): Int
+
+    fun ncap_notif_available(): Int
+    fun ncap_notif_install(cb: NotifClickCallback?)
+    fun ncap_notif_auth_status(): Int
+    fun ncap_notif_request_auth()
+    fun ncap_notif_deliver(
+        identifierUtf8: String,
+        titleUtf8: String,
+        subtitleUtf8: String,
+        bodyUtf8: String,
+        threadIdUtf8: String,
+        payloadJsonUtf8: String,
+        playSound: Int,
+        delaySeconds: Double,
+    ): Int
+    fun ncap_notif_remove_pending_ids(idsNewlineUtf8: String)
+    fun ncap_notif_remove_pending_with_prefix(prefixUtf8: String)
+    fun ncap_notif_sync_scheduled(prefixUtf8: String, itemsJsonUtf8: String): Int
 }
 
-private object MacCaptureNativeLoader {
+internal object MacCaptureNativeLoader {
     val lib: NoteelusCaptureLib? by lazy {
         val os = System.getProperty("os.name").orEmpty().lowercase()
         if ("mac" !in os) return@lazy null

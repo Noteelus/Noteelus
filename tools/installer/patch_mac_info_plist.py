@@ -122,6 +122,7 @@ def patch_plist(path: Path) -> None:
         "NSAppleEventsUsageDescription",
         "Noteelus reads the active browser tab URL and title when you trigger a Webclip.",
     )
+    data.setdefault("NSUserNotificationAlertStyle", "banner")
 
     with path.open("wb") as f:
         plistlib.dump(data, f, fmt=plistlib.FMT_XML, sort_keys=False)
