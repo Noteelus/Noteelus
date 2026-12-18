@@ -216,6 +216,7 @@ internal fun Modifier.noteeClicks(
     onClick: ((Offset) -> Unit)?,
     onDoubleClick: ((Offset) -> Unit)? = null,
     isDoubleClickOn: (Offset) -> Boolean = { onDoubleClick != null },
+    isDoubleClickPair: ((first: Offset, second: Offset) -> Boolean)? = null,
 ): Modifier = if (onClick == null && onDoubleClick == null) this else pointerInput(key) {
     coroutineScope {
         var waiting: Job? = null
@@ -239,8 +240,10 @@ internal fun Modifier.noteeClicks(
                     continue
                 }
                 val at = up.position
-                val isDouble = lastAt != Offset.Unspecified && (at - lastAt).getDistance() < viewConfiguration.touchSlop &&
-                    up.uptimeMillis - lastUp < viewConfiguration.doubleTapTimeoutMillis
+                val isDouble = lastAt != Offset.Unspecified &&
+                    up.uptimeMillis - lastUp < viewConfiguration.doubleTapTimeoutMillis &&
+                    (isDoubleClickPair?.invoke(lastAt, at)
+                        ?: ((at - lastAt).getDistance() < viewConfiguration.touchSlop))
                 if (isDouble && onDoubleClick != null && isDoubleClickOn(at)) {
                     lastAt = Offset.Unspecified
                     onDoubleClick(at)

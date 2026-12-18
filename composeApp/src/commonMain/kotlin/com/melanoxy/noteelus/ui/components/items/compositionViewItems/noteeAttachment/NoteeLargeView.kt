@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -209,6 +210,24 @@ private const val LEFT_PLAYING_MILLIS = 600L
 
 private const val VIDEO_KEY_SEEK_STEP_MILLIS = 5_000L
 private const val VIDEO_KEY_VOLUME_STEP = 0.05f
+private const val VIDEO_SEEK_STREAK_MILLIS = 750L
+private const val VIDEO_SEEK_ZONE_FRACTION = 0.35f
+
+internal fun videoTouchSeekDirection(tapX: Float, stageWidth: Float): Int {
+    if (stageWidth <= 0f) return 0
+    val zone = stageWidth * VIDEO_SEEK_ZONE_FRACTION
+    return when {
+        tapX <= zone -> -1
+        tapX >= stageWidth - zone -> 1
+        else -> 0
+    }
+}
+
+private data class VideoSeekFeedback(
+    val direction: Int,
+    val totalSeconds: Int,
+    val generation: Int,
+)
 
 private fun NoteeLargeEntry.playOrPauseMedia() {
     if (uiState.kind == NoteeAttachmentKind.OnlineOnly) {
@@ -471,18 +490,43 @@ private fun NoteeLargeContent(
         }
     }
 
-    fun seekVideoBy(deltaMillis: Long) {
+    fun seekVideoBy(deltaMillis: Long): Boolean {
         val own = entry.uiState.playback.value?.takeIf { it.matches(entry.file) }
-        if (own?.isLoading == true) return
+        if (own?.isLoading == true) return false
         if (own == null) {
-            if (deltaMillis <= 0L || entry.file.path.isEmpty()) return
+            if (deltaMillis <= 0L || entry.file.path.isEmpty()) return false
             entry.uiState.onSeek(entry.file, deltaMillis)
-            return
+            return true
         }
-        val base = if (own.hasEnded) 0L else own.positionMillis
+        val base = if (own.hasEnded) {
+            if (deltaMillis < 0L) own.durationMillis else 0L
+        } else {
+            own.positionMillis
+        }
         val max = own.durationMillis
         val target = (base + deltaMillis).let { if (max > 0L) it.coerceIn(0L, max) else it.coerceAtLeast(0L) }
         entry.uiState.onSeek(entry.file, target)
+        return true
+    }
+
+    var seekFeedback by remember(shownStable, isFullScreen) { mutableStateOf<VideoSeekFeedback?>(null) }
+    LaunchedEffect(seekFeedback?.generation) {
+        if (seekFeedback != null) {
+            delay(VIDEO_SEEK_STREAK_MILLIS)
+            seekFeedback = null
+        }
+    }
+    val onTouchVideoSeek: (Int) -> Unit = { direction ->
+        if (direction != 0 && seekVideoBy(direction * VIDEO_KEY_SEEK_STEP_MILLIS)) {
+            val stepSeconds = (VIDEO_KEY_SEEK_STEP_MILLIS / 1_000L).toInt()
+            val prev = seekFeedback
+            val accumulated = if (prev != null && prev.direction == direction) prev.totalSeconds + stepSeconds else stepSeconds
+            seekFeedback = VideoSeekFeedback(
+                direction = direction,
+                totalSeconds = accumulated,
+                generation = (prev?.generation ?: 0) + 1,
+            )
+        }
     }
 
     val playback by entry.uiState.playback.collectAsStateWithLifecycle()
@@ -754,6 +798,9 @@ private fun NoteeLargeContent(
                         forceHide = false
                         awake++
                     },
+                    seekStreakDirection = seekFeedback?.direction ?: 0,
+                    onTouchVideoSeek = onTouchVideoSeek,
+                    onClearSeekStreak = { seekFeedback = null },
                     pdfInfo = pdfInfo,
                     pdfPageIndex = pdfPageIndex,
                     pdfPageCount = pdfPageCount,
@@ -781,6 +828,9 @@ private fun NoteeLargeContent(
         }
         val onOver: (Int) -> Unit = { by -> overControls = (overControls + by).coerceAtLeast(0) }
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            if (isFullScreen && isTouch && entry.kind == NoteeLargeKind.Video) {
+                LargeVideoSeekFeedbackOverlay(feedback = seekFeedback)
+            }
             // The arrows, beside the picture and at its middle: none before the first nor after the
             // last. A finger swipes
             if (!isTouch && count > 1) {
@@ -908,6 +958,9 @@ private fun NoteeLargeStage(
     onKnownRatio: (Float?) -> Unit,
     onToggleControls: () -> Unit,
     onWakeControls: () -> Unit,
+    seekStreakDirection: Int = 0,
+    onTouchVideoSeek: (Int) -> Unit = {},
+    onClearSeekStreak: () -> Unit = {},
     pdfInfo: PdfDocumentInfo? = null,
     pdfPageIndex: Int = 0,
     pdfPageCount: Int = 0,
@@ -976,6 +1029,10 @@ private fun NoteeLargeStage(
     val currentClose by rememberUpdatedState(onClose)
     val currentToggleControls by rememberUpdatedState(onToggleControls)
     val currentWakeControls by rememberUpdatedState(onWakeControls)
+    val currentTouchVideoSeek by rememberUpdatedState(onTouchVideoSeek)
+    val currentSeekStreakDirection by rememberUpdatedState(seekStreakDirection)
+    val currentClearSeekStreak by rememberUpdatedState(onClearSeekStreak)
+    val currentCanTouchVideoSeek by rememberUpdatedState(isFullScreen && isTouch && isVideo && entry.uiState.playsItself)
     val latest by rememberUpdatedState(entry)
     val latestIsLoading by rememberUpdatedState(isVideo && own?.isLoading == true)
     var playedHere by remember(file.name) { mutableStateOf(false) }
@@ -1068,20 +1125,48 @@ private fun NoteeLargeStage(
                 key = Triple(shownKey, isFullScreen, isTouch),
                 onClick = { position ->
                     val isOnIt = zoom.shown.contains(position)
-                    when {
+                    if (currentCanTouchVideoSeek) {
+                        val dir = videoTouchSeekDirection(position.x, zoom.stage.width)
+                        if (dir != 0 && dir == currentSeekStreakDirection) {
+                            currentTouchVideoSeek(dir)
+                        } else {
+                            currentClearSeekStreak()
+                            currentToggleControls()
+                        }
+                    } else when {
                         isFullScreen && isTouch -> currentToggleControls()
                         !isOnIt -> if (isFullScreen) currentWakeControls() else currentClose()
                         isVideo && !latestIsLoading -> latest.playOrPauseMedia()
                     }
                 },
                 onDoubleClick = { position ->
-                    if (zoom.isZoomed) zoom.fit() else {
+                    if (currentCanTouchVideoSeek) {
+                        val dir = videoTouchSeekDirection(position.x, zoom.stage.width)
+                        if (dir != 0) currentTouchVideoSeek(dir)
+                    } else if (zoom.isZoomed) zoom.fit() else {
                         val target = if (abs(zoom.oneToOne - 1f) < 0.05f) 2f else zoom.oneToOne
                         zoom.zoomTo(target, position)
                         zoom.isOneToOne = true
                     }
                 },
-                isDoubleClickOn = { position -> !isPlayable && zoom.shown.contains(position) },
+                isDoubleClickOn = { position ->
+                    if (currentCanTouchVideoSeek) {
+                        val dir = videoTouchSeekDirection(position.x, zoom.stage.width)
+                        dir != 0 && dir != currentSeekStreakDirection
+                    } else {
+                        !isPlayable && zoom.shown.contains(position)
+                    }
+                },
+                isDoubleClickPair = if (isFullScreen && isTouch && isVideo) {
+                    { first, second ->
+                        if (currentCanTouchVideoSeek) {
+                            val firstDir = videoTouchSeekDirection(first.x, zoom.stage.width)
+                            firstDir != 0 && firstDir == videoTouchSeekDirection(second.x, zoom.stage.width)
+                        } else {
+                            false
+                        }
+                    }
+                } else null,
             ),
         content = {
             // The picture, at its fit, moved and zoomed by its layer: the pane's round corners, as
@@ -1886,6 +1971,118 @@ private fun LargeVideoFullScreenBar(
                     onClick = onExitFullScreen,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun LargeVideoSeekFeedbackOverlay(
+    feedback: VideoSeekFeedback?,
+    modifier: Modifier = Modifier,
+) {
+    var lastShown by remember { mutableStateOf<VideoSeekFeedback?>(null) }
+    if (feedback != null) lastShown = feedback
+    val alpha by animateFloatAsState(
+        targetValue = if (feedback != null) 1f else 0f,
+        animationSpec = tween(if (feedback != null) 80 else 220),
+    )
+    val pulse = remember { Animatable(1f) }
+    LaunchedEffect(feedback?.generation) {
+        if (feedback != null) {
+            pulse.snapTo(0.9f)
+            withTimeoutOrNull(250L) {
+                pulse.animateTo(1f, tween(140, easing = FastOutSlowInEasing))
+            }
+            pulse.snapTo(1f)
+        }
+    }
+    val shown = lastShown ?: return
+    if (alpha <= 0.01f) return
+    Row(modifier = modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier.weight(VIDEO_SEEK_ZONE_FRACTION).fillMaxHeight(),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (shown.direction < 0) {
+                LargeVideoSeekFeedbackBadge(
+                    direction = shown.direction,
+                    totalSeconds = shown.totalSeconds,
+                    modifier = Modifier.graphicsLayer {
+                        this.alpha = alpha
+                        scaleX = pulse.value
+                        scaleY = pulse.value
+                    },
+                )
+            }
+        }
+        Spacer(Modifier.weight(1f - VIDEO_SEEK_ZONE_FRACTION * 2f))
+        Box(
+            modifier = Modifier.weight(VIDEO_SEEK_ZONE_FRACTION).fillMaxHeight(),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (shown.direction > 0) {
+                LargeVideoSeekFeedbackBadge(
+                    direction = shown.direction,
+                    totalSeconds = shown.totalSeconds,
+                    modifier = Modifier.graphicsLayer {
+                        this.alpha = alpha
+                        scaleX = pulse.value
+                        scaleY = pulse.value
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LargeVideoSeekFeedbackBadge(
+    direction: Int,
+    totalSeconds: Int,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(999.dp)
+    Box(
+        modifier = modifier
+            .background(Color(0xB3141418), shape)
+            .border(1.dp, Color.White.copy(alpha = 0.22f), shape)
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Canvas(Modifier.size(width = 24.dp, height = 14.dp)) {
+                val stroke = Stroke(1.75.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                val way = if (direction < 0) -1f else 1f
+                val deep = 3.5.dp.toPx()
+                val tall = 5.dp.toPx()
+                val midY = size.height / 2f
+                val offsets = listOf(size.width * 0.34f, size.width * 0.66f)
+                offsets.forEach { cx ->
+                    drawPath(
+                        Path().apply {
+                            moveTo(cx - way * deep, midY - tall)
+                            lineTo(cx + way * deep, midY)
+                            lineTo(cx - way * deep, midY + tall)
+                        },
+                        Color.White,
+                        style = stroke,
+                    )
+                }
+            }
+            Text(
+                text = if (direction < 0) "-${totalSeconds}s" else "+${totalSeconds}s",
+                color = Color.White,
+                maxLines = 1,
+                softWrap = false,
+                style = NoteeStyle().copy(
+                    fontSize = SmallTextSize,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFeatureSettings = "tnum",
+                ),
+            )
         }
     }
 }
