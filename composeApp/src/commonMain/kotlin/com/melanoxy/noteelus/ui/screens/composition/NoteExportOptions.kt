@@ -422,22 +422,24 @@ class NoteExportPreferences(private val settings: DeviceSettings) {
     }
 
     fun save(options: NoteExportOptions) {
-        settings.setString(KEY_EXPORT_THEME, options.theme.name)
-        settings.setFloat(KEY_EXPORT_TEXT_SCALE, options.textScale.coerceIn(EXPORT_TEXT_SCALE_RANGE))
-        settings.setBoolean(KEY_EXPORT_EXPAND_SECTIONS, options.expandCollapsedSections)
-        settings.setString(KEY_EXPORT_PDF_PAPER, options.paperSize.name)
-        settings.setFloat(KEY_EXPORT_PDF_CUSTOM_WIDTH_MM, options.customPdfWidthMm.coerceIn(EXPORT_PDF_CUSTOM_MM_RANGE))
-        settings.setFloat(KEY_EXPORT_PDF_CUSTOM_HEIGHT_MM, options.customPdfHeightMm.coerceIn(EXPORT_PDF_CUSTOM_MM_RANGE))
-        settings.setString(KEY_EXPORT_PDF_CUSTOM_UNIT, options.customPdfUnit.name)
-        settings.setString(KEY_EXPORT_PDF_ORIENTATION, options.orientation.name)
-        settings.setString(KEY_EXPORT_PDF_MARGINS, options.margins.name)
-        settings.setString(KEY_EXPORT_PDF_PAGINATION, options.pagination.name)
-        settings.setBoolean(KEY_EXPORT_PDF_HEADER_TITLE, options.showHeaderTitle)
-        settings.setBoolean(KEY_EXPORT_PDF_PAGE_NUMBERS, options.showPageNumbers)
-        settings.setString(KEY_EXPORT_JPG_WIDTH, options.jpgWidth.name)
-        settings.setInt(KEY_EXPORT_JPG_CUSTOM_WIDTH_PX, options.customJpgWidthPx.coerceIn(EXPORT_JPG_CUSTOM_WIDTH_RANGE))
-        settings.setString(KEY_EXPORT_JPG_PADDING, options.jpgPadding.name)
-        settings.setInt(KEY_EXPORT_JPG_QUALITY, options.jpgQuality.coerceIn(EXPORT_JPG_QUALITY_RANGE))
+        settings.batch {
+            setString(KEY_EXPORT_THEME, options.theme.name)
+            setFloat(KEY_EXPORT_TEXT_SCALE, options.textScale.coerceIn(EXPORT_TEXT_SCALE_RANGE))
+            setBoolean(KEY_EXPORT_EXPAND_SECTIONS, options.expandCollapsedSections)
+            setString(KEY_EXPORT_PDF_PAPER, options.paperSize.name)
+            setFloat(KEY_EXPORT_PDF_CUSTOM_WIDTH_MM, options.customPdfWidthMm.coerceIn(EXPORT_PDF_CUSTOM_MM_RANGE))
+            setFloat(KEY_EXPORT_PDF_CUSTOM_HEIGHT_MM, options.customPdfHeightMm.coerceIn(EXPORT_PDF_CUSTOM_MM_RANGE))
+            setString(KEY_EXPORT_PDF_CUSTOM_UNIT, options.customPdfUnit.name)
+            setString(KEY_EXPORT_PDF_ORIENTATION, options.orientation.name)
+            setString(KEY_EXPORT_PDF_MARGINS, options.margins.name)
+            setString(KEY_EXPORT_PDF_PAGINATION, options.pagination.name)
+            setBoolean(KEY_EXPORT_PDF_HEADER_TITLE, options.showHeaderTitle)
+            setBoolean(KEY_EXPORT_PDF_PAGE_NUMBERS, options.showPageNumbers)
+            setString(KEY_EXPORT_JPG_WIDTH, options.jpgWidth.name)
+            setInt(KEY_EXPORT_JPG_CUSTOM_WIDTH_PX, options.customJpgWidthPx.coerceIn(EXPORT_JPG_CUSTOM_WIDTH_RANGE))
+            setString(KEY_EXPORT_JPG_PADDING, options.jpgPadding.name)
+            setInt(KEY_EXPORT_JPG_QUALITY, options.jpgQuality.coerceIn(EXPORT_JPG_QUALITY_RANGE))
+        }
     }
 
     private inline fun <reified T : Enum<T>> enumValueOr(raw: String?, default: T): T =

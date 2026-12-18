@@ -28,36 +28,49 @@ class DesktopBrowserOpener : BrowserOpener {
 
     private fun openOnMacOs(url: String, bundleId: String): Boolean = runCatching {
         val process = ProcessBuilder("open", "-b", bundleId, url)
-            .redirectErrorStream(true)
+            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+            .redirectError(ProcessBuilder.Redirect.DISCARD)
             .start()
-        val finished = process.waitFor(5, TimeUnit.SECONDS)
-        if (!finished) {
-            process.destroyForcibly()
-            false
-        } else {
-            process.exitValue() == 0
-        }
+        monitorBrowserLaunch(process, url)
+        true
     }.getOrDefault(false)
 
     private fun openOnWindows(url: String, exePath: String): Boolean = runCatching {
         val exe = File(exePath)
         if (!exe.isFile) return false
-        ProcessBuilder(exe.absolutePath, url).start()
+        ProcessBuilder(exe.absolutePath, url)
+            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+            .redirectError(ProcessBuilder.Redirect.DISCARD)
+            .start()
         true
     }.getOrDefault(false)
 
     private fun openOnLinux(url: String, desktopId: String): Boolean = runCatching {
         val process = ProcessBuilder("gtk-launch", desktopId, url)
-            .redirectErrorStream(true)
+            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+            .redirectError(ProcessBuilder.Redirect.DISCARD)
             .start()
-        val finished = process.waitFor(5, TimeUnit.SECONDS)
-        if (!finished) {
-            // Some desktop launchers stay attached to the browser process; treat running as launched.
-            true
-        } else {
-            process.exitValue() == 0
-        }
+        monitorBrowserLaunch(process, url)
+        true
     }.getOrDefault(false)
+
+    private fun monitorBrowserLaunch(process: Process, url: String) {
+        Thread({
+            val failed = runCatching {
+                process.waitFor(5, TimeUnit.SECONDS) && process.exitValue() != 0
+            }.getOrDefault(false)
+            if (failed) {
+                runCatching {
+                    if (java.awt.Desktop.isDesktopSupported() && java.awt.Desktop.getDesktop().isSupported(java.awt.Desktop.Action.BROWSE)) {
+                        java.awt.Desktop.getDesktop().browse(java.net.URI(url))
+                    }
+                }
+            }
+        }, "noteelus-open-browser").apply {
+            isDaemon = true
+            start()
+        }
+    }
 
     companion object {
         // JXA script querying macOS LaunchServices (NSWorkspace) for all apps able to open https URLs.

@@ -25,6 +25,11 @@ interface DeviceSettings {
     // A short text value, as a dismissed update version
     fun string(key: String): String? = null
     fun setString(key: String, value: String) {}
+
+    // Groups multiple writes so file-backed stores can flush once after the block
+    fun batch(block: DeviceSettings.() -> Unit) {
+        block()
+    }
 }
 
 // For the tests and a platform with no store: what is written lasts as long as the app

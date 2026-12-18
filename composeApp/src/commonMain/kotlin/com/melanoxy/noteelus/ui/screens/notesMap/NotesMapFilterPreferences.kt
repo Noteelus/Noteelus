@@ -96,26 +96,28 @@ class NotesMapFilterPreferences(
         val prev = lastPersisted
         if (prev == next) return
 
-        if (prev == null || prev.viewMode != next.viewMode) {
-            settings.setString(NotesMapFilterKeys.VIEW_MODE, next.viewMode.name)
-        }
-        if (prev == null || prev.selectedSpaceId != next.selectedSpaceId) {
-            settings.setLong(NotesMapFilterKeys.SELECTED_SPACE_ID, next.selectedSpaceId ?: NO_SPACE_ID)
-        }
-        if (prev == null || prev.similarityThreshold != next.similarityThreshold) {
-            settings.setFloat(NotesMapFilterKeys.SIMILARITY_THRESHOLD, next.similarityThreshold)
-        }
-        if (prev == null || prev.showSemanticEdges != next.showSemanticEdges) {
-            settings.setBoolean(NotesMapFilterKeys.SHOW_SEMANTIC_EDGES, next.showSemanticEdges)
-        }
-        if (prev == null || prev.showExplicitLinks != next.showExplicitLinks) {
-            settings.setBoolean(NotesMapFilterKeys.SHOW_EXPLICIT_LINKS, next.showExplicitLinks)
-        }
-        if (prev == null || prev.showMediaNodes != next.showMediaNodes) {
-            settings.setBoolean(NotesMapFilterKeys.SHOW_MEDIA_NODES, next.showMediaNodes)
-        }
-        if (prev == null || prev.showUnindexedNotes != next.showUnindexedNotes) {
-            settings.setBoolean(NotesMapFilterKeys.SHOW_UNINDEXED_NOTES, next.showUnindexedNotes)
+        settings.batch {
+            if (prev == null || prev.viewMode != next.viewMode) {
+                setString(NotesMapFilterKeys.VIEW_MODE, next.viewMode.name)
+            }
+            if (prev == null || prev.selectedSpaceId != next.selectedSpaceId) {
+                setLong(NotesMapFilterKeys.SELECTED_SPACE_ID, next.selectedSpaceId ?: NO_SPACE_ID)
+            }
+            if (prev == null || prev.similarityThreshold != next.similarityThreshold) {
+                setFloat(NotesMapFilterKeys.SIMILARITY_THRESHOLD, next.similarityThreshold)
+            }
+            if (prev == null || prev.showSemanticEdges != next.showSemanticEdges) {
+                setBoolean(NotesMapFilterKeys.SHOW_SEMANTIC_EDGES, next.showSemanticEdges)
+            }
+            if (prev == null || prev.showExplicitLinks != next.showExplicitLinks) {
+                setBoolean(NotesMapFilterKeys.SHOW_EXPLICIT_LINKS, next.showExplicitLinks)
+            }
+            if (prev == null || prev.showMediaNodes != next.showMediaNodes) {
+                setBoolean(NotesMapFilterKeys.SHOW_MEDIA_NODES, next.showMediaNodes)
+            }
+            if (prev == null || prev.showUnindexedNotes != next.showUnindexedNotes) {
+                setBoolean(NotesMapFilterKeys.SHOW_UNINDEXED_NOTES, next.showUnindexedNotes)
+            }
         }
         lastPersisted = next
     }
