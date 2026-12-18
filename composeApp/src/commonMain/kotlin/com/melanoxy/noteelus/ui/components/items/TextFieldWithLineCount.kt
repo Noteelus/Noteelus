@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
 import com.melanoxy.noteelus.ui.components.items.linkField.NoteeLinkField
 import com.melanoxy.noteelus.ui.screens.editor.EditorLinkField
 import androidx.compose.runtime.CompositionLocalProvider
@@ -62,6 +63,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -233,19 +235,22 @@ fun TextFieldWithLineCount(
     //val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
 
-    val lineNumberMetrics = with(LocalDensity.current) {
-        val textLayoutResult = textMeasurer.measure(
-            text = AnnotatedString((noteLineStarts.size).toString()),
-            style = editorStyle
-        )
+    val density = LocalDensity.current
+    val lineNumberMetrics = remember(noteLineStarts.size, editorStyle, density) {
+        with(density) {
+            val textLayoutResult = textMeasurer.measure(
+                text = AnnotatedString((noteLineStarts.size).toString()),
+                style = editorStyle
+            )
 
-        TextMetrics(
-            width = textLayoutResult.size.width.toDp(),
-            height = textLayoutResult.size.height.toDp()
-        )
+            TextMetrics(
+                width = textLayoutResult.size.width.toDp(),
+                height = textLayoutResult.size.height.toDp()
+            )
+        }
     }
 
-    val totalLineSpacing = with(LocalDensity.current) {
+    val totalLineSpacing = with(density) {
         lineHeight.toDp()
     }
 
@@ -530,7 +535,7 @@ fun TextFieldWithLineCount(
                 .verticalScroll(scrollState)
         ) {
             // Line numbers
-            if (showLineNumbers) LineNumbers(noteLineStarts, noteLineStartOf(noteLineStarts, currentLine), lineNumberMetrics.height, totalLineSpacing, editorStyle)
+            if (showLineNumbers) LineNumbers(noteLineStarts, noteLineStartOf(noteLineStarts, currentLine), lineNumberMetrics.height, totalLineSpacing, lineHeight, scrollState, editorStyle)
 
             val customTextSelectionColors = TextSelectionColors(
                 handleColor = scheme.primary,
@@ -564,7 +569,7 @@ fun TextFieldWithLineCount(
                     EditorTableMenuLabelsHost(tableHelp)
                     val mapHelp = remember(bufferId) { EditorMapHelp() }
                     EditorMapMenuLabelsHost(mapHelp)
-                    val hasMapFence = "```map" in textFieldValue.text
+                    val hasMapFence = remember(textFieldValue.text) { "```map" in textFieldValue.text }
                     LaunchedEffect(hasMapFence) {
                         if (hasMapFence && com.melanoxy.noteelus.notee.NoteeMapPlaces.cachedOrNull() == null) {
                             runCatching { com.melanoxy.noteelus.notee.NoteeMapPlaces.load() }
@@ -875,27 +880,95 @@ fun TextFieldWithLineCount(
 // them again: they were composed again for every line of the note at each key
 // A line of the note wrapped over several screen lines has one number, at its first screen line:
 // starts holds that screen line for each line of the note, current the caret's line's
+internal fun visibleLineNumberRange(
+    starts: List<Int>,
+    scrollValuePx: Int,
+    viewportSizePx: Int,
+    lineHeightPx: Float,
+    overscanLines: Int = 4,
+): IntRange {
+    if (starts.isEmpty()) return IntRange.EMPTY
+    if (lineHeightPx <= 0f || viewportSizePx <= 0) return starts.indices
+
+    val firstScreenLine = ((scrollValuePx / lineHeightPx).toInt() - overscanLines).coerceAtLeast(0)
+    val lastScreenLine = ((scrollValuePx + viewportSizePx) / lineHeightPx).toInt() + overscanLines
+
+    val startSearch = starts.binarySearch(firstScreenLine)
+    val firstIdx = (if (startSearch >= 0) startSearch else -startSearch - 2).coerceIn(0, starts.lastIndex)
+
+    val endSearch = starts.binarySearch(lastScreenLine)
+    val lastIdx = (if (endSearch >= 0) endSearch else -endSearch - 2).coerceIn(firstIdx, starts.lastIndex)
+
+    return firstIdx..lastIdx
+}
+
 @Composable
-private fun LineNumbers(starts: List<Int>, current: Int, height: Dp, spacing: Dp, style: TextStyle) {
-    starts.forEachIndexed { line, screenLine ->
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(height)
-                .offset(y = spacing * screenLine),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.Start
-        ) {
-            Text(
-                text = " ${line + 1}",
-                color = if (screenLine == current) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.surfaceTint,
-                style = style,
-                // Measured on a width of its own, never the editor's: a number is one short line at
-                // any width, and a change of the editor's width (the explorer's panel opening) laid
-                // out every number of the note again at each frame (docs/perf)
-                modifier = Modifier.wrapContentWidth(Alignment.Start, unbounded = true),
+private fun LineNumbers(
+    starts: List<Int>,
+    current: Int,
+    height: Dp,
+    spacing: Dp,
+    lineHeightPx: Float,
+    scrollState: ScrollState,
+    style: TextStyle,
+) {
+    val visibleRange by remember(starts, lineHeightPx, scrollState) {
+        derivedStateOf {
+            visibleLineNumberRange(
+                starts = starts,
+                scrollValuePx = scrollState.value,
+                viewportSizePx = scrollState.viewportSize,
+                lineHeightPx = lineHeightPx,
             )
         }
+    }
+    val activeColor = MaterialTheme.colorScheme.onSecondaryContainer
+    val inactiveColor = MaterialTheme.colorScheme.surfaceTint
+    for (line in visibleRange) {
+        val screenLine = starts[line]
+        key(line) {
+            LineNumberRow(
+                lineNumber = line + 1,
+                screenLine = screenLine,
+                isCurrent = screenLine == current,
+                height = height,
+                spacing = spacing,
+                activeColor = activeColor,
+                inactiveColor = inactiveColor,
+                style = style,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LineNumberRow(
+    lineNumber: Int,
+    screenLine: Int,
+    isCurrent: Boolean,
+    height: Dp,
+    spacing: Dp,
+    activeColor: Color,
+    inactiveColor: Color,
+    style: TextStyle,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(height)
+            .offset(y = spacing * screenLine),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.Start
+    ) {
+        Text(
+            text = " $lineNumber",
+            color = if (isCurrent) activeColor else inactiveColor,
+            style = style,
+            // Measured on a width of its own, never the editor's: a number is one short line at
+            // any width, and a change of the editor's width (the explorer's panel opening) laid
+            // out every number of the note again at each frame (docs/perf)
+            modifier = Modifier.wrapContentWidth(Alignment.Start, unbounded = true),
+        )
     }
 }
 

@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.ui.components.items.visibleLineNumberRange
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -48,5 +49,20 @@ class EditorLineNumbersTest {
         val third = numbers[2].second
         // The long line takes more than one screen line: « fin » is numbered 3, under its last one
         assertTrue(third.top - second.top > second.height * 1.5f, "line 3 stands under the wrapped line 2: $second, $third")
+    }
+
+    @Test
+    fun visibleLineNumberRangeWindowsLargeNoteToViewport() {
+        assertEquals(IntRange.EMPTY, visibleLineNumberRange(emptyList(), 0, 600, 20f))
+
+        val smallStarts = listOf(0, 1, 3)
+        assertEquals(0..2, visibleLineNumberRange(smallStarts, 0, 0, 20f))
+        assertEquals(0..2, visibleLineNumberRange(smallStarts, 0, 600, 0f))
+
+        // 2,000 lines, 20px per line, scrolled to 10,000px (screen line 500) in a 600px viewport (30 lines)
+        val largeStarts = List(2_000) { it }
+        val range = visibleLineNumberRange(largeStarts, scrollValuePx = 10_000, viewportSizePx = 600, lineHeightPx = 20f, overscanLines = 4)
+        assertEquals(496..534, range)
+        assertTrue(range.count() in 35..45)
     }
 }
