@@ -11,11 +11,15 @@ import android.os.Build
     override val brand: String = Build.BRAND ?: "Unknown"
 }*/
 
-actual fun getPlatform(): Platform = Platform(
-    name = "Android ${Build.VERSION.SDK_INT}",
-    platformCategory = PlatformCategory.MOBILE,
-    platformOs = PlatformOs.ANDROID,
-    osVersion = Build.VERSION.RELEASE ?: "Unknown",
-    model = Build.MODEL ?: "Unknown",
-    brand = Build.BRAND ?: "Unknown"
-) //AndroidPlatform()
+private val cachedPlatform: Platform by lazy {
+    Platform(
+        name = "Android ${Build.VERSION.SDK_INT}",
+        platformCategory = PlatformCategory.MOBILE,
+        platformOs = PlatformOs.ANDROID,
+        osVersion = Build.VERSION.RELEASE ?: "Unknown",
+        model = Build.MODEL ?: "Unknown",
+        brand = Build.BRAND ?: "Unknown",
+    )
+}
+
+actual fun getPlatform(): Platform = cachedPlatform
