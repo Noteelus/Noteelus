@@ -6,7 +6,7 @@ Mantenha projetos de trabalho, notas pessoais e planos de viagem separados com o
 
 Alterne entre **Espaços** na parte inferior da barra lateral esquerda (por exemplo **Pessoal**, **Trabalho** e **Viagens**).
 
-::video{light="/assets/clips/spaces.mp4?v=7" dark="/assets/clips/spaces-dark.mp4?v=7" poster-light="/assets/clips/spaces.jpg?v=7" poster-dark="/assets/clips/spaces-dark.jpg?v=7" alt="Alternando entre os Espaços Pessoal, Trabalho e Viagens no Noteelus." caption="Alterne entre os Espaços Pessoal, Trabalho e Viagens, cada um com sua própria cor e árvore de pastas."}
+::video{light="/assets/clips/spaces.mp4?v=8" dark="/assets/clips/spaces-dark.mp4?v=8" poster-light="/assets/clips/spaces.jpg?v=8" poster-dark="/assets/clips/spaces-dark.jpg?v=8" alt="Alternando entre os Espaços Pessoal, Trabalho e Viagens no Noteelus." caption="Alterne entre os Espaços Pessoal, Trabalho e Viagens, cada um com sua própria cor e árvore de pastas."}
 
 Cada Espaço pode ter seus próprios ajustes:
 

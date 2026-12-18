@@ -6,7 +6,7 @@ Keep work projects, personal notes, and travel plans separated with **Spaces**, 
 
 Switch between **Spaces** along the bottom of the left sidebar (for example **Personal**, **Work**, and **Travel**).
 
-::video{light="/assets/clips/spaces.mp4?v=7" dark="/assets/clips/spaces-dark.mp4?v=7" poster-light="/assets/clips/spaces.jpg?v=7" poster-dark="/assets/clips/spaces-dark.jpg?v=7" alt="Switching across Personal, Work, and Travel Spaces in Noteelus." caption="Switch between Personal, Work, and Travel Spaces, each with its own color and folder tree."}
+::video{light="/assets/clips/spaces.mp4?v=8" dark="/assets/clips/spaces-dark.mp4?v=8" poster-light="/assets/clips/spaces.jpg?v=8" poster-dark="/assets/clips/spaces-dark.jpg?v=8" alt="Switching across Personal, Work, and Travel Spaces in Noteelus." caption="Switch between Personal, Work, and Travel Spaces, each with its own color and folder tree."}
 
 Each Space can have its own:
 

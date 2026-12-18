@@ -6,7 +6,7 @@
 
 Переключайтесь между **Пространствами** в нижней части левой боковой панели (например, **Личное**, **Работа** и **Поездки**).
 
-::video{light="/assets/clips/spaces.mp4?v=7" dark="/assets/clips/spaces-dark.mp4?v=7" poster-light="/assets/clips/spaces.jpg?v=7" poster-dark="/assets/clips/spaces-dark.jpg?v=7" alt="Переключение между пространствами «Личное», «Работа» и «Поездки» в Noteelus." caption="Переключайтесь между пространствами «Личное», «Работа» и «Поездки», у каждого из которых свой цвет и дерево папок."}
+::video{light="/assets/clips/spaces.mp4?v=8" dark="/assets/clips/spaces-dark.mp4?v=8" poster-light="/assets/clips/spaces.jpg?v=8" poster-dark="/assets/clips/spaces-dark.jpg?v=8" alt="Переключение между пространствами «Личное», «Работа» и «Поездки» в Noteelus." caption="Переключайтесь между пространствами «Личное», «Работа» и «Поездки», у каждого из которых свой цвет и дерево папок."}
 
 У каждого пространства могут быть свои настройки:
 
