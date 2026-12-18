@@ -798,7 +798,7 @@ private fun NoteeLargeContent(
                         forceHide = false
                         awake++
                     },
-                    seekStreakDirection = seekFeedback?.direction ?: 0,
+                    seekStreakDirection = { seekFeedback?.direction ?: 0 },
                     onTouchVideoSeek = onTouchVideoSeek,
                     onClearSeekStreak = { seekFeedback = null },
                     pdfInfo = pdfInfo,
@@ -828,7 +828,7 @@ private fun NoteeLargeContent(
         }
         val onOver: (Int) -> Unit = { by -> overControls = (overControls + by).coerceAtLeast(0) }
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            if (isFullScreen && isTouch && entry.kind == NoteeLargeKind.Video) {
+            if (isTouch && entry.kind == NoteeLargeKind.Video) {
                 LargeVideoSeekFeedbackOverlay(feedback = seekFeedback)
             }
             // The arrows, beside the picture and at its middle: none before the first nor after the
@@ -958,7 +958,7 @@ private fun NoteeLargeStage(
     onKnownRatio: (Float?) -> Unit,
     onToggleControls: () -> Unit,
     onWakeControls: () -> Unit,
-    seekStreakDirection: Int = 0,
+    seekStreakDirection: () -> Int = { 0 },
     onTouchVideoSeek: (Int) -> Unit = {},
     onClearSeekStreak: () -> Unit = {},
     pdfInfo: PdfDocumentInfo? = null,
@@ -1032,7 +1032,7 @@ private fun NoteeLargeStage(
     val currentTouchVideoSeek by rememberUpdatedState(onTouchVideoSeek)
     val currentSeekStreakDirection by rememberUpdatedState(seekStreakDirection)
     val currentClearSeekStreak by rememberUpdatedState(onClearSeekStreak)
-    val currentCanTouchVideoSeek by rememberUpdatedState(isFullScreen && isTouch && isVideo && entry.uiState.playsItself)
+    val currentCanTouchVideoSeek by rememberUpdatedState(isTouch && isVideo && entry.uiState.playsItself)
     val latest by rememberUpdatedState(entry)
     val latestIsLoading by rememberUpdatedState(isVideo && own?.isLoading == true)
     var playedHere by remember(file.name) { mutableStateOf(false) }
@@ -1054,6 +1054,16 @@ private fun NoteeLargeStage(
     val slide = with(density) { 20.dp.toPx() }
     // The line under the picture goes while it is zoomed: the picture then covers its place
     val underAlpha by animateFloatAsState(if (zoom.scale > 1.01f) 0f else 1f, tween(120))
+
+    fun touchVideoSeekDir(position: Offset): Int {
+        if (!currentCanTouchVideoSeek) return 0
+        return if (isFullScreen) {
+            videoTouchSeekDirection(position.x, zoom.stage.width)
+        } else {
+            if (!zoom.shown.contains(position)) 0
+            else videoTouchSeekDirection(position.x - zoom.shown.left, zoom.shown.width)
+        }
+    }
 
     Layout(
         modifier = Modifier
@@ -1125,46 +1135,43 @@ private fun NoteeLargeStage(
                 key = Triple(shownKey, isFullScreen, isTouch),
                 onClick = { position ->
                     val isOnIt = zoom.shown.contains(position)
-                    if (currentCanTouchVideoSeek) {
-                        val dir = videoTouchSeekDirection(position.x, zoom.stage.width)
-                        if (dir != 0 && dir == currentSeekStreakDirection) {
-                            currentTouchVideoSeek(dir)
-                        } else {
-                            currentClearSeekStreak()
-                            currentToggleControls()
+                    val dir = touchVideoSeekDir(position)
+                    val streakDir = currentSeekStreakDirection()
+                    if (dir != 0 && dir == streakDir) {
+                        currentTouchVideoSeek(dir)
+                    } else {
+                        if (streakDir != 0) currentClearSeekStreak()
+                        when {
+                            isFullScreen && isTouch -> currentToggleControls()
+                            !isOnIt -> if (isFullScreen) currentWakeControls() else currentClose()
+                            isVideo && !latestIsLoading -> latest.playOrPauseMedia()
                         }
-                    } else when {
-                        isFullScreen && isTouch -> currentToggleControls()
-                        !isOnIt -> if (isFullScreen) currentWakeControls() else currentClose()
-                        isVideo && !latestIsLoading -> latest.playOrPauseMedia()
                     }
                 },
                 onDoubleClick = { position ->
-                    if (currentCanTouchVideoSeek) {
-                        val dir = videoTouchSeekDirection(position.x, zoom.stage.width)
-                        if (dir != 0) currentTouchVideoSeek(dir)
-                    } else if (zoom.isZoomed) zoom.fit() else {
-                        val target = if (abs(zoom.oneToOne - 1f) < 0.05f) 2f else zoom.oneToOne
-                        zoom.zoomTo(target, position)
-                        zoom.isOneToOne = true
+                    val dir = touchVideoSeekDir(position)
+                    if (dir != 0) {
+                        currentTouchVideoSeek(dir)
+                    } else if (!isPlayable) {
+                        if (zoom.isZoomed) zoom.fit() else {
+                            val target = if (abs(zoom.oneToOne - 1f) < 0.05f) 2f else zoom.oneToOne
+                            zoom.zoomTo(target, position)
+                            zoom.isOneToOne = true
+                        }
                     }
                 },
                 isDoubleClickOn = { position ->
                     if (currentCanTouchVideoSeek) {
-                        val dir = videoTouchSeekDirection(position.x, zoom.stage.width)
-                        dir != 0 && dir != currentSeekStreakDirection
+                        val dir = touchVideoSeekDir(position)
+                        dir != 0 && dir != currentSeekStreakDirection()
                     } else {
                         !isPlayable && zoom.shown.contains(position)
                     }
                 },
-                isDoubleClickPair = if (isFullScreen && isTouch && isVideo) {
+                isDoubleClickPair = if (isTouch && isVideo) {
                     { first, second ->
-                        if (currentCanTouchVideoSeek) {
-                            val firstDir = videoTouchSeekDirection(first.x, zoom.stage.width)
-                            firstDir != 0 && firstDir == videoTouchSeekDirection(second.x, zoom.stage.width)
-                        } else {
-                            false
-                        }
+                        val firstDir = touchVideoSeekDir(first)
+                        firstDir != 0 && firstDir == touchVideoSeekDir(second)
                     }
                 } else null,
             ),

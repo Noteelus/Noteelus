@@ -241,7 +241,7 @@ internal fun Modifier.noteeClicks(
                 }
                 val at = up.position
                 val isDouble = lastAt != Offset.Unspecified &&
-                    up.uptimeMillis - lastUp < viewConfiguration.doubleTapTimeoutMillis &&
+                    down.uptimeMillis - lastUp <= viewConfiguration.doubleTapTimeoutMillis &&
                     (isDoubleClickPair?.invoke(lastAt, at)
                         ?: ((at - lastAt).getDistance() < viewConfiguration.touchSlop))
                 if (isDouble && onDoubleClick != null && isDoubleClickOn(at)) {
