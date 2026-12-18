@@ -60,6 +60,7 @@ internal fun DesktopWebClipDialog(
     vault: ContainerVault?,
     onClipArticleOrBookmark: suspend (url: String, title: String, mode: NoteeWebClipMode, destKind: CaptureDestinationKind) -> CaptureWriteResult,
     onSelectEaselRegion: (url: String, title: String, destKind: CaptureDestinationKind) -> Unit,
+    onConfigureWindow: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     if (!visible) return
@@ -114,6 +115,11 @@ internal fun DesktopWebClipDialog(
             } else false
         },
     ) {
+        androidx.compose.runtime.LaunchedEffect(window) {
+            onConfigureWindow()
+            kotlinx.coroutines.delay(50L)
+            onConfigureWindow()
+        }
         NoteeTheme(
             themeMode = appearance.themeMode,
             darkBackground = appearance.darkBackground,

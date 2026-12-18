@@ -302,6 +302,8 @@ class MacCapturePlatform : DesktopCapturePlatform {
     private val activeSelectorCallbacks: MutableSet<NoteelusCaptureLib.SelectorResultCallback> =
         Collections.newSetFromMap(ConcurrentHashMap())
 
+    private val bgraLock = Any()
+
     @Volatile
     private var reusableBgraBuf = ByteArray(1920 * 1080 * 4)
 
@@ -388,6 +390,10 @@ class MacCapturePlatform : DesktopCapturePlatform {
         lib?.ncap_configure_overlay_window(windowTitle, if (isScreenOverlay) 1 else 0)
     }
 
+    override fun setOverlayModalChildActive(windowTitle: String, active: Boolean) {
+        lib?.ncap_configure_overlay_window(windowTitle, if (active) 2 else 0)
+    }
+
     override fun configureScreenOverlayWindow(windowTitle: String, x: Double, y: Double, width: Double, height: Double) {
         lib?.ncap_configure_screen_overlay_window(windowTitle, x, y, width, height)
     }
@@ -459,13 +465,15 @@ class MacCapturePlatform : DesktopCapturePlatform {
         val native = lib ?: return null
         val outW = IntByReference()
         val outH = IntByReference()
-        var res = native.ncap_capture_rect_bgra(x, y, w, h, reusableBgraBuf, reusableBgraBuf.size, outW, outH)
-        if (res < 0) {
-            reusableBgraBuf = ByteArray(-res + 4096)
-            res = native.ncap_capture_rect_bgra(x, y, w, h, reusableBgraBuf, reusableBgraBuf.size, outW, outH)
+        synchronized(bgraLock) {
+            var res = native.ncap_capture_rect_bgra(x, y, w, h, reusableBgraBuf, reusableBgraBuf.size, outW, outH)
+            if (res < 0) {
+                reusableBgraBuf = ByteArray(-res + 4096)
+                res = native.ncap_capture_rect_bgra(x, y, w, h, reusableBgraBuf, reusableBgraBuf.size, outW, outH)
+            }
+            if (res <= 0 || outW.value <= 0 || outH.value <= 0) return null
+            return BgraFrame(outW.value, outH.value, reusableBgraBuf.copyOf(res))
         }
-        if (res <= 0 || outW.value <= 0 || outH.value <= 0) return null
-        return BgraFrame(outW.value, outH.value, reusableBgraBuf.copyOf(res))
     }
 
     override fun captureRectBestBgra(x: Double, y: Double, w: Double, h: Double): BgraFrame? {

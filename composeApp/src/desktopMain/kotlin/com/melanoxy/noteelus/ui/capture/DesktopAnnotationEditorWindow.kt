@@ -26,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -33,7 +34,12 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -223,14 +229,17 @@ internal fun DesktopAnnotationEditorWindow(
     var pendingTextPos by remember { mutableStateOf<Offset?>(null) }
     var pendingTextValue by remember { mutableStateOf("") }
     var showCropRotate by remember { mutableStateOf(false) }
+    var cropInputBytes by remember(imageArtifact) { mutableStateOf<ByteArray?>(null) }
+    var isApplying by remember(imageArtifact) { mutableStateOf(false) }
+    val editorScope = rememberCoroutineScope()
 
     val baseBitmap = remember(currentPng) {
-        runCatching { SkiaImage.makeFromEncoded(currentPng).toComposeImageBitmap() }.getOrNull()
+        runCatching { SkiaImage.makeFromEncoded(currentPng).use { it.toComposeImageBitmap() } }.getOrNull()
     }
 
     fun addOverlayFromBytes(pngBytes: ByteArray, imgW: Int, imgH: Int) {
         val baseBmp = baseBitmap ?: return
-        val decoded = runCatching { SkiaImage.makeFromEncoded(pngBytes).toComposeImageBitmap() }.getOrNull() ?: return
+        val decoded = runCatching { SkiaImage.makeFromEncoded(pngBytes).use { it.toComposeImageBitmap() } }.getOrNull() ?: return
         val id = nextItemId++
         overlayBitmaps[id] = decoded
 
@@ -276,8 +285,8 @@ internal fun DesktopAnnotationEditorWindow(
 
     fun pasteClipboardImageAsOverlay(): Boolean {
         val bytes = readSystemClipboardImageAsPng() ?: return false
-        val img = runCatching { SkiaImage.makeFromEncoded(bytes) }.getOrNull() ?: return false
-        addOverlayFromBytes(bytes, img.width, img.height)
+        val dims = runCatching { SkiaImage.makeFromEncoded(bytes).use { it.width to it.height } }.getOrNull() ?: return false
+        addOverlayFromBytes(bytes, dims.first, dims.second)
         return true
     }
 
@@ -359,8 +368,12 @@ internal fun DesktopAnnotationEditorWindow(
             accent = appearance.accentColor,
         ) {
             if (showCropRotate) {
-                val tempImgFile = remember(currentPng) {
-                    File.createTempFile("noteelus-crop-", ".png").apply { writeBytes(currentPng) }
+                val bytesForCrop = cropInputBytes ?: currentPng
+                val tempImgFile = remember(bytesForCrop) {
+                    File.createTempFile("noteelus-crop-", ".png").apply { writeBytes(bytesForCrop) }
+                }
+                DisposableEffect(tempImgFile) {
+                    onDispose { runCatching { tempImgFile.delete() } }
                 }
                 CompositionLocalProvider(
                     LocalAppConfiguration provides AppConfiguration(
@@ -377,18 +390,27 @@ internal fun DesktopAnnotationEditorWindow(
                         storage = storage,
                         legend = legend,
                         vaultState = vaultState,
-                        onBack = { showCropRotate = false },
-                        onClose = { showCropRotate = false },
+                        onBack = {
+                            cropInputBytes = null
+                            showCropRotate = false
+                        },
+                        onClose = {
+                            cropInputBytes = null
+                            showCropRotate = false
+                        },
                         onConfirmImage = { edited ->
-                            val baked = ScreenshotAnnotationRenderer.renderToPng(edited.bytes, annotations.toList())
                             annotations.clear()
                             redoStack.clear()
                             overlayBitmaps.clear()
                             selectedItemId = null
-                            currentPng = baked
+                            currentPng = edited.bytes
+                            cropInputBytes = null
                             showCropRotate = false
                         },
-                        onConfirmVideo = { _, _, _ -> showCropRotate = false },
+                        onConfirmVideo = { _, _, _ ->
+                            cropInputBytes = null
+                            showCropRotate = false
+                        },
                     )
                 }
             }
@@ -433,7 +455,24 @@ internal fun DesktopAnnotationEditorWindow(
                                 annotations.add(redoStack.removeAt(redoStack.lastIndex))
                             }
                         },
-                        onCrop = { showCropRotate = true },
+                        onCrop = {
+                            if (annotations.isEmpty()) {
+                                cropInputBytes = currentPng
+                                showCropRotate = true
+                            } else if (!isApplying) {
+                                isApplying = true
+                                val snapshotPng = currentPng
+                                val snapshotAnns = annotations.toList()
+                                editorScope.launch {
+                                    val baked = withContext(Dispatchers.Default) {
+                                        ScreenshotAnnotationRenderer.renderToPng(snapshotPng, snapshotAnns)
+                                    }
+                                    isApplying = false
+                                    cropInputBytes = baked
+                                    showCropRotate = true
+                                }
+                            }
+                        },
                     )
 
                     // Canvas workspace (supports drawing, step badges, AND multi-screenshot montage!)
@@ -475,54 +514,69 @@ internal fun DesktopAnnotationEditorWindow(
                                 Offset((sx - originX) / (baseW * scale), (sy - originY) / (baseH * scale))
 
                             val handleHitPx = 14f * density
+                            val latestActiveTool by rememberUpdatedState(activeTool)
+                            val latestStrokeSize by rememberUpdatedState(activeStrokeSize)
+                            val latestColorArgb by rememberUpdatedState(activeColorArgb)
+                            val latestSelectedItemId by rememberUpdatedState(selectedItemId)
+                            val latestWorld by rememberUpdatedState(world)
+                            val latestScale by rememberUpdatedState(scale)
+                            val latestOriginX by rememberUpdatedState(originX)
+                            val latestOriginY by rememberUpdatedState(originY)
+
+                            fun latestScreenToNorm(sx: Float, sy: Float): Offset =
+                                Offset(
+                                    (sx - latestOriginX) / (baseW * latestScale),
+                                    (sy - latestOriginY) / (baseH * latestScale),
+                                )
 
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .pointerInput(activeTool, activeStrokeSize, activeColorArgb, world, scale, originX, originY, selectedItemId) {
+                                    .pointerInput(imageArtifact, baseW, baseH) {
                                         detectDragGestures(
                                             onDragStart = { startPx ->
-                                                val startNorm = screenToNorm(startPx.x, startPx.y)
-                                                if (activeTool == AnnotationTool.SELECT) {
+                                                val startNorm = latestScreenToNorm(startPx.x, startPx.y)
+                                                val curTool = latestActiveTool
+                                                if (curTool == AnnotationTool.SELECT) {
                                                     val hit = hitTestMontageItem(
                                                         screenPt = startPx,
                                                         annotations = annotations,
-                                                        selectedId = selectedItemId,
+                                                        selectedId = latestSelectedItemId,
                                                         baseW = baseW,
                                                         baseH = baseH,
                                                         baseMinDim = baseMinDim,
-                                                        scale = scale,
-                                                        originX = originX,
-                                                        originY = originY,
+                                                        scale = latestScale,
+                                                        originX = latestOriginX,
+                                                        originY = latestOriginY,
                                                         handleHitPx = handleHitPx,
                                                     )
                                                     if (hit != null) {
                                                         selectedItemId = hit.annotationId
-                                                        lockedWorldBounds = world
+                                                        lockedWorldBounds = latestWorld
                                                         activeItemDrag = hit.copy(startNorm = startNorm)
                                                     } else {
                                                         selectedItemId = null
                                                     }
                                                     return@detectDragGestures
                                                 }
-                                                if (activeTool == AnnotationTool.TEXT || activeTool == AnnotationTool.STEP_BADGE) {
+                                                if (curTool == AnnotationTool.TEXT || curTool == AnnotationTool.STEP_BADGE) {
                                                     return@detectDragGestures
                                                 }
-                                                lockedWorldBounds = world
+                                                lockedWorldBounds = latestWorld
                                                 draftAnnotation = makeAnnotation(
-                                                    tool = activeTool,
+                                                    tool = curTool,
                                                     sx = startNorm.x,
                                                     sy = startNorm.y,
                                                     ex = startNorm.x,
                                                     ey = startNorm.y,
-                                                    colorArgb = activeColorArgb,
-                                                    strokeSize = activeStrokeSize,
+                                                    colorArgb = latestColorArgb,
+                                                    strokeSize = latestStrokeSize,
                                                 )
                                             },
                                             onDrag = { change, _ ->
                                                 val itemDrag = activeItemDrag
                                                 if (itemDrag != null) {
-                                                    val curNorm = screenToNorm(change.position.x, change.position.y)
+                                                    val curNorm = latestScreenToNorm(change.position.x, change.position.y)
                                                     val dx = curNorm.x - itemDrag.startNorm.x
                                                     val dy = curNorm.y - itemDrag.startNorm.y
                                                     val idx = annotations.indexOfLast { ann ->
@@ -553,7 +607,7 @@ internal fun DesktopAnnotationEditorWindow(
                                                     return@detectDragGestures
                                                 }
                                                 val cur = draftAnnotation ?: return@detectDragGestures
-                                                val endNorm = screenToNorm(change.position.x, change.position.y)
+                                                val endNorm = latestScreenToNorm(change.position.x, change.position.y)
                                                 draftAnnotation = updateAnnotationEnd(cur, endNorm.x, endNorm.y)
                                             },
                                             onDragEnd = {
@@ -576,10 +630,10 @@ internal fun DesktopAnnotationEditorWindow(
                                             },
                                         )
                                     }
-                                    .pointerInput(activeTool, activeStrokeSize, activeColorArgb, world, scale, originX, originY, selectedItemId) {
+                                    .pointerInput(imageArtifact, baseW, baseH) {
                                         detectTapGestures { offset ->
-                                            val norm = screenToNorm(offset.x, offset.y)
-                                            when (activeTool) {
+                                            val norm = latestScreenToNorm(offset.x, offset.y)
+                                            when (latestActiveTool) {
                                                 AnnotationTool.TEXT -> {
                                                     pendingTextPos = norm
                                                     pendingTextValue = ""
@@ -594,8 +648,8 @@ internal fun DesktopAnnotationEditorWindow(
                                                             x = norm.x,
                                                             y = norm.y,
                                                             number = nextNum,
-                                                            colorArgb = activeColorArgb,
-                                                            strokeRatio = activeStrokeSize.strokeRatioFor(AnnotationTool.STEP_BADGE),
+                                                            colorArgb = latestColorArgb,
+                                                            strokeRatio = latestStrokeSize.strokeRatioFor(AnnotationTool.STEP_BADGE),
                                                         )
                                                     )
                                                     redoStack.clear()
@@ -604,13 +658,13 @@ internal fun DesktopAnnotationEditorWindow(
                                                     val hit = hitTestMontageItem(
                                                         screenPt = offset,
                                                         annotations = annotations,
-                                                        selectedId = selectedItemId,
+                                                        selectedId = latestSelectedItemId,
                                                         baseW = baseW,
                                                         baseH = baseH,
                                                         baseMinDim = baseMinDim,
-                                                        scale = scale,
-                                                        originX = originX,
-                                                        originY = originY,
+                                                        scale = latestScale,
+                                                        originX = latestOriginX,
+                                                        originY = latestOriginY,
                                                         handleHitPx = handleHitPx,
                                                     )
                                                     selectedItemId = hit?.annotationId
@@ -636,7 +690,7 @@ internal fun DesktopAnnotationEditorWindow(
                                 // 2. Added screenshot overlays (movable & resizable!)
                                 annotations.filterIsInstance<ScreenshotAnnotation.ImageOverlay>().forEach { ov ->
                                     val ovBmp = overlayBitmaps[ov.id]
-                                        ?: runCatching { SkiaImage.makeFromEncoded(ov.pngBytes).toComposeImageBitmap() }
+                                        ?: runCatching { SkiaImage.makeFromEncoded(ov.pngBytes).use { it.toComposeImageBitmap() } }
                                             .getOrNull()?.also { overlayBitmaps[ov.id] = it }
                                     if (ovBmp != null) {
                                         val tl = normToScreen(min(ov.left, ov.right), min(ov.top, ov.bottom))
@@ -706,6 +760,39 @@ internal fun DesktopAnnotationEditorWindow(
                                             originX = originX,
                                             originY = originY,
                                         )
+                                    }
+                                }
+
+                                // 3b. Live TextLabel preview pills matching Skia render
+                                annotations.filterIsInstance<ScreenshotAnnotation.TextLabel>().forEach { lbl ->
+                                    if (lbl.text.isNotBlank()) {
+                                        val pt = normToScreen(lbl.x, lbl.y)
+                                        val fontPx = (baseMinDim * lbl.strokeRatio).coerceIn(14f, 64f) * scale
+                                        val fontSp = (fontPx / density).coerceIn(9f, 48f)
+                                        val padXDp = (fontSp * 0.4f).dp
+                                        val padYDp = (fontSp * 0.25f).dp
+                                        Box(
+                                            modifier = Modifier
+                                                .offset {
+                                                    IntOffset(
+                                                        (pt.x - fontPx * 0.4f).roundToInt(),
+                                                        (pt.y - fontPx * 1.125f).roundToInt(),
+                                                    )
+                                                }
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(Color(0xD214161A))
+                                                .padding(horizontal = padXDp, vertical = padYDp),
+                                        ) {
+                                            Text(
+                                                text = lbl.text,
+                                                style = NoteeStyle().copy(
+                                                    fontSize = fontSp.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = Color(lbl.colorArgb),
+                                                ),
+                                                maxLines = 1,
+                                            )
+                                        }
                                     }
                                 }
 
@@ -824,11 +911,20 @@ internal fun DesktopAnnotationEditorWindow(
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             SmallActionChip("Fermer", isActive = false, onClick = onDismiss)
-                            SmallActionChip("Appliquer", isActive = true) {
-                                val baked = ScreenshotAnnotationRenderer.renderToPng(currentPng, annotations.toList())
-                                val img = SkiaImage.makeFromEncoded(baked)
-                                onApplyImage(baked, img.width, img.height)
-                                onDismiss()
+                            SmallActionChip(if (isApplying) "Rendu…" else "Appliquer", isActive = true) {
+                                if (isApplying) return@SmallActionChip
+                                isApplying = true
+                                val snapshotPng = currentPng
+                                val snapshotAnns = annotations.toList()
+                                editorScope.launch {
+                                    val result = withContext(Dispatchers.Default) {
+                                        val baked = ScreenshotAnnotationRenderer.renderToPng(snapshotPng, snapshotAnns)
+                                        val dims = runCatching { SkiaImage.makeFromEncoded(baked).use { it.width to it.height } }.getOrNull()
+                                        Triple(baked, dims?.first ?: imageArtifact.width, dims?.second ?: imageArtifact.height)
+                                    }
+                                    isApplying = false
+                                    onApplyImage(result.first, result.second, result.third)
+                                }
                             }
                         }
                     }
@@ -1318,12 +1414,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPreviewAnnotati
             drawLine(Color(ann.colorArgb), Offset(x1, y1), p1, strokeWidth = strokeW, cap = StrokeCap.Round)
             drawLine(Color(ann.colorArgb), Offset(x1, y1), p2, strokeWidth = strokeW, cap = StrokeCap.Round)
         }
-        is ScreenshotAnnotation.TextLabel -> {
-            val cx = sx(ann.x)
-            val cy = sy(ann.y)
-            val radius = (scaledMinDim * ann.strokeRatio * 0.25f).coerceIn(4f, 12f)
-            drawCircle(Color(ann.colorArgb), radius = radius, center = Offset(cx, cy))
-        }
+        is ScreenshotAnnotation.TextLabel,
         is ScreenshotAnnotation.StepBadge,
         is ScreenshotAnnotation.ImageOverlay -> Unit
     }

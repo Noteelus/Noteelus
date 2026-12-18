@@ -275,14 +275,6 @@ internal fun DesktopScrollCaptureOverlay(
                     .clip(shape)
                     .background(Notee.colors.cardBg)
                     .border(1.dp, Notee.colors.borderSoft, shape)
-                    .onPreviewKeyEvent { ev ->
-                        if (ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                        when (ev.key) {
-                            Key.Escape -> { cancelCapture(); true }
-                            Key.Enter -> { finishAndEmit(); true }
-                            else -> false
-                        }
-                    }
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,

@@ -136,6 +136,60 @@ class ScreenshotAnnotationRendererTest {
     }
 
     @Test
+    fun overlayAddedAfterArrowAndBadgeDoesNotCoverThem() {
+        val basePng = makeSolidPng(200, 200, 0xFF101010.toInt())
+        val blueOverlayPng = makeSolidPng(200, 200, 0xFF0000FF.toInt())
+
+        // Insert Arrow and StepBadge BEFORE the full-size blue ImageOverlay;
+        // live editor z-order puts ImageOverlays beneath vectors and StepBadges on top.
+        val annotations = listOf(
+            ScreenshotAnnotation.Arrow(
+                startX = 0.0f,
+                startY = 0.5f,
+                endX = 1.0f,
+                endY = 0.5f,
+                colorArgb = 0xFFFF0000.toInt(),
+                strokeRatio = 0.05f,
+            ),
+            ScreenshotAnnotation.StepBadge(
+                id = 2L,
+                x = 0.5f,
+                y = 0.25f,
+                number = 1,
+                colorArgb = 0xFF00FF00.toInt(),
+                strokeRatio = 0.20f,
+            ),
+            ScreenshotAnnotation.ImageOverlay(
+                id = 1L,
+                pngBytes = blueOverlayPng,
+                imageWidth = 200,
+                imageHeight = 200,
+                left = 0.0f,
+                top = 0.0f,
+                right = 1.0f,
+                bottom = 1.0f,
+            ),
+        )
+
+        val outPng = ScreenshotAnnotationRenderer.renderToPng(basePng, annotations)
+        Image.makeFromEncoded(outPng).use { decoded ->
+            org.jetbrains.skia.Bitmap.makeFromImage(decoded).use { bmp ->
+                // Background corner should be blue from the overlay
+                val corner = bmp.getColor(10, 10)
+                assertTrue((corner and 0xFF) > 200 && ((corner ushr 16) and 0xFF) < 40, "Expected blue overlay at corner, got #${corner.toUInt().toString(16)}")
+
+                // Arrow center (100, 100) must still be bright red (not covered by the later overlay)
+                val arrowPx = bmp.getColor(100, 100)
+                assertTrue(((arrowPx ushr 16) and 0xFF) > 200 && (arrowPx and 0xFF) < 40, "Expected red arrow on top of overlay, got #${arrowPx.toUInt().toString(16)}")
+
+                // StepBadge edge (86, 50) must still be bright green (not covered by the later overlay)
+                val badgePx = bmp.getColor(86, 50)
+                assertTrue(((badgePx ushr 8) and 0xFF) > 200 && (badgePx and 0xFF) < 40, "Expected green badge on top of overlay, got #${badgePx.toUInt().toString(16)}")
+            }
+        }
+    }
+
+    @Test
     fun rendersLightAndDarkAnnotationToolbarPreview() {
         val scene = ImageComposeScene(width = 1760, height = 340, density = Density(2f)) {
             Column(
