@@ -2,6 +2,12 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.249] - 2026-12-18
+- Cached `appDataDirectory()` on Desktop and replaced repeated Windows `attrib.exe` subprocess calls with Java NIO `dos:hidden`.
+- Virtualized editor `LineNumbers` to only compose visible viewport lines and cached gutter metrics and map fence checks, eliminating lag on long notes.
+- Skipped full-document syntax highlighting on selection-only cursor movements in `NoteEditorSession`.
+- Switched Windows Launch at Startup to direct JNA registry access, removed synchronous browser-launch waits on macOS/Linux, and batched `FileDeviceSettings` disk flushes.
+
 ## [1.0.248] - 2026-12-18
 - Fixed severe UI and typing lag on Windows by caching `getPlatform()` once and replacing the per-recomposition `wmic` subprocess with a single JNA Windows registry lookup (`SystemManufacturer`).
 - Fixed an Android crash in **Notes Map** (`IllegalArgumentException: Software rendering doesn't support RuntimeShader`) by rendering `RuntimeShader` directly on the hardware-accelerated Compose canvas instead of an offscreen `ImageBitmap`, with automatic Compose oval fallback on software canvases.
