@@ -22,6 +22,27 @@ python3 "$SITE_SRC/scripts/build_guide.py"
 python3 "$SITE_SRC/scripts/build_release_notes.py"
 python3 "$SITE_SRC/scripts/build_update_manifest.py"
 
+# Non-blocking reminder when site visuals may be lagging behind UI commits
+python3 - <<'PY' || true
+import subprocess, time
+now = time.time()
+for label, paths in (
+    ("showcase", [":(glob)site/assets/*.jpg", "site/assets/clips/spaces.mp4", "site/assets/clips/split-live.mp4"]),
+    ("guide", [":(glob)site/assets/guide/*.jpg"]),
+):
+    out = subprocess.check_output(["git", "log", "-1", "--format=%H %ct %cs", "--"] + paths, text=True).strip()
+    if not out:
+        continue
+    sha, ts, date = out.split()
+    age_days = int((now - int(ts)) // 86400)
+    ui_commits = int(subprocess.check_output(
+        ["git", "rev-list", "--count", f"{sha}..HEAD", "--", "composeApp/src/commonMain/kotlin/com/melanoxy/noteelus/ui"],
+        text=True,
+    ).strip())
+    if (age_days >= 14 and ui_commits > 0) or ui_commits >= 15:
+        print(f"Note: {label} visuals last updated {date} ({age_days}d ago, {ui_commits} UI commits since).")
+PY
+
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
