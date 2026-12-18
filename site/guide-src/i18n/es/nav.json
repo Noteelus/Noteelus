@@ -45,6 +45,12 @@
           "file": "weekly-agenda.md"
         },
         {
+          "slug": "whiteboards",
+          "title": "Pizarras infinitas",
+          "description": "Crea lienzos independientes o incrusta pizarras vivas dentro de cualquier nota con formas, conectores, notas adhesivas, trazo libre y tarjetas de nota.",
+          "file": "whiteboards.md"
+        },
+        {
           "slug": "photos-and-video-editor",
           "title": "Fotos, vídeos y editor asistido",
           "description": "Recorta fotos, corta fragmentos de vídeos con vista previa en vivo, elige pistas de audio y portadas y explora tus archivos en una galería.",

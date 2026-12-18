@@ -2,7 +2,7 @@
 
 Keep your itinerary, packing list, hotel PDFs, trip photos, and route map together in one note. Everything works offline, including on a plane in Airplane Mode.
 
-::media{light="/assets/guide/guide-travel-trip.jpg?v=2" dark="/assets/guide/guide-travel-trip-dark.jpg?v=2" alt="A Lisbon Weekend travel note in Noteelus showing photos, neighborhood picker, color-coded schedule, and checklist." caption="Trip photos, editable traveler details, a color-coded schedule, and a packing checklist on one page."}
+::media{light="/assets/guide/guide-travel-trip.jpg?v=3" dark="/assets/guide/guide-travel-trip-dark.jpg?v=3" alt="A Lisbon Weekend travel note in Noteelus showing photos, neighborhood picker, hotel PDF card, collapsible details, and color-coded schedule." caption="Trip photos, editable traveler details, an embedded hotel confirmation PDF card, collapsible transfer notes, and a color-coded schedule on one page."}
 
 ## Organize a Whole Trip in One Space
 

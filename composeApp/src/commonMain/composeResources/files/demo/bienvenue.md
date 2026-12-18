@@ -35,7 +35,7 @@ Un week-end à Lisbonne (avec carte, photos et météo en direct), un carnet de 
 
 ## Travail
 
-Le suivi d'un projet, avec ses tableaux colorés et ses graphiques, un compte rendu et des notes techniques.
+Le suivi d'un projet, avec ses tableaux colorés et ses graphiques, un compte rendu et des notes techniques (avec schéma en tableau blanc intégré).
 
 ::note[Projet Atlas : suivi]{suivi=e7f2880a-6950-4820-8328-3d3663528768}
 ::note[Réunion du 10 novembre]{reunion=555d2965-36c6-4af9-bfca-b686df505346}
@@ -44,6 +44,7 @@ Le suivi d'un projet, avec ses tableaux colorés et ses graphiques, un compte re
 ## Où regarder aussi
 
 - **Favoris**, dans la barre d'actions, marque une note ; le filtre des favoris de l'explorateur ne montre qu'elles. Celle-ci en est une.
+- **Agenda & Carte des notes**, en bas de la barre latérale, regroupent votre semaine et les liens entre vos notes.
 - **La recherche** de l'explorateur trouve un conteneur, un dossier ou une note par son nom.
 - **Clic droit** (appui long sur un téléphone) sur un bloc du panneau : le déplacer, le modifier dans l'éditeur, le supprimer.
 - **Exporter** une note en image ou en PDF, depuis la barre d'actions.

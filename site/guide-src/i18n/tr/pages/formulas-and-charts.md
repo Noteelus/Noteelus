@@ -50,6 +50,8 @@ Her `::var` satırı işlenmiş sayfada düzenlenebilir bir alana dönüşür. S
 
 Grafikleri tablo sütunlarından veya düz listelerden besleyin; `orange`, `blue`, `gold`, `green`, `violet`, `pink`, `teal` veya `red` kullanarak `{height=120..600 colors=...}` ayarlayın (ya da işlenmiş grafiğe tıklayarak bunları görsel olarak değiştirin):
 
+::media{light="/assets/guide/guide-charts.jpg?v=1" dark="/assets/guide/guide-charts-dark.jpg?v=1" alt="Markdown tablo sütunlarından beslenen canlı çizgi grafik ve halka pasta grafik içeren Noteelus notu" caption="Doğrudan bir not içindeki tablo sütunlarından oluşturulan graph-line ve graph-pie blokları."}
+
 ````markdown
 ```graph-bar Planlanan vs Harcanan ($) {height=220 colors=blue,orange}
 x: giderler.kalem

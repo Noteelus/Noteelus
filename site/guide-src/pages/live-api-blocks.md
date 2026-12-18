@@ -2,6 +2,8 @@
 
 An `api` block lets a note fetch live JSON data from an `https://` address **only when you click refresh (↻)**, such as checking current weather inside a trip note, and display any field in your text or tables.
 
+::media{light="/assets/guide/guide-api-blocks.jpg?v=1" dark="/assets/guide/guide-api-blocks-dark.jpg?v=1" alt="Noteelus Live API Block showing refreshed Lisbon weather data and formatted formula result inside a note" caption="A live Open-Meteo API block fetched directly inside a note, with formatted values reused in formulas and status badges."}
+
 ## Example: Live Destination Weather
 
 Open-Meteo is free and needs no API key. Add this block to a travel note:

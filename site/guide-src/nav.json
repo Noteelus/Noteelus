@@ -45,6 +45,12 @@
           "file": "weekly-agenda.md"
         },
         {
+          "slug": "whiteboards",
+          "title": "Infinite Whiteboards",
+          "description": "Sketch diagrams on standalone canvases or embed live boards inside any note with shapes, connectors, sticky notes, ink, and note cards.",
+          "file": "whiteboards.md"
+        },
+        {
           "slug": "photos-and-video-editor",
           "title": "Photos, Videos & Assisted Editor",
           "description": "Crop photos, trim or cut passages from videos with live preview, pick audio tracks and thumbnails, and browse all files in one gallery.",

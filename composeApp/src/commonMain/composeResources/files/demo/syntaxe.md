@@ -254,6 +254,21 @@ Des images sur une même ligne forment une galerie :
 
 ![Réservation de l'hôtel](c14a2b08-3f47-4683-96b3-c897c396430f.pdf)
 
+## Tableau blanc
+
+```board Architecture Atlas {file=d4e5f601-7a8b-4c9d-9e0f-112233445566.noteeboard h=280}
+- @note[Projet Atlas : suivi](e7f2880a-6950-4820-8328-3d3663528768)
+- [s1] App mobile
+- [s2] API Atlas
+- [s3] Base locale
+- [s4] Paiement
+```
+
+## Carte web (Webclip)
+
+:::webclip[Guide Noteelus]{url="https://noteelus.github.io/guide/" mode="bookmark" domain="noteelus.github.io" excerpt="Formules, graphiques, cartes hors-ligne, agenda hebdomadaire et tableaux blancs."}
+:::
+
 ## Lien vers une autre note
 
 ::note[Budget du mois]{budget_mois=c436986d-64b8-4c57-91d0-789b124f22ba}

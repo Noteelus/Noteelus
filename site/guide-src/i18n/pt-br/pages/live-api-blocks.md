@@ -2,6 +2,8 @@
 
 Um bloco `api` permite que uma nota busque dados JSON ao vivo de um endereço `https://` **somente quando você clica em atualizar (↻)**, como consultar a previsão do tempo dentro de uma nota de viagem e exibir qualquer campo no seu texto ou em tabelas.
 
+::media{light="/assets/guide/guide-api-blocks.jpg?v=1" dark="/assets/guide/guide-api-blocks-dark.jpg?v=1" alt="Bloco API ao vivo no Noteelus exibindo o clima atualizado de Lisboa e o resultado formatado" caption="Bloco API do Open-Meteo atualizado diretamente na nota, com campos reutilizados em fórmulas e no texto."}
+
 ## Exemplo: previsão do tempo ao vivo no destino
 
 O Open-Meteo é gratuito e não precisa de chave de API. Adicione este bloco a uma nota de viagem:

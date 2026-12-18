@@ -1,0 +1,131 @@
+{
+  "version": 1,
+  "backdrop": "DOTS",
+  "elements": [
+    {
+      "type": "frame",
+      "id": "f1",
+      "zIndex": 0,
+      "x": 40,
+      "y": 40,
+      "width": 740,
+      "height": 420,
+      "title": "Architecture Atlas",
+      "tintColor": "DEFAULT"
+    },
+    {
+      "type": "shape",
+      "id": "s1",
+      "zIndex": 1,
+      "kind": "ROUNDED_RECT",
+      "x": 76,
+      "y": 110,
+      "width": 170,
+      "height": 74,
+      "strokeColor": "BLUE",
+      "fillColor": "BLUE",
+      "fillStyle": "TINT",
+      "text": "App mobile"
+    },
+    {
+      "type": "shape",
+      "id": "s2",
+      "zIndex": 2,
+      "kind": "ROUNDED_RECT",
+      "x": 318,
+      "y": 110,
+      "width": 170,
+      "height": 74,
+      "strokeColor": "CORAL",
+      "fillColor": "CORAL",
+      "fillStyle": "TINT",
+      "text": "API Atlas"
+    },
+    {
+      "type": "shape",
+      "id": "s3",
+      "zIndex": 3,
+      "kind": "ROUNDED_RECT",
+      "x": 76,
+      "y": 270,
+      "width": 170,
+      "height": 74,
+      "strokeColor": "GREEN",
+      "fillColor": "GREEN",
+      "fillStyle": "TINT",
+      "text": "Base locale"
+    },
+    {
+      "type": "shape",
+      "id": "s4",
+      "zIndex": 4,
+      "kind": "ROUNDED_RECT",
+      "x": 318,
+      "y": 270,
+      "width": 170,
+      "height": 74,
+      "strokeColor": "VIOLET",
+      "fillColor": "VIOLET",
+      "fillStyle": "TINT",
+      "text": "Paiement"
+    },
+    {
+      "type": "connector",
+      "id": "c1",
+      "zIndex": 5,
+      "routing": "STRAIGHT",
+      "start": { "x": 246, "y": 147 },
+      "end": { "x": 318, "y": 147 },
+      "startBinding": { "elementId": "s1", "side": "RIGHT", "ratio": 0.5 },
+      "endBinding": { "elementId": "s2", "side": "LEFT", "ratio": 0.5 },
+      "strokeColor": "BLUE",
+      "label": "HTTPS"
+    },
+    {
+      "type": "connector",
+      "id": "c2",
+      "zIndex": 6,
+      "routing": "STRAIGHT",
+      "start": { "x": 161, "y": 184 },
+      "end": { "x": 161, "y": 270 },
+      "startBinding": { "elementId": "s1", "side": "BOTTOM", "ratio": 0.5 },
+      "endBinding": { "elementId": "s3", "side": "TOP", "ratio": 0.5 },
+      "strokeColor": "GREEN",
+      "label": "Chiffré"
+    },
+    {
+      "type": "connector",
+      "id": "c3",
+      "zIndex": 7,
+      "routing": "STRAIGHT",
+      "start": { "x": 403, "y": 184 },
+      "end": { "x": 403, "y": 270 },
+      "startBinding": { "elementId": "s2", "side": "BOTTOM", "ratio": 0.5 },
+      "endBinding": { "elementId": "s4", "side": "TOP", "ratio": 0.5 },
+      "strokeColor": "VIOLET"
+    },
+    {
+      "type": "sticky",
+      "id": "st1",
+      "zIndex": 8,
+      "x": 540,
+      "y": 96,
+      "width": 204,
+      "height": 130,
+      "text": "Mode hors-ligne +\nsync Google Drive",
+      "color": "GOLD"
+    },
+    {
+      "type": "note_card",
+      "id": "nc1",
+      "zIndex": 9,
+      "x": 524,
+      "y": 254,
+      "width": 228,
+      "height": 144,
+      "noteUuid": "e7f2880a-6950-4820-8328-3d3663528768",
+      "cachedTitle": "Projet Atlas : suivi",
+      "cachedExcerpt": "Lots, avancement et jalons de livraison."
+    }
+  ]
+}

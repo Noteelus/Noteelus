@@ -42,6 +42,16 @@ La fonction `premierLibre` rend `null` quand la journée est pleine.
 > [!caution]
 > Ne jamais coller un vrai jeton dans une note : il partirait sur Drive avec elle.
 
+## Schéma d'architecture
+
+```board Architecture Atlas {file=d4e5f601-7a8b-4c9d-9e0f-112233445566.noteeboard h=320}
+- @note[Projet Atlas : suivi](e7f2880a-6950-4820-8328-3d3663528768)
+- [s1] App mobile
+- [s2] API Atlas
+- [s3] Base locale
+- [s4] Paiement
+```
+
 ---
 
 Retour au point de départ :

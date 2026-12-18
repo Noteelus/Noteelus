@@ -50,6 +50,8 @@ Cada línea `::var` se convierte en un campo editable en la página renderizada.
 
 Alimenta gráficos desde columnas de tablas o listas simples, y configura `{height=120..600 colors=...}` con `orange`, `blue`, `gold`, `green`, `violet`, `pink`, `teal` o `red` (o cambia estos ajustes de forma visual haciendo clic en el gráfico renderizado):
 
+::media{light="/assets/guide/guide-charts.jpg?v=1" dark="/assets/guide/guide-charts-dark.jpg?v=1" alt="Nota en Noteelus con un gráfico de líneas y un gráfico circular alimentados por columnas de tabla" caption="Bloques graph-line y graph-pie generados directamente desde columnas de tablas dentro de una nota."}
+
 ````markdown
 ```graph-bar Previsto vs Gastado ($) {height=220 colors=blue,orange}
 x: expenses.item

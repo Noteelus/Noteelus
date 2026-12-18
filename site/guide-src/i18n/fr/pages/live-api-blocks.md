@@ -2,6 +2,8 @@
 
 Un bloc `api` permet à une note de récupérer des données JSON en direct depuis une adresse `https://` **uniquement lorsque vous cliquez sur actualiser (↻)**, par exemple pour vérifier la météo actuelle dans une note de voyage, et d'afficher n'importe quel champ dans votre texte ou vos tableaux.
 
+::media{light="/assets/guide/guide-api-blocks.jpg?v=1" dark="/assets/guide/guide-api-blocks-dark.jpg?v=1" alt="Bloc API en direct dans Noteelus affichant la météo actualisée à Lisbonne et une formule formatée" caption="Un bloc API Open-Meteo actualisé directement dans la note, dont les valeurs sont réutilisées dans le texte et les formules."}
+
 ## Exemple : météo en direct de votre destination
 
 Open-Meteo est gratuit et ne demande aucune clé API. Ajoutez ce bloc dans une note de voyage :

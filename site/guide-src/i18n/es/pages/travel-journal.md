@@ -2,7 +2,7 @@
 
 Guarda tu itinerario, lista de equipaje, PDF de hoteles, fotos del viaje y mapa de ruta juntos en una sola nota. Todo funciona sin conexión, incluso en un avión en modo avión.
 
-::media{light="/assets/guide/guide-travel-trip.jpg?v=2" dark="/assets/guide/guide-travel-trip-dark.jpg?v=2" alt="Nota de viaje de fin de semana en Lisboa en Noteelus mostrando fotos, selector de barrio, horario con colores y lista de equipaje." caption="Fotos del viaje, datos editables de los viajeros, horario por colores y lista de equipaje en una sola página."}
+::media{light="/assets/guide/guide-travel-trip.jpg?v=3" dark="/assets/guide/guide-travel-trip-dark.jpg?v=3" alt="Nota de viaje de fin de semana en Lisboa en Noteelus con fotos, tarjeta PDF del hotel, bloque desplegable y horario por colores." caption="Fotos del viaje, tarjeta PDF de confirmación del hotel, notas plegables de traslado y horario por colores en una sola página."}
 
 ## Organiza todo un viaje en un Espacio
 

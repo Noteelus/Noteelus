@@ -50,6 +50,8 @@
 
 Передавайте в графики столбцы таблиц или обычные списки и задавайте `{height=120..600 colors=...}` из цветов `orange`, `blue`, `gold`, `green`, `violet`, `pink`, `teal` или `red` (также всё это можно менять визуально, нажав на сам график):
 
+::media{light="/assets/guide/guide-charts.jpg?v=1" dark="/assets/guide/guide-charts-dark.jpg?v=1" alt="Заметка в Noteelus с живым линейным графиком и круговой диаграммой по данным из столбцов таблицы" caption="Блоки graph-line и graph-pie, построенные напрямую по столбцам таблицы внутри заметки."}
+
 ````markdown
 ```graph-bar План и факт ($) {height=220 colors=blue,orange}
 x: expenses.item
