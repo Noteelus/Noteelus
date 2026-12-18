@@ -18,11 +18,14 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttac
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeViewer
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeFullScreenOrientationProbe
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.preferredFullScreenOrientationFor
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.videoTouchSeekDirection
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_audio_pause
 import noteelus.composeapp.generated.resources.composition_audio_play
 import noteelus.composeapp.generated.resources.composition_large_close
 import noteelus.composeapp.generated.resources.composition_large_exit_fullscreen
@@ -292,6 +295,98 @@ class PictureFullScreenTest {
     }
 
     @Test
+    fun videoTouchSeekDirectionSplitsLeftCenterRightZones() {
+        assertEquals(-1, videoTouchSeekDirection(0f, 400f))
+        assertEquals(-1, videoTouchSeekDirection(140f, 400f))
+        assertEquals(0, videoTouchSeekDirection(141f, 400f))
+        assertEquals(0, videoTouchSeekDirection(200f, 400f))
+        assertEquals(0, videoTouchSeekDirection(259f, 400f))
+        assertEquals(1, videoTouchSeekDirection(260f, 400f))
+        assertEquals(1, videoTouchSeekDirection(400f, 400f))
+        assertEquals(0, videoTouchSeekDirection(100f, 0f))
+        assertEquals(0, videoTouchSeekDirection(100f, -10f))
+    }
+
+    @Test
+    fun touchFullScreenVideoDoubleTapLeftRightSeeksAndChainsFollowUpTaps() = runBlocking {
+        val screen = scene(width = 400, isTouch = true)
+        openNote("![film](v.mp4)")
+        screen.tapOn(assertNotNull(screen.boundsOf(described(FULLSCREEN))))
+        screen.waitLarge("video fullscreen opens viewer")
+        repeat(6) { screen.clockMillis += 100; screen.renderFrame() }
+
+        // Start playback via the Play control inside the full screen viewer
+        screen.tapOn(screen.allBoundsOf(described(PLAY)).last())
+        app.waitUntil("video plays") {
+            app.videoPlayer.loaded.any { it.path.endsWith("/v.mp4") && it.isPlaying }
+        }
+        val player = app.videoPlayer.loaded.single { it.path.endsWith("/v.mp4") }
+        repeat(6) { screen.clockMillis += 100; screen.renderFrame() }
+        assertTrue(player.isPlaying, "video stays playing")
+        val visiblePauseCount = screen.allBoundsOf(described(PAUSE)).size
+        assertEquals(3, visiblePauseCount, "note card, center, and bar pause controls start visible while playing")
+
+        // Single tap center above the pause button hides controls without pausing
+        screen.tapOn(Offset(200f, 150f))
+        app.waitUntil("single tap center hides controls") {
+            screen.clockMillis += 200
+            screen.renderFrame()
+            screen.allBoundsOf(described(PAUSE)).size == visiblePauseCount - 1
+        }
+        assertTrue(player.isPlaying, "hiding controls must not pause video")
+
+        // Double-tap right zone at two positions > touchSlop apart seeks +5s and keeps controls hidden
+        screen.tapOn(Offset(340f, 300f))
+        screen.tapOn(Offset(310f, 315f))
+        app.waitUntil("double tap right seeks +5s and shows badge") {
+            screen.clockMillis += 100
+            screen.renderFrame()
+            player.positionMillis >= 5_000L && screen.boundsOf(text("+5s")) != null
+        }
+        assertEquals(visiblePauseCount - 1, screen.allBoundsOf(described(PAUSE)).size, "double tap seek keeps controls hidden")
+
+        // Immediate 3rd tap in right zone chains to +10s
+        screen.tapOn(Offset(350f, 300f))
+        app.waitUntil("rapid follow-up right tap chains to +10s") {
+            screen.clockMillis += 100
+            screen.renderFrame()
+            player.positionMillis >= 10_000L && screen.boundsOf(text("+10s")) != null
+        }
+
+        // Double-tap left zone rewinds -5s
+        screen.tapOn(Offset(60f, 300f))
+        screen.tapOn(Offset(60f, 300f))
+        app.waitUntil("double tap left rewinds -5s and shows badge") {
+            screen.clockMillis += 100
+            screen.renderFrame()
+            player.positionMillis in 4_500L..6_000L && screen.boundsOf(text("-5s")) != null
+        }
+
+        // Wait past streak timeout so badge fades out
+        delay(900)
+        app.waitUntil("seek badge disappears after streak timeout") {
+            screen.clockMillis += 150
+            screen.renderFrame()
+            screen.boundsOf(text("-5s")) == null
+        }
+
+        val posBeforeSingleTap = player.positionMillis
+        // Single tap left zone after streak ends toggles controls visible without seeking
+        screen.tapOn(Offset(60f, 300f))
+        delay(400)
+        app.waitUntil("single tap left toggles controls back without seeking") {
+            screen.clockMillis += 150
+            screen.renderFrame()
+            screen.allBoundsOf(described(PAUSE)).size == visiblePauseCount
+        }
+        assertEquals(posBeforeSingleTap, player.positionMillis, "single tap after streak timeout must not seek")
+        assertTrue(player.isPlaying, "video stays playing")
+
+        screen.back()
+        screen.waitClosed()
+    }
+
+    @Test
     fun navigatingBetweenVideosDoesNotAutoPlayBeforeUserPlaysOnce() = runBlocking {
         val screen = scene(width = 400, isTouch = true)
         openNote("![v1](v.mp4)\n\n![p](land.png)\n\n![v2](v2.mp4)")
@@ -406,6 +501,7 @@ class PictureFullScreenTest {
     }
 
     private val PLAY = words(Res.string.composition_audio_play)
+    private val PAUSE = words(Res.string.composition_audio_pause)
     private val LARGE = words(Res.string.composition_large_view)
     private val CLOSE = words(Res.string.composition_large_close)
     private val NEXT = words(Res.string.composition_large_next)
