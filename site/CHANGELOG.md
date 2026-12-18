@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.245] - 2026-12-18
+- Removed the 50 MiB file limits across **MCP** (`attach_file` and `read_attachment`), **Semantic Search** media/document indexing (including loopback HTTP Range streaming for encrypted audio and video without writing plaintext temp files to disk), and **`.zip` import** (refactored `ZipArchive` and DEFLATE to stream from disk via `RandomAccessByteSource` on Desktop, Android, and iOS).
+
 ## [1.0.244] - 2026-12-17
 - Eliminated contour aliasing in **Notes Map** by increasing the world-space contour texture cache cap to Retina resolution (`1024px`) with bicubic `FilterQuality.High` blitting and smoother analytical SkSL anti-aliasing, and tuned the subtle `24dp` background dot matrix for both Light and Dark themes.
 
