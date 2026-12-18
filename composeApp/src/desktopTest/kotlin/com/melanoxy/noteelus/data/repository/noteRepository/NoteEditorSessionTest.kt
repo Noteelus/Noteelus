@@ -1704,4 +1704,53 @@ class NoteEditorSessionTest {
         assertEquals("edited before crash", session.text)
         assertEquals(adoptedId, session.state.noteId)
     }
+
+    @Test
+    fun selectionOnlyEditsSkipFullDocumentSyntaxHighlighting() = runTest {
+        var highlightCalls = 0
+        val session = NoteEditorSession(
+            noteDao = noteDao,
+            folderDao = folderDao,
+            scope = backgroundScope,
+            debounceMillis = DEBOUNCE_MILLIS,
+            timeSource = testTimeSource,
+        ) { text ->
+            highlightCalls++
+            val ranges = if (text.isEmpty()) emptyList() else listOf(AnnotatedString.Range(SpanStyle(), 0, text.length))
+            AnnotatedString(text, ranges)
+        }
+        runCurrent()
+        val folderId = createFolder()
+        val noteId = createNote(folderId, "hello world")
+        highlightCalls = 0
+
+        session.openNote(noteId)
+        assertEquals(1, highlightCalls)
+        val initialAnnotated = session.state.textFieldValue.annotatedString
+        assertEquals(1, initialAnnotated.spanStyles.size)
+
+        // Selection-only move via edit()
+        session.edit(session.state.bufferId) { it.copy(selection = TextRange(2, 5)) }
+        assertEquals(1, highlightCalls)
+        assertEquals(initialAnnotated, session.state.textFieldValue.annotatedString)
+
+        // Selection-only move via editFromEditorField()
+        session.editFromEditorField(
+            bufferId = session.state.bufferId,
+            baseText = "hello world",
+            incoming = TextFieldValue("hello world", TextRange(0, 4)),
+        )
+        assertEquals(1, highlightCalls)
+        assertEquals(initialAnnotated, session.state.textFieldValue.annotatedString)
+
+        // Actual text edit re-highlights once
+        session.editFromEditorField(
+            bufferId = session.state.bufferId,
+            baseText = "hello world",
+            incoming = TextFieldValue("hello world!", TextRange(12)),
+        )
+        assertEquals(2, highlightCalls)
+        assertEquals("hello world!", session.state.textFieldValue.text)
+        assertEquals(1, session.state.textFieldValue.annotatedString.spanStyles.size)
+    }
 }

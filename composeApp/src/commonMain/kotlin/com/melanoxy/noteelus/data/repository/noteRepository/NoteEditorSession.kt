@@ -491,8 +491,9 @@ class NoteEditorSession(
                     next
                 } else {
                     val didChangeText = changed.text != current.textFieldValue.text
+                    val nextAnnotated = if (didChangeText) highlight(changed.text) else current.textFieldValue.annotatedString
                     val next = current.copy(
-                        textFieldValue = changed.copy(annotatedString = highlight(changed.text)),
+                        textFieldValue = changed.copy(annotatedString = nextAnnotated),
                         undoHistory = current.undoHistory.after(current.textFieldValue, changed, kind, now, burst),
                         textVersion = if (didChangeText) current.textVersion + 1L else current.textVersion,
                     )
@@ -562,8 +563,9 @@ class NoteEditorSession(
                     return@update next
                 }
                 val didChangeText = incoming.text != currentText
+                val nextAnnotated = if (didChangeText) highlight(incoming.text) else current.textFieldValue.annotatedString
                 val next = current.copy(
-                    textFieldValue = incoming.copy(annotatedString = highlight(incoming.text)),
+                    textFieldValue = incoming.copy(annotatedString = nextAnnotated),
                     undoHistory = current.undoHistory.after(current.textFieldValue, incoming, EditKind.EditorKeys, now, null),
                     textVersion = if (didChangeText) current.textVersion + 1L else current.textVersion,
                 )
