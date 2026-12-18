@@ -1,24 +1,36 @@
 package com.melanoxy.noteelus.data.semantic
 
+import com.melanoxy.noteelus.data.drive.attachmentNamesOf
 import com.melanoxy.noteelus.data.local.dao.SemanticVectorDao
+import com.melanoxy.noteelus.data.local.domain.entities.note.holdsItsText
+import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_FILE
 import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_NOTE
+import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_SEALED_FILE
 import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_SEALED_NOTE
 import com.melanoxy.noteelus.data.local.domain.entities.semantic.SemanticVectorEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.SpacesTree
+import com.melanoxy.noteelus.data.services.GalleryFile
 import com.melanoxy.noteelus.data.vault.ContainerVault
 
 /**
- * Pure commonMain engine for « Notes similaires » (works identically on Desktop AND Android,
- * including on Android with zero ML runtime by comparing synced quantized vectors).
+ * Pure commonMain engine for « Notes similaires » and « Fichiers similaires » (works identically on
+ * Desktop, Android, and iOS with zero ML runtime by comparing quantized vectors).
+ *
+ * Uses note-level centroids (incorporating attached file vectors with gentle weight so attachment-only
+ * notes stay meaningfully connected) plus anisotropy removal (`SemanticRanking.removeAnisotropy`)
+ * so EmbeddingGemma 2's narrow-cone baseline does not surface unrelated hub notes.
  */
 class SimilarNotesEngine(
     private val dao: SemanticVectorDao,
     private val vault: ContainerVault? = null,
+    private val cachedRowsProvider: (suspend () -> List<SemanticVectorEntity>?)? = null,
 ) {
     companion object {
         const val MIN_SIMILARITY = 0.50f
         const val DEFAULT_LIMIT = 5
+        private const val ATTACHMENT_WEIGHT_IN_NOTE_CENTROID = 0.35f
+        private const val ATTACHMENT_WEIGHT_SPARSE_NOTE = 0.70f
     }
 
     private data class AccessibleNoteMeta(
@@ -32,6 +44,8 @@ class SimilarNotesEngine(
         val pathLabel: String,
         val isEncrypted: Boolean,
         val containerUuid: String?,
+        val attachedStoredNames: Set<String>,
+        val isTextSparse: Boolean,
     )
 
     suspend fun findSimilarNotes(
@@ -53,6 +67,8 @@ class SimilarNotesEngine(
                     val path = "${cb.container.name} / ${fb.folder.name}"
                     for (note in fb.notes) {
                         if (note.deletedAt != null) continue
+                        val atts = if (note.holdsItsText) attachmentNamesOf(note.content) else emptySet()
+                        val sparse = note.holdsItsText && note.content.length < 220 && atts.isNotEmpty()
                         metaByUuid[note.uuid] = AccessibleNoteMeta(
                             noteId = note.id,
                             noteUuid = note.uuid,
@@ -64,11 +80,15 @@ class SimilarNotesEngine(
                             pathLabel = path,
                             isEncrypted = isEnc,
                             containerUuid = contUuid,
+                            attachedStoredNames = atts,
+                            isTextSparse = sparse,
                         )
                     }
                 }
                 for (note in cb.notes) {
                     if (note.deletedAt != null) continue
+                    val atts = if (note.holdsItsText) attachmentNamesOf(note.content) else emptySet()
+                    val sparse = note.holdsItsText && note.content.length < 220 && atts.isNotEmpty()
                     metaByUuid[note.uuid] = AccessibleNoteMeta(
                         noteId = note.id,
                         noteUuid = note.uuid,
@@ -80,12 +100,16 @@ class SimilarNotesEngine(
                         pathLabel = cb.container.name,
                         isEncrypted = isEnc,
                         containerUuid = contUuid,
+                        attachedStoredNames = atts,
+                        isTextSparse = sparse,
                     )
                 }
             }
             for (fb in branch.tree.folders) {
                 for (note in fb.notes) {
                     if (note.deletedAt != null) continue
+                    val atts = if (note.holdsItsText) attachmentNamesOf(note.content) else emptySet()
+                    val sparse = note.holdsItsText && note.content.length < 220 && atts.isNotEmpty()
                     metaByUuid[note.uuid] = AccessibleNoteMeta(
                         noteId = note.id,
                         noteUuid = note.uuid,
@@ -97,52 +121,105 @@ class SimilarNotesEngine(
                         pathLabel = fb.folder.name,
                         isEncrypted = false,
                         containerUuid = null,
+                        attachedStoredNames = atts,
+                        isTextSparse = sparse,
                     )
                 }
             }
         }
 
         val targetMeta = metaByUuid[openNoteUuid] ?: return emptyList()
-        val allRows = dao.getAllLive()
+        val allRows = cachedRowsProvider?.invoke() ?: dao.getAllLive()
         if (allRows.isEmpty()) return emptyList()
 
-        // Extract vectors for the target note first so we know its modelVersion
-        val targetVectors = ArrayList<Pair<String, ByteArray>>()
+        // Find active modelVersion from target note rows
+        var targetVersion: String? = null
         for (row in allRows) {
-            if (row.ownerUuid != openNoteUuid) continue
-            if (row.ownerKind != SEMANTIC_OWNER_NOTE && row.ownerKind != SEMANTIC_OWNER_SEALED_NOTE) continue
-            val vec = extractVectorBytes(row, targetMeta) ?: continue
-            targetVectors += row.modelVersion to vec
-        }
-        if (targetVectors.isEmpty()) return emptyList()
-
-        val targetVersion = targetVectors.first().first
-        val targetVecs = targetVectors.filter { it.first == targetVersion }.map { it.second }
-        if (targetVecs.isEmpty()) return emptyList()
-
-        val bestScoreByNoteUuid = HashMap<String, Float>()
-        for (row in allRows) {
-            if (row.ownerUuid == openNoteUuid) continue
-            if (row.modelVersion != targetVersion) continue
-            if (row.ownerKind != SEMANTIC_OWNER_NOTE && row.ownerKind != SEMANTIC_OWNER_SEALED_NOTE) continue
-            val candidateMeta = metaByUuid[row.ownerUuid] ?: continue
-            val candidateVec = extractVectorBytes(row, candidateMeta) ?: continue
-
-            var bestChunkSim = -1f
-            for (tv in targetVecs) {
-                val sim = SemanticVectorCodec.dotProductQuantizedPair(tv, candidateVec)
-                if (sim > bestChunkSim) bestChunkSim = sim
+            if (row.ownerUuid == openNoteUuid &&
+                (row.ownerKind == SEMANTIC_OWNER_NOTE || row.ownerKind == SEMANTIC_OWNER_SEALED_NOTE)
+            ) {
+                if (extractVectorBytes(row, targetMeta.isEncrypted, targetMeta.containerUuid) != null) {
+                    targetVersion = row.modelVersion
+                    break
+                }
             }
-            if (bestChunkSim >= minSimilarity) {
-                val prev = bestScoreByNoteUuid[row.ownerUuid]
-                if (prev == null || bestChunkSim > prev) {
-                    bestScoreByNoteUuid[row.ownerUuid] = bestChunkSim
+        }
+        val activeVersion = targetVersion ?: return emptyList()
+
+        // Collect per-note chunk vectors and per-file vectors for the active modelVersion
+        val noteVectors = HashMap<String, MutableList<Pair<ByteArray, Float>>>()
+        val plainFileVectors = HashMap<String, MutableList<ByteArray>>()
+        val neededPlainFiles = HashSet<String>()
+        for (meta in metaByUuid.values) {
+            if (!meta.isEncrypted) neededPlainFiles.addAll(meta.attachedStoredNames)
+        }
+
+        for (row in allRows) {
+            if (row.modelVersion != activeVersion) continue
+            when (row.ownerKind) {
+                SEMANTIC_OWNER_NOTE, SEMANTIC_OWNER_SEALED_NOTE -> {
+                    val meta = metaByUuid[row.ownerUuid] ?: continue
+                    val vec = extractVectorBytes(row, meta.isEncrypted, meta.containerUuid) ?: continue
+                    noteVectors.getOrPut(row.ownerUuid) { mutableListOf() }.add(vec to 1f)
+                }
+                SEMANTIC_OWNER_FILE -> {
+                    if (row.ownerUuid !in neededPlainFiles) continue
+                    val vec = row.vectorBytes ?: continue
+                    plainFileVectors.getOrPut(row.ownerUuid) { mutableListOf() }.add(vec)
                 }
             }
         }
 
-        return bestScoreByNoteUuid.entries
-            .sortedByDescending { it.value }
+        // Fold plain attachment vectors into host note representations so attachment-heavy notes
+        // (e.g. a note with only a plumber invoice PDF & receipt photo) carry their attachments' semantics.
+        for ((uuid, meta) in metaByUuid) {
+            if (meta.isEncrypted || meta.attachedStoredNames.isEmpty()) continue
+            val list = noteVectors[uuid] ?: continue
+            val weight = if (meta.isTextSparse) ATTACHMENT_WEIGHT_SPARSE_NOTE else ATTACHMENT_WEIGHT_IN_NOTE_CENTROID
+            val perAttWeight = weight / meta.attachedStoredNames.size.coerceAtLeast(1)
+            for (storedName in meta.attachedStoredNames) {
+                val fVecs = plainFileVectors[storedName] ?: continue
+                val perChunkWeight = perAttWeight / fVecs.size.coerceAtLeast(1)
+                for (fv in fVecs) {
+                    list += fv to perChunkWeight
+                }
+            }
+        }
+
+        val orderedUuids = ArrayList<String>(noteVectors.size)
+        val centroids = ArrayList<FloatArray>(noteVectors.size)
+        for ((uuid, weighted) in noteVectors) {
+            val centroid = SemanticRanking.normalizedCentroid(weighted) ?: continue
+            orderedUuids += uuid
+            centroids += centroid
+        }
+        val targetIdx = orderedUuids.indexOf(openNoteUuid)
+        if (targetIdx < 0) return emptyList()
+
+        val rawArray = centroids.toTypedArray()
+        val centeredArray = SemanticRanking.removeAnisotropy(rawArray)
+        val targetRaw = rawArray[targetIdx]
+        val targetCentered = centeredArray?.get(targetIdx)
+
+        val scored = ArrayList<Pair<String, Float>>()
+        for (i in orderedUuids.indices) {
+            if (i == targetIdx) continue
+            val rawSim = SemanticRanking.dotProduct(targetRaw, rawArray[i])
+            val score: Float = if (targetCentered != null && centeredArray != null) {
+                if (rawSim < SemanticRanking.ANISOTROPY_MIN_RAW_COSINE) continue
+                val centeredSim = SemanticRanking.dotProduct(targetCentered, centeredArray[i])
+                if (centeredSim < SemanticRanking.SIMILAR_NOTES_MIN_CENTERED_COSINE) continue
+                SemanticRanking.rescaleCenteredSimilarity(centeredSim)
+            } else {
+                rawSim
+            }
+            if (score >= minSimilarity) {
+                scored += orderedUuids[i] to score
+            }
+        }
+
+        return scored
+            .sortedByDescending { it.second }
             .take(limit)
             .mapNotNull { (uuid, score) ->
                 val meta = metaByUuid[uuid] ?: return@mapNotNull null
@@ -160,17 +237,109 @@ class SimilarNotesEngine(
             }
     }
 
-    private suspend fun extractVectorBytes(row: SemanticVectorEntity, meta: AccessibleNoteMeta): ByteArray? {
-        if (row.containerUuid == null) {
-            return if (!meta.isEncrypted) row.vectorBytes else null
+    /**
+     * Finds gallery files semantically closest to [targetStoredName] (cross-modal across images,
+     * PDFs, videos, and audio) using synced quantized vectors and anisotropy removal.
+     */
+    suspend fun findSimilarFiles(
+        targetStoredName: String,
+        files: List<GalleryFile>,
+        limit: Int = 24,
+        minSimilarity: Float = MIN_SIMILARITY,
+    ): Map<String, Pair<Float, SemanticModality>> {
+        if (targetStoredName.isBlank() || files.size < 2) return emptyMap()
+        val fileByStored = files.associateBy { it.storedName }
+        val targetFile = fileByStored[targetStoredName] ?: return emptyMap()
+
+        val allRows = cachedRowsProvider?.invoke() ?: dao.getAllLive()
+        if (allRows.isEmpty()) return emptyList<Pair<String, Pair<Float, SemanticModality>>>().toMap()
+
+        var targetVersion: String? = null
+        for (row in allRows) {
+            if (row.ownerUuid != targetStoredName) continue
+            if (row.ownerKind != SEMANTIC_OWNER_FILE && row.ownerKind != SEMANTIC_OWNER_SEALED_FILE) continue
+            if (extractVectorAndModality(row, targetFile.isSealed, targetFile.containerUuid) != null) {
+                targetVersion = row.modelVersion
+                break
+            }
         }
-        if (!meta.isEncrypted || meta.containerUuid != row.containerUuid) return null
+        val activeVersion = targetVersion ?: return emptyMap()
+
+        val vectorsByStored = HashMap<String, MutableList<Pair<ByteArray, Float>>>()
+        val modalityByStored = HashMap<String, SemanticModality>()
+        for (row in allRows) {
+            if (row.modelVersion != activeVersion) continue
+            if (row.ownerKind != SEMANTIC_OWNER_FILE && row.ownerKind != SEMANTIC_OWNER_SEALED_FILE) continue
+            val gf = fileByStored[row.ownerUuid] ?: continue
+            val extracted = extractVectorAndModality(row, gf.isSealed, gf.containerUuid) ?: continue
+            vectorsByStored.getOrPut(row.ownerUuid) { mutableListOf() }.add(extracted.first to 1f)
+            modalityByStored.putIfAbsent(row.ownerUuid, extracted.second)
+        }
+
+        val orderedNames = ArrayList<String>(vectorsByStored.size)
+        val centroids = ArrayList<FloatArray>(vectorsByStored.size)
+        for ((storedName, weighted) in vectorsByStored) {
+            val centroid = SemanticRanking.normalizedCentroid(weighted) ?: continue
+            orderedNames += storedName
+            centroids += centroid
+        }
+        val targetIdx = orderedNames.indexOf(targetStoredName)
+        if (targetIdx < 0) return emptyMap()
+
+        val rawArray = centroids.toTypedArray()
+        val centeredArray = SemanticRanking.removeAnisotropy(rawArray)
+        val targetRaw = rawArray[targetIdx]
+        val targetCentered = centeredArray?.get(targetIdx)
+
+        val scored = ArrayList<Pair<String, Pair<Float, SemanticModality>>>()
+        for (i in orderedNames.indices) {
+            if (i == targetIdx) continue
+            val rawSim = SemanticRanking.dotProduct(targetRaw, rawArray[i])
+            val score: Float = if (targetCentered != null && centeredArray != null) {
+                if (rawSim < SemanticRanking.ANISOTROPY_MIN_RAW_COSINE) continue
+                val centeredSim = SemanticRanking.dotProduct(targetCentered, centeredArray[i])
+                if (centeredSim < SemanticRanking.SIMILAR_FILES_MIN_CENTERED_COSINE) continue
+                SemanticRanking.rescaleCenteredSimilarity(centeredSim)
+            } else {
+                rawSim
+            }
+            if (score >= minSimilarity) {
+                val mod = modalityByStored[orderedNames[i]] ?: SemanticModality.TEXT
+                scored += orderedNames[i] to (score to mod)
+            }
+        }
+
+        return scored
+            .sortedByDescending { it.second.first }
+            .take(limit)
+            .toMap()
+    }
+
+    private suspend fun extractVectorBytes(
+        row: SemanticVectorEntity,
+        isEncrypted: Boolean,
+        containerUuid: String?,
+    ): ByteArray? = extractVectorAndModality(row, isEncrypted, containerUuid)?.first
+
+    private suspend fun extractVectorAndModality(
+        row: SemanticVectorEntity,
+        isEncrypted: Boolean,
+        containerUuid: String?,
+    ): Pair<ByteArray, SemanticModality>? {
+        if (row.containerUuid == null) {
+            if (isEncrypted) return null
+            val bytes = row.vectorBytes ?: return null
+            val mod = SemanticModality.fromWire(row.modality) ?: SemanticModality.TEXT
+            return bytes to mod
+        }
+        if (!isEncrypted || containerUuid != row.containerUuid) return null
         val sealed = row.sealedPayload ?: return null
         val vaultRef = vault ?: return null
         val pieceUuid = SemanticVectorCodec.semanticPieceUuid(row.itemKey)
         val plain = vaultRef.openSemanticPiece(row.containerUuid, pieceUuid, sealed) ?: return null
         return try {
-            SemanticVectorCodec.decodeSealedPayload(plain)?.vectorBytes
+            val decoded = SemanticVectorCodec.decodeSealedPayload(plain) ?: return null
+            decoded.vectorBytes to decoded.modality
         } finally {
             plain.fill(0)
         }

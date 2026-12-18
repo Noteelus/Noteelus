@@ -2350,6 +2350,11 @@
     <string name="notes_map_inspector_indexed_chunks">В индексе · %1$d фрагм.</string>
     <string name="notes_map_inspector_unindexed">Ещё не в индексе</string>
     <string name="notes_map_inspector_media">Индексированный файл</string>
+    <string name="notes_map_inspector_document">Индексированный документ</string>
+    <string name="top_bar_search_page_badge">с.%1$d</string>
+    <string name="gallery_similar_files_action">Похожие</string>
+    <string name="gallery_similar_to_chip">Похожие на %1$s</string>
+    <string name="gallery_similar_clear_a11y">Сбросить фильтр похожих файлов</string>
     <string name="notes_map_inspector_links_stat">%1$d ::note · %2$d семант.</string>
     <string name="notes_map_inspector_concepts">Ключевые понятия</string>
     <string name="notes_map_inspector_vector_label">Вектор 256D</string>

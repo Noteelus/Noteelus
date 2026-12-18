@@ -117,15 +117,22 @@ class ClipboardSemanticIndex(
         val queryVec = runCatching { engine.embedQuery(trimmed) }.getOrNull() ?: return emptyMap()
         return mutex.withLock {
             val allowedIds = entries.mapTo(HashSet()) { it.id }
-            val scored = ArrayList<Pair<String, Float>>()
+            val allScored = ArrayList<Pair<String, Float>>()
             for (rec in records.values) {
                 if (rec.entryId !in allowedIds || rec.modelVersion != version) continue
                 val sim = SemanticVectorCodec.dotProductQuantized(queryVec, rec.vectorBytes)
-                if (sim >= minScore) {
-                    scored += rec.entryId to sim
-                }
+                allScored += rec.entryId to sim
             }
-            scored.sortedByDescending { it.second }.take(topK).toMap()
+            val cutoff = SemanticRanking.adaptiveSearchCutoff(
+                allCandidateScores = allScored.map { it.second },
+                baseFloor = minScore,
+            )
+            allScored
+                .asSequence()
+                .filter { it.second >= cutoff }
+                .sortedByDescending { it.second }
+                .take(topK)
+                .toMap()
         }
     }
 
@@ -172,7 +179,11 @@ class ClipboardSemanticIndex(
                     ClipboardItemKind.IMAGE -> {
                         val file = imageFileProvider(entry)?.takeIf { it.isFile } ?: continue
                         val bytes = runCatching { file.readBytes() }.getOrNull() ?: continue
-                        runCatching { engine.embedImage(bytes) }.getOrNull()
+                        val imgTitle = SemanticTextChunker.cleanSemanticAttachmentTitle(
+                            displayName = entry.sourceApp,
+                            legends = emptyList(),
+                        )
+                        runCatching { engine.embedImage(bytes, title = imgTitle) }.getOrNull()
                     }
                     ClipboardItemKind.FILES -> {
                         val names = entry.filePaths.joinToString("\n") { it.substringAfterLast('/').substringAfterLast('\\') }

@@ -2294,6 +2294,11 @@
     <string name="notes_map_inspector_indexed_chunks">Indexed · %1$d chunks</string>
     <string name="notes_map_inspector_unindexed">Not indexed yet</string>
     <string name="notes_map_inspector_media">Indexed media</string>
+    <string name="notes_map_inspector_document">Indexed document</string>
+    <string name="top_bar_search_page_badge">p.%1$d</string>
+    <string name="gallery_similar_files_action">Similar</string>
+    <string name="gallery_similar_to_chip">Similar to %1$s</string>
+    <string name="gallery_similar_clear_a11y">Clear similar files filter</string>
     <string name="notes_map_inspector_links_stat">%1$d ::note · %2$d semantic</string>
     <string name="notes_map_inspector_concepts">Concepts</string>
     <string name="notes_map_inspector_vector_label">256D vector</string>

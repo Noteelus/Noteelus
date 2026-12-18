@@ -150,6 +150,23 @@ class DesktopMcpCoordinator(
                 noteUuidByNoteId: Map<Long, String>,
                 limit: Int,
             ) = SemanticSearchBridge.searchNotesAndFiles(query, scope, corpus, noteUuidByNoteId, limit)
+
+            override suspend fun searchGalleryFiles(
+                query: String,
+                files: List<com.melanoxy.noteelus.data.services.GalleryFile>,
+                limit: Int,
+            ) = SemanticSearchBridge.searchGalleryFiles(query, files, limit)
+
+            override suspend fun findSimilarFiles(
+                targetStoredName: String,
+                files: List<com.melanoxy.noteelus.data.services.GalleryFile>,
+                limit: Int,
+            ) = SemanticSearchBridge.findSimilarFiles(targetStoredName, files, limit)
+
+            override suspend fun findSimilarNotes(
+                openNoteUuid: String,
+                limit: Int,
+            ) = SemanticSearchBridge.findSimilarNotes(openNoteUuid, limit)
         },
     )
 

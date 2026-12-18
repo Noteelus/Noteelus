@@ -16,7 +16,9 @@ import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
 import com.melanoxy.noteelus.data.search.DeepSearchCorpus
 import com.melanoxy.noteelus.data.search.DeepSearchScope
+import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_FILE
 import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_NOTE
+import com.melanoxy.noteelus.data.semantic.SimilarNoteItem
 import com.melanoxy.noteelus.data.semantic.SemanticModality
 import com.melanoxy.noteelus.data.semantic.SemanticSearchHit
 import com.melanoxy.noteelus.data.semantic.SemanticSearchService
@@ -796,6 +798,76 @@ class McpServerEngineTest {
         val semOcc = semRes["groups"]!!.jsonArray.single().jsonObject["occurrences"]!!.jsonArray.single().jsonObject
         assertEquals(uuid2, semOcc["note_uuid"]!!.jsonPrimitive.content)
         assertEquals("semantic", semOcc["match_type"]!!.jsonPrimitive.content)
+        assertEquals("text", semOcc["modality"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun findSimilarNotesAndSearchAttachmentsRespectSpacesAndExposeModalityAndPdfPage() = runBlocking<Unit> {
+        val pdfName = "12345678-1234-4123-8123-123456789abc.pdf"
+        val imgName = "87654321-4321-4321-8321-cba987654321.png"
+        var similarList: List<SimilarNoteItem> = emptyList()
+        var fileHits: List<SemanticSearchHit> = emptyList()
+        val stubSemantic = object : SemanticSearchService {
+            override val settingsFlow = MutableStateFlow(SemanticSettingsSnapshot(isDesktopEngineSupported = true, enabled = true, installedVersion = "v1"))
+            override suspend fun findSimilarNotes(openNoteUuid: String, limit: Int): List<SimilarNoteItem> = similarList.take(limit)
+            override suspend fun searchNotesAndFiles(
+                query: String,
+                scope: DeepSearchScope,
+                corpus: DeepSearchCorpus,
+                noteUuidByNoteId: Map<Long, String>,
+                limit: Int,
+            ): List<SemanticSearchHit> = fileHits.take(limit)
+        }
+
+        val h = createHarness(semanticSearch = stubSemantic)
+        val perso = h.repo.ensureDefaultSpace("Perso")
+        h.settingsStore.setWriteEnabled(true)
+        val (_, c1) = h.callTool("create_note", buildJsonObject {
+            put("title", "Dégâts des eaux")
+            put("content", "![Facture]($pdfName)\n![Photo]($imgName)")
+        })
+        val uuid1 = c1["uuid"]!!.jsonPrimitive.content
+        val (_, c2) = h.callTool("create_note", buildJsonObject {
+            put("title", "Assurance habitation")
+            put("content", "Déclaration sinistre.")
+        })
+        val uuid2 = c2["uuid"]!!.jsonPrimitive.content
+        val id2 = c2["note_id"]!!.jsonPrimitive.long
+
+        similarList = listOf(
+            SimilarNoteItem(id2, uuid2, "Assurance habitation", null, perso.id, "Perso", null, "Inbox", 0.78f),
+            SimilarNoteItem(999L, "forbidden-uuid", "Secret autre espace", null, 9999L, "Autre", null, "Inbox", 0.90f),
+        )
+        val (simErr, simRes) = h.callTool("find_similar_notes", buildJsonObject {
+            put("uuid", uuid1)
+            put("limit", 5)
+        })
+        assertFalse(simErr)
+        assertEquals(1, simRes["total"]!!.jsonPrimitive.int)
+        assertEquals(uuid2, simRes["similar_notes"]!!.jsonArray.single().jsonObject["note_uuid"]!!.jsonPrimitive.content)
+
+        fileHits = listOf(
+            SemanticSearchHit(SEMANTIC_OWNER_FILE, pdfName, "file:$pdfName:1", SemanticModality.TEXT, 0.84f, "Remplacement joint 181 EUR", 2),
+            SemanticSearchHit(SEMANTIC_OWNER_FILE, imgName, "file:$imgName:0", SemanticModality.IMAGE, 0.77f, "Photo facture papier", null),
+        )
+        val (attErr, attRes) = h.callTool("search_attachments", buildJsonObject {
+            put("query", "facture plombier")
+            put("modality", "text")
+        })
+        assertFalse(attErr)
+        assertEquals(1, attRes["total"]!!.jsonPrimitive.int)
+        val pdfEntry = attRes["attachments"]!!.jsonArray.single().jsonObject
+        assertEquals(pdfName, pdfEntry["stored_name"]!!.jsonPrimitive.content)
+        assertEquals("text", pdfEntry["modality"]!!.jsonPrimitive.content)
+        assertEquals(2, pdfEntry["page"]!!.jsonPrimitive.int)
+
+        val (imgErr, imgRes) = h.callTool("search_attachments", buildJsonObject {
+            put("query", "facture papier")
+            put("modality", "image")
+        })
+        assertFalse(imgErr)
+        assertEquals(1, imgRes["total"]!!.jsonPrimitive.int)
+        assertEquals(imgName, imgRes["attachments"]!!.jsonArray.single().jsonObject["stored_name"]!!.jsonPrimitive.content)
     }
 
     @Test

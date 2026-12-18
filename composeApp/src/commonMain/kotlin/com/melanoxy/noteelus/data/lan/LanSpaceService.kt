@@ -26,6 +26,7 @@ import com.melanoxy.noteelus.data.services.NoteeKeyStore
 import com.melanoxy.noteelus.notee.format.hasPendingImports
 import com.melanoxy.noteelus.notee.format.stripPendingImportEmbeds
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -262,6 +263,46 @@ class LanSpaceService(
 
     private val persistMutex = Mutex()
     private val pendingRemotePersists = mutableMapOf<String, PendingRemotePersist>()
+
+    @kotlin.concurrent.Volatile
+    var semanticQueryEmbedder: (suspend (String) -> Pair<String, ByteArray>?)? = null
+    private val semanticRelayMutex = Mutex()
+    private val pendingSemanticRelay = HashMap<String, CompletableDeferred<Pair<String, ByteArray>?>>()
+    private var semanticRelaySeq = 0L
+
+    /**
+     * Asks any authenticated LAN peer (e.g., Desktop running EmbeddingGemma 2) to embed [query]
+     * into a quantized 256D vector so mobile devices can run full semantic search over synced
+     * Room vectors with zero on-device ML runtime.
+     */
+    suspend fun requestRemoteQueryEmbedding(
+        query: String,
+        timeoutMs: Long = 1_500L,
+    ): Pair<String, ByteArray>? {
+        val trimmed = query.trim()
+        if (trimmed.length < 2) return null
+        val sessions = sessionsMutex.withLock {
+            sessionsByRoom.values.flatMap { it.values }.distinctBy { it.peerDeviceId }
+        }
+        if (sessions.isEmpty()) return null
+
+        val deferred = CompletableDeferred<Pair<String, ByteArray>?>()
+        val reqId = semanticRelayMutex.withLock {
+            semanticRelaySeq++
+            val id = "${transport.localDeviceId}-$semanticRelaySeq"
+            pendingSemanticRelay[id] = deferred
+            id
+        }
+        return try {
+            val req = LanMessage.SemanticQueryRequest(requestId = reqId, query = trimmed)
+            for (session in sessions) {
+                runCatching { session.sendMessage(req) }
+            }
+            withTimeoutOrNull(timeoutMs) { deferred.await() }
+        } finally {
+            semanticRelayMutex.withLock { pendingSemanticRelay.remove(reqId) }
+        }
+    }
 
     @kotlin.concurrent.Volatile
     private var cachedOpenLanNoteMeta: LanNoteMeta? = null
@@ -1743,6 +1784,34 @@ class LanSpaceService(
             }
 
             is LanMessage.Pong -> Unit
+
+            is LanMessage.SemanticQueryRequest -> {
+                val embedder = semanticQueryEmbedder
+                if (embedder != null) {
+                    scope.launch(Dispatchers.Default) {
+                        val result = runCatching { embedder(msg.query) }.getOrNull()
+                        val res = if (result != null) {
+                            LanMessage.SemanticQueryResponse(
+                                requestId = msg.requestId,
+                                modelVersion = result.first,
+                                vectorB64 = Base64.encode(result.second),
+                            )
+                        } else {
+                            LanMessage.SemanticQueryResponse(requestId = msg.requestId)
+                        }
+                        runCatching { session.sendMessage(res) }
+                    }
+                }
+            }
+
+            is LanMessage.SemanticQueryResponse -> {
+                val ver = msg.modelVersion?.takeIf { it.isNotBlank() }
+                val vec = msg.vectorB64?.let { runCatching { Base64.decode(it) }.getOrNull() }
+                if (ver != null && vec != null) {
+                    val deferred = semanticRelayMutex.withLock { pendingSemanticRelay.remove(msg.requestId) }
+                    deferred?.complete(ver to vec)
+                }
+            }
         }
     }
 

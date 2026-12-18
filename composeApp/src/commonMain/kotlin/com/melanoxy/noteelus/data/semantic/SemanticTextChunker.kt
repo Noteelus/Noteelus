@@ -6,6 +6,7 @@ import com.melanoxy.noteelus.notee.NoteeNoteLink
 import com.melanoxy.noteelus.notee.NoteeShownValue
 import com.melanoxy.noteelus.notee.NoteeValueKind
 import com.melanoxy.noteelus.notee.cleanNoteeBoardBodyLineForSearch
+import com.melanoxy.noteelus.notee.isWebClip
 import com.melanoxy.noteelus.notee.noteeApiNameOf
 import com.melanoxy.noteelus.notee.noteeBoardKindOf
 import com.melanoxy.noteelus.notee.noteeBoardTitleOf
@@ -16,8 +17,17 @@ import com.melanoxy.noteelus.notee.noteeMapKindOf
 import com.melanoxy.noteelus.notee.noteeMapTitleOf
 import com.melanoxy.noteelus.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.notee.parseNoteeInline
+import com.melanoxy.noteelus.notee.parseWebClipMeta
 import com.melanoxy.noteelus.notee.readNoteeNoteLink
 import com.melanoxy.noteelus.notee.withoutNoteeSettings
+
+enum class SemanticQueryTask(val prefix: String) {
+    SEARCH("task: search result | query: "),
+    QA("task: question answering | query: "),
+    CODE("task: code retrieval | query: "),
+    CLUSTERING("task: clustering | query: "),
+    SIMILARITY("task: sentence similarity | query: "),
+}
 
 data class SemanticTextChunk(
     val chunkIndex: Int,
@@ -31,9 +41,23 @@ object SemanticTextChunker {
     const val DEFAULT_MAX_CHARS = 1800
     const val DEFAULT_OVERLAP_CHARS = 250
     const val MAX_CHUNKS_PER_NOTE = 24
+    const val MAX_CHUNKS_PER_ATTACHMENT = 24
     private const val MAX_SNIPPET_CHARS = 140
-    private const val CODE_FENCE_MAX_LINES = 12
-    private const val CODE_FENCE_MAX_CHARS = 600
+    private const val CODE_FENCE_MAX_LINES = 18
+    private const val CODE_FENCE_MAX_CHARS = 900
+
+    private val AUTO_FILENAME_NOISE_RE = Regex(
+        """^(?:cleanshot|screenshot|capture\s*d['’]?[eé]cran|screen\s*shot|screen\s*recording|img|pxl|dsc|dji|vid|mov|dcim|photo|image|scan|document|untitled|sans[\s_-]*titre|whatsapp\s*(?:image|video|audio)|signal|telegram|clipboard|paste)[\s._-]*\d.*$""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val PURE_NUMERIC_OR_DATE_NAME_RE = Regex("""^[\d\s._:@xX-]+$""")
+    private val QA_QUERY_LEAD_RE = Regex(
+        """^(?:comment|pourquoi|quand|combien|o[uù]|quel(?:le)?s?|qui|est-ce\s+que|what|when|where|why|how|who|which|can\s+i|is\s+there)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val CODE_QUERY_HINT_RE = Regex(
+        """(?:`[^`]+`|\b(?:fun|class|interface|SELECT|INSERT|UPDATE|async|await|import|def|const|struct|fn|impl|mutex|regex|sql|json|yaml|gradle|kotlin|python|typescript)\b|[a-z][A-Z][a-z]+\w*\()""",
+    )
 
     private val INLINE_EMBED_RE = Regex("""!\[([^\]]*)\]\(([^)\s]+)\)(?:\{[^\}]*\})?""")
     private val BARE_URL_RE = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
@@ -61,14 +85,89 @@ object SemanticTextChunker {
     /**
      * Official EmbeddingGemma 2 asymmetric query instruction prefix.
      */
-    fun formatQuery(query: String): String = "task: search result | query: ${query.trim()}"
+    fun formatQuery(query: String, task: SemanticQueryTask = SemanticQueryTask.SEARCH): String =
+        "${task.prefix}${query.trim()}"
+
+    /**
+     * Chooses the best EmbeddingGemma 2 query prompt for natural language questions vs code queries
+     * vs standard search queries while keeping short keyword lookups on [SemanticQueryTask.SEARCH].
+     */
+    fun detectQueryTask(query: String): SemanticQueryTask {
+        val trimmed = query.trim()
+        if (trimmed.length < 4) return SemanticQueryTask.SEARCH
+        if (CODE_QUERY_HINT_RE.containsMatchIn(trimmed)) return SemanticQueryTask.CODE
+        if (trimmed.endsWith("?") && trimmed.length >= 10) return SemanticQueryTask.QA
+        if (trimmed.length >= 16 && QA_QUERY_LEAD_RE.containsMatchIn(trimmed)) return SemanticQueryTask.QA
+        return SemanticQueryTask.SEARCH
+    }
 
     /**
      * Official EmbeddingGemma 2 document instruction prefix (`title: none | text: ...` when untitled).
+     * When [pathContext] (e.g. `Space / Container / Folder`) is provided, appends it cleanly to the title
+     * so generic note titles ("La valise", "Réunion du 10 novembre") keep their organizational context.
      */
-    fun formatDocument(title: String?, content: String): String {
-        val cleanTitle = title?.trim()?.takeIf { it.isNotEmpty() } ?: "none"
+    fun formatDocument(title: String?, content: String, pathContext: String? = null): String {
+        val baseTitle = title?.trim()?.takeIf { it.isNotEmpty() }
+        val cleanPath = pathContext?.trim()?.takeIf { it.isNotEmpty() }
+        val cleanTitle = when {
+            baseTitle != null && cleanPath != null -> "$baseTitle · $cleanPath"
+            baseTitle != null -> baseTitle
+            cleanPath != null -> cleanPath
+            else -> "none"
+        }
         return "title: $cleanTitle | text: ${content.trim()}"
+    }
+
+    /**
+     * Filters out auto-generated camera/screenshot/UUID file names (`CleanShot ...`, `IMG_...`, `PXL_...`)
+     * that would dilute multimodal vision/audio embeddings while combining meaningful legends, descriptions,
+     * file names, and host note titles into a concise document title.
+     */
+    fun cleanSemanticAttachmentTitle(
+        displayName: String?,
+        legends: Collection<String> = emptyList(),
+        description: String? = null,
+        hostNoteTitles: Collection<String> = emptyList(),
+    ): String? {
+        val seen = LinkedHashSet<String>()
+        val parts = ArrayList<String>(4)
+
+        fun tryAdd(raw: String?, stripExtension: Boolean = false) {
+            if (raw.isNullOrBlank()) return
+            var candidate = cleanInlineText(raw)
+            if (stripExtension) {
+                val dot = candidate.lastIndexOf('.')
+                if (dot > 0 && candidate.length - dot in 2..6) {
+                    candidate = candidate.substring(0, dot).trim()
+                }
+            }
+            if (candidate.length < 2) return
+            if (STORED_NAME.matches(raw.trim()) || STORED_NAME.matches(candidate)) return
+            if (isNoisyAutoFileName(candidate)) return
+            val key = candidate.lowercase()
+            if (seen.add(key)) {
+                parts += candidate
+            }
+        }
+
+        for (legend in legends) tryAdd(legend, stripExtension = true)
+        tryAdd(description, stripExtension = false)
+        tryAdd(displayName, stripExtension = true)
+        if (parts.isEmpty()) {
+            for (host in hostNoteTitles) tryAdd(host, stripExtension = false)
+        } else {
+            hostNoteTitles.firstOrNull()?.let { tryAdd(it, stripExtension = false) }
+        }
+        if (parts.isEmpty()) return null
+        return parts.joinToString(" · ").take(180).trim().takeIf { it.isNotEmpty() }
+    }
+
+    internal fun isNoisyAutoFileName(candidate: String): Boolean {
+        val trimmed = candidate.trim()
+        if (trimmed.isEmpty()) return true
+        if (PURE_NUMERIC_OR_DATE_NAME_RE.matches(trimmed)) return true
+        if (AUTO_FILENAME_NOISE_RE.matches(trimmed)) return true
+        return false
     }
 
     /**
@@ -167,9 +266,21 @@ object SemanticTextChunker {
                     }
                 }
                 is NoteeBlock.Container -> {
+                    val containerLine = lineNumberAt(lineStarts, block.start)
                     val label = block.label?.let(::cleanInlineText).orEmpty()
                     if (label.isNotEmpty()) {
-                        out += lineNumberAt(lineStarts, block.start) to label
+                        out += containerLine to label
+                    }
+                    if (block.isWebClip()) {
+                        val meta = parseWebClipMeta(block)
+                        val domain = meta.domain?.let(::cleanInlineText)?.takeIf {
+                            it.isNotEmpty() && !it.equals(label, ignoreCase = true)
+                        }
+                        val excerpt = meta.excerpt?.let(::cleanInlineText)?.takeIf { it.isNotEmpty() }
+                        val clipSummary = listOfNotNull(domain, excerpt).joinToString(" · ")
+                        if (clipSummary.isNotEmpty()) {
+                            out += containerLine to clipSummary
+                        }
                     }
                     walkBlocks(block.blocks, rawContent, lineStarts, out)
                 }
@@ -411,8 +522,76 @@ object SemanticTextChunker {
         return text.substring(s, e)
     }
 
+    private data class CleanedSectionLine(
+        val lineNumber: Int,
+        val text: String,
+        val headingContext: String?,
+        val isHeading: Boolean,
+    )
+
+    private fun cleanNoteeTextWithHeadings(rawContent: String): List<CleanedSectionLine> {
+        if (rawContent.isBlank()) return emptyList()
+        val lineStarts = computeLineStarts(rawContent)
+        val out = ArrayList<CleanedSectionLine>(rawContent.count { it == '\n' } + 1)
+        val headingStack = ArrayList<Pair<Int, String>>(4)
+
+        fun currentHeadingPath(): String? =
+            headingStack.takeIf { it.isNotEmpty() }?.joinToString(" › ") { it.second }
+
+        fun walkWithHeadings(blocks: List<NoteeBlock>) {
+            for (block in blocks) {
+                if (block is NoteeBlock.Title) {
+                    val cleaned = cleanInlineText(block.text)
+                    if (cleaned.isNotEmpty()) {
+                        val level = block.level.coerceIn(1, 6)
+                        while (headingStack.isNotEmpty() && headingStack.last().first >= level) {
+                            headingStack.removeAt(headingStack.lastIndex)
+                        }
+                        headingStack += level to cleaned
+                        out += CleanedSectionLine(
+                            lineNumber = lineNumberAt(lineStarts, block.start),
+                            text = cleaned,
+                            headingContext = currentHeadingPath(),
+                            isHeading = true,
+                        )
+                    }
+                } else if (block is NoteeBlock.Container) {
+                    val containerLine = lineNumberAt(lineStarts, block.start)
+                    val ctx = currentHeadingPath()
+                    val label = block.label?.let(::cleanInlineText).orEmpty()
+                    if (label.isNotEmpty()) {
+                        out += CleanedSectionLine(containerLine, label, ctx, false)
+                    }
+                    if (block.isWebClip()) {
+                        val meta = parseWebClipMeta(block)
+                        val domain = meta.domain?.let(::cleanInlineText)?.takeIf {
+                            it.isNotEmpty() && !it.equals(label, ignoreCase = true)
+                        }
+                        val excerpt = meta.excerpt?.let(::cleanInlineText)?.takeIf { it.isNotEmpty() }
+                        val clipSummary = listOfNotNull(domain, excerpt).joinToString(" · ")
+                        if (clipSummary.isNotEmpty()) {
+                            out += CleanedSectionLine(containerLine, clipSummary, ctx, false)
+                        }
+                    }
+                    walkWithHeadings(block.blocks)
+                } else {
+                    val tmp = ArrayList<Pair<Int, String>>(4)
+                    walkBlocks(listOf(block), rawContent, lineStarts, tmp)
+                    val ctx = currentHeadingPath()
+                    for ((ln, txt) in tmp) {
+                        out += CleanedSectionLine(ln, txt, ctx, false)
+                    }
+                }
+            }
+        }
+
+        walkWithHeadings(parseNoteeBlocks(rawContent))
+        return out
+    }
+
     /**
-     * Splits a note into overlapping chunks tracking starting [lineNumber] and a concise [snippet].
+     * Splits a note into overlapping chunks tracking starting [lineNumber], active section heading
+     * context on continuation chunks, and a concise [snippet].
      */
     fun chunkNote(
         title: String,
@@ -421,7 +600,7 @@ object SemanticTextChunker {
         overlapChars: Int = DEFAULT_OVERLAP_CHARS,
         maxChunks: Int = MAX_CHUNKS_PER_NOTE,
     ): List<SemanticTextChunk> {
-        val cleanedLines = cleanNoteeText(rawContent)
+        val cleanedLines = cleanNoteeTextWithHeadings(rawContent)
         if (cleanedLines.isEmpty()) {
             val cleanTitle = cleanInlineText(title)
             if (cleanTitle.isEmpty()) return emptyList()
@@ -439,10 +618,132 @@ object SemanticTextChunker {
         var startIdx = 0
         while (startIdx < cleanedLines.size && chunks.size < maxChunks) {
             val sb = StringBuilder()
-            val startLine = cleanedLines[startIdx].first
+            val firstLine = cleanedLines[startIdx]
+            val startLine = firstLine.lineNumber
+            val headingPrefix = if (chunks.isNotEmpty() && !firstLine.isHeading) {
+                firstLine.headingContext?.takeIf { it.isNotBlank() && it.length < maxChars / 4 }
+            } else {
+                null
+            }
+            val effectiveMaxChars = if (headingPrefix != null) {
+                (maxChars - headingPrefix.length - 3).coerceAtLeast(120)
+            } else {
+                maxChars
+            }
+
             var endIdx = startIdx
             while (endIdx < cleanedLines.size) {
-                val lineText = cleanedLines[endIdx].second
+                val lineText = cleanedLines[endIdx].text
+                val extra = if (sb.isEmpty()) lineText.length else lineText.length + 1
+                if (sb.isNotEmpty() && sb.length + extra > effectiveMaxChars) break
+                if (sb.isNotEmpty()) sb.append('\n')
+                sb.append(lineText)
+                endIdx++
+            }
+            if (endIdx == startIdx) {
+                // Single very long line
+                val singleBody = cleanedLines[startIdx].text.take(effectiveMaxChars)
+                val fullText = if (headingPrefix != null) "[$headingPrefix]\n$singleBody" else singleBody
+                chunks += SemanticTextChunk(
+                    chunkIndex = chunks.size,
+                    lineNumber = startLine,
+                    text = fullText,
+                    snippet = buildSnippet(singleBody),
+                )
+                startIdx++
+                continue
+            }
+            val chunkBody = sb.toString()
+            val fullText = if (headingPrefix != null) "[$headingPrefix]\n$chunkBody" else chunkBody
+            chunks += SemanticTextChunk(
+                chunkIndex = chunks.size,
+                lineNumber = startLine,
+                text = fullText,
+                snippet = buildSnippet(chunkBody),
+            )
+            if (endIdx >= cleanedLines.size) break
+
+            // Step backward for overlap
+            var overlapLen = 0
+            var nextStart = endIdx
+            while (nextStart > startIdx + 1 && overlapLen < overlapChars) {
+                nextStart--
+                overlapLen += cleanedLines[nextStart].text.length + 1
+            }
+            startIdx = nextStart.coerceAtLeast(startIdx + 1)
+        }
+        return chunks
+    }
+
+    /**
+     * Splits a non-Notee attachment (plain text, code, CSV, JSON, DOCX, XLSX, PPTX) into overlapping
+     * chunks without running the Notee Markdown AST parser, preserving verbatim lines and line numbers.
+     */
+    fun chunkPlainDocument(
+        title: String,
+        rawText: String,
+        maxChars: Int = DEFAULT_MAX_CHARS,
+        overlapChars: Int = DEFAULT_OVERLAP_CHARS,
+        maxChunks: Int = MAX_CHUNKS_PER_ATTACHMENT,
+    ): List<SemanticTextChunk> {
+        val lines = ArrayList<Pair<Int, String>>()
+        rawText.lineSequence().forEachIndexed { idx, raw ->
+            val cleaned = raw.replace('\t', ' ').replace(MULTI_SPACE_RE, " ").trim()
+            if (cleaned.isNotEmpty()) {
+                lines += (idx + 1) to cleaned
+            }
+        }
+        if (lines.isEmpty()) {
+            val cleanTitle = cleanInlineText(title)
+            if (cleanTitle.isEmpty()) return emptyList()
+            return listOf(SemanticTextChunk(0, 1, cleanTitle, buildSnippet(cleanTitle)))
+        }
+        return chunkLinePairs(lines, maxChars, overlapChars, maxChunks)
+    }
+
+    /**
+     * Splits a paged document (such as a PDF extracted per page via PDFBox) into overlapping chunks
+     * where each chunk's [SemanticTextChunk.lineNumber] stores the 1-based page number of its start.
+     */
+    fun chunkPagedDocument(
+        title: String,
+        pages: List<Pair<Int, String>>,
+        maxChars: Int = DEFAULT_MAX_CHARS,
+        overlapChars: Int = DEFAULT_OVERLAP_CHARS,
+        maxChunks: Int = MAX_CHUNKS_PER_ATTACHMENT,
+    ): List<SemanticTextChunk> {
+        val lines = ArrayList<Pair<Int, String>>()
+        for ((pageNumber, pageText) in pages) {
+            val safePage = pageNumber.coerceAtLeast(1)
+            pageText.lineSequence().forEach { raw ->
+                val cleaned = raw.replace('\t', ' ').replace(MULTI_SPACE_RE, " ").trim()
+                if (cleaned.isNotEmpty()) {
+                    lines += safePage to cleaned
+                }
+            }
+        }
+        if (lines.isEmpty()) {
+            val cleanTitle = cleanInlineText(title)
+            if (cleanTitle.isEmpty()) return emptyList()
+            return listOf(SemanticTextChunk(0, 1, cleanTitle, buildSnippet(cleanTitle)))
+        }
+        return chunkLinePairs(lines, maxChars, overlapChars, maxChunks)
+    }
+
+    private fun chunkLinePairs(
+        lines: List<Pair<Int, String>>,
+        maxChars: Int,
+        overlapChars: Int,
+        maxChunks: Int,
+    ): List<SemanticTextChunk> {
+        val chunks = mutableListOf<SemanticTextChunk>()
+        var startIdx = 0
+        while (startIdx < lines.size && chunks.size < maxChunks) {
+            val sb = StringBuilder()
+            val startLoc = lines[startIdx].first
+            var endIdx = startIdx
+            while (endIdx < lines.size) {
+                val lineText = lines[endIdx].second
                 val extra = if (sb.isEmpty()) lineText.length else lineText.length + 1
                 if (sb.isNotEmpty() && sb.length + extra > maxChars) break
                 if (sb.isNotEmpty()) sb.append('\n')
@@ -450,11 +751,10 @@ object SemanticTextChunker {
                 endIdx++
             }
             if (endIdx == startIdx) {
-                // Single very long line
-                val single = cleanedLines[startIdx].second.take(maxChars)
+                val single = lines[startIdx].second.take(maxChars)
                 chunks += SemanticTextChunk(
                     chunkIndex = chunks.size,
-                    lineNumber = startLine,
+                    lineNumber = startLoc,
                     text = single,
                     snippet = buildSnippet(single),
                 )
@@ -464,30 +764,29 @@ object SemanticTextChunker {
             val chunkText = sb.toString()
             chunks += SemanticTextChunk(
                 chunkIndex = chunks.size,
-                lineNumber = startLine,
+                lineNumber = startLoc,
                 text = chunkText,
                 snippet = buildSnippet(chunkText),
             )
-            if (endIdx >= cleanedLines.size) break
+            if (endIdx >= lines.size) break
 
-            // Step backward for overlap
             var overlapLen = 0
             var nextStart = endIdx
             while (nextStart > startIdx + 1 && overlapLen < overlapChars) {
                 nextStart--
-                overlapLen += cleanedLines[nextStart].second.length + 1
+                overlapLen += lines[nextStart].second.length + 1
             }
             startIdx = nextStart.coerceAtLeast(startIdx + 1)
         }
         return chunks
     }
 
-    fun buildSnippet(text: String): String {
+    fun buildSnippet(text: String, maxChars: Int = MAX_SNIPPET_CHARS): String {
         val compact = text.lineSequence()
             .map { it.trim().trimStart('#', '-', '*', '>', ' ').trim() }
             .filter { it.isNotEmpty() }
             .joinToString(" · ")
-        if (compact.length <= MAX_SNIPPET_CHARS) return compact
-        return compact.take(MAX_SNIPPET_CHARS - 1).trimEnd() + "…"
+        if (compact.length <= maxChars) return compact
+        return compact.take((maxChars - 1).coerceAtLeast(1)).trimEnd() + "…"
     }
 }

@@ -36,6 +36,8 @@ import org.koin.core.Koin
 import java.awt.GraphicsEnvironment
 import java.io.File
 
+private const val MAX_COORDINATOR_QUERY_CACHE = 64
+
 class DesktopSemanticCoordinator(
     private val koin: Koin,
     private val scope: CoroutineScope,
@@ -76,6 +78,14 @@ class DesktopSemanticCoordinator(
         onWarmStateChanged = { _isWarmFlow.value = it },
     )
 
+    private val vectorCache = SemanticVectorMemoryCache(vectorDao, vault, appLock)
+    private val queryCacheLock = Any()
+    private var queryCacheModelVersion: String? = null
+    private val queryVectorCache = object : LinkedHashMap<String, FloatArray>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, FloatArray>?): Boolean =
+            size > MAX_COORDINATOR_QUERY_CACHE
+    }
+
     private val indexer = DesktopSemanticIndexer(
         noteRepository = noteRepository,
         vectorDao = vectorDao,
@@ -91,6 +101,7 @@ class DesktopSemanticCoordinator(
         driveLocalMediaVersion = driveSync?.localMediaVersion,
         lanLocalMediaVersion = lanSpaceService?.localMediaVersionFlow,
         scope = scope,
+        onIndexMutated = { vectorCache.invalidate() },
     )
 
     val clipboardIndex = ClipboardSemanticIndex(
@@ -109,14 +120,15 @@ class DesktopSemanticCoordinator(
     private val settingsSemanticIndex = DesktopSettingsSemanticIndex(
         cacheFile = File(appDataDirectory(), "semantic-models/settings-index.bin"),
         embedDocument = { text -> engine.embedDocument(null, text) },
-        embedQuery = { q -> engine.embedQuery(q) },
+        embedQuery = { q -> engine.embedQuery(q, task = SemanticQueryTask.SEARCH) },
     )
 
     private val agendaSemanticRanker = DesktopAgendaSemanticRanker(
         vectorDao = vectorDao,
         extractRowPayload = ::extractRowPayload,
-        embedQuery = { q -> engine.embedQuery(q) },
+        embedQuery = { q -> engine.embedQuery(q, task = SemanticQueryTask.SEARCH) },
         embedDocument = { text -> engine.embedDocument(null, text) },
+        cachedRowsProvider = { version -> vectorCache.getLiveForModel(SEMANTIC_MODEL_ID, version) },
     )
 
     private val _lastErrorFlow = MutableStateFlow<String?>(null)
@@ -125,6 +137,7 @@ class DesktopSemanticCoordinator(
 
     private var startupJob: Job? = null
     private var snapshotJob: Job? = null
+    private var cacheGuardJob: Job? = null
     private var packDownloadJobs = mutableMapOf<SemanticPackKind, Job>()
     private var updateJob: Job? = null
 
@@ -144,6 +157,21 @@ class DesktopSemanticCoordinator(
             if (settingsStore.current.enabled) {
                 runCatching { modelManager.checkForUpdatesIfDue(force = false) }
             }
+        }
+
+        cacheGuardJob?.cancel()
+        cacheGuardJob = scope.launch {
+            val lockFlow = appLock?.state ?: MutableStateFlow(null)
+            val vaultFlow = vault?.state ?: MutableStateFlow(null)
+            combine(lockFlow, vaultFlow, vectorDao.observeLiveCount()) { lock, _, _ -> lock }
+                .collectLatest { lock ->
+                    if (lock?.isLocked == true) {
+                        vectorCache.clearAndZero()
+                    } else {
+                        vectorCache.purgeLockedContainers()
+                        vectorCache.invalidate()
+                    }
+                }
         }
 
         snapshotJob?.cancel()
@@ -176,14 +204,63 @@ class DesktopSemanticCoordinator(
         startupJob = null
         snapshotJob?.cancel()
         snapshotJob = null
+        cacheGuardJob?.cancel()
+        cacheGuardJob = null
         packDownloadJobs.values.forEach { it.cancel() }
         packDownloadJobs.clear()
         updateJob?.cancel()
         indexer.stop()
         clipboardIndex.stop()
         agendaSemanticRanker.clear()
+        clearQueryCache()
+        scope.launch { vectorCache.clearAndZero() }
         engine.close()
         SemanticSearchBridge.detach(this)
+    }
+
+    private fun clearQueryCache() {
+        synchronized(queryCacheLock) {
+            queryCacheModelVersion = null
+            queryVectorCache.clear()
+        }
+    }
+
+    private suspend fun getOrComputeQueryVector(
+        modelVersion: String,
+        trimmedQuery: String,
+        task: SemanticQueryTask = SemanticTextChunker.detectQueryTask(trimmedQuery),
+    ): FloatArray? {
+        val cacheKey = "${task.name}:${trimmedQuery.lowercase()}"
+        synchronized(queryCacheLock) {
+            if (queryCacheModelVersion != modelVersion) {
+                queryCacheModelVersion = modelVersion
+                queryVectorCache.clear()
+            }
+            queryVectorCache[cacheKey]?.let { return it }
+        }
+        val vec = runCatching { engine.embedQuery(trimmedQuery, task = task) }.getOrNull() ?: return null
+        synchronized(queryCacheLock) {
+            if (queryCacheModelVersion != modelVersion) {
+                queryCacheModelVersion = modelVersion
+                queryVectorCache.clear()
+            }
+            queryVectorCache[cacheKey] = vec
+        }
+        return vec
+    }
+
+    /**
+     * Computes a quantized 256D query embedding for an authenticated LAN mobile peer so Android/iOS
+     * can search local synced Room vectors with zero on-device ML runtime.
+     */
+    suspend fun embedQueryQuantizedForLan(query: String): Pair<String, ByteArray>? {
+        val trimmed = query.trim()
+        if (trimmed.length < 2) return null
+        val snap = _settings.value
+        if (!snap.isTextReady) return null
+        val version = snap.installedVersion ?: return null
+        val vec = getOrComputeQueryVector(version, trimmed) ?: return null
+        return version to SemanticVectorCodec.quantizeInt8(vec)
     }
 
     override suspend fun searchNotesAndFiles(
@@ -199,7 +276,7 @@ class DesktopSemanticCoordinator(
         if (!snap.isTextReady) return emptyList()
         val version = snap.installedVersion ?: return emptyList()
 
-        val queryVec = runCatching { engine.embedQuery(trimmed) }.getOrNull() ?: return emptyList()
+        val queryVec = getOrComputeQueryVector(version, trimmed) ?: return emptyList()
         val scopedDocs = if (scope == DeepSearchScope.ACTIVE_SPACE) {
             corpus.documents.filter { it.isActiveSpace }
         } else {
@@ -212,18 +289,16 @@ class DesktopSemanticCoordinator(
             for (att in doc.attachments) allowedFileStoredNames += att.storedName
         }
 
-        val rows = vectorDao.getLiveForModel(SEMANTIC_MODEL_ID, version)
+        val rows = vectorCache.getLiveForModel(SEMANTIC_MODEL_ID, version)
         val bestByOwner = HashMap<Pair<String, String>, SemanticSearchHit>()
         for (row in rows) {
             val isNote = row.ownerKind == SEMANTIC_OWNER_NOTE || row.ownerKind == SEMANTIC_OWNER_SEALED_NOTE
             val isFile = row.ownerKind == SEMANTIC_OWNER_FILE || row.ownerKind == SEMANTIC_OWNER_SEALED_FILE
             if (isNote && row.ownerUuid !in allowedNoteUuids) continue
             if (isFile && row.ownerUuid !in allowedFileStoredNames) continue
+            if (!isNote && !isFile) continue
 
-            val (vecBytes, modality, snippet, lineNumber) = extractRowPayload(row) ?: continue
-            val score = SemanticVectorCodec.dotProductQuantized(queryVec, vecBytes)
-            if (score < 0.62f) continue
-
+            val score = SemanticVectorCodec.dotProductQuantized(queryVec, row.vectorBytes)
             val ownerKey = row.ownerKind to row.ownerUuid
             val prev = bestByOwner[ownerKey]
             if (prev == null || score > prev.score) {
@@ -231,14 +306,24 @@ class DesktopSemanticCoordinator(
                     ownerKind = row.ownerKind,
                     ownerUuid = row.ownerUuid,
                     itemKey = row.itemKey,
-                    modality = modality,
+                    modality = row.modality,
                     score = score,
-                    snippet = snippet,
-                    lineNumber = lineNumber,
+                    snippet = row.snippet,
+                    lineNumber = row.lineNumber,
                 )
             }
         }
-        return bestByOwner.values.sortedByDescending { it.score }.take(limit)
+        if (bestByOwner.isEmpty()) return emptyList()
+        val cutoff = SemanticRanking.adaptiveSearchCutoff(
+            allCandidateScores = bestByOwner.values.map { it.score },
+            baseFloor = SemanticRanking.DEFAULT_MIN_SEARCH_FLOOR,
+        )
+        return bestByOwner.values
+            .asSequence()
+            .filter { it.score >= cutoff }
+            .sortedByDescending { it.score }
+            .take(limit)
+            .toList()
     }
 
     override suspend fun searchGalleryFiles(
@@ -252,24 +337,39 @@ class DesktopSemanticCoordinator(
         if (!snap.isTextReady) return emptyMap()
         val version = snap.installedVersion ?: return emptyMap()
 
-        val queryVec = runCatching { engine.embedQuery(trimmed) }.getOrNull() ?: return emptyMap()
+        val queryVec = getOrComputeQueryVector(version, trimmed, task = SemanticQueryTask.SEARCH) ?: return emptyMap()
         val fileByStored = files.associateBy { it.storedName }
-        val rows = vectorDao.getLiveForModel(SEMANTIC_MODEL_ID, version)
+        val rows = vectorCache.getLiveForModel(SEMANTIC_MODEL_ID, version)
         val best = HashMap<String, Pair<Float, SemanticModality>>()
         for (row in rows) {
             if (row.ownerKind != SEMANTIC_OWNER_FILE && row.ownerKind != SEMANTIC_OWNER_SEALED_FILE) continue
             val gf = fileByStored[row.ownerUuid] ?: continue
             if (gf.isSealed && row.containerUuid != gf.containerUuid) continue
-            val (vecBytes, modality, _, _) = extractRowPayload(row) ?: continue
-            val score = SemanticVectorCodec.dotProductQuantized(queryVec, vecBytes)
-            if (score < 0.62f) continue
+            val score = SemanticVectorCodec.dotProductQuantized(queryVec, row.vectorBytes)
             val prev = best[row.ownerUuid]
             if (prev == null || score > prev.first) {
-                best[row.ownerUuid] = score to modality
+                best[row.ownerUuid] = score to row.modality
             }
         }
-        return best.entries.sortedByDescending { it.value.first }.take(limit).associate { it.key to it.value }
+        if (best.isEmpty()) return emptyMap()
+        val cutoff = SemanticRanking.adaptiveSearchCutoff(
+            allCandidateScores = best.values.map { it.first },
+            baseFloor = SemanticRanking.DEFAULT_MIN_SEARCH_FLOOR,
+        )
+        return best.entries
+            .asSequence()
+            .filter { it.value.first >= cutoff }
+            .sortedByDescending { it.value.first }
+            .take(limit)
+            .associate { it.key to it.value }
     }
+
+    override suspend fun findSimilarFiles(
+        targetStoredName: String,
+        files: List<GalleryFile>,
+        limit: Int,
+    ): Map<String, Pair<Float, SemanticModality>> =
+        similarNotesEngine.findSimilarFiles(targetStoredName, files, limit = limit)
 
     override suspend fun findSimilarNotes(openNoteUuid: String, limit: Int): List<SimilarNoteItem> {
         if (!settingsStore.current.showSimilarNotes) return emptyList()
@@ -400,6 +500,8 @@ class DesktopSemanticCoordinator(
 
     override fun removePack(pack: SemanticPackKind) {
         scope.launch(Dispatchers.IO) {
+            clearQueryCache()
+            vectorCache.invalidate()
             engine.unload()
             modelManager.removePack(pack)
             if (pack == SemanticPackKind.VISION) settingsStore.setVisionEnabled(false)
@@ -419,6 +521,8 @@ class DesktopSemanticCoordinator(
         updateJob?.cancel()
         updateJob = scope.launch(Dispatchers.IO) {
             agendaSemanticRanker.clear()
+            clearQueryCache()
+            vectorCache.invalidate()
             engine.unload()
             val res = modelManager.updateInstalledPacks()
             res.onFailure { _lastErrorFlow.value = it.message }

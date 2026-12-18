@@ -151,6 +151,7 @@ import noteelus.composeapp.generated.resources.top_bar_search_count_note_one
 import noteelus.composeapp.generated.resources.top_bar_search_count_occ_many
 import noteelus.composeapp.generated.resources.top_bar_search_count_occ_one
 import noteelus.composeapp.generated.resources.top_bar_search_file_badge
+import noteelus.composeapp.generated.resources.top_bar_search_page_badge
 import noteelus.composeapp.generated.resources.top_bar_search_file_in_note
 import noteelus.composeapp.generated.resources.top_bar_search_hint
 import noteelus.composeapp.generated.resources.top_bar_search_locked_many
@@ -1295,16 +1296,36 @@ private fun DeepSearchOccurrenceRow(
                 Spacer(Modifier.width(8.dp))
                 when {
                     occurrence.kind == DeepSearchResultKind.FILE -> {
-                        Box(
-                            modifier = Modifier
-                                .background(badgeBg, RoundedCornerShape(4.dp))
-                                .padding(horizontal = 6.dp, vertical = 1.dp),
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            Text(
-                                text = stringResource(Res.string.top_bar_search_file_badge),
-                                color = Notee.colors.textMuted,
-                                fontSize = 10.5.sp,
-                            )
+                            occurrence.filePageNumber?.let { pageNum ->
+                                Box(
+                                    modifier = Modifier
+                                        .background(Notee.colors.accent.copy(alpha = 0.13f), RoundedCornerShape(4.dp))
+                                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(Res.string.top_bar_search_page_badge, pageNum),
+                                        color = Notee.colors.accent,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        fontFamily = FontFamily.Monospace,
+                                    )
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .background(badgeBg, RoundedCornerShape(4.dp))
+                                    .padding(horizontal = 6.dp, vertical = 1.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.top_bar_search_file_badge),
+                                    color = Notee.colors.textMuted,
+                                    fontSize = 10.5.sp,
+                                )
+                            }
                         }
                     }
                     occurrence.lineNumber != null -> {

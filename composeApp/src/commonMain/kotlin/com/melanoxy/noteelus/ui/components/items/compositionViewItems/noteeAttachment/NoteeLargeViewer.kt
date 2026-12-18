@@ -82,6 +82,9 @@ class NoteeLargeViewer {
     var openedDirectlyInFullScreen by mutableStateOf(false)
         private set
 
+    var initialPdfPageIndex by mutableStateOf(0)
+        private set
+
     // Its rank in entries, null while closed
     val shown: Int?
         get() {
@@ -97,12 +100,23 @@ class NoteeLargeViewer {
     val shownStableKey: Pair<String, Int>?
         get() = shown?.let { stableKeyAt(entries, it) }
 
-    fun open(itemKey: String, index: Int, fullScreen: Boolean = false) {
+    fun open(itemKey: String, index: Int, fullScreen: Boolean = false, initialPdfPage: Int = 0) {
+        initialPdfPageIndex = initialPdfPage.coerceAtLeast(0)
         shownAt = itemKey to index
         val idx = entries.indexOfFirst { it.itemKey == itemKey && it.index == index }
         shownStableTarget = if (idx >= 0) stableKeyAt(entries, idx) else null
         isFullScreen = fullScreen
         openedDirectlyInFullScreen = fullScreen
+    }
+
+    /**
+     * Opens the first entry whose storage name matches [storedName] (used e.g. when jumping directly
+     * to a specific PDF page from DeepSearch). Returns true if a matching entry was found and opened.
+     */
+    fun openByStoredName(storedName: String, initialPdfPage: Int = 0): Boolean {
+        val target = entries.firstOrNull { it.file.name.equals(storedName, ignoreCase = true) } ?: return false
+        open(target.itemKey, target.index, fullScreen = false, initialPdfPage = initialPdfPage)
+        return true
     }
 
     fun enterFullScreen() {
@@ -123,6 +137,11 @@ class NoteeLargeViewer {
         shownStableTarget = null
         isFullScreen = false
         openedDirectlyInFullScreen = false
+        initialPdfPageIndex = 0
+    }
+
+    fun clearInitialPdfPage() {
+        initialPdfPageIndex = 0
     }
 
     // The next one (1) or the one before (-1); nothing past the first or the last

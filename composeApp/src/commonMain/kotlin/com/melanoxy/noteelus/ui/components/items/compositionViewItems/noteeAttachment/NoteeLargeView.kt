@@ -549,7 +549,11 @@ private fun NoteeLargeContent(
     val counter = if (count > 1) "${at + 1} / $count" else null
     val isPdf = entry.kind == NoteeLargeKind.Pdf
     var pdfInfo by remember(shownStable) { mutableStateOf<PdfDocumentInfo?>(null) }
-    var pdfPageIndex by remember(shownStable) { mutableIntStateOf(0) }
+    var pdfPageIndex by remember(shownStable) {
+        val initial = if (isPdf) viewer.initialPdfPageIndex.coerceAtLeast(0) else 0
+        if (initial > 0) viewer.clearInitialPdfPage()
+        mutableIntStateOf(initial)
+    }
     var pdfPageImage by remember(shownStable) { mutableStateOf<PdfPageImage?>(null) }
     var pdfLoadFinished by remember(shownStable) { mutableStateOf(false) }
     var pdfLoadFailed by remember(shownStable) { mutableStateOf(false) }

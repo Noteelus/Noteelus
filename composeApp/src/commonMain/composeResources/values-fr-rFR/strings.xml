@@ -2289,6 +2289,11 @@
     <string name="notes_map_inspector_indexed_chunks">Indexée · %1$d bloc(s)</string>
     <string name="notes_map_inspector_unindexed">Pas encore indexée</string>
     <string name="notes_map_inspector_media">Média indexé</string>
+    <string name="notes_map_inspector_document">Document indexé</string>
+    <string name="top_bar_search_page_badge">p.%1$d</string>
+    <string name="gallery_similar_files_action">Similaires</string>
+    <string name="gallery_similar_to_chip">Similaires à %1$s</string>
+    <string name="gallery_similar_clear_a11y">Effacer le filtre de fichiers similaires</string>
     <string name="notes_map_inspector_links_stat">%1$d ::note · %2$d sémantiques</string>
     <string name="notes_map_inspector_concepts">Concepts clés</string>
     <string name="notes_map_inspector_vector_label">Empreinte vecteur 256D</string>

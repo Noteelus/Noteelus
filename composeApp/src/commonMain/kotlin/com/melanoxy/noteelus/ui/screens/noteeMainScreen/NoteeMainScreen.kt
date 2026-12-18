@@ -92,6 +92,7 @@ import com.melanoxy.noteelus.data.search.DeepSearchScope
 import com.melanoxy.noteelus.data.semantic.DeepSearchHybridMerger
 import com.melanoxy.noteelus.data.semantic.SemanticModality
 import com.melanoxy.noteelus.data.semantic.SemanticSearchBridge
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.PendingPdfJumpBridge
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
@@ -101,6 +102,7 @@ import noteelus.composeapp.generated.resources.semantic_badge_visual
 import noteelus.composeapp.generated.resources.top_bar_search_file_in_note
 import noteelus.composeapp.generated.resources.top_bar_search_locked_many
 import noteelus.composeapp.generated.resources.top_bar_search_locked_one
+import noteelus.composeapp.generated.resources.top_bar_search_page_badge
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
 import kotlinx.coroutines.launch
 import org.koin.compose.currentKoinScope
@@ -817,6 +819,11 @@ fun NoteeMainScreen(
     val latestOnOpenDeepSearchResult by rememberUpdatedState<(DeepSearchOccurrence, String) -> Unit> { occ, effectiveQuery ->
         sharedComponentViewModel.closeAgenda()
         sharedComponentViewModel.closeNotesMap()
+        if (occ.kind == DeepSearchResultKind.FILE && occ.fileStoredName != null && occ.filePageNumber != null) {
+            PendingPdfJumpBridge.request(occ.noteId, occ.fileStoredName, occ.filePageNumber)
+        } else {
+            PendingPdfJumpBridge.clear()
+        }
         editorViewModel.openNoteAtSearchMatch(
             noteId = occ.noteId,
             query = effectiveQuery,
@@ -1925,6 +1932,17 @@ private fun UnifiedCrossSpaceMatchesList(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false),
+                            )
+                        }
+                        if (occ.kind == DeepSearchResultKind.FILE && occ.filePageNumber != null) {
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = stringResource(Res.string.top_bar_search_page_badge, occ.filePageNumber),
+                                style = NoteeStyle().copy(fontSize = 9.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.accent),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(Notee.colors.accent.copy(alpha = 0.13f))
+                                    .padding(horizontal = 5.dp, vertical = 1.dp),
                             )
                         }
                         if (occ.isSemanticOnly) {

@@ -202,6 +202,7 @@ data class NotesMapLabels(
     val inspectorIndexedChip: (Int) -> String = { chunks -> "Indexed · $chunks chunks" },
     val inspectorUnindexedChip: String = "Not indexed yet",
     val inspectorMediaChip: String = "Indexed media",
+    val inspectorDocumentChip: String = "Indexed document",
     val inspectorLinksStat: (Int, Int) -> String = { explicit, semantic -> "$explicit ::note · $semantic semantic" },
     val inspectorConceptsTitle: String = "Concepts",
     val inspectorVectorLabel: String = "256D vector",
@@ -1534,6 +1535,7 @@ private fun EditorialInspectorBody(
 
             // Quiet inline telemetry subtitle
             val statusText = when {
+                node.kind == NotesMapNodeKind.DOCUMENT -> labels.inspectorDocumentChip
                 node.kind != NotesMapNodeKind.NOTE -> labels.inspectorMediaChip
                 node.isIndexed -> labels.inspectorIndexedChip(node.chunkCount)
                 else -> labels.inspectorUnindexedChip

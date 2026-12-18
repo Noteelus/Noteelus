@@ -82,10 +82,18 @@ class DesktopSettingsSemanticIndex(
         val queryUnit = runCatching { SemanticVectorCodec.truncateAndNormalize(rawQuery, SEMANTIC_DEFAULT_DIMS) }.getOrNull()
             ?: return emptyMap()
 
-        val scores = HashMap<String, Float>(vectors.size)
+        val allScores = HashMap<String, Float>(vectors.size)
         for ((id, bytes) in vectors) {
-            val sim = SemanticVectorCodec.dotProductQuantized(queryUnit, bytes)
-            if (sim >= 0.64f) scores[id] = sim
+            allScores[id] = SemanticVectorCodec.dotProductQuantized(queryUnit, bytes)
+        }
+        val cutoff = SemanticRanking.adaptiveSearchCutoff(
+            allCandidateScores = allScores.values,
+            baseFloor = 0.64f,
+            strongFloor = 0.68f,
+        )
+        val scores = HashMap<String, Float>()
+        for ((id, sim) in allScores) {
+            if (sim >= cutoff) scores[id] = sim
         }
         return scores
     }

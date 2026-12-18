@@ -66,6 +66,12 @@ interface SemanticSearchService {
         limit: Int = 60,
     ): Map<String, Pair<Float, SemanticModality>> = emptyMap()
 
+    suspend fun findSimilarFiles(
+        targetStoredName: String,
+        files: List<GalleryFile>,
+        limit: Int = 24,
+    ): Map<String, Pair<Float, SemanticModality>> = emptyMap()
+
     suspend fun findSimilarNotes(
         openNoteUuid: String,
         limit: Int = 5,
@@ -157,6 +163,12 @@ object SemanticSearchBridge {
         files: List<GalleryFile>,
         limit: Int = 60,
     ): Map<String, Pair<Float, SemanticModality>> = service.searchGalleryFiles(query, files, limit)
+
+    suspend fun findSimilarFiles(
+        targetStoredName: String,
+        files: List<GalleryFile>,
+        limit: Int = 24,
+    ): Map<String, Pair<Float, SemanticModality>> = service.findSimilarFiles(targetStoredName, files, limit)
 
     suspend fun findSimilarNotes(
         openNoteUuid: String,
