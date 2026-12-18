@@ -105,6 +105,11 @@ internal fun shouldSuppressTrayReopenAfterFocusDismiss(
     guardWindowMs: Long = 350L,
 ): Boolean = lastFocusDismissAtMs > 0L && (nowMs - lastFocusDismissAtMs) in 0L..guardWindowMs
 
+internal fun shouldAbortLaunchForMissingScreenPermission(
+    isMacOs: Boolean,
+    hasScreenPermission: Boolean,
+): Boolean = isMacOs && !hasScreenPermission
+
 class DesktopCaptureCoordinator(
     private val koin: Koin,
     private val scope: CoroutineScope,
@@ -179,8 +184,6 @@ class DesktopCaptureCoordinator(
     private var isPreparingSelector: Boolean = false
     @Volatile
     private var isNativeSelectorActive: Boolean = false
-    @Volatile
-    private var stopNativeSelectorEsc: (() -> Unit)? = null
     @Volatile
     private var toastHovered: Boolean = false
     @Volatile
@@ -278,8 +281,6 @@ class DesktopCaptureCoordinator(
         selectorLaunchJob = null
         isPreparingSelector = false
         isNativeSelectorActive = false
-        stopNativeSelectorEsc?.invoke()
-        stopNativeSelectorEsc = null
         platform.cancelNativeRegionSelector()
         _uiState.update {
             it.copy(
@@ -364,8 +365,6 @@ class DesktopCaptureCoordinator(
         selectorLaunchJob = null
         isPreparingSelector = false
         isNativeSelectorActive = false
-        stopNativeSelectorEsc?.invoke()
-        stopNativeSelectorEsc = null
         platform.cancelNativeRegionSelector()
         backgroundSession.end(restorePreviousApp = false)
         clipboardMonitor.stop()
@@ -517,10 +516,15 @@ class DesktopCaptureCoordinator(
         }
     }
 
-    private fun launchSelector(
+    internal fun launchSelector(
         purpose: CaptureOverlayPurpose,
         waitForWindowDismiss: Boolean = false,
+        explicitDismissTitle: String? = null,
     ) {
+        toastDismissJob?.cancel()
+        toastHovered = false
+        _uiState.update { it.copy(silentToast = null) }
+
         val hasPermission = if (isMacOs) {
             platform.hasScreenCapturePermission().also { granted ->
                 if (!granted) platform.requestScreenCapturePermission()
@@ -528,9 +532,24 @@ class DesktopCaptureCoordinator(
         } else {
             true
         }
+        if (shouldAbortLaunchForMissingScreenPermission(isMacOs = isMacOs, hasScreenPermission = hasPermission)) {
+            _uiState.update {
+                it.copy(
+                    popoverVisible = false,
+                    clipboardPaletteVisible = false,
+                    expandedClipboardEntry = null,
+                    quickTextVisible = false,
+                    webClipVisible = false,
+                    editingHiddenForSubCapture = false,
+                )
+            }
+            endBackgroundCaptureIfIdle()
+            showToast(-1L, "", "Autorisez l’enregistrement d’écran pour Noteelus dans Réglages Système")
+            return
+        }
         val cur = _uiState.value
         if (platform.supportsNativeRegionSelector) {
-            val dismissWindowTitle = when {
+            val dismissWindowTitle = explicitDismissTitle ?: when {
                 cur.editingHiddenForSubCapture -> "Annoter la capture"
                 cur.popoverVisible -> "Noteelus Tray"
                 cur.clipboardPaletteVisible -> "Noteelus Presse-papiers"
@@ -559,9 +578,8 @@ class DesktopCaptureCoordinator(
                     selectorScreens = emptyList(),
                 )
             }
-            stopNativeSelectorEsc?.invoke()
-            stopNativeSelectorEsc = DesktopGlobalHotkeyRegistry.registerEscapeKeyListener {
-                cancelSelector()
+            if (backgroundSession.hasActiveSession) {
+                backgroundSession.onCaptureOverlayLaunching()
             }
             isNativeSelectorActive = true
             val freeze = shouldFreezeScreenFor(purpose, isMacOs = isMacOs, hasScreenPermission = hasPermission)
@@ -583,8 +601,6 @@ class DesktopCaptureCoordinator(
                 return
             }
             isNativeSelectorActive = false
-            stopNativeSelectorEsc?.invoke()
-            stopNativeSelectorEsc = null
         }
 
         val shouldWaitForDismiss = waitForWindowDismiss ||
@@ -669,6 +685,10 @@ class DesktopCaptureCoordinator(
         }
     }
 
+    private fun decodePngDimensions(pngBytes: ByteArray): Pair<Int, Int>? = runCatching {
+        SkiaImage.makeFromEncoded(pngBytes).use { it.width to it.height }
+    }.getOrNull()
+
     private suspend fun deliverCapturedScreenshot(artifact: CapturedArtifact.Image) {
         val state = _uiState.value
         if (state.editingHiddenForSubCapture && state.editingArtifact is CapturedArtifact.Image) {
@@ -699,14 +719,19 @@ class DesktopCaptureCoordinator(
                 } else null
                 if (frozenPng != null) {
                     try {
-                        val img = SkiaImage.makeFromEncoded(frozenPng)
-                        val artifact = CapturedArtifact.Image(
-                            pngBytes = frozenPng,
-                            width = img.width,
-                            height = img.height,
-                            fileName = "screenshot-${System.currentTimeMillis()}.png",
-                        )
-                        deliverCapturedScreenshot(artifact)
+                        val dims = decodePngDimensions(frozenPng)
+                        if (dims != null) {
+                            val artifact = CapturedArtifact.Image(
+                                pngBytes = frozenPng,
+                                width = dims.first,
+                                height = dims.second,
+                                fileName = "screenshot-${System.currentTimeMillis()}.png",
+                            )
+                            deliverCapturedScreenshot(artifact)
+                        } else {
+                            _uiState.update { it.copy(editingHiddenForSubCapture = false) }
+                            showToast(-1L, "", "Capture d'écran impossible")
+                        }
                     } finally {
                         endBackgroundCaptureIfIdle()
                     }
@@ -718,14 +743,19 @@ class DesktopCaptureCoordinator(
                     val res = platform.captureRectToPng(sel.x, sel.y, sel.width, sel.height, sel.windowId, tmp.absolutePath)
                     if (res.isSuccess && tmp.isFile && tmp.length() > 0L) {
                         val pngBytes = tmp.readBytes()
-                        val img = SkiaImage.makeFromEncoded(pngBytes)
-                        val artifact = CapturedArtifact.Image(
-                            pngBytes = pngBytes,
-                            width = img.width,
-                            height = img.height,
-                            fileName = "screenshot-${System.currentTimeMillis()}.png",
-                        )
-                        deliverCapturedScreenshot(artifact)
+                        val dims = decodePngDimensions(pngBytes)
+                        if (dims != null) {
+                            val artifact = CapturedArtifact.Image(
+                                pngBytes = pngBytes,
+                                width = dims.first,
+                                height = dims.second,
+                                fileName = "screenshot-${System.currentTimeMillis()}.png",
+                            )
+                            deliverCapturedScreenshot(artifact)
+                        } else {
+                            _uiState.update { it.copy(editingHiddenForSubCapture = false) }
+                            showToast(-1L, "", "Capture d'écran impossible")
+                        }
                     } else {
                         _uiState.update { it.copy(editingHiddenForSubCapture = false) }
                         noteeManager.triggerNoteeSnackBar(
@@ -833,15 +863,19 @@ class DesktopCaptureCoordinator(
                                 }
                             }
                             if (pngBytes != null) {
-                                val img = SkiaImage.makeFromEncoded(pngBytes)
-                                val easelArtifact = CapturedArtifact.Image(
-                                    pngBytes = pngBytes,
-                                    width = img.width,
-                                    height = img.height,
-                                    fileName = "webclip-${System.currentTimeMillis()}.png",
-                                )
-                                copyArtifactToClipboard(easelArtifact)
-                                showToast(-1L, "", "Copié dans le presse-papiers", editableArtifact = easelArtifact)
+                                val dims = decodePngDimensions(pngBytes)
+                                if (dims != null) {
+                                    val easelArtifact = CapturedArtifact.Image(
+                                        pngBytes = pngBytes,
+                                        width = dims.first,
+                                        height = dims.second,
+                                        fileName = "webclip-${System.currentTimeMillis()}.png",
+                                    )
+                                    copyArtifactToClipboard(easelArtifact)
+                                    showToast(-1L, "", "Copié dans le presse-papiers", editableArtifact = easelArtifact)
+                                } else {
+                                    showToast(-1L, "", "Capture webclip impossible")
+                                }
                             }
                         } else {
                             if (frozenPng == null) {
@@ -875,8 +909,6 @@ class DesktopCaptureCoordinator(
     ) {
         if (selectorLaunchToken.get() != token) return
         isNativeSelectorActive = false
-        stopNativeSelectorEsc?.invoke()
-        stopNativeSelectorEsc = null
 
         when (outcome) {
             is NativeSelectorOutcome.Cancelled -> {
@@ -897,38 +929,48 @@ class DesktopCaptureCoordinator(
                                 _uiState.value.editingArtifact is CapturedArtifact.Image
                             val pngBytes = outcome.pngBytes
                             if (pngBytes != null && pngBytes.isNotEmpty()) {
-                                val decoded = if (outcome.imageWidth <= 0 || outcome.imageHeight <= 0) {
-                                    SkiaImage.makeFromEncoded(pngBytes)
-                                } else null
-                                val w = if (outcome.imageWidth > 0) outcome.imageWidth else decoded!!.width
-                                val h = if (outcome.imageHeight > 0) outcome.imageHeight else decoded!!.height
-                                val artifact = CapturedArtifact.Image(
-                                    pngBytes = pngBytes,
-                                    width = w,
-                                    height = h,
-                                    fileName = "screenshot-${System.currentTimeMillis()}.png",
-                                )
-                                if (!isSubCapture && !settings.directSilentSave) {
-                                    backgroundSession.onAuxiliaryOverlayOpening()
+                                val dims = if (outcome.imageWidth > 0 && outcome.imageHeight > 0) {
+                                    outcome.imageWidth to outcome.imageHeight
+                                } else {
+                                    decodePngDimensions(pngBytes)
                                 }
-                                deliverCapturedScreenshot(artifact)
+                                if (dims != null) {
+                                    val artifact = CapturedArtifact.Image(
+                                        pngBytes = pngBytes,
+                                        width = dims.first,
+                                        height = dims.second,
+                                        fileName = "screenshot-${System.currentTimeMillis()}.png",
+                                    )
+                                    if (!isSubCapture && !settings.directSilentSave) {
+                                        backgroundSession.onAuxiliaryOverlayOpening()
+                                    }
+                                    deliverCapturedScreenshot(artifact)
+                                } else {
+                                    _uiState.update { it.copy(editingHiddenForSubCapture = false) }
+                                    showToast(-1L, "", "Capture d'écran impossible")
+                                }
                             } else {
                                 val tmp = File.createTempFile("noteelus-shot-", ".png")
                                 try {
                                     val res = platform.captureRectToPng(sel.x, sel.y, sel.width, sel.height, sel.windowId, tmp.absolutePath)
                                     if (res.isSuccess && tmp.isFile && tmp.length() > 0L) {
                                         val fallbackBytes = tmp.readBytes()
-                                        val img = SkiaImage.makeFromEncoded(fallbackBytes)
-                                        val artifact = CapturedArtifact.Image(
-                                            pngBytes = fallbackBytes,
-                                            width = img.width,
-                                            height = img.height,
-                                            fileName = "screenshot-${System.currentTimeMillis()}.png",
-                                        )
-                                        if (!isSubCapture && !settings.directSilentSave) {
-                                            backgroundSession.onAuxiliaryOverlayOpening()
+                                        val dims = decodePngDimensions(fallbackBytes)
+                                        if (dims != null) {
+                                            val artifact = CapturedArtifact.Image(
+                                                pngBytes = fallbackBytes,
+                                                width = dims.first,
+                                                height = dims.second,
+                                                fileName = "screenshot-${System.currentTimeMillis()}.png",
+                                            )
+                                            if (!isSubCapture && !settings.directSilentSave) {
+                                                backgroundSession.onAuxiliaryOverlayOpening()
+                                            }
+                                            deliverCapturedScreenshot(artifact)
+                                        } else {
+                                            _uiState.update { it.copy(editingHiddenForSubCapture = false) }
+                                            showToast(-1L, "", "Capture d'écran impossible")
                                         }
-                                        deliverCapturedScreenshot(artifact)
                                     } else {
                                         _uiState.update { it.copy(editingHiddenForSubCapture = false) }
                                         showToast(-1L, "", res.exceptionOrNull()?.message ?: "Capture d'écran impossible")
@@ -1000,19 +1042,23 @@ class DesktopCaptureCoordinator(
                                     }
                                 }
                                 if (pngBytes != null) {
-                                    val decoded = if (outcome.imageWidth <= 0 || outcome.imageHeight <= 0 || pngBytes !== preBytes) {
-                                        SkiaImage.makeFromEncoded(pngBytes)
-                                    } else null
-                                    val w = if (outcome.imageWidth > 0 && pngBytes === preBytes) outcome.imageWidth else decoded!!.width
-                                    val h = if (outcome.imageHeight > 0 && pngBytes === preBytes) outcome.imageHeight else decoded!!.height
-                                    val easelArtifact = CapturedArtifact.Image(
-                                        pngBytes = pngBytes,
-                                        width = w,
-                                        height = h,
-                                        fileName = "webclip-${System.currentTimeMillis()}.png",
-                                    )
-                                    copyArtifactToClipboard(easelArtifact)
-                                    showToast(-1L, "", "Copié dans le presse-papiers", editableArtifact = easelArtifact)
+                                    val dims = if (outcome.imageWidth > 0 && outcome.imageHeight > 0 && pngBytes === preBytes) {
+                                        outcome.imageWidth to outcome.imageHeight
+                                    } else {
+                                        decodePngDimensions(pngBytes)
+                                    }
+                                    if (dims != null) {
+                                        val easelArtifact = CapturedArtifact.Image(
+                                            pngBytes = pngBytes,
+                                            width = dims.first,
+                                            height = dims.second,
+                                            fileName = "webclip-${System.currentTimeMillis()}.png",
+                                        )
+                                        copyArtifactToClipboard(easelArtifact)
+                                        showToast(-1L, "", "Copié dans le presse-papiers", editableArtifact = easelArtifact)
+                                    } else {
+                                        showToast(-1L, "", "Capture webclip impossible")
+                                    }
                                 }
                             } else {
                                 val res = webClipService.clipEaselRegion(
@@ -1062,6 +1108,7 @@ class DesktopCaptureCoordinator(
                 return
             }
         }
+        backgroundSession.onAuxiliaryOverlayOpening()
         _uiState.update { it.copy(hudArtifact = artifact) }
     }
 
@@ -1138,32 +1185,37 @@ class DesktopCaptureCoordinator(
     ): Boolean {
         val baseName = artifact.fileName.substringBeforeLast('.').ifBlank { "capture" }
         val platformSettings = parentWindow?.let { FileKitPlatformSettings(it) }
-        val saved = when (artifact) {
-            is CapturedArtifact.Image -> FileKit.saveFile(
-                bytes = artifact.pngBytes,
-                baseName = baseName,
-                extension = artifact.extension,
-                initialDirectory = null,
-                platformSettings = platformSettings,
-            )
-            is CapturedArtifact.Video -> {
-                val target = FileKit.saveFile(
-                    bytes = null,
+        val saved = try {
+            platform.setOverlayModalChildActive("Aperçu capture", true)
+            when (artifact) {
+                is CapturedArtifact.Image -> FileKit.saveFile(
+                    bytes = artifact.pngBytes,
                     baseName = baseName,
                     extension = artifact.extension,
                     initialDirectory = null,
                     platformSettings = platformSettings,
                 )
-                if (target != null) {
-                    val copied = withContext(Dispatchers.IO) {
-                        runCatching {
-                            File(artifact.localPath).copyTo(target.file, overwrite = true)
-                            true
-                        }.getOrDefault(false)
-                    }
-                    if (!copied) null else target
-                } else null
+                is CapturedArtifact.Video -> {
+                    val target = FileKit.saveFile(
+                        bytes = null,
+                        baseName = baseName,
+                        extension = artifact.extension,
+                        initialDirectory = null,
+                        platformSettings = platformSettings,
+                    )
+                    if (target != null) {
+                        val copied = withContext(Dispatchers.IO) {
+                            runCatching {
+                                File(artifact.localPath).copyTo(target.file, overwrite = true)
+                                true
+                            }.getOrDefault(false)
+                        }
+                        if (!copied) null else target
+                    } else null
+                }
             }
+        } finally {
+            platform.setOverlayModalChildActive("Aperçu capture", false)
         }
         if (saved != null) {
             showToast(-1L, "", "Fichier enregistré : ${saved.file.name}")
@@ -1206,13 +1258,18 @@ class DesktopCaptureCoordinator(
         } ?: return false
         val baseName = imageFile.nameWithoutExtension.ifBlank { "clipboard-${entry.createdAtMs}" }
         val platformSettings = parentWindow?.let { FileKitPlatformSettings(it) }
-        val saved = FileKit.saveFile(
-            bytes = pngBytes,
-            baseName = baseName,
-            extension = "png",
-            initialDirectory = null,
-            platformSettings = platformSettings,
-        )
+        val saved = try {
+            platform.setOverlayModalChildActive("Aperçu presse-papiers étendu", true)
+            FileKit.saveFile(
+                bytes = pngBytes,
+                baseName = baseName,
+                extension = "png",
+                initialDirectory = null,
+                platformSettings = platformSettings,
+            )
+        } finally {
+            platform.setOverlayModalChildActive("Aperçu presse-papiers étendu", false)
+        }
         if (saved != null) {
             showToast(-1L, "", "Image enregistrée : ${saved.file.name}")
             return true
@@ -1646,17 +1703,21 @@ class DesktopCaptureCoordinator(
             appearance = appearance,
             onFinished = { pngBytes ->
                 _uiState.update { it.copy(scrollRegion = null) }
-                val img = SkiaImage.makeFromEncoded(pngBytes)
-                val artifact = CapturedArtifact.Image(
-                    pngBytes = pngBytes,
-                    width = img.width,
-                    height = img.height,
-                    fileName = "scroll-${System.currentTimeMillis()}.png",
-                    isScrollCapture = true,
-                )
-                scope.launch {
+                scope.launch(Dispatchers.IO) {
                     try {
-                        presentCapturedArtifact(artifact)
+                        val dims = decodePngDimensions(pngBytes)
+                        if (dims != null) {
+                            val artifact = CapturedArtifact.Image(
+                                pngBytes = pngBytes,
+                                width = dims.first,
+                                height = dims.second,
+                                fileName = "scroll-${System.currentTimeMillis()}.png",
+                                isScrollCapture = true,
+                            )
+                            presentCapturedArtifact(artifact)
+                        } else {
+                            showToast(-1L, "", "Capture défilante impossible")
+                        }
                     } finally {
                         endBackgroundCaptureIfIdle()
                     }
@@ -1681,9 +1742,13 @@ class DesktopCaptureCoordinator(
             onConfigureWindow = { platform.configureOverlayWindow("Enregistrement Noteelus", isScreenOverlay = false) },
         )
 
+        val hudSpecificNoteTitle = settingsSnapshot.defaultDestinationNoteId?.let { id ->
+            settingsSnapshot.availableNotes.firstOrNull { it.noteId == id }?.title?.takeIf { it.isNotBlank() }
+        }
         DesktopPostCaptureHudWindow(
             artifact = state.hudArtifact,
             initialDestKind = settingsSnapshot.defaultDestinationKind,
+            specificNoteTitle = hudSpecificNoteTitle,
             alreadyInClipboard = settingsSnapshot.defaultDestinationKind == CaptureDestinationKind.CLIPBOARD,
             appearance = appearance,
             appLock = appLock,
@@ -1694,7 +1759,9 @@ class DesktopCaptureCoordinator(
             onSaveToFile = { artifact, parentWindow ->
                 saveArtifactToFile(artifact, parentWindow)
             },
-            onCopy = ::copyArtifactToClipboard,
+            onCopy = { artifact ->
+                scope.launch(Dispatchers.IO) { copyArtifactToClipboard(artifact) }
+            },
             onEdit = { artifact ->
                 _uiState.update { it.copy(hudArtifact = null, editingArtifact = artifact) }
             },
@@ -1728,7 +1795,7 @@ class DesktopCaptureCoordinator(
                     isScrollCapture = cur?.isScrollCapture ?: false,
                 )
                 if (settings.defaultDestinationKind == CaptureDestinationKind.CLIPBOARD) {
-                    copyArtifactToClipboard(updated)
+                    scope.launch(Dispatchers.IO) { copyArtifactToClipboard(updated) }
                 }
                 _uiState.update {
                     it.copy(
@@ -1749,7 +1816,7 @@ class DesktopCaptureCoordinator(
                     fileName = File(newPath).name,
                 )
                 if (settings.defaultDestinationKind == CaptureDestinationKind.CLIPBOARD) {
-                    copyArtifactToClipboard(updated)
+                    scope.launch(Dispatchers.IO) { copyArtifactToClipboard(updated) }
                 }
                 _uiState.update { it.copy(editingArtifact = null, hudArtifact = updated) }
                 if (cur != null && cur.localPath != newPath) {
@@ -1803,8 +1870,13 @@ class DesktopCaptureCoordinator(
                         pendingEaselDestKind = destKind,
                     )
                 }
-                launchSelector(CaptureOverlayPurpose.WEBCLIP_EASEL, waitForWindowDismiss = true)
+                launchSelector(
+                    purpose = CaptureOverlayPurpose.WEBCLIP_EASEL,
+                    waitForWindowDismiss = true,
+                    explicitDismissTitle = "Noteelus Webclip",
+                )
             },
+            onConfigureWindow = { platform.configureOverlayWindow("Noteelus Webclip", isScreenOverlay = false) },
             onDismiss = {
                 _uiState.update { it.copy(webClipVisible = false) }
                 endBackgroundCaptureIfIdle()

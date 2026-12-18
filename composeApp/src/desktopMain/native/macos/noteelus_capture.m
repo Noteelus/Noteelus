@@ -423,10 +423,26 @@ static BOOL ncap_is_capture_window_title(NSString *title) {
             @"Noteelus Webclip",
             @"Noteelus Scroll Capture",
             @"Noteelus Scroll Border",
+            @"Noteelus Agenda Reminder",
+            @"Noteelus MCP Activity",
+            @"Noteelus Quick-Fill",
             nil
         ];
     });
     return [captureTitles containsObject:title];
+}
+
+static NSSet<NSNumber *> *ncap_collect_capture_overlay_window_numbers_on_main(NSString *extraDismissTitle) {
+    NSMutableSet<NSNumber *> *nums = [NSMutableSet set];
+    for (NSWindow *win in [NSApp windows]) {
+        NSInteger wn = win.windowNumber;
+        if (wn <= 0) continue;
+        if (ncap_is_capture_window_title(win.title) ||
+            (extraDismissTitle.length > 0 && [win.title isEqualToString:extraDismissTitle])) {
+            [nums addObject:@((uint32_t)wn)];
+        }
+    }
+    return nums;
 }
 
 int32_t ncap_is_app_frontmost(void) {
@@ -587,32 +603,89 @@ void ncap_start_outside_click_monitor(const char *ownerTitleUtf8, ncap_void_cb c
     });
 }
 
+static NSObject *ncap_sc_cache_lock(void) {
+    static NSObject *lock = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        lock = [NSObject new];
+    });
+    return lock;
+}
+
+static NSMutableSet<NSNumber *> *gScrollOverlayWinNums = nil;
+static void ncap_sc_invalidate_display_cache(void);
+static BOOL ncap_has_active_or_pending_selector_on_main(void);
+
+static NSInteger ncap_screen_overlay_window_level(void) {
+    return (NSInteger)CGWindowLevelForKey(kCGAssistiveTechHighWindowLevelKey);
+}
+
 void ncap_configure_overlay_window(const char *windowTitleUtf8, int32_t levelKind) {
     if (!windowTitleUtf8) return;
     NSString *target = [NSString stringWithUTF8String:windowTitleUtf8];
     if (target.length == 0) return;
     ncap_run_on_main_async(^{
-        NSInteger targetLevel = (levelKind == 1) ? NSScreenSaverWindowLevel : NSStatusWindowLevel;
+        BOOL isModalChild = (levelKind == 2);
+        NSInteger targetLevel = isModalChild
+            ? NSNormalWindowLevel
+            : ((levelKind == 1) ? ncap_screen_overlay_window_level() : NSStatusWindowLevel);
         NSWindowCollectionBehavior behavior =
             NSWindowCollectionBehaviorCanJoinAllSpaces |
             NSWindowCollectionBehaviorFullScreenAuxiliary |
             NSWindowCollectionBehaviorTransient;
+        BOOL isScrollBorder = [target isEqualToString:@"Noteelus Scroll Border"];
+        BOOL isScrollCapture = [target isEqualToString:@"Noteelus Scroll Capture"];
+        BOOL isScrollOverlay = isScrollBorder || isScrollCapture;
+        BOOL selectorActive = ncap_has_active_or_pending_selector_on_main();
+        BOOL addedScrollWin = NO;
+        NSMutableSet<NSNumber *> *visibleScrollNums = [NSMutableSet set];
+
         for (NSWindow *win in [NSApp windows]) {
-            if ([win.title isEqualToString:target]) {
-                win.collectionBehavior = behavior;
-                win.hidesOnDeactivate = NO;
-                win.acceptsMouseMovedEvents = YES;
-                win.level = targetLevel;
-                if (levelKind == 0) {
-                    win.animationBehavior = NSWindowAnimationBehaviorNone;
-                    win.hasShadow = NO;
-                }
-                if ([target isEqualToString:@"Noteelus Scroll Border"]) {
-                    win.hasShadow = NO;
-                    win.ignoresMouseEvents = YES;
-                    win.sharingType = NSWindowSharingNone;
-                }
+            BOOL match = [win.title isEqualToString:target];
+            if (win.isVisible && win.windowNumber > 0 &&
+                ([win.title isEqualToString:@"Noteelus Scroll Border"] ||
+                 [win.title isEqualToString:@"Noteelus Scroll Capture"])) {
+                [visibleScrollNums addObject:@((uint32_t)win.windowNumber)];
+            }
+            if (!match) continue;
+            win.collectionBehavior = behavior;
+            win.hidesOnDeactivate = NO;
+            win.acceptsMouseMovedEvents = YES;
+            win.level = targetLevel;
+            if (levelKind == 0) {
+                win.animationBehavior = NSWindowAnimationBehaviorNone;
+                win.hasShadow = NO;
+            }
+            if (isScrollBorder) {
+                win.hasShadow = NO;
+                win.ignoresMouseEvents = YES;
+                win.sharingType = NSWindowSharingNone;
+            } else if (isScrollCapture) {
+                win.sharingType = NSWindowSharingNone;
+            }
+            if (isScrollOverlay && win.windowNumber > 0) {
+                [visibleScrollNums addObject:@((uint32_t)win.windowNumber)];
+            }
+            if (!isModalChild && win.isVisible && (!selectorActive || isScrollOverlay || levelKind == 1)) {
                 [win orderFrontRegardless];
+            }
+        }
+
+        if (isScrollOverlay) {
+            @synchronized(ncap_sc_cache_lock()) {
+                if (!gScrollOverlayWinNums) {
+                    gScrollOverlayWinNums = [NSMutableSet set];
+                }
+                for (NSNumber *wn in visibleScrollNums) {
+                    if (![gScrollOverlayWinNums containsObject:wn]) {
+                        [gScrollOverlayWinNums addObject:wn];
+                        addedScrollWin = YES;
+                    }
+                }
+                [gScrollOverlayWinNums intersectSet:visibleScrollNums];
+            }
+            if (addedScrollWin) {
+                ncap_sc_invalidate_display_cache();
             }
         }
     });
@@ -630,11 +703,12 @@ void ncap_configure_screen_overlay_window(const char *windowTitleUtf8, double x,
         NSScreen *primary = [NSScreen screens].firstObject;
         CGFloat primaryH = primary ? primary.frame.size.height : 1080.0;
         NSRect exactFrame = NSMakeRect(x, primaryH - (y + h), fmax(1.0, w), fmax(1.0, h));
+        NSInteger overlayLevel = ncap_screen_overlay_window_level();
         for (NSWindow *win in [NSApp windows]) {
             if ([win.title isEqualToString:target]) {
                 win.collectionBehavior = behavior;
                 win.hidesOnDeactivate = NO;
-                win.level = NSScreenSaverWindowLevel;
+                win.level = overlayLevel;
                 [win setFrame:exactFrame display:YES];
                 [win orderFrontRegardless];
             }
@@ -712,20 +786,13 @@ int32_t ncap_list_windows(char *outJson, int32_t outCap) {
 @end
 
 static NSArray *gCachedScDisplays = nil;
+static NSArray *gCachedScWindows = nil;
 static CFAbsoluteTime gCachedScDisplaysAt = 0.0;
-
-static NSObject *ncap_sc_cache_lock(void) {
-    static NSObject *lock = nil;
-    static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{
-        lock = [NSObject new];
-    });
-    return lock;
-}
 
 static void ncap_sc_invalidate_display_cache(void) {
     @synchronized(ncap_sc_cache_lock()) {
         gCachedScDisplays = nil;
+        gCachedScWindows = nil;
         gCachedScDisplaysAt = 0.0;
     }
 }
@@ -786,6 +853,7 @@ static SCShareableContent *ncap_sck_fetch_content_sync(double timeoutSec, NSErro
     if (result && result.displays.count > 0) {
         @synchronized(ncap_sc_cache_lock()) {
             gCachedScDisplays = [result.displays copy];
+            gCachedScWindows = [result.windows copy];
             gCachedScDisplaysAt = CFAbsoluteTimeGetCurrent();
         }
     }
@@ -882,9 +950,9 @@ static CGImageRef ncap_capture_window_cgimage_sync(uint32_t windowId, NSError **
             }
             SCContentFilter *filter = [[SCContentFilter alloc] initWithDesktopIndependentWindow:target];
             if (!filter) return NULL;
-            CGRect frame = target.frame;
+            CGRect frame = filter.contentRect;
             if (frame.size.width < 1.0 || frame.size.height < 1.0) {
-                frame = filter.contentRect;
+                frame = target.frame;
             }
             double scale = (filter.pointPixelScale > 0.f) ? (double)filter.pointPixelScale : 2.0;
             SCStreamConfiguration *cfg = [SCStreamConfiguration new];
@@ -927,12 +995,31 @@ static CGImageRef ncap_capture_rect_cgimage_sync(
                 NSArray<SCWindow *> *allWindows = nil;
                 BOOL usedCache = NO;
 
-                if (attempt == 0 && allowDisplayCache && excludedWindowNumbers.count == 0) {
+                if (attempt == 0 && allowDisplayCache) {
                     @synchronized(ncap_sc_cache_lock()) {
                         if (gCachedScDisplays.count > 0 &&
                             (CFAbsoluteTimeGetCurrent() - gCachedScDisplaysAt) < 1.5) {
-                            displays = gCachedScDisplays;
-                            usedCache = YES;
+                            if (excludedWindowNumbers.count == 0) {
+                                displays = gCachedScDisplays;
+                                usedCache = YES;
+                            } else if (gCachedScWindows.count > 0) {
+                                NSMutableSet<NSNumber *> *cachedIds = [NSMutableSet setWithCapacity:gCachedScWindows.count];
+                                for (SCWindow *w in gCachedScWindows) {
+                                    [cachedIds addObject:@(w.windowID)];
+                                }
+                                BOOL allFound = YES;
+                                for (NSNumber *exId in excludedWindowNumbers) {
+                                    if (![cachedIds containsObject:exId]) {
+                                        allFound = NO;
+                                        break;
+                                    }
+                                }
+                                if (allFound) {
+                                    displays = gCachedScDisplays;
+                                    allWindows = gCachedScWindows;
+                                    usedCache = YES;
+                                }
+                            }
                         }
                     }
                 }
@@ -1066,7 +1153,13 @@ int32_t ncap_capture_rect_bgra(
 ) {
     if (!outBgra || outCap <= 0) return 0;
     CGRect rect = CGRectMake(x, y, fmax(1.0, w), fmax(1.0, h));
-    CGImageRef cgImg = ncap_capture_rect_cgimage_sync(rect, NO, nil, YES, nil);
+    NSSet<NSNumber *> *scrollExcluded = nil;
+    @synchronized(ncap_sc_cache_lock()) {
+        if (gScrollOverlayWinNums.count > 0) {
+            scrollExcluded = [gScrollOverlayWinNums copy];
+        }
+    }
+    CGImageRef cgImg = ncap_capture_rect_cgimage_sync(rect, NO, scrollExcluded, YES, nil);
     if (!cgImg) return 0;
     int32_t iw = (int32_t)CGImageGetWidth(cgImg);
     int32_t ih = (int32_t)CGImageGetHeight(cgImg);
@@ -1465,6 +1558,7 @@ typedef NS_ENUM(NSInteger, NcapChipAction) {
                   screenIndex:(NSUInteger)screenIndex
                 screenCgFrame:(CGRect)cgFrame
                   topBarInset:(CGFloat)topInset
+                 backingScale:(CGFloat)backingScale
                   frozenImage:(CGImageRef)frozenImg;
 - (BOOL)isPointOverToolbar:(NSPoint)localPt;
 - (NSCursor *)desiredCursorForLocalPoint:(NSPoint)localPt;
@@ -1510,6 +1604,14 @@ typedef NS_ENUM(NSInteger, NcapChipAction) {
 static NcapSelectorSession *gActiveSelectorSession = nil;
 static uint64_t gNextSelectorToken = 1;
 static ncap_selector_result_cb gPendingSelectorCb = NULL;
+static EventHotKeyRef gSelectorEscHotKeyRef = NULL;
+static EventHandlerRef gSelectorEscEventHandlerRef = NULL;
+
+static BOOL ncap_has_active_or_pending_selector_on_main(void) {
+    return (gActiveSelectorSession != nil || gPendingSelectorCb != NULL);
+}
+
+void ncap_selector_cancel(void);
 
 static NSCursor *ncap_window_capture_cursor(void) {
     static NSCursor *cursor = nil;
@@ -1586,14 +1688,21 @@ static OSStatus ncap_selector_space_hotkey_handler(EventHandlerCallRef nextHandl
         NULL,
         &hkId
     );
-    if (status != noErr || hkId.signature != 'NTLS' || hkId.id != 1) {
-        return eventNotHandledErr;
-    }
-    NcapSelectorSession *sess = gActiveSelectorSession;
-    if (!sess || sess.finished) {
+    if (status != noErr || hkId.signature != 'NTLS') {
         return eventNotHandledErr;
     }
     UInt32 kind = GetEventKind(event);
+    if (hkId.id == 3 && kind == kEventHotKeyPressed) {
+        if (ncap_has_active_or_pending_selector_on_main()) {
+            ncap_selector_cancel();
+            return noErr;
+        }
+        return eventNotHandledErr;
+    }
+    NcapSelectorSession *sess = gActiveSelectorSession;
+    if (!sess || sess.finished || hkId.id != 1) {
+        return eventNotHandledErr;
+    }
     if (kind == kEventHotKeyPressed) {
         [sess handleSpaceKeyDown];
         return noErr;
@@ -1602,6 +1711,37 @@ static OSStatus ncap_selector_space_hotkey_handler(EventHandlerCallRef nextHandl
         return noErr;
     }
     return eventNotHandledErr;
+}
+
+static void ncap_install_selector_escape_hotkey_on_main(void) {
+    if (gSelectorEscHotKeyRef != NULL) return;
+    EventTargetRef appTarget = GetApplicationEventTarget();
+    if (!appTarget) return;
+    EventTypeSpec escSpecs[1] = {
+        { kEventClassKeyboard, kEventHotKeyPressed },
+    };
+    EventHandlerRef handlerRef = NULL;
+    if (InstallEventHandler(appTarget, ncap_selector_space_hotkey_handler, 1, escSpecs, NULL, &handlerRef) == noErr) {
+        EventHotKeyID hkId = { 'NTLS', 3 };
+        EventHotKeyRef hkRef = NULL;
+        if (RegisterEventHotKey(kVK_Escape, 0, hkId, appTarget, 0, &hkRef) == noErr) {
+            gSelectorEscEventHandlerRef = handlerRef;
+            gSelectorEscHotKeyRef = hkRef;
+        } else {
+            RemoveEventHandler(handlerRef);
+        }
+    }
+}
+
+static void ncap_remove_selector_escape_hotkey_on_main(void) {
+    if (gSelectorEscHotKeyRef) {
+        UnregisterEventHotKey(gSelectorEscHotKeyRef);
+        gSelectorEscHotKeyRef = NULL;
+    }
+    if (gSelectorEscEventHandlerRef) {
+        RemoveEventHandler(gSelectorEscEventHandlerRef);
+        gSelectorEscEventHandlerRef = NULL;
+    }
 }
 
 static CGRect ncap_screen_to_cg_rect(NSScreen *screen) {
@@ -1614,6 +1754,7 @@ static CGRect ncap_screen_to_cg_rect(NSScreen *screen) {
 
 static void ncap_capture_screens_async(
     NSArray<NSDictionary *> *screenSpecs,
+    NSSet<NSNumber *> *excludedWindowNumbers,
     double timeoutSec,
     void (^completionOnMain)(NSDictionary<NSNumber *, id> *frozenByDisplayId)
 ) {
@@ -1622,6 +1763,7 @@ static void ncap_capture_screens_async(
         return;
     }
 
+    NSMutableDictionary<NSNumber *, id> *partialResults = [NSMutableDictionary dictionaryWithCapacity:screenSpecs.count];
     __block BOOL finishedOnMain = NO;
     void (^deliverOnMain)(NSDictionary<NSNumber *, id> *) = ^(NSDictionary<NSNumber *, id> *map) {
         ncap_run_on_main_async(^{
@@ -1635,7 +1777,11 @@ static void ncap_capture_screens_async(
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, timeoutNs), dispatch_get_main_queue(), ^{
         if (finishedOnMain) return;
         finishedOnMain = YES;
-        completionOnMain(@{});
+        NSDictionary<NSNumber *, id> *snapshot = nil;
+        @synchronized(partialResults) {
+            snapshot = [partialResults copy];
+        }
+        completionOnMain(snapshot ?: @{});
     });
 
 #if __has_include(<ScreenCaptureKit/ScreenCaptureKit.h>)
@@ -1654,9 +1800,17 @@ static void ncap_capture_screens_async(
                 }
                 @synchronized(ncap_sc_cache_lock()) {
                     gCachedScDisplays = [sc.displays copy];
+                    gCachedScWindows = [sc.windows copy];
                     gCachedScDisplaysAt = CFAbsoluteTimeGetCurrent();
                 }
-                NSMutableDictionary<NSNumber *, id> *results = [NSMutableDictionary dictionaryWithCapacity:screenSpecs.count];
+                NSMutableArray<SCWindow *> *excluded = [NSMutableArray array];
+                if (excludedWindowNumbers.count > 0 && sc.windows.count > 0) {
+                    for (SCWindow *win in sc.windows) {
+                        if ([excludedWindowNumbers containsObject:@(win.windowID)]) {
+                            [excluded addObject:win];
+                        }
+                    }
+                }
                 dispatch_group_t grp = dispatch_group_create();
                 for (NSDictionary *spec in screenSpecs) {
                     CGDirectDisplayID targetId = (CGDirectDisplayID)[spec[@"displayID"] unsignedIntValue];
@@ -1673,7 +1827,7 @@ static void ncap_capture_screens_async(
                     }
                     if (!picked) continue;
 
-                    SCContentFilter *filter = [[SCContentFilter alloc] initWithDisplay:picked excludingWindows:@[]];
+                    SCContentFilter *filter = [[SCContentFilter alloc] initWithDisplay:picked excludingWindows:excluded];
                     if (!filter) continue;
                     double scale = (specScale > 0.0)
                         ? specScale
@@ -1692,8 +1846,8 @@ static void ncap_capture_screens_async(
                                               completionHandler:^(CGImageRef captured, NSError *serr) {
                         if (captured) {
                             id boxed = (__bridge_transfer id)CGImageRetain(captured);
-                            @synchronized(results) {
-                                results[key] = boxed;
+                            @synchronized(partialResults) {
+                                partialResults[key] = boxed;
                             }
                         }
                         dispatch_group_leave(grp);
@@ -1701,8 +1855,8 @@ static void ncap_capture_screens_async(
                 }
                 dispatch_group_notify(grp, dispatch_get_main_queue(), ^{
                     NSDictionary<NSNumber *, id> *snapshot = nil;
-                    @synchronized(results) {
-                        snapshot = [results copy];
+                    @synchronized(partialResults) {
+                        snapshot = [partialResults copy];
                     }
                     deliverOnMain(snapshot);
                 });
@@ -1715,7 +1869,6 @@ static void ncap_capture_screens_async(
     // macOS 11-13 fallback: run off the main thread so AppKit/AWT can never hang
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         @autoreleasepool {
-            NSMutableDictionary<NSNumber *, id> *results = [NSMutableDictionary dictionaryWithCapacity:screenSpecs.count];
             for (NSDictionary *spec in screenSpecs) {
                 NSNumber *key = spec[@"displayID"];
                 CGRect cgFrame = CGRectMake(
@@ -1731,10 +1884,17 @@ static void ncap_capture_screens_async(
                     kCGWindowImageBestResolution
                 );
                 if (img) {
-                    results[key] = (__bridge_transfer id)img;
+                    id boxed = (__bridge_transfer id)img;
+                    @synchronized(partialResults) {
+                        partialResults[key] = boxed;
+                    }
                 }
             }
-            deliverOnMain(results);
+            NSDictionary<NSNumber *, id> *snapshot = nil;
+            @synchronized(partialResults) {
+                snapshot = [partialResults copy];
+            }
+            deliverOnMain(snapshot);
         }
     });
 }
@@ -1747,7 +1907,7 @@ static void ncap_capture_screens_async(
         _session = session;
         self.appearance = [NSAppearance appearanceNamed:NSAppearanceNameVibrantDark];
         self.material = NSVisualEffectMaterialHUDWindow;
-        self.blendingMode = NSVisualEffectBlendingModeBehindWindow;
+        self.blendingMode = NSVisualEffectBlendingModeWithinWindow;
         self.state = NSVisualEffectStateActive;
         self.wantsLayer = YES;
         self.layer.cornerRadius = 12.0;
@@ -1846,6 +2006,7 @@ static void ncap_capture_screens_async(
                   screenIndex:(NSUInteger)screenIndex
                 screenCgFrame:(CGRect)cgFrame
                   topBarInset:(CGFloat)topInset
+                 backingScale:(CGFloat)backingScale
                   frozenImage:(CGImageRef)frozenImg {
     self = [super initWithFrame:frame];
     if (self) {
@@ -1855,12 +2016,15 @@ static void ncap_capture_screens_async(
         _topBarInset = topInset;
         _frozenImage = frozenImg ? CGImageRetain(frozenImg) : NULL;
 
+        CGFloat scale = (backingScale > 0.0) ? backingScale : 2.0;
         self.wantsLayer = YES;
         CALayer *root = self.layer;
+        root.contentsScale = scale;
 
         CALayer *backdrop = [CALayer layer];
         backdrop.frame = self.bounds;
         backdrop.contentsGravity = kCAGravityResize;
+        backdrop.contentsScale = scale;
         if (_frozenImage) {
             backdrop.contents = (__bridge id)_frozenImage;
         }
@@ -1869,6 +2033,7 @@ static void ncap_capture_screens_async(
 
         CAShapeLayer *scrim = [CAShapeLayer layer];
         scrim.frame = self.bounds;
+        scrim.contentsScale = scale;
         scrim.fillRule = kCAFillRuleEvenOdd;
         scrim.fillColor = [NSColor colorWithWhite:0.0 alpha:0.34].CGColor;
         [root addSublayer:scrim];
@@ -1876,6 +2041,7 @@ static void ncap_capture_screens_async(
 
         CAShapeLayer *guides = [CAShapeLayer layer];
         guides.frame = self.bounds;
+        guides.contentsScale = scale;
         guides.strokeColor = [NSColor colorWithWhite:1.0 alpha:0.26].CGColor;
         guides.lineWidth = 1.0;
         guides.fillColor = nil;
@@ -1884,6 +2050,7 @@ static void ncap_capture_screens_async(
 
         CAShapeLayer *outer = [CAShapeLayer layer];
         outer.frame = self.bounds;
+        outer.contentsScale = scale;
         outer.strokeColor = [NSColor colorWithWhite:0.0 alpha:0.42].CGColor;
         outer.lineWidth = 2.5;
         outer.fillColor = nil;
@@ -1892,6 +2059,7 @@ static void ncap_capture_screens_async(
 
         CAShapeLayer *inner = [CAShapeLayer layer];
         inner.frame = self.bounds;
+        inner.contentsScale = scale;
         inner.strokeColor = [NSColor colorWithRed:0.294 green:0.639 blue:1.0 alpha:0.95].CGColor;
         inner.lineWidth = 1.5;
         inner.fillColor = nil;
@@ -1919,6 +2087,17 @@ static void ncap_capture_screens_async(
         [self updateOverlayLayers];
     }
     return self;
+}
+
+- (void)viewDidChangeBackingProperties {
+    [super viewDidChangeBackingProperties];
+    CGFloat scale = (self.window && self.window.backingScaleFactor > 0.0) ? self.window.backingScaleFactor : 2.0;
+    self.layer.contentsScale = scale;
+    self.backdropLayer.contentsScale = scale;
+    self.scrimLayer.contentsScale = scale;
+    self.guidesLayer.contentsScale = scale;
+    self.selectionOuterLayer.contentsScale = scale;
+    self.selectionInnerLayer.contentsScale = scale;
 }
 
 - (void)dealloc {
@@ -2138,6 +2317,11 @@ static void ncap_capture_screens_async(
 
 - (void)mouseMoved:(NSEvent *)event {
     NSPoint local = [self convertPoint:event.locationInWindow fromView:nil];
+    if (self.session.spaceKeyHeld &&
+        !CGEventSourceKeyState(kCGEventSourceStateCombinedSessionState, kVK_Space)) {
+        self.session.spaceKeyHeld = NO;
+        self.session.spacePressed = NO;
+    }
     self.hasPointer = YES;
     self.pointerLocal = local;
     [self.session setActiveScreen:self.screenIndex];
@@ -2163,6 +2347,8 @@ static void ncap_capture_screens_async(
     [self.session setActiveScreen:self.screenIndex];
 
     if (self.session.subMode == NCAP_SUBMODE_AREA) {
+        self.session.spacePressed = NO;
+        self.session.spaceKeyHeld = CGEventSourceKeyState(kCGEventSourceStateCombinedSessionState, kVK_Space);
         NSPoint clamped = [self clampLocalPoint:local];
         self.isDragging = YES;
         self.dragStartLocal = clamped;
@@ -2183,7 +2369,13 @@ static void ncap_capture_screens_async(
     if (!self.isDragging || self.session.subMode != NCAP_SUBMODE_AREA) return;
     NSPoint raw = [self convertPoint:event.locationInWindow fromView:nil];
     NSPoint clamped = [self clampLocalPoint:raw];
-    if (self.session.spacePressed) {
+    BOOL spaceStillDown = self.session.spacePressed &&
+        CGEventSourceKeyState(kCGEventSourceStateCombinedSessionState, kVK_Space);
+    if (self.session.spacePressed && !spaceStillDown) {
+        self.session.spacePressed = NO;
+        self.session.spaceKeyHeld = NO;
+    }
+    if (spaceStillDown) {
         CGFloat dx = clamped.x - self.lastDragLocal.x;
         CGFloat dy = clamped.y - self.lastDragLocal.y;
         CGFloat minX = fmin(self.dragStartLocal.x, self.dragEndLocal.x);
@@ -2206,9 +2398,13 @@ static void ncap_capture_screens_async(
 - (void)mouseUp:(NSEvent *)event {
     if (!self.isDragging || self.session.subMode != NCAP_SUBMODE_AREA) return;
     NSPoint raw = [self convertPoint:event.locationInWindow fromView:nil];
-    if (!self.session.spacePressed) {
+    BOOL spaceStillDown = self.session.spacePressed &&
+        CGEventSourceKeyState(kCGEventSourceStateCombinedSessionState, kVK_Space);
+    if (!spaceStillDown) {
         self.dragEndLocal = [self clampLocalPoint:raw];
     }
+    self.session.spacePressed = NO;
+    self.session.spaceKeyHeld = CGEventSourceKeyState(kCGEventSourceStateCombinedSessionState, kVK_Space);
     NSRect sel = [self normalizedDragRect];
     self.isDragging = NO;
     if (sel.size.width >= 12.0 && sel.size.height >= 12.0) {
@@ -2283,6 +2479,9 @@ static void ncap_capture_screens_async(
     [[NSCursor arrowCursor] set];
     if (gActiveSelectorSession == self) {
         gActiveSelectorSession = nil;
+    }
+    if (gPendingSelectorCb == NULL) {
+        ncap_remove_selector_escape_hotkey_on_main();
     }
 }
 
@@ -2376,6 +2575,11 @@ static void ncap_capture_screens_async(
         CGFloat y = targetView.bounds.size.height - targetView.topBarInset - tb.frame.size.height;
         tb.frame = NSMakeRect(x, fmax(16.0, y), tb.frame.size.width, tb.frame.size.height);
     }
+    if ([NSApp isActive] && index < self.panels.count && targetView) {
+        NcapSelectorPanel *targetPanel = self.panels[index];
+        [targetPanel makeKeyWindow];
+        [targetPanel makeFirstResponder:targetView];
+    }
 }
 
 - (void)ensureWindowListLoaded {
@@ -2392,10 +2596,16 @@ static void ncap_capture_screens_async(
             if (!wid || [self.excludedWindowNumbers containsObject:wid]) continue;
             NSInteger layer = [info[(id)kCGWindowLayer] integerValue];
             if (layer != 0 && layer != 3 && layer != 8) continue;
+            NSNumber *sharingNum = info[(id)kCGWindowSharingState];
+            if (sharingNum && sharingNum.integerValue == kCGWindowSharingNone) continue;
             NSNumber *alphaNum = info[(id)kCGWindowAlpha];
             if (alphaNum && alphaNum.doubleValue <= 0.01) continue;
             NSString *owner = info[(id)kCGWindowOwnerName] ?: @"";
             if ([owner isEqualToString:@"Window Server"]) continue;
+            if (layer != 0) {
+                NSString *winName = info[(id)kCGWindowName] ?: @"";
+                if (winName.length == 0) continue;
+            }
             NSDictionary *boundsDict = info[(id)kCGWindowBounds];
             CGRect rect = CGRectZero;
             if (!CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)boundsDict, &rect)) continue;
@@ -2727,6 +2937,7 @@ static void ncap_show_selector_panels_on_main(
 
     NSArray<NSScreen *> *screens = [NSScreen screens];
     if (screens.count == 0) {
+        ncap_remove_selector_escape_hotkey_on_main();
         if (cb) {
             dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_HIGH, 0), ^{
                 cb(-1, 0, 0, 0, 0, 0, initialVideoFormat, initialAudioSource, 0, 0, 0, 0, NULL, 0, 0, 0, NULL, "No display available");
@@ -2760,12 +2971,14 @@ static void ncap_show_selector_panels_on_main(
         NSWindowCollectionBehaviorStationary |
         NSWindowCollectionBehaviorIgnoresCycle;
 
+    NSInteger overlayLevel = ncap_screen_overlay_window_level();
     for (NSUInteger i = 0; i < screens.count; i++) {
         NSScreen *scr = screens[i];
         NSRect frame = scr.frame;
         CGRect cgFrame = ncap_screen_to_cg_rect(scr);
         CGFloat menuInset = frame.size.height - (scr.visibleFrame.size.height + (scr.visibleFrame.origin.y - frame.origin.y));
         CGFloat topInset = fmax(menuInset + 12.0, 48.0);
+        CGFloat backingScale = (scr.backingScaleFactor > 0.0) ? scr.backingScaleFactor : 2.0;
         NSNumber *screenNum = scr.deviceDescription[@"NSScreenNumber"];
         CGDirectDisplayID dispId = screenNum ? (CGDirectDisplayID)screenNum.unsignedIntValue : CGMainDisplayID();
         id imgObj = frozenByDisplayId[@(dispId)];
@@ -2775,13 +2988,13 @@ static void ncap_show_selector_panels_on_main(
                                                                         styleMask:(NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel)
                                                                           backing:NSBackingStoreBuffered
                                                                             defer:NO];
-        panel.level = NSScreenSaverWindowLevel;
+        // Note: do NOT set panel.floatingPanel = YES because AppKit resets panel.level to NSFloatingWindowLevel (3).
+        panel.level = overlayLevel;
         panel.hidesOnDeactivate = NO;
         panel.backgroundColor = [NSColor clearColor];
         panel.opaque = NO;
         panel.hasShadow = NO;
         panel.acceptsMouseMovedEvents = YES;
-        panel.floatingPanel = YES;
         panel.becomesKeyOnlyIfNeeded = NO;
         panel.animationBehavior = NSWindowAnimationBehaviorNone;
         panel.collectionBehavior = behavior;
@@ -2791,6 +3004,7 @@ static void ncap_show_selector_panels_on_main(
                                                              screenIndex:i
                                                            screenCgFrame:cgFrame
                                                              topBarInset:topInset
+                                                            backingScale:backingScale
                                                              frozenImage:frozenImg];
         panel.contentView = view;
         [panel setFrame:frame display:YES];
@@ -2813,6 +3027,7 @@ static void ncap_show_selector_panels_on_main(
         }
         [v animateScrimIn];
     }
+    [sess refreshPointerHoverOnMain];
 
     EventTargetRef appTarget = GetApplicationEventTarget();
     if (appTarget) {
@@ -2869,6 +3084,7 @@ static void ncap_present_selector_on_main(
     int32_t freezeScreen,
     int32_t initialVideoFormat,
     int32_t initialAudioSource,
+    NSSet<NSNumber *> *excludedWindowNumbers,
     ncap_selector_result_cb cb
 ) {
     if (gNextSelectorToken != token) {
@@ -2880,6 +3096,7 @@ static void ncap_present_selector_on_main(
         if (gPendingSelectorCb == cb) {
             gPendingSelectorCb = NULL;
         }
+        ncap_remove_selector_escape_hotkey_on_main();
         if (cb) {
             dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_HIGH, 0), ^{
                 cb(-1, 0, 0, 0, 0, 0, initialVideoFormat, initialAudioSource, 0, 0, 0, 0, NULL, 0, 0, 0, NULL, "No display available");
@@ -2926,7 +3143,7 @@ static void ncap_present_selector_on_main(
         }];
     }
 
-    ncap_capture_screens_async(screenSpecs, 1.5, ^(NSDictionary<NSNumber *, id> *frozenByDisplayId) {
+    ncap_capture_screens_async(screenSpecs, excludedWindowNumbers, 1.5, ^(NSDictionary<NSNumber *, id> *frozenByDisplayId) {
         ncap_show_selector_panels_on_main(
             token,
             purpose,
@@ -2953,7 +3170,10 @@ int32_t ncap_selector_start(
         : nil;
 
     ncap_run_on_main_async(^{
+        BOOL hadActiveSession = (gActiveSelectorSession != nil);
+        NSMutableSet<NSNumber *> *excludedForFreeze = [NSMutableSet set];
         if (gActiveSelectorSession) {
+            [excludedForFreeze unionSet:gActiveSelectorSession.excludedWindowNumbers];
             [gActiveSelectorSession cancel];
         } else if (gPendingSelectorCb) {
             ncap_selector_result_cb prevCb = gPendingSelectorCb;
@@ -2964,20 +3184,38 @@ int32_t ncap_selector_start(
         }
         uint64_t token = ++gNextSelectorToken;
         gPendingSelectorCb = cb;
-        if (dismissTitle.length > 0) {
-            for (NSWindow *win in [NSApp windows]) {
-                if ([win.title isEqualToString:dismissTitle] && win.isVisible) {
-                    [win orderOut:nil];
+        ncap_install_selector_escape_hotkey_on_main();
+
+        NSSet<NSNumber *> *overlayNums = ncap_collect_capture_overlay_window_numbers_on_main(dismissTitle);
+        [excludedForFreeze unionSet:overlayNums];
+
+        BOOL orderedOutAny = NO;
+        for (NSWindow *win in [NSApp windows]) {
+            if (!win.isVisible) continue;
+            BOOL shouldHide = (dismissTitle.length > 0 && [win.title isEqualToString:dismissTitle]) ||
+                [win.title isEqualToString:@"Aperçu presse-papiers"] ||
+                [win.title isEqualToString:@"Noteelus Toast"];
+            if (shouldHide) {
+                if (win.windowNumber > 0) {
+                    [excludedForFreeze addObject:@((uint32_t)win.windowNumber)];
                 }
+                [win orderOut:nil];
+                orderedOutAny = YES;
             }
         }
-        if (dismissDelayMs > 0) {
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)dismissDelayMs * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+
+        int32_t effectiveDelayMs = dismissDelayMs;
+        if (!ncap_sck_screenshot_available() && (hadActiveSession || orderedOutAny)) {
+            if (effectiveDelayMs < 45) effectiveDelayMs = 45;
+        }
+        NSSet<NSNumber *> *excludedCopy = [excludedForFreeze copy];
+        if (effectiveDelayMs > 0) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)effectiveDelayMs * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
                 if (gNextSelectorToken != token) return;
-                ncap_present_selector_on_main(token, purpose, freezeScreen, initialVideoFormat, initialAudioSource, cb);
+                ncap_present_selector_on_main(token, purpose, freezeScreen, initialVideoFormat, initialAudioSource, excludedCopy, cb);
             });
         } else {
-            ncap_present_selector_on_main(token, purpose, freezeScreen, initialVideoFormat, initialAudioSource, cb);
+            ncap_present_selector_on_main(token, purpose, freezeScreen, initialVideoFormat, initialAudioSource, excludedCopy, cb);
         }
     });
     return 1;
@@ -2986,6 +3224,7 @@ int32_t ncap_selector_start(
 void ncap_selector_cancel(void) {
     ncap_run_on_main_async(^{
         ++gNextSelectorToken;
+        ncap_remove_selector_escape_hotkey_on_main();
         if (gPendingSelectorCb) {
             ncap_selector_result_cb pendingCb = gPendingSelectorCb;
             gPendingSelectorCb = NULL;

@@ -15,6 +15,7 @@ import com.melanoxy.noteelus.data.capture.NativeSelectorOutcome
 import com.melanoxy.noteelus.data.capture.NativeSelectorRequest
 import com.melanoxy.noteelus.data.capture.TrayAnchorRect
 import com.melanoxy.noteelus.data.capture.TrayEventAction
+import com.melanoxy.noteelus.data.capture.shouldAbortLaunchForMissingScreenPermission
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
@@ -70,6 +71,28 @@ private class FakeNativeSelectorPlatform(
     var warmupCalls = 0
     var startShouldSucceed = true
     var appFrontmost = false
+    var screenPermissionGranted = true
+    var trayAction: ((TrayEventAction) -> Unit)? = null
+    val bgEvents = mutableListOf<String>()
+
+    override fun hasScreenCapturePermission(): Boolean = screenPermissionGranted
+    override fun requestScreenCapturePermission(): Boolean = screenPermissionGranted
+
+    override fun rememberPreviousFrontApp() {
+        bgEvents += "rememberPrev"
+    }
+
+    override fun beginBackgroundCapture() {
+        bgEvents += "beginBg"
+    }
+
+    override fun reactivatePreviousFrontApp() {
+        bgEvents += "reactivatePrev"
+    }
+
+    override fun endBackgroundCapture(restorePreviousApp: Boolean) {
+        bgEvents += "endBg:$restorePreviousApp"
+    }
 
     override fun createTray(
         normalIconPath: String,
@@ -78,7 +101,10 @@ private class FakeNativeSelectorPlatform(
         settingsLabel: String,
         quitLabel: String,
         onAction: (TrayEventAction) -> Unit,
-    ): Boolean = false
+    ): Boolean {
+        trayAction = onAction
+        return true
+    }
 
     override fun setTrayRecording(recording: Boolean) = Unit
     override fun getTrayAnchorRect(): TrayAnchorRect? = null
@@ -376,6 +402,101 @@ class NativeCaptureOverlayTest {
         coordinator.triggerCapture(CaptureShortcutAction.SCREENSHOT_AREA)
         awaitCondition { coordinator.uiState.value.selectorPurpose != null }
         assertEquals(CaptureOverlayPurpose.SCREENSHOT, coordinator.uiState.value.selectorPurpose)
+    }
+
+    @Test
+    fun missingScreenPermissionAbortsLaunchAndShowsToast() = runBlocking {
+        assertTrue(shouldAbortLaunchForMissingScreenPermission(isMacOs = true, hasScreenPermission = false))
+        assertFalse(shouldAbortLaunchForMissingScreenPermission(isMacOs = true, hasScreenPermission = true))
+        assertFalse(shouldAbortLaunchForMissingScreenPermission(isMacOs = false, hasScreenPermission = false))
+
+        val isMac = System.getProperty("os.name").orEmpty().lowercase().contains("mac")
+        if (!isMac) return@runBlocking
+
+        fakePlatform.screenPermissionGranted = false
+        coordinator.triggerCapture(CaptureShortcutAction.SCREENSHOT_AREA)
+        awaitCondition { coordinator.uiState.value.silentToast != null }
+        assertTrue(fakePlatform.startedRequests.isEmpty())
+        assertNull(coordinator.uiState.value.selectorPurpose)
+        assertTrue(
+            coordinator.uiState.value.silentToast?.summary?.contains("enregistrement d’écran", ignoreCase = true) == true,
+        )
+    }
+
+    @Test
+    fun webclipEaselPassesExplicitDismissTitleAndClearsActiveToast() = runBlocking {
+        // Seed an active silent toast first
+        coordinator.triggerCapture(CaptureShortcutAction.OCR_CAPTURE)
+        val ocrCb = assertNotNull(fakePlatform.pendingCallback)
+        ocrCb(NativeSelectorOutcome.Selected(RegionSelectionResult(0.0, 0.0, 100.0, 50.0), ocrText = "   "))
+        awaitCondition { coordinator.uiState.value.silentToast != null }
+
+        coordinator.launchSelector(
+            purpose = CaptureOverlayPurpose.WEBCLIP_EASEL,
+            waitForWindowDismiss = true,
+            explicitDismissTitle = "Noteelus Webclip",
+        )
+        assertNull(coordinator.uiState.value.silentToast)
+        val req = fakePlatform.startedRequests.last()
+        assertEquals(CaptureOverlayPurpose.WEBCLIP_EASEL, req.purpose)
+        assertEquals("Noteelus Webclip", req.dismissWindowTitle)
+        assertEquals(24, req.dismissDelayMs)
+    }
+
+    @Test
+    fun trayToNativeCaptureReactivatesPreviousAppAndSilentFallbackStartsBackgroundSession() = runBlocking {
+        val samplePng = makeSamplePngBytes()
+        fakePlatform.appFrontmost = false
+        coordinator.settings.directSilentSave = true
+        // Point to a non-existent specific note so direct silent save falls back to opening the HUD
+        coordinator.settings.defaultDestinationKind = CaptureDestinationKind.SPECIFIC_NOTE
+        coordinator.settings.defaultDestinationNoteId = 999_999L
+
+        // 1. Tray popover opened from background -> launch native selector -> reactivates previous app
+        coordinator.openCapturePopover()
+        awaitCondition { coordinator.uiState.value.popoverVisible }
+        assertTrue(fakePlatform.bgEvents.contains("beginBg"), "Expected beginBg when opening tray from background")
+
+        fakePlatform.appFrontmost = true
+        coordinator.triggerCapture(CaptureShortcutAction.SCREENSHOT_AREA)
+        assertTrue(fakePlatform.bgEvents.contains("reactivatePrev"), "Expected reactivatePrev when launching native selector from tray")
+
+        val cb = assertNotNull(fakePlatform.pendingCallback)
+        cb(
+            NativeSelectorOutcome.Selected(
+                selection = RegionSelectionResult(10.0, 20.0, 160.0, 48.0, displayBounds = Rectangle(0, 0, 1440, 900)),
+                pngBytes = samplePng,
+                imageWidth = 640,
+                imageHeight = 96,
+            )
+        )
+        awaitCondition { coordinator.uiState.value.hudArtifact != null }
+        assertIs<CapturedArtifact.Image>(coordinator.uiState.value.hudArtifact)
+        assertFalse(fakePlatform.bgEvents.any { it.startsWith("endBg:") }, "Background session should stay active while HUD is open")
+    }
+
+    @Test
+    fun directSilentSaveFallbackToHudStartsBackgroundSession() = runBlocking {
+        val samplePng = makeSamplePngBytes()
+        fakePlatform.appFrontmost = false
+        coordinator.settings.directSilentSave = true
+        coordinator.settings.defaultDestinationKind = CaptureDestinationKind.SPECIFIC_NOTE
+        coordinator.settings.defaultDestinationNoteId = 999_999L
+
+        coordinator.triggerCapture(CaptureShortcutAction.SCREENSHOT_AREA)
+        assertTrue(fakePlatform.bgEvents.isEmpty(), "Hotkey native selector should not eagerly begin background session")
+
+        val cb = assertNotNull(fakePlatform.pendingCallback)
+        cb(
+            NativeSelectorOutcome.Selected(
+                selection = RegionSelectionResult(10.0, 20.0, 160.0, 48.0, displayBounds = Rectangle(0, 0, 1440, 900)),
+                pngBytes = samplePng,
+                imageWidth = 640,
+                imageHeight = 96,
+            )
+        )
+        awaitCondition { coordinator.uiState.value.hudArtifact != null }
+        assertTrue(fakePlatform.bgEvents.contains("beginBg"), "Expected beginBg when silent save falls back to opening the HUD from background")
     }
 
     @Test

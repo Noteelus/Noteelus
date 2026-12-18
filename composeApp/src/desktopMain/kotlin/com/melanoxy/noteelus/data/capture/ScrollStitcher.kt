@@ -311,12 +311,14 @@ class ScrollStitcher(
             bgra[o + 2] = ((p ushr 16) and 0xFF).toByte()
             bgra[o + 3] = 0xFF.toByte()
         }
-        val bitmap = Bitmap()
         val info = ImageInfo(w, totalH, ColorType.BGRA_8888, ColorAlphaType.OPAQUE)
-        bitmap.allocPixels(info)
-        bitmap.installPixels(info, bgra, w * 4)
-        val image = Image.makeFromBitmap(bitmap)
-        return image.encodeToData(EncodedImageFormat.PNG)?.bytes
+        return Bitmap().use { bitmap ->
+            bitmap.allocPixels(info)
+            bitmap.installPixels(info, bgra, w * 4)
+            Image.makeFromBitmap(bitmap).use { image ->
+                image.encodeToData(EncodedImageFormat.PNG)?.use { it.bytes }
+            }
+        }
     }
 
     private fun detectAndApplyStickyMargins(prev: ScrollFrame, curr: ScrollFrame, dy: Int) {

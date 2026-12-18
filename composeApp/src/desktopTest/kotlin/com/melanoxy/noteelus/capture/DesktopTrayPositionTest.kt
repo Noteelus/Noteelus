@@ -5,8 +5,11 @@ import com.melanoxy.noteelus.data.capture.CaptureNoteWriter
 import com.melanoxy.noteelus.data.capture.DesktopCaptureSettings
 import com.melanoxy.noteelus.data.capture.NoOpDesktopCapturePlatform
 import com.melanoxy.noteelus.data.capture.TrayAnchorRect
+import com.melanoxy.noteelus.data.capture.WindowsMonitorTransform
+import com.melanoxy.noteelus.data.capture.computeWindowsScrollBorderExStyle
 import com.melanoxy.noteelus.data.capture.computeWindowsToolWindowExStyle
 import com.melanoxy.noteelus.data.capture.isWindowsTrayPopoverTrigger
+import com.melanoxy.noteelus.data.capture.physicalRectToLogical
 import com.melanoxy.noteelus.data.capture.shouldSuppressTrayReopenAfterFocusDismiss
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardEntry
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardHistoryMonitor
@@ -450,5 +453,40 @@ class DesktopTrayPositionTest {
             isMacOs = false,
         )
         assertEquals(48f, posTopTaskbar.y.value)
+    }
+
+    @Test
+    fun windowsPhysicalRectToLogicalHandlesDpiScalesAndDualMonitors() {
+        // Single monitor at 100%, 125%, 150%, 200%
+        val m100 = listOf(WindowsMonitorTransform(Rectangle(0, 0, 1920, 1080), 1.0, 1.0))
+        assertEquals(Rectangle(100, 200, 800, 600), physicalRectToLogical(100, 200, 800, 600, m100))
+
+        val m125 = listOf(WindowsMonitorTransform(Rectangle(0, 0, 1536, 864), 1.25, 1.25))
+        assertEquals(Rectangle(100, 200, 800, 600), physicalRectToLogical(125, 250, 1000, 750, m125))
+
+        val m150 = listOf(WindowsMonitorTransform(Rectangle(0, 0, 1280, 720), 1.5, 1.5))
+        assertEquals(Rectangle(100, 200, 800, 600), physicalRectToLogical(150, 300, 1200, 900, m150))
+
+        val m200 = listOf(WindowsMonitorTransform(Rectangle(0, 0, 1920, 1080), 2.0, 2.0))
+        assertEquals(Rectangle(100, 200, 800, 600), physicalRectToLogical(200, 400, 1600, 1200, m200))
+
+        // Dual monitors: primary 150% at (0,0), secondary 100% at logical (1280,0)
+        val dual = listOf(
+            WindowsMonitorTransform(Rectangle(0, 0, 1280, 720), 1.5, 1.5),
+            WindowsMonitorTransform(Rectangle(1280, 0, 1920, 1080), 1.0, 1.0),
+        )
+        assertEquals(Rectangle(200, 100, 600, 400), physicalRectToLogical(300, 150, 900, 600, dual))
+        // Secondary sits at physical x = 1280 * 1.0 = 1280 in this transform; rect at (1380, 100, 500, 400) -> logical (1380, 100)
+        val dualSame = listOf(
+            WindowsMonitorTransform(Rectangle(0, 0, 1920, 1080), 1.0, 1.0),
+            WindowsMonitorTransform(Rectangle(1920, 0, 1920, 1080), 1.0, 1.0),
+        )
+        assertEquals(Rectangle(2020, 100, 500, 400), physicalRectToLogical(2020, 100, 500, 400, dualSame))
+
+        // Scroll border exStyle must include WS_EX_TOOLWINDOW (0x80) and WS_EX_TRANSPARENT (0x20) and clear WS_EX_APPWINDOW (0x40000)
+        val style = computeWindowsScrollBorderExStyle(0x00040000)
+        assertTrue((style and 0x00000080) != 0)
+        assertTrue((style and 0x00000020) != 0)
+        assertEquals(0, style and 0x00040000)
     }
 }

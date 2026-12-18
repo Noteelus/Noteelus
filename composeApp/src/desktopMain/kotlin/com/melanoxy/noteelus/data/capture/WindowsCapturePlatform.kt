@@ -29,20 +29,81 @@ import javax.imageio.ImageIO
 import javax.swing.SwingUtilities
 
 private const val WIN_GWL_EXSTYLE = -20
+private const val WIN_WS_EX_TRANSPARENT = 0x00000020
 private const val WIN_WS_EX_TOOLWINDOW = 0x00000080
 private const val WIN_WS_EX_APPWINDOW = 0x00040000
+private const val WIN_WDA_EXCLUDEFROMCAPTURE = 0x00000011
 private const val WIN_SWP_NOSIZE = 0x0001
 private const val WIN_SWP_NOMOVE = 0x0002
 private const val WIN_SWP_NOZORDER = 0x0004
 private const val WIN_SWP_NOACTIVATE = 0x0010
 private const val WIN_SWP_FRAMECHANGED = 0x0020
+private const val WIN_SWP_SHOWWINDOW = 0x0040
+private val WIN_HWND_TOPMOST = WinDef.HWND(Pointer.createConstant(-1))
 private const val TRAY_POPOVER_WINDOW_TITLE = "Noteelus Tray"
+private const val SCROLL_BORDER_WINDOW_TITLE = "Noteelus Scroll Border"
+private const val SCROLL_CAPTURE_WINDOW_TITLE = "Noteelus Scroll Capture"
+
+internal data class WindowsMonitorTransform(
+    val logicalBounds: Rectangle,
+    val scaleX: Double,
+    val scaleY: Double,
+)
+
+internal fun physicalRectToLogical(
+    physX: Int,
+    physY: Int,
+    physW: Int,
+    physH: Int,
+    monitors: List<WindowsMonitorTransform>,
+): Rectangle {
+    if (monitors.isEmpty()) return Rectangle(physX, physY, physW, physH)
+    val cx = physX + physW * 0.5
+    val cy = physY + physH * 0.5
+    data class MappedMon(val mon: WindowsMonitorTransform, val px: Double, val py: Double, val pw: Double, val ph: Double)
+    val mapped = monitors.map { m ->
+        val sx = if (m.scaleX > 0.0) m.scaleX else 1.0
+        val sy = if (m.scaleY > 0.0) m.scaleY else 1.0
+        MappedMon(
+            mon = m,
+            px = m.logicalBounds.x * sx,
+            py = m.logicalBounds.y * sy,
+            pw = m.logicalBounds.width * sx,
+            ph = m.logicalBounds.height * sy,
+        )
+    }
+    val chosen = mapped.firstOrNull { mm ->
+        cx >= mm.px && cx < mm.px + mm.pw && cy >= mm.py && cy < mm.py + mm.ph
+    } ?: mapped.minByOrNull { mm ->
+        val dx = when {
+            cx < mm.px -> mm.px - cx
+            cx > mm.px + mm.pw -> cx - (mm.px + mm.pw)
+            else -> 0.0
+        }
+        val dy = when {
+            cy < mm.py -> mm.py - cy
+            cy > mm.py + mm.ph -> cy - (mm.py + mm.ph)
+            else -> 0.0
+        }
+        dx * dx + dy * dy
+    } ?: mapped.first()
+    val sx = if (chosen.mon.scaleX > 0.0) chosen.mon.scaleX else 1.0
+    val sy = if (chosen.mon.scaleY > 0.0) chosen.mon.scaleY else 1.0
+    val lx = chosen.mon.logicalBounds.x + kotlin.math.round((physX - chosen.px) / sx).toInt()
+    val ly = chosen.mon.logicalBounds.y + kotlin.math.round((physY - chosen.py) / sy).toInt()
+    val lw = kotlin.math.round(physW / sx).toInt().coerceAtLeast(1)
+    val lh = kotlin.math.round(physH / sy).toInt().coerceAtLeast(1)
+    return Rectangle(lx, ly, lw, lh)
+}
 
 internal fun isWindowsTrayPopoverTrigger(button: Int, isPopupTrigger: Boolean): Boolean =
     button == MouseEvent.BUTTON1 || button == MouseEvent.BUTTON3 || isPopupTrigger
 
 internal fun computeWindowsToolWindowExStyle(currentExStyle: Int): Int =
     (currentExStyle or WIN_WS_EX_TOOLWINDOW) and WIN_WS_EX_APPWINDOW.inv()
+
+internal fun computeWindowsScrollBorderExStyle(currentExStyle: Int): Int =
+    computeWindowsToolWindowExStyle(currentExStyle) or WIN_WS_EX_TRANSPARENT
 
 class WindowsCapturePlatform : DesktopCapturePlatform {
     override val isSupported: Boolean = true
@@ -140,7 +201,9 @@ class WindowsCapturePlatform : DesktopCapturePlatform {
                 } ?: return@runCatching
                 val hwnd = Native.getComponentPointer(win)?.let { WinDef.HWND(it) } ?: return@runCatching
                 val exStyle = User32.INSTANCE.GetWindowLong(hwnd, WIN_GWL_EXSTYLE)
-                val desired = computeWindowsToolWindowExStyle(exStyle)
+                val isScrollBorder = windowTitle == SCROLL_BORDER_WINDOW_TITLE
+                val isScrollOverlay = isScrollBorder || windowTitle == SCROLL_CAPTURE_WINDOW_TITLE
+                val desired = if (isScrollBorder) computeWindowsScrollBorderExStyle(exStyle) else computeWindowsToolWindowExStyle(exStyle)
                 if (desired != exStyle) {
                     User32.INSTANCE.SetWindowLong(hwnd, WIN_GWL_EXSTYLE, desired)
                     User32.INSTANCE.SetWindowPos(
@@ -153,7 +216,20 @@ class WindowsCapturePlatform : DesktopCapturePlatform {
                         WIN_SWP_NOMOVE or WIN_SWP_NOSIZE or WIN_SWP_NOZORDER or WIN_SWP_NOACTIVATE or WIN_SWP_FRAMECHANGED,
                     )
                 }
-                if (!isScreenOverlay &&
+                if (isScrollOverlay) {
+                    runCatching { WinNativeUser32.INSTANCE.SetWindowDisplayAffinity(hwnd, WIN_WDA_EXCLUDEFROMCAPTURE) }
+                }
+                if (isScreenOverlay && win.isShowing) {
+                    User32.INSTANCE.SetWindowPos(
+                        hwnd,
+                        WIN_HWND_TOPMOST,
+                        0,
+                        0,
+                        0,
+                        0,
+                        WIN_SWP_NOMOVE or WIN_SWP_NOSIZE or WIN_SWP_SHOWWINDOW,
+                    )
+                } else if (!isScreenOverlay &&
                     windowTitle == TRAY_POPOVER_WINDOW_TITLE &&
                     win.isShowing &&
                     win.isFocusableWindow &&
@@ -210,9 +286,20 @@ class WindowsCapturePlatform : DesktopCapturePlatform {
         }
     }.getOrNull()
 
+    override fun configureScreenOverlayWindow(windowTitle: String, x: Double, y: Double, width: Double, height: Double) {
+        configureOverlayWindow(windowTitle, isScreenOverlay = true)
+    }
+
     override fun listWindows(): List<CaptureWindowInfo> = runCatching {
         val result = mutableListOf<CaptureWindowInfo>()
         val selfPid = ProcessHandle.current().pid().toInt()
+        val monitors = runCatching {
+            GraphicsEnvironment.getLocalGraphicsEnvironment().screenDevices.map { dev ->
+                val cfg = dev.defaultConfiguration
+                val tx = cfg.defaultTransform
+                WindowsMonitorTransform(cfg.bounds, tx.scaleX, tx.scaleY)
+            }
+        }.getOrDefault(emptyList())
         User32.INSTANCE.EnumWindows({ hwnd, _ ->
             if (!User32.INSTANCE.IsWindowVisible(hwnd)) return@EnumWindows true
             val pidRef = IntByReference()
@@ -227,17 +314,18 @@ class WindowsCapturePlatform : DesktopCapturePlatform {
                 DwmapiLib.INSTANCE.DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, rect, rect.size()) == 0
             }.getOrDefault(false)
             if (!gotDwm) User32.INSTANCE.GetWindowRect(hwnd, rect)
-            val w = rect.right - rect.left
-            val h = rect.bottom - rect.top
-            if (w >= 40 && h >= 40) {
+            val physW = rect.right - rect.left
+            val physH = rect.bottom - rect.top
+            if (physW >= 40 && physH >= 40) {
+                val logical = physicalRectToLogical(rect.left, rect.top, physW, physH, monitors)
                 result += CaptureWindowInfo(
                     id = Pointer.nativeValue(hwnd.pointer),
                     owner = "",
                     title = title,
-                    x = rect.left,
-                    y = rect.top,
-                    w = w,
-                    h = h,
+                    x = logical.x,
+                    y = logical.y,
+                    w = logical.width,
+                    h = logical.height,
                 )
             }
             true
@@ -544,6 +632,7 @@ class WindowsCapturePlatform : DesktopCapturePlatform {
         fun GetClipboardSequenceNumber(): Int
         fun RegisterClipboardFormatW(lpszFormat: String): Int
         fun IsClipboardFormatAvailable(format: Int): Boolean
+        fun SetWindowDisplayAffinity(hwnd: WinDef.HWND, dwAffinity: Int): Boolean
 
         companion object {
             val INSTANCE: WinNativeUser32 by lazy {

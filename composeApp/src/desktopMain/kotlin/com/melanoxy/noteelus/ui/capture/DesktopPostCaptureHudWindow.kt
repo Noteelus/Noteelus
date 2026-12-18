@@ -112,6 +112,7 @@ data class SilentCaptureToast(
 internal fun DesktopPostCaptureHudWindow(
     artifact: CapturedArtifact?,
     initialDestKind: CaptureDestinationKind,
+    specificNoteTitle: String? = null,
     alreadyInClipboard: Boolean,
     appearance: UserPreferencesEntity,
     appLock: AppLock?,
@@ -161,7 +162,7 @@ internal fun DesktopPostCaptureHudWindow(
         size = DpSize(winW, winH),
     )
 
-    LaunchedEffect(winW, winH) {
+    LaunchedEffect(winW, winH, screenGeo) {
         windowState.size = DpSize(winW, winH)
         windowState.position = positionFor(winW.value.toInt(), winH.value.toInt())
     }
@@ -169,7 +170,7 @@ internal fun DesktopPostCaptureHudWindow(
     val previewBitmap by produceState<ImageBitmap?>(null, artifact) {
         value = if (artifact is CapturedArtifact.Image) {
             withContext(Dispatchers.IO) {
-                runCatching { SkiaImage.makeFromEncoded(artifact.pngBytes).toComposeImageBitmap() }.getOrNull()
+                runCatching { SkiaImage.makeFromEncoded(artifact.pngBytes).use { it.toComposeImageBitmap() } }.getOrNull()
             }
         } else null
     }
@@ -214,7 +215,7 @@ internal fun DesktopPostCaptureHudWindow(
             } else false
         },
     ) {
-        LaunchedEffect(window) {
+        LaunchedEffect(window, artifact) {
             onConfigureWindow()
             kotlinx.coroutines.delay(50L)
             onConfigureWindow()
@@ -311,7 +312,7 @@ internal fun DesktopPostCaptureHudWindow(
                         CaptureDestinationKind.ACTIVE_NOTE -> "Note active"
                         CaptureDestinationKind.NEW_NOTE -> "Nouvelle note"
                         CaptureDestinationKind.CLIPBOARD -> "Presse-papiers"
-                        CaptureDestinationKind.SPECIFIC_NOTE -> "Note choisie"
+                        CaptureDestinationKind.SPECIFIC_NOTE -> specificNoteTitle?.takeIf { it.isNotBlank() } ?: "Note choisie"
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
@@ -363,12 +364,15 @@ internal fun DesktopPostCaptureHudWindow(
                                 properties = PopupProperties(focusable = false),
                                 modifier = Modifier.widthIn(min = 176.dp, max = 216.dp),
                             ) {
-                                listOf(
-                                    CaptureDestinationKind.INBOX to "Captures (Inbox)",
-                                    CaptureDestinationKind.ACTIVE_NOTE to "Note active",
-                                    CaptureDestinationKind.NEW_NOTE to "Nouvelle note",
-                                    CaptureDestinationKind.CLIPBOARD to "Presse-papiers",
-                                ).forEach { (kind, label) ->
+                                buildList {
+                                    add(CaptureDestinationKind.INBOX to "Captures (Inbox)")
+                                    add(CaptureDestinationKind.ACTIVE_NOTE to "Note active")
+                                    add(CaptureDestinationKind.NEW_NOTE to "Nouvelle note")
+                                    add(CaptureDestinationKind.CLIPBOARD to "Presse-papiers")
+                                    if (!specificNoteTitle.isNullOrBlank()) {
+                                        add(CaptureDestinationKind.SPECIFIC_NOTE to specificNoteTitle)
+                                    }
+                                }.forEach { (kind, label) ->
                                     DestinationDropdownOption(
                                         label = label,
                                         selected = destKind == kind,
@@ -627,7 +631,7 @@ internal fun DesktopSilentToastWindow(
     val thumbBitmap by produceState<ImageBitmap?>(null, toast.editableArtifact) {
         val img = toast.editableArtifact as? CapturedArtifact.Image
         value = if (img == null) null else withContext(Dispatchers.IO) {
-            runCatching { SkiaImage.makeFromEncoded(img.pngBytes).toComposeImageBitmap() }.getOrNull()
+            runCatching { SkiaImage.makeFromEncoded(img.pngBytes).use { it.toComposeImageBitmap() } }.getOrNull()
         }
     }
     Window(
@@ -641,7 +645,7 @@ internal fun DesktopSilentToastWindow(
         focusable = false,
         state = state,
     ) {
-        LaunchedEffect(window) {
+        LaunchedEffect(window, toast) {
             onConfigureWindow()
             kotlinx.coroutines.delay(50L)
             onConfigureWindow()

@@ -3,9 +3,11 @@ package com.melanoxy.noteelus.ui.capture
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -332,7 +334,7 @@ internal fun DesktopRegionSelectorOverlay(
                     return (loc?.x ?: screenBounds.x).toDouble() to (loc?.y ?: screenBounds.y).toDouble()
                 }
 
-                val hoveredWindow = remember(hoverScreenIndex, activeScreenIndex, hoverPos, hoverGlobalPoint, windows, subMode, screenBounds, density) {
+                val hoveredWindow = remember(hoverScreenIndex, activeScreenIndex, hoverPos, hoverGlobalPoint, windows, subMode, screenBounds, windowOrigin, density) {
                     if (subMode != SelectionSubMode.WINDOW || (hoverScreenIndex != screenIndex && activeScreenIndex != screenIndex)) null
                     else {
                         val p = if (hoverScreenIndex == screenIndex) hoverPos else null
@@ -539,6 +541,14 @@ internal fun DesktopRegionSelectorOverlay(
                                     .clip(barShape)
                                     .background(Notee.colors.cardBg.copy(alpha = 0.96f))
                                     .border(1.dp, Notee.colors.borderSoft, barShape)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        onClick = {},
+                                    )
+                                    .pointerInput(Unit) {
+                                        detectDragGestures { _, _ -> }
+                                    }
                                     .padding(horizontal = 12.dp, vertical = 8.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
