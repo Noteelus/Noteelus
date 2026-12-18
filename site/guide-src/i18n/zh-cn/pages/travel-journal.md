@@ -2,7 +2,7 @@
 
 把行程安排、行李清单、酒店 PDF、旅途照片和路线地图全部集中在同一篇笔记中。所有内容均可离线使用，在飞机飞行模式下也能随时查看。
 
-::media{light="/assets/guide/guide-travel-trip.jpg?v=2" dark="/assets/guide/guide-travel-trip-dark.jpg?v=2" alt="Noteelus 中的里斯本周末旅行笔记，包含照片、街区选择器、分色日程表与复选框清单。" caption="在同一页面中汇集旅途照片、可编辑的出行人数与信息、分色日程表和行李清单。"}
+::media{light="/assets/guide/guide-travel-trip.jpg?v=3" dark="/assets/guide/guide-travel-trip-dark.jpg?v=3" alt="Noteelus 中的里斯本周末旅行笔记，包含照片、酒店 PDF 卡片、折叠详情和分色日程表。" caption="同一页面中汇集旅途照片、嵌入的酒店确认 PDF 卡片、可折叠接驳说明与分色日程表。"}
 
 ## 在独立空间中整理整段旅程
 

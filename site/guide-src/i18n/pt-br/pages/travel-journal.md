@@ -2,7 +2,7 @@
 
 Reúna seu roteiro, lista de bagagem, PDFs de hotel, fotos da viagem e mapa da rota em uma só nota. Tudo funciona offline, inclusive no avião em Modo Avião.
 
-::media{light="/assets/guide/guide-travel-trip.jpg?v=2" dark="/assets/guide/guide-travel-trip-dark.jpg?v=2" alt="Uma nota de viagem de fim de semana em Lisboa no Noteelus exibindo fotos, seletor de bairro, programação colorida por status e lista de verificação." caption="Fotos da viagem, detalhes editáveis dos viajantes, programação colorida e lista de bagagem na mesma página."}
+::media{light="/assets/guide/guide-travel-trip.jpg?v=3" dark="/assets/guide/guide-travel-trip-dark.jpg?v=3" alt="Nota de viagem em Lisboa no Noteelus exibindo fotos, cartão PDF do hotel, bloco expansível e programação colorida." caption="Fotos da viagem, cartão PDF da reserva do hotel, detalhes recolhíveis de traslado e programação colorida na mesma página."}
 
 ## Organize uma viagem inteira em um Espaço
 

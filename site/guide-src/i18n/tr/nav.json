@@ -45,6 +45,12 @@
           "file": "weekly-agenda.md"
         },
         {
+          "slug": "whiteboards",
+          "title": "Sonsuz Beyaz Tahtalar",
+          "description": "Bağımsız tuvallerde diyagramlar çizin veya şekiller, bağlantılar, yapışkan notlar, serbest çizim ve not kartlarıyla canlı tahtaları notlarınıza gömün.",
+          "file": "whiteboards.md"
+        },
+        {
           "slug": "photos-and-video-editor",
           "title": "Fotoğraflar, Videolar ve Yardımlı Düzenleyici",
           "description": "Fotoğrafları kırpın, videoları canlı önizlemeyle kırpın veya aradan bölüm kesin, ses parçası ve kapak karesi seçin, tüm dosyaları tek galeride gezin.",

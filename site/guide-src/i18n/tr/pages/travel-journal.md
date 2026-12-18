@@ -2,7 +2,7 @@
 
 Gezi planınızı, bavul listenizi, otel PDF'lerini, gezi fotoğraflarınızı ve rota haritanızı tek bir notta bir arada tutun. Uçakta Uçak Modu açıkken bile her şey çevrimdışı çalışır.
 
-::media{light="/assets/guide/guide-travel-trip.jpg?v=2" dark="/assets/guide/guide-travel-trip-dark.jpg?v=2" alt="Fotoğraflar, semt seçici, renk kodlu program ve kontrol listesi gösteren Noteelus Lizbon Hafta Sonu gezi notu." caption="Gezi fotoğrafları, düzenlenebilir yolcu bilgileri, renk kodlu program ve bavul kontrol listesi tek sayfada."}
+::media{light="/assets/guide/guide-travel-trip.jpg?v=3" dark="/assets/guide/guide-travel-trip-dark.jpg?v=3" alt="Fotoğraflar, otel PDF kartı, açılır kapanır ayrıntılar ve renk kodlu program içeren Noteelus Lizbon gezi notu." caption="Gezi fotoğrafları, gömülü otel onay PDF kartı, açılır kapanır transfer notları ve renk kodlu program tek sayfada."}
 
 ## Tüm Geziyi Tek Bir Alanda Düzenleyin
 

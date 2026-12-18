@@ -45,6 +45,12 @@
           "file": "weekly-agenda.md"
         },
         {
+          "slug": "whiteboards",
+          "title": "Tableaux blancs infinis",
+          "description": "Dessinez sur des tableaux autonomes ou intégrez un schéma vivant dans vos notes avec formes, connecteurs, post-its, encre et cartes de note.",
+          "file": "whiteboards.md"
+        },
+        {
           "slug": "photos-and-video-editor",
           "title": "Photos, vidéos et éditeur",
           "description": "Recadrez vos photos, découpez des passages vidéo avec aperçu en direct, choisissez la piste audio et parcourez tous vos fichiers.",

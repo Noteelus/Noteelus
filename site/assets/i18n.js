@@ -1,6 +1,6 @@
 /* 7-language i18n runtime (English built-in; non-English dictionaries loaded on demand from /assets/i18n/<lang>.js). */
 (function () {
-  var BUNDLE_VER = "20";
+  var BUNDLE_VER = "21";
   var langMeta = {
     en: { full: "English", short: "EN" },
     "zh-CN": { full: "简体中文", short: "中文" },
@@ -75,6 +75,12 @@
       "agenda.title": "A calm weekly agenda, right inside your notes.",
       "agenda.lede": "Arrange your week with reusable magnets, tasks, day notes, a resizable side note workspace, and optional Google Calendar sync.",
       "agenda.link": "Explore the Agenda guide",
+      "wb.title": "Sketch diagrams on an infinite whiteboard.",
+      "wb.lede": "Create standalone boards or embed live diagrams directly inside any note with shapes, connectors, sticky notes, freehand ink, and note cards.",
+      "wb.link": "Explore the Whiteboards guide",
+      "nmap.title": "See how every note connects on a live graph.",
+      "nmap.lede": "Open the interactive Notes Map in a workspace to trace note links, backlinks, folders, and isolated hubs, then jump straight to any note.",
+      "nmap.link": "Explore the Notes Map guide",
       "gal.eyebrow": "Files gallery",
       "gal.title": "Every photo, video, and PDF in one gallery.",
       "gal.lede": "Browse every picture, GIF, video clip, voice memo, and document across your notes in one place, and reuse them anytime.",

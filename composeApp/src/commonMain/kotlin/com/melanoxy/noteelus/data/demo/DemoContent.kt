@@ -216,4 +216,5 @@ internal val DEMO_FILES = listOf(
     DemoFile("minuteur.wav", "b8f9dcfb-1f1a-46f7-b39c-866c07b572a4.wav"),
     DemoFile("chargement.mp4", "81e15542-1f2b-4744-bfc3-6e8f11fed631.mp4"),
     DemoFile("reservation-hotel.pdf", "c14a2b08-3f47-4683-96b3-c897c396430f.pdf"),
+    DemoFile("schema-atlas.noteeboard", "d4e5f601-7a8b-4c9d-9e0f-112233445566.noteeboard"),
 )

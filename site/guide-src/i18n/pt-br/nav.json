@@ -45,6 +45,12 @@
           "file": "weekly-agenda.md"
         },
         {
+          "slug": "whiteboards",
+          "title": "Quadros brancos infinitos",
+          "description": "Desenhe em quadros dedicados ou incorpore quadros vivos em qualquer nota com formas, conectores, lembretes, tinta livre e cartões de nota.",
+          "file": "whiteboards.md"
+        },
+        {
           "slug": "photos-and-video-editor",
           "title": "Fotos, vídeos e editor assistido",
           "description": "Recorte fotos, apare ou remova trechos de vídeos com prévia ao vivo, escolha faixas de áudio e miniaturas, e navegue por todos os arquivos em uma única galeria.",

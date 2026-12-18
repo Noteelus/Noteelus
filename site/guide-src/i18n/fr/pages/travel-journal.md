@@ -2,7 +2,7 @@
 
 Regroupez votre itinéraire, votre liste de bagages, vos PDF d'hôtel, vos photos de voyage et votre carte d'itinéraire dans une seule note. Tout fonctionne hors ligne, y compris en avion en mode Avion.
 
-::media{light="/assets/guide/guide-travel-trip.jpg?v=2" dark="/assets/guide/guide-travel-trip-dark.jpg?v=2" alt="Note de voyage Week-end à Lisbonne dans Noteelus avec photos, sélecteur de quartier, planning coloré et liste à cocher." caption="Photos de voyage, champs modifiables pour les voyageurs, planning avec codes couleur et liste de bagages sur une même page."}
+::media{light="/assets/guide/guide-travel-trip.jpg?v=3" dark="/assets/guide/guide-travel-trip-dark.jpg?v=3" alt="Note de voyage Week-end à Lisbonne dans Noteelus avec photos, carte PDF de l'hôtel, bloc repliable et planning coloré." caption="Photos de voyage, carte PDF de confirmation d'hôtel, bloc repliable pour les notes de transfert et planning avec codes couleur sur une même page."}
 
 ## Organiser tout un séjour dans un Espace
 

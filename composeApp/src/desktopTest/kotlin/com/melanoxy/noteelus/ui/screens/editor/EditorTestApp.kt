@@ -329,6 +329,9 @@ class EditorTestApp(
     )
     val userPreferencesRepository: UserPreferencesRepository = userPreferences(UserPreferencesRepositoryImp(database.userPreferencesDao()))
     val versionHistory = com.melanoxy.noteelus.data.services.NoteVersionHistoryStore(fileStorageManager)
+    val whiteboardStorageService = com.melanoxy.noteelus.data.services.WhiteboardStorageService(
+        fileStorageManager, noteFiles, vault, versionHistory,
+    )
     val backupFolder = InMemoryBackupFolder()
     val autoBackup = AutoBackup(userPreferencesRepository, noteRepository, backupFolder) { "Untitled" }
     // The clipboard and the printer the recovery key's dialog reaches: never the real ones
@@ -362,6 +365,7 @@ class EditorTestApp(
                 single<DocumentFileRepository> { documentFileRepository }
                 single<FileStorageManager> { fileStorageManager }
                 single { versionHistory }
+                single { whiteboardStorageService }
                 single { noteFiles }
                 single<FileSaver> { fileSaver }
                 single<FilePicker> { filePicker }

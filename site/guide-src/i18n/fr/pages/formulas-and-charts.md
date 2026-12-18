@@ -50,6 +50,8 @@ Chaque ligne `::var` crée un champ modifiable sur la page rendue. Modifier sa v
 
 Alimentez vos graphiques depuis les colonnes d'un tableau ou des listes simples, et précisez `{height=120..600 colors=...}` avec `orange`, `blue`, `gold`, `green`, `violet`, `pink`, `teal` ou `red` (ou modifiez ces réglages visuellement en cliquant sur le graphique) :
 
+::media{light="/assets/guide/guide-charts.jpg?v=1" dark="/assets/guide/guide-charts-dark.jpg?v=1" alt="Noteelus affichant un graphique en courbe et un graphique en secteurs alimentés par les colonnes d'un tableau" caption="Blocs graph-line et graph-pie alimentés directement depuis les colonnes d'un tableau dans la note."}
+
 ````markdown
 ```graph-bar Prévu vs Dépensé (€) {height=220 colors=blue,orange}
 x: depenses.poste

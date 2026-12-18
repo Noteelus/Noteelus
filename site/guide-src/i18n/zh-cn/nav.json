@@ -45,6 +45,12 @@
           "file": "weekly-agenda.md"
         },
         {
+          "slug": "whiteboards",
+          "title": "无限白板",
+          "description": "在独立白板上绘制架构，或直接在任意笔记中嵌入包含图形、连线、便签、手绘与笔记卡片的实时画布。",
+          "file": "whiteboards.md"
+        },
+        {
           "slug": "photos-and-video-editor",
           "title": "照片、视频与辅助编辑器",
           "description": "裁剪照片、实时预览并剪除视频片段、选择音轨与封面帧，并在统一文件图库中浏览所有文件。",

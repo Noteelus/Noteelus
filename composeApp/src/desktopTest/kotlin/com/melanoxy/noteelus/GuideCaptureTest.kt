@@ -146,6 +146,28 @@ import com.melanoxy.noteelus.ui.components.items.mediaEditor.MediaEditorDialog
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaDesktopContent
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaUiCallbacks
 import com.melanoxy.noteelus.ui.screens.composition.LocalPictureLoads
+import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.NoteeApiStatus
+import com.melanoxy.noteelus.data.whiteboard.BoardAnchorSide
+import com.melanoxy.noteelus.data.whiteboard.BoardArrowHead
+import com.melanoxy.noteelus.data.whiteboard.BoardBackdrop
+import com.melanoxy.noteelus.data.whiteboard.BoardColor
+import com.melanoxy.noteelus.data.whiteboard.BoardConnectorBinding
+import com.melanoxy.noteelus.data.whiteboard.BoardConnectorRouting
+import com.melanoxy.noteelus.data.whiteboard.BoardElement
+import com.melanoxy.noteelus.data.whiteboard.BoardFillStyle
+import com.melanoxy.noteelus.data.whiteboard.BoardPoint
+import com.melanoxy.noteelus.data.whiteboard.BoardShapeKind
+import com.melanoxy.noteelus.data.whiteboard.BoardStrokeStyle
+import com.melanoxy.noteelus.data.whiteboard.BoardStrokeWidth
+import com.melanoxy.noteelus.data.whiteboard.BoardTextSize
+import com.melanoxy.noteelus.data.whiteboard.WhiteboardDocument
+import com.melanoxy.noteelus.data.whiteboard.WhiteboardGeometry
+import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardEditor
+import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardEditorState
+import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardNoteCardDisplay
+import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardRenderAssets
+import com.melanoxy.noteelus.ui.components.items.whiteboard.cameraToFitBounds
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.screens.keychain.KeychainScreen
@@ -221,6 +243,7 @@ class GuideCaptureTest {
             "lisbonne.png" to "lisbon-sunset.png",
             "tram.png" to "tram-28.png",
             "tarte.png" to "apple-tart.png",
+            "reservation-hotel.pdf" to "hotel-booking.pdf",
         )
         for ((src, dst) in pairs) {
             val bytes = File(demoFilesDir, src).readBytes()
@@ -263,7 +286,7 @@ class GuideCaptureTest {
     private val travelTripNote = """
         # Lisbon Weekend · March 12–15
 
-        ![Sunset over the Tagus](lisbon-sunset.png){w=42% align=center} ![Yellow Tram 28](tram-28.png){w=34% align=center}
+        ![Sunset over the Tagus](lisbon-sunset.png){w=34% align=center} ![Yellow Tram 28](tram-28.png){w=28% align=center}
 
         ::var[Neighborhood]{area=Alfama options=Alfama,Baixa,"Bairro Alto",Belém}
         ::var-edit-int[Travelers]{guests=2}
@@ -279,8 +302,14 @@ class GuideCaptureTest {
         | Sun 14 | LX Factory market | Sunset at Miradouro | Return flight 19:40 {bg=red} |
 
         - [x] Book Alfama guesthouse & load transit card
-        - [x] Save hotel confirmation PDF for offline access
         - [ ] Watch sunset from Miradouro da Senhora do Monte
+
+        ![Alfama Hotel Confirmation](hotel-booking.pdf)
+
+        :::details[Check-in & transfer notes]{open}
+        - Metro Red Line from Airport to Alameda, then Green Line to Martim Moniz.
+        - Early bag drop available from **10:30**; door code in confirmation PDF.
+        :::
     """.trimIndent()
 
     private val appleTartNote = """
@@ -457,6 +486,8 @@ class GuideCaptureTest {
             icon: NoteIcon,
             themeMode: ThemeMode,
             darkBg: DarkBackground,
+            sceneWidthDp: Int = 1080,
+            sceneHeightDp: Int = 740,
         ) {
             val app = EditorTestApp(withVault = true, autosaveDebounceMillis = 60_000)
             val tmpDir = stageDemoPhotos(app)
@@ -473,8 +504,8 @@ class GuideCaptureTest {
                 repo.noteEditorSession.openNote(noteId)
                 app.settle()
 
-                TestScene(width = 2160, height = 1480, density = 2f) {
-                    App(AppConfiguration(1080.dp, 740.dp))
+                TestScene(width = sceneWidthDp * 2, height = sceneHeightDp * 2, density = 2f) {
+                    App(AppConfiguration(sceneWidthDp.dp, sceneHeightDp.dp))
                 }.use { scene ->
                     app.waitUntil("$outName renders", 15_000) {
                         scene.clockMillis += 16
@@ -511,6 +542,7 @@ class GuideCaptureTest {
             icon = NoteIcon.Globe,
             themeMode = ThemeMode.Light,
             darkBg = DarkBackground.Graphite,
+            sceneHeightDp = 960,
         )
         captureReadingNote(
             outName = "guide-travel-trip-dark.png",
@@ -521,6 +553,7 @@ class GuideCaptureTest {
             icon = NoteIcon.Globe,
             themeMode = ThemeMode.Dark,
             darkBg = DarkBackground.Ink,
+            sceneHeightDp = 960,
         )
 
         captureReadingNote(
@@ -2298,5 +2331,378 @@ class GuideCaptureTest {
         } finally {
             java.util.Locale.setDefault(prevLocale)
         }
+    }
+
+    @Test
+    fun captureWhiteboardGuide() = runBlocking {
+        if (!shouldRun()) return@runBlocking
+
+        val doc = WhiteboardDocument(
+            backdrop = BoardBackdrop.DOTS,
+            elements = listOf(
+                BoardElement.Frame(
+                    id = "fr-1",
+                    zIndex = 0,
+                    x = 24f,
+                    y = 18f,
+                    width = 916f,
+                    height = 486f,
+                    title = "Q4 Launch Plan",
+                    tintColor = BoardColor.DEFAULT,
+                ),
+                BoardElement.Shape(
+                    id = "sh-research",
+                    zIndex = 1,
+                    kind = BoardShapeKind.ROUNDED_RECT,
+                    x = 64f,
+                    y = 84f,
+                    width = 204f,
+                    height = 76f,
+                    strokeColor = BoardColor.BLUE,
+                    fillColor = BoardColor.BLUE,
+                    fillStyle = BoardFillStyle.TINT,
+                    text = "Research",
+                    textColor = BoardColor.DEFAULT,
+                    textSize = BoardTextSize.M,
+                ),
+                BoardElement.Shape(
+                    id = "sh-proto",
+                    zIndex = 2,
+                    kind = BoardShapeKind.ROUNDED_RECT,
+                    x = 340f,
+                    y = 84f,
+                    width = 204f,
+                    height = 76f,
+                    strokeColor = BoardColor.CORAL,
+                    fillColor = BoardColor.CORAL,
+                    fillStyle = BoardFillStyle.TINT,
+                    text = "Prototype",
+                    textColor = BoardColor.DEFAULT,
+                    textSize = BoardTextSize.M,
+                ),
+                BoardElement.Shape(
+                    id = "sh-ready",
+                    zIndex = 3,
+                    kind = BoardShapeKind.DIAMOND,
+                    x = 626f,
+                    y = 64f,
+                    width = 204f,
+                    height = 116f,
+                    strokeColor = BoardColor.VIOLET,
+                    fillColor = BoardColor.VIOLET,
+                    fillStyle = BoardFillStyle.TINT,
+                    text = "Ready?",
+                    textColor = BoardColor.DEFAULT,
+                    textSize = BoardTextSize.M,
+                ),
+                BoardElement.Shape(
+                    id = "sh-ship",
+                    zIndex = 4,
+                    kind = BoardShapeKind.PILL,
+                    x = 626f,
+                    y = 248f,
+                    width = 204f,
+                    height = 70f,
+                    strokeColor = BoardColor.GREEN,
+                    fillColor = BoardColor.GREEN,
+                    fillStyle = BoardFillStyle.TINT,
+                    text = "Ship v1.0",
+                    textColor = BoardColor.DEFAULT,
+                    textSize = BoardTextSize.M,
+                ),
+                BoardElement.Shape(
+                    id = "sh-sync",
+                    zIndex = 5,
+                    kind = BoardShapeKind.ROUNDED_RECT,
+                    x = 64f,
+                    y = 242f,
+                    width = 204f,
+                    height = 76f,
+                    strokeColor = BoardColor.TEAL,
+                    fillColor = BoardColor.TEAL,
+                    fillStyle = BoardFillStyle.TINT,
+                    text = "Local Sync",
+                    textColor = BoardColor.DEFAULT,
+                    textSize = BoardTextSize.M,
+                ),
+                BoardElement.Connector(
+                    id = "co-1",
+                    zIndex = 6,
+                    routing = BoardConnectorRouting.STRAIGHT,
+                    start = BoardPoint(268f, 122f),
+                    end = BoardPoint(340f, 122f),
+                    startBinding = BoardConnectorBinding("sh-research", BoardAnchorSide.RIGHT, 0.5f),
+                    endBinding = BoardConnectorBinding("sh-proto", BoardAnchorSide.LEFT, 0.5f),
+                    endHead = BoardArrowHead.OPEN,
+                    strokeColor = BoardColor.BLUE,
+                ),
+                BoardElement.Connector(
+                    id = "co-2",
+                    zIndex = 7,
+                    routing = BoardConnectorRouting.STRAIGHT,
+                    start = BoardPoint(544f, 122f),
+                    end = BoardPoint(626f, 122f),
+                    startBinding = BoardConnectorBinding("sh-proto", BoardAnchorSide.RIGHT, 0.5f),
+                    endBinding = BoardConnectorBinding("sh-ready", BoardAnchorSide.LEFT, 0.5f),
+                    endHead = BoardArrowHead.OPEN,
+                    strokeColor = BoardColor.CORAL,
+                ),
+                BoardElement.Connector(
+                    id = "co-3",
+                    zIndex = 8,
+                    routing = BoardConnectorRouting.STRAIGHT,
+                    start = BoardPoint(728f, 180f),
+                    end = BoardPoint(728f, 248f),
+                    startBinding = BoardConnectorBinding("sh-ready", BoardAnchorSide.BOTTOM, 0.5f),
+                    endBinding = BoardConnectorBinding("sh-ship", BoardAnchorSide.TOP, 0.5f),
+                    endHead = BoardArrowHead.FILLED,
+                    strokeColor = BoardColor.GREEN,
+                    label = "Yes",
+                ),
+                BoardElement.Connector(
+                    id = "co-4",
+                    zIndex = 9,
+                    routing = BoardConnectorRouting.CURVED,
+                    start = BoardPoint(166f, 160f),
+                    end = BoardPoint(166f, 242f),
+                    startBinding = BoardConnectorBinding("sh-research", BoardAnchorSide.BOTTOM, 0.5f),
+                    endBinding = BoardConnectorBinding("sh-sync", BoardAnchorSide.TOP, 0.5f),
+                    endHead = BoardArrowHead.OPEN,
+                    strokeColor = BoardColor.TEAL,
+                    strokeStyle = BoardStrokeStyle.DASHED,
+                    label = "Local",
+                ),
+                BoardElement.StickyNote(
+                    id = "st-1",
+                    zIndex = 10,
+                    x = 340f,
+                    y = 224f,
+                    width = 216f,
+                    height = 138f,
+                    text = "Local-first files\n+ Drive sync",
+                    color = BoardColor.GOLD,
+                    textSize = BoardTextSize.S,
+                ),
+                BoardElement.NoteCard(
+                    id = "nc-1",
+                    zIndex = 11,
+                    x = 64f,
+                    y = 348f,
+                    width = 304f,
+                    height = 132f,
+                    noteUuid = "5aa42d76-eed1-4a1a-b486-3589d8396fc1",
+                    cachedTitle = "Lisbon Weekend",
+                    cachedExcerpt = "Alfama, yellow tram 28 & Tagus.",
+                ),
+                BoardElement.Freehand(
+                    id = "fh-1",
+                    zIndex = 12,
+                    points = listOf(
+                        BoardPoint(622f, 352f),
+                        BoardPoint(674f, 360f),
+                        BoardPoint(746f, 354f),
+                        BoardPoint(824f, 349f),
+                    ),
+                    strokeColor = BoardColor.CORAL,
+                    strokeWidth = BoardStrokeWidth.MEDIUM,
+                ),
+            ),
+        )
+
+        val assets = WhiteboardRenderAssets(
+            noteCardsByUuid = mapOf(
+                "5aa42d76-eed1-4a1a-b486-3589d8396fc1" to WhiteboardNoteCardDisplay(
+                    noteUuid = "5aa42d76-eed1-4a1a-b486-3589d8396fc1",
+                    noteId = 1L,
+                    title = "Lisbon Weekend",
+                    excerpt = "Alfama, yellow tram 28 & Tagus.",
+                    iconRaw = "compass",
+                    containerColor = ContainerColor.Coral,
+                ),
+            ),
+        )
+
+        fun captureVariant(outName: String, themeMode: ThemeMode, darkBg: DarkBackground) {
+            val state = WhiteboardEditorState(initialDocument = doc).apply {
+                minimapOpen = true
+            }
+            TestScene(width = 2240, height = 1480, density = 2f) {
+                NoteeTheme(themeMode = themeMode, darkBackground = darkBg, accent = AccentColor.Coral) {
+                    WhiteboardEditor(
+                        state = state,
+                        title = "Q4 Launch Plan",
+                        pickableNotes = emptyList(),
+                        assets = assets,
+                        hasSidePeek = true,
+                        forceShowChrome = true,
+                    )
+                }
+            }.use { scene ->
+                scene.stepFrames(8, 24L)
+                val bounds = WhiteboardGeometry.contentBoundsOf(doc.elements)
+                state.updateCamera(
+                    cameraToFitBounds(
+                        bounds = bounds,
+                        viewportWidthPx = 2240f,
+                        viewportHeightPx = 1480f,
+                        paddingPx = 190f,
+                        minZoom = 0.25f,
+                        maxZoom = 1.6f,
+                    ),
+                )
+                scene.stepFrames(16, 24L)
+                savePng(decodePng(scene.pngAtTheClock()), File(outRoot, outName))
+            }
+        }
+
+        captureVariant("guide-whiteboard.png", ThemeMode.Light, DarkBackground.Graphite)
+        captureVariant("guide-whiteboard-dark.png", ThemeMode.Dark, DarkBackground.Ink)
+    }
+
+    @Test
+    fun captureApiBlocksGuide() = runBlocking {
+        if (!shouldRun()) return@runBlocking
+
+        val apiNote = """
+            # Lisbon Weather · Live API
+
+            ::var[Latitude]{lat=38.72}
+            ::var[Longitude]{lon=-9.14}
+
+            ```api lisbon
+            GET https://api.open-meteo.com/v1/forecast?latitude=${'$'}{lat}&longitude=${'$'}{lon}&current=temperature_2m,wind_speed_10m
+            ```
+
+            Right now in Lisbon: **${'$'}{lisbon.current.temperature_2m} °C** with wind at **${'$'}{lisbon.current.wind_speed_10m} km/h**.
+
+            :::details[Offline & API key safety]{open}
+            - Runs only on demand when you tap refresh (↻).
+            - Private keys stay in your local key store via `{{my_key}}` and never sync in note text.
+            :::
+        """.trimIndent()
+
+        suspend fun captureVariant(outName: String, themeMode: ThemeMode, darkBg: DarkBackground) {
+            val app = EditorTestApp(withVault = true, autosaveDebounceMillis = 60_000)
+            try {
+                app.apiFetcher.answers["api.open-meteo.com"] =
+                    """{"current":{"time":"2026-12-18T11:30","interval":900,"temperature_2m":19.4,"wind_speed_10m":12.6}}"""
+                app.configureEnglish(themeMode, darkBg, LayoutMode.Advanced)
+                val repo = app.noteRepository
+                val s1 = repo.ensureDefaultSpace("Personal").id
+                val trips = repo.createContainer("Travel", ContainerColor.Coral)
+                val noteId = repo.createNote(NotePlace.Container(trips), "Lisbon Weather", apiNote, "guide-api-$outName", isFavorite = true)
+                repo.setNoteIcon(noteId, NoteIcon.Compass.wireValue, null)
+
+                app.userPreferencesRepository.setActiveSpaceId(s1)
+                app.userPreferencesRepository.setLastOpenNoteId(noteId)
+                repo.noteEditorSession.openNote(noteId)
+                app.settle()
+
+                app.waitUntil("api item ready ($outName)", 10_000) {
+                    app.renderedItems.any { it is CompositionItem.Api }
+                }
+                app.renderedItems.filterIsInstance<CompositionItem.Api>().forEach { item ->
+                    app.ui { item.uiState.onRefresh() }
+                }
+                app.waitUntil("api answered ($outName)", 10_000) {
+                    app.renderedItems.filterIsInstance<CompositionItem.Api>().all { it.uiState.status == NoteeApiStatus.Answered }
+                }
+
+                TestScene(width = 2440, height = 1440, density = 2f) {
+                    App(AppConfiguration(1220.dp, 720.dp))
+                }.use { scene ->
+                    app.waitUntil("api note renders ($outName)", 15_000) {
+                        scene.clockMillis += 16
+                        scene.renderFrame()
+                        scene.texts.any { "19.4" in it.first || "19,4" in it.first }
+                    }
+                    app.ui {
+                        app.noteeManager.setExplorerOpen(false)
+                        app.noteeManager.setFirstScreenToFold(false)
+                    }
+                    scene.stepFrames(40, 24L)
+                    app.settle()
+                    scene.stepFrames(15, 24L)
+
+                    val framed = frameFlushMacWindow(
+                        decodePng(scene.pngAtTheClock()),
+                        isDark = themeMode == ThemeMode.Dark,
+                        title = "Noteelus · Live API",
+                    )
+                    savePng(framed, File(outRoot, outName))
+                }
+            } finally {
+                app.close()
+            }
+        }
+
+        captureVariant("guide-api-blocks.png", ThemeMode.Light, DarkBackground.Graphite)
+        captureVariant("guide-api-blocks-dark.png", ThemeMode.Dark, DarkBackground.Ink)
+    }
+
+    @Test
+    fun captureChartsGuide() = runBlocking {
+        if (!shouldRun()) return@runBlocking
+
+        val chartsNote = """
+            # Weekly Overview & Budget Split
+
+            ```graph-line Weekly temperatures (°C) {height=175 colors=orange,blue}
+            x: ["Mon", "Tue", "Wed", "Thu", "Fri"]
+            y: [14, 17, 19, 16, 21]
+            y: [7, 9, 11, 10, 12]
+            ```
+
+            ```graph-pie Monthly budget split ($) {height=220 colors=blue,green,orange,violet}
+            x: ["Rent", "Groceries", "Travel", "Leisure"]
+            y: [1150, 380, 420, 165]
+            ```
+        """.trimIndent()
+
+        suspend fun captureVariant(outName: String, themeMode: ThemeMode, darkBg: DarkBackground) {
+            val app = EditorTestApp(withVault = true, autosaveDebounceMillis = 60_000)
+            try {
+                app.configureEnglish(themeMode, darkBg, LayoutMode.Advanced)
+                val repo = app.noteRepository
+                val s1 = repo.ensureDefaultSpace("Personal").id
+                val life = repo.createContainer("Life", ContainerColor.Coral)
+                val noteId = repo.createNote(NotePlace.Container(life), "Weekly Overview & Budget Split", chartsNote, "guide-charts-$outName")
+                repo.setNoteIcon(noteId, NoteIcon.Wallet.wireValue, null)
+
+                app.userPreferencesRepository.setActiveSpaceId(s1)
+                app.userPreferencesRepository.setLastOpenNoteId(noteId)
+                repo.noteEditorSession.openNote(noteId)
+                app.settle()
+
+                TestScene(width = 2200, height = 1560, density = 2f) {
+                    App(AppConfiguration(1100.dp, 780.dp))
+                }.use { scene ->
+                    app.waitUntil("charts note renders ($outName)", 15_000) {
+                        scene.clockMillis += 16
+                        scene.renderFrame()
+                        scene.texts.any { "Weekly temperatures" in it.first } && scene.texts.any { "Monthly budget split" in it.first }
+                    }
+                    app.ui {
+                        app.noteeManager.setExplorerOpen(false)
+                        app.noteeManager.setFirstScreenToFold(true)
+                    }
+                    scene.stepFrames(40, 24L)
+                    app.settle()
+                    scene.stepFrames(15, 24L)
+
+                    val framed = frameFlushMacWindow(
+                        decodePng(scene.pngAtTheClock()),
+                        isDark = themeMode == ThemeMode.Dark,
+                        title = "Noteelus · Live Charts",
+                    )
+                    savePng(framed, File(outRoot, outName))
+                }
+            } finally {
+                app.close()
+            }
+        }
+
+        captureVariant("guide-charts.png", ThemeMode.Light, DarkBackground.Graphite)
+        captureVariant("guide-charts-dark.png", ThemeMode.Dark, DarkBackground.Ink)
     }
 }
