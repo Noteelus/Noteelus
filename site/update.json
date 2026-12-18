@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.244",
-  "publishedAt": "2026-12-17",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.244",
-  "summary": "- Eliminated contour aliasing in **Notes Map** by increasing the world-space contour texture cache cap to Retina resolution (`1024px`) with bicubic `FilterQuality.High` blitting and smoother analytical SkSL anti-aliasing, and tuned the subtle `24dp` background dot matrix for both Light and Dark themes.",
+  "version": "1.0.245",
+  "publishedAt": "2026-12-18",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.245",
+  "summary": "- Removed the 50 MiB file limits across **MCP** (`attach_file` and `read_attachment`), **Semantic Search** media/document indexing (including loopback HTTP Range streaming for encrypted audio and video without writing plaintext temp files to disk), and **`.zip` import** (refactored `ZipArchive` and DEFLATE to stream from disk via `RandomAccessByteSource` on Desktop, Android, and iOS).",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.244-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.244/Noteelus-1.0.244-mac-apple-silicon.pkg",
-      "size": 150762881,
-      "sha256": "314dd40676d6afbdd40e6232cc5d005972dd118c0058d248842c5fadb61dea57"
+      "name": "Noteelus-1.0.245-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.245/Noteelus-1.0.245-mac-apple-silicon.pkg",
+      "size": 150805390,
+      "sha256": "afe49e0994af611cd357a8fc80d679a3c4cda46b1e01ae8dc84fdddc6c86b505"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.244-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.244/Noteelus-1.0.244-mac-intel.pkg",
-      "size": 164060783,
-      "sha256": "0b289b28fa0ca8a43d1b7ab1e5aea0ba484f5ef7a48bf0ba4a9360930c71c85c"
+      "name": "Noteelus-1.0.245-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.245/Noteelus-1.0.245-mac-intel.pkg",
+      "size": 164096282,
+      "sha256": "88f18ba53aac5f5a225523342e0896701a935f993219fb44200dbf75fa6ab2a0"
     },
     "windows": {
-      "name": "Noteelus-1.0.244-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.244/Noteelus-1.0.244-windows.exe",
-      "size": 113857368,
-      "sha256": "4c8126343f31b978fe15c4f23313c5153dc47435caa4e741d91affb3565da33f"
+      "name": "Noteelus-1.0.245-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.245/Noteelus-1.0.245-windows.exe",
+      "size": 113899286,
+      "sha256": "de9d446fbb4b49690b35dce5268e20ffe71ebcd9d1ee1b28133de11cb2a6ad17"
     },
     "android": {
-      "name": "Noteelus-1.0.244-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.244/Noteelus-1.0.244-android.apk",
-      "size": 16847090,
-      "sha256": "082edf9d38404685ddfc594ddbfcf8b35e19fe06fd1805c0c2089ec693684879"
+      "name": "Noteelus-1.0.245-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.245/Noteelus-1.0.245-android.apk",
+      "size": 16863474,
+      "sha256": "4a40d258f2646ef1af9835ebdcc3ed85819d9fe6e20907ce7a7bea6541b399ee"
     }
   }
 }
