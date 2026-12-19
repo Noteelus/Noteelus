@@ -114,6 +114,15 @@ interface SpaceDao {
     @Query("UPDATE $SPACE_TABLE_NAME SET accentColor = :accentColor, updatedInstant = :updatedInstant WHERE id = :spaceId AND deletedAt IS NULL")
     suspend fun setAccentColor(spaceId: Long, accentColor: AccentColor?, updatedInstant: Long)
 
+    @Query("UPDATE $SPACE_TABLE_NAME SET name = :name, updatedInstant = CASE WHEN updatedInstant >= :updatedInstant THEN updatedInstant + 1 ELSE :updatedInstant END WHERE id = :spaceId AND deletedAt IS NULL")
+    suspend fun renameLocal(spaceId: Long, name: String, updatedInstant: Long)
+
+    @Query("UPDATE $SPACE_TABLE_NAME SET accentColor = :accentColor, updatedInstant = CASE WHEN updatedInstant >= :updatedInstant THEN updatedInstant + 1 ELSE :updatedInstant END WHERE id = :spaceId AND deletedAt IS NULL")
+    suspend fun setAccentColorLocal(spaceId: Long, accentColor: AccentColor?, updatedInstant: Long)
+
+    @Query("UPDATE $SPACE_TABLE_NAME SET updatedInstant = :updatedInstant WHERE id = :spaceId AND deletedAt IS NULL AND updatedInstant < :updatedInstant")
+    suspend fun advanceUpdatedInstant(spaceId: Long, updatedInstant: Long)
+
     @Query("UPDATE $SPACE_TABLE_NAME SET driveAccountEmail = :email, updatedInstant = :updatedInstant WHERE id = :spaceId AND deletedAt IS NULL")
     suspend fun setDriveAccountEmail(spaceId: Long, email: String?, updatedInstant: Long)
 

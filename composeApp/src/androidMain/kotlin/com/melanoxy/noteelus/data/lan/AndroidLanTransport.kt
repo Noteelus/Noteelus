@@ -303,6 +303,7 @@ private class AndroidSocketLanConnection(
 
     init {
         runCatching { socket.tcpNoDelay = true }
+        runCatching { socket.keepAlive = true }
     }
 
     override val remoteHost: String = socket.inetAddress?.hostAddress.orEmpty()
@@ -334,10 +335,16 @@ private class AndroidSocketLanConnection(
         if (frame.size > LAN_MAX_FRAME_BYTES) return
         withContext(Dispatchers.IO) {
             sendMutex.withLock {
-                if (!socket.isClosed) {
+                if (socket.isClosed) {
+                    throw java.io.IOException("LAN socket closed")
+                }
+                try {
                     output.writeInt(frame.size)
                     output.write(frame)
                     output.flush()
+                } catch (e: Exception) {
+                    close()
+                    throw e
                 }
             }
         }

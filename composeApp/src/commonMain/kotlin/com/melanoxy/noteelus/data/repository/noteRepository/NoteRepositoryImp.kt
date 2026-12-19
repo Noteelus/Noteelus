@@ -194,11 +194,11 @@ class NoteRepositoryImp(
     }
 
     override suspend fun renameSpace(spaceId: Long, name: String) {
-        spaceDao?.rename(spaceId, name, Clock.System.now().toEpochMilliseconds())
+        spaceDao?.renameLocal(spaceId, name, Clock.System.now().toEpochMilliseconds())
     }
 
     override suspend fun setSpaceAccentColor(spaceId: Long, accentColor: AccentColor?) {
-        spaceDao?.setAccentColor(spaceId, accentColor, Clock.System.now().toEpochMilliseconds())
+        spaceDao?.setAccentColorLocal(spaceId, accentColor, Clock.System.now().toEpochMilliseconds())
     }
 
     override suspend fun setSpaceDriveAccount(spaceId: Long, email: String?) {

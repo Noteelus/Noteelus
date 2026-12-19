@@ -851,12 +851,18 @@ fun ExplorerSpaceStrip(
                 }
                 val joinedRoomUuids = remember(spaces) { spaces.mapTo(HashSet()) { it.uuid } }
                 val remoteRooms = remember(lanPeers, joinedRoomUuids) {
-                    val seen = HashSet<String>()
-                    lanPeers.flatMap { peer ->
+                    val bestByRoom = LinkedHashMap<String, Pair<LanRoomAnnouncement, LanPeer>>()
+                    lanPeers.forEach { peer ->
                         peer.activeRooms
-                            .filter { it.roomUuid !in joinedRoomUuids && seen.add(it.roomUuid) }
-                            .map { it to peer }
+                            .filter { it.roomUuid !in joinedRoomUuids }
+                            .forEach { room ->
+                                val prev = bestByRoom[room.roomUuid]
+                                if (prev == null || room.roomMetaUpdatedAtMillis > prev.first.roomMetaUpdatedAtMillis) {
+                                    bestByRoom[room.roomUuid] = room to peer
+                                }
+                            }
                     }
+                    bestByRoom.values.toList()
                 }
                 val newSpaceLabel = stringResource(Res.string.space_new)
                 val lanEntries = if (!hasLanPeers) {
