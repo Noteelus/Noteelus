@@ -3823,7 +3823,8 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                             val id = service.acceptInvite(invite)
                             if (id > 0L) {
                                 noteRepository.selectSpace(id, reopenLastNote = false)
-                                val joinedMsg = getString(Res.string.lan_space_joined_snackbar, invite.roomName)
+                                val joinedName = noteRepository.spacesFlow.first().firstOrNull { it.id == id }?.name ?: invite.roomName
+                                val joinedMsg = getString(Res.string.lan_space_joined_snackbar, joinedName)
                                 noteeManager.triggerNoteeSuccessSnackBar(NativeText.StringText(joinedMsg))
                             }
                         },

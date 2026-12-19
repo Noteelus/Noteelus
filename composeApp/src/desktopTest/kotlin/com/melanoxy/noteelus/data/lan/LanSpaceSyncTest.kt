@@ -1317,4 +1317,310 @@ class LanSpaceSyncTest {
                 (bob.service.roomStatusByUuidFlow.value[aliceSpace.uuid]?.connectedCount ?: 0) == 1
         }
     }
+
+    @Test
+    fun renameLanSpaceWithClockSkewBehindPeerStillSyncsAndSurvivesRestart(): Unit = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "dev-skew-a", "Mac", 5701)
+        val bob = createNode(network, "dev-skew-b", "Phone", 5702)
+
+        alice.repo.ensureDefaultSpace("Personal")
+        bob.repo.ensureDefaultSpace("Personal")
+        waitUntil { alice.service.discoveredPeersFlow.value.any { it.deviceId == "dev-skew-b" } }
+        val bobPeer = alice.service.discoveredPeersFlow.value.single { it.deviceId == "dev-skew-b" }
+
+        val aliceSpaceId = alice.service.createLanSpace("Initial Skew", invitePeer = bobPeer)
+        val aliceSpace = alice.db.spaceDao().spaceById(aliceSpaceId)!!
+        waitUntil { bob.service.pendingInvitesFlow.value.any { it.roomUuid == aliceSpace.uuid } }
+        val bobSpaceId = bob.service.acceptInvite(bob.service.pendingInvitesFlow.value.single())
+
+        waitUntil {
+            (alice.service.roomStatusByUuidFlow.value[aliceSpace.uuid]?.connectedCount ?: 0) == 1 &&
+                (bob.service.roomStatusByUuidFlow.value[aliceSpace.uuid]?.connectedCount ?: 0) == 1
+        }
+
+        // Simulate Bob's clock being 60s ahead of Alice's wall clock when Bob renames the space.
+        val futureTs = System.currentTimeMillis() + 60_000L
+        bob.db.spaceDao().rename(bobSpaceId, "Future Bob Name", futureTs)
+        waitUntil(
+            onTimeout = {
+                val a = alice.db.spaceDao().spaceById(aliceSpaceId)
+                val b = bob.db.spaceDao().spaceById(bobSpaceId)
+                "alice=${a?.name}@${a?.updatedInstant?.toEpochMilliseconds()} " +
+                    "bob=${b?.name}@${b?.updatedInstant?.toEpochMilliseconds()} " +
+                    "aConn=${alice.service.roomStatusByUuidFlow.value[aliceSpace.uuid]} " +
+                    "bConn=${bob.service.roomStatusByUuidFlow.value[aliceSpace.uuid]}"
+            }
+        ) {
+            alice.db.spaceDao().spaceById(aliceSpaceId)?.name == "Future Bob Name"
+        }
+        val tsAfterRemote = alice.db.spaceDao().spaceById(aliceSpaceId)!!.updatedInstant.toEpochMilliseconds()
+        assertTrue(tsAfterRemote >= futureTs)
+
+        // Alice renames locally using NoteRepository.renameSpace (wall clock is behind futureTs).
+        alice.repo.renameSpace(aliceSpaceId, "Alice Overrides Future")
+        val tsAfterLocalRename = alice.db.spaceDao().spaceById(aliceSpaceId)!!.updatedInstant.toEpochMilliseconds()
+        assertTrue(
+            tsAfterLocalRename > tsAfterRemote,
+            "Local rename timestamp ($tsAfterLocalRename) must strictly exceed previous timestamp ($tsAfterRemote)",
+        )
+
+        waitUntil(
+            onTimeout = {
+                val a = alice.db.spaceDao().spaceById(aliceSpaceId)
+                val b = bob.db.spaceDao().spaceById(bobSpaceId)
+                val bRooms = bob.service.discoveredPeersFlow.value.flatMap { it.activeRooms }.map { it.roomName to it.roomMetaUpdatedAtMillis }
+                "alice=${a?.name}@${a?.updatedInstant?.toEpochMilliseconds()} bob=${b?.name}@${b?.updatedInstant?.toEpochMilliseconds()} bRooms=$bRooms"
+            }
+        ) {
+            bob.db.spaceDao().spaceById(bobSpaceId)?.name == "Alice Overrides Future" &&
+                bob.service.discoveredPeersFlow.value.any { p ->
+                    p.activeRooms.any {
+                        it.roomUuid == aliceSpace.uuid &&
+                            it.roomName == "Alice Overrides Future" &&
+                            it.roomMetaUpdatedAtMillis >= tsAfterLocalRename
+                    }
+                }
+        }
+
+        // Restart Alice's service (clearing all in-memory sync state) and drop sockets -> name persists.
+        alice.service.stopAndAwait()
+        network.dropAllConnections()
+        alice.service.start()
+        network.broadcastPeers()
+
+        waitUntil {
+            (alice.service.roomStatusByUuidFlow.value[aliceSpace.uuid]?.connectedCount ?: 0) == 1 &&
+                (bob.service.roomStatusByUuidFlow.value[aliceSpace.uuid]?.connectedCount ?: 0) == 1
+        }
+        delay(250)
+        assertEquals("Alice Overrides Future", alice.db.spaceDao().spaceById(aliceSpaceId)?.name)
+        assertEquals("Alice Overrides Future", bob.db.spaceDao().spaceById(bobSpaceId)?.name)
+    }
+
+    @Test
+    fun renameLanSpaceHealsViaBeaconDriftAndLocalWinReply(): Unit = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "dev-heal-a", "Mac", 5801)
+        val bob = createNode(network, "dev-heal-b", "Phone", 5802)
+
+        alice.repo.ensureDefaultSpace("Personal")
+        bob.repo.ensureDefaultSpace("Personal")
+        waitUntil { alice.service.discoveredPeersFlow.value.any { it.deviceId == "dev-heal-b" } }
+        val bobPeer = alice.service.discoveredPeersFlow.value.single { it.deviceId == "dev-heal-b" }
+
+        val aliceSpaceId = alice.service.createLanSpace("Alpha Name", invitePeer = bobPeer)
+        val aliceSpace = alice.db.spaceDao().spaceById(aliceSpaceId)!!
+        waitUntil { bob.service.pendingInvitesFlow.value.any { it.roomUuid == aliceSpace.uuid } }
+        val bobSpaceId = bob.service.acceptInvite(bob.service.pendingInvitesFlow.value.single())
+
+        waitUntil {
+            (alice.service.roomStatusByUuidFlow.value[aliceSpace.uuid]?.connectedCount ?: 0) == 1 &&
+                (bob.service.roomStatusByUuidFlow.value[aliceSpace.uuid]?.connectedCount ?: 0) == 1
+        }
+
+        // Advance Alice to a newer name first.
+        val newerTs = System.currentTimeMillis() + 10_000L
+        alice.db.spaceDao().rename(aliceSpaceId, "Canonical Name", newerTs)
+        waitUntil {
+            bob.db.spaceDao().spaceById(bobSpaceId)?.name == "Canonical Name"
+        }
+
+        // Simulate Bob sending a stale SpaceStructureDelta with an older timestamp over a session ->
+        // Alice must keep "Canonical Name" and reply with her winning delta so the stale peer heals.
+        val staleTs = newerTs - 5_000L
+        val charlie = createNode(network, "dev-heal-c", "iPad", 5803)
+        charlie.repo.ensureDefaultSpace("Personal")
+        waitUntil { charlie.service.discoveredPeersFlow.value.any { it.deviceId == "dev-heal-a" } }
+        val alicePeerForCharlie = charlie.service.discoveredPeersFlow.value.single { it.deviceId == "dev-heal-a" }
+        val rawConn = charlie.transport.connect(alicePeerForCharlie.host, alicePeerForCharlie.port)!!
+        try {
+            rawConn.send(
+                encodeLanMessage(
+                    LanMessage.Hello(
+                        deviceId = "dev-heal-c",
+                        deviceName = "iPad",
+                        roomUuid = aliceSpace.uuid,
+                        roomName = "Stale Peer Name",
+                        tcpPort = 5803,
+                        roomMetaUpdatedAtMillis = staleTs,
+                    )
+                )
+            )
+            // Drain initial Hello + Snapshot from Alice.
+            val replies = mutableListOf<LanMessage>()
+            val collectJob = launch {
+                rawConn.incoming.collect { frame ->
+                    decodeLanMessage(frame)?.let { synchronized(replies) { replies += it } }
+                }
+            }
+            waitUntil { synchronized(replies) { replies.any { it is LanMessage.Snapshot } } }
+            synchronized(replies) { replies.clear() }
+
+            // Now push a stale delta with an older roomMetaUpdatedAtMillis.
+            rawConn.send(
+                encodeLanMessage(
+                    LanMessage.SpaceStructureDelta(
+                        roomUuid = aliceSpace.uuid,
+                        roomName = "Stale Peer Name",
+                        accentColor = null,
+                        senderDeviceId = "dev-heal-c",
+                        roomMetaUpdatedAtMillis = staleTs,
+                    )
+                )
+            )
+            waitUntil(
+                onTimeout = {
+                    val got = synchronized(replies) { replies.map { it.toString() } }
+                    "alice=${alice.db.spaceDao().spaceById(aliceSpaceId)?.name} replies=$got"
+                }
+            ) {
+                synchronized(replies) {
+                    replies.any { it is LanMessage.SpaceStructureDelta && it.roomName == "Canonical Name" }
+                }
+            }
+            collectJob.cancel()
+        } finally {
+            rawConn.close()
+        }
+        assertEquals("Canonical Name", alice.db.spaceDao().spaceById(aliceSpaceId)?.name)
+        assertEquals("Canonical Name", bob.db.spaceDao().spaceById(bobSpaceId)?.name)
+
+        // Simulate Bob restarting on a new ephemeral TCP port while Alice's old socket is still half-open.
+        val bobRestartedTransport = FakeLanTransport(network, "dev-heal-b", "Phone", 5805)
+        val bobRestartedService = LanSpaceService(
+            transport = bobRestartedTransport,
+            database = bob.db,
+            noteRepository = bob.repo,
+            scope = bob.scope,
+            storage = bob.storage,
+            roomKeyStore = InMemoryLockStore(),
+            passwordIterations = 1_000,
+        )
+        bobRestartedService.start()
+        try {
+            network.broadcastPeers()
+            alice.repo.renameSpace(aliceSpaceId, "Post Restart Port Name")
+            waitUntil(
+                onTimeout = {
+                    val a = alice.db.spaceDao().spaceById(aliceSpaceId)?.name
+                    val b = bob.db.spaceDao().spaceById(bobSpaceId)?.name
+                    "alice=$a bob=$b"
+                }
+            ) {
+                bob.db.spaceDao().spaceById(bobSpaceId)?.name == "Post Restart Port Name"
+            }
+        } finally {
+            bobRestartedService.stopAndAwait()
+        }
+    }
+
+    @Test
+    fun renameLanSpaceUpdatesPendingInviteUnlockAndThreePeerRelay(): Unit = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "dev-rel-a", "Mac", 5901)
+        val bob = createNode(network, "dev-rel-b", "iPad", 5902)
+        val charlie = createNode(network, "dev-rel-c", "Phone", 5903)
+
+        alice.repo.ensureDefaultSpace("Personal")
+        bob.repo.ensureDefaultSpace("Personal")
+        charlie.repo.ensureDefaultSpace("Personal")
+        waitUntil { alice.service.discoveredPeersFlow.value.any { it.deviceId == "dev-rel-b" } }
+        val bobPeer = alice.service.discoveredPeersFlow.value.single { it.deviceId == "dev-rel-b" }
+
+        // 1) Host renames before Bob accepts the pending invite -> pendingInvitesFlow updates live.
+        val aliceSpaceId = alice.service.createLanSpace("Draft Invite", invitePeer = bobPeer)
+        val aliceSpace = alice.db.spaceDao().spaceById(aliceSpaceId)!!
+        waitUntil { bob.service.pendingInvitesFlow.value.any { it.roomUuid == aliceSpace.uuid && it.roomName == "Draft Invite" } }
+
+        alice.repo.renameSpace(aliceSpaceId, "Live Invite Name")
+        waitUntil(
+            onTimeout = {
+                "invites=${bob.service.pendingInvitesFlow.value.map { it.roomUuid to it.roomName }}"
+            }
+        ) {
+            bob.service.pendingInvitesFlow.value.any { it.roomUuid == aliceSpace.uuid && it.roomName == "Live Invite Name" }
+        }
+        val bobSpaceId = bob.service.acceptInvite(bob.service.pendingInvitesFlow.value.single { it.roomUuid == aliceSpace.uuid })
+        assertEquals("Live Invite Name", bob.db.spaceDao().spaceById(bobSpaceId)?.name)
+
+        // 2) Charlie joins the room too; Alice renames and all three peers converge (including relay).
+        waitUntil { charlie.service.discoveredPeersFlow.value.any { p -> p.activeRooms.any { it.roomUuid == aliceSpace.uuid } } }
+        val charlieAlicePeer = charlie.service.discoveredPeersFlow.value.first { p -> p.deviceId == "dev-rel-a" }
+        val roomForCharlie = charlieAlicePeer.activeRooms.single { it.roomUuid == aliceSpace.uuid }
+        val charlieSpaceId = charlie.service.joinLanRoom(roomForCharlie, charlieAlicePeer)
+        waitUntil {
+            (alice.service.roomStatusByUuidFlow.value[aliceSpace.uuid]?.connectedCount ?: 0) == 2 &&
+                (bob.service.roomStatusByUuidFlow.value[aliceSpace.uuid]?.connectedCount ?: 0) >= 1 &&
+                (charlie.service.roomStatusByUuidFlow.value[aliceSpace.uuid]?.connectedCount ?: 0) >= 1
+        }
+
+        alice.repo.renameSpace(aliceSpaceId, "Three Peer Synced")
+        waitUntil(
+            onTimeout = {
+                "alice=${alice.db.spaceDao().spaceById(aliceSpaceId)?.name} " +
+                    "bob=${bob.db.spaceDao().spaceById(bobSpaceId)?.name} " +
+                    "charlie=${charlie.db.spaceDao().spaceById(charlieSpaceId)?.name}"
+            }
+        ) {
+            bob.db.spaceDao().spaceById(bobSpaceId)?.name == "Three Peer Synced" &&
+                charlie.db.spaceDao().spaceById(charlieSpaceId)?.name == "Three Peer Synced"
+        }
+
+        // 3) Password-protected room renamed while Bob is locked out -> unlockLanRoom applies new name.
+        delay(10)
+        assertTrue(alice.service.setLanSpacePassword(aliceSpaceId, "lock-pw-1"))
+        waitUntil(
+            onTimeout = {
+                "bobStatus=${bob.service.roomStatusByUuidFlow.value[aliceSpace.uuid]} " +
+                    "authReq=${bob.service.roomAuthRequiredByUuidFlow.value.keys}"
+            }
+        ) {
+            "Mac" !in bob.service.roomStatusByUuidFlow.value[aliceSpace.uuid]?.connectedPeerNames.orEmpty() &&
+                aliceSpace.uuid in bob.service.roomAuthRequiredByUuidFlow.value
+        }
+        alice.repo.renameSpace(aliceSpaceId, "Renamed While Locked")
+        waitUntil {
+            alice.db.spaceDao().spaceById(aliceSpaceId)?.name == "Renamed While Locked"
+        }
+        val unlockResult = bob.service.unlockLanRoom(aliceSpace.uuid, "lock-pw-1")
+        assertTrue(unlockResult is LanJoinResult.Joined)
+        assertEquals("Renamed While Locked", unlockResult.roomName)
+        assertEquals("Renamed While Locked", bob.db.spaceDao().spaceById(bobSpaceId)?.name)
+    }
+
+    @Test
+    fun resetLanSpaceAccentColorToDefaultSyncsAcrossPeers(): Unit = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "dev-acc-a", "Mac", 5951)
+        val bob = createNode(network, "dev-acc-b", "Phone", 5952)
+
+        alice.repo.ensureDefaultSpace("Personal")
+        bob.repo.ensureDefaultSpace("Personal")
+        waitUntil { alice.service.discoveredPeersFlow.value.any { it.deviceId == "dev-acc-b" } }
+        val bobPeer = alice.service.discoveredPeersFlow.value.single { it.deviceId == "dev-acc-b" }
+
+        val aliceSpaceId = alice.service.createLanSpace("Color Room", accentColor = AccentColor.Coral, invitePeer = bobPeer)
+        val aliceSpace = alice.db.spaceDao().spaceById(aliceSpaceId)!!
+        waitUntil { bob.service.pendingInvitesFlow.value.any { it.roomUuid == aliceSpace.uuid } }
+        val bobSpaceId = bob.service.acceptInvite(bob.service.pendingInvitesFlow.value.single())
+
+        waitUntil {
+            bob.db.spaceDao().spaceById(bobSpaceId)?.accentColor == AccentColor.Coral
+        }
+
+        alice.repo.setSpaceAccentColor(aliceSpaceId, AccentColor.Blue)
+        waitUntil {
+            bob.db.spaceDao().spaceById(bobSpaceId)?.accentColor == AccentColor.Blue
+        }
+
+        alice.repo.setSpaceAccentColor(aliceSpaceId, null)
+        waitUntil(
+            onTimeout = {
+                "alice=${alice.db.spaceDao().spaceById(aliceSpaceId)?.accentColor} bob=${bob.db.spaceDao().spaceById(bobSpaceId)?.accentColor}"
+            }
+        ) {
+            bob.db.spaceDao().spaceById(bobSpaceId)?.accentColor == null
+        }
+    }
 }

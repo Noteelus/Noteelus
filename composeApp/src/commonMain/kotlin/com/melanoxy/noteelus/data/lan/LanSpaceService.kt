@@ -62,6 +62,8 @@ private const val STRUCTURE_SYNC_DEBOUNCE_MS = 200L
 private const val FALLBACK_DIAL_AFTER_MS = 4_000L
 private const val ATTACHMENT_REQUEST_TIMEOUT_MS = 20_000L
 private const val SNAPSHOT_REQUEST_COOLDOWN_MS = 1_000L
+private const val META_RESYNC_COOLDOWN_MS = 3_000L
+private const val MAX_META_RESYNC_ATTEMPTS = 2
 private const val AUTH_HANDSHAKE_TIMEOUT_MS = 10_000L
 private const val AUTH_REJECT_DELAY_MS = 250L
 
@@ -144,6 +146,7 @@ class LanSpaceService(
         val connection: LanConnection,
         val isOutbound: Boolean,
         val cipher: LanSessionCipher? = null,
+        val peerTcpPort: Int = 0,
     ) {
         suspend fun sendFrame(plainFrame: ByteArray) {
             if (cipher != null) {
@@ -258,7 +261,16 @@ class LanSpaceService(
     private val roomLogicalClock = mutableMapOf<String, Long>()
     private val lastSyncedStructureByRoom = mutableMapOf<String, SyncedRoomSnapshot>()
     private val roomDepartureTombstones = mutableMapOf<String, MutableMap<Pair<String, String>, Long>>()
+    private data class MetaResyncState(
+        val signature: String,
+        val lastSentAt: Long,
+        val attempts: Int,
+    )
+
     private val lastSnapshotRequestAtByRoom = mutableMapOf<String, Long>()
+    private val lastSnapshotReqAtByRoomAndPeer = mutableMapOf<Pair<String, String>, Long>()
+    private val metaResyncStateByRoomAndPeer = mutableMapOf<Pair<String, String>, MetaResyncState>()
+    private val lastLocalWinReplyKeyByRoomAndPeer = mutableMapOf<Pair<String, String>, Pair<String, String>>()
     private val peerFirstNeededAtByRoomAndDevice = mutableMapOf<Pair<String, String>, Long>()
 
     private val persistMutex = Mutex()
@@ -360,7 +372,12 @@ class LanSpaceService(
 
         backgroundJobs += scope.launch {
             transport.discoveredPeers.collect { peers ->
-                reconcilePeerConnections(peers)
+                try {
+                    reconcilePeerConnections(peers)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                }
             }
         }
 
@@ -449,7 +466,12 @@ class LanSpaceService(
                 .collect { tree ->
                     cachedOpenLanNoteMeta = null
                     cachedOpenNonLanNoteId = null
-                    onSpacesTreeChanged(tree)
+                    try {
+                        onSpacesTreeChanged(tree)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                    }
                 }
         }
     }
@@ -571,6 +593,9 @@ class LanSpaceService(
         lastSyncedStructureByRoom.clear()
         roomDepartureTombstones.clear()
         lastSnapshotRequestAtByRoom.clear()
+        lastSnapshotReqAtByRoomAndPeer.clear()
+        metaResyncStateByRoomAndPeer.clear()
+        lastLocalWinReplyKeyByRoomAndPeer.clear()
         peerFirstNeededAtByRoomAndDevice.clear()
     }
 
@@ -705,6 +730,7 @@ class LanSpaceService(
                 spaceDao.hardDeleteSpaceContents(existing.id)
                 spaceDao.restoreSpaceRow(existing.id, now)
                 spaceDao.rename(existing.id, room.roomName, room.roomMetaUpdatedAtMillis)
+                spaceDao.setAccentColor(existing.id, accent, room.roomMetaUpdatedAtMillis)
                 clearRoomSyncState(room.roomUuid)
                 roomMutexFor(room.roomUuid).withLock {
                     pendingInitialJoinRoomUuids += room.roomUuid
@@ -744,22 +770,54 @@ class LanSpaceService(
         spaceId
     }
 
-    suspend fun acceptInvite(invite: LanInvitePrompt): Long {
-        val peer = discoveredPeersFlow.value.firstOrNull { it.deviceId == invite.hostDeviceId }
-            ?: LanPeer(
-                deviceId = invite.hostDeviceId,
-                deviceName = invite.hostDeviceName,
-                host = invite.host,
-                port = invite.port,
+    private fun resolveLatestRoomForInvite(invite: LanInvitePrompt): Pair<LanRoomAnnouncement, LanPeer> {
+        val matching = discoveredPeersFlow.value.flatMap { peer ->
+            peer.activeRooms
+                .filter { it.roomUuid == invite.roomUuid }
+                .map { it to peer }
+        }
+        val best = matching.maxWithOrNull(
+            compareBy<Pair<LanRoomAnnouncement, LanPeer>>(
+                { it.first.roomMetaUpdatedAtMillis },
+                { if (it.second.deviceId == invite.hostDeviceId) 1 else 0 },
             )
-        val room = LanRoomAnnouncement(
-            roomUuid = invite.roomUuid,
-            roomName = invite.roomName,
-            accentColor = invite.accentColor,
-            hostDeviceId = invite.hostDeviceId,
-            requiresPassword = invite.requiresPassword,
-            roomMetaUpdatedAtMillis = invite.roomMetaUpdatedAtMillis,
         )
+        val peer = best?.second ?: LanPeer(
+            deviceId = invite.hostDeviceId,
+            deviceName = invite.hostDeviceName,
+            host = invite.host,
+            port = invite.port,
+        )
+        val announced = best?.first
+        val room = if (announced != null && announced.roomMetaUpdatedAtMillis >= invite.roomMetaUpdatedAtMillis) {
+            LanRoomAnnouncement(
+                roomUuid = invite.roomUuid,
+                roomName = announced.roomName.ifBlank { invite.roomName },
+                accentColor = if (announced.roomMetaUpdatedAtMillis > invite.roomMetaUpdatedAtMillis) {
+                    announced.accentColor
+                } else {
+                    announced.accentColor ?: invite.accentColor
+                },
+                hostDeviceId = announced.hostDeviceId,
+                requiresPassword = announced.requiresPassword,
+                roomMetaUpdatedAtMillis = announced.roomMetaUpdatedAtMillis,
+                passwordUpdatedAtMillis = announced.passwordUpdatedAtMillis,
+            )
+        } else {
+            LanRoomAnnouncement(
+                roomUuid = invite.roomUuid,
+                roomName = invite.roomName,
+                accentColor = invite.accentColor,
+                hostDeviceId = invite.hostDeviceId,
+                requiresPassword = invite.requiresPassword,
+                roomMetaUpdatedAtMillis = invite.roomMetaUpdatedAtMillis,
+            )
+        }
+        return room to peer
+    }
+
+    suspend fun acceptInvite(invite: LanInvitePrompt): Long {
+        val (room, peer) = resolveLatestRoomForInvite(invite)
         return joinLanRoom(room, peer)
     }
 
@@ -806,22 +864,40 @@ class LanSpaceService(
     }
 
     suspend fun acceptInviteWithPassword(invite: LanInvitePrompt, password: String): LanJoinResult {
-        val peer = discoveredPeersFlow.value.firstOrNull { it.deviceId == invite.hostDeviceId }
-            ?: LanPeer(
-                deviceId = invite.hostDeviceId,
-                deviceName = invite.hostDeviceName,
-                host = invite.host,
-                port = invite.port,
-            )
-        val room = LanRoomAnnouncement(
-            roomUuid = invite.roomUuid,
-            roomName = invite.roomName,
-            accentColor = invite.accentColor,
-            hostDeviceId = invite.hostDeviceId,
-            requiresPassword = invite.requiresPassword,
-            roomMetaUpdatedAtMillis = invite.roomMetaUpdatedAtMillis,
-        )
+        val (room, peer) = resolveLatestRoomForInvite(invite)
         return verifyAndJoinLanRoom(room, peer, password)
+    }
+
+    private suspend fun applyProbeRoomMeta(
+        space: SpaceEntity,
+        peerDeviceId: String,
+        probeRoomName: String?,
+        probeAccentColor: String?,
+        probeMetaUpdatedAtMillis: Long,
+    ): SpaceEntity {
+        val localMetaTs = space.updatedInstant.toEpochMilliseconds()
+        if (probeMetaUpdatedAtMillis > 0L && isRemoteNewer(probeMetaUpdatedAtMillis, localMetaTs, peerDeviceId)) {
+            val effectiveName = probeRoomName?.takeIf { it.isNotBlank() } ?: space.name
+            val probeAccent = probeAccentColor?.let { raw -> runCatching { AccentColor.valueOf(raw) }.getOrNull() }
+            var changed = false
+            if (effectiveName != space.name) {
+                spaceDao.rename(space.id, effectiveName, probeMetaUpdatedAtMillis)
+                changed = true
+            }
+            if ((probeAccentColor == null || probeAccent != null) && probeAccent != space.accentColor) {
+                spaceDao.setAccentColor(space.id, probeAccent, probeMetaUpdatedAtMillis)
+                changed = true
+            }
+            if (!changed && probeMetaUpdatedAtMillis > localMetaTs) {
+                spaceDao.advanceUpdatedInstant(space.id, probeMetaUpdatedAtMillis)
+            }
+            return spaceDao.spaceById(space.id) ?: space
+        }
+        if (probeMetaUpdatedAtMillis > localMetaTs) {
+            spaceDao.advanceUpdatedInstant(space.id, probeMetaUpdatedAtMillis)
+            return spaceDao.spaceById(space.id) ?: space
+        }
+        return space
     }
 
     suspend fun unlockLanRoom(roomUuid: String, password: String): LanJoinResult = withContext(NonCancellable) {
@@ -844,38 +920,52 @@ class LanSpaceService(
                 if (!saveLanRoomCredential(roomKeyStore, probe.credential)) {
                     return@withContext LanJoinResult.Failed
                 }
+                val refreshedSpace = applyProbeRoomMeta(
+                    space = space,
+                    peerDeviceId = peer.deviceId,
+                    probeRoomName = probe.roomName,
+                    probeAccentColor = probe.accentColor,
+                    probeMetaUpdatedAtMillis = probe.roomMetaUpdatedAtMillis,
+                )
                 roomAuthRequiredByUuidState.update { it - roomUuid }
                 refreshCachedAnnouncements()
                 transport.notifyRoomsChanged()
                 scope.launch {
                     dialPeerForRoom(
                         roomUuid = roomUuid,
-                        roomName = space.name,
-                        accentColor = space.accentColor?.name,
+                        roomName = refreshedSpace.name,
+                        accentColor = refreshedSpace.accentColor?.name,
                         peer = peer,
                         requestSnapshot = true,
                         sendLocalSnapshot = true,
                     )
                 }
-                LanJoinResult.Joined(space.id, space.name)
+                LanJoinResult.Joined(refreshedSpace.id, refreshedSpace.name)
             }
 
             is ProbeOutcome.OpenRoom -> {
                 deleteLanRoomCredential(roomKeyStore, roomUuid)
+                val refreshedSpace = applyProbeRoomMeta(
+                    space = space,
+                    peerDeviceId = peer.deviceId,
+                    probeRoomName = probe.roomName,
+                    probeAccentColor = probe.accentColor,
+                    probeMetaUpdatedAtMillis = probe.roomMetaUpdatedAtMillis,
+                )
                 roomAuthRequiredByUuidState.update { it - roomUuid }
                 refreshCachedAnnouncements()
                 transport.notifyRoomsChanged()
                 scope.launch {
                     dialPeerForRoom(
                         roomUuid = roomUuid,
-                        roomName = space.name,
-                        accentColor = space.accentColor?.name,
+                        roomName = refreshedSpace.name,
+                        accentColor = refreshedSpace.accentColor?.name,
                         peer = peer,
                         requestSnapshot = true,
                         sendLocalSnapshot = true,
                     )
                 }
-                LanJoinResult.Joined(space.id, space.name)
+                LanJoinResult.Joined(refreshedSpace.id, refreshedSpace.name)
             }
 
             ProbeOutcome.WrongPassword -> LanJoinResult.WrongPassword
@@ -1172,6 +1262,7 @@ class LanSpaceService(
                                     roomUuid = firstMsg.roomUuid,
                                     connection = conn,
                                     isOutbound = false,
+                                    peerTcpPort = firstMsg.tcpPort,
                                 )
                                 if (!registerSession(created)) {
                                     closed = true
@@ -1289,6 +1380,7 @@ class LanSpaceService(
                             connection = conn,
                             isOutbound = false,
                             cipher = cipher,
+                            peerTcpPort = currentPending.hello.tcpPort,
                         )
                         if (!registerSession(created)) {
                             closed = true
@@ -1330,6 +1422,47 @@ class LanSpaceService(
     }
 
     private suspend fun reconcilePeerConnections(peers: List<LanPeer>) {
+        if (pendingInvitesState.value.isNotEmpty()) {
+            pendingInvitesState.update { current ->
+                var changed = false
+                val updated = current.map { invite ->
+                    val best = peers.flatMap { p ->
+                        p.activeRooms
+                            .filter { it.roomUuid == invite.roomUuid }
+                            .map { it to p }
+                    }.maxWithOrNull(
+                        compareBy<Pair<LanRoomAnnouncement, LanPeer>>(
+                            { it.first.roomMetaUpdatedAtMillis },
+                            { if (it.second.deviceId == invite.hostDeviceId) 1 else 0 },
+                        )
+                    ) ?: return@map invite
+                    val (announced, hostPeer) = best
+                    if (announced.roomMetaUpdatedAtMillis < invite.roomMetaUpdatedAtMillis) {
+                        return@map invite
+                    }
+                    val nextName = announced.roomName.ifBlank { invite.roomName }
+                    val nextAccent = if (announced.roomMetaUpdatedAtMillis > invite.roomMetaUpdatedAtMillis) {
+                        announced.accentColor
+                    } else {
+                        announced.accentColor ?: invite.accentColor
+                    }
+                    val nextInvite = invite.copy(
+                        roomName = nextName,
+                        accentColor = nextAccent,
+                        hostDeviceId = hostPeer.deviceId,
+                        hostDeviceName = hostPeer.deviceName,
+                        host = hostPeer.host,
+                        port = hostPeer.port,
+                        requiresPassword = announced.requiresPassword,
+                        roomMetaUpdatedAtMillis = announced.roomMetaUpdatedAtMillis,
+                    )
+                    if (nextInvite != invite) changed = true
+                    nextInvite
+                }
+                if (changed) updated else current
+            }
+        }
+
         val localSpaces = spaceDao.liveSpaces().filter { it.isLanSpace }
         if (localSpaces.isEmpty()) return
         val now = clock.now().toEpochMilliseconds()
@@ -1361,6 +1494,51 @@ class LanSpaceService(
                     continue
                 }
                 if (space.uuid in roomAuthRequiredByUuidState.value) continue
+                val existingSession = currentSession(space.uuid, peer.deviceId)
+                if (existingSession != null && existingSession.peerTcpPort > 0 && peer.port > 0 && existingSession.peerTcpPort != peer.port) {
+                    unregisterSession(existingSession)
+                    existingSession.connection.close()
+                } else if (existingSession != null) {
+                    if (roomAnnouncement != null && roomAnnouncement.roomMetaUpdatedAtMillis > 0L && (
+                            roomAnnouncement.roomName != space.name || roomAnnouncement.accentColor != space.accentColor?.name
+                            )
+                    ) {
+                        val key = space.uuid to peer.deviceId
+                        val messageToSend: LanMessage? = roomMutexFor(space.uuid).withLock {
+                            val localMetaTs = maxOf(
+                                space.updatedInstant.toEpochMilliseconds(),
+                                lastSyncedStructureByRoom[space.uuid]?.roomMetaLogicalTs ?: 0L,
+                            )
+                            if (isRemoteNewer(roomAnnouncement.roomMetaUpdatedAtMillis, localMetaTs, peer.deviceId)) {
+                                val lastReq = lastSnapshotReqAtByRoomAndPeer[key] ?: 0L
+                                if (now - lastReq >= SNAPSHOT_REQUEST_COOLDOWN_MS) {
+                                    lastSnapshotReqAtByRoomAndPeer[key] = now
+                                    LanMessage.SnapshotRequest(space.uuid)
+                                } else null
+                            } else if (localMetaTs > roomAnnouncement.roomMetaUpdatedAtMillis || (
+                                    localMetaTs == roomAnnouncement.roomMetaUpdatedAtMillis && transport.localDeviceId > peer.deviceId
+                                    )
+                            ) {
+                                val signature = "${roomAnnouncement.roomName}|${roomAnnouncement.accentColor}|${space.name}|${space.accentColor?.name}"
+                                val prevResync = metaResyncStateByRoomAndPeer[key]
+                                val canSend = prevResync == null ||
+                                    prevResync.signature != signature ||
+                                    (prevResync.attempts < MAX_META_RESYNC_ATTEMPTS && now - prevResync.lastSentAt >= META_RESYNC_COOLDOWN_MS)
+                                if (canSend) {
+                                    val nextAttempts = if (prevResync?.signature == signature) prevResync.attempts + 1 else 1
+                                    metaResyncStateByRoomAndPeer[key] = MetaResyncState(signature, now, nextAttempts)
+                                    spaceDao.spaceByUuid(space.uuid)
+                                        ?.takeIf { it.deletedAt == null && it.isLanSpace }
+                                        ?.let { buildDeltaLocked(it) }
+                                } else null
+                            } else null
+                        }
+                        if (messageToSend != null) {
+                            sendMessageOrDisconnect(existingSession, messageToSend)
+                        }
+                    }
+                    continue
+                }
                 if (hasSessionOrDialing(space.uuid, peer.deviceId)) continue
                 val key = space.uuid to peer.deviceId
                 val firstSeen = peerFirstNeededAtByRoomAndDevice.getOrPut(key) { now }
@@ -1411,6 +1589,7 @@ class LanSpaceService(
                 roomUuid = roomUuid,
                 connection = conn,
                 isOutbound = true,
+                peerTcpPort = peer.port,
             )
             if (!registerSession(session)) {
                 endDial(roomUuid, peer.deviceId)
@@ -1563,6 +1742,7 @@ class LanSpaceService(
                             connection = conn,
                             isOutbound = true,
                             cipher = cipher,
+                            peerTcpPort = peer.port,
                         )
                         if (!registerSession(created)) {
                             conn.close()
@@ -1972,18 +2152,64 @@ class LanSpaceService(
 
     private suspend fun onSpacesTreeChanged(tree: SpacesTree) {
         val lanBranches = tree.spaces.filter { it.space.isLanSpace && it.space.deletedAt == null }
+        val freshSpaces = mutableMapOf<String, SpaceEntity>()
+        val metaTsByRoomUuid = mutableMapOf<String, Long>()
+
+        for (branch in lanBranches) {
+            val roomUuid = branch.space.uuid
+            val pending = roomMutexFor(roomUuid).withLock {
+                val space = spaceDao.spaceByUuid(roomUuid)?.takeIf { it.deletedAt == null && it.isLanSpace }
+                    ?: return@withLock null
+                val delta = buildDeltaLocked(space)
+                val updatedSpace = spaceDao.spaceById(space.id) ?: space
+                freshSpaces[roomUuid] = updatedSpace
+                metaTsByRoomUuid[roomUuid] = maxOf(
+                    updatedSpace.updatedInstant.toEpochMilliseconds(),
+                    delta.roomMetaUpdatedAtMillis,
+                )
+                val sessions = roomSessions(roomUuid)
+                if (sessions.isEmpty()) return@withLock null
+                val hash = structureFingerprint(delta)
+                if (lastStructureHashByRoomUuid[roomUuid] == hash) return@withLock null
+                lastStructureHashByRoomUuid[roomUuid] = hash
+                Triple(delta, hash, sessions)
+            }
+            if (pending != null) {
+                val (deltaToSend, sentHash, sessions) = pending
+                val bytes = encodeLanMessage(deltaToSend)
+                var deliveredCount = 0
+                for (s in sessions) {
+                    if (sendFrameOrDisconnect(s, bytes)) {
+                        deliveredCount++
+                    }
+                }
+                if (deliveredCount == 0) {
+                    roomMutexFor(roomUuid).withLock {
+                        if (lastStructureHashByRoomUuid[roomUuid] == sentHash) {
+                            lastStructureHashByRoomUuid.remove(roomUuid)
+                        }
+                    }
+                }
+            }
+        }
+
         val protectedUuids = linkedSetOf<String>()
         val announcements = lanBranches.map { branch ->
-            val cred = loadLanRoomCredential(roomKeyStore, branch.space.uuid)
+            val space = freshSpaces[branch.space.uuid] ?: branch.space
+            val cred = loadLanRoomCredential(roomKeyStore, space.uuid)
             val isProtected = cred != null
-            if (isProtected) protectedUuids += branch.space.uuid
+            if (isProtected) protectedUuids += space.uuid
+            val effectiveMetaTs = maxOf(
+                space.updatedInstant.toEpochMilliseconds(),
+                metaTsByRoomUuid[space.uuid] ?: 0L,
+            )
             LanRoomAnnouncement(
-                roomUuid = branch.space.uuid,
-                roomName = branch.space.name,
-                accentColor = branch.space.accentColor?.name,
+                roomUuid = space.uuid,
+                roomName = space.name,
+                accentColor = space.accentColor?.name,
                 hostDeviceId = transport.localDeviceId,
                 requiresPassword = isProtected,
-                roomMetaUpdatedAtMillis = branch.space.updatedInstant.toEpochMilliseconds(),
+                roomMetaUpdatedAtMillis = effectiveMetaTs,
                 passwordUpdatedAtMillis = cred?.updatedAtMillis ?: 0L,
             )
         }
@@ -1992,26 +2218,6 @@ class LanSpaceService(
         cachedAnnouncements = announcements
         if (changedList) {
             transport.notifyRoomsChanged()
-        }
-
-        for (branch in lanBranches) {
-            val sessions = roomSessions(branch.space.uuid)
-            val deltaToSend: LanMessage.SpaceStructureDelta? = roomMutexFor(branch.space.uuid).withLock {
-                val space = spaceDao.spaceByUuid(branch.space.uuid)?.takeIf { it.deletedAt == null && it.isLanSpace }
-                    ?: return@withLock null
-                val delta = buildDeltaLocked(space)
-                if (sessions.isEmpty()) return@withLock null
-                val hash = structureFingerprint(delta)
-                if (lastStructureHashByRoomUuid[branch.space.uuid] == hash) return@withLock null
-                lastStructureHashByRoomUuid[branch.space.uuid] = hash
-                delta
-            }
-            if (deltaToSend != null) {
-                val bytes = encodeLanMessage(deltaToSend)
-                for (s in sessions) {
-                    runCatching { s.sendFrame(bytes) }
-                }
-            }
         }
     }
 
@@ -2454,6 +2660,8 @@ class LanSpaceService(
         val mutex = roomMutexFor(roomUuid)
         val missingAttachments = linkedSetOf<String>()
         var spaceMetaChanged = false
+        var replyDeltaToSender: LanMessage.SpaceStructureDelta? = null
+        var relayDeltaToOthers: LanMessage.SpaceStructureDelta? = null
         mutex.withLock {
             val space = spaceDao.spaceByUuid(roomUuid)?.takeIf { it.deletedAt == null && it.isLanSpace } ?: return@withLock
             val now = clock.now().toEpochMilliseconds()
@@ -2464,13 +2672,16 @@ class LanSpaceService(
                 space.updatedInstant.toEpochMilliseconds(),
                 prevSynced?.roomMetaLogicalTs ?: 0L,
             )
-            val remoteMetaWins = isInitialJoin || if (roomMetaUpdatedAtMillis > 0L) {
+            val remoteMetaWins = (isInitialJoin && roomMetaUpdatedAtMillis >= localMetaTs) || if (roomMetaUpdatedAtMillis > 0L) {
                 isRemoteNewer(roomMetaUpdatedAtMillis, localMetaTs, senderSession.peerDeviceId)
             } else {
                 prevSynced == null
             }
             val targetAccent = accentColor?.let { raw -> runCatching { AccentColor.valueOf(raw) }.getOrNull() }
+            val accentCanApply = (accentColor == null && roomMetaUpdatedAtMillis > 0L) || targetAccent != null
             var anyLocalWon = false
+            var replyableLocalWon = false
+            var remoteStructureApplied = false
 
             if (remoteMetaWins) {
                 val effectiveTs = roomMetaUpdatedAtMillis.takeIf { it > 0L } ?: now
@@ -2478,15 +2689,19 @@ class LanSpaceService(
                     spaceDao.rename(space.id, roomName, effectiveTs)
                     spaceMetaChanged = true
                 }
-                if (targetAccent != null && space.accentColor != targetAccent) {
+                if (accentCanApply && space.accentColor != targetAccent) {
                     spaceDao.setAccentColor(space.id, targetAccent, effectiveTs)
                     spaceMetaChanged = true
                 }
+                if (!spaceMetaChanged && effectiveTs > space.updatedInstant.toEpochMilliseconds()) {
+                    spaceDao.advanceUpdatedInstant(space.id, effectiveTs)
+                }
             } else if (
                 (roomName.isNotBlank() && roomName != space.name) ||
-                (targetAccent != null && targetAccent != space.accentColor)
+                (accentCanApply && targetAccent != space.accentColor)
             ) {
                 anyLocalWon = true
+                replyableLocalWon = true
             }
 
             val deletedByKey = deleted.associateBy { it.kind to it.uuid }
@@ -2503,6 +2718,7 @@ class LanSpaceService(
                     val localDep = departures["container" to dto.uuid]
                     if (localDep != null && localDep >= dto.updatedAtMillis) {
                         anyLocalWon = true
+                        replyableLocalWon = true
                         continue
                     }
                     val color = ContainerColor.entries.firstOrNull { it.name == dto.color } ?: ContainerColor.Grey
@@ -2520,6 +2736,7 @@ class LanSpaceService(
                         val remoteWins = isRemoteNewer(dto.updatedAtMillis, localTs, senderSession.peerDeviceId)
                         if (existing.deletedAt != null && !remoteWins) {
                             anyLocalWon = true
+                            if (!existing.isEncrypted) replyableLocalWon = true
                             continue
                         }
                         val differsLocally = existing.deletedAt != null ||
@@ -2538,14 +2755,17 @@ class LanSpaceService(
                                 )
                                 departures.remove("container" to dto.uuid)
                                 remoteTsByKey["container" to dto.uuid] = dto.updatedAtMillis
+                                remoteStructureApplied = true
                             } else if (!remoteWins) {
                                 anyLocalWon = true
+                                if (!existing.isEncrypted) replyableLocalWon = true
                             }
                         }
                         existing.id
                     } else {
                         departures.remove("container" to dto.uuid)
                         remoteTsByKey["container" to dto.uuid] = dto.updatedAtMillis
+                        remoteStructureApplied = true
                         containerDao.insert(
                             ContainerEntity(
                                 name = dto.name,
@@ -2569,6 +2789,7 @@ class LanSpaceService(
                     val localDep = departures["folder" to dto.uuid]
                     if (localDep != null && localDep >= dto.updatedAtMillis) {
                         anyLocalWon = true
+                        replyableLocalWon = true
                         continue
                     }
                     val targetContainerId = dto.containerUuid?.let { uuid ->
@@ -2592,6 +2813,7 @@ class LanSpaceService(
                         val remoteWins = isRemoteNewer(dto.updatedAtMillis, localTs, senderSession.peerDeviceId)
                         if (existing.deletedAt != null && !remoteWins) {
                             anyLocalWon = true
+                            if (existing.sealedHead == null && !existing.waitsForSeal) replyableLocalWon = true
                             continue
                         }
                         val differsLocally = existing.deletedAt != null ||
@@ -2612,14 +2834,17 @@ class LanSpaceService(
                                 )
                                 departures.remove("folder" to dto.uuid)
                                 remoteTsByKey["folder" to dto.uuid] = dto.updatedAtMillis
+                                remoteStructureApplied = true
                             } else if (!remoteWins) {
                                 anyLocalWon = true
+                                if (existing.sealedHead == null && !existing.waitsForSeal) replyableLocalWon = true
                             }
                         }
                         existing.id
                     } else {
                         departures.remove("folder" to dto.uuid)
                         remoteTsByKey["folder" to dto.uuid] = dto.updatedAtMillis
+                        remoteStructureApplied = true
                         folderDao.upsert(
                             FolderEntity(
                                 name = dto.name,
@@ -2642,6 +2867,7 @@ class LanSpaceService(
                     val localDep = departures["note" to dto.uuid]
                     if (localDep != null && localDep >= dto.updatedAtMillis) {
                         anyLocalWon = true
+                        replyableLocalWon = true
                         continue
                     }
                     val targetFolderId = dto.folderUuid?.let { uuid ->
@@ -2676,6 +2902,7 @@ class LanSpaceService(
                         val remoteStructuralWins = isRemoteNewer(dto.updatedAtMillis, localStructuralTs, senderSession.peerDeviceId)
                         if (existing.deletedAt != null && !remoteStructuralWins) {
                             anyLocalWon = true
+                            replyableLocalWon = true
                             continue
                         }
                         val base = lastSyncedContentByNoteUuid[dto.uuid]
@@ -2763,6 +2990,7 @@ class LanSpaceService(
                                 )
                         ) {
                             anyLocalWon = true
+                            replyableLocalWon = true
                         }
                         recordRecentContentLocked(dto.uuid, dto.content)
                         recordRecentContentLocked(dto.uuid, resolvedText)
@@ -2786,6 +3014,7 @@ class LanSpaceService(
                                 deletedAt = null,
                                 updatedAt = maxOf(localUpdatedMs, localStructuralTs, dto.updatedAtMillis),
                             )
+                            remoteStructureApplied = true
                         }
                         if (existing.deletedAt != null || remoteStructuralWins) {
                             departures.remove("note" to dto.uuid)
@@ -2795,6 +3024,7 @@ class LanSpaceService(
                     } else {
                         departures.remove("note" to dto.uuid)
                         remoteTsByKey["note" to dto.uuid] = dto.updatedAtMillis
+                        remoteStructureApplied = true
                         recordRecentContentLocked(dto.uuid, dto.content)
                         lastSyncedMd5ByNoteUuid[dto.uuid] = md5Hex(dto.content)
                         lastSyncedContentByNoteUuid[dto.uuid] = dto.content
@@ -2854,8 +3084,10 @@ class LanSpaceService(
                                     updatedAt = tomb.deletedAtMillis,
                                 )
                                 remoteTsByKey["note" to tomb.uuid] = tomb.deletedAtMillis
+                                remoteStructureApplied = true
                             } else if (existing.deletedAt == null) {
                                 anyLocalWon = true
+                                if (existing.holdsItsText && !existing.waitsForSeal) replyableLocalWon = true
                             }
                         }
                         "folder" -> {
@@ -2886,8 +3118,10 @@ class LanSpaceService(
                                 }
                                 sharedDao.updateFolderFromLan(existing.id, existing.name, existing.containerId, existing.spaceId, existing.position, tomb.deletedAtMillis, tomb.deletedAtMillis)
                                 remoteTsByKey["folder" to tomb.uuid] = tomb.deletedAtMillis
+                                remoteStructureApplied = true
                             } else if (existing.deletedAt == null) {
                                 anyLocalWon = true
+                                if (existing.sealedHead == null && !existing.waitsForSeal) replyableLocalWon = true
                             }
                         }
                         "container" -> {
@@ -2930,8 +3164,10 @@ class LanSpaceService(
                                 }
                                 sharedDao.updateContainerFromLan(existing.id, existing.name, existing.color, existing.position, tomb.deletedAtMillis, tomb.deletedAtMillis)
                                 remoteTsByKey["container" to tomb.uuid] = tomb.deletedAtMillis
+                                remoteStructureApplied = true
                             } else if (existing.deletedAt == null) {
                                 anyLocalWon = true
+                                if (!existing.isEncrypted) replyableLocalWon = true
                             }
                         }
                     }
@@ -2961,15 +3197,39 @@ class LanSpaceService(
                     incomingDelta = incomingDelta,
                     metaLogicalTs = effectiveMetaTs,
                 )
+                val incomingHash = structureFingerprint(incomingDelta)
                 val refreshedHash = structureFingerprint(refreshedDelta)
-                if (!anyLocalWon && refreshedHash == structureFingerprint(incomingDelta)) {
+                if (!anyLocalWon && refreshedHash == incomingHash) {
                     lastStructureHashByRoomUuid[roomUuid] = refreshedHash
+                }
+                if (replyableLocalWon && refreshedHash != incomingHash) {
+                    val replyKey = roomUuid to senderSession.peerDeviceId
+                    val pair = incomingHash to refreshedHash
+                    if (lastLocalWinReplyKeyByRoomAndPeer[replyKey] != pair) {
+                        lastLocalWinReplyKeyByRoomAndPeer[replyKey] = pair
+                        replyDeltaToSender = refreshedDelta
+                    }
+                }
+                if (spaceMetaChanged || remoteStructureApplied) {
+                    relayDeltaToOthers = refreshedDelta
                 }
             }
         }
         if (spaceMetaChanged) {
             refreshCachedAnnouncements()
             transport.notifyRoomsChanged()
+        }
+        if (replyDeltaToSender != null) {
+            sendMessageOrDisconnect(senderSession, replyDeltaToSender)
+        }
+        if (relayDeltaToOthers != null) {
+            val others = roomSessions(roomUuid).filter { it !== senderSession }
+            if (others.isNotEmpty()) {
+                val frame = encodeLanMessage(relayDeltaToOthers)
+                for (peerSession in others) {
+                    sendFrameOrDisconnect(peerSession, frame)
+                }
+            }
         }
         requestMissingAttachments(roomUuid, missingAttachments, preferredSession = senderSession)
     }
@@ -3104,6 +3364,9 @@ class LanSpaceService(
         }
 
         if (updateSyncedSnapshot) {
+            if (metaLogicalTs > rawMetaTs) {
+                spaceDao.advanceUpdatedInstant(space.id, metaLogicalTs)
+            }
             lastSyncedStructureByRoom[space.uuid] = SyncedRoomSnapshot(
                 containers = nextContainers,
                 folders = nextFolders,
@@ -3307,6 +3570,9 @@ class LanSpaceService(
             lastSyncedStructureByRoom.remove(roomUuid)
             roomDepartureTombstones.remove(roomUuid)
             lastSnapshotRequestAtByRoom.remove(roomUuid)
+            lastSnapshotReqAtByRoomAndPeer.keys.removeAll { it.first == roomUuid }
+            metaResyncStateByRoomAndPeer.keys.removeAll { it.first == roomUuid }
+            lastLocalWinReplyKeyByRoomAndPeer.keys.removeAll { it.first == roomUuid }
             peerFirstNeededAtByRoomAndDevice.keys.removeAll { it.first == roomUuid }
             pendingInitialJoinRoomUuids.remove(roomUuid)
         }
@@ -3654,15 +3920,33 @@ class LanSpaceService(
         session.sendMessage(hello)
     }
 
+    private suspend fun sendFrameOrDisconnect(session: PeerSession, frame: ByteArray): Boolean = try {
+        session.sendFrame(frame)
+        true
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        unregisterSession(session)
+        session.connection.close()
+        false
+    }
+
+    private suspend fun sendMessageOrDisconnect(session: PeerSession, msg: LanMessage): Boolean =
+        sendFrameOrDisconnect(session, encodeLanMessage(msg))
+
     private suspend fun broadcastToRoom(roomUuid: String, frame: ByteArray) {
         val sessions = roomSessions(roomUuid)
         for (s in sessions) {
-            runCatching { s.sendFrame(frame) }
+            sendFrameOrDisconnect(s, frame)
         }
     }
 
     private suspend fun roomSessions(roomUuid: String): List<PeerSession> = sessionsMutex.withLock {
         sessionsByRoom[roomUuid]?.values?.toList().orEmpty()
+    }
+
+    private suspend fun currentSession(roomUuid: String, peerDeviceId: String): PeerSession? = sessionsMutex.withLock {
+        sessionsByRoom[roomUuid]?.get(peerDeviceId)
     }
 
     private suspend fun hasSession(roomUuid: String, peerDeviceId: String): Boolean = sessionsMutex.withLock {
@@ -3715,6 +3999,12 @@ class LanSpaceService(
             }
         }
         if (removed) {
+            val key = session.roomUuid to session.peerDeviceId
+            roomMutexFor(session.roomUuid).withLock {
+                lastSnapshotReqAtByRoomAndPeer.remove(key)
+                metaResyncStateByRoomAndPeer.remove(key)
+                lastLocalWinReplyKeyByRoomAndPeer.remove(key)
+            }
             removeRemoteCursor(session.roomUuid, session.peerDeviceId)
             onPeerDisconnectedAttachments(session.roomUuid, session.peerDeviceId)
         }
