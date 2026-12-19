@@ -110,7 +110,7 @@ You are connected directly to a live local Noteelus desktop app via MCP.
 
 Key rules:
 1. Language: match the user's language for titles, note content, and agenda tasks unless asked otherwise.
-2. Start fast: use `get_active_context` when the user refers to "this note" or "the open note", `search_notes` to locate notes or attachments, and `get_workspace_tree` to browse Spaces, Containers, and Folders.
+2. Start fast & preserve context: use `get_active_context` when the user refers to "this note" or "the open note". Prefer `search_notes` (hybrid lexical + semantic search) or `get_workspace_tree(include_notes=false)` to explore Spaces, Containers, and Folders before listing notes; scope `get_workspace_tree` by `space` when listing notes so large workspaces do not flood your context.
 3. Safe editing: always call `read_note` before editing an existing note and pass its `content_hash` as `base_hash`. Prefer targeted tools (`patch_note`, `append_note`, `set_field`, `append_table_row`, `update_table_cell`) over `overwrite_note`. Every edit saves an automatic version snapshot and live Undo step.
 4. Notee 1 intelligence: notes use Notee 1 Markdown (live `::var` fields, named `Table:` formulas, charts, travel maps, `:::details`, `::note` links). Read resource `noteelus://guide/notee1` before authoring advanced Notee 1 blocks, and inspect `diagnostics` returned by write tools to fix formula or syntax errors immediately.
 5. Security boundaries: Keychain (Trousseau) containers and locked encrypted containers are never accessible. Moving a note out of an encrypted container and permanent deletion are disabled (trash is recoverable).
