@@ -83,14 +83,13 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.changedToDown
-import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import com.melanoxy.noteelus.data.lan.LanPeer
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.components.space.lanSendToPeerSubMenu
+import com.melanoxy.noteelus.ui.components.space.onLanSecondaryPress
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
 import noteelus.composeapp.generated.resources.a11y_gallery_file_menu
 import noteelus.composeapp.generated.resources.a11y_gallery_send_disk_menu
@@ -1324,19 +1323,9 @@ private fun MosaicTile(
         modifier = Modifier
             .size(width, height)
             .hoverable(hoverInteraction)
-            .then(
-                if (!hasContextMenu) Modifier else Modifier.pointerInput(file.storedName, hasContextMenu) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            if (event.buttons.isSecondaryPressed && event.changes.any { it.changedToDown() }) {
-                                event.changes.forEach { it.consume() }
-                                menuOpen = true
-                            }
-                        }
-                    }
-                }
-            ),
+            .onLanSecondaryPress(enabled = hasContextMenu, key = file.storedName) {
+                menuOpen = true
+            },
     ) {
         Box(
             modifier = Modifier.fillMaxSize()

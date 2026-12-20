@@ -1,7 +1,15 @@
 package com.melanoxy.noteelus.ui.components.space
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.changedToDown
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
+import com.melanoxy.noteelus.data.lan.LanDirectOutgoingFile
 import com.melanoxy.noteelus.data.lan.LanPeer
+import com.melanoxy.noteelus.ui.components.fileKit.core.FileKit
+import com.melanoxy.noteelus.ui.components.fileKit.core.PickerMode
+import com.melanoxy.noteelus.ui.components.fileKit.core.PickerType
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.LanWifi
@@ -32,4 +40,40 @@ fun lanSendToPeerSubMenu(
             )
         },
     )
+}
+
+/**
+ * Triggers [onPress] on a secondary (right-click) pointer press when [enabled].
+ */
+fun Modifier.onLanSecondaryPress(
+    enabled: Boolean,
+    key: Any? = Unit,
+    onPress: () -> Unit,
+): Modifier = if (!enabled) this else this.pointerInput(key, true) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent()
+            if (event.buttons.isSecondaryPressed && event.changes.any { it.changedToDown() }) {
+                event.changes.forEach { it.consume() }
+                onPress()
+            }
+        }
+    }
+}
+
+/**
+ * Opens the system multi-file picker and maps selected files to [LanDirectOutgoingFile].
+ */
+suspend fun pickDiskFilesForLanSend(): List<LanDirectOutgoingFile> {
+    val picked = FileKit.pickFile(
+        type = PickerType.File(emptyList()),
+        mode = PickerMode.Multiple(),
+    ) ?: return emptyList()
+    return picked.map { file ->
+        LanDirectOutgoingFile(
+            displayName = file.name,
+            sizeBytes = file.getSize() ?: 0L,
+            readBytes = { runCatching { file.readBytes() }.getOrNull() },
+        )
+    }
 }

@@ -33,8 +33,8 @@ import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.lan.LanRemoteCursor
 import com.melanoxy.noteelus.data.lan.LanDirectOutgoingFile
 import com.melanoxy.noteelus.data.lan.LanDirectTransferService
-import com.melanoxy.noteelus.data.lan.LanPeer
 import com.melanoxy.noteelus.data.lan.LanSpaceService
+import com.melanoxy.noteelus.ui.components.space.pickDiskFilesForLanSend
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
@@ -301,6 +301,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private val sharedDriveService = getKoin().getOrNull<com.melanoxy.noteelus.data.drive.SharedDriveService>()
     private val lanSpaceService = getKoin().getOrNull<LanSpaceService>()
     private val lanDirectTransferService = getKoin().getOrNull<LanDirectTransferService>()
+    private var lanDiskSendJob: kotlinx.coroutines.Job? = null
     private val whiteboardStorageService = getKoin().getOrNull<WhiteboardStorageService>()
     private val whiteboardPickerMutableStateFlow = MutableStateFlow<WhiteboardEmbedPickerRequest?>(null)
     private val pendingWhiteboardFocusMutableStateFlow = MutableStateFlow<Pair<Long, String>?>(null)
@@ -2257,7 +2258,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 close()
                 viewModelScope.launch { if (!isLocked()) noteRepository.openNoteAcrossSpaces(note.id) }
             },
-            lanPeers = lanSpaceService?.discoveredPeersFlow ?: MutableStateFlow(emptyList()),
+            lanPeers = directService?.availablePeersFlow ?: MutableStateFlow(emptyList()),
             onSendFilesToLanPeer = directService?.let { service ->
                 { files, peer ->
                     val outgoing = files.map { file ->
@@ -2284,20 +2285,13 @@ class EditorViewModel : ViewModel(), KoinComponent {
             },
             onSendDiskFileToLanPeer = directService?.let { service ->
                 { peer ->
-                    viewModelScope.launch {
-                        val picked = com.melanoxy.noteelus.ui.components.fileKit.core.FileKit.pickFile(
-                            type = com.melanoxy.noteelus.ui.components.fileKit.core.PickerType.File(emptyList()),
-                            mode = com.melanoxy.noteelus.ui.components.fileKit.core.PickerMode.Multiple(),
-                        ) ?: return@launch
-                        if (picked.isEmpty()) return@launch
-                        val outgoing = picked.map { pf ->
-                            LanDirectOutgoingFile(
-                                displayName = pf.name,
-                                sizeBytes = pf.getSize() ?: 0L,
-                                readBytes = { runCatching { pf.readBytes() }.getOrNull() },
-                            )
+                    if (lanDiskSendJob?.isActive != true) {
+                        lanDiskSendJob = viewModelScope.launch {
+                            val outgoing = pickDiskFilesForLanSend()
+                            if (outgoing.isNotEmpty()) {
+                                service.sendFiles(peer, outgoing)
+                            }
                         }
-                        service.sendFiles(peer, outgoing)
                     }
                 }
             },

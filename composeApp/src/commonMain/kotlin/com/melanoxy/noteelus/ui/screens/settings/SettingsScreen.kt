@@ -927,88 +927,26 @@ fun SettingsScreen(
                         highlighted = highlightedSection == SettingsSection.LAN,
                         modifier = Modifier.sectionAnchor(SettingsSection.LAN),
                     ) {
-                        val destChoices = if (lanReceiveAskConfirmation) {
-                            listOf(
-                                LanReceiveDestination.ASK,
-                                LanReceiveDestination.DISK,
-                                LanReceiveDestination.CURRENT_NOTE,
-                                LanReceiveDestination.NEW_NOTE,
-                            )
-                        } else {
-                            listOf(
-                                LanReceiveDestination.DISK,
-                                LanReceiveDestination.CURRENT_NOTE,
-                                LanReceiveDestination.NEW_NOTE,
-                            )
-                        }
-                        val destLabels = destChoices.map { dest ->
-                            when (dest) {
-                                LanReceiveDestination.ASK -> stringResource(Res.string.settings_lan_dest_ask)
-                                LanReceiveDestination.DISK -> stringResource(Res.string.settings_lan_dest_disk)
-                                LanReceiveDestination.CURRENT_NOTE -> stringResource(Res.string.settings_lan_dest_current_note)
-                                LanReceiveDestination.NEW_NOTE -> stringResource(Res.string.settings_lan_dest_new_note)
-                            }
-                        }
-                        val selectedDestIndex = destChoices.indexOf(lanReceiveDestination).coerceAtLeast(0)
-                        val showDiskRow = lanReceiveDestination == LanReceiveDestination.DISK || lanReceiveDestination == LanReceiveDestination.ASK
-                        SettingsCard(
-                            {
-                                SettingsSwitchRow(
-                                    label = stringResource(Res.string.settings_lan_ask_confirm),
-                                    description = stringResource(Res.string.settings_lan_ask_confirm_desc),
-                                    checked = lanReceiveAskConfirmation,
-                                    onCheckedChange = { checked ->
-                                        coroutineScope.launch { userPreferencesRepository.setLanReceiveAskConfirmation(checked) }
-                                    },
-                                )
+                        LanReceiveSettingsCard(
+                            askConfirmation = lanReceiveAskConfirmation,
+                            destination = lanReceiveDestination,
+                            customDiskFolder = lanReceiveDiskFolder,
+                            diskWriter = lanDiskWriter,
+                            onAskConfirmationChange = { checked ->
+                                coroutineScope.launch { userPreferencesRepository.setLanReceiveAskConfirmation(checked) }
                             },
-                            {
-                                SettingsDropdownRow(
-                                    label = stringResource(Res.string.settings_lan_default_dest),
-                                    description = stringResource(Res.string.settings_lan_default_dest_desc),
-                                    options = destLabels,
-                                    selectedIndex = selectedDestIndex,
-                                    onSelect = { index ->
-                                        coroutineScope.launch { userPreferencesRepository.setLanReceiveDestination(destChoices[index]) }
-                                    },
-                                )
+                            onDestinationChange = { dest ->
+                                coroutineScope.launch { userPreferencesRepository.setLanReceiveDestination(dest) }
                             },
-                            if (showDiskRow && lanDiskWriter?.canChooseFolder == true) {
-                                {
-                                    val customFolder = lanReceiveDiskFolder
-                                    val label = if (!customFolder.isNullOrBlank()) {
-                                        stringResource(Res.string.settings_lan_disk_folder, customFolder)
-                                    } else {
-                                        stringResource(Res.string.settings_lan_disk_folder_default, lanDiskWriter.defaultFolderLabel())
-                                    }
-                                    SettingsRow(
-                                        label = label,
-                                        labelColor = Notee.colors.textMuted,
-                                        trailing = {
-                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                if (!customFolder.isNullOrBlank()) {
-                                                    SettingsAction(stringResource(Res.string.settings_lan_disk_folder_reset)) {
-                                                        coroutineScope.launch { userPreferencesRepository.setLanReceiveDiskFolder(null) }
-                                                    }
-                                                }
-                                                SettingsAction(stringResource(Res.string.settings_lan_disk_folder_choose)) {
-                                                    coroutineScope.launch {
-                                                        val picked = filePicker.pickFolder() ?: return@launch
-                                                        userPreferencesRepository.setLanReceiveDiskFolder(picked)
-                                                    }
-                                                }
-                                            }
-                                        },
-                                    )
+                            onChooseDiskFolder = {
+                                coroutineScope.launch {
+                                    val picked = filePicker.pickFolder() ?: return@launch
+                                    userPreferencesRepository.setLanReceiveDiskFolder(picked)
                                 }
-                            } else if (showDiskRow) {
-                                {
-                                    SettingsRow(
-                                        label = stringResource(Res.string.settings_lan_disk_folder_android_hint),
-                                        labelColor = Notee.colors.textMuted,
-                                    )
-                                }
-                            } else null,
+                            },
+                            onResetDiskFolder = {
+                                coroutineScope.launch { userPreferencesRepository.setLanReceiveDiskFolder(null) }
+                            },
                         )
                     }
                     }
@@ -2409,6 +2347,89 @@ internal fun SettingsSearchQuickMatchesCard(
             }
         }
     }
+}
+
+@Composable
+private fun LanReceiveSettingsCard(
+    askConfirmation: Boolean,
+    destination: LanReceiveDestination,
+    customDiskFolder: String?,
+    diskWriter: LanDirectDiskWriter?,
+    onAskConfirmationChange: (Boolean) -> Unit,
+    onDestinationChange: (LanReceiveDestination) -> Unit,
+    onChooseDiskFolder: () -> Unit,
+    onResetDiskFolder: () -> Unit,
+) {
+    val destChoices = if (askConfirmation) {
+        listOf(
+            LanReceiveDestination.ASK,
+            LanReceiveDestination.DISK,
+            LanReceiveDestination.CURRENT_NOTE,
+            LanReceiveDestination.NEW_NOTE,
+        )
+    } else {
+        listOf(
+            LanReceiveDestination.DISK,
+            LanReceiveDestination.CURRENT_NOTE,
+            LanReceiveDestination.NEW_NOTE,
+        )
+    }
+    val destLabels = destChoices.map { dest ->
+        when (dest) {
+            LanReceiveDestination.ASK -> stringResource(Res.string.settings_lan_dest_ask)
+            LanReceiveDestination.DISK -> stringResource(Res.string.settings_lan_dest_disk)
+            LanReceiveDestination.CURRENT_NOTE -> stringResource(Res.string.settings_lan_dest_current_note)
+            LanReceiveDestination.NEW_NOTE -> stringResource(Res.string.settings_lan_dest_new_note)
+        }
+    }
+    val showDiskRow = destination == LanReceiveDestination.DISK || destination == LanReceiveDestination.ASK
+    SettingsCard(
+        {
+            SettingsSwitchRow(
+                label = stringResource(Res.string.settings_lan_ask_confirm),
+                description = stringResource(Res.string.settings_lan_ask_confirm_desc),
+                checked = askConfirmation,
+                onCheckedChange = onAskConfirmationChange,
+            )
+        },
+        {
+            SettingsDropdownRow(
+                label = stringResource(Res.string.settings_lan_default_dest),
+                description = stringResource(Res.string.settings_lan_default_dest_desc),
+                options = destLabels,
+                selectedIndex = destChoices.indexOf(destination).coerceAtLeast(0),
+                onSelect = { index -> onDestinationChange(destChoices[index]) },
+            )
+        },
+        if (showDiskRow && diskWriter?.canChooseFolder == true) {
+            {
+                val label = if (!customDiskFolder.isNullOrBlank()) {
+                    stringResource(Res.string.settings_lan_disk_folder, customDiskFolder)
+                } else {
+                    stringResource(Res.string.settings_lan_disk_folder_default, diskWriter.defaultFolderLabel())
+                }
+                SettingsRow(
+                    label = label,
+                    labelColor = Notee.colors.textMuted,
+                    trailing = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (!customDiskFolder.isNullOrBlank()) {
+                                SettingsAction(stringResource(Res.string.settings_lan_disk_folder_reset), onClick = onResetDiskFolder)
+                            }
+                            SettingsAction(stringResource(Res.string.settings_lan_disk_folder_choose), onClick = onChooseDiskFolder)
+                        }
+                    },
+                )
+            }
+        } else if (showDiskRow) {
+            {
+                SettingsRow(
+                    label = stringResource(Res.string.settings_lan_disk_folder_android_hint),
+                    labelColor = Notee.colors.textMuted,
+                )
+            }
+        } else null,
+    )
 }
 
 private fun iconForSettingsSection(section: SettingsSection) = when (section) {

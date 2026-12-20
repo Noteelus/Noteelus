@@ -2,7 +2,6 @@ package com.melanoxy.noteelus.ui.components.space
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -21,7 +21,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.Role
@@ -41,6 +40,7 @@ import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.dialog_box_text_as_it_is
+import noteelus.composeapp.generated.resources.file_name_untitled
 import noteelus.composeapp.generated.resources.lan_receive_accept
 import noteelus.composeapp.generated.resources.lan_receive_decline
 import noteelus.composeapp.generated.resources.lan_receive_dest_current_note
@@ -85,7 +85,7 @@ fun LanDirectReceiveDialog(
     val titleRes = if (offer.kind == LanDirectKind.NOTE) Res.string.lan_receive_note_title else Res.string.lan_receive_file_title
     val message = when (offer.kind) {
         LanDirectKind.NOTE -> {
-            val title = offer.noteTitle?.takeIf { it.isNotBlank() } ?: "Note"
+            val title = offer.noteTitle?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.file_name_untitled)
             if (offer.files.isEmpty()) {
                 stringResource(Res.string.lan_receive_note_message, offer.senderDeviceName, title)
             } else {
@@ -196,7 +196,7 @@ private fun DestinationOptionRow(
             .background(bg, shape)
             .border(1.dp, borderColor, shape)
             .pointerHoverIcon(PointerIcon.Hand)
-            .clickable(role = Role.RadioButton, onClick = onClick)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -237,6 +237,5 @@ private fun DestinationOptionRow(
                 )
             }
         }
-        Box(modifier = Modifier.size(1.dp).background(Color.Transparent))
     }
 }

@@ -19,11 +19,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlin.io.encoding.Base64
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -50,8 +53,10 @@ class LanDirectTransferTest {
         val appLock: AppLock,
     ) : AutoCloseable {
         override fun close() {
-            runBlocking { lanSpace.stopAndAwait() }
-            scope.cancel()
+            runBlocking {
+                lanSpace.stopAndAwait()
+                scope.coroutineContext[Job]?.cancelAndJoin()
+            }
             db.close()
         }
     }
@@ -123,6 +128,7 @@ class LanDirectTransferTest {
             direct.eventsFlow.collect { synchronized(events) { events += it } }
         }
         lanSpace.start()
+        runBlocking { waitUntil { transport.isStarted } }
         return DirectNode(db, storage, repo, prefs, diskWriter, noteFiles, transport, lanSpace, direct, events, scope, appLock)
             .also { toClose += it }
     }
@@ -392,5 +398,174 @@ class LanDirectTransferTest {
             }
         }
         assertTrue(bob.direct.pendingOffersFlow.value.isEmpty())
+    }
+
+    @Test
+    fun sanitizeLanDirectFileNameGuardsWindowsReservedNamesAndTraversal() {
+        assertEquals("_CON.txt", sanitizeLanDirectFileName("CON.txt"))
+        assertEquals("_nul", sanitizeLanDirectFileName("nul"))
+        assertEquals("_COM1.LOG", sanitizeLanDirectFileName("com1.log".uppercase()))
+        assertEquals("_LPT9", sanitizeLanDirectFileName("lpt9".uppercase()))
+        assertEquals("a.txt", sanitizeLanDirectFileName("../../evil/a.txt"))
+    }
+
+    @Test
+    fun duplicateTransferIdAndDuplicateFileIdAreRejectedWithoutClobbering() = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "alice", "Alice Mac", 7171)
+        val bob = createNode(network, "bob", "Bob PC", 7172)
+
+        val validConn = alice.transport.connect(bob.transport.localDeviceId, bob.transport.tcpPort)!!
+        validConn.send(
+            encodeLanMessage(
+                LanMessage.DirectOffer(
+                    transferId = "dup-tx",
+                    senderDeviceId = alice.transport.localDeviceId,
+                    senderDeviceName = "Alice Mac",
+                    kind = LanDirectKind.FILE,
+                    files = listOf(LanDirectFileMeta("f1", "original.txt", null, 4L)),
+                    totalBytes = 4L,
+                )
+            )
+        )
+        waitUntil { bob.direct.pendingOffersFlow.value.size == 1 }
+
+        // Duplicate transferId must be rejected with "duplicate" and preserve original offer
+        val dupTxConn = alice.transport.connect(bob.transport.localDeviceId, bob.transport.tcpPort)!!
+        var dupTxReason: String? = null
+        val dupTxReader = alice.scope.launch {
+            dupTxConn.incoming.collect { frame ->
+                val resp = decodeLanMessage(frame) as? LanMessage.DirectResponse
+                if (resp != null) dupTxReason = resp.reason
+            }
+        }
+        dupTxConn.send(
+            encodeLanMessage(
+                LanMessage.DirectOffer(
+                    transferId = "dup-tx",
+                    senderDeviceId = alice.transport.localDeviceId,
+                    senderDeviceName = "Alice Mac",
+                    kind = LanDirectKind.FILE,
+                    files = listOf(LanDirectFileMeta("f2", "hijack.txt", null, 4L)),
+                    totalBytes = 4L,
+                )
+            )
+        )
+        waitUntil { dupTxReason != null }
+        dupTxReader.cancel()
+        assertEquals("duplicate", dupTxReason)
+        assertEquals("original.txt", bob.direct.pendingOffersFlow.value.single().files.single().displayName)
+
+        // Duplicate fileId inside a single offer must be rejected with "invalid"
+        val dupFileConn = alice.transport.connect(bob.transport.localDeviceId, bob.transport.tcpPort)!!
+        var dupFileReason: String? = null
+        val dupFileReader = alice.scope.launch {
+            dupFileConn.incoming.collect { frame ->
+                val resp = decodeLanMessage(frame) as? LanMessage.DirectResponse
+                if (resp != null) dupFileReason = resp.reason
+            }
+        }
+        dupFileConn.send(
+            encodeLanMessage(
+                LanMessage.DirectOffer(
+                    transferId = "bad-files-tx",
+                    senderDeviceId = alice.transport.localDeviceId,
+                    senderDeviceName = "Alice Mac",
+                    kind = LanDirectKind.FILE,
+                    files = listOf(
+                        LanDirectFileMeta("same-id", "a.txt", null, 4L),
+                        LanDirectFileMeta("same-id", "b.txt", null, 4L),
+                    ),
+                    totalBytes = 8L,
+                )
+            )
+        )
+        waitUntil { dupFileReason != null }
+        dupFileReader.cancel()
+        assertEquals("invalid", dupFileReason)
+
+        validConn.close()
+        dupTxConn.close()
+        dupFileConn.close()
+    }
+
+    @Test
+    fun chunkBeforeAcceptClosesConnectionAndDoesNotCorruptState() = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "alice", "Alice Mac", 7181)
+        val bob = createNode(network, "bob", "Bob PC", 7182)
+
+        val conn = alice.transport.connect(bob.transport.localDeviceId, bob.transport.tcpPort)!!
+        conn.send(
+            encodeLanMessage(
+                LanMessage.DirectOffer(
+                    transferId = "early-chunk-tx",
+                    senderDeviceId = alice.transport.localDeviceId,
+                    senderDeviceName = "Alice Mac",
+                    kind = LanDirectKind.FILE,
+                    files = listOf(LanDirectFileMeta("f1", "early.txt", null, 4L)),
+                    totalBytes = 4L,
+                )
+            )
+        )
+        waitUntil { bob.direct.pendingOffersFlow.value.any { it.transferId == "early-chunk-tx" } }
+
+        // Sending chunk before accept must drop session and clean pending offer
+        conn.send(
+            encodeLanMessage(
+                LanMessage.DirectFileChunk(
+                    transferId = "early-chunk-tx",
+                    fileId = "f1",
+                    chunkIndex = 0,
+                    totalChunks = 1,
+                    dataBase64 = Base64.encode("data".encodeToByteArray()),
+                )
+            )
+        )
+        waitUntil { bob.direct.pendingOffersFlow.value.isEmpty() }
+        assertTrue(bob.diskWriter.savedFiles.isEmpty())
+        conn.close()
+    }
+
+    @Test
+    fun midTransferDisconnectAfterAcceptEmitsReceiveFailed() = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "alice", "Alice Mac", 7191)
+        val bob = createNode(network, "bob", "Bob PC", 7192)
+
+        val conn = alice.transport.connect(bob.transport.localDeviceId, bob.transport.tcpPort)!!
+        var accepted = false
+        val reader = alice.scope.launch {
+            conn.incoming.collect { frame ->
+                val resp = decodeLanMessage(frame) as? LanMessage.DirectResponse
+                if (resp?.accepted == true) accepted = true
+            }
+        }
+        conn.send(
+            encodeLanMessage(
+                LanMessage.DirectOffer(
+                    transferId = "drop-tx",
+                    senderDeviceId = alice.transport.localDeviceId,
+                    senderDeviceName = "Alice Mac",
+                    kind = LanDirectKind.FILE,
+                    files = listOf(LanDirectFileMeta("f1", "cut.bin", null, 100L)),
+                    totalBytes = 100L,
+                )
+            )
+        )
+        waitUntil { bob.direct.pendingOffersFlow.value.any { it.transferId == "drop-tx" } }
+        bob.direct.acceptOffer("drop-tx", LanDirectAcceptTarget.Disk)
+        waitUntil { accepted }
+
+        // Drop socket before sending any chunks
+        reader.cancel()
+        conn.close()
+
+        waitUntil {
+            synchronized(bob.events) {
+                bob.events.any { it is LanDirectTransferEvent.ReceiveFailed && it.transferId == "drop-tx" && it.reason == "disconnected" }
+            }
+        }
+        assertTrue(bob.diskWriter.savedFiles.isEmpty())
     }
 }

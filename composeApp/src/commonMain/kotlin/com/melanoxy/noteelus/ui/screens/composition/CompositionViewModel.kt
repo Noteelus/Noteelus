@@ -505,8 +505,7 @@ class CompositionViewModel(
 
     private val lanSpaceService = getKoin().getOrNull<LanSpaceService>()
     private val lanDirectTransferService = getKoin().getOrNull<LanDirectTransferService>()
-    private val lanPeersForMenus = (lanSpaceService?.discoveredPeersFlow ?: MutableStateFlow(emptyList()))
-        .distinctUntilChangedBy { peers -> peers.map { Triple(it.deviceId, it.deviceName, it.host to it.port) } }
+    private val lanPeersForMenus = lanDirectTransferService?.availablePeersFlow ?: MutableStateFlow(emptyList())
     @kotlin.concurrent.Volatile
     private var latestLanPeers: List<LanPeer> = emptyList()
     private val lanTransfers = lanSpaceService?.attachmentTransfersFlow ?: kotlinx.coroutines.flow.MutableStateFlow(emptyMap())

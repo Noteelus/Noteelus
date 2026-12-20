@@ -40,11 +40,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.input.pointer.changedToDown
-import androidx.compose.ui.input.pointer.isSecondaryPressed
-import androidx.compose.ui.input.pointer.pointerInput
 import com.melanoxy.noteelus.ui.components.items.drive.shareButtonMenuEntries
 import com.melanoxy.noteelus.ui.components.space.lanSendToPeerSubMenu
+import com.melanoxy.noteelus.ui.components.space.onLanSecondaryPress
 import noteelus.composeapp.generated.resources.lan_send_disk_file_menu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
@@ -448,16 +446,8 @@ fun DesktopActionBar(
                                 Modifier
                             }
                             Box(
-                                modifier = if (lanPeers.isEmpty()) Modifier else Modifier.pointerInput(lanPeers.isNotEmpty()) {
-                                    awaitPointerEventScope {
-                                        while (true) {
-                                            val event = awaitPointerEvent()
-                                            if (event.buttons.isSecondaryPressed && event.changes.any { it.changedToDown() }) {
-                                                event.changes.forEach { it.consume() }
-                                                filesMenuOpen = true
-                                            }
-                                        }
-                                    }
+                                modifier = Modifier.onLanSecondaryPress(enabled = lanPeers.isNotEmpty(), key = lanPeers.isNotEmpty()) {
+                                    filesMenuOpen = true
                                 },
                             ) {
                                 NoteeIconButtonBox(

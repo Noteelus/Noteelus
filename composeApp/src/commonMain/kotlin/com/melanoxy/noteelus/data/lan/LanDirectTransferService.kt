@@ -3,7 +3,8 @@ package com.melanoxy.noteelus.data.lan
 import com.melanoxy.noteelus.data.drive.SharedDriveService
 import com.melanoxy.noteelus.data.drive.attachmentNamesOf
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
+import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
@@ -11,6 +12,7 @@ import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.data.vault.ContainerVault
+import kotlin.io.encoding.Base64
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -22,21 +24,24 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.io.encoding.Base64
 
 private const val OFFER_DECISION_TIMEOUT_MS = 90_000L
 private const val COMPLETE_ACK_TIMEOUT_MS = 30_000L
 private const val MAX_CHUNK_RAW_BYTES = LAN_ATTACHMENT_CHUNK_BYTES
+private const val MAX_CONCURRENT_INCOMING_OFFERS = 8
 
 data class LanDirectOutgoingFile(
     val displayName: String,
@@ -115,6 +120,14 @@ class LanDirectTransferService(
     private val fileSaver: FileSaver? = null,
 ) : LanDirectIncomingHandler {
 
+    /**
+     * Discovered LAN peers deduplicated by identity & endpoint so UDP beacon timestamps
+     * do not trigger UI recompositions every 2 seconds.
+     */
+    val availablePeersFlow: StateFlow<List<LanPeer>> = transport.discoveredPeers
+        .distinctUntilChangedBy { peers -> peers.map { Triple(it.deviceId, it.deviceName, it.host to it.port) } }
+        .stateIn(scope, SharingStarted.Eagerly, transport.discoveredPeers.value)
+
     private val pendingOffersState = MutableStateFlow<List<LanIncomingDirectOffer>>(emptyList())
     val pendingOffersFlow: StateFlow<List<LanIncomingDirectOffer>> = pendingOffersState.asStateFlow()
 
@@ -137,7 +150,7 @@ class LanDirectTransferService(
         val offer: LanMessage.DirectOffer,
         val conn: LanConnection,
         val metaByFileId: Map<String, LanDirectFileMeta>,
-        val timeoutJob: Job?,
+        var decisionTimeoutJob: Job? = null,
     ) {
         val lock = Mutex()
         var accepted: Boolean = false
@@ -151,8 +164,14 @@ class LanDirectTransferService(
         val receivedBytesByFileId = linkedMapOf<String, Long>()
         val completedFileIds = linkedSetOf<String>()
         var totalReceivedBytes: Long = 0L
-        var decisionTimeoutJob: Job? = timeoutJob
     }
+
+    private data class FinalizePayload(
+        val target: LanDirectAcceptTarget,
+        val noteTitle: String,
+        val noteContent: String,
+        val files: List<Pair<LanDirectFileMeta, ByteArray>>,
+    )
 
     fun diskFolderLabel(): String {
         val custom = userPreferencesRepository.lanReceiveDiskFolderFlow.value
@@ -163,36 +182,25 @@ class LanDirectTransferService(
         val openId = noteRepository.noteEditorSession.openNoteId ?: return false to null
         val note = database.noteDao().getNoteById(openId).first() ?: return false to null
         if (note.deletedAt != null) return false to null
-        val container = note.containerId?.let { database.containerDao().getContainerById(it).first() }
-            ?: note.folderId?.let { database.folderDao().getFolderById(it).first()?.containerId }?.let { database.containerDao().getContainerById(it).first() }
+        val container = containerOf(note)
         if (container?.isKeychain == true) return false to null
         if (container?.isEncrypted == true && vault?.isOpen(container.uuid) != true) return false to null
         val readOnlyIds = sharedDriveService?.readOnlyNoteIdsFlow?.first() ?: emptySet()
         if (openId in readOnlyIds) return false to null
-        val title = note.title.ifBlank { null }
-        return true to title
+        return true to note.title.ifBlank { null }
     }
 
     fun sendFiles(peer: LanPeer, files: List<LanDirectOutgoingFile>): String? {
         if (files.isEmpty()) return null
-        val transferId = Uuid.random().toString()
-        val job = scope.launch(Dispatchers.Default) {
-            runOutgoingFiles(transferId, peer, files)
-        }
-        job.invokeOnCompletion {
-            scope.launch {
-                sessionsMutex.withLock { outgoingConnections.remove(transferId) }
-                removeProgress(transferId)
-            }
-        }
-        return transferId
+        return launchOutgoing { transferId -> runOutgoingFiles(transferId, peer, files) }
     }
 
-    fun sendNote(peer: LanPeer, noteId: Long): String {
+    fun sendNote(peer: LanPeer, noteId: Long): String =
+        launchOutgoing { transferId -> runOutgoingNote(transferId, peer, noteId) }
+
+    private fun launchOutgoing(block: suspend (transferId: String) -> Unit): String {
         val transferId = Uuid.random().toString()
-        val job = scope.launch(Dispatchers.Default) {
-            runOutgoingNote(transferId, peer, noteId)
-        }
+        val job = scope.launch(Dispatchers.Default) { block(transferId) }
         job.invokeOnCompletion {
             scope.launch {
                 sessionsMutex.withLock { outgoingConnections.remove(transferId) }
@@ -215,6 +223,10 @@ class LanDirectTransferService(
             val incoming = sessionsMutex.withLock { incomingSessions.remove(transferId) }
             if (incoming != null) {
                 incoming.decisionTimeoutJob?.cancel()
+                incoming.lock.withLock {
+                    incoming.finished = true
+                    incoming.chunksByFileId.clear()
+                }
                 removePendingOffer(transferId)
                 runCatching { incoming.conn.send(encodeLanMessage(LanMessage.DirectCancel(transferId, "cancelled"))) }
                 incoming.conn.close()
@@ -240,30 +252,34 @@ class LanDirectTransferService(
                 rejectAndClose(session, "locked")
                 return@launch
             }
-            val label = offerLabel(session.offer)
-            upsertProgress(
-                LanDirectProgress(
-                    transferId = transferId,
-                    peerName = session.offer.senderDeviceName,
-                    label = label,
-                    isOutgoing = false,
-                    bytesTransferred = 0L,
-                    totalBytes = session.offer.totalBytes,
-                    waitingAcceptance = false,
-                )
+            sendAcceptedResponse(session)
+        }
+    }
+
+    private suspend fun sendAcceptedResponse(session: IncomingSession) {
+        val transferId = session.offer.transferId
+        upsertProgress(
+            LanDirectProgress(
+                transferId = transferId,
+                peerName = session.offer.senderDeviceName,
+                label = offerLabel(session.offer),
+                isOutgoing = false,
+                bytesTransferred = 0L,
+                totalBytes = session.offer.totalBytes,
+                waitingAcceptance = false,
             )
-            val sent = runCatching {
-                session.conn.send(encodeLanMessage(LanMessage.DirectResponse(transferId, accepted = true)))
-            }.isSuccess
-            if (!sent) {
-                cleanupIncoming(transferId, session)
-                eventsMutable.tryEmit(LanDirectTransferEvent.ReceiveFailed(transferId, session.offer.senderDeviceName, "disconnected"))
-                return@launch
+        )
+        val sent = runCatching {
+            session.conn.send(encodeLanMessage(LanMessage.DirectResponse(transferId, accepted = true)))
+        }.isSuccess
+        if (!sent) {
+            session.lock.withLock {
+                session.finished = true
+                session.chunksByFileId.clear()
             }
-            // Handle zero-file note offers right away once payload arrives (or if somehow zero files & file kind).
-            if (session.offer.kind == LanDirectKind.FILE && session.offer.files.isEmpty()) {
-                finalizeIncoming(session)
-            }
+            cleanupIncoming(transferId, session)
+            session.conn.close()
+            eventsMutable.tryEmit(LanDirectTransferEvent.ReceiveFailed(transferId, session.offer.senderDeviceName, "disconnected"))
         }
     }
 
@@ -271,50 +287,42 @@ class LanDirectTransferService(
         scope.launch(Dispatchers.Default) {
             val session = sessionsMutex.withLock { incomingSessions.remove(transferId) } ?: return@launch
             session.decisionTimeoutJob?.cancel()
-            session.lock.withLock { session.finished = true }
+            session.lock.withLock {
+                session.finished = true
+                session.chunksByFileId.clear()
+            }
             removePendingOffer(transferId)
             removeProgress(transferId)
-            runCatching {
-                session.conn.send(encodeLanMessage(LanMessage.DirectResponse(transferId, accepted = false, reason = reason)))
-            }
-            delay(40L)
+            sendRejection(session.conn, transferId, reason)
             session.conn.close()
         }
     }
 
     override suspend fun onOffer(offer: LanMessage.DirectOffer, conn: LanConnection): Any? {
         if (offer.senderDeviceId == transport.localDeviceId) return null
+        if (offer.transferId.isBlank() || offer.files.any { it.fileId.isBlank() }) {
+            sendRejection(conn, offer.transferId, "invalid")
+            return null
+        }
         if (offer.files.size > LAN_MAX_DIRECT_FILE_COUNT ||
             offer.totalBytes < 0L ||
             offer.totalBytes > LAN_MAX_DIRECT_TOTAL_BYTES ||
             offer.files.any { it.sizeBytes < 0L || it.sizeBytes > LAN_MAX_ATTACHMENT_BYTES }
         ) {
-            runCatching {
-                conn.send(encodeLanMessage(LanMessage.DirectResponse(offer.transferId, accepted = false, reason = "too_large")))
-            }
-            delay(40L)
+            sendRejection(conn, offer.transferId, "too_large")
             return null
         }
         val declaredSum = offer.files.sumOf { it.sizeBytes }
         if (declaredSum > LAN_MAX_DIRECT_TOTAL_BYTES) {
-            runCatching {
-                conn.send(encodeLanMessage(LanMessage.DirectResponse(offer.transferId, accepted = false, reason = "too_large")))
-            }
-            delay(40L)
+            sendRejection(conn, offer.transferId, "too_large")
             return null
         }
         if (appLock?.state?.value?.isLocked == true) {
-            runCatching {
-                conn.send(encodeLanMessage(LanMessage.DirectResponse(offer.transferId, accepted = false, reason = "locked")))
-            }
-            delay(40L)
+            sendRejection(conn, offer.transferId, "locked")
             return null
         }
         if (offer.kind == LanDirectKind.FILE && offer.files.isEmpty()) {
-            runCatching {
-                conn.send(encodeLanMessage(LanMessage.DirectResponse(offer.transferId, accepted = false, reason = "empty")))
-            }
-            delay(40L)
+            sendRejection(conn, offer.transferId, "empty")
             return null
         }
 
@@ -325,23 +333,20 @@ class LanDirectTransferService(
             },
         )
         val metaById = sanitizedOffer.files.associateBy { it.fileId }
-        val timeoutJob = scope.launch {
-            delay(OFFER_DECISION_TIMEOUT_MS)
-            declineOffer(sanitizedOffer.transferId, reason = "timeout")
+        if (metaById.size != sanitizedOffer.files.size) {
+            sendRejection(conn, sanitizedOffer.transferId, "invalid")
+            return null
         }
+
+        val askConfirm = userPreferencesRepository.lanReceiveAskConfirmationFlow.value
         val session = IncomingSession(
             offer = sanitizedOffer,
             conn = conn,
             metaByFileId = metaById,
-            timeoutJob = timeoutJob,
         )
-        sessionsMutex.withLock {
-            incomingSessions[sanitizedOffer.transferId] = session
-        }
-
-        val askConfirm = userPreferencesRepository.lanReceiveAskConfirmationFlow.value
         if (!askConfirm) {
-            val autoTarget = if (sanitizedOffer.kind == LanDirectKind.NOTE) {
+            session.accepted = true
+            session.target = if (sanitizedOffer.kind == LanDirectKind.NOTE) {
                 LanDirectAcceptTarget.ImportNote
             } else {
                 when (userPreferencesRepository.lanReceiveDestinationFlow.value) {
@@ -350,10 +355,32 @@ class LanDirectTransferService(
                     LanReceiveDestination.NEW_NOTE -> LanDirectAcceptTarget.NewNote
                 }
             }
-            acceptOffer(sanitizedOffer.transferId, autoTarget)
+        }
+
+        val rejectReason = sessionsMutex.withLock {
+            when {
+                sanitizedOffer.transferId in incomingSessions -> "duplicate"
+                incomingSessions.size >= MAX_CONCURRENT_INCOMING_OFFERS -> "busy"
+                else -> {
+                    incomingSessions[sanitizedOffer.transferId] = session
+                    null
+                }
+            }
+        }
+        if (rejectReason != null) {
+            sendRejection(conn, sanitizedOffer.transferId, rejectReason)
+            return null
+        }
+
+        if (!askConfirm) {
+            scope.launch(Dispatchers.Default) { sendAcceptedResponse(session) }
             return session
         }
 
+        session.decisionTimeoutJob = scope.launch {
+            delay(OFFER_DECISION_TIMEOUT_MS)
+            declineOffer(sanitizedOffer.transferId, reason = "timeout")
+        }
         val prompt = LanIncomingDirectOffer(
             transferId = sanitizedOffer.transferId,
             senderDeviceId = sanitizedOffer.senderDeviceId,
@@ -374,13 +401,19 @@ class LanDirectTransferService(
         return when (message) {
             is LanMessage.DirectNotePayload -> {
                 if (message.transferId != inc.offer.transferId || inc.offer.kind != LanDirectKind.NOTE) return false
-                val ready = inc.lock.withLock {
-                    if (!inc.accepted || inc.finished) return@withLock false
+                var rejected = false
+                var ready = false
+                inc.lock.withLock {
+                    if (!inc.accepted || inc.finished) {
+                        rejected = true
+                        return@withLock
+                    }
                     inc.noteTitle = message.title
                     inc.noteContent = message.content
                     inc.notePayloadReceived = true
-                    isAllReceivedLocked(inc)
+                    ready = isAllReceivedLocked(inc)
                 }
+                if (rejected) return false
                 if (ready) {
                     finalizeIncoming(inc)
                     false
@@ -390,14 +423,25 @@ class LanDirectTransferService(
             is LanMessage.DirectFileChunk -> {
                 if (message.transferId != inc.offer.transferId) return false
                 val meta = inc.metaByFileId[message.fileId] ?: return false
-                if (message.totalChunks <= 0 || message.chunkIndex !in 0 until message.totalChunks) return false
+                val maxChunksForFile = ((meta.sizeBytes / MAX_CHUNK_RAW_BYTES) + 2).toInt().coerceAtLeast(1)
+                if (message.totalChunks <= 0 ||
+                    message.totalChunks > maxChunksForFile ||
+                    message.chunkIndex !in 0 until message.totalChunks
+                ) {
+                    return false
+                }
                 val chunkBytes = runCatching { Base64.decode(message.dataBase64) }.getOrNull() ?: return false
-                val maxAllowedForFile = meta.sizeBytes + 4096L
+                if (chunkBytes.size > MAX_CHUNK_RAW_BYTES) return false
+
+                var rejected = false
                 var overflow = false
                 var ready = false
                 var bytesNow = 0L
                 inc.lock.withLock {
-                    if (!inc.accepted || inc.finished) return@withLock
+                    if (!inc.accepted || inc.finished) {
+                        rejected = true
+                        return@withLock
+                    }
                     val existingTotal = inc.totalChunksByFileId[message.fileId]
                     if (existingTotal != null && existingTotal != message.totalChunks) {
                         overflow = true
@@ -408,7 +452,7 @@ class LanDirectTransferService(
                     if (message.chunkIndex !in map) {
                         val fileBytes = (inc.receivedBytesByFileId[message.fileId] ?: 0L) + chunkBytes.size.toLong()
                         val totalBytes = inc.totalReceivedBytes + chunkBytes.size.toLong()
-                        if (fileBytes > maxAllowedForFile || totalBytes > LAN_MAX_DIRECT_TOTAL_BYTES) {
+                        if (fileBytes > meta.sizeBytes || totalBytes > LAN_MAX_DIRECT_TOTAL_BYTES) {
                             overflow = true
                             return@withLock
                         }
@@ -422,7 +466,12 @@ class LanDirectTransferService(
                     }
                     ready = isAllReceivedLocked(inc)
                 }
+                if (rejected) return false
                 if (overflow) {
+                    inc.lock.withLock {
+                        inc.finished = true
+                        inc.chunksByFileId.clear()
+                    }
                     sendCompleteAndClose(inc, ok = false, error = "size_mismatch")
                     eventsMutable.tryEmit(LanDirectTransferEvent.ReceiveFailed(inc.offer.transferId, inc.offer.senderDeviceName, "size_mismatch"))
                     return false
@@ -446,6 +495,10 @@ class LanDirectTransferService(
 
             is LanMessage.DirectCancel -> {
                 if (message.transferId != inc.offer.transferId) return false
+                inc.lock.withLock {
+                    inc.finished = true
+                    inc.chunksByFileId.clear()
+                }
                 cleanupIncoming(inc.offer.transferId, inc)
                 false
             }
@@ -457,10 +510,19 @@ class LanDirectTransferService(
     override suspend fun onClosed(session: Any) {
         val inc = session as? IncomingSession ?: return
         inc.decisionTimeoutJob?.cancel()
+        val interrupted = inc.lock.withLock {
+            val wasActive = inc.accepted && !inc.finished
+            inc.finished = true
+            inc.chunksByFileId.clear()
+            wasActive
+        }
         val id = inc.offer.transferId
         sessionsMutex.withLock { incomingSessions.remove(id) }
         removePendingOffer(id)
         removeProgress(id)
+        if (interrupted) {
+            eventsMutable.tryEmit(LanDirectTransferEvent.ReceiveFailed(id, inc.offer.senderDeviceName, "disconnected"))
+        }
     }
 
     private fun isAllReceivedLocked(inc: IncomingSession): Boolean {
@@ -469,34 +531,29 @@ class LanDirectTransferService(
     }
 
     private suspend fun finalizeIncoming(inc: IncomingSession) {
-        val (alreadyFinished, target, title, content, assembledFiles) = inc.lock.withLock {
-            if (inc.finished) {
-                return
-            }
+        val payload = inc.lock.withLock {
+            if (inc.finished) return
             inc.finished = true
             val files = inc.offer.files.map { meta ->
                 val chunkMap = inc.chunksByFileId[meta.fileId].orEmpty()
                 val totalChunks = inc.totalChunksByFileId[meta.fileId] ?: 0
-                val bytes = assembleChunks(chunkMap, totalChunks)
-                meta to bytes
+                meta to assembleChunks(chunkMap, totalChunks)
             }
             inc.chunksByFileId.clear()
-            FinalizePayload(false, inc.target, inc.noteTitle, inc.noteContent, files)
+            FinalizePayload(inc.target, inc.noteTitle, inc.noteContent, files)
         }
-        if (alreadyFinished) return
 
         val transferId = inc.offer.transferId
         val senderName = inc.offer.senderDeviceName
-        val savedEvent: LanDirectTransferEvent? = try {
+        val savedEvent: LanDirectTransferEvent = try {
             if (appLock?.state?.value?.isLocked == true) {
-                sendCompleteAndClose(inc, ok = false, error = "locked")
                 LanDirectTransferEvent.ReceiveFailed(transferId, senderName, "locked")
             } else {
-                when (target) {
-                    LanDirectAcceptTarget.Disk -> saveIncomingToDisk(transferId, senderName, assembledFiles)
-                    LanDirectAcceptTarget.CurrentNote -> saveIncomingToCurrentOrNewNote(transferId, senderName, assembledFiles)
-                    LanDirectAcceptTarget.NewNote -> saveIncomingToNewNote(transferId, senderName, assembledFiles)
-                    LanDirectAcceptTarget.ImportNote -> saveIncomingNote(transferId, senderName, title, content, assembledFiles)
+                when (payload.target) {
+                    LanDirectAcceptTarget.Disk -> saveIncomingToDisk(transferId, senderName, payload.files)
+                    LanDirectAcceptTarget.CurrentNote -> saveIncomingToCurrentOrNewNote(transferId, senderName, payload.files)
+                    LanDirectAcceptTarget.NewNote -> saveIncomingToNewNote(transferId, senderName, payload.files)
+                    LanDirectAcceptTarget.ImportNote -> saveIncomingNote(transferId, senderName, payload.noteTitle, payload.noteContent, payload.files)
                 }
             }
         } catch (cancelled: CancellationException) {
@@ -509,18 +566,8 @@ class LanDirectTransferService(
         val errReason = (savedEvent as? LanDirectTransferEvent.ReceiveFailed)?.reason
         sendCompleteAndClose(inc, ok = ok, error = errReason)
         cleanupIncoming(transferId, inc)
-        if (savedEvent != null) {
-            eventsMutable.tryEmit(savedEvent)
-        }
+        eventsMutable.tryEmit(savedEvent)
     }
-
-    private data class FinalizePayload(
-        val alreadyFinished: Boolean,
-        val target: LanDirectAcceptTarget,
-        val noteTitle: String,
-        val noteContent: String,
-        val files: List<Pair<LanDirectFileMeta, ByteArray>>,
-    )
 
     private suspend fun saveIncomingToDisk(
         transferId: String,
@@ -550,29 +597,28 @@ class LanDirectTransferService(
         return LanDirectTransferEvent.ReceivedToDisk(transferId, senderName, savedNames, locationLabel)
     }
 
+    private suspend fun storeIncomingEmbeds(
+        batch: NoteFiles.Batch,
+        files: List<Pair<LanDirectFileMeta, ByteArray>>,
+    ): List<String> = files.map { (meta, bytes) ->
+        val ext = meta.displayName.substringAfterLast('.', "").ifBlank { "bin" }
+        val stored = batch.store(meta.displayName, ext, bytes)
+        buildEmbedLine(meta.displayName, stored.storedName)
+    }
+
     private suspend fun saveIncomingToCurrentOrNewNote(
         transferId: String,
         senderName: String,
         files: List<Pair<LanDirectFileMeta, ByteArray>>,
     ): LanDirectTransferEvent {
         val (canAppend, _) = canAddToCurrentNote()
-        if (!canAppend) {
-            return saveIncomingToNewNote(transferId, senderName, files)
-        }
-        val openId = noteRepository.noteEditorSession.openNoteId
-            ?: return saveIncomingToNewNote(transferId, senderName, files)
-        val note = database.noteDao().getNoteById(openId).first()
-            ?: return saveIncomingToNewNote(transferId, senderName, files)
+        if (!canAppend) return saveIncomingToNewNote(transferId, senderName, files)
+        val openId = noteRepository.noteEditorSession.openNoteId ?: return saveIncomingToNewNote(transferId, senderName, files)
+        val note = database.noteDao().getNoteById(openId).first() ?: return saveIncomingToNewNote(transferId, senderName, files)
         val nf = noteFiles ?: return LanDirectTransferEvent.ReceiveFailed(transferId, senderName, "storage_unavailable")
         val batch = nf.batch(noteId = openId, draftPlace = null, openText = null, legend = "")
-        val embeds = files.map { (meta, bytes) ->
-            val ext = meta.displayName.substringAfterLast('.', "").ifBlank { "bin" }
-            val stored = batch.store(meta.displayName, ext, bytes)
-            buildEmbedLine(meta.displayName, stored.storedName)
-        }
-        val snippet = embeds.joinToString("\n")
-        val ok = noteRepository.appendOrPrependNoteContent(openId, snippet, prepend = false)
-        if (!ok) {
+        val snippet = storeIncomingEmbeds(batch, files).joinToString("\n")
+        if (!noteRepository.appendOrPrependNoteContent(openId, snippet, prepend = false)) {
             return saveIncomingToNewNote(transferId, senderName, files)
         }
         return LanDirectTransferEvent.ReceivedToNote(
@@ -594,17 +640,12 @@ class LanDirectTransferService(
         val place = noteRepository.defaultNotePlaceInActiveSpace(createFolderIfEmpty = true)
             ?: return LanDirectTransferEvent.ReceiveFailed(transferId, senderName, "no_writable_space")
         val batch = nf.batch(noteId = null, draftPlace = place, openText = null, legend = "")
-        val embeds = files.map { (meta, bytes) ->
-            val ext = meta.displayName.substringAfterLast('.', "").ifBlank { "bin" }
-            val stored = batch.store(meta.displayName, ext, bytes)
-            buildEmbedLine(meta.displayName, stored.storedName)
-        }
+        val content = storeIncomingEmbeds(batch, files).joinToString("\n\n")
         val title = if (files.size == 1) {
             files[0].first.displayName.substringBeforeLast('.').ifBlank { files[0].first.displayName }
         } else {
             senderName.ifBlank { "LAN" }
         }
-        val content = embeds.joinToString("\n\n")
         val noteId = noteRepository.createNote(
             place = place,
             title = title,
@@ -711,13 +752,7 @@ class LanDirectTransferService(
             files = prepared.map { it.first },
             totalBytes = totalBytes,
         )
-        executeOutgoing(
-            transferId = transferId,
-            peer = peer,
-            offer = offer,
-            notePayload = null,
-            files = prepared,
-        )
+        executeOutgoing(transferId, peer, offer, notePayload = null, files = prepared)
     }
 
     private suspend fun runOutgoingNote(
@@ -730,8 +765,7 @@ class LanDirectTransferService(
             eventsMutable.tryEmit(LanDirectTransferEvent.SendFailed(transferId, peer.deviceName, "note_missing"))
             return
         }
-        val container = rawNote.containerId?.let { database.containerDao().getContainerById(it).first() }
-            ?: rawNote.folderId?.let { database.folderDao().getFolderById(it).first()?.containerId }?.let { database.containerDao().getContainerById(it).first() }
+        val container = containerOf(rawNote)
         if (container?.isKeychain == true) {
             eventsMutable.tryEmit(LanDirectTransferEvent.SendFailed(transferId, peer.deviceName, "keychain_blocked"))
             return
@@ -741,7 +775,8 @@ class LanDirectTransferService(
             return
         }
         val decryptedNote = noteRepository.withTheirTexts(listOf(rawNote)).firstOrNull() ?: rawNote
-        val content = decryptedNote.content
+        val liveEditor = noteRepository.noteEditorSession.editorStateFlow.value
+        val content = if (liveEditor.noteId == noteId) liveEditor.textFieldValue.text else decryptedNote.content
         val attachmentNames = attachmentNamesOf(content)
         val prepared = mutableListOf<Pair<LanDirectFileMeta, ByteArray>>()
         var totalBytes = 0L
@@ -783,14 +818,13 @@ class LanDirectTransferService(
             files = prepared.map { it.first },
             totalBytes = totalBytes,
         )
-        executeOutgoing(
-            transferId = transferId,
-            peer = peer,
-            offer = offer,
-            notePayload = notePayload,
-            files = prepared,
-        )
+        executeOutgoing(transferId, peer, offer, notePayload = notePayload, files = prepared)
     }
+
+    private suspend fun containerOf(note: NoteEntity): ContainerEntity? =
+        note.containerId?.let { database.containerDao().getContainerById(it).first() }
+            ?: note.folderId?.let { database.folderDao().getFolderById(it).first()?.containerId }
+                ?.let { database.containerDao().getContainerById(it).first() }
 
     private suspend fun readAttachmentBytesForNote(
         containerUuid: String?,
@@ -926,16 +960,23 @@ class LanDirectTransferService(
         }
     }
 
+    private suspend fun sendRejection(conn: LanConnection, transferId: String, reason: String) {
+        runCatching {
+            conn.send(encodeLanMessage(LanMessage.DirectResponse(transferId, accepted = false, reason = reason)))
+        }
+        delay(40L)
+    }
+
     private suspend fun rejectAndClose(session: IncomingSession, reason: String) {
         val id = session.offer.transferId
-        session.lock.withLock { session.finished = true }
+        session.lock.withLock {
+            session.finished = true
+            session.chunksByFileId.clear()
+        }
         sessionsMutex.withLock { incomingSessions.remove(id) }
         removePendingOffer(id)
         removeProgress(id)
-        runCatching {
-            session.conn.send(encodeLanMessage(LanMessage.DirectResponse(id, accepted = false, reason = reason)))
-        }
-        delay(40L)
+        sendRejection(session.conn, id, reason)
         session.conn.close()
     }
 
@@ -972,7 +1013,7 @@ class LanDirectTransferService(
     private fun offerLabel(offer: LanMessage.DirectOffer): String = when {
         offer.kind == LanDirectKind.NOTE -> offer.noteTitle?.takeIf { it.isNotBlank() } ?: "Note"
         offer.files.size == 1 -> offer.files[0].displayName
-        else -> "${offer.files.size} files"
+        else -> "${offer.files[0].displayName} (+${offer.files.size - 1})"
     }
 
     private fun buildEmbedLine(displayName: String, storedName: String): String {

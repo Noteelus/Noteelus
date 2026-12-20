@@ -14,6 +14,12 @@ interface LanDirectDiskWriter {
     suspend fun saveFile(fileName: String, bytes: ByteArray, customFolder: String?): LanDiskSaveResult?
 }
 
+private val WINDOWS_RESERVED_NAMES = setOf(
+    "CON", "PRN", "AUX", "NUL",
+    "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+    "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+)
+
 /**
  * Sanitizes an untrusted sender-supplied filename so it cannot escape its target directory.
  */
@@ -31,7 +37,9 @@ fun sanitizeLanDirectFileName(raw: String): String {
             }
         }
     }.trim().trimStart('.').trim()
-    val candidate = cleaned.ifBlank { "file" }
+    val rawCandidate = cleaned.ifBlank { "file" }
+    val stem = rawCandidate.substringBefore('.').trim().uppercase()
+    val candidate = if (stem in WINDOWS_RESERVED_NAMES) "_$rawCandidate" else rawCandidate
     if (candidate.length <= 180) return candidate
     val dot = candidate.lastIndexOf('.')
     return if (dot > 0 && candidate.length - dot <= 16) {

@@ -17,6 +17,9 @@ import kotlinx.coroutines.flow.flowOn
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.drive.AddCollaboratorOutcome
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import com.melanoxy.noteelus.data.drive.AttachmentTransfer
 import com.melanoxy.noteelus.data.drive.ConnectSharedOutcome
 import com.melanoxy.noteelus.data.drive.DriveAttachmentInfo
@@ -26,7 +29,6 @@ import com.melanoxy.noteelus.data.drive.SharePublicOutcome
 import com.melanoxy.noteelus.data.drive.SharedDriveService
 import com.melanoxy.noteelus.data.drive.SharedWithMeTree
 import com.melanoxy.noteelus.data.drive.attachmentNamesOf
-import com.melanoxy.noteelus.data.lan.LanDirectOutgoingFile
 import com.melanoxy.noteelus.data.lan.LanDirectTransferEvent
 import com.melanoxy.noteelus.data.lan.LanDirectTransferService
 import com.melanoxy.noteelus.data.lan.LanIncomingDirectOffer
@@ -424,6 +426,7 @@ import com.melanoxy.noteelus.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.ui.components.space.CreateLanSpaceDialog
 import com.melanoxy.noteelus.ui.components.space.LanDirectReceiveDialog
 import com.melanoxy.noteelus.ui.components.space.LanSpacePasswordPromptDialog
+import com.melanoxy.noteelus.ui.components.space.pickDiskFilesForLanSend
 import com.melanoxy.noteelus.ui.components.space.ManageLanSpacePasswordDialog
 import com.melanoxy.noteelus.ui.components.space.SpaceNameAndColorFields
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderDown
@@ -747,7 +750,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         ?: MutableStateFlow(emptyMap())
 
     private val promptedInviteRoomUuids = mutableSetOf<String>()
-    private val promptedDirectTransferIds = mutableSetOf<String>()
+    private var activeDirectOfferId: String? = null
 
     private val isAnyDriveConnectedStateFlow: StateFlow<Boolean> = (sharedDriveService?.isAnyDriveConnectedFlow
         ?: kotlinx.coroutines.flow.flowOf(false))
@@ -845,10 +848,8 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             }
         }
         viewModelScope.launch {
-            lanDirectTransferService?.pendingOffersFlow?.collect { offers ->
-                val next = offers.firstOrNull { it.transferId !in promptedDirectTransferIds } ?: return@collect
-                promptedDirectTransferIds += next.transferId
-                showLanDirectReceiveDialog(next)
+            lanDirectTransferService?.pendingOffersFlow?.collect {
+                maybeShowNextDirectOffer()
             }
         }
         viewModelScope.launch {
@@ -3907,19 +3908,25 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         val service = lanDirectTransferService ?: return
         if (fileDialogJob?.isActive == true) return
         fileDialogJob = viewModelScope.launch {
-            val picked = com.melanoxy.noteelus.ui.components.fileKit.core.FileKit.pickFile(
-                type = com.melanoxy.noteelus.ui.components.fileKit.core.PickerType.File(emptyList()),
-                mode = com.melanoxy.noteelus.ui.components.fileKit.core.PickerMode.Multiple(),
-            ) ?: return@launch
-            if (picked.isEmpty()) return@launch
-            val outgoing = picked.map { file ->
-                LanDirectOutgoingFile(
-                    displayName = file.name,
-                    sizeBytes = file.getSize() ?: 0L,
-                    readBytes = { runCatching { file.readBytes() }.getOrNull() },
-                )
+            val outgoing = pickDiskFilesForLanSend()
+            if (outgoing.isNotEmpty()) {
+                service.sendFiles(peer, outgoing)
             }
-            service.sendFiles(peer, outgoing)
+        }
+    }
+
+    private fun maybeShowNextDirectOffer() {
+        val service = lanDirectTransferService ?: return
+        if (activeDirectOfferId != null) return
+        val next = service.pendingOffersFlow.value.firstOrNull() ?: return
+        activeDirectOfferId = next.transferId
+        showLanDirectReceiveDialog(next)
+    }
+
+    private fun onDirectOfferDialogClosed(transferId: String) {
+        if (activeDirectOfferId == transferId) {
+            activeDirectOfferId = null
+            maybeShowNextDirectOffer()
         }
     }
 
@@ -3927,11 +3934,23 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         val service = lanDirectTransferService ?: return
         viewModelScope.launch {
             val (canAdd, currentTitle) = service.canAddToCurrentNote()
+            if (activeDirectOfferId != offer.transferId) return@launch
+            if (service.pendingOffersFlow.value.none { it.transferId == offer.transferId }) {
+                onDirectOfferDialogClosed(offer.transferId)
+                return@launch
+            }
             val defaultDest = userPreferencesRepository.lanReceiveDestinationFlow.value
             val diskLabel = service.diskFolderLabel()
             noteeManager.triggerNoteeDialogBox(
                 NoteeDialogBoxStateItem(
                     wholeContent = { steps ->
+                        val pendingOffers by service.pendingOffersFlow.collectAsState()
+                        LaunchedEffect(pendingOffers) {
+                            if (pendingOffers.none { it.transferId == offer.transferId }) {
+                                steps.show(null)
+                                onDirectOfferDialogClosed(offer.transferId)
+                            }
+                        }
                         LanDirectReceiveDialog(
                             offer = offer,
                             defaultDestination = defaultDest,
@@ -3941,10 +3960,12 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                             onDecline = {
                                 service.declineOffer(offer.transferId)
                                 steps.show(null)
+                                onDirectOfferDialogClosed(offer.transferId)
                             },
                             onAccept = { target ->
                                 service.acceptOffer(offer.transferId, target)
                                 steps.show(null)
+                                onDirectOfferDialogClosed(offer.transferId)
                             },
                         )
                     },
