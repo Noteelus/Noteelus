@@ -66,6 +66,11 @@ import noteelus.composeapp.generated.resources.settings_section_editor
 import noteelus.composeapp.generated.resources.settings_section_general
 import noteelus.composeapp.generated.resources.settings_section_google
 import noteelus.composeapp.generated.resources.settings_section_lan
+import noteelus.composeapp.generated.resources.settings_section_sharing
+import noteelus.composeapp.generated.resources.settings_sharing_group_incoming
+import noteelus.composeapp.generated.resources.settings_sharing_group_lan_peers
+import noteelus.composeapp.generated.resources.settings_sharing_group_lan_spaces
+import noteelus.composeapp.generated.resources.settings_sharing_group_outgoing
 import noteelus.composeapp.generated.resources.settings_lan_ask_confirm
 import noteelus.composeapp.generated.resources.settings_lan_default_dest
 import noteelus.composeapp.generated.resources.settings_lan_disk_folder_choose
@@ -411,6 +416,11 @@ fun rememberSettingsSearchEntries(
     val secGeneral = stringResource(Res.string.settings_section_general)
     val secGoogle = stringResource(Res.string.settings_section_google)
     val secLan = stringResource(Res.string.settings_section_lan)
+    val secSharing = stringResource(Res.string.settings_section_sharing)
+    val tShareOut = stringResource(Res.string.settings_sharing_group_outgoing)
+    val tShareIn = stringResource(Res.string.settings_sharing_group_incoming)
+    val tShareLanSpaces = stringResource(Res.string.settings_sharing_group_lan_spaces)
+    val tShareLanPeers = stringResource(Res.string.settings_sharing_group_lan_peers)
     val tLanAsk = stringResource(Res.string.settings_lan_ask_confirm)
     val tLanDest = stringResource(Res.string.settings_lan_default_dest)
     val tLanFolder = stringResource(Res.string.settings_lan_disk_folder_choose)
@@ -514,6 +524,7 @@ fun rememberSettingsSearchEntries(
         secGeneral,
         secGoogle,
         secLan,
+        secSharing,
         secLock,
         secKeychain,
         secCapture,
@@ -549,6 +560,13 @@ fun rememberSettingsSearchEntries(
             add(SettingsSearchEntry("lan_ask_confirm", SettingsSection.LAN, tLanAsk, "", secLan, "lan wifi auto accept confirm demander accepter transfert"))
             add(SettingsSearchEntry("lan_default_dest", SettingsSection.LAN, tLanDest, "", secLan, "lan wifi destination save disk note downloads dossier disque"))
             add(SettingsSearchEntry("lan_disk_folder", SettingsSection.LAN, tLanFolder, "", secLan, "lan wifi folder directory downloads dossier disque", isAvailable = isDesktop))
+
+            // SHARING
+            add(SettingsSearchEntry("sharing_main", SettingsSection.SHARING, secSharing, "", secSharing, "partage partages shared link lien drive collaborateur"))
+            add(SettingsSearchEntry("sharing_outgoing", SettingsSection.SHARING, tShareOut, "", secSharing, "partagé par moi outgoing public link web read write collaborateurs revoker"))
+            add(SettingsSearchEntry("sharing_incoming", SettingsSection.SHARING, tShareIn, "", secSharing, "partagé avec moi incoming received link sync disconnect"))
+            add(SettingsSearchEntry("sharing_lan_spaces", SettingsSection.SHARING, tShareLanSpaces, "", secSharing, "lan espace space room local wifi quitter ouvrir"))
+            add(SettingsSearchEntry("sharing_lan_peers", SettingsSection.SHARING, tShareLanPeers, "", secSharing, "lan instance peer detected appareil trouvé rejoindre wifi"))
 
             // LOCK
             add(SettingsSearchEntry("lock_password", SettingsSection.LOCK, tLockPassword, "", secLock, "pin code touchid biometric windows hello faceid verrouillage mot de passe biométrie", isAvailable = showLockSection))

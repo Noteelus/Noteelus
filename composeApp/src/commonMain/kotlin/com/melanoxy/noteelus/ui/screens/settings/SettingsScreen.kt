@@ -95,10 +95,17 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.melanoxy.noteelus.data.keychain.SecureClipboardController
+import com.melanoxy.noteelus.data.drive.SharedDriveService
 import com.melanoxy.noteelus.data.lan.LanDirectDiskWriter
 import com.melanoxy.noteelus.data.lan.LanReceiveDestination
+import com.melanoxy.noteelus.data.lan.LanSpaceService
+import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
+import com.melanoxy.noteelus.data.local.domain.model.SpacesTree
+import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.LanWifi
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Share
 import com.melanoxy.noteelus.ui.screens.keychain.KeychainSettingsSection
+import noteelus.composeapp.generated.resources.settings_section_sharing
 import noteelus.composeapp.generated.resources.settings_lan_ask_confirm
 import noteelus.composeapp.generated.resources.settings_lan_ask_confirm_desc
 import noteelus.composeapp.generated.resources.settings_lan_default_dest
@@ -378,6 +385,7 @@ enum class SettingsSection {
     GENERAL,
     GOOGLE,
     LAN,
+    SHARING,
     LOCK,
     KEYCHAIN,
     CAPTURE,
@@ -410,6 +418,8 @@ fun SettingsScreen(
     appUpdater: AppUpdater? = currentKoinScope().getOrNull(),
     clipboardController: SecureClipboardController? = currentKoinScope().getOrNull(),
     lanDiskWriter: LanDirectDiskWriter? = currentKoinScope().getOrNull(),
+    sharedDriveService: SharedDriveService? = currentKoinScope().getOrNull(),
+    lanSpaceService: LanSpaceService? = currentKoinScope().getOrNull(),
     background: Color = Notee.colors.windowBg, // transparent in the Mac's left panel, which has its own
     inSidePanel: Boolean = false,
     initialExpandedSections: Set<SettingsSection> = emptySet(),
@@ -432,6 +442,26 @@ fun SettingsScreen(
     val lanReceiveDiskFolder by userPreferencesRepository.lanReceiveDiskFolderFlow.collectAsState()
     val trashedNotes by noteRepository.getTrashFlow().collectAsState(emptyList())
     val spaces by remember(noteRepository) { noteRepository.spacesFlow }.collectAsState(emptyList())
+    val spacesTree by remember(noteRepository) { noteRepository.getSpacesTreeFlow() }.collectAsState(SpacesTree())
+    val sharedOutItems by remember(sharedDriveService) {
+        sharedDriveService?.sharedOutFlow ?: flowOf(emptyList())
+    }.collectAsState(emptyList())
+    val sharedLinks by remember(sharedDriveService) {
+        sharedDriveService?.sharedLinksFlow ?: flowOf(emptyList())
+    }.collectAsState(emptyList())
+    val isSyncingShared by remember(sharedDriveService) {
+        sharedDriveService?.syncingSharedFlow ?: MutableStateFlow(false)
+    }.collectAsState()
+    val lanRoomStatuses by remember(lanSpaceService) {
+        lanSpaceService?.roomStatusByUuidFlow ?: MutableStateFlow(emptyMap())
+    }.collectAsState()
+    val lanProtectedRoomUuids by remember(lanSpaceService) {
+        lanSpaceService?.protectedRoomUuidsFlow ?: MutableStateFlow(emptySet())
+    }.collectAsState()
+    val discoveredLanPeers by remember(lanSpaceService) {
+        lanSpaceService?.discoveredPeersFlow ?: MutableStateFlow(emptyList())
+    }.collectAsState()
+    val lanSpaces = remember(spaces) { spaces.filter { it.isLanSpace } }
     val showSpaceInTrash = spaces.size >= 2
     // One line per locked encrypted container, deleted or not, whatever it holds (§4)
     val lockedContainers by remember(noteRepository) { noteRepository.getLockedContainersFlow() }.collectAsState(emptyList())
@@ -720,7 +750,13 @@ fun SettingsScreen(
                     is DriveAccount.SignedIn -> acc.email
                     else -> stringResource(Res.string.settings_subtitle_google)
                 }
-                if (hasLaterVisibleSection(SettingsSection.GENERAL to true, SettingsSection.GOOGLE to true, SettingsSection.LAN to true)) {
+                if (hasLaterVisibleSection(
+                        SettingsSection.GENERAL to true,
+                        SettingsSection.GOOGLE to true,
+                        SettingsSection.LAN to true,
+                        SettingsSection.SHARING to true,
+                    )
+                ) {
                 SettingsGroupCard(
                     label = stringResource(Res.string.settings_group_general),
                     inSidePanel = inSidePanel,
@@ -734,7 +770,11 @@ fun SettingsScreen(
                         expanded = SettingsSection.GENERAL in expandedSections,
                         onToggle = { toggleSection(SettingsSection.GENERAL) },
                         highlighted = highlightedSection == SettingsSection.GENERAL,
-                        showDivider = hasLaterVisibleSection(SettingsSection.GOOGLE to true, SettingsSection.LAN to true),
+                        showDivider = hasLaterVisibleSection(
+                            SettingsSection.GOOGLE to true,
+                            SettingsSection.LAN to true,
+                            SettingsSection.SHARING to true,
+                        ),
                         modifier = Modifier.sectionAnchor(SettingsSection.GENERAL),
                     ) {
                         SettingsCard(
@@ -846,7 +886,10 @@ fun SettingsScreen(
                         expanded = SettingsSection.GOOGLE in expandedSections,
                         onToggle = { toggleSection(SettingsSection.GOOGLE) },
                         badgeDotColor = googleBadgeColor,
-                        showDivider = isSectionVisible(SettingsSection.LAN),
+                        showDivider = hasLaterVisibleSection(
+                            SettingsSection.LAN to true,
+                            SettingsSection.SHARING to true,
+                        ),
                         highlighted = highlightedSection == SettingsSection.GOOGLE,
                         modifier = Modifier
                             .sectionAnchor(SettingsSection.GOOGLE)
@@ -923,7 +966,7 @@ fun SettingsScreen(
                         icon = ActionbarIconPack.LanWifi,
                         expanded = SettingsSection.LAN in expandedSections,
                         onToggle = { toggleSection(SettingsSection.LAN) },
-                        showDivider = false,
+                        showDivider = isSectionVisible(SettingsSection.SHARING),
                         highlighted = highlightedSection == SettingsSection.LAN,
                         modifier = Modifier.sectionAnchor(SettingsSection.LAN),
                     ) {
@@ -947,6 +990,142 @@ fun SettingsScreen(
                             onResetDiskFolder = {
                                 coroutineScope.launch { userPreferencesRepository.setLanReceiveDiskFolder(null) }
                             },
+                        )
+                    }
+                    }
+
+                    // PARTAGES
+                    if (isSectionVisible(SettingsSection.SHARING)) {
+                    val sharingCallbacks = remember(sharedComponentViewModel, sharedDriveService, lanSpaceService, noteRepository, clipboardManager, onClose) {
+                        SharingSettingsCallbacks(
+                            onCopyShareUrl = { url ->
+                                if (sharedComponentViewModel != null) {
+                                    sharedComponentViewModel.onActionClick(ActionBarAction.CopyPublicShareUrl(url))
+                                } else {
+                                    clipboardManager.setText(AnnotatedString(url))
+                                }
+                            },
+                            onOpenLocalNote = { spaceId, noteId ->
+                                if (sharedComponentViewModel != null) {
+                                    sharedComponentViewModel.onActionClick(ActionBarAction.SelectSpaceAndOpenNote(spaceId, noteId))
+                                    if (!platformIsDesktop()) onClose()
+                                } else {
+                                    coroutineScope.launch {
+                                        noteRepository.selectSpace(spaceId, reopenLastNote = false)
+                                        noteRepository.noteEditorSession.openNote(noteId)
+                                        if (!platformIsDesktop()) onClose()
+                                    }
+                                }
+                            },
+                            onOpenSpace = { spaceId ->
+                                if (sharedComponentViewModel != null) {
+                                    sharedComponentViewModel.onActionClick(ActionBarAction.SelectSpace(spaceId))
+                                    if (!platformIsDesktop()) onClose()
+                                } else {
+                                    coroutineScope.launch {
+                                        noteRepository.selectSpace(spaceId, reopenLastNote = false)
+                                        if (!platformIsDesktop()) onClose()
+                                    }
+                                }
+                            },
+                            onSetPublicShareMode = { out, mode ->
+                                if (sharedComponentViewModel != null) {
+                                    sharedComponentViewModel.onActionClick(ActionBarAction.SetPublicShareMode(out, mode))
+                                } else {
+                                    coroutineScope.launch { sharedDriveService?.setPublicShareMode(out, mode) }
+                                }
+                            },
+                            onOpenAddCollaborator = { out ->
+                                sharedComponentViewModel?.onActionClick(ActionBarAction.OpenAddCollaboratorDialog(out))
+                            },
+                            onRemoveCollaborator = { out, collabManifestId ->
+                                coroutineScope.launch {
+                                    sharedDriveService?.removeCollaboratorLink(out, collabManifestId)
+                                }
+                            },
+                            onStopPublicSharing = { out ->
+                                if (sharedComponentViewModel != null) {
+                                    sharedComponentViewModel.onActionClick(ActionBarAction.StopPublicSharing(out))
+                                } else {
+                                    coroutineScope.launch { sharedDriveService?.stopPublicSharing(out) }
+                                }
+                            },
+                            onSyncSharedLink = { linkId ->
+                                if (sharedComponentViewModel != null) {
+                                    sharedComponentViewModel.onActionClick(ActionBarAction.SyncSharedLink(linkId))
+                                } else {
+                                    coroutineScope.launch { sharedDriveService?.syncSharedLink(linkId) }
+                                }
+                            },
+                            onCopyCollaboratorReturnLink = { linkId ->
+                                sharedComponentViewModel?.onActionClick(ActionBarAction.CopyCollaboratorReturnLink(linkId))
+                            },
+                            onDuplicateSharedLink = { linkId ->
+                                if (sharedComponentViewModel != null) {
+                                    sharedComponentViewModel.onActionClick(ActionBarAction.DuplicateSharedItemToSpace(linkId))
+                                } else {
+                                    coroutineScope.launch { sharedDriveService?.duplicateSharedItemLocally(linkId) }
+                                }
+                            },
+                            onDisconnectSharedLink = { linkId ->
+                                if (sharedComponentViewModel != null) {
+                                    sharedComponentViewModel.onActionClick(ActionBarAction.DisconnectSharedLink(linkId))
+                                } else {
+                                    coroutineScope.launch { sharedDriveService?.disconnectSharedLink(linkId) }
+                                }
+                            },
+                            onOpenConnectSharedLink = {
+                                sharedComponentViewModel?.onActionClick(ActionBarAction.OpenConnectSharedLinkDialog)
+                            },
+                            onRefreshAll = {
+                                if (sharedComponentViewModel != null) {
+                                    sharedComponentViewModel.onActionClick(ActionBarAction.SyncAllSharedLinks)
+                                } else {
+                                    coroutineScope.launch { sharedDriveService?.syncAllSharedLinks() }
+                                }
+                                coroutineScope.launch { sharedDriveService?.refreshAllSharedOutManifests() }
+                            },
+                            onLeaveLanSpace = { spaceId ->
+                                if (sharedComponentViewModel != null) {
+                                    sharedComponentViewModel.onActionClick(ActionBarAction.LeaveLanSpace(spaceId))
+                                } else {
+                                    coroutineScope.launch { lanSpaceService?.leaveLanSpace(spaceId) }
+                                }
+                            },
+                            onJoinLanRoom = { room, peer ->
+                                if (sharedComponentViewModel != null) {
+                                    sharedComponentViewModel.onActionClick(ActionBarAction.JoinLanRoom(room, peer))
+                                } else {
+                                    coroutineScope.launch { lanSpaceService?.joinLanRoom(room, peer) }
+                                }
+                            },
+                        )
+                    }
+                    CollapsibleSettingsSection(
+                        title = stringResource(Res.string.settings_section_sharing),
+                        subtitle = sharingSectionSubtitle(
+                            outCount = sharedOutItems.size,
+                            inCount = sharedLinks.size,
+                            lanSpacesCount = lanSpaces.size,
+                            detectedPeersCount = discoveredLanPeers.size,
+                        ),
+                        icon = ActionbarIconPack.Share,
+                        expanded = SettingsSection.SHARING in expandedSections,
+                        onToggle = { toggleSection(SettingsSection.SHARING) },
+                        showDivider = false,
+                        highlighted = highlightedSection == SettingsSection.SHARING,
+                        modifier = Modifier.sectionAnchor(SettingsSection.SHARING),
+                    ) {
+                        SharingSettingsPanel(
+                            sharedOutItems = sharedOutItems,
+                            sharedLinks = sharedLinks,
+                            lanSpaces = lanSpaces,
+                            lanRoomStatuses = lanRoomStatuses,
+                            lanProtectedRoomUuids = lanProtectedRoomUuids,
+                            discoveredLanPeers = discoveredLanPeers,
+                            spacesTree = spacesTree,
+                            isSyncing = isSyncingShared,
+                            callbacks = sharingCallbacks,
                         )
                     }
                     }
@@ -2445,6 +2624,7 @@ private fun iconForSettingsSection(section: SettingsSection) = when (section) {
     SettingsSection.GENERAL -> SettingsSectionIcons.General
     SettingsSection.GOOGLE -> SettingsSectionIcons.GoogleSync
     SettingsSection.LAN -> ActionbarIconPack.LanWifi
+    SettingsSection.SHARING -> ActionbarIconPack.Share
     SettingsSection.LOCK -> SettingsSectionIcons.Lock
     SettingsSection.KEYCHAIN -> SettingsSectionIcons.Keychain
     SettingsSection.CAPTURE -> SettingsSectionIcons.Capture
