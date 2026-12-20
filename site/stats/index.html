@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Stats · Noteelus Admin</title>
+<title>Stats · Noteelus</title>
 <link rel="icon" type="image/png" href="/assets/favicon-64.png?v=4">
 <link rel="apple-touch-icon" href="/assets/icon-256.png?v=4">
 <meta name="theme-color" content="#FAF9F5">
@@ -14,7 +14,7 @@
 (function(){var r=document.documentElement;try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)r.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)r.setAttribute("data-theme","dark");}})();
 </script>
 <link rel="stylesheet" href="/assets/site.css?v=26">
-<link rel="stylesheet" href="/assets/stats.css?v=2">
+<link rel="stylesheet" href="/assets/stats.css?v=3">
 </head>
 <body>
 
@@ -26,12 +26,10 @@
         <span>Noteelus</span>
       </a>
       <nav class="topbar-nav" aria-label="Primary">
-        <a class="nav-link" href="/community/" title="Back to Community">
-          <svg class="com-nav-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5L5.5 8 10 12.5"/></svg>
+        <a class="nav-link" href="/community/">
           <span>Community</span>
         </a>
-        <a class="nav-link" href="/stats/" aria-current="page" title="Stats">
-          <svg class="com-nav-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 13.5V9M6.2 13.5V5.5M9.8 13.5V7.5M13.5 13.5V2.5"/></svg>
+        <a class="nav-link" href="/stats/" aria-current="page">
           <span>Stats</span>
         </a>
       </nav>
@@ -44,16 +42,13 @@
   </div>
 </header>
 
-<main class="wrap st-wrap">
-  <section class="st-gate-card" id="st-auth-gate">
-    <div class="st-gate-ico" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg>
-    </div>
-    <h1 id="st-gate-title">Private Noteelus Stats</h1>
-    <p id="st-gate-desc">Sign in with your admin Google account to view downloads, Search Console metrics, GitHub activity, and community health.</p>
+<main class="st-wrap">
+  <section class="st-gate" id="st-auth-gate">
+    <h1 id="st-gate-title">Stats</h1>
+    <p id="st-gate-desc">Admin access only. Sign in with Google to continue.</p>
     <div class="st-gate-actions">
       <button type="button" class="btn small st-google-btn" id="st-signin-btn">
-        <svg viewBox="0 0 18 18" width="16" height="16" aria-hidden="true">
+        <svg viewBox="0 0 18 18" width="15" height="15" aria-hidden="true">
           <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z"/>
           <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18z"/>
           <path fill="#FBBC05" d="M3.97 10.72A5.41 5.41 0 0 1 3.68 9c0-.6.1-1.18.29-1.72V4.95H.96A9 9 0 0 0 0 9c0 1.45.35 2.82.96 4.05l3.01-2.33z"/>
@@ -61,141 +56,98 @@
         </svg>
         <span>Sign in with Google</span>
       </button>
-      <button type="button" class="btn outline small" id="st-gate-signout-btn" hidden>Sign out</button>
+      <button type="button" class="st-text-btn" id="st-gate-signout-btn" hidden>Sign out</button>
     </div>
     <p class="st-gate-err" id="st-gate-err" hidden></p>
   </section>
 
   <section class="st-loading" id="st-loading" aria-busy="true" hidden>
-    <div class="st-skel-row">
-      <div class="st-skel-card"></div>
-      <div class="st-skel-card"></div>
-      <div class="st-skel-card"></div>
-      <div class="st-skel-card"></div>
-    </div>
-    <div class="st-skel-chart"></div>
+    <p class="st-loading-note">Loading…</p>
   </section>
 
-  <div class="st-dashboard" id="st-dashboard" hidden>
-    <aside class="st-demo-banner" id="st-demo-banner" hidden>
-      Local preview mode: displaying synthetic stats data (pass <code>?demo=1</code> on localhost).
-    </aside>
+  <div class="st-board" id="st-dashboard" hidden>
+    <p class="st-preview-note" id="st-demo-banner" hidden>Preview data (<code>?demo=1</code>)</p>
 
     <header class="st-head">
-      <div class="st-head-left">
-        <h1>Noteelus Stats</h1>
-        <p class="st-updated" id="st-updated">—</p>
+      <div>
+        <h1>Stats</h1>
+        <p class="st-meta-line" id="st-meta-line">—</p>
       </div>
       <div class="st-head-actions">
-        <button type="button" class="btn outline small" id="st-refresh-btn">Refresh</button>
-        <button type="button" class="st-quiet-btn" id="st-signout-btn">Sign out</button>
+        <button type="button" class="st-text-btn" id="st-refresh-btn">Refresh</button>
+        <span class="st-sep" aria-hidden="true">·</span>
+        <button type="button" class="st-text-btn" id="st-signout-btn">Sign out</button>
       </div>
     </header>
 
-    <section class="st-sources" id="st-sources" aria-label="Data sources">
-      <div class="st-source-pills" id="st-source-pills"></div>
-      <details class="st-setup-drawer" id="st-setup-drawer" hidden>
-        <summary>Optional sources not connected yet</summary>
-        <div class="st-setup-body" id="st-setup-body"></div>
-      </details>
-    </section>
-
-    <section class="st-empty-card" id="st-empty-card" hidden>
-      <h2>Waiting for first stats sync</h2>
-      <p>No <code>adminStats/dashboard</code> document exists in Firestore yet. Follow <code>docs/STATS_FIREBASE_SETUP.md</code> to add your Service Account secret and run the daily GitHub Action.</p>
+    <section class="st-empty" id="st-empty-card" hidden>
+      <p>No snapshot yet. Run the <code>sync-stats</code> workflow to populate this page.</p>
     </section>
 
     <div id="st-content">
-      <section class="st-live-strip" id="st-live-today" aria-label="Live today" hidden></section>
+      <section class="st-figures" id="st-figures" aria-label="Key figures"></section>
 
-      <section class="st-kpi-grid" id="st-kpis" aria-label="Key metrics"></section>
-
-      <section class="st-panel" id="st-split-section" hidden>
-        <div class="st-panel-head">
-          <h2>New Downloads vs Updates</h2>
-          <span class="st-panel-sub" id="st-split-sub">Last 30 days</span>
-        </div>
-        <div id="st-split-body"></div>
-      </section>
-
-      <section class="st-panel st-chart-panel" id="st-chart-section">
-        <div class="st-chart-head">
-          <div class="st-seg" role="tablist" aria-label="Chart metric" id="st-metric-tabs">
-            <button type="button" class="st-seg-btn" data-metric="dDl" aria-pressed="true">Daily dl</button>
-            <button type="button" class="st-seg-btn" data-metric="dl" aria-pressed="false">Cumulative</button>
-            <button type="button" class="st-seg-btn" data-metric="vis" aria-pressed="false">Site visits</button>
-            <button type="button" class="st-seg-btn" data-metric="sDl" aria-pressed="false">Site dl</button>
-            <button type="button" class="st-seg-btn" data-metric="gscC" aria-pressed="false">Google clicks</button>
-            <button type="button" class="st-seg-btn" data-metric="gscI" aria-pressed="false">Impressions</button>
-            <button type="button" class="st-seg-btn" data-metric="ghV" aria-pressed="false">GH views</button>
+      <section class="st-band st-chart-band" aria-label="Time series">
+        <div class="st-band-controls">
+          <div class="st-tabs" role="tablist" aria-label="Metric" id="st-metric-tabs">
+            <button type="button" class="st-tab" role="tab" data-metric="dDl" aria-selected="true">Downloads</button>
+            <button type="button" class="st-tab" role="tab" data-metric="dl" aria-selected="false">Cumulative</button>
+            <button type="button" class="st-tab" role="tab" data-metric="vis" aria-selected="false">Site visits</button>
+            <button type="button" class="st-tab" role="tab" data-metric="sDl" aria-selected="false">Site clicks</button>
+            <button type="button" class="st-tab" role="tab" data-metric="gscC" aria-selected="false">Search</button>
+            <button type="button" class="st-tab" role="tab" data-metric="gscI" aria-selected="false">Impressions</button>
+            <button type="button" class="st-tab" role="tab" data-metric="ghV" aria-selected="false">GitHub</button>
           </div>
-          <div class="st-seg" role="group" aria-label="Date range" id="st-range-tabs">
-            <button type="button" class="st-seg-btn" data-range="14" aria-pressed="false">14d</button>
-            <button type="button" class="st-seg-btn" data-range="30" aria-pressed="true">30d</button>
-            <button type="button" class="st-seg-btn" data-range="90" aria-pressed="false">90d</button>
-            <button type="button" class="st-seg-btn" data-range="all" aria-pressed="false">All</button>
+          <div class="st-ranges" role="group" aria-label="Range" id="st-range-tabs">
+            <button type="button" class="st-range" data-range="14" aria-pressed="false">14d</button>
+            <button type="button" class="st-range" data-range="30" aria-pressed="true">30d</button>
+            <button type="button" class="st-range" data-range="90" aria-pressed="false">90d</button>
+            <button type="button" class="st-range" data-range="all" aria-pressed="false">All</button>
           </div>
         </div>
-        <div class="st-chart-meta">
-          <strong id="st-chart-title">Daily downloads</strong>
-          <span id="st-chart-summary">—</span>
-        </div>
-        <div class="st-chart-wrap" id="st-chart-wrap">
-          <svg class="st-chart-svg" id="st-chart-svg" viewBox="0 0 800 240" role="img" aria-label="Time series chart"></svg>
+        <div class="st-chart-summary" id="st-chart-summary">—</div>
+        <div class="st-chart-wrap">
+          <svg class="st-chart-svg" id="st-chart-svg" viewBox="0 0 880 220" role="img" aria-label="Trend chart"></svg>
           <div class="st-chart-tip" id="st-chart-tip" hidden></div>
           <p class="st-chart-empty" id="st-chart-empty" hidden></p>
         </div>
+        <div class="st-split-strip" id="st-split-strip" hidden></div>
       </section>
 
-      <div class="st-two-col">
-        <section class="st-panel">
-          <div class="st-panel-head">
+      <section class="st-band st-split-cols">
+        <div class="st-col">
+          <div class="st-col-head">
             <h2>Platforms</h2>
-            <span class="st-panel-sub" id="st-plat-sub">All releases</span>
+            <span class="st-col-sub" id="st-plat-sub">—</span>
           </div>
-          <div class="st-bars" id="st-platforms"></div>
-        </section>
+          <div class="st-list" id="st-platforms"></div>
+        </div>
 
-        <section class="st-panel">
-          <div class="st-panel-head">
-            <h2>Community</h2>
-            <span class="st-panel-sub" id="st-com-sub">—</span>
+        <div class="st-col">
+          <div class="st-col-head st-col-head-tabs">
+            <div class="st-tabs st-tabs-sm" role="tablist" aria-label="Breakdown" id="st-detail-tabs">
+              <button type="button" class="st-tab" role="tab" data-detail="sources" aria-selected="false">Sources</button>
+              <button type="button" class="st-tab" role="tab" data-detail="countries" aria-selected="false">Countries</button>
+              <button type="button" class="st-tab" role="tab" data-detail="pages" aria-selected="false">Pages</button>
+              <button type="button" class="st-tab" role="tab" data-detail="search" aria-selected="true">Search</button>
+              <button type="button" class="st-tab" role="tab" data-detail="community" aria-selected="false">Community</button>
+              <button type="button" class="st-tab" role="tab" data-detail="github" aria-selected="false" hidden>GitHub</button>
+            </div>
           </div>
-          <div class="st-com-breakdown" id="st-community"></div>
-        </section>
-      </div>
-
-      <section class="st-panel" id="st-audience-section">
-        <div class="st-panel-head">
-          <h2>Audience &amp; Acquisition</h2>
-          <span class="st-panel-sub" id="st-aud-sub">Last 30 days · zero cookies · zero IP</span>
+          <div class="st-detail-body" id="st-detail-body"></div>
         </div>
-        <div id="st-aud-body"></div>
       </section>
 
-      <section class="st-panel" id="st-gsc-section">
-        <div class="st-panel-head">
-          <h2>Google Search Console</h2>
-          <span class="st-panel-sub" id="st-gsc-sub">Last 28 days</span>
-        </div>
-        <div id="st-gsc-body"></div>
-      </section>
-
-      <section class="st-panel" id="st-traffic-section" hidden>
-        <div class="st-panel-head">
-          <h2>GitHub Traffic</h2>
-          <span class="st-panel-sub" id="st-traffic-sub">Last 14 days</span>
-        </div>
-        <div class="st-two-col st-two-col-tight" id="st-traffic-body"></div>
-      </section>
-
-      <section class="st-panel" id="st-releases-section">
-        <div class="st-panel-head">
-          <h2>Recent Releases</h2>
-          <span class="st-panel-sub" id="st-rel-sub">Last 25</span>
+      <section class="st-band st-releases-band">
+        <div class="st-col-head">
+          <h2>Releases</h2>
+          <div class="st-rel-head-right">
+            <span class="st-col-sub" id="st-rel-sub">—</span>
+            <button type="button" class="st-text-btn" id="st-rel-toggle" hidden>Show all 25</button>
+          </div>
         </div>
         <div class="st-table-scroll">
-          <table class="st-table" id="st-releases-table">
+          <table class="st-table">
             <thead>
               <tr>
                 <th>Version</th>
@@ -214,13 +166,13 @@
         </div>
       </section>
 
-      <footer class="st-footprint" id="st-footprint"></footer>
+      <footer class="st-foot" id="st-foot"></footer>
     </div>
   </div>
 </main>
 
 <script src="/assets/site.js?v=18" defer></script>
 <script src="/community/firebase-config.js?v=3" defer></script>
-<script type="module" src="/assets/stats.js?v=2"></script>
+<script type="module" src="/assets/stats.js?v=3"></script>
 </body>
 </html>

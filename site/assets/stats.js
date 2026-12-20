@@ -1,6 +1,4 @@
-/* Noteelus Private Admin Stats Dashboard — Firebase Auth (Google) + 1 Firestore doc read.
- * Strict DOM rendering (createElement / textContent only; zero HTML string injection).
- */
+/* Noteelus Stats — quiet editorial admin dashboard (2 Firestore reads, strict DOM rendering). */
 (function () {
   var FIREBASE_VER = "11.6.1";
   var SVG_NS = "http://www.w3.org/2000/svg";
@@ -11,12 +9,21 @@
   var isLocalHost = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
   var useDemoMode = new URLSearchParams(window.location.search).get("demo") === "1" && (isLocalHost || !isConfigured);
 
+  var regionNames = null;
+  try {
+    if (typeof Intl !== "undefined" && Intl.DisplayNames) {
+      regionNames = new Intl.DisplayNames(["en"], { type: "region" });
+    }
+  } catch (_) {}
+
   var state = {
     user: null,
     data: null,
     liveToday: null,
     metric: "dDl",
-    range: "30"
+    range: "30",
+    detailTab: "search",
+    showAllReleases: false
   };
 
   var fb = null;
@@ -31,41 +38,27 @@
     loading: document.getElementById("st-loading"),
     dashboard: document.getElementById("st-dashboard"),
     demoBanner: document.getElementById("st-demo-banner"),
-    updated: document.getElementById("st-updated"),
+    metaLine: document.getElementById("st-meta-line"),
     refreshBtn: document.getElementById("st-refresh-btn"),
     signoutBtn: document.getElementById("st-signout-btn"),
-    sourcePills: document.getElementById("st-source-pills"),
-    setupDrawer: document.getElementById("st-setup-drawer"),
-    setupBody: document.getElementById("st-setup-body"),
     emptyCard: document.getElementById("st-empty-card"),
     content: document.getElementById("st-content"),
-    liveToday: document.getElementById("st-live-today"),
-    kpis: document.getElementById("st-kpis"),
-    splitSection: document.getElementById("st-split-section"),
-    splitSub: document.getElementById("st-split-sub"),
-    splitBody: document.getElementById("st-split-body"),
+    figures: document.getElementById("st-figures"),
     metricBtns: Array.prototype.slice.call(document.querySelectorAll("#st-metric-tabs [data-metric]")),
     rangeBtns: Array.prototype.slice.call(document.querySelectorAll("#st-range-tabs [data-range]")),
-    chartTitle: document.getElementById("st-chart-title"),
     chartSummary: document.getElementById("st-chart-summary"),
     chartSvg: document.getElementById("st-chart-svg"),
     chartTip: document.getElementById("st-chart-tip"),
     chartEmpty: document.getElementById("st-chart-empty"),
-    chartWrap: document.getElementById("st-chart-wrap"),
+    splitStrip: document.getElementById("st-split-strip"),
     platSub: document.getElementById("st-plat-sub"),
     platforms: document.getElementById("st-platforms"),
-    comSub: document.getElementById("st-com-sub"),
-    community: document.getElementById("st-community"),
-    audSub: document.getElementById("st-aud-sub"),
-    audBody: document.getElementById("st-aud-body"),
-    gscSub: document.getElementById("st-gsc-sub"),
-    gscBody: document.getElementById("st-gsc-body"),
-    trafficSection: document.getElementById("st-traffic-section"),
-    trafficSub: document.getElementById("st-traffic-sub"),
-    trafficBody: document.getElementById("st-traffic-body"),
+    detailBtns: Array.prototype.slice.call(document.querySelectorAll("#st-detail-tabs [data-detail]")),
+    detailBody: document.getElementById("st-detail-body"),
     relSub: document.getElementById("st-rel-sub"),
+    relToggle: document.getElementById("st-rel-toggle"),
     relTbody: document.getElementById("st-releases-tbody"),
-    footprint: document.getElementById("st-footprint")
+    foot: document.getElementById("st-foot")
   };
 
   function el(tag, className, text) {
@@ -97,7 +90,7 @@
     var n = Number(v);
     if (!isFinite(n)) return "—";
     try {
-      return new Intl.NumberFormat(undefined).format(Math.round(n));
+      return new Intl.NumberFormat("en-US").format(Math.round(n));
     } catch (_) {
       return String(Math.round(n));
     }
@@ -106,7 +99,7 @@
   function fmtPct(v) {
     var n = Number(v);
     if (!isFinite(n)) return "—";
-    return n.toFixed(1) + "%";
+    return (n % 1 === 0 ? n.toFixed(0) : n.toFixed(1)) + "%";
   }
 
   function fmtPos(v) {
@@ -115,17 +108,116 @@
     return n.toFixed(1);
   }
 
-  function formatUpdated(iso) {
-    if (!iso) return "Not synced yet";
+  function formatRelative(iso) {
+    if (!iso) return "not synced";
     var d = new Date(iso);
     if (isNaN(d.getTime())) return String(iso);
-    var diffMin = Math.round((Date.now() - d.getTime()) / 60000);
-    var rel = "";
-    if (diffMin < 2) rel = "just now";
-    else if (diffMin < 60) rel = diffMin + "m ago";
-    else if (diffMin < 1440) rel = Math.round(diffMin / 60) + "h ago";
-    else rel = Math.round(diffMin / 1440) + "d ago";
-    return "Last sync: " + d.toLocaleString() + " (" + rel + ")";
+    var mins = Math.round((Date.now() - d.getTime()) / 60000);
+    if (mins < 2) return "just now";
+    if (mins < 60) return mins + "m ago";
+    if (mins < 1440) return Math.round(mins / 60) + "h ago";
+    return Math.round(mins / 1440) + "d ago";
+  }
+
+  var REGION_FALLBACK = {
+    EU: "Europe",
+    AS: "Asia",
+    AF: "Africa",
+    ZZ: "Unknown",
+    USA: "United States",
+    FRA: "France",
+    DEU: "Germany",
+    GBR: "United Kingdom",
+    CAN: "Canada",
+    BRA: "Brazil",
+    ESP: "Spain",
+    ITA: "Italy",
+    PRT: "Portugal",
+    NLD: "Netherlands",
+    BEL: "Belgium",
+    CHE: "Switzerland",
+    RUS: "Russia",
+    TUR: "Türkiye",
+    CHN: "China",
+    JPN: "Japan",
+    KOR: "South Korea",
+    IND: "India",
+    AUS: "Australia",
+    MEX: "Mexico",
+    POL: "Poland",
+    SWE: "Sweden",
+    NOR: "Norway",
+    DNK: "Denmark",
+    FIN: "Finland",
+    UKR: "Ukraine",
+    ARG: "Argentina",
+    SGP: "Singapore",
+    TWN: "Taiwan",
+    HKG: "Hong Kong",
+    IDN: "Indonesia",
+    VNM: "Vietnam",
+    THA: "Thailand"
+  };
+
+  function formatRegion(code) {
+    var c = String(code || "").toUpperCase();
+    if (REGION_FALLBACK[c]) return REGION_FALLBACK[c];
+    if (regionNames && /^[A-Z]{2}$/.test(c)) {
+      try {
+        var name = regionNames.of(c);
+        if (name) return name;
+      } catch (_) {}
+    }
+    return c || "Unknown";
+  }
+
+  var LANDING_MAP = {
+    home: "/",
+    download: "/download/",
+    guide: "/guide/",
+    community: "/community/",
+    release_notes: "/release-notes/",
+    compare_obsidian: "/compare/obsidian-alternative/",
+    compare_notion: "/compare/notion-alternative/",
+    compare_vault: "/compare/password-protected-notes-app/",
+    compare_travel: "/compare/offline-travel-planner-app/",
+    compare_math: "/compare/math-charts-notes-app/",
+    fr: "/fr/",
+    other: "Other"
+  };
+
+  function formatLanding(key) {
+    return LANDING_MAP[key] || key || "/";
+  }
+
+  var SOURCE_MAP = {
+    direct: "Direct / none",
+    google: "Google",
+    bing: "Bing",
+    duckduckgo: "DuckDuckGo",
+    ecosia: "Ecosia",
+    yandex: "Yandex",
+    baidu: "Baidu",
+    yahoo: "Yahoo",
+    reddit: "Reddit",
+    hackernews: "Hacker News",
+    github: "GitHub",
+    youtube: "YouTube",
+    x: "X / Twitter",
+    producthunt: "Product Hunt",
+    alternativeto: "AlternativeTo",
+    kofi: "Ko-fi",
+    linkedin: "LinkedIn",
+    bluesky: "Bluesky",
+    mastodon: "Mastodon",
+    lemmy: "Lemmy",
+    facebook: "Facebook",
+    instagram: "Instagram",
+    discord: "Discord"
+  };
+
+  function formatSource(key) {
+    return SOURCE_MAP[key] || key || "Other";
   }
 
   function showGate(mode, errMsg) {
@@ -135,13 +227,13 @@
     els.gateErr.hidden = !errMsg;
     if (errMsg) els.gateErr.textContent = errMsg;
     if (mode === "forbidden") {
-      els.gateTitle.textContent = "Admin access only";
-      els.gateDesc.textContent = "This Google account is not listed as an admin for Noteelus Stats.";
+      els.gateTitle.textContent = "Access denied";
+      els.gateDesc.textContent = "This account is not listed as an admin.";
       els.signinBtn.hidden = true;
       els.gateSignoutBtn.hidden = false;
     } else {
-      els.gateTitle.textContent = "Private Noteelus Stats";
-      els.gateDesc.textContent = "Sign in with your admin Google account to view downloads, Search Console metrics, GitHub activity, and community health.";
+      els.gateTitle.textContent = "Stats";
+      els.gateDesc.textContent = "Admin access only. Sign in with Google to continue.";
       els.signinBtn.hidden = false;
       els.gateSignoutBtn.hidden = true;
     }
@@ -160,9 +252,6 @@
         d: ds,
         dl: cum,
         dDl: delta,
-        p: { a: Math.round(cum * 0.29), w: Math.round(cum * 0.28), ms: Math.round(cum * 0.24), mi: Math.round(cum * 0.18), l: 1 },
-        st: 2 + (i < 10 ? 1 : 0),
-        th: 12,
         gscC: 2 + (i % 5),
         gscI: 45 + ((i * 11) % 60),
         ghV: 18 + ((i * 9) % 32),
@@ -173,27 +262,26 @@
     return {
       updatedAt: now.toISOString(),
       sources: {
-        releases: { ok: true, note: cum + " downloads across 146 releases" },
-        repos: { ok: true, note: "3 stars, 1 forks" },
-        site: { ok: true, note: "960 visits, 184 site dl (30d)" },
-        gsc: { ok: true, note: "112 clicks / 1,940 impr (28d)" },
-        traffic: { ok: true, note: "340 views / 14d" },
-        community: { ok: true, note: "12 threads, 28 replies" }
+        releases: { ok: true },
+        repos: { ok: true },
+        site: { ok: true },
+        gsc: { ok: true },
+        traffic: { ok: true },
+        community: { ok: true }
       },
       downloads: {
         total: cum,
         releasesCount: 146,
         latestVersion: "v1.0.254",
-        latestDate: now.toISOString().slice(0, 10),
         deltas: { d1: 9, d7: 64, d30: cum - 620 },
         split: { new7d: 42, upd7d: 22, new30d: 184, upd30d: Math.max(0, cum - 620 - 184) },
-        platforms: { android: 248, windows: 233, macArm: 205, macIntel: 157, linux: 1, other: 0 },
+        platforms: { android: 248, windows: 233, macArm: 205, macIntel: 157, linux: 2, other: 0 },
         recentReleases: [
-          { tag: "v1.0.254", date: "2026-12-20", total: 6, p: { a: 2, w: 2, ms: 1, mi: 1, l: 0 } },
-          { tag: "v1.0.253", date: "2026-12-18", total: 35, p: { a: 11, w: 10, ms: 8, mi: 6, l: 0 } },
-          { tag: "v1.0.250", date: "2026-12-15", total: 17, p: { a: 5, w: 5, ms: 4, mi: 2, l: 1 } },
-          { tag: "v1.0.249", date: "2026-12-13", total: 4, p: { a: 1, w: 1, ms: 1, mi: 1, l: 0 } },
-          { tag: "v1.0.248", date: "2026-12-10", total: 6, p: { a: 2, w: 2, ms: 1, mi: 1, l: 0 } }
+          { tag: "v1.0.254", date: "2026-12-20", total: 6, p: { a: 1, w: 1, ms: 2, mi: 1, l: 1 } },
+          { tag: "v1.0.253", date: "2026-12-18", total: 35, p: { a: 5, w: 25, ms: 4, mi: 1, l: 0 } },
+          { tag: "v1.0.250", date: "2026-12-18", total: 17, p: { a: 5, w: 7, ms: 3, mi: 2, l: 0 } },
+          { tag: "v1.0.249", date: "2026-12-18", total: 4, p: { a: 1, w: 1, ms: 1, mi: 1, l: 0 } },
+          { tag: "v1.0.248", date: "2026-12-18", total: 6, p: { a: 3, w: 1, ms: 1, mi: 1, l: 0 } }
         ]
       },
       history: history,
@@ -222,24 +310,19 @@
           { land: "guide", v: 145, dl: 14, conv: 9.7 }
         ],
         byLang: [
-          { lang: "en", v: 410 }, { lang: "fr", v: 295 }, { lang: "es", v: 94 },
-          { lang: "pt", v: 68 }, { lang: "de", v: 51 }, { lang: "ru", v: 42 }
+          { lang: "en", v: 410 }, { lang: "fr", v: 295 }, { lang: "es", v: 94 }, { lang: "pt", v: 68 }
         ],
         byOs: [
-          { os: "mac", v: 360 }, { os: "win", v: 290 }, { os: "android", v: 210 }, { os: "linux", v: 60 }, { os: "ios", v: 40 }
-        ],
-        dlByPlatform30d: { mac: 56, macIntel: 32, win: 49, linux: 4, android: 43 }
+          { os: "mac", v: 360 }, { os: "win", v: 290 }, { os: "android", v: 210 }, { os: "linux", v: 60 }
+        ]
       },
       gsc: {
-        siteUrl: "https://noteelus.github.io/",
         endDate: history[history.length - 3].d,
-        days28: { clicks: 112, impressions: 1940, ctr: 5.77, position: 14.2 },
-        days7: { clicks: 31, impressions: 510, ctr: 6.08, position: 12.6 },
+        days28: { clicks: 112, impressions: 1940, ctr: 5.8, position: 14.2 },
         topQueries: [
           { q: "noteelus", c: 42, i: 118, ctr: 35.6, p: 1.2 },
           { q: "offline notes app mac windows", c: 19, i: 410, ctr: 4.6, p: 9.8 },
-          { q: "free offline travel map notes", c: 11, i: 260, ctr: 4.2, p: 11.4 },
-          { q: "obsidian alternative offline", c: 9, i: 380, ctr: 2.4, p: 18.2 }
+          { q: "free offline travel map notes", c: 11, i: 260, ctr: 4.2, p: 11.4 }
         ],
         topPages: [
           { url: "/", c: 58, i: 940, ctr: 6.2, p: 11.1 },
@@ -249,340 +332,95 @@
         topCountries: [
           { code: "FRA", c: 38, i: 520 },
           { code: "USA", c: 29, i: 610 },
-          { code: "DEU", c: 11, i: 180 },
-          { code: "BRA", c: 9, i: 150 }
+          { code: "DEU", c: 11, i: 180 }
         ],
         devices: [
           { dev: "desktop", c: 76, i: 1220 },
-          { dev: "mobile", c: 34, i: 680 },
-          { dev: "tablet", c: 2, i: 40 }
+          { dev: "mobile", c: 34, i: 680 }
         ]
       },
       github: {
-        totalStars: 2,
-        totalForks: 0,
-        repos: {
-          site: { name: "Noteelus/noteelus.github.io", stars: 0, forks: 0, openIssues: 0 },
-          app: { name: "Noteelus/Noteelus", stars: 2, forks: 0, openIssues: 0 }
-        },
+        totalStars: 3,
+        totalForks: 1,
         traffic14d: {
-          views14d: 340,
-          uniques14d: 148,
+          views14d: 95,
+          uniques14d: 54,
           clones14d: 12,
-          cloneUniques14d: 5,
           referrers: [
-            { r: "noteelus.github.io", v: 132, u: 74 },
-            { r: "Google", v: 86, u: 45 },
-            { r: "reddit.com", v: 41, u: 28 }
+            { r: "noteelus.github.io", v: 7, u: 4 },
+            { r: "github.com", v: 6, u: 5 },
+            { r: "Google", v: 1, u: 1 }
           ],
           paths: [
-            { path: "/Noteelus/noteelus.github.io", title: "Repository", v: 115, u: 68 },
-            { path: "/Noteelus/noteelus.github.io/releases", title: "Releases", v: 98, u: 54 }
+            { path: "/Noteelus/noteelus.github.io", v: 41, u: 25 },
+            { path: "/Noteelus/noteelus.github.io/releases", v: 36, u: 22 }
           ]
         }
       },
       community: {
-        threads: 12,
-        replies: 28,
-        votes: 49,
-        uniqueAuthors: 9,
-        byCategory: { question: 5, idea: 4, bug: 3 },
-        byStatus: { open: 4, answered: 3, planned: 1, done: 3, closed: 1 }
-      },
-      meta: { docBytes: 14820, historyDays: history.length }
+        threads: 3,
+        replies: 3,
+        votes: 4,
+        uniqueAuthors: 2,
+        byCategory: { question: 1, idea: 1, bug: 1 },
+        byStatus: { open: 1, answered: 1, planned: 0, done: 1, closed: 0 }
+      }
     };
   }
 
-  function renderSources(sources) {
-    clearNode(els.sourcePills);
-    clearNode(els.setupBody);
-    var labels = {
-      releases: "Releases",
-      repos: "Repos",
-      site: "Site live",
-      gsc: "Google Search",
-      traffic: "GH Traffic",
-      community: "Community"
-    };
-    var missing = [];
-    Object.keys(labels).forEach(function (key) {
-      var info = (sources && sources[key]) || { ok: false, note: "Not reported yet" };
-      var pill = el("span", "st-src-pill " + (info.ok ? "is-ok" : "is-skip"));
-      pill.appendChild(el("i", "st-src-dot"));
-      pill.appendChild(document.createTextNode(labels[key]));
-      if (info.note) pill.title = info.note;
-      els.sourcePills.appendChild(pill);
-      if (!info.ok) missing.push({ label: labels[key], note: info.note || "Not configured" });
-    });
-
-    if (missing.length) {
-      missing.forEach(function (m) {
-        var line = el("div", "st-setup-line");
-        line.appendChild(el("strong", "", m.label + ": "));
-        line.appendChild(document.createTextNode(m.note));
-        els.setupBody.appendChild(line);
-      });
-      els.setupDrawer.hidden = false;
-    } else {
-      els.setupDrawer.hidden = true;
-    }
+  function makeFigure(label, value, subNode) {
+    var col = el("div", "st-fig");
+    col.appendChild(el("div", "st-fig-lbl", label));
+    col.appendChild(el("div", "st-fig-val", value));
+    col.appendChild(subNode);
+    return col;
   }
 
-  function makeKpi(lbl, val, subNodes) {
-    var card = el("div", "st-kpi");
-    card.appendChild(el("div", "st-kpi-lbl", lbl));
-    card.appendChild(el("div", "st-kpi-val", val));
-    var sub = el("div", "st-kpi-sub");
-    subNodes.forEach(function (n) { sub.appendChild(n); });
-    card.appendChild(sub);
-    return card;
-  }
-
-  function ccToFlag(code) {
-    var c = String(code || "").toUpperCase();
-    if (!/^[A-Z]{2}$/.test(c) || c === "ZZ" || c === "AS" || c === "AF") return "";
-    return String.fromCodePoint(127397 + c.charCodeAt(0), 127397 + c.charCodeAt(1)) + " ";
-  }
-
-  function topKeyFromDoc(doc, prefix) {
-    var bestK = "";
-    var bestV = 0;
-    Object.keys(doc || {}).forEach(function (k) {
-      if (k.indexOf(prefix) === 0) {
-        var v = Number(doc[k] || 0);
-        if (v > bestV) {
-          bestV = v;
-          bestK = k.slice(prefix.length);
-        }
-      }
-    });
-    return bestK ? { key: bestK, val: bestV } : null;
-  }
-
-  function renderLiveToday(liveDoc) {
-    clearNode(els.liveToday);
-    if (!liveDoc) {
-      els.liveToday.hidden = true;
-      return;
-    }
-    var vis = Number(liveDoc.visits || 0);
-    var dl = Number(liveDoc.dl_total || 0);
-    var conv = vis > 0 ? (dl / vis) * 100 : 0;
-    var topCc = topKeyFromDoc(liveDoc, "cc_");
-    var topRef = topKeyFromDoc(liveDoc, "ref_");
-
-    var badge = el("span", "st-live-badge");
-    badge.appendChild(el("i", "st-live-dot"));
-    badge.appendChild(document.createTextNode("Today (live)"));
-    els.liveToday.appendChild(badge);
-
-    function addItem(lbl, val) {
-      var item = el("span", "st-live-item");
-      item.appendChild(el("strong", "", val));
-      item.appendChild(document.createTextNode(lbl));
-      els.liveToday.appendChild(item);
-    }
-    addItem("visits", fmtInt(vis));
-    addItem("site downloads", fmtInt(dl));
-    if (vis > 0) addItem("conversion", fmtPct(conv));
-    if (topCc) addItem("top country", ccToFlag(topCc.key) + topCc.key.toUpperCase() + " (" + fmtInt(topCc.val) + ")");
-    if (topRef) addItem("top source", topRef.key + " (" + fmtInt(topRef.val) + ")");
-    els.liveToday.hidden = false;
-  }
-
-  function renderSplit(data) {
-    clearNode(els.splitBody);
-    var split = data.downloads && data.downloads.split;
-    var site = data.site;
-    if (!split || !site) {
-      els.splitSection.hidden = true;
-      return;
-    }
-    var tot30 = (split.new30d || 0) + (split.upd30d || 0);
-    var tot7 = (split.new7d || 0) + (split.upd7d || 0);
-    if (tot30 === 0 && tot7 === 0 && !(site.days30 && site.days30.visits > 0)) {
-      els.splitSection.hidden = true;
-      return;
-    }
-    els.splitSection.hidden = false;
-    els.splitSub.textContent = "GitHub total vs /download/ clicks · conv " + fmtPct((site.days30 && site.days30.convPct) || 0);
-
-    var grid = el("div", "st-split-grid");
-    function addBlock(title, newCnt, updCnt, visits) {
-      var total = newCnt + updCnt;
-      var newPct = total > 0 ? (newCnt / total) * 100 : 0;
-      var updPct = total > 0 ? (updCnt / total) * 100 : 0;
-      var blk = el("div", "st-split-block");
-      var head = el("div", "st-split-head");
-      head.appendChild(el("strong", "", title));
-      head.appendChild(el("span", "", fmtInt(total) + " total · " + fmtInt(visits) + " site visits"));
-      blk.appendChild(head);
-      var track = el("div", "st-stack-track");
-      if (newCnt > 0) {
-        var sn = el("div", "st-stack-new");
-        sn.style.width = Math.max(2, newPct).toFixed(1) + "%";
-        track.appendChild(sn);
-      }
-      if (updCnt > 0) {
-        var su = el("div", "st-stack-upd");
-        su.style.width = Math.max(2, updPct).toFixed(1) + "%";
-        track.appendChild(su);
-      }
-      blk.appendChild(track);
-      var leg = el("div", "st-split-legend");
-      var l1 = el("span", "st-leg-item");
-      var sw1 = el("i", "st-leg-swatch");
-      sw1.style.background = "var(--st-ok)";
-      l1.appendChild(sw1);
-      l1.appendChild(document.createTextNode("New (/download/): " + fmtInt(newCnt) + " (" + fmtPct(newPct) + ")"));
-      var l2 = el("span", "st-leg-item");
-      var sw2 = el("i", "st-leg-swatch");
-      sw2.style.background = "var(--st-chart-stroke)";
-      l2.appendChild(sw2);
-      l2.appendChild(document.createTextNode("Updates / GitHub: " + fmtInt(updCnt) + " (" + fmtPct(updPct) + ")"));
-      leg.appendChild(l1);
-      leg.appendChild(l2);
-      blk.appendChild(leg);
-      grid.appendChild(blk);
-    }
-
-    addBlock("Last 7 days", Number(split.new7d || 0), Number(split.upd7d || 0), Number((site.days7 && site.days7.visits) || 0));
-    addBlock("Last 30 days", Number(split.new30d || 0), Number(split.upd30d || 0), Number((site.days30 && site.days30.visits) || 0));
-    els.splitBody.appendChild(grid);
-  }
-
-  function renderAudience(data) {
-    clearNode(els.audBody);
-    var s = data.site;
-    if (!s || (!((s.byCountry || []).length) && !((s.byReferrer || []).length) && !((s.byLanding || []).length))) {
-      els.audSub.textContent = "Collecting first visits…";
-      els.audBody.appendChild(el("p", "st-gsc-note", "Anonymous aggregate counters are active on noteelus.github.io (zero cookies, zero IP). Data appears live in Today above and rolls up here nightly."));
-      return;
-    }
-    var d30 = s.days30 || {};
-    els.audSub.textContent = fmtInt(d30.visits || 0) + " visits · " + fmtInt(d30.dlClicks || 0) + " dl clicks · " + fmtPct(d30.convPct || 0) + " conv (30d)";
-
-    var grid = el("div", "st-aud-grid");
-
-    // Countries
-    var ccWrap = el("div");
-    ccWrap.appendChild(el("h3", "st-subhead", "Countries (timezone)"));
-    var ccRows = (s.byCountry || []).map(function (r) {
-      return [
-        { text: ccToFlag(r.cc) + r.cc },
-        { text: fmtInt(r.v), cls: "num" },
-        { text: fmtInt(r.dl), cls: "num" },
-        { text: fmtPct(r.conv), cls: "num" }
-      ];
-    });
-    ccWrap.appendChild(ccRows.length ? buildTable([{ label: "Country" }, { label: "Vis", cls: "num" }, { label: "DL", cls: "num" }, { label: "Conv", cls: "num" }], ccRows) : el("p", "st-gsc-note", "No data yet."));
-    grid.appendChild(ccWrap);
-
-    // Referrers
-    var refWrap = el("div");
-    refWrap.appendChild(el("h3", "st-subhead", "Top sources"));
-    var refRows = (s.byReferrer || []).map(function (r) {
-      return [
-        { text: r.ref, cls: "wrap-cell", title: r.ref },
-        { text: fmtInt(r.v), cls: "num" },
-        { text: fmtInt(r.dl), cls: "num" },
-        { text: fmtPct(r.conv), cls: "num" }
-      ];
-    });
-    refWrap.appendChild(refRows.length ? buildTable([{ label: "Source" }, { label: "Vis", cls: "num" }, { label: "DL", cls: "num" }, { label: "Conv", cls: "num" }], refRows) : el("p", "st-gsc-note", "No data yet."));
-    grid.appendChild(refWrap);
-
-    // Landing pages
-    var landWrap = el("div");
-    landWrap.appendChild(el("h3", "st-subhead", "Entry pages"));
-    var landRows = (s.byLanding || []).map(function (r) {
-      return [
-        { text: r.land, cls: "wrap-cell", title: r.land },
-        { text: fmtInt(r.v), cls: "num" },
-        { text: fmtInt(r.dl), cls: "num" },
-        { text: fmtPct(r.conv), cls: "num" }
-      ];
-    });
-    landWrap.appendChild(landRows.length ? buildTable([{ label: "Page" }, { label: "Vis", cls: "num" }, { label: "DL", cls: "num" }, { label: "Conv", cls: "num" }], landRows) : el("p", "st-gsc-note", "No data yet."));
-    grid.appendChild(landWrap);
-    els.audBody.appendChild(grid);
-
-    if ((s.byLang && s.byLang.length) || (s.byOs && s.byOs.length)) {
-      var extra = el("div", "st-gsc-subgrid");
-      extra.style.marginTop = "18px";
-      var lgWrap = el("div");
-      lgWrap.appendChild(el("h3", "st-subhead", "Browser languages"));
-      var lgRow = el("div", "st-chip-row");
-      (s.byLang || []).forEach(function (l) {
-        var chip = el("span", "st-chip");
-        chip.appendChild(el("strong", "", l.lang.toUpperCase()));
-        chip.appendChild(document.createTextNode(fmtInt(l.v)));
-        lgRow.appendChild(chip);
-      });
-      lgWrap.appendChild(lgRow);
-      extra.appendChild(lgWrap);
-
-      var osWrap = el("div");
-      osWrap.appendChild(el("h3", "st-subhead", "Visitor OS"));
-      var osRow = el("div", "st-chip-row");
-      (s.byOs || []).forEach(function (o) {
-        var chip = el("span", "st-chip");
-        chip.appendChild(el("strong", "", o.os));
-        chip.appendChild(document.createTextNode(fmtInt(o.v)));
-        osRow.appendChild(chip);
-      });
-      osWrap.appendChild(osRow);
-      extra.appendChild(osWrap);
-      els.audBody.appendChild(extra);
-    }
-  }
-
-  function renderKpis(data) {
-    clearNode(els.kpis);
+  function renderFigures(data) {
+    clearNode(els.figures);
     var dl = data.downloads || {};
     var deltas = dl.deltas || {};
-    els.kpis.appendChild(
-      makeKpi("Downloads", fmtInt(dl.total || 0), [
-        el("span", "st-delta", "+" + fmtInt(deltas.d1 || 0) + " / 24h"),
-        el("span", "", "+" + fmtInt(deltas.d7 || 0) + " 7d"),
-        el("span", "", "+" + fmtInt(deltas.d30 || 0) + " 30d")
-      ])
-    );
 
-    if (data.gsc && data.gsc.days28) {
-      var g = data.gsc.days28;
-      els.kpis.appendChild(
-        makeKpi("Google clicks (28d)", fmtInt(g.clicks || 0), [
-          el("span", "", fmtInt(g.impressions || 0) + " impr"),
-          el("span", "", fmtPct(g.ctr || 0) + " CTR"),
-          el("span", "", "pos " + fmtPos(g.position || 0))
-        ])
-      );
-    } else {
-      els.kpis.appendChild(
-        makeKpi("Google Search", "—", [el("span", "", "Connect GSC API (free)")])
-      );
+    var dlSub = el("div", "st-fig-sub");
+    if ((deltas.d1 || 0) > 0) {
+      dlSub.appendChild(el("span", "st-accent-num", "+" + fmtInt(deltas.d1)));
+      dlSub.appendChild(document.createTextNode(" 24h · "));
     }
+    if ((deltas.d7 || 0) > 0) {
+      dlSub.appendChild(document.createTextNode("+" + fmtInt(deltas.d7) + " 7d · "));
+    }
+    dlSub.appendChild(document.createTextNode(fmtInt(dl.releasesCount || 0) + " releases"));
+    els.figures.appendChild(makeFigure("Downloads", fmtInt(dl.total || 0), dlSub));
 
-    var gh = data.github || {};
-    var ghSub = [el("span", "", fmtInt(gh.totalForks || 0) + " forks")];
-    if (gh.traffic14d) {
-      ghSub.push(el("span", "", fmtInt(gh.traffic14d.views14d || 0) + " views / 14d"));
-      ghSub.push(el("span", "", fmtInt(gh.traffic14d.uniques14d || 0) + " uniq"));
+    var site = data.site;
+    var s30 = (site && site.days30) || { visits: 0, dlClicks: 0, convPct: 0 };
+    var live = state.liveToday;
+    var visShow = s30.visits > 0 ? s30.visits : Number((live && live.visits) || 0);
+    var dlClickShow = s30.dlClicks > 0 ? s30.dlClicks : Number((live && live.dl_total) || 0);
+    var siteLbl = s30.visits > 0 ? "Site visits (30d)" : "Site visits (today)";
+    var siteSub = el("div", "st-fig-sub");
+    if (visShow > 0) {
+      var conv = (dlClickShow / visShow) * 100;
+      siteSub.textContent = fmtInt(dlClickShow) + " dl clicks · " + fmtPct(conv) + " conv";
     } else {
-      ghSub.push(el("span", "", fmtInt(dl.releasesCount || 0) + " releases"));
+      siteSub.textContent = "Awaiting first visit";
     }
-    els.kpis.appendChild(makeKpi("GitHub stars", fmtInt(gh.totalStars || 0), ghSub));
+    els.figures.appendChild(makeFigure(siteLbl, visShow > 0 ? fmtInt(visShow) : "—", siteSub));
+
+    var g = data.gsc && data.gsc.days28;
+    var gSub = el("div", "st-fig-sub");
+    if (g) {
+      gSub.textContent = fmtInt(g.impressions || 0) + " impr · " + fmtPct(g.ctr || 0) + " CTR · pos " + fmtPos(g.position || 0);
+    } else {
+      gSub.textContent = "Search Console";
+    }
+    els.figures.appendChild(makeFigure("Search clicks (28d)", g ? fmtInt(g.clicks || 0) : "—", gSub));
 
     var com = data.community || {};
-    var shipped = (com.byStatus && com.byStatus.done) || 0;
-    els.kpis.appendChild(
-      makeKpi("Community posts", fmtInt(com.threads || 0), [
-        el("span", "", fmtInt(com.replies || 0) + " replies"),
-        el("span", "", fmtInt(com.votes || 0) + " votes"),
-        el("span", "st-delta", fmtInt(shipped) + " shipped")
-      ])
-    );
+    var gh = data.github || {};
+    var cSub = el("div", "st-fig-sub");
+    cSub.textContent = fmtInt(com.replies || 0) + " replies · " + fmtInt(gh.totalStars || 0) + " stars";
+    els.figures.appendChild(makeFigure("Community threads", fmtInt(com.threads || 0), cSub));
   }
 
   function hasMetricData(history, metric) {
@@ -591,52 +429,39 @@
     return history.some(function (row) { return Number(row[metric] || 0) > 0; });
   }
 
-  function syncChartControls(history) {
+  function renderChart(data) {
+    var allRows = Array.isArray(data.history) ? data.history.slice() : [];
     els.metricBtns.forEach(function (btn) {
       var m = btn.getAttribute("data-metric");
-      var avail = hasMetricData(history, m);
+      var avail = hasMetricData(allRows, m);
       btn.disabled = !avail;
-      btn.setAttribute("aria-pressed", m === state.metric ? "true" : "false");
+      btn.setAttribute("aria-selected", m === state.metric ? "true" : "false");
     });
-    if (!hasMetricData(history, state.metric)) {
+    if (!hasMetricData(allRows, state.metric)) {
       state.metric = "dDl";
       els.metricBtns.forEach(function (btn) {
-        btn.setAttribute("aria-pressed", btn.getAttribute("data-metric") === state.metric ? "true" : "false");
+        btn.setAttribute("aria-selected", btn.getAttribute("data-metric") === state.metric ? "true" : "false");
       });
     }
     els.rangeBtns.forEach(function (btn) {
       btn.setAttribute("aria-pressed", btn.getAttribute("data-range") === state.range ? "true" : "false");
     });
-  }
 
-  function renderChart(data) {
-    var allRows = Array.isArray(data.history) ? data.history.slice() : [];
-    syncChartControls(allRows);
     clearNode(els.chartSvg);
     els.chartTip.hidden = true;
 
-    var metricMeta = {
-      dDl: { title: "Daily downloads (GitHub)", kind: "bar" },
-      dl: { title: "Cumulative downloads", kind: "line" },
-      vis: { title: "Site visits (cookie-free)", kind: "bar" },
-      sDl: { title: "New downloads (/download/)", kind: "bar" },
-      gscC: { title: "Google Search clicks", kind: "bar" },
-      gscI: { title: "Google Search impressions", kind: "line" },
-      ghV: { title: "GitHub views", kind: "bar" }
-    };
-    var meta = metricMeta[state.metric] || metricMeta.dDl;
-    els.chartTitle.textContent = meta.title;
-
+    var kinds = { dDl: "bar", dl: "line", vis: "bar", sDl: "bar", gscC: "bar", gscI: "line", ghV: "bar" };
+    var kind = kinds[state.metric] || "bar";
     var rows = allRows;
     if (state.range !== "all") {
       var lim = parseInt(state.range, 10) || 30;
       if (rows.length > lim) rows = rows.slice(rows.length - lim);
     }
 
-    if (rows.length === 0) {
-      els.chartSummary.textContent = "—";
+    if (!rows.length) {
+      els.chartSummary.textContent = "";
       els.chartSvg.style.display = "none";
-      els.chartEmpty.textContent = "No history snapshots yet. Data builds day by day after the first sync.";
+      els.chartEmpty.textContent = "History builds daily after the first sync.";
       els.chartEmpty.hidden = false;
       return;
     }
@@ -647,25 +472,25 @@
     var vals = rows.map(function (r) { return Number(r[state.metric] || 0); });
     var sum = vals.reduce(function (a, b) { return a + b; }, 0);
     var maxV = Math.max.apply(null, vals.concat([1]));
-    var minV = meta.kind === "line" ? Math.min.apply(null, vals) : 0;
-    if (meta.kind === "line" && maxV === minV) {
+    var minV = kind === "line" ? Math.min.apply(null, vals) : 0;
+    if (kind === "line" && maxV === minV) {
       minV = Math.max(0, minV - 1);
       maxV = maxV + 1;
     }
 
     if (state.metric === "dl") {
       var gain = vals.length >= 2 ? vals[vals.length - 1] - vals[0] : 0;
-      els.chartSummary.textContent = fmtInt(vals[vals.length - 1]) + " total (+" + fmtInt(gain) + " in window)";
+      els.chartSummary.textContent = fmtInt(vals[vals.length - 1]) + " total · +" + fmtInt(gain) + " over " + rows.length + "d";
     } else {
       els.chartSummary.textContent = fmtInt(sum) + " total · peak " + fmtInt(Math.max.apply(null, vals)) + "/day · " + rows.length + "d";
     }
 
-    var W = 800;
-    var H = 240;
-    var padL = 44;
-    var padR = 14;
-    var padT = 16;
-    var padB = 30;
+    var W = 880;
+    var H = 220;
+    var padL = 38;
+    var padR = 12;
+    var padT = 14;
+    var padB = 26;
     var plotW = W - padL - padR;
     var plotH = H - padT - padB;
 
@@ -675,11 +500,9 @@
     }
 
     function yFor(v) {
-      var ratio = (v - minV) / (maxV - minV || 1);
-      return padT + plotH - ratio * plotH;
+      return padT + plotH - ((v - minV) / (maxV - minV || 1)) * plotH;
     }
 
-    // Horizontal gridlines (0, 50%, 100%)
     [0, 0.5, 1].forEach(function (frac) {
       var gv = minV + (maxV - minV) * frac;
       var gy = yFor(gv);
@@ -689,34 +512,32 @@
       els.chartSvg.appendChild(lbl);
     });
 
-    // X axis labels (first, middle, last)
     var xIndices = rows.length === 1 ? [0] : rows.length <= 2 ? [0, rows.length - 1] : [0, Math.floor((rows.length - 1) / 2), rows.length - 1];
     xIndices.forEach(function (idx, pos) {
       var tx = rows.length === 1 ? padL + plotW / 2 : xFor(idx);
       var anchor = pos === 0 && rows.length > 1 ? "start" : pos === xIndices.length - 1 && rows.length > 1 ? "end" : "middle";
-      var t = svgEl("text", { x: tx, y: H - 8, "text-anchor": anchor, class: "st-axis-lbl" });
+      var t = svgEl("text", { x: tx, y: H - 6, "text-anchor": anchor, class: "st-axis-lbl" });
       t.textContent = String(rows[idx].d).slice(5);
       els.chartSvg.appendChild(t);
     });
 
-    var crosshair = svgEl("line", { x1: 0, y1: padT, x2: 0, y2: padT + plotH, class: "st-crosshair", visibility: "hidden" });
-    var hoverDot = svgEl("circle", { cx: 0, cy: 0, r: 4.5, class: "st-series-dot", visibility: "hidden" });
-
-    if (meta.kind === "bar") {
+    var barNodes = [];
+    if (kind === "bar") {
       var slotW = plotW / Math.max(rows.length, 1);
-      var barW = Math.max(4, Math.min(28, slotW * 0.66));
+      var barW = Math.max(3, Math.min(24, slotW * 0.62));
       rows.forEach(function (r, idx) {
         var bx = padL + idx * slotW + (slotW - barW) / 2;
         var by = yFor(vals[idx]);
-        var bh = Math.max(2, padT + plotH - by);
+        var bh = Math.max(vals[idx] > 0 ? 2 : 0, padT + plotH - by);
         var rect = svgEl("rect", {
           x: bx.toFixed(1),
           y: by.toFixed(1),
           width: barW.toFixed(1),
           height: bh.toFixed(1),
-          rx: 2,
+          rx: 1.5,
           class: "st-series-bar"
         });
+        barNodes.push(rect);
         els.chartSvg.appendChild(rect);
       });
     } else {
@@ -725,49 +546,125 @@
       var areaD = lineD + " L" + xFor(rows.length - 1).toFixed(1) + "," + (padT + plotH) + " L" + xFor(0).toFixed(1) + "," + (padT + plotH) + " Z";
       els.chartSvg.appendChild(svgEl("path", { d: areaD, class: "st-series-area" }));
       els.chartSvg.appendChild(svgEl("path", { d: lineD, class: "st-series-line" }));
-      if (rows.length <= 45) {
+      if (rows.length <= 35) {
         rows.forEach(function (r, idx) {
-          els.chartSvg.appendChild(svgEl("circle", { cx: xFor(idx).toFixed(1), cy: yFor(vals[idx]).toFixed(1), r: 2.5, class: "st-series-dot" }));
+          els.chartSvg.appendChild(svgEl("circle", { cx: xFor(idx).toFixed(1), cy: yFor(vals[idx]).toFixed(1), r: 2.2, class: "st-series-dot" }));
         });
       }
     }
 
+    var crosshair = svgEl("line", { x1: 0, y1: padT, x2: 0, y2: padT + plotH, class: "st-crosshair", visibility: "hidden" });
+    var hoverDot = svgEl("circle", { cx: 0, cy: 0, r: 4, class: "st-hover-dot", visibility: "hidden" });
     els.chartSvg.appendChild(crosshair);
     els.chartSvg.appendChild(hoverDot);
 
-    // Interactive invisible hit layer
     var hitRect = svgEl("rect", { x: padL, y: padT, width: plotW, height: plotH, fill: "transparent" });
+    var activeBar = -1;
     function onPointer(ev) {
       var rect = els.chartSvg.getBoundingClientRect();
       if (!rect.width) return;
       var svgX = ((ev.clientX - rect.left) / rect.width) * W;
       var rel = Math.max(0, Math.min(1, (svgX - padL) / plotW));
       var idx = rows.length === 1 ? 0 : Math.round(rel * (rows.length - 1));
-      var row = rows[idx];
-      var cx = meta.kind === "bar"
-        ? padL + idx * (plotW / rows.length) + (plotW / rows.length) / 2
-        : xFor(idx);
+      if (activeBar !== idx && barNodes[activeBar]) barNodes[activeBar].classList.remove("is-active");
+      if (barNodes[idx]) {
+        barNodes[idx].classList.add("is-active");
+        activeBar = idx;
+      }
+      var cx = kind === "bar" ? padL + idx * (plotW / rows.length) + (plotW / rows.length) / 2 : xFor(idx);
       var cy = yFor(vals[idx]);
       crosshair.setAttribute("x1", cx.toFixed(1));
       crosshair.setAttribute("x2", cx.toFixed(1));
       crosshair.setAttribute("visibility", "visible");
-      hoverDot.setAttribute("cx", cx.toFixed(1));
-      hoverDot.setAttribute("cy", cy.toFixed(1));
-      hoverDot.setAttribute("visibility", "visible");
-      els.chartTip.textContent = row.d + " · " + fmtInt(vals[idx]);
+      if (kind === "line") {
+        hoverDot.setAttribute("cx", cx.toFixed(1));
+        hoverDot.setAttribute("cy", cy.toFixed(1));
+        hoverDot.setAttribute("visibility", "visible");
+      }
+      els.chartTip.textContent = rows[idx].d + "  ·  " + fmtInt(vals[idx]);
       els.chartTip.hidden = false;
       var pctLeft = (cx / W) * 100;
-      els.chartTip.style.left = pctLeft > 65 ? "auto" : Math.max(2, pctLeft) + "%";
-      els.chartTip.style.right = pctLeft > 65 ? (100 - pctLeft) + "%" : "auto";
+      els.chartTip.style.left = pctLeft > 68 ? "auto" : Math.max(4, pctLeft) + "%";
+      els.chartTip.style.right = pctLeft > 68 ? (100 - pctLeft) + "%" : "auto";
     }
     hitRect.addEventListener("pointermove", onPointer);
     hitRect.addEventListener("pointerdown", onPointer);
     hitRect.addEventListener("pointerleave", function () {
+      if (barNodes[activeBar]) barNodes[activeBar].classList.remove("is-active");
+      activeBar = -1;
       crosshair.setAttribute("visibility", "hidden");
       hoverDot.setAttribute("visibility", "hidden");
       els.chartTip.hidden = true;
     });
     els.chartSvg.appendChild(hitRect);
+  }
+
+  function renderSplitStrip(data) {
+    clearNode(els.splitStrip);
+    var split = data.downloads && data.downloads.split;
+    if (!split) {
+      els.splitStrip.hidden = true;
+      return;
+    }
+    var n7 = Number(split.new7d || 0);
+    var u7 = Number(split.upd7d || 0);
+    var n30 = Number(split.new30d || 0);
+    var u30 = Number(split.upd30d || 0);
+    if (n7 + u7 + n30 + u30 === 0) {
+      els.splitStrip.hidden = true;
+      return;
+    }
+
+    function pair(lbl, newC, updC) {
+      var tot = newC + updC;
+      var wrap = el("div", "st-split-pair");
+      wrap.appendChild(el("strong", "", lbl));
+      var bar = el("div", "st-split-bar");
+      if (tot > 0) {
+        var bn = el("div", "st-split-new");
+        bn.style.width = ((newC / tot) * 100).toFixed(1) + "%";
+        var bu = el("div", "st-split-upd");
+        bu.style.width = ((updC / tot) * 100).toFixed(1) + "%";
+        bar.appendChild(bn);
+        bar.appendChild(bu);
+      }
+      wrap.appendChild(bar);
+      wrap.appendChild(el("span", "", fmtInt(newC) + " new · " + fmtInt(updC) + " updates/GH"));
+      return wrap;
+    }
+
+    els.splitStrip.appendChild(pair("7d", n7, u7));
+    els.splitStrip.appendChild(pair("30d", n30, u30));
+    els.splitStrip.hidden = false;
+  }
+
+  function buildPropList(headLeft, headRight, rows) {
+    var list = el("div", "st-list");
+    if (headLeft || headRight) {
+      var head = el("div", "st-list-head");
+      head.appendChild(el("span", "", headLeft || ""));
+      head.appendChild(el("span", "", headRight || ""));
+      list.appendChild(head);
+    }
+    var maxVal = Math.max.apply(null, rows.map(function (r) { return Number(r.bar || r.primaryNum || 0); }).concat([1]));
+    rows.forEach(function (r) {
+      var row = el("div", "st-list-row");
+      var bg = el("div", "st-row-bg");
+      var w = (Number(r.bar || r.primaryNum || 0) / maxVal) * 100;
+      bg.style.width = (w > 0 ? Math.max(2, w) : 0).toFixed(1) + "%";
+      row.appendChild(bg);
+      var lbl = el("span", "st-row-label", r.label);
+      if (r.title) lbl.title = r.title;
+      row.appendChild(lbl);
+      var met = el("span", "st-row-metrics");
+      met.appendChild(el("span", "st-row-primary", r.primary));
+      if (r.secondary !== undefined && r.secondary !== null && r.secondary !== "") {
+        met.appendChild(el("span", "st-row-secondary", r.secondary));
+      }
+      row.appendChild(met);
+      list.appendChild(row);
+    });
+    return list;
   }
 
   function renderPlatforms(data) {
@@ -778,284 +675,278 @@
     els.platSub.textContent = fmtInt(dl.total || 0) + " total";
 
     var items = [
-      { key: "android", label: "Android (.apk)", val: Number(p.android || 0), color: "var(--st-bar-android)" },
-      { key: "windows", label: "Windows (.exe)", val: Number(p.windows || 0), color: "var(--st-bar-win)" },
-      { key: "macArm", label: "macOS Apple Silicon (.pkg)", val: Number(p.macArm || 0), color: "var(--st-bar-arm)" },
-      { key: "macIntel", label: "macOS Intel (.pkg)", val: Number(p.macIntel || 0), color: "var(--st-bar-intel)" },
-      { key: "linux", label: "Linux (.AppImage)", val: Number(p.linux || 0), color: "var(--st-bar-linux)" }
+      { label: "Android", val: Number(p.android || 0) },
+      { label: "Windows", val: Number(p.windows || 0) },
+      { label: "macOS Apple Silicon", val: Number(p.macArm || 0) },
+      { label: "macOS Intel", val: Number(p.macIntel || 0) },
+      { label: "Linux", val: Number(p.linux || 0) }
     ].sort(function (a, b) { return b.val - a.val; });
 
-    items.forEach(function (item) {
-      var pct = (item.val / total) * 100;
-      var row = el("div", "st-bar-row");
-      var top = el("div", "st-bar-top");
-      top.appendChild(el("span", "st-bar-name", item.label));
-      var vSpan = el("span", "st-bar-val");
-      vSpan.appendChild(el("strong", "", fmtInt(item.val)));
-      vSpan.appendChild(document.createTextNode(" · " + fmtPct(pct)));
-      top.appendChild(vSpan);
-      var track = el("div", "st-bar-track");
-      var fill = el("div", "st-bar-fill");
-      fill.style.width = (item.val > 0 ? Math.max(1.5, pct) : 0) + "%";
-      fill.style.background = item.color;
-      track.appendChild(fill);
-      row.appendChild(top);
-      row.appendChild(track);
-      els.platforms.appendChild(row);
-    });
+    els.platforms.appendChild(
+      buildPropList(
+        "OS",
+        "Downloads / Share",
+        items.map(function (it) {
+          return {
+            label: it.label,
+            primaryNum: it.val,
+            primary: fmtInt(it.val),
+            secondary: fmtPct((it.val / total) * 100)
+          };
+        })
+      )
+    );
   }
 
-  function renderCommunity(data) {
-    clearNode(els.community);
-    var com = data.community || {};
-    var cats = com.byCategory || {};
-    var sts = com.byStatus || {};
-    els.comSub.textContent = fmtInt(com.uniqueAuthors || 0) + " contributors";
-
-    var statsRow = el("div", "st-com-stats-row");
-    [
-      { val: com.threads || 0, lbl: "Threads" },
-      { val: com.replies || 0, lbl: "Replies" },
-      { val: com.votes || 0, lbl: "Votes" }
-    ].forEach(function (s) {
-      var box = el("div", "st-mini-stat");
-      box.appendChild(el("span", "st-mini-val", fmtInt(s.val)));
-      box.appendChild(el("span", "st-mini-lbl", s.lbl));
-      statsRow.appendChild(box);
+  function renderDetailPanel(data) {
+    var hasGhTraffic = Boolean(data.github && data.github.traffic14d);
+    els.detailBtns.forEach(function (btn) {
+      var tab = btn.getAttribute("data-detail");
+      if (tab === "github") btn.hidden = !hasGhTraffic;
+      btn.setAttribute("aria-selected", tab === state.detailTab ? "true" : "false");
     });
-    els.community.appendChild(statsRow);
 
-    var catWrap = el("div");
-    catWrap.appendChild(el("div", "st-chip-group-lbl", "Categories"));
-    var catRow = el("div", "st-chip-row");
-    [
-      { label: "Questions", val: cats.question || 0 },
-      { label: "Ideas", val: cats.idea || 0 },
-      { label: "Bugs", val: cats.bug || 0 }
-    ].forEach(function (c) {
-      var chip = el("span", "st-chip");
-      chip.appendChild(el("strong", "", fmtInt(c.val)));
-      chip.appendChild(document.createTextNode(c.label));
-      catRow.appendChild(chip);
-    });
-    catWrap.appendChild(catRow);
-    els.community.appendChild(catWrap);
+    clearNode(els.detailBody);
+    var site = data.site || {};
+    var gsc = data.gsc;
+    var tab = state.detailTab;
 
-    var stWrap = el("div");
-    stWrap.appendChild(el("div", "st-chip-group-lbl", "Status"));
-    var stRow = el("div", "st-chip-row");
-    [
-      { label: "Open", val: sts.open || 0 },
-      { label: "Answered", val: sts.answered || 0 },
-      { label: "Planned", val: sts.planned || 0 },
-      { label: "Done", val: sts.done || 0 },
-      { label: "Closed", val: sts.closed || 0 }
-    ].forEach(function (c) {
-      var chip = el("span", "st-chip");
-      chip.appendChild(el("strong", "", fmtInt(c.val)));
-      chip.appendChild(document.createTextNode(c.label));
-      stRow.appendChild(chip);
-    });
-    stWrap.appendChild(stRow);
-    els.community.appendChild(stWrap);
-  }
-
-  function buildTable(headers, rows) {
-    var scroll = el("div", "st-table-scroll");
-    var table = el("table", "st-table");
-    var thead = el("thead");
-    var htr = el("tr");
-    headers.forEach(function (h) {
-      var th = el("th", h.cls || "", h.label);
-      htr.appendChild(th);
-    });
-    thead.appendChild(htr);
-    table.appendChild(thead);
-    var tbody = el("tbody");
-    rows.forEach(function (cells) {
-      var tr = el("tr");
-      cells.forEach(function (c) {
-        var td = el("td", c.cls || "", c.text);
-        if (c.title) td.title = c.title;
-        tr.appendChild(td);
-      });
-      tbody.appendChild(tr);
-    });
-    table.appendChild(tbody);
-    scroll.appendChild(table);
-    return scroll;
-  }
-
-  function renderGsc(data) {
-    clearNode(els.gscBody);
-    var g = data.gsc;
-    if (!g) {
-      els.gscSub.textContent = "Not connected";
-      var note = el("p", "st-gsc-note");
-      note.appendChild(document.createTextNode("Google Search Console is free and adds zero scripts to your site. Enable "));
-      note.appendChild(el("code", "", "webmasters.googleapis.com"));
-      note.appendChild(document.createTextNode(" in Google Cloud and add your Service Account email as a "));
-      note.appendChild(el("strong", "", "Restricted"));
-      note.appendChild(document.createTextNode(" user in Search Console (see "));
-      note.appendChild(el("code", "", "docs/STATS_FIREBASE_SETUP.md"));
-      note.appendChild(document.createTextNode(")."));
-      els.gscBody.appendChild(note);
+    if (tab === "sources") {
+      var refs = site.byReferrer || [];
+      if (!refs.length) {
+        els.detailBody.appendChild(el("p", "st-detail-note", "No referring visits recorded yet."));
+        return;
+      }
+      els.detailBody.appendChild(
+        buildPropList(
+          "Source (30d)",
+          "Visits / DL",
+          refs.slice(0, 10).map(function (r) {
+            return {
+              label: formatSource(r.ref),
+              title: r.ref,
+              primaryNum: r.v,
+              primary: fmtInt(r.v),
+              secondary: r.dl > 0 ? fmtInt(r.dl) + " dl" : "—"
+            };
+          })
+        )
+      );
       return;
     }
 
-    els.gscSub.textContent = "28d ending " + (g.endDate || "—");
-    var grid = el("div", "st-gsc-subgrid");
-
-    var qWrap = el("div");
-    qWrap.appendChild(el("h3", "st-subhead", "Top queries"));
-    var qRows = (g.topQueries || []).map(function (r) {
-      return [
-        { text: r.q, cls: "wrap-cell", title: r.q },
-        { text: fmtInt(r.c), cls: "num" },
-        { text: fmtInt(r.i), cls: "num" },
-        { text: fmtPct(r.ctr), cls: "num" },
-        { text: fmtPos(r.p), cls: "num" }
-      ];
-    });
-    qWrap.appendChild(
-      qRows.length
-        ? buildTable(
-            [
-              { label: "Query" },
-              { label: "Clicks", cls: "num" },
-              { label: "Impr", cls: "num" },
-              { label: "CTR", cls: "num" },
-              { label: "Pos", cls: "num" }
-            ],
-            qRows
+    if (tab === "countries") {
+      var sCc = site.byCountry || [];
+      if (sCc.length) {
+        els.detailBody.appendChild(
+          buildPropList(
+            "Country (30d, timezone)",
+            "Visits / DL",
+            sCc.slice(0, 10).map(function (c) {
+              return {
+                label: formatRegion(c.cc),
+                primaryNum: c.v,
+                primary: fmtInt(c.v),
+                secondary: c.dl > 0 ? fmtInt(c.dl) + " dl" : "—"
+              };
+            })
           )
-        : el("p", "st-gsc-note", "No search queries recorded yet.")
-    );
-    grid.appendChild(qWrap);
-
-    var pWrap = el("div");
-    pWrap.appendChild(el("h3", "st-subhead", "Top pages"));
-    var pRows = (g.topPages || []).map(function (r) {
-      return [
-        { text: r.url, cls: "wrap-cell", title: r.url },
-        { text: fmtInt(r.c), cls: "num" },
-        { text: fmtInt(r.i), cls: "num" },
-        { text: fmtPct(r.ctr), cls: "num" },
-        { text: fmtPos(r.p), cls: "num" }
-      ];
-    });
-    pWrap.appendChild(
-      pRows.length
-        ? buildTable(
-            [
-              { label: "Page" },
-              { label: "Clicks", cls: "num" },
-              { label: "Impr", cls: "num" },
-              { label: "CTR", cls: "num" },
-              { label: "Pos", cls: "num" }
-            ],
-            pRows
+        );
+      } else if (gsc && gsc.topCountries && gsc.topCountries.length) {
+        els.detailBody.appendChild(
+          buildPropList(
+            "Country (Search Console, 28d)",
+            "Clicks / Impr",
+            gsc.topCountries.slice(0, 10).map(function (c) {
+              return {
+                label: formatRegion(c.code),
+                primaryNum: c.i || c.c,
+                primary: fmtInt(c.c),
+                secondary: fmtInt(c.i)
+              };
+            })
           )
-        : el("p", "st-gsc-note", "No page metrics recorded yet.")
-    );
-    grid.appendChild(pWrap);
-    els.gscBody.appendChild(grid);
-
-    if ((g.topCountries && g.topCountries.length) || (g.devices && g.devices.length)) {
-      var extra = el("div", "st-gsc-subgrid");
-      extra.style.marginTop = "18px";
-      var cWrap = el("div");
-      cWrap.appendChild(el("h3", "st-subhead", "Countries"));
-      var cRow = el("div", "st-chip-row");
-      (g.topCountries || []).forEach(function (c) {
-        var chip = el("span", "st-chip");
-        chip.appendChild(el("strong", "", c.code));
-        chip.appendChild(document.createTextNode(fmtInt(c.c) + " / " + fmtInt(c.i)));
-        cRow.appendChild(chip);
-      });
-      cWrap.appendChild(cRow);
-      extra.appendChild(cWrap);
-
-      var dWrap = el("div");
-      dWrap.appendChild(el("h3", "st-subhead", "Devices"));
-      var dRow = el("div", "st-chip-row");
-      (g.devices || []).forEach(function (d) {
-        var chip = el("span", "st-chip");
-        chip.appendChild(el("strong", "", d.dev));
-        chip.appendChild(document.createTextNode(fmtInt(d.c) + " clicks"));
-        dRow.appendChild(chip);
-      });
-      dWrap.appendChild(dRow);
-      extra.appendChild(dWrap);
-      els.gscBody.appendChild(extra);
-    }
-  }
-
-  function renderTraffic(data) {
-    clearNode(els.trafficBody);
-    var tr = data.github && data.github.traffic14d;
-    if (!tr) {
-      els.trafficSection.hidden = true;
+        );
+      } else {
+        els.detailBody.appendChild(el("p", "st-detail-note", "No country data yet."));
+      }
       return;
     }
-    els.trafficSection.hidden = false;
-    els.trafficSub.textContent = fmtInt(tr.views14d || 0) + " views · " + fmtInt(tr.uniques14d || 0) + " unique · " + fmtInt(tr.clones14d || 0) + " clones";
 
-    var refWrap = el("div");
-    refWrap.appendChild(el("h3", "st-subhead", "Top referrers"));
-    var refRows = (tr.referrers || []).map(function (r) {
-      return [
-        { text: r.r, cls: "wrap-cell", title: r.r },
-        { text: fmtInt(r.v), cls: "num" },
-        { text: fmtInt(r.u), cls: "num" }
-      ];
-    });
-    refWrap.appendChild(
-      refRows.length
-        ? buildTable([{ label: "Source" }, { label: "Views", cls: "num" }, { label: "Uniq", cls: "num" }], refRows)
-        : el("p", "st-gsc-note", "No referrer data.")
-    );
-    els.trafficBody.appendChild(refWrap);
+    if (tab === "pages") {
+      var lands = site.byLanding || [];
+      if (!lands.length) {
+        els.detailBody.appendChild(el("p", "st-detail-note", "No entry pages recorded yet."));
+        return;
+      }
+      els.detailBody.appendChild(
+        buildPropList(
+          "Entry page (30d)",
+          "Visits / DL",
+          lands.slice(0, 10).map(function (l) {
+            return {
+              label: formatLanding(l.land),
+              title: formatLanding(l.land),
+              primaryNum: l.v,
+              primary: fmtInt(l.v),
+              secondary: l.dl > 0 ? fmtInt(l.dl) + " dl" : "—"
+            };
+          })
+        )
+      );
+      if ((site.byLang && site.byLang.length) || (site.byOs && site.byOs.length)) {
+        var sumLine = el("div", "st-inline-summary");
+        if (site.byLang && site.byLang.length) {
+          var lTxt = site.byLang.slice(0, 4).map(function (x) { return x.lang.toUpperCase() + " " + fmtInt(x.v); }).join(" · ");
+          var lSpan = el("span");
+          lSpan.appendChild(el("strong", "", "Lang: "));
+          lSpan.appendChild(document.createTextNode(lTxt));
+          sumLine.appendChild(lSpan);
+        }
+        if (site.byOs && site.byOs.length) {
+          var oTxt = site.byOs.slice(0, 4).map(function (x) { return x.os + " " + fmtInt(x.v); }).join(" · ");
+          var oSpan = el("span");
+          oSpan.appendChild(el("strong", "", "OS: "));
+          oSpan.appendChild(document.createTextNode(oTxt));
+          sumLine.appendChild(oSpan);
+        }
+        els.detailBody.appendChild(sumLine);
+      }
+      return;
+    }
 
-    var pathWrap = el("div");
-    pathWrap.appendChild(el("h3", "st-subhead", "Popular paths"));
-    var pathRows = (tr.paths || []).map(function (p) {
-      return [
-        { text: p.path, cls: "wrap-cell", title: p.title || p.path },
-        { text: fmtInt(p.v), cls: "num" },
-        { text: fmtInt(p.u), cls: "num" }
-      ];
-    });
-    pathWrap.appendChild(
-      pathRows.length
-        ? buildTable([{ label: "Path" }, { label: "Views", cls: "num" }, { label: "Uniq", cls: "num" }], pathRows)
-        : el("p", "st-gsc-note", "No path data.")
-    );
-    els.trafficBody.appendChild(pathWrap);
+    if (tab === "search") {
+      if (!gsc) {
+        els.detailBody.appendChild(el("p", "st-detail-note", "Search Console is not connected."));
+        return;
+      }
+      var queries = gsc.topQueries || [];
+      if (queries.length) {
+        els.detailBody.appendChild(el("div", "st-detail-subhead", "Queries · 28d"));
+        els.detailBody.appendChild(
+          buildPropList(
+            "Query",
+            "Clicks / Impr",
+            queries.slice(0, 6).map(function (q) {
+              return {
+                label: q.q,
+                title: q.q + " (pos " + fmtPos(q.p) + ")",
+                primaryNum: q.i || q.c,
+                primary: fmtInt(q.c),
+                secondary: fmtInt(q.i)
+              };
+            })
+          )
+        );
+      }
+      var pages = gsc.topPages || [];
+      if (pages.length) {
+        els.detailBody.appendChild(el("div", "st-detail-subhead", "Top pages · 28d"));
+        els.detailBody.appendChild(
+          buildPropList(
+            "Page",
+            "Clicks / Impr",
+            pages.slice(0, 5).map(function (p) {
+              return {
+                label: p.url,
+                title: p.url + " (pos " + fmtPos(p.p) + ")",
+                primaryNum: p.i || p.c,
+                primary: fmtInt(p.c),
+                secondary: fmtInt(p.i)
+              };
+            })
+          )
+        );
+      }
+      if (!queries.length && !pages.length) {
+        els.detailBody.appendChild(el("p", "st-detail-note", "No Search Console rows for the last 28 days."));
+      }
+      return;
+    }
+
+    if (tab === "community") {
+      var com = data.community || {};
+      var cats = com.byCategory || {};
+      var sts = com.byStatus || {};
+      els.detailBody.appendChild(el("div", "st-detail-subhead", "Categories"));
+      els.detailBody.appendChild(
+        buildPropList("", "Threads", [
+          { label: "Questions", primaryNum: cats.question || 0, primary: fmtInt(cats.question || 0) },
+          { label: "Ideas", primaryNum: cats.idea || 0, primary: fmtInt(cats.idea || 0) },
+          { label: "Bugs", primaryNum: cats.bug || 0, primary: fmtInt(cats.bug || 0) }
+        ])
+      );
+      els.detailBody.appendChild(el("div", "st-detail-subhead", "Status"));
+      els.detailBody.appendChild(
+        buildPropList("", "Threads", [
+          { label: "Open", primaryNum: sts.open || 0, primary: fmtInt(sts.open || 0) },
+          { label: "Answered", primaryNum: sts.answered || 0, primary: fmtInt(sts.answered || 0) },
+          { label: "Planned", primaryNum: sts.planned || 0, primary: fmtInt(sts.planned || 0) },
+          { label: "Done", primaryNum: sts.done || 0, primary: fmtInt(sts.done || 0) },
+          { label: "Closed", primaryNum: sts.closed || 0, primary: fmtInt(sts.closed || 0) }
+        ])
+      );
+      var foot = el("div", "st-inline-summary");
+      foot.textContent = fmtInt(com.replies || 0) + " replies · " + fmtInt(com.votes || 0) + " votes · " + fmtInt(com.uniqueAuthors || 0) + " contributors";
+      els.detailBody.appendChild(foot);
+      return;
+    }
+
+    if (tab === "github" && hasGhTraffic) {
+      var tr = data.github.traffic14d;
+      els.detailBody.appendChild(el("div", "st-detail-subhead", "Referrers · 14d"));
+      els.detailBody.appendChild(
+        buildPropList(
+          "Source",
+          "Views / Uniq",
+          (tr.referrers || []).slice(0, 6).map(function (r) {
+            return { label: r.r, primaryNum: r.v, primary: fmtInt(r.v), secondary: fmtInt(r.u) };
+          })
+        )
+      );
+      els.detailBody.appendChild(el("div", "st-detail-subhead", "Paths · 14d"));
+      els.detailBody.appendChild(
+        buildPropList(
+          "Path",
+          "Views / Uniq",
+          (tr.paths || []).slice(0, 5).map(function (p) {
+            return { label: p.path, title: p.title || p.path, primaryNum: p.v, primary: fmtInt(p.v), secondary: fmtInt(p.u) };
+          })
+        )
+      );
+    }
   }
 
   function renderReleases(data) {
     clearNode(els.relTbody);
-    var rels = (data.downloads && data.downloads.recentReleases) || [];
-    els.relSub.textContent = "Showing " + rels.length + " of " + fmtInt((data.downloads && data.downloads.releasesCount) || rels.length);
-    var maxTot = Math.max.apply(null, rels.map(function (r) { return Number(r.total || 0); }).concat([1]));
+    var all = (data.downloads && data.downloads.recentReleases) || [];
+    var limit = state.showAllReleases ? all.length : Math.min(10, all.length);
+    var shown = all.slice(0, limit);
+    els.relSub.textContent = shown.length + " of " + fmtInt((data.downloads && data.downloads.releasesCount) || all.length);
+    if (all.length > 10) {
+      els.relToggle.hidden = false;
+      els.relToggle.textContent = state.showAllReleases ? "Show 10" : "Show all " + all.length;
+    } else {
+      els.relToggle.hidden = true;
+    }
 
-    rels.forEach(function (r) {
+    var maxTot = Math.max.apply(null, all.map(function (r) { return Number(r.total || 0); }).concat([1]));
+    shown.forEach(function (r) {
       var p = r.p || {};
       var tr = el("tr");
-      tr.appendChild(el("td", "", r.tag || "—"));
-      tr.appendChild(el("td", "", r.date || "—"));
+      tr.appendChild(el("td", "mono", r.tag || "—"));
+      tr.appendChild(el("td", "muted", r.date || "—"));
       var totTd = el("td", "num");
       totTd.appendChild(el("strong", "", fmtInt(r.total || 0)));
       tr.appendChild(totTd);
-      tr.appendChild(el("td", "num", fmtInt(p.a || 0)));
-      tr.appendChild(el("td", "num", fmtInt(p.w || 0)));
-      tr.appendChild(el("td", "num", fmtInt(p.ms || 0)));
-      tr.appendChild(el("td", "num", fmtInt(p.mi || 0)));
-      tr.appendChild(el("td", "num", fmtInt(p.l || 0)));
+      tr.appendChild(el("td", "num muted", fmtInt(p.a || 0)));
+      tr.appendChild(el("td", "num muted", fmtInt(p.w || 0)));
+      tr.appendChild(el("td", "num muted", fmtInt(p.ms || 0)));
+      tr.appendChild(el("td", "num muted", fmtInt(p.mi || 0)));
+      tr.appendChild(el("td", "num muted", fmtInt(p.l || 0)));
       var barTd = el("td", "bar-col");
-      var track = el("div", "st-inline-bar");
-      var fill = el("div", "st-inline-bar-fill");
+      var track = el("div", "st-thin-bar");
+      var fill = el("div", "st-thin-bar-fill");
       fill.style.width = ((Number(r.total || 0) / maxTot) * 100).toFixed(1) + "%";
       track.appendChild(fill);
       barTd.appendChild(track);
@@ -1072,34 +963,51 @@
     els.demoBanner.hidden = !useDemoMode;
 
     if (!data) {
-      els.updated.textContent = "Waiting for first sync";
+      els.metaLine.textContent = "Waiting for first sync";
       els.emptyCard.hidden = false;
       els.content.hidden = true;
-      renderSources({});
       return;
     }
 
     els.emptyCard.hidden = true;
     els.content.hidden = false;
-    els.updated.textContent = formatUpdated(data.updatedAt);
 
-    renderSources(data.sources || {});
-    renderLiveToday(state.liveToday);
-    renderKpis(data);
-    renderSplit(data);
+    var metaParts = ["Synced " + formatRelative(data.updatedAt)];
+    if (state.liveToday) {
+      var tv = Number(state.liveToday.visits || 0);
+      var td = Number(state.liveToday.dl_total || 0);
+      if (tv > 0 || td > 0) {
+        metaParts.push("Today: " + fmtInt(tv) + " visits, " + fmtInt(td) + " site dl");
+      }
+    }
+    els.metaLine.textContent = metaParts.join(" · ");
+
+    // Choose a useful default detail tab once on load
+    if (!state._tabPicked) {
+      state._tabPicked = true;
+      var hasRefs = Boolean(data.site && data.site.byReferrer && data.site.byReferrer.length);
+      state.detailTab = hasRefs ? "sources" : "search";
+    }
+
+    renderFigures(data);
     renderChart(data);
+    renderSplitStrip(data);
     renderPlatforms(data);
-    renderCommunity(data);
-    renderAudience(data);
-    renderGsc(data);
-    renderTraffic(data);
+    renderDetailPanel(data);
     renderReleases(data);
 
-    var meta = data.meta || {};
-    var kb = ((meta.docBytes || 0) / 1024).toFixed(1);
-    clearNode(els.footprint);
-    els.footprint.appendChild(el("span", "", "Storage footprint: " + kb + " KB / 1,024 KB doc limit · " + fmtInt(meta.historyDays || (data.history || []).length) + " history days"));
-    els.footprint.appendChild(el("span", "", "Frugal mode: 2 Firestore reads · 0 cookies · 0 IP stored"));
+    clearNode(els.foot);
+    var src = data.sources || {};
+    var footLeft = el("span", "", "Daily sync 06:15 UTC");
+    els.foot.appendChild(footLeft);
+    var missing = [];
+    if (src.traffic && !src.traffic.ok) missing.push("GH traffic off (set GH_TRAFFIC_TOKEN)");
+    if (src.gsc && !src.gsc.ok) missing.push("Search Console off");
+    if (missing.length) {
+      els.foot.appendChild(el("span", "", missing.join(" · ")));
+    } else {
+      els.foot.appendChild(el("span", "", "All sources active"));
+    }
   }
 
   async function loadDashboard() {
@@ -1108,7 +1016,7 @@
     els.loading.hidden = false;
 
     if (useDemoMode) {
-      state.liveToday = { visits: 34, dl_total: 7, cc_FR: 12, ref_reddit: 11 };
+      state.liveToday = { visits: 34, dl_total: 7 };
       renderDashboard(buildDemoData());
       return;
     }
@@ -1122,8 +1030,8 @@
       state.liveToday = snaps[1] && snaps[1].exists() ? snaps[1].data() : null;
       renderDashboard(snaps[0].exists() ? snaps[0].data() : null);
     } catch (err) {
-      var msg = err && err.code ? String(err.code) : "Could not load dashboard";
-      showGate("forbidden", "Firestore error: " + msg);
+      var msg = err && err.code ? String(err.code) : "Could not load stats";
+      showGate("forbidden", msg);
     }
   }
 
@@ -1134,18 +1042,15 @@
       import(base + "firebase-auth.js"),
       import(base + "firebase-firestore.js")
     ]);
-    var appMod = mods[0];
-    var authMod = mods[1];
-    var fsMod = mods[2];
-    var app = appMod.initializeApp(cfg);
-    var auth = authMod.getAuth(app);
-    var db = fsMod.getFirestore(app);
-    var provider = new authMod.GoogleAuthProvider();
+    var app = mods[0].initializeApp(cfg);
+    var auth = mods[1].getAuth(app);
+    var db = mods[2].getFirestore(app);
+    var provider = new mods[1].GoogleAuthProvider();
     provider.setCustomParameters({ prompt: "select_account" });
-    fb = { app: app, auth: auth, db: db, provider: provider, authMod: authMod, fsMod: fsMod };
+    fb = { app: app, auth: auth, db: db, provider: provider, authMod: mods[1], fsMod: mods[2] };
 
-    authMod.getRedirectResult(auth).catch(function () {});
-    authMod.onAuthStateChanged(auth, function (user) {
+    mods[1].getRedirectResult(auth).catch(function () {});
+    mods[1].onAuthStateChanged(auth, function (user) {
       state.user = user || null;
       if (!user) {
         showGate("signin", "");
@@ -1167,7 +1072,7 @@
         await fb.authMod.signInWithRedirect(fb.auth, fb.provider);
         return;
       }
-      els.gateErr.textContent = "Sign-in failed. Please try again.";
+      els.gateErr.textContent = "Sign-in failed.";
       els.gateErr.hidden = false;
     }
   }
@@ -1199,16 +1104,29 @@
         if (state.data) renderChart(state.data);
       });
     });
+
+    els.detailBtns.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        state.detailTab = btn.getAttribute("data-detail");
+        if (state.data) renderDetailPanel(state.data);
+      });
+    });
+
+    els.relToggle.addEventListener("click", function () {
+      state.showAllReleases = !state.showAllReleases;
+      if (state.data) renderReleases(state.data);
+    });
   }
 
   function boot() {
     wireEvents();
     if (useDemoMode) {
+      state.liveToday = { visits: 34, dl_total: 7 };
       renderDashboard(buildDemoData());
       return;
     }
     if (!isConfigured) {
-      showGate("signin", "Firebase config is missing in /community/firebase-config.js.");
+      showGate("signin", "Missing Firebase config.");
       return;
     }
     els.gate.hidden = true;
