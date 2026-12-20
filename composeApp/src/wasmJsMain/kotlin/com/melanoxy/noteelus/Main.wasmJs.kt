@@ -10,6 +10,9 @@ import com.melanoxy.noteelus.data.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.data.local.domain.model.DesktopLayout
+import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
+import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.di.initKoin
 import com.melanoxy.noteelus.ui.web.WebAuthGate
@@ -53,6 +56,11 @@ private fun jsInstallUnloadHooks(
 fun main() {
     initKoin()
     val koin = KoinPlatform.getKoin()
+    // Always open Noteelus Anywhere in Pretty View with top bar & collapsed rail (never Full Screen Pretty).
+    koin.get<NoteeManager>().restoreLayout(
+        mode = LayoutMode.Advanced,
+        layout = DesktopLayout(isEditorFolded = true),
+    )
     val driveAuth = koin.get<DriveAuth>()
     val driveSync = koin.get<DriveSync>()
     val vault = koin.getOrNull<ContainerVault>()
