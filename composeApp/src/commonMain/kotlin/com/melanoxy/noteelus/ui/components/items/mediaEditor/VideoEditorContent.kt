@@ -156,6 +156,47 @@ internal fun formatVideoTimeMs(ms: Long): String {
     return if (hours > 0L) "$hours:$mm:$ss.$tenths" else "$mm:$ss.$tenths"
 }
 
+private inline fun applyVideoTrim(
+    timeline: VideoCutTimeline,
+    positionMs: Long,
+    onTimelineChange: (VideoCutTimeline) -> Unit,
+    onSelectSegment: (Long) -> Unit,
+    transform: (VideoCutTimeline, Long) -> VideoCutTimeline,
+) {
+    val next = transform(timeline, positionMs)
+    if (next != timeline) {
+        onTimelineChange(next)
+        next.segmentAt(positionMs)?.let { onSelectSegment(it.id) }
+    }
+}
+
+internal fun applyVideoTrimStart(
+    timeline: VideoCutTimeline,
+    positionMs: Long,
+    onTimelineChange: (VideoCutTimeline) -> Unit,
+    onSelectSegment: (Long) -> Unit,
+) = applyVideoTrim(timeline, positionMs, onTimelineChange, onSelectSegment, VideoCutTimeline::trimStart)
+
+internal fun applyVideoTrimEnd(
+    timeline: VideoCutTimeline,
+    positionMs: Long,
+    onTimelineChange: (VideoCutTimeline) -> Unit,
+    onSelectSegment: (Long) -> Unit,
+) = applyVideoTrim(timeline, positionMs, onTimelineChange, onSelectSegment, VideoCutTimeline::trimEnd)
+
+internal fun applyVideoSplit(
+    timeline: VideoCutTimeline,
+    positionMs: Long,
+    onTimelineChange: (VideoCutTimeline) -> Unit,
+    onSelectSegment: (Long) -> Unit,
+) {
+    val (next, selectedId) = timeline.splitAndSelect(positionMs)
+    if (selectedId != null) {
+        onTimelineChange(next)
+        onSelectSegment(selectedId)
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun VideoEditorContent(
@@ -373,13 +414,7 @@ internal fun VideoEditorContent(
                     icon = SplitIcon,
                     label = stringResource(Res.string.media_editor_video_split),
                     enabled = canSplit && supportsExport,
-                    onClick = {
-                        val (next, selectedId) = currentTimeline.splitAndSelect(currentPositionMs)
-                        if (selectedId != null) {
-                            onTimelineChange(next)
-                            onSelectSegment(selectedId)
-                        }
-                    },
+                    onClick = { applyVideoSplit(currentTimeline, currentPositionMs, onTimelineChange, onSelectSegment) },
                 )
                 val isSelectedKept = selectedSegment?.kept != false
                 val cutLabel = stringResource(
@@ -587,26 +622,14 @@ private fun VideoCutFilmstripTimeline(
                             label = stringResource(Res.string.media_editor_video_set_start),
                             tooltip = stringResource(Res.string.media_editor_video_set_start_tooltip),
                             enabled = canSetStart,
-                            onClick = {
-                                val next = timeline.trimStart(positionMs)
-                                if (next != timeline) {
-                                    onTimelineChange(next)
-                                    next.segmentAt(positionMs)?.let { onSelectSegment(it.id) }
-                                }
-                            },
+                            onClick = { applyVideoTrimStart(timeline, positionMs, onTimelineChange, onSelectSegment) },
                         )
                         TimelineSmallChip(
                             icon = TrimEndIcon,
                             label = stringResource(Res.string.media_editor_video_set_end),
                             tooltip = stringResource(Res.string.media_editor_video_set_end_tooltip),
                             enabled = canSetEnd,
-                            onClick = {
-                                val next = timeline.trimEnd(positionMs)
-                                if (next != timeline) {
-                                    onTimelineChange(next)
-                                    next.segmentAt(positionMs)?.let { onSelectSegment(it.id) }
-                                }
-                            },
+                            onClick = { applyVideoTrimEnd(timeline, positionMs, onTimelineChange, onSelectSegment) },
                         )
                         if (zoomLevel > 1.01f && trackWidthPx > 0f) {
                             val totalSpanPx = trackWidthPx + with(density) { 16.dp.toPx() }
@@ -1081,12 +1104,15 @@ private fun VideoCutFilmstripTimeline(
 }
 
 @Composable
-private fun TimelineSmallChip(
-    icon: ImageVector,
-    label: String,
-    tooltip: String,
-    enabled: Boolean,
+private fun EditorPillChip(
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    tooltip: String? = null,
+    isEmphasized: Boolean = false,
+    isHighlighted: Boolean = false,
+    disabledAlpha: Float = 0.5f,
     onClick: () -> Unit,
+    content: @Composable () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val isHovered by interaction.collectIsHoveredAsState()
@@ -1095,23 +1121,57 @@ private fun TimelineSmallChip(
     val rest = colors.insetBg.compositeOver(colors.dialogBg)
     val bg by animateColorAsState(
         when {
-            !enabled -> rest.copy(alpha = 0.5f)
+            isHighlighted -> colors.accent
+            isEmphasized && enabled -> colors.accent.copy(alpha = if (isHovered) 0.22f else 0.14f).compositeOver(colors.dialogBg)
+            !enabled -> rest.copy(alpha = disabledAlpha)
             isHovered -> colors.menuLit.compositeOver(rest)
             else -> rest
         },
         tween(120),
     )
-    NoteeTooltip(labelResourceId = null, label = tooltip) {
-        Row(
-            modifier = Modifier
-                .height(28.dp)
+    val borderColor = when {
+        isHighlighted -> colors.accent
+        isEmphasized && enabled -> colors.accent.copy(alpha = 0.6f)
+        else -> colors.dividerSoft
+    }
+    val box: @Composable () -> Unit = {
+        Box(
+            modifier = modifier
                 .clip(shape)
                 .background(bg)
-                .border(1.dp, colors.dividerSoft, shape)
+                .border(1.dp, borderColor, shape)
                 .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
-                .semantics { contentDescription = tooltip }
-                .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-                .padding(horizontal = 8.dp),
+                .then(if (tooltip != null) Modifier.semantics { contentDescription = tooltip } else Modifier)
+                .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            content()
+        }
+    }
+    if (tooltip != null) {
+        NoteeTooltip(labelResourceId = null, label = tooltip) { box() }
+    } else {
+        box()
+    }
+}
+
+@Composable
+private fun TimelineSmallChip(
+    icon: ImageVector,
+    label: String,
+    tooltip: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = Notee.colors
+    EditorPillChip(
+        modifier = Modifier.height(28.dp),
+        enabled = enabled,
+        tooltip = tooltip,
+        onClick = onClick,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
@@ -1164,43 +1224,24 @@ private fun TransportIconButton(
     highlighted: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val isHovered by interaction.collectIsHoveredAsState()
     val colors = Notee.colors
-    val shape = RoundedCornerShape(CornerShapeInSize)
-    val rest = colors.insetBg.compositeOver(colors.dialogBg)
-    val bg by animateColorAsState(
-        when {
-            highlighted -> colors.accent
-            !enabled -> rest.copy(alpha = 0.5f)
-            isHovered -> colors.menuLit.compositeOver(rest)
-            else -> rest
-        },
-        tween(120),
-    )
-    NoteeTooltip(labelResourceId = null, label = tooltip) {
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(shape)
-                .background(bg)
-                .border(1.dp, if (highlighted) colors.accent else colors.dividerSoft, shape)
-                .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
-                .semantics { contentDescription = tooltip }
-                .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = when {
-                    highlighted -> colors.onAccent
-                    !enabled -> colors.textHint
-                    else -> colors.icon
-                },
-                modifier = Modifier.size(18.dp),
-            )
-        }
+    EditorPillChip(
+        modifier = Modifier.size(34.dp),
+        enabled = enabled,
+        tooltip = tooltip,
+        isHighlighted = highlighted,
+        onClick = onClick,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = when {
+                highlighted -> colors.onAccent
+                !enabled -> colors.textHint
+                else -> colors.icon
+            },
+            modifier = Modifier.size(18.dp),
+        )
     }
 }
 
@@ -1211,37 +1252,18 @@ private fun StepSmallButton(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val isHovered by interaction.collectIsHoveredAsState()
     val colors = Notee.colors
-    val shape = RoundedCornerShape(CornerShapeInSize)
-    val rest = colors.insetBg.compositeOver(colors.dialogBg)
-    val bg by animateColorAsState(
-        when {
-            !enabled -> rest.copy(alpha = 0.5f)
-            isHovered -> colors.menuLit.compositeOver(rest)
-            else -> rest
-        },
-        tween(120),
-    )
-    NoteeTooltip(labelResourceId = null, label = tooltip) {
-        Box(
-            modifier = Modifier
-                .height(34.dp)
-                .clip(shape)
-                .background(bg)
-                .border(1.dp, colors.dividerSoft, shape)
-                .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
-                .semantics { contentDescription = tooltip }
-                .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-                .padding(horizontal = 9.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = label,
-                style = words(12.sp, FontWeight.Medium, if (enabled) colors.textDefault else colors.textHint),
-            )
-        }
+    EditorPillChip(
+        modifier = Modifier.height(34.dp),
+        enabled = enabled,
+        tooltip = tooltip,
+        onClick = onClick,
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.padding(horizontal = 9.dp),
+            style = words(12.sp, FontWeight.Medium, if (enabled) colors.textDefault else colors.textHint),
+        )
     }
 }
 
@@ -1253,54 +1275,39 @@ private fun TimelineActionChip(
     isEmphasized: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val isHovered by interaction.collectIsHoveredAsState()
     val colors = Notee.colors
-    val shape = RoundedCornerShape(CornerShapeInSize)
-    val rest = colors.insetBg.compositeOver(colors.dialogBg)
-    val bg by animateColorAsState(
-        when {
-            isEmphasized && enabled -> colors.accent.copy(alpha = if (isHovered) 0.22f else 0.14f).compositeOver(colors.dialogBg)
-            !enabled -> rest.copy(alpha = 0.55f)
-            isHovered -> colors.menuLit.compositeOver(rest)
-            else -> rest
-        },
-        tween(120),
-    )
-    Row(
-        modifier = Modifier
-            .height(34.dp)
-            .clip(shape)
-            .background(bg)
-            .border(1.dp, if (isEmphasized && enabled) colors.accent.copy(alpha = 0.6f) else colors.dividerSoft, shape)
-            .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
-            .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    EditorPillChip(
+        modifier = Modifier.height(34.dp),
+        enabled = enabled,
+        isEmphasized = isEmphasized,
+        disabledAlpha = 0.55f,
+        onClick = onClick,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = when {
-                !enabled -> colors.textHint
-                isEmphasized -> colors.accent
-                else -> colors.textFaded
-            },
-            modifier = Modifier.size(15.dp),
-        )
-        Text(
-            text = label,
-            maxLines = 1,
-            style = words(
-                size = 12.5.sp,
-                weight = if (isEmphasized && enabled) FontWeight.SemiBold else FontWeight.Medium,
-                color = when {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = when {
                     !enabled -> colors.textHint
-                    else -> colors.textDefault
+                    isEmphasized -> colors.accent
+                    else -> colors.textFaded
                 },
-            ),
-        )
+                modifier = Modifier.size(15.dp),
+            )
+            Text(
+                text = label,
+                maxLines = 1,
+                style = words(
+                    size = 12.5.sp,
+                    weight = if (isEmphasized && enabled) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (!enabled) colors.textHint else colors.textDefault,
+                ),
+            )
+        }
     }
 }
 

@@ -55,6 +55,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isShiftPressed
@@ -299,6 +300,10 @@ fun MediaEditorDialog(
     val supportsExportForFile = remember(source, engine) { engine.supportsVideoExportFor(source.displayName) }
     val scope = rememberCoroutineScope()
 
+    fun deleteTempPath(path: String?) {
+        if (path != null) runCatching { platformFileSystem.delete(path.toPath(), mustExist = false) }
+    }
+
     fun releasePreviewVideo() {
         previewBuildJob?.cancel()
         previewBuildJob = null
@@ -313,9 +318,7 @@ fun MediaEditorDialog(
         previewVideoAudioIndex = null
         val path = previewVideoPath
         previewVideoPath = null
-        if (path != null) {
-            runCatching { platformFileSystem.delete(path.toPath(), mustExist = false) }
-        }
+        deleteTempPath(path)
     }
 
     // Cleanup video player & staged temp files on dispose
@@ -325,9 +328,7 @@ fun MediaEditorDialog(
             releasePreviewVideo()
             loadedVideo?.release()
             loadedVideo = null
-            previewPath?.let { path ->
-                runCatching { platformFileSystem.delete(path.toPath(), mustExist = false) }
-            }
+            deleteTempPath(previewPath)
             stagedInputTempName?.let { tempName ->
                 runCatching {
                     val target = storage.getTempStoragePath().toPath() / tempName
@@ -667,14 +668,14 @@ fun MediaEditorDialog(
                     loaded.play()
                     isVideoPlaying = true
                 } else {
-                    runCatching { platformFileSystem.delete(renderedPath.toPath(), mustExist = false) }
+                    deleteTempPath(renderedPath)
                     errorRes = Res.string.media_editor_video_export_failed
                 }
             } catch (e: CancellationException) {
-                outPath?.let { p -> runCatching { platformFileSystem.delete(p.toPath(), mustExist = false) } }
+                deleteTempPath(outPath)
                 throw e
             } catch (_: Throwable) {
-                outPath?.let { p -> runCatching { platformFileSystem.delete(p.toPath(), mustExist = false) } }
+                deleteTempPath(outPath)
             } finally {
                 isPreparingPreview = false
                 previewBuildJob = null
@@ -736,27 +737,15 @@ fun MediaEditorDialog(
                                 true
                             } else false
                             Key.I -> if (event.type == KeyEventType.KeyDown && supportsExportForFile) {
-                                val next = videoTimeline.trimStart(videoPositionMs)
-                                if (next != videoTimeline) {
-                                    updateTimeline(next)
-                                    next.segmentAt(videoPositionMs)?.let { selectedSegmentId = it.id }
-                                }
+                                applyVideoTrimStart(videoTimeline, videoPositionMs, ::updateTimeline) { selectedSegmentId = it }
                                 true
                             } else false
                             Key.O -> if (event.type == KeyEventType.KeyDown && supportsExportForFile) {
-                                val next = videoTimeline.trimEnd(videoPositionMs)
-                                if (next != videoTimeline) {
-                                    updateTimeline(next)
-                                    next.segmentAt(videoPositionMs)?.let { selectedSegmentId = it.id }
-                                }
+                                applyVideoTrimEnd(videoTimeline, videoPositionMs, ::updateTimeline) { selectedSegmentId = it }
                                 true
                             } else false
                             Key.S -> if (event.type == KeyEventType.KeyDown && supportsExportForFile) {
-                                val (next, selectedId) = videoTimeline.splitAndSelect(videoPositionMs)
-                                if (selectedId != null) {
-                                    updateTimeline(next)
-                                    selectedSegmentId = selectedId
-                                }
+                                applyVideoSplit(videoTimeline, videoPositionMs, ::updateTimeline) { selectedSegmentId = it }
                                 true
                             } else false
                             else -> false
@@ -933,14 +922,12 @@ fun MediaEditorDialog(
                                                 exportedOutPath = null
                                                 onConfirmVideo(outPath, editedName)
                                             } else {
-                                                runCatching { platformFileSystem.delete(outPath.toPath(), mustExist = false) }
+                                                deleteTempPath(outPath)
                                                 exportedOutPath = null
                                                 errorRes = Res.string.media_editor_video_export_failed
                                             }
                                         } catch (t: Throwable) {
-                                            exportedOutPath?.let { p ->
-                                                runCatching { platformFileSystem.delete(p.toPath(), mustExist = false) }
-                                            }
+                                            deleteTempPath(exportedOutPath)
                                             throw t
                                         }
                                     }
@@ -963,6 +950,42 @@ fun MediaEditorDialog(
 }
 
 @Composable
+private fun EditorHeaderIconButton(
+    icon: ImageVector,
+    contentDescription: String?,
+    iconSize: Dp,
+    tint: Color = Notee.colors.icon,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    Box(
+        modifier = modifier
+            .size(36.dp)
+            .clip(RoundedCornerShape(CornerShapeInSize))
+            .background(if (hovered && enabled) Notee.colors.menuLit else Color.Transparent)
+            .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(iconSize),
+        )
+    }
+}
+
+@Composable
 private fun EditorHeader(
     fileName: String,
     isVideo: Boolean,
@@ -978,11 +1001,6 @@ private fun EditorHeader(
     onClose: () -> Unit,
     onReset: () -> Unit,
 ) {
-    val backInteraction = remember { MutableInteractionSource() }
-    val backHovered by backInteraction.collectIsHoveredAsState()
-    val closeInteraction = remember { MutableInteractionSource() }
-    val closeHovered by closeInteraction.collectIsHoveredAsState()
-
     val subtitle = when {
         !isVideo && imagePreview != null -> {
             val (outW, outH) = imageSpec.outputDimensions(imagePreview.sourceWidth, imagePreview.sourceHeight)
@@ -1013,28 +1031,13 @@ private fun EditorHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(CornerShapeInSize))
-                    .background(if (backHovered) Notee.colors.menuLit else Color.Transparent)
-                    .then(if (!isExporting) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
-                    .clickable(
-                        interactionSource = backInteraction,
-                        indication = null,
-                        enabled = !isExporting,
-                        role = Role.Button,
-                        onClick = onBack,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = ActionbarIconPack.ArrowLeft,
-                    contentDescription = stringResource(Res.string.media_editor_back),
-                    tint = Notee.colors.icon,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
+            EditorHeaderIconButton(
+                icon = ActionbarIconPack.ArrowLeft,
+                contentDescription = stringResource(Res.string.media_editor_back),
+                iconSize = 20.dp,
+                enabled = !isExporting,
+                onClick = onBack,
+            )
         }
 
         Column(Modifier.weight(1f).padding(start = if (onBack != null) 5.dp else 0.dp, end = 8.dp)) {
@@ -1063,31 +1066,15 @@ private fun EditorHeader(
         if (isModified && !isExporting) {
             if (isNarrow) {
                 val resetLabel = stringResource(Res.string.media_editor_reset)
-                val resetInteraction = remember { MutableInteractionSource() }
-                val resetHovered by resetInteraction.collectIsHoveredAsState()
                 NoteeTooltip(labelResourceId = null, label = resetLabel) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(CornerShapeInSize))
-                            .background(if (resetHovered) Notee.colors.menuLit else Color.Transparent)
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .semantics { contentDescription = resetLabel }
-                            .clickable(
-                                interactionSource = resetInteraction,
-                                indication = null,
-                                role = Role.Button,
-                                onClick = onReset,
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = ResetIcon,
-                            contentDescription = null,
-                            tint = Notee.colors.accent,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
+                    EditorHeaderIconButton(
+                        icon = ResetIcon,
+                        contentDescription = null,
+                        iconSize = 18.dp,
+                        tint = Notee.colors.accent,
+                        modifier = Modifier.semantics { contentDescription = resetLabel },
+                        onClick = onReset,
+                    )
                 }
             } else {
                 TextButton(
@@ -1111,28 +1098,13 @@ private fun EditorHeader(
             }
         }
 
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(CornerShapeInSize))
-                .background(if (closeHovered) Notee.colors.menuLit else Color.Transparent)
-                .then(if (!isExporting) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
-                .clickable(
-                    interactionSource = closeInteraction,
-                    indication = null,
-                    enabled = !isExporting,
-                    role = Role.Button,
-                    onClick = onClose,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = NoteeIconPack.X,
-                contentDescription = stringResource(Res.string.media_editor_close),
-                tint = Notee.colors.icon,
-                modifier = Modifier.size(18.dp),
-            )
-        }
+        EditorHeaderIconButton(
+            icon = NoteeIconPack.X,
+            contentDescription = stringResource(Res.string.media_editor_close),
+            iconSize = 18.dp,
+            enabled = !isExporting,
+            onClick = onClose,
+        )
     }
 }
 

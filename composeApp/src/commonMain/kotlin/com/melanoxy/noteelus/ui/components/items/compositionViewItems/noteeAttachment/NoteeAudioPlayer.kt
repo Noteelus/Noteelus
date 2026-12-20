@@ -29,7 +29,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -103,9 +102,6 @@ import noteelus.composeapp.generated.resources.composition_audio_plays_outside
 import noteelus.composeapp.generated.resources.composition_audio_repeat
 import noteelus.composeapp.generated.resources.composition_audio_repeat_off
 import noteelus.composeapp.generated.resources.composition_audio_seek
-import noteelus.composeapp.generated.resources.composition_video_mute
-import noteelus.composeapp.generated.resources.composition_video_unmute
-import noteelus.composeapp.generated.resources.composition_video_volume
 import noteelus.composeapp.generated.resources.note_details_action_download_local
 import noteelus.composeapp.generated.resources.note_details_action_save_copy
 import org.jetbrains.compose.resources.stringResource
@@ -115,7 +111,6 @@ import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.pow
 import kotlin.math.roundToInt
-import kotlin.math.roundToLong
 import kotlin.math.sin
 
 private val AUDIO_CARD_CORNER = 12.dp
@@ -164,17 +159,18 @@ internal fun NoteeAudioPlayer(
         own.hasEnded -> own.durationMillis.coerceAtLeast(0L)
         else -> own.positionMillis.coerceAtLeast(0L)
     }
-
-    var scrubFraction by remember(file.playbackKey) { mutableStateOf<Float?>(null) }
-    val displayedPositionMillis = scrubFraction?.let { frac ->
-        lengthMillis?.let { (frac * it).roundToLong() }
-    } ?: basePositionMillis
+    val scrub = rememberMediaScrubState(
+        key = file.playbackKey,
+        durationMillis = lengthMillis,
+        basePositionMillis = basePositionMillis,
+        onSeek = { ms -> uiState.onSeek(file, ms) },
+    )
+    val displayedPositionMillis = scrub.displayedPositionMillis
     val activeProgressFraction: Float? = when {
         forExport -> null
         own == null || isLoading -> null
         own.hasEnded -> null
-        lengthMillis != null && lengthMillis > 0L ->
-            scrubFraction ?: (basePositionMillis / lengthMillis.toFloat()).coerceIn(0f, 1f)
+        scrub.hasDuration -> scrub.seekFraction
         else -> null
     }
 
@@ -191,18 +187,8 @@ internal fun NoteeAudioPlayer(
     val onlineShortMetaText = listOfNotNull(extLabel, sizeText, onlineStatusLabel).joinToString(" · ")
     val hasWaveformRuler = !forExport && lengthMillis != null && lengthMillis >= 10_000L
 
-    val playAction: () -> Unit = {
-        if (isOnlineOnly && own == null) {
-            val stream = uiState.onPlayStream
-            if (stream != null && uiState.playsItself) stream(file) else uiState.onFetchTemp?.invoke(file)
-        } else {
-            uiState.onPlayOrPause(file)
-        }
-    }
+    val playAction: () -> Unit = { uiState.playOrStream(file, isOnlineOnly = isOnlineOnly && own == null) }
 
-    val isMuted = audio.isMuted || audio.effectiveVolume <= 0f
-    val muteLabelRes = if (isMuted) Res.string.composition_video_unmute else Res.string.composition_video_mute
-    val muteLabel = stringResource(muteLabelRes)
     val playButtonDesc = stringResource(
         when {
             isLoading -> Res.string.composition_audio_loading
@@ -351,30 +337,15 @@ internal fun NoteeAudioPlayer(
                 }
 
                 if (showInlineVolume) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
+                    MediaVolumeControls(
+                        audio = audio,
+                        onToggleMute = uiState.onToggleMute,
+                        onVolumeChange = uiState.onVolumeChange,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        NoteeTooltip(labelResourceId = muteLabelRes) {
-                            IconButton(
-                                onClick = uiState.onToggleMute,
-                                modifier = Modifier.size(28.dp),
-                            ) {
-                                Icon(
-                                    imageVector = volumeIconOf(audio),
-                                    contentDescription = muteLabel,
-                                    tint = colors.icon,
-                                    modifier = Modifier.size(17.dp),
-                                )
-                            }
-                        }
-                        NoteeVideoSlider(
-                            value = audio.effectiveVolume,
-                            label = stringResource(Res.string.composition_video_volume),
-                            modifier = Modifier.width(56.dp).height(20.dp),
-                            onValueChange = uiState.onVolumeChange,
-                        )
-                    }
+                        buttonModifier = Modifier.size(28.dp),
+                        iconSize = 17.dp,
+                        sliderModifier = { Modifier.width(56.dp).height(20.dp) },
+                    )
                 }
 
                 if (!forExport) {
@@ -382,19 +353,7 @@ internal fun NoteeAudioPlayer(
                         own != null && !isLoading -> {
                             val totalMs = own.durationMillis.coerceAtLeast(0L)
                             if (own.hasEnded) {
-                                if (!hasWaveformRuler) {
-                                    Text(
-                                        text = noteeTimeOf(totalMs),
-                                        color = colors.textMuted,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        style = NoteeStyle().copy(
-                                            fontSize = SmallTextSize,
-                                            fontWeight = FontWeight.Medium,
-                                            fontFeatureSettings = "tnum",
-                                        ),
-                                    )
-                                }
+                                if (!hasWaveformRuler) AudioDurationText(totalMs)
                             } else if (hasWaveformRuler) {
                                 Box(
                                     modifier = Modifier
@@ -434,19 +393,7 @@ internal fun NoteeAudioPlayer(
                                 )
                             }
                         }
-                        lengthMillis != null && lengthMillis > 0L && !hasWaveformRuler -> {
-                            Text(
-                                text = noteeTimeOf(lengthMillis),
-                                color = colors.textMuted,
-                                maxLines = 1,
-                                softWrap = false,
-                                style = NoteeStyle().copy(
-                                    fontSize = SmallTextSize,
-                                    fontWeight = FontWeight.Medium,
-                                    fontFeatureSettings = "tnum",
-                                ),
-                            )
-                        }
+                        lengthMillis != null && lengthMillis > 0L && !hasWaveformRuler -> AudioDurationText(lengthMillis)
                     }
                 }
 
@@ -496,28 +443,16 @@ internal fun NoteeAudioPlayer(
             }
 
             if (showCompactVolumeRow) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
+                MediaVolumeControls(
+                    audio = audio,
+                    onToggleMute = uiState.onToggleMute,
+                    onVolumeChange = uiState.onVolumeChange,
+                    rowModifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(SmallPadding),
-                ) {
-                    NoteeTooltip(labelResourceId = muteLabelRes) {
-                        IconButton(onClick = uiState.onToggleMute, modifier = Modifier.size(28.dp)) {
-                            Icon(
-                                imageVector = volumeIconOf(audio),
-                                contentDescription = muteLabel,
-                                tint = colors.icon,
-                                modifier = Modifier.size(17.dp),
-                            )
-                        }
-                    }
-                    NoteeVideoSlider(
-                        value = audio.effectiveVolume,
-                        label = stringResource(Res.string.composition_video_volume),
-                        modifier = Modifier.weight(1f).height(20.dp),
-                        onValueChange = uiState.onVolumeChange,
-                    )
-                }
+                    buttonModifier = Modifier.size(28.dp),
+                    iconSize = 17.dp,
+                    sliderModifier = { Modifier.weight(1f).height(20.dp) },
+                )
             }
 
             AudacityWaveformWell(
@@ -525,29 +460,34 @@ internal fun NoteeAudioPlayer(
                 hasRealWaveform = hasRealWaveform,
                 progressFraction = activeProgressFraction,
                 isPlaying = isPlaying,
-                isScrubbing = scrubFraction != null,
+                isScrubbing = scrub.isScrubbing,
                 displayedPositionMillis = displayedPositionMillis,
                 totalDurationMillis = lengthMillis,
                 isOnlineOnlyIdle = isOnlineOnly && own == null,
                 transfer = transfer,
                 forExport = forExport,
-                canScrub = uiState.playsItself && !forExport && lengthMillis != null && lengthMillis > 0L && (!isOnlineOnly || own != null),
-                onScrubChange = { fraction ->
-                    if (lengthMillis != null && lengthMillis > 0L) {
-                        scrubFraction = fraction
-                    }
-                },
-                onScrubCommit = { fraction ->
-                    val dur = lengthMillis
-                    if (dur != null && dur > 0L) {
-                        uiState.onSeek(file, (fraction * dur).roundToLong())
-                    }
-                    scrubFraction = null
-                },
+                canScrub = uiState.playsItself && !forExport && scrub.hasDuration && (!isOnlineOnly || own != null),
+                onScrubChange = scrub::onScrubChange,
+                onScrubCommit = scrub::onScrubFinish,
                 onOverlayClick = playAction,
             )
         }
     }
+}
+
+@Composable
+private fun AudioDurationText(millis: Long) {
+    Text(
+        text = noteeTimeOf(millis),
+        color = Notee.colors.textMuted,
+        maxLines = 1,
+        softWrap = false,
+        style = NoteeStyle().copy(
+            fontSize = SmallTextSize,
+            fontWeight = FontWeight.Medium,
+            fontFeatureSettings = "tnum",
+        ),
+    )
 }
 
 @Composable

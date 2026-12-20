@@ -10,7 +10,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -76,10 +75,8 @@ import com.melanoxy.noteelus.data.drive.AttachmentTransfer
 import com.melanoxy.noteelus.data.services.VideoPoster
 import com.melanoxy.noteelus.notee.NoteePictureLook
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonLook
 import com.melanoxy.noteelus.ui.components.items.drive.AttachmentShareIconButton
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePicture
-import com.melanoxy.noteelus.ui.components.items.iconButtonBackground
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlertTriangle
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cloud
@@ -94,28 +91,18 @@ import com.melanoxy.noteelus.ui.screens.composition.suppressPaneBlockClick
 import com.melanoxy.noteelus.ui.screens.settings.driveSizeText
 import com.melanoxy.noteelus.ui.theme.BigIconSize
 import com.melanoxy.noteelus.ui.theme.IconSize
-import noteelus.composeapp.generated.resources.composition_attachment_coming
-import noteelus.composeapp.generated.resources.composition_attachment_failed
-import noteelus.composeapp.generated.resources.composition_attachment_not_on_drive
-import noteelus.composeapp.generated.resources.composition_attachment_online_only
-import noteelus.composeapp.generated.resources.composition_attachment_online_only_sized
 import noteelus.composeapp.generated.resources.composition_attachment_open
 import noteelus.composeapp.generated.resources.composition_attachment_play
 import noteelus.composeapp.generated.resources.composition_attachment_retry
-import noteelus.composeapp.generated.resources.composition_video_mute
 import noteelus.composeapp.generated.resources.composition_video_seek
-import noteelus.composeapp.generated.resources.composition_video_unmute
-import noteelus.composeapp.generated.resources.composition_video_volume
 import noteelus.composeapp.generated.resources.note_details_action_download_local
 import noteelus.composeapp.generated.resources.note_details_action_save_copy
-import kotlin.math.roundToLong
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureCollage
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureFrame
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
@@ -217,43 +204,15 @@ fun NoteeAttachment(
             // A video takes the size and side a picture alone on its line would, never narrower than its controls
             // Its controls are those of its first file: a video is alone on its item
             NoteeAttachmentKind.Video -> uiState.files.forEachIndexed { index, file ->
-                val shown = if (index == 0) controls else null
-                val minWidth = noteeVideoCardMinWidth()
-                val isPickingPoster = shown != null && shown.pickingPoster == index
-                // A long press on its picture opens it large; on a finger's pane a tap shows the
-                // controls, « Agrandir » among them (or, with none to select, « Agrandir » for a moment)
-                val open = opens?.let { open -> { open(index) } }
-                val byButton = open != null && (shown?.isTouch ?: noteePaneIsTouch())
-                val tap = if (byButton && shown == null) rememberNoteeTapShown() else null
-                Box(Modifier.fillMaxWidth().noteePictureFrameOf(shown)) {
-                    NoteePictureFrame(look = shown?.lookOf(file.look) ?: file.look, minWidth = minWidth) {
-                        if (isPickingPoster) {
-                            NoteeVideoPosterPicker(requireNotNull(shown), file, uiState)
-                        } else {
-                            NoteePictureTile(shown, file, index, Modifier.noteePictureHover(shown)) {
-                                NoteeVideoPlayer(
-                                    file = file,
-                                    uiState = uiState,
-                                    onOpenLarge = open?.let { openLarge -> { if (shown?.isBusy != true) openLarge() } },
-                                    onOpenFullScreen = opensFullScreen?.let { openFs -> { if (shown?.isBusy != true) openFs(index) } },
-                                    onTouchTap = when {
-                                        shown != null -> { { shown.toggleTap(index) } }
-                                        tap != null -> { { tap.toggle() } }
-                                        else -> null
-                                    },
-                                    showsHoldCue = { shown?.isBusy != true },
-                                    onOpenLargeForScreenReaders = open,
-                                    onPicturePlaced = shown?.let { c -> c::updateVideoPicture },
-                                ) {
-                                    NoteePictureMenuButton(shown, file, index)
-                                    NoteePictureGripControl(shown, minWidth = minWidth)
-                                    if (byButton && open != null) NoteePictureOpenButton(shown, index, tap, isGif = false, open)
-                                }
-                            }
-                        }
-                    }
-                    if (!isPickingPoster) NoteePicturePill(shown)
-                }
+                NoteeVideoCardSlot(
+                    file = file,
+                    index = index,
+                    uiState = uiState,
+                    controls = controls,
+                    opens = opens,
+                    opensFullScreen = opensFullScreen,
+                    isOnlineOnly = false,
+                )
             }
 
             NoteeAttachmentKind.Pdf -> uiState.files.forEachIndexed { index, file ->
@@ -280,42 +239,15 @@ fun NoteeAttachment(
 
             NoteeAttachmentKind.OnlineOnly -> uiState.files.forEachIndexed { index, file ->
                 when (FileType.fromExtension(file.name.substringAfterLast('.', ""))) {
-                    FileType.VIDEO -> {
-                        val shown = if (index == 0) controls else null
-                        val minWidth = noteeVideoCardMinWidth()
-                        val open = opens?.let { openLarge -> { openLarge(index) } }
-                        val byButton = open != null && (shown?.isTouch ?: noteePaneIsTouch())
-                        val tap = if (byButton && shown == null) rememberNoteeTapShown() else null
-                        val isPickingPoster = shown != null && shown.pickingPoster == index
-                        Box(Modifier.fillMaxWidth().noteePictureFrameOf(shown)) {
-                            NoteePictureFrame(look = shown?.lookOf(file.look) ?: file.look, minWidth = minWidth) {
-                                if (isPickingPoster) {
-                                    NoteeVideoPosterPicker(requireNotNull(shown), file, uiState)
-                                } else {
-                                    NoteePictureTile(shown, file, index, Modifier.noteePictureHover(shown)) {
-                                        NoteeOnlineOnlyVideoCard(
-                                            file = file,
-                                            uiState = uiState,
-                                            onOpenLarge = open?.let { openLarge -> { if (shown?.isBusy != true) openLarge() } },
-                                            onOpenFullScreen = opensFullScreen?.let { openFs -> { if (shown?.isBusy != true) openFs(index) } },
-                                            onTouchTap = when {
-                                                shown != null && shown.isTouch -> { { shown.toggleTap(index) } }
-                                                tap != null -> { { tap.toggle() } }
-                                                else -> null
-                                            },
-                                            showsHoldCue = { shown?.isBusy != true },
-                                            onPicturePlaced = shown?.let { c -> c::updateVideoPicture },
-                                        ) {
-                                            NoteePictureMenuButton(shown, file, index)
-                                            NoteePictureGripControl(shown, minWidth = minWidth)
-                                            if (byButton && open != null) NoteePictureOpenButton(shown, index, tap, isGif = false, open)
-                                        }
-                                    }
-                                }
-                            }
-                            if (!isPickingPoster) NoteePicturePill(shown)
-                        }
-                    }
+                    FileType.VIDEO -> NoteeVideoCardSlot(
+                        file = file,
+                        index = index,
+                        uiState = uiState,
+                        controls = controls,
+                        opens = opens,
+                        opensFullScreen = opensFullScreen,
+                        isOnlineOnly = true,
+                    )
                     FileType.AUDIO -> NoteeAudioPlayer(file = file, uiState = uiState, isOnlineOnly = true)
                     else -> NoteeOnlineOnlyAttachment(file, uiState)
                 }
@@ -420,18 +352,117 @@ private fun NoteeFileAttachmentChip(file: NoteeAttachedFile, uiState: NoteeAttac
             onSendLanPeer = uiState.onSendToLanPeer?.let { send -> { peer -> send(file, peer) } },
             tint = colors.textMuted,
         )
-        val onSaveCopy = uiState.onSaveCopy
-        if (onSaveCopy != null) {
-            NoteeIconButton(
-                icon = ActionbarIconPack.Download,
-                onClick = { onSaveCopy(file) },
-                tooltip = Res.string.note_details_action_save_copy,
-                size = 26.dp,
-                iconSize = 15.dp,
-                tint = colors.textMuted,
-            )
-        }
+        AttachmentSaveCopyButton(file = file, onSaveCopy = uiState.onSaveCopy)
     }
+}
+
+@Composable
+private fun NoteeVideoCardSlot(
+    file: NoteeAttachedFile,
+    index: Int,
+    uiState: NoteeAttachmentUiState,
+    controls: NoteePictureControls?,
+    opens: ((Int) -> Unit)?,
+    opensFullScreen: ((Int) -> Unit)?,
+    isOnlineOnly: Boolean,
+) {
+    val shown = if (index == 0) controls else null
+    val minWidth = noteeVideoCardMinWidth()
+    val isPickingPoster = shown != null && shown.pickingPoster == index
+    val open = opens?.let { openLarge -> { openLarge(index) } }
+    val byButton = open != null && (shown?.isTouch ?: noteePaneIsTouch())
+    val tap = if (byButton && shown == null) rememberNoteeTapShown() else null
+    val onOpenLarge = open?.let { openLarge -> { if (shown?.isBusy != true) openLarge() } }
+    val onOpenFullScreen = opensFullScreen?.let { openFs -> { if (shown?.isBusy != true) openFs(index) } }
+    val onTouchTap: (() -> Unit)? = when {
+        shown != null && (!isOnlineOnly || shown.isTouch) -> { { shown.toggleTap(index) } }
+        tap != null -> { { tap.toggle() } }
+        else -> null
+    }
+    val showsHoldCue: () -> Boolean = { shown?.isBusy != true }
+    val onPicturePlaced = shown?.let { c -> c::updateVideoPicture }
+    Box(Modifier.fillMaxWidth().noteePictureFrameOf(shown)) {
+        NoteePictureFrame(look = shown?.lookOf(file.look) ?: file.look, minWidth = minWidth) {
+            if (isPickingPoster) {
+                NoteeVideoPosterPicker(requireNotNull(shown), file, uiState)
+            } else {
+                NoteePictureTile(shown, file, index, Modifier.noteePictureHover(shown)) {
+                    val overlay: @Composable BoxScope.() -> Unit = {
+                        NoteePictureMenuButton(shown, file, index)
+                        NoteePictureGripControl(shown, minWidth = minWidth)
+                        if (byButton && open != null) NoteePictureOpenButton(shown, index, tap, isGif = false, open)
+                    }
+                    if (isOnlineOnly) {
+                        NoteeOnlineOnlyVideoCard(
+                            file = file,
+                            uiState = uiState,
+                            onOpenLarge = onOpenLarge,
+                            onOpenFullScreen = onOpenFullScreen,
+                            onTouchTap = onTouchTap,
+                            showsHoldCue = showsHoldCue,
+                            onPicturePlaced = onPicturePlaced,
+                            overlay = overlay,
+                        )
+                    } else {
+                        NoteeVideoPlayer(
+                            file = file,
+                            uiState = uiState,
+                            onOpenLarge = onOpenLarge,
+                            onOpenFullScreen = onOpenFullScreen,
+                            onTouchTap = onTouchTap,
+                            showsHoldCue = showsHoldCue,
+                            onOpenLargeForScreenReaders = open,
+                            onPicturePlaced = onPicturePlaced,
+                            overlay = overlay,
+                        )
+                    }
+                }
+            }
+        }
+        if (!isPickingPoster) NoteePicturePill(shown)
+    }
+}
+
+@Composable
+private fun AttachmentDownloadLocalButton(file: NoteeAttachedFile, uiState: NoteeAttachmentUiState) {
+    val onDownload = uiState.onDownloadLocal ?: return
+    NoteeIconButton(
+        icon = ActionbarIconPack.CloudDownload,
+        onClick = { onDownload(file) },
+        tooltip = Res.string.note_details_action_download_local,
+        size = 26.dp,
+        iconSize = 15.dp,
+        tint = Notee.colors.textMuted,
+    )
+}
+
+@Composable
+private fun AttachmentSaveCopyButton(
+    file: NoteeAttachedFile,
+    onSaveCopy: ((NoteeAttachedFile) -> Unit)?,
+) {
+    if (onSaveCopy == null) return
+    NoteeIconButton(
+        icon = ActionbarIconPack.Download,
+        onClick = { onSaveCopy(file) },
+        tooltip = Res.string.note_details_action_save_copy,
+        size = 26.dp,
+        iconSize = 15.dp,
+        tint = Notee.colors.textMuted,
+    )
+}
+
+@Composable
+private fun AttachmentFullScreenButton(onOpenFullScreen: (() -> Unit)?) {
+    if (onOpenFullScreen == null) return
+    NoteeIconButton(
+        icon = ActionbarIconPack.Maximize,
+        onClick = onOpenFullScreen,
+        tooltip = Res.string.composition_large_fullscreen,
+        size = 26.dp,
+        iconSize = 15.dp,
+        tint = Notee.colors.icon,
+    )
 }
 
 // A file not on this device: on its way from Drive, failed to come, or simply not here, its
@@ -474,16 +505,7 @@ private fun NoteeOnlineOnlyAttachment(file: NoteeAttachedFile, uiState: NoteeAtt
     val extStyle = attachmentExtensionStyleOf(file.name)
     val chrome = attachmentCardChrome(colors, extStyle, emphasized = transfer != AttachmentTransfer.Failed)
     val isPlayable = fileType == FileType.VIDEO || fileType == FileType.AUDIO
-    val subtitle = when (transfer) {
-        AttachmentTransfer.Failed -> stringResource(Res.string.composition_attachment_failed)
-        AttachmentTransfer.NotOnDrive -> stringResource(Res.string.composition_attachment_not_on_drive)
-        AttachmentTransfer.Coming -> stringResource(Res.string.composition_attachment_coming)
-        null -> if (file.sizeBytes != null) {
-            stringResource(Res.string.composition_attachment_online_only_sized, driveSizeText(file.sizeBytes))
-        } else {
-            stringResource(Res.string.composition_attachment_online_only)
-        }
-    }
+    val subtitle = onlineTransferSubtitle(file, transfer)
     Row(
         modifier = Modifier.fillMaxWidth()
             .attachmentCardSurface(chrome, cornerRadius = 12.dp)
@@ -540,72 +562,26 @@ private fun NoteeOnlineOnlyAttachment(file: NoteeAttachedFile, uiState: NoteeAtt
             }
         }
         if (transfer == AttachmentTransfer.Failed) {
-            val retryInteraction = remember { MutableInteractionSource() }
-            Text(
-                text = stringResource(Res.string.composition_attachment_retry),
-                color = Notee.colors.accent,
-                style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.SemiBold),
-                modifier = Modifier
-                    .clip(RoundedCornerShape(NoteeIconButtonLook.CornerRadius))
-                    .background(iconButtonBackground(retryInteraction))
-                    .hoverable(retryInteraction)
-                    .pointerHoverIcon(PointerIcon.Hand)
-                    .clickable(
-                        interactionSource = retryInteraction,
-                        indication = null,
-                        role = Role.Button,
-                        onClick = { uiState.onFetchTemp?.invoke(file) },
-                    )
-                    .padding(horizontal = MediumPadding, vertical = 4.dp),
+            AttachmentActionTextButton(
+                label = stringResource(Res.string.composition_attachment_retry),
+                onClick = { uiState.onFetchTemp?.invoke(file) },
             )
         } else if (transfer != AttachmentTransfer.Coming) {
-            val actionInteraction = remember { MutableInteractionSource() }
             val actionLabel = stringResource(
                 if (isPlayable) Res.string.composition_attachment_play else Res.string.composition_attachment_open
             )
-            Text(
-                text = actionLabel,
-                color = Notee.colors.accent,
-                style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.SemiBold),
-                modifier = Modifier
-                    .clip(RoundedCornerShape(NoteeIconButtonLook.CornerRadius))
-                    .background(iconButtonBackground(actionInteraction))
-                    .hoverable(actionInteraction)
-                    .pointerHoverIcon(PointerIcon.Hand)
-                    .clickable(
-                        interactionSource = actionInteraction,
-                        indication = null,
-                        role = Role.Button,
-                        onClick = { uiState.onFetchTemp?.invoke(file) },
-                    )
-                    .padding(horizontal = MediumPadding, vertical = 4.dp),
+            AttachmentActionTextButton(
+                label = actionLabel,
+                onClick = { uiState.onFetchTemp?.invoke(file) },
             )
-            if (uiState.onDownloadLocal != null) {
-                NoteeIconButton(
-                    icon = ActionbarIconPack.CloudDownload,
-                    onClick = { uiState.onDownloadLocal.invoke(file) },
-                    tooltip = Res.string.note_details_action_download_local,
-                    size = 26.dp,
-                    iconSize = 15.dp,
-                    tint = Notee.colors.textMuted,
-                )
-            }
+            AttachmentDownloadLocalButton(file, uiState)
             AttachmentShareIconButton(
                 lanPeers = uiState.lanPeers,
                 onEmail = uiState.onEmailAttachment?.let { email -> { email(file) } },
                 onSendLanPeer = uiState.onSendToLanPeer?.let { send -> { peer -> send(file, peer) } },
                 tint = Notee.colors.textMuted,
             )
-            if (uiState.onSaveCopy != null) {
-                NoteeIconButton(
-                    icon = ActionbarIconPack.Download,
-                    onClick = { uiState.onSaveCopy.invoke(file) },
-                    tooltip = Res.string.note_details_action_save_copy,
-                    size = 26.dp,
-                    iconSize = 15.dp,
-                    tint = Notee.colors.textMuted,
-                )
-            }
+            AttachmentSaveCopyButton(file = file, onSaveCopy = uiState.onSaveCopy)
         }
     }
 }
@@ -666,18 +642,8 @@ private fun NoteeOnlineOnlyVideoCard(
     } ?: decodedPoster?.takeIf { it.width > 0 && it.height > 0 }?.let {
         (it.width / it.height.toFloat()).coerceIn(0.4f, 3f)
     } ?: ratio
-    val playAction: () -> Unit = {
-        val stream = uiState.onPlayStream
-        if (stream != null && uiState.playsItself) stream(file) else uiState.onFetchTemp?.invoke(file)
-    }
-    val subtitle = when {
-        isStreamLoading -> stringResource(Res.string.composition_attachment_coming)
-        transfer == AttachmentTransfer.Failed -> stringResource(Res.string.composition_attachment_failed)
-        transfer == AttachmentTransfer.NotOnDrive -> stringResource(Res.string.composition_attachment_not_on_drive)
-        transfer == AttachmentTransfer.Coming -> stringResource(Res.string.composition_attachment_coming)
-        file.sizeBytes != null -> stringResource(Res.string.composition_attachment_online_only_sized, driveSizeText(file.sizeBytes))
-        else -> stringResource(Res.string.composition_attachment_online_only)
-    }
+    val playAction: () -> Unit = { uiState.playOrStream(file, isOnlineOnly = true) }
+    val subtitle = onlineTransferSubtitle(file, transfer, isStreamLoading = isStreamLoading)
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val cardWidth = maxWidth
@@ -801,28 +767,20 @@ private fun NoteeOnlineOnlyVideoCard(
         if (loadedVideo != null) {
             val length = own.durationMillis.takeIf { it > 0 }
             val basePosition = if (own.hasEnded) 0L else own.positionMillis
-            var scrubFraction by remember(file.name) { mutableStateOf<Float?>(null) }
-            val displayedPosition = scrubFraction?.let { frac -> length?.let { (frac * it).roundToLong() } } ?: basePosition
-            val seekFraction = scrubFraction ?: if (length != null && length > 0L) {
-                (basePosition / length.toFloat()).coerceIn(0f, 1f)
-            } else 0f
-            val isMuted = audio.isMuted || audio.effectiveVolume <= 0f
-            val muteLabelRes = if (isMuted) Res.string.composition_video_unmute else Res.string.composition_video_mute
-            val muteLabel = stringResource(muteLabelRes)
+            val scrub = rememberMediaScrubState(
+                key = file.name,
+                durationMillis = length,
+                basePositionMillis = basePosition,
+                onSeek = { ms -> uiState.onSeek(file, ms) },
+            )
 
             NoteeVideoSlider(
-                value = seekFraction,
+                value = scrub.seekFraction,
                 label = stringResource(Res.string.composition_video_seek),
-                enabled = length != null && length > 0L,
+                enabled = scrub.hasDuration,
                 modifier = Modifier.fillMaxWidth().padding(start = MediumPadding, end = MediumPadding, top = SmallPadding).height(18.dp),
-                onValueChange = { if (length != null && length > 0L) scrubFraction = it },
-                onValueChangeFinished = { fraction ->
-                    val dur = length
-                    if (dur != null && dur > 0L) {
-                        uiState.onSeek(file, (fraction * dur).roundToLong())
-                    }
-                    scrubFraction = null
-                },
+                onValueChange = scrub::onScrubChange,
+                onValueChangeFinished = scrub::onScrubFinish,
             )
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = SmallPadding),
@@ -842,75 +800,36 @@ private fun NoteeOnlineOnlyVideoCard(
                     maxLines = 1,
                 )
                 if (cardWidth >= 340.dp) {
-                    NoteeTooltip(labelResourceId = muteLabelRes) {
-                        IconButton(onClick = uiState.onToggleMute) {
-                            Icon(
-                                imageVector = volumeIconOf(audio),
-                                contentDescription = muteLabel,
-                                tint = colors.icon,
-                            )
-                        }
-                    }
-                    NoteeVideoSlider(
-                        value = audio.effectiveVolume,
-                        label = stringResource(Res.string.composition_video_volume),
-                        modifier = Modifier.width(64.dp).padding(end = SmallPadding).height(20.dp),
-                        onValueChange = uiState.onVolumeChange,
+                    MediaVolumeControls(
+                        audio = audio,
+                        onToggleMute = uiState.onToggleMute,
+                        onVolumeChange = uiState.onVolumeChange,
+                        sliderModifier = { Modifier.width(64.dp).padding(end = SmallPadding).height(20.dp) },
                     )
                 }
                 if (length != null) {
                     Text(
                         modifier = Modifier.padding(horizontal = SmallPadding),
-                        text = "${noteeTimeOf(displayedPosition)} / ${noteeTimeOf(length)}",
+                        text = "${noteeTimeOf(scrub.displayedPositionMillis)} / ${noteeTimeOf(length)}",
                         color = colors.textMuted,
                         maxLines = 1,
                         softWrap = false,
                         style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Normal, fontFeatureSettings = "tnum"),
                     )
                 }
-                if (uiState.onDownloadLocal != null) {
-                    NoteeIconButton(
-                        icon = ActionbarIconPack.CloudDownload,
-                        onClick = { uiState.onDownloadLocal.invoke(file) },
-                        tooltip = Res.string.note_details_action_download_local,
-                        size = 26.dp,
-                        iconSize = 15.dp,
-                        tint = colors.textMuted,
-                    )
-                }
-                if (onOpenFullScreen != null) {
-                    NoteeIconButton(
-                        icon = ActionbarIconPack.Maximize,
-                        onClick = onOpenFullScreen,
-                        tooltip = Res.string.composition_large_fullscreen,
-                        size = 26.dp,
-                        iconSize = 15.dp,
-                        tint = colors.icon,
-                    )
-                }
+                AttachmentDownloadLocalButton(file, uiState)
+                AttachmentFullScreenButton(onOpenFullScreen)
             }
             if (cardWidth < 340.dp) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = SmallPadding, end = MediumPadding, bottom = SmallPadding),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    NoteeTooltip(labelResourceId = muteLabelRes) {
-                        IconButton(onClick = uiState.onToggleMute, modifier = Modifier.size(36.dp)) {
-                            Icon(
-                                imageVector = volumeIconOf(audio),
-                                contentDescription = muteLabel,
-                                tint = colors.icon,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    }
-                    NoteeVideoSlider(
-                        value = audio.effectiveVolume,
-                        label = stringResource(Res.string.composition_video_volume),
-                        modifier = Modifier.weight(1f).padding(start = SmallPadding).height(20.dp),
-                        onValueChange = uiState.onVolumeChange,
-                    )
-                }
+                MediaVolumeControls(
+                    audio = audio,
+                    onToggleMute = uiState.onToggleMute,
+                    onVolumeChange = uiState.onVolumeChange,
+                    rowModifier = Modifier.fillMaxWidth().padding(start = SmallPadding, end = MediumPadding, bottom = SmallPadding),
+                    buttonModifier = Modifier.size(36.dp),
+                    iconSize = 18.dp,
+                    sliderModifier = { Modifier.weight(1f).padding(start = SmallPadding).height(20.dp) },
+                )
             }
         } else {
             // Compact footer matching the card style: Play / Title + size / Download locally
@@ -922,42 +841,14 @@ private fun NoteeOnlineOnlyVideoCard(
                 horizontalArrangement = Arrangement.spacedBy(MediumPadding),
             ) {
                 if (transfer == AttachmentTransfer.Failed) {
-                    val retryInteraction = remember { MutableInteractionSource() }
-                    Text(
-                        text = stringResource(Res.string.composition_attachment_retry),
-                        color = colors.accent,
-                        style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.SemiBold),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(NoteeIconButtonLook.CornerRadius))
-                            .background(iconButtonBackground(retryInteraction))
-                            .hoverable(retryInteraction)
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .clickable(
-                                interactionSource = retryInteraction,
-                                indication = null,
-                                role = Role.Button,
-                                onClick = playAction,
-                            )
-                            .padding(horizontal = MediumPadding, vertical = 4.dp),
+                    AttachmentActionTextButton(
+                        label = stringResource(Res.string.composition_attachment_retry),
+                        onClick = playAction,
                     )
                 } else if (!isBusy) {
-                    val playInteraction = remember { MutableInteractionSource() }
-                    Text(
-                        text = stringResource(Res.string.composition_attachment_play),
-                        color = colors.accent,
-                        style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.SemiBold),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(NoteeIconButtonLook.CornerRadius))
-                            .background(iconButtonBackground(playInteraction))
-                            .hoverable(playInteraction)
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .clickable(
-                                interactionSource = playInteraction,
-                                indication = null,
-                                role = Role.Button,
-                                onClick = playAction,
-                            )
-                            .padding(horizontal = MediumPadding, vertical = 4.dp),
+                    AttachmentActionTextButton(
+                        label = stringResource(Res.string.composition_attachment_play),
+                        onClick = playAction,
                     )
                 }
                 Column(Modifier.weight(1f)) {
@@ -975,26 +866,8 @@ private fun NoteeOnlineOnlyVideoCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                if (uiState.onDownloadLocal != null) {
-                    NoteeIconButton(
-                        icon = ActionbarIconPack.CloudDownload,
-                        onClick = { uiState.onDownloadLocal.invoke(file) },
-                        tooltip = Res.string.note_details_action_download_local,
-                        size = 26.dp,
-                        iconSize = 15.dp,
-                        tint = colors.textMuted,
-                    )
-                }
-                if (onOpenFullScreen != null) {
-                    NoteeIconButton(
-                        icon = ActionbarIconPack.Maximize,
-                        onClick = onOpenFullScreen,
-                        tooltip = Res.string.composition_large_fullscreen,
-                        size = 26.dp,
-                        iconSize = 15.dp,
-                        tint = colors.icon,
-                    )
-                }
+                AttachmentDownloadLocalButton(file, uiState)
+                AttachmentFullScreenButton(onOpenFullScreen)
             }
         }
     }

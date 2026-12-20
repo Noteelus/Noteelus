@@ -8,19 +8,27 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import com.melanoxy.noteelus.data.agenda.AgendaCalendarEventView
 import com.melanoxy.noteelus.data.agenda.AgendaDate
+import com.melanoxy.noteelus.data.agenda.AgendaLinkableNote
 import com.melanoxy.noteelus.data.agenda.AgendaMobileMode
 import com.melanoxy.noteelus.data.agenda.AgendaTaskView
 import com.melanoxy.noteelus.data.agenda.AgendaWeekSnapshot
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
+import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetTemplateEntity
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec
 import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaTaskEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.data.semantic.AgendaSemanticScores
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaMobileContent
+import com.melanoxy.noteelus.ui.screens.agenda.AgendaNotePickerDialog
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaUiCallbacks
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CompletableDeferred
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
@@ -309,6 +317,128 @@ class AgendaMobileNavigationTest {
                 scene.clickText("À faire")
                 val todoTextsAgain = scene.texts.map { it.first }
                 assertTrue(todoTextsAgain.contains("Carte d'identité renouvellement"))
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun quickMagnetPillClickPlacesMagnetInMobileDayMode() {
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.FRANCE)
+        try {
+            val today = AgendaDate(2026, 12, 10)
+            val weekStart = today.weekStartMonday()
+            val placed = mutableListOf<Pair<String, String>>()
+            val snapshot = emptySnapshot(weekStart).copy(
+                templates = listOf(AgendaMagnetTemplateEntity("t-sport", 1L, "Sport", "run", "Green", 0)),
+            )
+
+            TestScene(width = 780, height = 1680, density = 2f) {
+                NoteeTheme(themeMode = ThemeMode.Light) {
+                    Box(Modifier.fillMaxSize().background(Notee.colors.windowBg)) {
+                        AgendaMobileContent(
+                            snapshot = snapshot,
+                            today = today,
+                            selectedDateIso = today.toIso(),
+                            mobileMode = AgendaMobileMode.Day,
+                            onMobileModeChange = {},
+                            spaces = emptyList(),
+                            activeSpace = null,
+                            defaultAccent = AccentColor.Coral,
+                            callbacks = AgendaUiCallbacks(
+                                onClose = {},
+                                onShiftWeek = {},
+                                onResetToday = {},
+                                onJumpToDate = {},
+                                onSelectDay = {},
+                                onSetDesktopViewMode = {},
+                                onToggleStripOpen = {},
+                                onSyncCalendar = {},
+                                onOpenCalendarSettings = {},
+                                onOpenNewEvent = {},
+                                onEditEvent = {},
+                                onOpenAddDayTask = {},
+                                onOpenAddWeeklyTask = {},
+                                onToggleTaskDone = {},
+                                onToggleTaskPriority = {},
+                                onLinkNoteToTask = {},
+                                onUnlinkNoteFromTask = {},
+                                onDeleteTask = {},
+                                onPlaceMagnet = { uuid, iso -> placed += uuid to iso },
+                                onToggleMagnetDone = {},
+                                onEditMagnetDetail = {},
+                                onToggleMagnetRepeat = {},
+                                onPromoteMagnetToEvent = {},
+                                onDeleteMagnetInstance = {},
+                                onOpenMagnetManager = {},
+                                onEditWeeklyGoal = {},
+                                onRolloverPreviousWeek = {},
+                                onDismissRollover = {},
+                                onOpenPinNotePicker = {},
+                                onUnpinNote = {},
+                                onOpenNote = {},
+                            ),
+                            nowMillis = today.toLocalEpochMillis(13, 0),
+                        )
+                    }
+                }
+            }.use { scene ->
+                scene.settle()
+                scene.clickText("Sport")
+                assertEquals(listOf("t-sport" to today.toIso()), placed)
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun notePickerSemanticRankerCancellationDoesNotDropOrCorruptSubsequentRanking() {
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.FRANCE)
+        try {
+            val notes = listOf(
+                AgendaLinkableNote(1L, "note-1", 1L, "Billets Lisbonne"),
+                AgendaLinkableNote(2L, "note-2", 1L, "Plan produit Q4"),
+            )
+            var contextQuery by mutableStateOf("lisbonne")
+            val firstStarted = CompletableDeferred<Unit>()
+            val firstCancelled = CompletableDeferred<Unit>()
+
+            TestScene(width = 1040, height = 960, density = 2f) {
+                NoteeTheme(themeMode = ThemeMode.Light) {
+                    AgendaNotePickerDialog(
+                        notes = notes,
+                        contextQuery = contextQuery,
+                        semanticRanker = { query, _, _, _, _, _, _ ->
+                            if (query == "lisbonne") {
+                                firstStarted.complete(Unit)
+                                try {
+                                    CompletableDeferred<Unit>().await()
+                                } finally {
+                                    firstCancelled.complete(Unit)
+                                }
+                            }
+                            AgendaSemanticScores(noteScores = mapOf("note-2" to 0.91f))
+                        },
+                        onDismiss = {},
+                        onPick = {},
+                    )
+                }
+            }.use { scene ->
+                val deadline = System.currentTimeMillis() + 5_000
+                while (!firstStarted.isCompleted && System.currentTimeMillis() < deadline) {
+                    scene.renderFrame()
+                    Thread.sleep(10)
+                }
+                assertTrue(firstStarted.isCompleted, "First semantic ranker call should start")
+
+                contextQuery = "produit"
+                scene.settle()
+                assertTrue(firstCancelled.isCompleted, "Cancelled ranker must propagate CancellationException")
+                assertTrue(scene.texts.any { it.first == "Suggérés" }, "Subsequent ranking should render Suggérés section")
             }
         } finally {
             Locale.setDefault(prevLocale)

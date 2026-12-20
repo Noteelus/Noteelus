@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.Role
@@ -95,10 +95,6 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
 
-private val McpStatusGreen = Color(0xFF2E9E5B)
-private val McpStatusAmber = Color(0xFFD98A2B)
-private val McpStatusRed = Color(0xFFD94A4A)
-
 @Composable
 internal fun McpSettingsSection(showHeader: Boolean = true) {
     if (!platformIsDesktop()) return
@@ -123,6 +119,12 @@ internal fun McpSettingsSection(showHeader: Boolean = true) {
         }
     }
 
+    fun handleClientAction(client: McpClientApp, successRes: StringResource, block: () -> Result<*>) {
+        block()
+            .onSuccess { notifyRes(successRes, client.displayName) }
+            .onFailure { err -> notifyRes(Res.string.mcp_settings_client_error_feedback, client.displayName, err.message ?: "error") }
+    }
+
     McpSettingsContent(
         state = state,
         showHeader = showHeader,
@@ -134,18 +136,10 @@ internal fun McpSettingsSection(showHeader: Boolean = true) {
         onSetAllSpacesAllowed = controller::setAllSpacesAllowed,
         onToggleSpaceAllowed = controller::toggleSpaceAllowed,
         onInstallClient = { client ->
-            controller.installClient(client)
-                .onSuccess { notifyRes(Res.string.mcp_settings_client_installed_feedback, client.displayName) }
-                .onFailure { err ->
-                    notifyRes(Res.string.mcp_settings_client_error_feedback, client.displayName, err.message ?: "error")
-                }
+            handleClientAction(client, Res.string.mcp_settings_client_installed_feedback) { controller.installClient(client) }
         },
         onUninstallClient = { client ->
-            controller.uninstallClient(client)
-                .onSuccess { notifyRes(Res.string.mcp_settings_client_removed_feedback, client.displayName) }
-                .onFailure { err ->
-                    notifyRes(Res.string.mcp_settings_client_error_feedback, client.displayName, err.message ?: "error")
-                }
+            handleClientAction(client, Res.string.mcp_settings_client_removed_feedback) { controller.uninstallClient(client) }
         },
         onCopyHttp = { if (controller.copyHttpConfig()) notifyRes(Res.string.mcp_settings_copied) },
         onCopyStdio = { if (controller.copyStdioConfig()) notifyRes(Res.string.mcp_settings_copied) },
@@ -425,34 +419,32 @@ internal fun McpActivityCard(
 @Composable
 private fun McpStatusBadge(state: DesktopMcpSettingsSnapshot) {
     val (dotColor, text) = when (state.runState) {
-        McpServerRunState.LISTENING -> McpStatusGreen to stringResource(
+        McpServerRunState.LISTENING -> SettingsStatusGreen to stringResource(
             Res.string.mcp_settings_status_listening,
             "127.0.0.1:${state.activePort}",
         )
-        McpServerRunState.LOCKED -> McpStatusAmber to stringResource(Res.string.mcp_settings_status_locked)
-        McpServerRunState.ERROR -> McpStatusRed to stringResource(
+        McpServerRunState.LOCKED -> SettingsStatusAmber to stringResource(Res.string.mcp_settings_status_locked)
+        McpServerRunState.ERROR -> SettingsStatusRed to stringResource(
             Res.string.mcp_settings_status_error,
             state.errorMessage.orEmpty(),
         )
         McpServerRunState.STOPPED -> Notee.colors.textHint to stringResource(Res.string.mcp_settings_status_stopped)
     }
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(Notee.colors.insetBg)
-            .border(0.5.dp, Notee.colors.border, RoundedCornerShape(999.dp))
-            .padding(horizontal = 9.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Box(Modifier.size(7.dp).clip(CircleShape).background(dotColor))
-        Text(
-            text = text,
-            style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+    SettingsStatusPill(
+        text = text,
+        textColor = Notee.colors.text,
+        backgroundColor = Notee.colors.insetBg,
+        cornerRadius = 999.dp,
+        fontSize = 11.5.sp,
+        fontWeight = FontWeight.Medium,
+        padding = PaddingValues(horizontal = 9.dp, vertical = 4.dp),
+        borderColor = Notee.colors.border,
+        borderWidth = 0.5.dp,
+        dotColor = dotColor,
+        dotSize = 7.dp,
+        dotSpacing = 6.dp,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Composable
@@ -477,8 +469,8 @@ private fun McpClientRow(
                 .clip(CircleShape)
                 .background(
                     when {
-                        status.installed && !status.needsUpdate -> McpStatusGreen
-                        status.installed && status.needsUpdate -> McpStatusAmber
+                        status.installed && !status.needsUpdate -> SettingsStatusGreen
+                        status.installed && status.needsUpdate -> SettingsStatusAmber
                         status.detected -> Notee.colors.accent
                         else -> Notee.colors.textHint.copy(alpha = 0.6f)
                     }
@@ -562,9 +554,9 @@ private fun McpActivityRow(
     onOpenNote: (Long) -> Unit,
 ) {
     val badgeColor = when {
-        !entry.success -> McpStatusRed
+        !entry.success -> SettingsStatusRed
         entry.isWrite -> Notee.colors.accent
-        else -> McpStatusGreen
+        else -> SettingsStatusGreen
     }
     val badgeText = when {
         !entry.success -> stringResource(Res.string.mcp_settings_activity_error_badge)
@@ -586,18 +578,15 @@ private fun McpActivityRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(4.dp))
-                .background(badgeColor.copy(alpha = 0.16f))
-                .padding(horizontal = 5.dp, vertical = 2.dp),
-        ) {
-            Text(
-                text = badgeText,
-                style = NoteeStyle().copy(fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, color = badgeColor),
-                maxLines = 1,
-            )
-        }
+        SettingsStatusPill(
+            text = badgeText,
+            textColor = badgeColor,
+            backgroundColor = badgeColor.copy(alpha = 0.16f),
+            cornerRadius = 4.dp,
+            fontSize = 9.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            padding = PaddingValues(horizontal = 5.dp, vertical = 2.dp),
+        )
         Text(
             text = entry.summary,
             style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.text),

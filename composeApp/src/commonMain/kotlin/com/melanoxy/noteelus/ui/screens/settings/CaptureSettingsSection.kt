@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.capture.CaptureAudioSource
 import com.melanoxy.noteelus.data.capture.CaptureDestinationKind
+import com.melanoxy.noteelus.data.capture.CaptureNoteSummary
 import com.melanoxy.noteelus.data.capture.CaptureShortcutAction
 import com.melanoxy.noteelus.data.capture.CaptureVideoFormat
 import com.melanoxy.noteelus.data.capture.DesktopCaptureBridge
@@ -122,8 +123,6 @@ internal fun CaptureSettingsSection(showHeader: Boolean = true) {
     if (!state.isAvailable) return
 
     var excludedAppsText by remember(state.clipboardExcludedApps) { mutableStateOf(state.clipboardExcludedApps) }
-    var showDestNoteMenu by remember { mutableStateOf(false) }
-    var showLinkedNoteMenu by remember { mutableStateOf(false) }
     var recordingAction by remember { mutableStateOf<CaptureShortcutAction?>(null) }
     var shortcutsExpanded by remember { mutableStateOf(false) }
 
@@ -189,26 +188,12 @@ internal fun CaptureSettingsSection(showHeader: Boolean = true) {
         },
         if (state.defaultDestinationKind == CaptureDestinationKind.SPECIFIC_NOTE) {
             {
-                val selectedTitle = state.availableNotes.firstOrNull { it.noteId == state.defaultDestinationNoteId }?.title
-                    ?: stringResource(Res.string.capture_settings_linked_note_none)
-                SettingsRow(
+                CaptureNoteDropdownRow(
                     label = stringResource(Res.string.capture_settings_dest_specific),
-                    trailing = {
-                        Box {
-                            SettingsAction(text = selectedTitle) { showDestNoteMenu = true }
-                            DropdownMenu(expanded = showDestNoteMenu, onDismissRequest = { showDestNoteMenu = false }) {
-                                state.availableNotes.take(40).forEach { note ->
-                                    DropdownMenuItem(
-                                        text = { Text(note.title) },
-                                        onClick = {
-                                            controller.setDefaultDestination(CaptureDestinationKind.SPECIFIC_NOTE, note.noteId)
-                                            showDestNoteMenu = false
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    },
+                    selectedTitle = state.availableNotes.firstOrNull { it.noteId == state.defaultDestinationNoteId }?.title
+                        ?: stringResource(Res.string.capture_settings_linked_note_none),
+                    notes = state.availableNotes,
+                    onSelectNote = { noteId -> controller.setDefaultDestination(CaptureDestinationKind.SPECIFIC_NOTE, noteId) },
                 )
             }
         } else null,
@@ -335,26 +320,12 @@ internal fun CaptureSettingsSection(showHeader: Boolean = true) {
         } else null,
         if (state.clipboardEnabled && state.linkedNoteEnabled) {
             {
-                val currentTitle = state.linkedNoteTitle
-                    ?: stringResource(Res.string.capture_settings_linked_note_none)
-                SettingsRow(
+                CaptureNoteDropdownRow(
                     label = stringResource(Res.string.capture_settings_linked_note_target),
-                    trailing = {
-                        Box {
-                            SettingsAction(text = currentTitle) { showLinkedNoteMenu = true }
-                            DropdownMenu(expanded = showLinkedNoteMenu, onDismissRequest = { showLinkedNoteMenu = false }) {
-                                state.availableNotes.take(40).forEach { note ->
-                                    DropdownMenuItem(
-                                        text = { Text(note.title) },
-                                        onClick = {
-                                            controller.setLinkedNoteId(note.noteId)
-                                            showLinkedNoteMenu = false
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    },
+                    selectedTitle = state.linkedNoteTitle
+                        ?: stringResource(Res.string.capture_settings_linked_note_none),
+                    notes = state.availableNotes,
+                    onSelectNote = controller::setLinkedNoteId,
                 )
             }
         } else null,
@@ -452,9 +423,7 @@ internal fun CaptureSettingsSection(showHeader: Boolean = true) {
                                 if (isRecording) runCatching { focusReq.requestFocus() }
                             }
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 6.dp),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -569,6 +538,35 @@ internal fun CaptureSettingsSection(showHeader: Boolean = true) {
                                 controller.resetShortcutsToDefaults()
                             }
                         }
+                    }
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun CaptureNoteDropdownRow(
+    label: String,
+    selectedTitle: String,
+    notes: List<CaptureNoteSummary>,
+    onSelectNote: (Long) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    SettingsRow(
+        label = label,
+        trailing = {
+            Box {
+                SettingsAction(text = selectedTitle) { expanded = true }
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    notes.take(40).forEach { note ->
+                        DropdownMenuItem(
+                            text = { Text(note.title) },
+                            onClick = {
+                                onSelectNote(note.noteId)
+                                expanded = false
+                            },
+                        )
                     }
                 }
             }

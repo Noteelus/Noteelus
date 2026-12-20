@@ -23,6 +23,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -160,10 +161,7 @@ import noteelus.composeapp.generated.resources.composition_pdf_zoom_in
 import noteelus.composeapp.generated.resources.composition_pdf_zoom_out
 import noteelus.composeapp.generated.resources.composition_pdf_zoom_reset
 import noteelus.composeapp.generated.resources.composition_video_full_window
-import noteelus.composeapp.generated.resources.composition_video_mute
 import noteelus.composeapp.generated.resources.composition_video_seek
-import noteelus.composeapp.generated.resources.composition_video_unmute
-import noteelus.composeapp.generated.resources.composition_video_volume
 import noteelus.composeapp.generated.resources.note_details_action_save_copy
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
@@ -171,7 +169,6 @@ import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.roundToLong
 
 // How far a picture zooms past the larger of its fit and its 100 %
 private const val MAX_ZOOM_PAST = 4f
@@ -235,12 +232,7 @@ private data class VideoSeekFeedback(
 )
 
 private fun NoteeLargeEntry.playOrPauseMedia() {
-    if (uiState.kind == NoteeAttachmentKind.OnlineOnly) {
-        val stream = uiState.onPlayStream
-        if (stream != null && uiState.playsItself) stream(file) else uiState.onFetchTemp?.invoke(file)
-    } else {
-        uiState.onPlayOrPause(file)
-    }
+    uiState.playOrStream(file, isOnlineOnly = uiState.kind == NoteeAttachmentKind.OnlineOnly)
 }
 
 // The large view of the one the viewer shows, over the whole window: nothing is composed while it is
@@ -611,6 +603,27 @@ private fun NoteeLargeContent(
             isAtRest = true
         }
     }
+    fun wakeControls() {
+        forceHide = false
+        awake++
+    }
+    fun goKeyed(by: Int) {
+        keyed = by
+        wakeControls()
+        go(by)
+    }
+    val zoomIn: () -> Unit = {
+        zoom.zoomTo(zoom.scale * 1.25f, zoom.box.center)
+        wakeControls()
+    }
+    val zoomOut: () -> Unit = {
+        zoom.zoomTo(zoom.scale / 1.25f, zoom.box.center)
+        wakeControls()
+    }
+    val zoomReset: () -> Unit = {
+        zoom.fit()
+        wakeControls()
+    }
 
     Box(
         Modifier
@@ -640,73 +653,34 @@ private fun NoteeLargeContent(
                 when (event.key) {
                     Key.Escape -> handleBack()
                     Key.F -> if (canFullScreen && !hasCommandMod) {
-                        forceHide = false
-                        awake++
+                        wakeControls()
                         viewer.toggleFullScreen()
                     } else return@onPreviewKeyEvent false
                     Key.Spacebar -> if (isPlayable && !hasCommandMod) {
-                        forceHide = false
-                        awake++
+                        wakeControls()
                         if (entry.uiState.playback.value?.takeIf { it.matches(entry.file) }?.isLoading != true) {
                             entry.playOrPauseMedia()
                         }
                     } else if (isPdf && !hasCommandMod) {
-                        if (pdfPageCount > 1 && pdfPageIndex < pdfPageCount - 1) {
-                            goPdfPage(1)
-                        } else if (count > 1) {
-                            keyed = 1
-                            forceHide = false
-                            awake++
-                            go(1)
-                        }
+                        if (pdfPageCount > 1 && pdfPageIndex < pdfPageCount - 1) goPdfPage(1) else if (count > 1) goKeyed(1)
                     } else return@onPreviewKeyEvent false
                     Key.DirectionLeft -> if (!hasCommandMod) {
                         if (canControlVideo && !event.isShiftPressed) {
-                            forceHide = false
-                            awake++
+                            wakeControls()
                             seekVideoBy(-VIDEO_KEY_SEEK_STEP_MILLIS)
-                        } else if (isPdf && pdfPageIndex > 0) {
-                            goPdfPage(-1)
-                        } else {
-                            keyed = -1
-                            forceHide = false
-                            awake++
-                            go(-1)
-                        }
+                        } else if (isPdf && pdfPageIndex > 0) goPdfPage(-1) else goKeyed(-1)
                     } else return@onPreviewKeyEvent false
                     Key.DirectionRight -> if (!hasCommandMod) {
                         if (canControlVideo && !event.isShiftPressed) {
-                            forceHide = false
-                            awake++
+                            wakeControls()
                             seekVideoBy(VIDEO_KEY_SEEK_STEP_MILLIS)
-                        } else if (isPdf && pdfPageCount > 1 && pdfPageIndex < pdfPageCount - 1) {
-                            goPdfPage(1)
-                        } else {
-                            keyed = 1
-                            forceHide = false
-                            awake++
-                            go(1)
-                        }
+                        } else if (isPdf && pdfPageCount > 1 && pdfPageIndex < pdfPageCount - 1) goPdfPage(1) else goKeyed(1)
                     } else return@onPreviewKeyEvent false
                     Key.PageUp -> if (!hasCommandMod) {
-                        if (isPdf && pdfPageIndex > 0) {
-                            goPdfPage(-1)
-                        } else {
-                            keyed = -1
-                            forceHide = false
-                            awake++
-                            go(-1)
-                        }
+                        if (isPdf && pdfPageIndex > 0) goPdfPage(-1) else goKeyed(-1)
                     } else return@onPreviewKeyEvent false
                     Key.PageDown -> if (!hasCommandMod) {
-                        if (isPdf && pdfPageCount > 1 && pdfPageIndex < pdfPageCount - 1) {
-                            goPdfPage(1)
-                        } else {
-                            keyed = 1
-                            forceHide = false
-                            awake++
-                            go(1)
-                        }
+                        if (isPdf && pdfPageCount > 1 && pdfPageIndex < pdfPageCount - 1) goPdfPage(1) else goKeyed(1)
                     } else return@onPreviewKeyEvent false
                     Key.MoveHome -> if (isPdf && !hasCommandMod) {
                         if (pdfPageIndex > 0) goPdfPage(-pdfPageIndex)
@@ -714,34 +688,19 @@ private fun NoteeLargeContent(
                     Key.MoveEnd -> if (isPdf && !hasCommandMod) {
                         if (pdfPageCount > 0 && pdfPageIndex < pdfPageCount - 1) goPdfPage(pdfPageCount - 1 - pdfPageIndex)
                     } else return@onPreviewKeyEvent false
-                    Key.Plus, Key.Equals -> if (isPdf && !hasCommandMod) {
-                        zoom.zoomTo(zoom.scale * 1.25f, zoom.box.center)
-                        forceHide = false
-                        awake++
-                    } else return@onPreviewKeyEvent false
-                    Key.Minus -> if (isPdf && !hasCommandMod) {
-                        zoom.zoomTo(zoom.scale / 1.25f, zoom.box.center)
-                        forceHide = false
-                        awake++
-                    } else return@onPreviewKeyEvent false
-                    Key.Zero -> if (isPdf && !hasCommandMod) {
-                        zoom.fit()
-                        forceHide = false
-                        awake++
-                    } else return@onPreviewKeyEvent false
+                    Key.Plus, Key.Equals -> if (isPdf && !hasCommandMod) zoomIn() else return@onPreviewKeyEvent false
+                    Key.Minus -> if (isPdf && !hasCommandMod) zoomOut() else return@onPreviewKeyEvent false
+                    Key.Zero -> if (isPdf && !hasCommandMod) zoomReset() else return@onPreviewKeyEvent false
                     Key.DirectionUp -> if (canControlPlayable && !hasCommandMod) {
-                        forceHide = false
-                        awake++
+                        wakeControls()
                         entry.uiState.onVolumeChange((entry.uiState.audio.value.effectiveVolume + VIDEO_KEY_VOLUME_STEP).coerceIn(0f, 1f))
                     } else return@onPreviewKeyEvent false
                     Key.DirectionDown -> if (canControlPlayable && !hasCommandMod) {
-                        forceHide = false
-                        awake++
+                        wakeControls()
                         entry.uiState.onVolumeChange((entry.uiState.audio.value.effectiveVolume - VIDEO_KEY_VOLUME_STEP).coerceIn(0f, 1f))
                     } else return@onPreviewKeyEvent false
                     Key.M -> if (canControlPlayable && !hasCommandMod) {
-                        forceHide = false
-                        awake++
+                        wakeControls()
                         entry.uiState.onToggleMute()
                     } else return@onPreviewKeyEvent false
                     else -> return@onPreviewKeyEvent false
@@ -797,16 +756,12 @@ private fun NoteeLargeContent(
                     onSwipe = go,
                     onClose = handleBack,
                     onEnterFullScreen = {
-                        forceHide = false
-                        awake++
+                        wakeControls()
                         viewer.enterFullScreen()
                     },
                     onKnownRatio = onKnownRatio,
                     onToggleControls = toggleTouchControls,
-                    onWakeControls = {
-                        forceHide = false
-                        awake++
-                    },
+                    onWakeControls = { wakeControls() },
                     seekStreakDirection = { seekFeedback?.direction ?: 0 },
                     onTouchVideoSeek = onTouchVideoSeek,
                     onClearSeekStreak = { seekFeedback = null },
@@ -817,21 +772,9 @@ private fun NoteeLargeContent(
                     pdfLoadFinished = pdfLoadFinished,
                     pdfLoadFailed = pdfLoadFailed,
                     onPdfPage = goPdfPage,
-                    onZoomIn = {
-                        zoom.zoomTo(zoom.scale * 1.25f, zoom.box.center)
-                        forceHide = false
-                        awake++
-                    },
-                    onZoomOut = {
-                        zoom.zoomTo(zoom.scale / 1.25f, zoom.box.center)
-                        forceHide = false
-                        awake++
-                    },
-                    onZoomReset = {
-                        zoom.fit()
-                        forceHide = false
-                        awake++
-                    },
+                    onZoomIn = zoomIn,
+                    onZoomOut = zoomOut,
+                    onZoomReset = zoomReset,
                 )
             }
         }
@@ -876,8 +819,7 @@ private fun NoteeLargeContent(
                             enabled = controlsInteractive,
                             onOver = onOver,
                             onClick = {
-                                forceHide = false
-                                awake++
+                                wakeControls()
                                 shareMenuOpen = true
                             },
                         )
@@ -904,8 +846,7 @@ private fun NoteeLargeContent(
                         enabled = controlsInteractive,
                         onOver = onOver,
                         onClick = {
-                            forceHide = false
-                            awake++
+                            wakeControls()
                             viewer.toggleFullScreen()
                         },
                     )
@@ -944,21 +885,9 @@ private fun NoteeLargeContent(
                         onOver = onOver,
                         onPrevPage = { goPdfPage(-1) },
                         onNextPage = { goPdfPage(1) },
-                        onZoomOut = {
-                            zoom.zoomTo(zoom.scale / 1.25f, zoom.box.center)
-                            forceHide = false
-                            awake++
-                        },
-                        onZoomReset = {
-                            zoom.fit()
-                            forceHide = false
-                            awake++
-                        },
-                        onZoomIn = {
-                            zoom.zoomTo(zoom.scale * 1.25f, zoom.box.center)
-                            forceHide = false
-                            awake++
-                        },
+                        onZoomOut = zoomOut,
+                        onZoomReset = zoomReset,
+                        onZoomIn = zoomIn,
                         onExitFullScreen = { viewer.exitFullScreen() },
                         modifier = Modifier.align(Alignment.BottomCenter),
                     )
@@ -1482,6 +1411,61 @@ private fun LargePdfPage(
 }
 
 @Composable
+private fun LargeStageBottomBar(
+    content: @Composable BoxWithConstraintsScope.() -> Unit,
+) {
+    val colors = Notee.colors
+    val shape = RoundedCornerShape(VideoBarHeight / 2)
+    BoxWithConstraints(
+        // A press on the bar is the bar's: beside its buttons it does nothing, and closes nothing
+        Modifier.fillMaxSize().background(colors.cardBg, shape).border(1.dp, colors.borderSoft, shape).pointerInput(Unit) {
+            awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
+        },
+        content = content,
+    )
+}
+
+@Composable
+private fun LargeFullScreenBottomPill(
+    controlsAlpha: Float,
+    enabled: Boolean,
+    onOver: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxWithConstraintsScope.() -> Unit,
+) {
+    val barInteractions = remember { MutableInteractionSource() }
+    val isBarHovered by barInteractions.collectIsHoveredAsState()
+    val over by rememberUpdatedState(onOver)
+    val countHover = isBarHovered && enabled
+    DisposableEffect(countHover) {
+        if (countHover) over(1)
+        onDispose { if (countHover) over(-1) }
+    }
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer { alpha = controlsAlpha }
+            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f))))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        BoxWithConstraints(
+            Modifier
+                .width(680.dp)
+                .height(VideoBarHeight)
+                .background(Color(0xB3141418), RoundedCornerShape(VideoBarHeight / 2))
+                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(VideoBarHeight / 2))
+                .then(if (enabled) Modifier.hoverable(barInteractions) else Modifier)
+                .pointerInput(enabled) {
+                    if (!enabled) return@pointerInput
+                    awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
+                },
+            content = content,
+        )
+    }
+}
+
+@Composable
 private fun LargePdfBar(
     entry: NoteeLargeEntry,
     pageIndex: Int,
@@ -1495,12 +1479,7 @@ private fun LargePdfBar(
     onEnterFullScreen: () -> Unit,
 ) {
     val colors = Notee.colors
-    val shape = RoundedCornerShape(VideoBarHeight / 2)
-    BoxWithConstraints(
-        Modifier.fillMaxSize().background(colors.cardBg, shape).border(1.dp, colors.borderSoft, shape).pointerInput(Unit) {
-            awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
-        }
-    ) {
+    LargeStageBottomBar {
         LargePdfBarContent(
             entry = entry,
             pageIndex = pageIndex,
@@ -1539,53 +1518,30 @@ private fun LargePdfFullScreenBar(
     onExitFullScreen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val barInteractions = remember { MutableInteractionSource() }
-    val isBarHovered by barInteractions.collectIsHoveredAsState()
-    val over by rememberUpdatedState(onOver)
-    val countHover = isBarHovered && enabled
-    DisposableEffect(countHover) {
-        if (countHover) over(1)
-        onDispose { if (countHover) over(-1) }
-    }
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .graphicsLayer { alpha = controlsAlpha }
-            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f))))
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        contentAlignment = Alignment.Center,
+    LargeFullScreenBottomPill(
+        controlsAlpha = controlsAlpha,
+        enabled = enabled,
+        onOver = onOver,
+        modifier = modifier,
     ) {
-        BoxWithConstraints(
-            Modifier
-                .width(680.dp)
-                .height(VideoBarHeight)
-                .background(Color(0xB3141418), RoundedCornerShape(VideoBarHeight / 2))
-                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(VideoBarHeight / 2))
-                .then(if (enabled) Modifier.hoverable(barInteractions) else Modifier)
-                .pointerInput(enabled) {
-                    if (!enabled) return@pointerInput
-                    awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
-                }
-        ) {
-            LargePdfBarContent(
-                entry = entry,
-                pageIndex = pageIndex,
-                pageCount = pageCount,
-                zoomScale = zoomScale,
-                showZoomControls = maxWidth >= 340.dp,
-                isFullScreen = true,
-                enabled = enabled,
-                tint = Color.White,
-                mutedTint = Color.White.copy(alpha = 0.72f),
-                litColor = Color.White.copy(alpha = 0.18f),
-                onPrevPage = onPrevPage,
-                onNextPage = onNextPage,
-                onZoomOut = onZoomOut,
-                onZoomReset = onZoomReset,
-                onZoomIn = onZoomIn,
-                onToggleFullScreen = onExitFullScreen,
-            )
-        }
+        LargePdfBarContent(
+            entry = entry,
+            pageIndex = pageIndex,
+            pageCount = pageCount,
+            zoomScale = zoomScale,
+            showZoomControls = maxWidth >= 340.dp,
+            isFullScreen = true,
+            enabled = enabled,
+            tint = Color.White,
+            mutedTint = Color.White.copy(alpha = 0.72f),
+            litColor = Color.White.copy(alpha = 0.18f),
+            onPrevPage = onPrevPage,
+            onNextPage = onNextPage,
+            onZoomOut = onZoomOut,
+            onZoomReset = onZoomReset,
+            onZoomIn = onZoomIn,
+            onToggleFullScreen = onExitFullScreen,
+        )
     }
 }
 
@@ -1733,26 +1689,7 @@ private fun BarTextButton(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    val interactions = remember { MutableInteractionSource() }
-    val isHovered by interactions.collectIsHoveredAsState()
-    val isPressed by interactions.collectIsPressedAsState()
-    val disc by animateColorAsState(
-        if (isPressed) litColor.copy(alpha = (litColor.alpha * 2f).coerceAtMost(1f))
-        else if (isHovered) litColor else Color.Transparent,
-        tween(100),
-    )
-    Box(
-        Modifier.size(VideoBarHeight - 4.dp)
-            .focusProperties { canFocus = false }
-            .then(
-                if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand)
-                    .clickable(interactionSource = interactions, indication = null, role = Role.Button, onClick = onClick)
-                else Modifier
-            )
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(Modifier.size(30.dp).background(disc, CircleShape))
+    BarDiscControl(label = label, litColor = litColor, enabled = enabled, onClick = onClick) {
         Text(
             text = text,
             color = tint,
@@ -1848,65 +1785,21 @@ private fun LargeVideoBar(
     onEnterFullScreen: () -> Unit,
 ) {
     val colors = Notee.colors
-    val audio by entry.uiState.audio.collectAsStateWithLifecycle()
-    val isPlaying = own?.isPlaying == true
-    val length = own?.durationMillis?.takeIf { it > 0 } ?: poster?.durationMillis?.takeIf { it > 0 }
-    val basePosition = if (own?.hasEnded == true) 0L else own?.positionMillis ?: 0L
-    var scrubFraction by remember(entry.file.name) { mutableStateOf<Float?>(null) }
-    val displayedPosition = scrubFraction?.let { frac -> length?.let { (frac * it).roundToLong() } } ?: basePosition
-    val seekFraction = scrubFraction ?: if (length != null && length > 0L) (basePosition / length.toFloat()).coerceIn(0f, 1f) else 0f
-    val isMuted = audio.isMuted || audio.effectiveVolume <= 0f
-    val muteLabel = stringResource(if (isMuted) Res.string.composition_video_unmute else Res.string.composition_video_mute)
-    val shape = RoundedCornerShape(VideoBarHeight / 2)
-    val times = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum")
-    val zoomResetLabel = stringResource(Res.string.composition_pdf_zoom_reset)
-    BoxWithConstraints(
-        // A press on the bar is the bar's: beside its buttons it does nothing, and closes nothing
-        Modifier.fillMaxSize().background(colors.cardBg, shape).border(1.dp, colors.borderSoft, shape).pointerInput(Unit) {
-            awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
-        }
-    ) {
-        val showVolumeSlider = entry.uiState.playsItself && maxWidth >= 360.dp
-        Row(
-            Modifier.fillMaxSize().padding(horizontal = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BarIcon(
-                if (isPlaying) NoteeIconPack.Pause else Icons.Filled.PlayArrow,
-                stringResource(if (isPlaying) Res.string.composition_audio_pause else Res.string.composition_audio_play),
-            ) { if (own?.isLoading != true) entry.playOrPauseMedia() }
-            if (length != null) Text(noteeTimeOf(displayedPosition), Modifier.padding(start = 4.dp), color = colors.text, maxLines = 1, softWrap = false, style = times)
-            NoteeVideoSlider(
-                value = seekFraction,
-                label = stringResource(Res.string.composition_video_seek),
-                enabled = entry.uiState.playsItself && length != null && length > 0L,
-                modifier = Modifier.weight(1f).padding(horizontal = 10.dp).height(VideoBarHeight),
-                onValueChange = { if (length != null && length > 0L) scrubFraction = it },
-                onValueChangeFinished = { fraction ->
-                    val dur = length
-                    if (dur != null && dur > 0L) {
-                        entry.uiState.onSeek(entry.file, (fraction * dur).roundToLong())
-                    }
-                    scrubFraction = null
-                },
-            )
-            if (length != null) Text(noteeTimeOf(length), Modifier.padding(end = 4.dp), color = colors.textMuted, maxLines = 1, softWrap = false, style = times)
-            if (entry.uiState.playsItself) {
-                BarIcon(volumeIconOf(audio), muteLabel) { entry.uiState.onToggleMute() }
-                if (showVolumeSlider) {
-                    NoteeVideoSlider(
-                        value = audio.effectiveVolume,
-                        label = stringResource(Res.string.composition_video_volume),
-                        modifier = Modifier.width(64.dp).padding(end = 4.dp).height(VideoBarHeight),
-                        onValueChange = entry.uiState.onVolumeChange,
-                    )
-                }
-            }
-            if (entry.file.path.isNotEmpty()) {
-                BarIcon(ActionbarIconPack.ExternalLink, stringResource(Res.string.composition_video_full_window)) { entry.uiState.onFullWindow(entry.file) }
-            }
-            BarIcon(ActionbarIconPack.Maximize, stringResource(Res.string.composition_large_fullscreen), onClick = onEnterFullScreen)
-        }
+    LargeStageBottomBar {
+        LargeVideoBarContent(
+            entry = entry,
+            own = own,
+            poster = poster,
+            showVolumeSlider = entry.uiState.playsItself && maxWidth >= 360.dp,
+            isFullScreen = false,
+            enabled = true,
+            tint = colors.icon,
+            timeColor = colors.text,
+            mutedTint = colors.textMuted,
+            litColor = colors.menuLit,
+            rowHorizontalPadding = 2.dp,
+            onToggleFullScreen = onEnterFullScreen,
+        )
     }
 }
 
@@ -1920,114 +1813,117 @@ private fun LargeVideoFullScreenBar(
     onExitFullScreen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    LargeFullScreenBottomPill(
+        controlsAlpha = controlsAlpha,
+        enabled = enabled,
+        onOver = onOver,
+        modifier = modifier,
+    ) {
+        LargeVideoBarContent(
+            entry = entry,
+            own = own,
+            poster = null,
+            showVolumeSlider = entry.uiState.playsItself && maxWidth >= 380.dp,
+            isFullScreen = true,
+            enabled = enabled,
+            tint = Color.White,
+            timeColor = Color.White,
+            mutedTint = Color.White.copy(alpha = 0.72f),
+            litColor = Color.White.copy(alpha = 0.18f),
+            rowHorizontalPadding = 4.dp,
+            onToggleFullScreen = onExitFullScreen,
+        )
+    }
+}
+
+@Composable
+private fun LargeVideoBarContent(
+    entry: NoteeLargeEntry,
+    own: NoteePlayback?,
+    poster: VideoPoster?,
+    showVolumeSlider: Boolean,
+    isFullScreen: Boolean,
+    enabled: Boolean,
+    tint: Color,
+    timeColor: Color,
+    mutedTint: Color,
+    litColor: Color,
+    rowHorizontalPadding: Dp,
+    onToggleFullScreen: () -> Unit,
+) {
     val audio by entry.uiState.audio.collectAsStateWithLifecycle()
     val isPlaying = own?.isPlaying == true
-    val length = own?.durationMillis?.takeIf { it > 0 }
+    val length = own?.durationMillis?.takeIf { it > 0 } ?: poster?.durationMillis?.takeIf { it > 0 }
     val basePosition = if (own?.hasEnded == true) 0L else own?.positionMillis ?: 0L
-    var scrubFraction by remember(entry.file.name) { mutableStateOf<Float?>(null) }
-    val displayedPosition = scrubFraction?.let { frac -> length?.let { (frac * it).roundToLong() } } ?: basePosition
-    val seekFraction = scrubFraction ?: if (length != null && length > 0L) (basePosition / length.toFloat()).coerceIn(0f, 1f) else 0f
-    val isMuted = audio.isMuted || audio.effectiveVolume <= 0f
-    val muteLabel = stringResource(if (isMuted) Res.string.composition_video_unmute else Res.string.composition_video_mute)
+    val scrub = rememberMediaScrubState(
+        key = entry.file.name,
+        durationMillis = length,
+        basePositionMillis = basePosition,
+        onSeek = { ms -> entry.uiState.onSeek(entry.file, ms) },
+    )
     val times = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum")
-    val zoomResetLabel = stringResource(Res.string.composition_pdf_zoom_reset)
-    val barInteractions = remember { MutableInteractionSource() }
-    val isBarHovered by barInteractions.collectIsHoveredAsState()
-    val over by rememberUpdatedState(onOver)
-    val countHover = isBarHovered && enabled
-    DisposableEffect(countHover) {
-        if (countHover) over(1)
-        onDispose { if (countHover) over(-1) }
-    }
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .graphicsLayer { alpha = controlsAlpha }
-            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f))))
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        contentAlignment = Alignment.Center,
+    Row(
+        Modifier.fillMaxSize().padding(horizontal = rowHorizontalPadding),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        BoxWithConstraints(
-            Modifier
-                .width(680.dp)
-                .height(VideoBarHeight)
-                .background(Color(0xB3141418), RoundedCornerShape(VideoBarHeight / 2))
-                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(VideoBarHeight / 2))
-                .then(if (enabled) Modifier.hoverable(barInteractions) else Modifier)
-                .pointerInput(enabled) {
-                    if (!enabled) return@pointerInput
-                    awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
-                }
-        ) {
-            val showVolumeSlider = entry.uiState.playsItself && maxWidth >= 380.dp
-            Row(
-                Modifier.fillMaxSize().padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                BarIcon(
-                    icon = if (isPlaying) NoteeIconPack.Pause else Icons.Filled.PlayArrow,
-                    label = stringResource(if (isPlaying) Res.string.composition_audio_pause else Res.string.composition_audio_play),
-                    tint = Color.White,
-                    litColor = Color.White.copy(alpha = 0.18f),
-                    enabled = enabled,
-                ) { if (own?.isLoading != true) entry.playOrPauseMedia() }
-                if (length != null) {
-                    Text(noteeTimeOf(displayedPosition), Modifier.padding(start = 4.dp), color = Color.White, maxLines = 1, softWrap = false, style = times)
-                }
-                NoteeVideoSlider(
-                    value = seekFraction,
-                    label = stringResource(Res.string.composition_video_seek),
-                    enabled = enabled && entry.uiState.playsItself && length != null && length > 0L,
-                    modifier = Modifier.weight(1f).padding(horizontal = 10.dp).height(VideoBarHeight),
-                    onValueChange = { if (length != null && length > 0L) scrubFraction = it },
-                    onValueChangeFinished = { fraction ->
-                        val dur = length
-                        if (dur != null && dur > 0L) {
-                            entry.uiState.onSeek(entry.file, (fraction * dur).roundToLong())
-                        }
-                        scrubFraction = null
-                    },
-                )
-                if (length != null) {
-                    Text(noteeTimeOf(length), Modifier.padding(end = 4.dp), color = Color.White.copy(alpha = 0.72f), maxLines = 1, softWrap = false, style = times)
-                }
-                if (entry.uiState.playsItself) {
-                    BarIcon(
-                        icon = volumeIconOf(audio),
-                        label = muteLabel,
-                        tint = Color.White,
-                        litColor = Color.White.copy(alpha = 0.18f),
-                        enabled = enabled,
-                    ) { entry.uiState.onToggleMute() }
-                    if (showVolumeSlider) {
-                        NoteeVideoSlider(
-                            value = audio.effectiveVolume,
-                            label = stringResource(Res.string.composition_video_volume),
-                            enabled = enabled,
-                            modifier = Modifier.width(64.dp).padding(end = 4.dp).height(VideoBarHeight),
-                            onValueChange = entry.uiState.onVolumeChange,
-                        )
-                    }
-                }
-                if (entry.file.path.isNotEmpty()) {
-                    BarIcon(
-                        icon = ActionbarIconPack.ExternalLink,
-                        label = stringResource(Res.string.composition_video_full_window),
-                        tint = Color.White,
-                        litColor = Color.White.copy(alpha = 0.18f),
-                        enabled = enabled,
-                    ) { entry.uiState.onFullWindow(entry.file) }
-                }
-                BarIcon(
-                    icon = ActionbarIconPack.Minimize,
-                    label = stringResource(Res.string.composition_large_exit_fullscreen),
-                    tint = Color.White,
-                    litColor = Color.White.copy(alpha = 0.18f),
-                    enabled = enabled,
-                    onClick = onExitFullScreen,
-                )
-            }
+        BarIcon(
+            icon = if (isPlaying) NoteeIconPack.Pause else Icons.Filled.PlayArrow,
+            label = stringResource(if (isPlaying) Res.string.composition_audio_pause else Res.string.composition_audio_play),
+            tint = tint,
+            litColor = litColor,
+            enabled = enabled,
+        ) { if (own?.isLoading != true) entry.playOrPauseMedia() }
+        if (length != null) {
+            Text(noteeTimeOf(scrub.displayedPositionMillis), Modifier.padding(start = 4.dp), color = timeColor, maxLines = 1, softWrap = false, style = times)
         }
+        NoteeVideoSlider(
+            value = scrub.seekFraction,
+            label = stringResource(Res.string.composition_video_seek),
+            enabled = enabled && entry.uiState.playsItself && scrub.hasDuration,
+            modifier = Modifier.weight(1f).padding(horizontal = 10.dp).height(VideoBarHeight),
+            onValueChange = scrub::onScrubChange,
+            onValueChangeFinished = scrub::onScrubFinish,
+        )
+        if (length != null) {
+            Text(noteeTimeOf(length), Modifier.padding(end = 4.dp), color = mutedTint, maxLines = 1, softWrap = false, style = times)
+        }
+        if (entry.uiState.playsItself) {
+            MediaVolumeControls(
+                audio = audio,
+                onToggleMute = entry.uiState.onToggleMute,
+                onVolumeChange = entry.uiState.onVolumeChange,
+                sliderModifier = { Modifier.width(64.dp).padding(end = 4.dp).height(VideoBarHeight) },
+                enabled = enabled,
+                showSlider = showVolumeSlider,
+                muteButton = { icon, label, onClick ->
+                    BarIcon(
+                        icon = icon,
+                        label = label,
+                        tint = tint,
+                        litColor = litColor,
+                        enabled = enabled,
+                        onClick = onClick,
+                    )
+                },
+            )
+        }
+        if (entry.file.path.isNotEmpty()) {
+            BarIcon(
+                icon = ActionbarIconPack.ExternalLink,
+                label = stringResource(Res.string.composition_video_full_window),
+                tint = tint,
+                litColor = litColor,
+                enabled = enabled,
+            ) { entry.uiState.onFullWindow(entry.file) }
+        }
+        BarIcon(
+            icon = if (isFullScreen) ActionbarIconPack.Minimize else ActionbarIconPack.Maximize,
+            label = stringResource(if (isFullScreen) Res.string.composition_large_exit_fullscreen else Res.string.composition_large_fullscreen),
+            tint = tint,
+            litColor = litColor,
+            enabled = enabled,
+            onClick = onToggleFullScreen,
+        )
     }
 }
 
@@ -2054,39 +1950,24 @@ private fun LargeVideoSeekFeedbackOverlay(
     }
     val shown = lastShown ?: return
     if (alpha <= 0.01f) return
+    val badgeModifier = Modifier.graphicsLayer {
+        this.alpha = alpha
+        scaleX = pulse.value
+        scaleY = pulse.value
+    }
     Row(modifier = modifier.fillMaxSize()) {
         Box(
             modifier = Modifier.weight(VIDEO_SEEK_ZONE_FRACTION).fillMaxHeight(),
             contentAlignment = Alignment.Center,
         ) {
-            if (shown.direction < 0) {
-                LargeVideoSeekFeedbackBadge(
-                    direction = shown.direction,
-                    totalSeconds = shown.totalSeconds,
-                    modifier = Modifier.graphicsLayer {
-                        this.alpha = alpha
-                        scaleX = pulse.value
-                        scaleY = pulse.value
-                    },
-                )
-            }
+            if (shown.direction < 0) LargeVideoSeekFeedbackBadge(shown.direction, shown.totalSeconds, badgeModifier)
         }
         Spacer(Modifier.weight(1f - VIDEO_SEEK_ZONE_FRACTION * 2f))
         Box(
             modifier = Modifier.weight(VIDEO_SEEK_ZONE_FRACTION).fillMaxHeight(),
             contentAlignment = Alignment.Center,
         ) {
-            if (shown.direction > 0) {
-                LargeVideoSeekFeedbackBadge(
-                    direction = shown.direction,
-                    totalSeconds = shown.totalSeconds,
-                    modifier = Modifier.graphicsLayer {
-                        this.alpha = alpha
-                        scaleX = pulse.value
-                        scaleY = pulse.value
-                    },
-                )
-            }
+            if (shown.direction > 0) LargeVideoSeekFeedbackBadge(shown.direction, shown.totalSeconds, badgeModifier)
         }
     }
 }
@@ -2181,20 +2062,23 @@ private fun LargeFullScreenCaptionOverlay(
     }
 }
 
-// A button of a video's bar: its icon, on a soft disc under the pointer and while it is held
+// A button of a video's bar: its icon or text, on a soft disc under the pointer and while it is held
 @Composable
-private fun BarIcon(
-    icon: ImageVector,
+private fun BarDiscControl(
     label: String,
-    tint: Color = Notee.colors.icon,
-    litColor: Color = Notee.colors.menuLit,
-    enabled: Boolean = true,
+    litColor: Color,
+    enabled: Boolean,
     onClick: () -> Unit,
+    content: @Composable () -> Unit,
 ) {
     val interactions = remember { MutableInteractionSource() }
     val isHovered by interactions.collectIsHoveredAsState()
     val isPressed by interactions.collectIsPressedAsState()
-    val disc by animateColorAsState(if (isPressed) litColor.copy(alpha = (litColor.alpha * 2f).coerceAtMost(1f)) else if (isHovered) litColor else Color.Transparent, tween(100))
+    val disc by animateColorAsState(
+        if (isPressed) litColor.copy(alpha = (litColor.alpha * 2f).coerceAtMost(1f))
+        else if (isHovered) litColor else Color.Transparent,
+        tween(100),
+    )
     Box(
         Modifier.size(VideoBarHeight - 4.dp)
             .focusProperties { canFocus = false }
@@ -2207,6 +2091,20 @@ private fun BarIcon(
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(30.dp).background(disc, CircleShape))
+        content()
+    }
+}
+
+@Composable
+private fun BarIcon(
+    icon: ImageVector,
+    label: String,
+    tint: Color = Notee.colors.icon,
+    litColor: Color = Notee.colors.menuLit,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    BarDiscControl(label = label, litColor = litColor, enabled = enabled, onClick = onClick) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
     }
 }

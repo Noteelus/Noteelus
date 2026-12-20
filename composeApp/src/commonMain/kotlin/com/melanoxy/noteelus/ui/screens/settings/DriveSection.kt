@@ -5,12 +5,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -19,13 +18,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -85,7 +80,6 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import noteelus.composeapp.generated.resources.drive_merge_button
 import noteelus.composeapp.generated.resources.drive_quota_noteelus
 import noteelus.composeapp.generated.resources.drive_quota_other
-import noteelus.composeapp.generated.resources.drive_quota_title
 import noteelus.composeapp.generated.resources.drive_quota_used_no_limit
 import noteelus.composeapp.generated.resources.drive_quota_used_of_limit
 import noteelus.composeapp.generated.resources.drive_size_tb
@@ -102,7 +96,6 @@ import noteelus.composeapp.generated.resources.drive_unsealed_button
 import noteelus.composeapp.generated.resources.drive_unsealed_description
 import noteelus.composeapp.generated.resources.drive_unsealed_title
 import org.jetbrains.compose.resources.pluralStringResource
-import com.melanoxy.noteelus.data.services.localOffsetAt
 import com.melanoxy.noteelus.ui.theme.Notee
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.agenda_settings_add_calendar_account
@@ -381,62 +374,63 @@ private fun PrimarySignOutConfirmDialog(
 // - Subtitle: space count + sync timestamp/status.
 // - Optional compact frameless storage bar + legend when synced.
 @Composable
-private fun DriveAccountBlock(
+internal fun DriveAccountBlock(
     email: String,
     statusText: String,
     spaceCount: Int? = null,
     showPrimaryBadge: Boolean = false,
     mustReconnect: Boolean = false,
     isErrorState: Boolean = mustReconnect,
+    reconnectLabel: String = stringResource(Res.string.drive_reconnect),
     onReconnect: () -> Unit = {},
     quota: DriveQuota? = null,
+    syncLabel: String = stringResource(Res.string.drive_sync_now),
     onSyncNow: (() -> Unit)? = null,
     onOpenFolder: (() -> Unit)? = null,
     onDisconnectCalendar: (() -> Unit)? = null,
+    disconnectLabel: String = stringResource(Res.string.drive_sign_out),
     onDisconnect: () -> Unit,
-    belowContent: (@Composable () -> Unit)? = null,
+    calendarSettings: AgendaCalendarSettingsState? = null,
+    belowContent: (@Composable () -> Unit)? = calendarSettings?.let { cs -> { AccountCalendarSubSection(email, cs) } },
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    val syncLabel = stringResource(Res.string.drive_sync_now)
+    val calState = calendarSettings?.stateFor(email)
+    val calConnected = calState is CalendarAccountState.Connected
+    val calCanDisconnect = calConnected || calState is CalendarAccountState.MustReconnect
+    val effectiveOnSyncNow: (() -> Unit)? = onSyncNow?.let { sync ->
+        {
+            sync()
+            if (calConnected) calendarSettings?.syncNow()
+        }
+    }
+    val effectiveOnDisconnectCalendar: (() -> Unit)? = onDisconnectCalendar ?: if (calCanDisconnect) {
+        { calendarSettings?.disconnect(email) }
+    } else null
+
     val openFolderLabel = stringResource(Res.string.drive_open_folder)
     val disconnectCalendarLabel = stringResource(Res.string.agenda_settings_disconnect_calendar)
-    val signOutLabel = stringResource(Res.string.drive_sign_out)
 
     val menuEntries = buildList<NoteeMenuEntry> {
-        if (onSyncNow != null) {
-            add(
-                NoteeMenuEntry.Action(
-                    label = syncLabel,
-                    icon = ActionbarIconPack.Refresh,
-                    onClick = onSyncNow,
-                )
-            )
+        if (effectiveOnSyncNow != null) {
+            add(NoteeMenuEntry.Action(label = syncLabel, icon = ActionbarIconPack.Refresh, onClick = effectiveOnSyncNow))
         }
         if (onOpenFolder != null) {
-            add(
-                NoteeMenuEntry.Action(
-                    label = openFolderLabel,
-                    icon = ActionbarIconPack.ExternalLink,
-                    onClick = onOpenFolder,
-                )
-            )
+            add(NoteeMenuEntry.Action(label = openFolderLabel, icon = ActionbarIconPack.ExternalLink, onClick = onOpenFolder))
         }
-        if (isNotEmpty()) {
-            add(NoteeMenuEntry.Divider)
-        }
-        if (onDisconnectCalendar != null) {
+        if (isNotEmpty()) add(NoteeMenuEntry.Divider)
+        if (effectiveOnDisconnectCalendar != null) {
             add(
                 NoteeMenuEntry.Action(
                     label = disconnectCalendarLabel,
                     icon = ActionbarIconPack.Logout,
                     isDestructive = true,
-                    onClick = onDisconnectCalendar,
+                    onClick = effectiveOnDisconnectCalendar,
                 )
             )
         }
         add(
             NoteeMenuEntry.Action(
-                label = signOutLabel,
+                label = disconnectLabel,
                 icon = ActionbarIconPack.Logout,
                 isDestructive = true,
                 onClick = onDisconnect,
@@ -462,14 +456,15 @@ private fun DriveAccountBlock(
                     style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
                 )
                 if (showPrimaryBadge) {
-                    Text(
+                    SettingsStatusPill(
                         text = stringResource(Res.string.drive_account_primary_badge),
-                        maxLines = 1,
+                        textColor = Notee.colors.textMuted,
+                        backgroundColor = Notee.colors.insetBg,
+                        cornerRadius = 4.dp,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        padding = PaddingValues(horizontal = 4.5.dp, vertical = 1.dp),
                         softWrap = false,
-                        style = NoteeStyle().copy(fontSize = 10.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
-                        modifier = Modifier
-                            .background(Notee.colors.insetBg, RoundedCornerShape(4.dp))
-                            .padding(horizontal = 4.5.dp, vertical = 1.dp),
                     )
                 }
             }
@@ -479,14 +474,11 @@ private fun DriveAccountBlock(
                 horizontalArrangement = Arrangement.spacedBy(1.dp),
             ) {
                 if (mustReconnect) {
-                    SettingsAction(
-                        text = stringResource(Res.string.drive_reconnect),
-                        onClick = onReconnect,
-                    )
-                } else if (onSyncNow != null) {
+                    SettingsAction(text = reconnectLabel, onClick = onReconnect)
+                } else if (effectiveOnSyncNow != null) {
                     NoteeIconButton(
                         icon = ActionbarIconPack.Refresh,
-                        onClick = onSyncNow,
+                        onClick = effectiveOnSyncNow,
                         tooltip = Res.string.drive_sync_now,
                         size = 22.dp,
                         iconSize = 14.dp,
@@ -645,111 +637,72 @@ fun driveSettingsRows(
                 )
             }
         }
-        is DriveAccount.SignedIn -> {
+        is DriveAccount.SignedIn, is DriveAccount.MustReconnect -> {
+            val isMustReconnectAccount = account is DriveAccount.MustReconnect
+            val email = (account as? DriveAccount.SignedIn)?.email ?: (account as DriveAccount.MustReconnect).email
             // Drive can refuse the sign-in while the account still reads signed in: Reconnecter then
-            val mustReconnect = state == DriveSyncState.Error(DriveSyncError.MustReconnect)
-            val showQuota = state is DriveSyncState.Synced && quota != null
+            val mustReconnect = isMustReconnectAccount || state == DriveSyncState.Error(DriveSyncError.MustReconnect)
+            val showQuota = !isMustReconnectAccount && state is DriveSyncState.Synced && quota != null
             rows.add {
                 var showConfirmDialog by remember { mutableStateOf(false) }
-                val calState = calendarSettings?.stateFor(account.email)
-                val calConnected = calState is CalendarAccountState.Connected
-                val calCanDisconnect = calConnected || calState is CalendarAccountState.MustReconnect
                 DriveAccountBlock(
-                    email = account.email,
-                    statusText = driveStateText(state),
+                    email = email,
+                    statusText = if (isMustReconnectAccount) stringResource(Res.string.drive_error_must_reconnect) else driveStateText(state),
                     spaceCount = primarySpaceCount,
                     showPrimaryBadge = secondaryAccounts.isNotEmpty(),
                     mustReconnect = mustReconnect,
-                    isErrorState = state is DriveSyncState.Error,
-                    onReconnect = onSignIn,
+                    isErrorState = isMustReconnectAccount || state is DriveSyncState.Error,
                     quota = if (showQuota) quota else null,
-                    onSyncNow = if (state !is DriveSyncState.Syncing) {
-                        {
-                            onSyncNow()
-                            if (calConnected) calendarSettings?.syncNow()
-                        }
-                    } else null,
-                    onOpenFolder = folderId?.let { id -> { onOpenFolder(id) } },
-                    onDisconnectCalendar = if (calCanDisconnect) {
-                        { calendarSettings?.disconnect(account.email) }
-                    } else null,
-                    onDisconnect = { showConfirmDialog = true },
-                    belowContent = calendarSettings?.let { cs -> { AccountCalendarSubSection(account.email, cs) } },
-                )
-                if (showConfirmDialog) {
-                    PrimarySignOutConfirmDialog(
-                        onDismiss = { showConfirmDialog = false },
-                        onConfirm = { deleteLocalWorkspace ->
-                            showConfirmDialog = false
-                            if (calCanDisconnect) calendarSettings?.disconnect(account.email)
-                            onSignOut(deleteLocalWorkspace)
-                        },
-                    )
-                }
-            }
-            // Two encryptions of one container: said here, by its name, until the owner settles it
-            keptOutOfDrive.forEach { name ->
-                rows.add {
-                    SettingsRow(
-                        label = stringResource(Res.string.drive_encrypted_twice_title, name),
-                        description = stringResource(Res.string.drive_encrypted_twice_description),
-                        labelColor = Notee.colors.error,
-                        trailingGoesUnderWhenNarrow = true,
-                        trailing = onMerge?.let { merge -> { SettingsAction(text = stringResource(Res.string.drive_merge_button), onClick = { merge(name) }) } },
-                    )
-                }
-            }
-            // Taken out elsewhere: said by the container's name, with the question that follows it here
-            takenOutElsewhere.forEach { taken ->
-                rows.add {
-                    SettingsRow(
-                        label = if (taken.isWhole) stringResource(Res.string.drive_unsealed_title, taken.container.name)
-                            else pluralStringResource(Res.plurals.drive_taken_out_title, taken.notes, taken.notes, taken.container.name),
-                        description = if (taken.isWhole) stringResource(Res.string.drive_unsealed_description)
-                            else stringResource(Res.string.drive_taken_out_description, taken.container.name),
-                        labelColor = Notee.colors.error,
-                        trailingGoesUnderWhenNarrow = true,
-                        trailing = {
-                            SettingsAction(
-                                text = stringResource(if (taken.isWhole) Res.string.drive_unsealed_button else Res.string.drive_taken_out_button),
-                                onClick = { onFollowOut(taken) },
-                            )
-                        },
-                    )
-                }
-            }
-        }
-        is DriveAccount.MustReconnect -> {
-            rows.add {
-                var showConfirmDialog by remember { mutableStateOf(false) }
-                val calState = calendarSettings?.stateFor(account.email)
-                val calCanDisconnect = calState is CalendarAccountState.Connected || calState is CalendarAccountState.MustReconnect
-                DriveAccountBlock(
-                    email = account.email,
-                    statusText = stringResource(Res.string.drive_error_must_reconnect),
-                    spaceCount = primarySpaceCount,
-                    showPrimaryBadge = secondaryAccounts.isNotEmpty(),
-                    mustReconnect = true,
-                    isErrorState = true,
                     onReconnect = onSignIn,
-                    quota = null,
-                    onSyncNow = null,
-                    onOpenFolder = null,
-                    onDisconnectCalendar = if (calCanDisconnect) {
-                        { calendarSettings?.disconnect(account.email) }
-                    } else null,
+                    onSyncNow = if (!isMustReconnectAccount && state !is DriveSyncState.Syncing) onSyncNow else null,
+                    onOpenFolder = if (!isMustReconnectAccount) folderId?.let { id -> { onOpenFolder(id) } } else null,
                     onDisconnect = { showConfirmDialog = true },
-                    belowContent = calendarSettings?.let { cs -> { AccountCalendarSubSection(account.email, cs) } },
+                    calendarSettings = calendarSettings,
                 )
                 if (showConfirmDialog) {
+                    val calState = calendarSettings?.stateFor(email)
+                    val calCanDisconnect = calState is CalendarAccountState.Connected || calState is CalendarAccountState.MustReconnect
                     PrimarySignOutConfirmDialog(
                         onDismiss = { showConfirmDialog = false },
                         onConfirm = { deleteLocalWorkspace ->
                             showConfirmDialog = false
-                            if (calCanDisconnect) calendarSettings?.disconnect(account.email)
+                            if (calCanDisconnect) calendarSettings?.disconnect(email)
                             onSignOut(deleteLocalWorkspace)
                         },
                     )
+                }
+            }
+            if (!isMustReconnectAccount) {
+                // Two encryptions of one container: said here, by its name, until the owner settles it
+                keptOutOfDrive.forEach { name ->
+                    rows.add {
+                        SettingsRow(
+                            label = stringResource(Res.string.drive_encrypted_twice_title, name),
+                            description = stringResource(Res.string.drive_encrypted_twice_description),
+                            labelColor = Notee.colors.error,
+                            trailingGoesUnderWhenNarrow = true,
+                            trailing = onMerge?.let { merge -> { SettingsAction(text = stringResource(Res.string.drive_merge_button), onClick = { merge(name) }) } },
+                        )
+                    }
+                }
+                // Taken out elsewhere: said by the container's name, with the question that follows it here
+                takenOutElsewhere.forEach { taken ->
+                    rows.add {
+                        SettingsRow(
+                            label = if (taken.isWhole) stringResource(Res.string.drive_unsealed_title, taken.container.name)
+                                else pluralStringResource(Res.plurals.drive_taken_out_title, taken.notes, taken.notes, taken.container.name),
+                            description = if (taken.isWhole) stringResource(Res.string.drive_unsealed_description)
+                                else stringResource(Res.string.drive_taken_out_description, taken.container.name),
+                            labelColor = Notee.colors.error,
+                            trailingGoesUnderWhenNarrow = true,
+                            trailing = {
+                                SettingsAction(
+                                    text = stringResource(if (taken.isWhole) Res.string.drive_unsealed_button else Res.string.drive_taken_out_button),
+                                    onClick = { onFollowOut(taken) },
+                                )
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -799,16 +752,13 @@ fun driveSettingsRows(
             rows.add {
                 val mustReconnect = status.account is DriveAccount.MustReconnect ||
                     status.state == DriveSyncState.Error(DriveSyncError.MustReconnect)
-                val statusText = when {
-                    status.account is DriveAccount.MustReconnect -> stringResource(Res.string.drive_error_must_reconnect)
-                    else -> driveStateText(status.state)
+                val statusText = if (status.account is DriveAccount.MustReconnect) {
+                    stringResource(Res.string.drive_error_must_reconnect)
+                } else {
+                    driveStateText(status.state)
                 }
-                val secQuota = status.quota
-                val showSecQuota = status.state is DriveSyncState.Synced && secQuota != null
                 val secFolderId = status.folderId?.takeIf { it.isNotBlank() }
-                val calState = calendarSettings?.stateFor(status.email)
-                val calConnected = calState is CalendarAccountState.Connected
-                val calCanDisconnect = calConnected || calState is CalendarAccountState.MustReconnect
+                val isSignedIn = status.account is DriveAccount.SignedIn
                 DriveAccountBlock(
                     email = status.email,
                     statusText = statusText,
@@ -816,22 +766,16 @@ fun driveSettingsRows(
                     showPrimaryBadge = false,
                     mustReconnect = mustReconnect,
                     isErrorState = mustReconnect || status.state is DriveSyncState.Error,
+                    quota = if (status.state is DriveSyncState.Synced) status.quota else null,
                     onReconnect = { onReconnectSecondary(status.email) },
-                    quota = if (showSecQuota) secQuota else null,
-                    onSyncNow = if (status.state !is DriveSyncState.Syncing && status.account is DriveAccount.SignedIn) {
-                        {
-                            onSyncSecondaryNow(status.email)
-                            if (calConnected) calendarSettings?.syncNow()
-                        }
+                    onSyncNow = if (status.state !is DriveSyncState.Syncing && isSignedIn) {
+                        { onSyncSecondaryNow(status.email) }
                     } else null,
-                    onOpenFolder = if (secFolderId != null && status.account is DriveAccount.SignedIn) {
+                    onOpenFolder = if (secFolderId != null && isSignedIn) {
                         { onOpenFolder(secFolderId) }
                     } else null,
-                    onDisconnectCalendar = if (calCanDisconnect) {
-                        { calendarSettings?.disconnect(status.email) }
-                    } else null,
                     onDisconnect = { onRequestDisconnectSecondary(status) },
-                    belowContent = calendarSettings?.let { cs -> { AccountCalendarSubSection(status.email, cs) } },
+                    calendarSettings = calendarSettings,
                 )
             }
         }

@@ -7,11 +7,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -48,20 +46,12 @@ import com.melanoxy.noteelus.data.agenda.CalendarAccountState
 import com.melanoxy.noteelus.data.agenda.CalendarAuth
 import com.melanoxy.noteelus.data.agenda.GoogleCalendarInfo
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
-import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Logout
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Refresh
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.a11y_drive_account_menu
 import noteelus.composeapp.generated.resources.agenda_google_calendar_title
 import noteelus.composeapp.generated.resources.agenda_settings_app_reminders_desc
 import noteelus.composeapp.generated.resources.agenda_settings_app_reminders_title
@@ -76,9 +66,24 @@ import noteelus.composeapp.generated.resources.agenda_settings_no_calendars
 import noteelus.composeapp.generated.resources.agenda_settings_reconnect
 import noteelus.composeapp.generated.resources.agenda_settings_sync_now
 import noteelus.composeapp.generated.resources.agenda_settings_tasks_reconnect_hint
-import noteelus.composeapp.generated.resources.drive_sync_now
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.currentKoinScope
+
+private suspend fun triggerAgendaSync(
+    syncCoordinator: AgendaSyncCoordinator?,
+    calendarSync: AgendaCalendarSyncService?,
+    tasksSync: AgendaGoogleTasksSyncService?,
+    spaces: List<SpaceEntity>,
+    forceFullRefresh: Boolean = false,
+    includeTasks: Boolean = true,
+) {
+    if (syncCoordinator != null) {
+        syncCoordinator.syncNow(spaces, forceFullRefresh = forceFullRefresh, includeTasks = includeTasks)
+    } else {
+        calendarSync?.syncForSpaces(spaces, forceFullRefresh = forceFullRefresh)
+        if (includeTasks) tasksSync?.syncForSpaces(spaces)
+    }
+}
 
 class AgendaCalendarSettingsState(
     private val spaces: List<SpaceEntity>,
@@ -119,16 +124,14 @@ class AgendaCalendarSettingsState(
         }
     }
 
+    private suspend fun performSync(forceFullRefresh: Boolean = false, includeTasks: Boolean = true) =
+        triggerAgendaSync(syncCoordinator, calendarSync, tasksSync, spaces, forceFullRefresh, includeTasks)
+
     fun connect(email: String) {
         scope.launch {
             if (calendarAuth.connect(email)) {
                 tasksSync?.clearNeedsReconnect(email)
-                if (syncCoordinator != null) {
-                    syncCoordinator.syncNow(spaces, forceFullRefresh = true)
-                } else {
-                    calendarSync?.syncForSpaces(spaces, forceFullRefresh = true)
-                    tasksSync?.syncForSpaces(spaces)
-                }
+                performSync(forceFullRefresh = true)
             }
         }
     }
@@ -139,25 +142,13 @@ class AgendaCalendarSettingsState(
             if (added != null) {
                 tasksSync?.clearNeedsReconnect(added)
                 calendarSync?.refreshCalendarsForAccount(added)
-                if (syncCoordinator != null) {
-                    syncCoordinator.syncNow(spaces, forceFullRefresh = true)
-                } else {
-                    calendarSync?.syncForSpaces(spaces, forceFullRefresh = true)
-                    tasksSync?.syncForSpaces(spaces)
-                }
+                performSync(forceFullRefresh = true)
             }
         }
     }
 
     fun syncNow() {
-        scope.launch {
-            if (syncCoordinator != null) {
-                syncCoordinator.syncNow(spaces, forceFullRefresh = true)
-            } else {
-                calendarSync?.syncForSpaces(spaces, forceFullRefresh = true)
-                tasksSync?.syncForSpaces(spaces)
-            }
-        }
+        scope.launch { performSync(forceFullRefresh = true) }
     }
 
     fun disconnect(email: String) {
@@ -172,13 +163,7 @@ class AgendaCalendarSettingsState(
         val current = selectedIdsFor(email)
         val next = if (checked) current + calendarId else current - calendarId
         prefs.setSelectedCalendarIds(email, next)
-        scope.launch {
-            if (syncCoordinator != null) {
-                syncCoordinator.syncNow(spaces, includeTasks = false)
-            } else {
-                calendarSync?.syncForSpaces(spaces)
-            }
-        }
+        scope.launch { performSync(includeTasks = false) }
     }
 }
 
@@ -218,11 +203,7 @@ fun rememberAgendaCalendarSettingsState(
             }
         }
         if (refreshedAny) {
-            if (syncCoordinator != null) {
-                syncCoordinator.syncNow(spaces)
-            } else {
-                sync.syncForSpaces(spaces)
-            }
+            triggerAgendaSync(syncCoordinator, sync, null, spaces)
         }
     }
 
@@ -379,25 +360,12 @@ fun AccountCalendarSubSection(
                     }
                 }
             }
-            is CalendarAccountState.MustReconnect -> {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = stringResource(Res.string.agenda_google_calendar_title),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).padding(end = 8.dp),
-                        style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textMuted),
-                    )
-                    SettingsAction(stringResource(Res.string.agenda_settings_reconnect)) {
-                        state.connect(email)
-                    }
-                }
-            }
             else -> {
+                val actionRes = if (calState is CalendarAccountState.MustReconnect) {
+                    Res.string.agenda_settings_reconnect
+                } else {
+                    Res.string.agenda_settings_connect
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -410,7 +378,7 @@ fun AccountCalendarSubSection(
                         modifier = Modifier.weight(1f).padding(end = 8.dp),
                         style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textMuted),
                     )
-                    SettingsAction(stringResource(Res.string.agenda_settings_connect)) {
+                    SettingsAction(stringResource(actionRes)) {
                         state.connect(email)
                     }
                 }
@@ -428,93 +396,22 @@ fun StandaloneCalendarAccountBlock(
     val calState = state.stateFor(email)
     val isConnected = calState is CalendarAccountState.Connected
     val mustReconnect = calState is CalendarAccountState.MustReconnect
-    var menuOpen by remember { mutableStateOf(false) }
-
-    val syncLabel = stringResource(Res.string.agenda_settings_sync_now)
-    val disconnectLabel = stringResource(Res.string.agenda_settings_disconnect_calendar)
-    val menuEntries = buildList<NoteeMenuEntry> {
-        if (isConnected) {
-            add(
-                NoteeMenuEntry.Action(
-                    label = syncLabel,
-                    icon = ActionbarIconPack.Refresh,
-                    onClick = state::syncNow,
-                )
-            )
-            add(NoteeMenuEntry.Divider)
-        }
-        add(
-            NoteeMenuEntry.Action(
-                label = disconnectLabel,
-                icon = ActionbarIconPack.Logout,
-                isDestructive = true,
-                onClick = { state.disconnect(email) },
-            )
-        )
-    }
-
-    Column(Modifier.fillMaxWidth().padding(top = 9.dp, bottom = 2.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = email,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
-            )
-            Spacer(Modifier.width(3.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(1.dp),
-            ) {
-                if (mustReconnect) {
-                    SettingsAction(
-                        text = stringResource(Res.string.agenda_settings_reconnect),
-                        onClick = { state.connect(email) },
-                    )
-                } else if (isConnected) {
-                    NoteeIconButton(
-                        icon = ActionbarIconPack.Refresh,
-                        onClick = state::syncNow,
-                        tooltip = Res.string.drive_sync_now,
-                        size = 22.dp,
-                        iconSize = 14.dp,
-                        tint = Notee.colors.icon.copy(alpha = 0.72f),
-                    )
-                }
-                Box {
-                    NoteeIconButton(
-                        icon = ActionbarIconPack.Dots,
-                        onClick = { menuOpen = true },
-                        tooltip = Res.string.a11y_drive_account_menu,
-                        size = 22.dp,
-                        iconSize = 14.dp,
-                        tint = Notee.colors.icon.copy(alpha = 0.72f),
-                    )
-                    NoteeMenu(
-                        expanded = menuOpen,
-                        onDismissRequest = { menuOpen = false },
-                        entries = menuEntries,
-                    )
-                }
-            }
-        }
-        Text(
-            text = stringResource(
-                if (isConnected) Res.string.agenda_settings_connected_badge
-                else Res.string.agenda_settings_disconnected_badge
-            ),
-            style = NoteeStyle().copy(
-                fontSize = 11.5.sp,
-                color = if (mustReconnect) Notee.colors.error else Notee.colors.textMuted,
-            ),
-            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 1.dp),
-        )
-        AccountCalendarSubSection(email = email, state = state)
-    }
+    DriveAccountBlock(
+        email = email,
+        statusText = stringResource(
+            if (isConnected) Res.string.agenda_settings_connected_badge
+            else Res.string.agenda_settings_disconnected_badge
+        ),
+        mustReconnect = mustReconnect,
+        isErrorState = mustReconnect,
+        reconnectLabel = stringResource(Res.string.agenda_settings_reconnect),
+        onReconnect = { state.connect(email) },
+        syncLabel = stringResource(Res.string.agenda_settings_sync_now),
+        onSyncNow = if (isConnected) state::syncNow else null,
+        disconnectLabel = stringResource(Res.string.agenda_settings_disconnect_calendar),
+        onDisconnect = { state.disconnect(email) },
+        belowContent = { AccountCalendarSubSection(email = email, state = state) },
+    )
 }
 
 @Composable

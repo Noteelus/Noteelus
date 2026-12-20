@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -48,9 +50,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -58,14 +63,22 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeDropdownMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuItem
 import com.melanoxy.noteelus.ui.components.utils.clickable
+import com.melanoxy.noteelus.ui.icons.NoteeIconPack
+import com.melanoxy.noteelus.ui.icons.noteeiconpack.Search
+import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.settings_search_clear_a11y
 
 // Réglages drawn as grouped cards: small grey headings, cards with a hairline between their rows,
 // and compact controls in the accent. Narrow enough for the Mac's left panel
@@ -604,4 +617,144 @@ fun SettingsAction(text: String, color: Color = Notee.colors.accent, onClick: ()
             .clickable(role = Role.Button) { onClick() }
             .padding(horizontal = 6.dp, vertical = 3.dp),
     )
+}
+
+internal val SettingsStatusGreen = Color(0xFF2E9E5B)
+internal val SettingsStatusAmber = Color(0xFFD98A2B)
+internal val SettingsStatusRed = Color(0xFFD94A4A)
+
+internal data class SettingsInsetGroupColors(
+    val bg: Color,
+    val border: Color,
+    val divider: Color,
+    val badgeBg: Color,
+)
+
+@Composable
+internal fun rememberSettingsInsetGroupColors(): SettingsInsetGroupColors {
+    val isDark = Notee.colors.isDark
+    return SettingsInsetGroupColors(
+        bg = if (isDark) Notee.colors.windowBg.copy(alpha = 0.78f).compositeOver(Notee.colors.cardBg) else Color(0xFFE7EAEE),
+        border = if (isDark) Notee.colors.cardBorder else Color(0xFFD5DAE2),
+        divider = if (isDark) Notee.colors.divider else Color(0xFFD9DDE4),
+        badgeBg = if (isDark) Notee.colors.insetBg else Color(0xFFE5E8ED),
+    )
+}
+
+@Composable
+internal fun SettingsFilterInput(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    inputTestTag: String? = null,
+) {
+    val shape = RoundedCornerShape(8.dp)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Notee.colors.insetBg)
+            .border(0.75.dp, Notee.colors.cardBorder, shape)
+            .padding(horizontal = 9.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(
+            imageVector = NoteeIconPack.Search,
+            contentDescription = null,
+            tint = Notee.colors.textHint,
+            modifier = Modifier.size(13.5.dp),
+        )
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (value.isEmpty()) {
+                Text(
+                    text = placeholder,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
+                )
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
+                cursorBrush = SolidColor(Notee.colors.accent),
+                modifier = if (inputTestTag != null) Modifier.fillMaxWidth().testTag(inputTestTag) else Modifier.fillMaxWidth(),
+            )
+        }
+        if (value.isNotEmpty()) {
+            NoteeIconButton(
+                icon = NoteeIconPack.X,
+                onClick = { onValueChange("") },
+                tooltip = Res.string.settings_search_clear_a11y,
+                size = 18.dp,
+                iconSize = 12.dp,
+                tint = Notee.colors.textMuted,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun SettingsEmptyNoticeCard(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(9.dp)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .border(0.75.dp, Notee.colors.cardBorder, shape)
+            .padding(horizontal = 12.dp, vertical = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
+        )
+    }
+}
+
+@Composable
+internal fun SettingsStatusPill(
+    text: String,
+    textColor: Color,
+    backgroundColor: Color,
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 999.dp,
+    fontSize: TextUnit = 10.5.sp,
+    fontWeight: FontWeight = FontWeight.SemiBold,
+    padding: PaddingValues = PaddingValues(horizontal = 6.dp, vertical = 1.dp),
+    borderColor: Color? = null,
+    borderWidth: Dp = 0.5.dp,
+    dotColor: Color? = null,
+    dotSize: Dp = 7.dp,
+    dotSpacing: Dp = 6.dp,
+    softWrap: Boolean = true,
+    overflow: TextOverflow = TextOverflow.Clip,
+) {
+    val shape = RoundedCornerShape(cornerRadius)
+    Row(
+        modifier = modifier
+            .clip(shape)
+            .background(backgroundColor)
+            .then(if (borderColor != null) Modifier.border(borderWidth, borderColor, shape) else Modifier)
+            .padding(padding),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = if (dotColor != null) Arrangement.spacedBy(dotSpacing) else Arrangement.Start,
+    ) {
+        if (dotColor != null) {
+            Box(Modifier.size(dotSize).clip(CircleShape).background(dotColor))
+        }
+        Text(
+            text = text,
+            maxLines = 1,
+            softWrap = softWrap,
+            overflow = overflow,
+            style = NoteeStyle().copy(fontSize = fontSize, fontWeight = fontWeight, color = textColor),
+        )
+    }
 }

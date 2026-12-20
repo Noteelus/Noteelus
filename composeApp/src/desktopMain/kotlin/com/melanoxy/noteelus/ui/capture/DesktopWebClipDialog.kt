@@ -3,16 +3,13 @@ package com.melanoxy.noteelus.ui.capture
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,9 +19,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -34,7 +28,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
 import com.melanoxy.noteelus.data.capture.CaptureDestinationKind
@@ -45,7 +38,6 @@ import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.notee.NoteeWebClipMode
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -99,188 +91,159 @@ internal fun DesktopWebClipDialog(
         }
     }
 
-    Window(
-        onCloseRequest = onDismiss,
-        visible = true,
+    CaptureThemedWindow(
         title = "Noteelus Webclip",
-        undecorated = true,
-        transparent = true,
-        resizable = false,
-        alwaysOnTop = true,
         state = windowState,
-        onPreviewKeyEvent = { ev ->
-            if (ev.type == KeyEventType.KeyDown && ev.key == Key.Escape) {
-                onDismiss()
-                true
-            } else false
-        },
+        appearance = appearance,
+        onCloseRequest = onDismiss,
+        onConfigureWindow = onConfigureWindow,
     ) {
-        androidx.compose.runtime.LaunchedEffect(window) {
-            onConfigureWindow()
-            kotlinx.coroutines.delay(50L)
-            onConfigureWindow()
+        DesktopWebClipContent(
+            url = url,
+            onUrlChange = { url = it; errorMsg = null },
+            title = title,
+            onTitleChange = { title = it },
+            mode = mode,
+            onModeChange = { mode = it },
+            destKind = destKind,
+            onDestKindChange = { destKind = it },
+            isWorking = isWorking,
+            errorMsg = errorMsg,
+            blockedLock = blockedLock,
+            password = password,
+            onPasswordChange = { password = it; errorMsg = null },
+            appLock = appLock,
+            vault = vault,
+            onSubmit = ::submit,
+            onUnlockSuccess = { blockedLock = null; password = ""; submit() },
+            onUnlockFailed = { errorMsg = it },
+            onRedirectPlain = { destKind = CaptureDestinationKind.INBOX; blockedLock = null },
+            onDismiss = onDismiss,
+            modifier = Modifier.fillMaxSize().padding(10.dp),
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun DesktopWebClipContent(
+    url: String,
+    onUrlChange: (String) -> Unit,
+    title: String,
+    onTitleChange: (String) -> Unit,
+    mode: NoteeWebClipMode,
+    onModeChange: (NoteeWebClipMode) -> Unit,
+    destKind: CaptureDestinationKind,
+    onDestKindChange: (CaptureDestinationKind) -> Unit,
+    isWorking: Boolean,
+    errorMsg: String?,
+    blockedLock: CaptureWriteResult?,
+    password: String,
+    onPasswordChange: (String) -> Unit,
+    appLock: AppLock?,
+    vault: ContainerVault?,
+    onSubmit: () -> Unit,
+    onUnlockSuccess: () -> Unit,
+    onUnlockFailed: (String) -> Unit,
+    onRedirectPlain: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .captureCardSurface(backgroundColor = Notee.colors.cardBg, borderColor = Notee.colors.borderSoft)
+            .onPreviewKeyEvent { ev ->
+                if (ev.type == KeyEventType.KeyDown && ev.key == Key.Escape) {
+                    onDismiss(); true
+                } else false
+            }
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = "Webclip Noteelus",
+            style = NoteeStyle().copy(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Notee.colors.text),
+        )
+
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            SmallActionChip("Carte visuelle", mode == NoteeWebClipMode.EASEL) {
+                onModeChange(NoteeWebClipMode.EASEL)
+            }
+            SmallActionChip("Article (Archive)", mode == NoteeWebClipMode.ARTICLE) {
+                onModeChange(NoteeWebClipMode.ARTICLE)
+            }
+            SmallActionChip("Signet", mode == NoteeWebClipMode.BOOKMARK) {
+                onModeChange(NoteeWebClipMode.BOOKMARK)
+            }
         }
-        NoteeTheme(
-            themeMode = appearance.themeMode,
-            darkBackground = appearance.darkBackground,
-            accent = appearance.accentColor,
+
+        Text(
+            text = when (mode) {
+                NoteeWebClipMode.EASEL -> "Sélectionnez une zone de la page web : la carte est sauvegardée hors-ligne et actualisable en 1 clic."
+                NoteeWebClipMode.ARTICLE -> "Extrait le contenu lisible en Markdown Notee avec images locales hors-ligne."
+                NoteeWebClipMode.BOOKMARK -> "Enregistre une carte lien enrichie (titre, extrait, miniature)."
+            },
+            style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textFaded),
+        )
+
+        CaptureTextInputBox(
+            value = url,
+            onValueChange = onUrlChange,
+            placeholder = "https://…",
+            backgroundColor = Notee.colors.insetBg,
+            borderColor = Notee.colors.borderSoft,
+            onSubmit = onSubmit,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        CaptureTextInputBox(
+            value = title,
+            onValueChange = onTitleChange,
+            placeholder = "Titre (auto si vide)…",
+            backgroundColor = Notee.colors.insetBgSoft,
+            borderColor = Notee.colors.borderSoft,
+            onSubmit = onSubmit,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        CaptureDestinationSelectorChips(
+            selectedKind = destKind,
+            onSelect = onDestKindChange,
+            labelStyle = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textFaded),
+            newNoteLabel = "Nouvelle",
+        )
+
+        blockedLock?.let { lock ->
+            InlineCaptureUnlockBar(
+                blocked = lock,
+                password = password,
+                onPasswordChange = onPasswordChange,
+                appLock = appLock,
+                vault = vault,
+                onUnlocked = onUnlockSuccess,
+                onUnlockFailed = onUnlockFailed,
+                onRedirectPlain = onRedirectPlain,
+            )
+        }
+
+        errorMsg?.let { Text(it, style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.error)) }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            val shape = RoundedCornerShape(14.dp)
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(10.dp)
-                    .shadow(16.dp, shape)
-                    .clip(shape)
-                    .background(Notee.colors.cardBg)
-                    .border(1.dp, Notee.colors.borderSoft, shape)
-                    .onPreviewKeyEvent { ev ->
-                        if (ev.type == KeyEventType.KeyDown && ev.key == Key.Escape) {
-                            onDismiss(); true
-                        } else false
-                    }
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(
-                    text = "Webclip Noteelus",
-                    style = NoteeStyle().copy(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Notee.colors.text),
-                )
-
-                // Mode selector
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SmallActionChip("Carte visuelle", mode == NoteeWebClipMode.EASEL) {
-                        mode = NoteeWebClipMode.EASEL
-                    }
-                    SmallActionChip("Article (Archive)", mode == NoteeWebClipMode.ARTICLE) {
-                        mode = NoteeWebClipMode.ARTICLE
-                    }
-                    SmallActionChip("Signet", mode == NoteeWebClipMode.BOOKMARK) {
-                        mode = NoteeWebClipMode.BOOKMARK
-                    }
-                }
-
-                Text(
-                    text = when (mode) {
-                        NoteeWebClipMode.EASEL -> "Sélectionnez une zone de la page web : la carte est sauvegardée hors-ligne et actualisable en 1 clic."
-                        NoteeWebClipMode.ARTICLE -> "Extrait le contenu lisible en Markdown Notee avec images locales hors-ligne."
-                        NoteeWebClipMode.BOOKMARK -> "Enregistre une carte lien enrichie (titre, extrait, miniature)."
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SmallActionChip("Annuler", isActive = false, onClick = onDismiss)
+                SmallActionChip(
+                    label = when {
+                        isWorking -> "Clip en cours…"
+                        mode == NoteeWebClipMode.EASEL -> "Choisir la zone"
+                        else -> "Enregistrer"
                     },
-                    style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textFaded),
+                    isActive = true,
+                    onClick = onSubmit,
                 )
-
-                // URL input
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Notee.colors.insetBg)
-                        .border(1.dp, Notee.colors.borderSoft, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 10.dp, vertical = 7.dp),
-                ) {
-                    if (url.isEmpty()) {
-                        Text("https://…", style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textFaded))
-                    }
-                    BasicTextField(
-                        value = url,
-                        onValueChange = { url = it; errorMsg = null },
-                        singleLine = true,
-                        textStyle = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
-                        cursorBrush = SolidColor(Notee.colors.accent),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .onPreviewKeyEvent { ev ->
-                                if (ev.type == KeyEventType.KeyDown &&
-                                    (ev.key == Key.Enter || ev.key == Key.NumPadEnter)
-                                ) {
-                                    submit()
-                                    true
-                                } else false
-                            },
-                    )
-                }
-
-                // Title input
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Notee.colors.insetBgSoft)
-                        .border(1.dp, Notee.colors.borderSoft, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 10.dp, vertical = 7.dp),
-                ) {
-                    if (title.isEmpty()) {
-                        Text("Titre (auto si vide)…", style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textFaded))
-                    }
-                    BasicTextField(
-                        value = title,
-                        onValueChange = { title = it },
-                        singleLine = true,
-                        textStyle = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
-                        cursorBrush = SolidColor(Notee.colors.accent),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .onPreviewKeyEvent { ev ->
-                                if (ev.type == KeyEventType.KeyDown &&
-                                    (ev.key == Key.Enter || ev.key == Key.NumPadEnter)
-                                ) {
-                                    submit()
-                                    true
-                                } else false
-                            },
-                    )
-                }
-
-                // Destination selector
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        "Vers :",
-                        style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textFaded),
-                        modifier = Modifier.align(Alignment.CenterVertically),
-                    )
-                    SmallActionChip("Inbox", destKind == CaptureDestinationKind.INBOX) { destKind = CaptureDestinationKind.INBOX }
-                    SmallActionChip("Note active", destKind == CaptureDestinationKind.ACTIVE_NOTE) { destKind = CaptureDestinationKind.ACTIVE_NOTE }
-                    SmallActionChip("Nouvelle", destKind == CaptureDestinationKind.NEW_NOTE) { destKind = CaptureDestinationKind.NEW_NOTE }
-                    SmallActionChip("Presse-papiers", destKind == CaptureDestinationKind.CLIPBOARD) { destKind = CaptureDestinationKind.CLIPBOARD }
-                }
-
-                blockedLock?.let { lock ->
-                    InlineCaptureUnlockBar(
-                        blocked = lock,
-                        password = password,
-                        onPasswordChange = { password = it; errorMsg = null },
-                        appLock = appLock,
-                        vault = vault,
-                        onUnlocked = { blockedLock = null; password = ""; submit() },
-                        onUnlockFailed = { errorMsg = it },
-                        onRedirectPlain = { destKind = CaptureDestinationKind.INBOX; blockedLock = null },
-                    )
-                }
-
-                errorMsg?.let { Text(it, style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.error)) }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SmallActionChip("Annuler", isActive = false, onClick = onDismiss)
-                        SmallActionChip(
-                            label = when {
-                                isWorking -> "Clip en cours…"
-                                mode == NoteeWebClipMode.EASEL -> "Choisir la zone"
-                                else -> "Enregistrer"
-                            },
-                            isActive = true,
-                            onClick = ::submit,
-                        )
-                    }
-                }
             }
         }
     }

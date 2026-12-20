@@ -23,8 +23,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -36,7 +34,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
 import com.melanoxy.noteelus.data.capture.DesktopGlobalHotkeyRegistry
@@ -46,7 +43,6 @@ import com.melanoxy.noteelus.data.keychain.KeychainPlatformActions
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import java.awt.Rectangle
 import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
@@ -97,50 +93,22 @@ internal fun DesktopClipboardPaletteWindow(
     var hoveredRowCenterY by remember(visible) { mutableStateOf<Int?>(null) }
     var paletteBounds by remember(visible) { mutableStateOf<Rectangle?>(null) }
     val allEntries by store.entriesFlow.collectAsState()
-    var semanticScores by remember(visible) { mutableStateOf<Map<String, Float>>(emptyMap()) }
-    LaunchedEffect(visible, query, allEntries, semanticSearch) {
-        val searchFn = semanticSearch
-        val trimmed = query.trim()
-        if (!visible || searchFn == null || trimmed.length < 2) {
-            semanticScores = emptyMap()
-        } else {
-            kotlinx.coroutines.delay(140L)
-            semanticScores = searchFn(trimmed, allEntries)
-        }
-    }
-    val lexicalFiltered = remember(allEntries, query) { store.search(query, allEntries) }
-    val (filtered, semanticOnlyIds) = remember<Pair<List<ClipboardEntry>, Set<String>>>(allEntries, query, lexicalFiltered, semanticScores) {
-        if (query.trim().length < 2 || semanticScores.isEmpty()) {
-            lexicalFiltered to emptySet()
-        } else {
-            val lexIds = lexicalFiltered.mapTo(HashSet()) { it.id }
-            val extra = allEntries
-                .filter { it.id !in lexIds && it.id in semanticScores }
-                .sortedByDescending { semanticScores[it.id] ?: 0f }
-            val ids = extra.mapTo(HashSet()) { it.id }
-            (lexicalFiltered + extra) to ids
-        }
-    }
+    val (filtered, semanticOnlyIds) = rememberFilteredClipboardEntries(
+        allEntries = allEntries,
+        query = query,
+        searchEntries = store::search,
+        semanticSearch = semanticSearch,
+    )
 
     LaunchedEffect(filtered.size) {
         if (selectedIndex > filtered.lastIndex) selectedIndex = filtered.lastIndex.coerceAtLeast(0)
     }
 
-    Window(
-        onCloseRequest = onDismiss,
-        visible = true,
+    CaptureThemedWindow(
         title = "Noteelus Presse-papiers",
-        undecorated = true,
-        transparent = true,
-        resizable = false,
-        alwaysOnTop = true,
         state = windowState,
-        onPreviewKeyEvent = { ev ->
-            if (ev.type == KeyEventType.KeyDown && ev.key == Key.Escape) {
-                onDismiss()
-                true
-            } else false
-        },
+        appearance = appearance,
+        onCloseRequest = onDismiss,
     ) {
         DisposableEffect(window) {
             fun syncBounds() {
@@ -155,7 +123,7 @@ internal fun DesktopClipboardPaletteWindow(
             val focusListener = object : WindowFocusListener {
                 override fun windowGainedFocus(e: WindowEvent?) = Unit
                 override fun windowLostFocus(e: WindowEvent?) {
-                    onDismiss()
+                    currentOnDismiss()
                 }
             }
             val compListener = object : ComponentAdapter() {
@@ -171,127 +139,36 @@ internal fun DesktopClipboardPaletteWindow(
             }
         }
 
-        NoteeTheme(
-            themeMode = appearance.themeMode,
-            darkBackground = appearance.darkBackground,
-            accent = appearance.accentColor,
-        ) {
-            val shape = RoundedCornerShape(14.dp)
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(10.dp)
-                    .shadow(16.dp, shape)
-                    .clip(shape)
-                    .background(Notee.colors.cardBg)
-                    .border(1.dp, Notee.colors.borderSoft, shape)
-                    .onPreviewKeyEvent { event ->
-                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                        val primary = if (KeychainPlatformActions.isMacOs) event.isMetaPressed else event.isCtrlPressed
-                        val current = filtered.getOrNull(selectedIndex)
-                        when {
-                            event.key == Key.Escape -> {
-                                onDismiss(); true
-                            }
-                            event.key == Key.DirectionDown -> {
-                                if (filtered.isNotEmpty()) selectedIndex = (selectedIndex + 1) % filtered.size
-                                true
-                            }
-                            event.key == Key.DirectionUp -> {
-                                if (filtered.isNotEmpty()) selectedIndex = if (selectedIndex <= 0) filtered.lastIndex else selectedIndex - 1
-                                true
-                            }
-                            event.key == Key.Enter && primary -> {
-                                current?.let { onSendToNoteelus(it); onDismiss() }
-                                true
-                            }
-                            event.key == Key.Enter -> {
-                                current?.let { onInsertAtCursor(it, event.isShiftPressed); onDismiss() }
-                                true
-                            }
-                            primary && event.key == Key.P -> {
-                                current?.let { store.togglePin(it.id) }
-                                true
-                            }
-                            primary && event.key == Key.Backspace -> {
-                                current?.let { store.delete(it.id) }
-                                true
-                            }
-                            else -> false
-                        }
-                    }
-                    .padding(12.dp),
-            ) {
-                if (isLockedHidden) {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(
-                            text = "Historique masqué tant que Noteelus est verrouillé",
-                            style = NoteeStyle().copy(fontSize = 13.sp, color = Notee.colors.text),
-                        )
-                        Box(Modifier.padding(top = 12.dp)) {
-                            SmallActionChip(label = "Ouvrir Noteelus", isActive = true) {
-                                onDismiss()
-                                onUnlockApp()
-                            }
-                        }
-                    }
-                } else {
-                    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ClipboardHistoryListContent(
-                            entries = filtered,
-                            query = query,
-                            onQueryChange = {
-                                query = it
-                                selectedIndex = 0
-                            },
-                            selectedIndex = selectedIndex,
-                            onSelectIndex = { selectedIndex = it },
-                            isPaused = isPaused,
-                            linkedNoteTitle = linkedNoteTitle,
-                            imageFileOf = store::imageFileOf,
-                            onCopyEntry = { entry, plain ->
-                                onCopyEntry(entry, plain)
-                                onDismiss()
-                            },
-                            onInsertAtCursor = { entry, plain ->
-                                onInsertAtCursor(entry, plain)
-                                onDismiss()
-                            },
-                            onTogglePin = { entry -> store.togglePin(entry.id) },
-                            onDeleteEntry = { entry -> store.delete(entry.id) },
-                            onTogglePaused = onTogglePaused,
-                            onClearUnpinned = store::clearUnpinned,
-                            autoFocusSearch = true,
-                            semanticEntryIds = semanticOnlyIds,
-                            onHoverEnter = { hoveredClipEntry = it },
-                            onHoverExit = { id -> if (hoveredClipEntry?.id == id) hoveredClipEntry = null },
-                            onHoverRowCenterY = { rowYDp ->
-                                hoveredRowCenterY = (paletteBounds?.y?.minus(10) ?: windowState.position.y.value.roundToInt()) + rowYDp
-                            },
-                            modifier = Modifier.weight(1f),
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(
-                                text = "Clic : copier · + / Entrée : écrire au curseur · ${if (KeychainPlatformActions.isMacOs) "Cmd" else "Ctrl"}+Entrée : Noteelus",
-                                style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textFaded),
-                            )
-                            Text(
-                                text = "${if (KeychainPlatformActions.isMacOs) "Cmd" else "Ctrl"}+P : épingler · Échap",
-                                style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textFaded),
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        DesktopClipboardPaletteContent(
+            isLockedHidden = isLockedHidden,
+            filtered = filtered,
+            query = query,
+            onQueryChange = {
+                query = it
+                selectedIndex = 0
+            },
+            selectedIndex = selectedIndex,
+            onSelectIndex = { selectedIndex = it },
+            isPaused = isPaused,
+            linkedNoteTitle = linkedNoteTitle,
+            semanticOnlyIds = semanticOnlyIds,
+            imageFileOf = store::imageFileOf,
+            onCopyEntry = onCopyEntry,
+            onInsertAtCursor = onInsertAtCursor,
+            onSendToNoteelus = onSendToNoteelus,
+            onTogglePin = { entry -> store.togglePin(entry.id) },
+            onDeleteEntry = { entry -> store.delete(entry.id) },
+            onTogglePaused = onTogglePaused,
+            onClearUnpinned = store::clearUnpinned,
+            onUnlockApp = onUnlockApp,
+            onDismiss = onDismiss,
+            onHoverEnter = { hoveredClipEntry = it },
+            onHoverExit = { id -> if (hoveredClipEntry?.id == id) hoveredClipEntry = null },
+            onHoverRowCenterY = { rowYDp ->
+                hoveredRowCenterY = (paletteBounds?.y?.minus(10) ?: windowState.position.y.value.roundToInt()) + rowYDp
+            },
+            modifier = Modifier.fillMaxSize().padding(10.dp),
+        )
     }
 
     DesktopClipboardHoverPreviewWindow(
@@ -305,4 +182,137 @@ internal fun DesktopClipboardPaletteWindow(
         onRevealFile = onRevealClipboardFile,
         onConfigureWindow = onConfigurePreviewWindow,
     )
+}
+
+@Composable
+internal fun DesktopClipboardPaletteContent(
+    isLockedHidden: Boolean,
+    filtered: List<ClipboardEntry>,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    selectedIndex: Int,
+    onSelectIndex: (Int) -> Unit,
+    isPaused: Boolean,
+    linkedNoteTitle: String?,
+    semanticOnlyIds: Set<String> = emptySet(),
+    imageFileOf: (ClipboardEntry) -> java.io.File?,
+    onCopyEntry: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
+    onInsertAtCursor: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
+    onSendToNoteelus: (ClipboardEntry) -> Unit,
+    onTogglePin: (ClipboardEntry) -> Unit,
+    onDeleteEntry: (ClipboardEntry) -> Unit,
+    onTogglePaused: () -> Unit,
+    onClearUnpinned: () -> Unit,
+    onUnlockApp: () -> Unit,
+    onDismiss: () -> Unit,
+    autoFocusSearch: Boolean = true,
+    onHoverEnter: (ClipboardEntry) -> Unit = {},
+    onHoverExit: (String) -> Unit = {},
+    onHoverRowCenterY: (Int) -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .captureCardSurface(backgroundColor = Notee.colors.cardBg, borderColor = Notee.colors.borderSoft)
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                val primary = if (KeychainPlatformActions.isMacOs) event.isMetaPressed else event.isCtrlPressed
+                val current = filtered.getOrNull(selectedIndex)
+                when {
+                    event.key == Key.Escape -> {
+                        onDismiss(); true
+                    }
+                    event.key == Key.DirectionDown -> {
+                        if (filtered.isNotEmpty()) onSelectIndex((selectedIndex + 1) % filtered.size)
+                        true
+                    }
+                    event.key == Key.DirectionUp -> {
+                        if (filtered.isNotEmpty()) onSelectIndex(if (selectedIndex <= 0) filtered.lastIndex else selectedIndex - 1)
+                        true
+                    }
+                    event.key == Key.Enter && primary -> {
+                        current?.let { onSendToNoteelus(it); onDismiss() }
+                        true
+                    }
+                    event.key == Key.Enter -> {
+                        current?.let { onInsertAtCursor(it, event.isShiftPressed); onDismiss() }
+                        true
+                    }
+                    primary && event.key == Key.P -> {
+                        current?.let(onTogglePin)
+                        true
+                    }
+                    primary && event.key == Key.Backspace -> {
+                        current?.let(onDeleteEntry)
+                        true
+                    }
+                    else -> false
+                }
+            }
+            .padding(12.dp),
+    ) {
+        if (isLockedHidden) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = "Historique masqué tant que Noteelus est verrouillé",
+                    style = NoteeStyle().copy(fontSize = 13.sp, color = Notee.colors.text),
+                )
+                Box(Modifier.padding(top = 12.dp)) {
+                    SmallActionChip(label = "Ouvrir Noteelus", isActive = true) {
+                        onDismiss()
+                        onUnlockApp()
+                    }
+                }
+            }
+        } else {
+            Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ClipboardHistoryListContent(
+                    entries = filtered,
+                    query = query,
+                    onQueryChange = onQueryChange,
+                    selectedIndex = selectedIndex,
+                    onSelectIndex = onSelectIndex,
+                    isPaused = isPaused,
+                    linkedNoteTitle = linkedNoteTitle,
+                    imageFileOf = imageFileOf,
+                    onCopyEntry = { entry, plain ->
+                        onCopyEntry(entry, plain)
+                        onDismiss()
+                    },
+                    onInsertAtCursor = { entry, plain ->
+                        onInsertAtCursor(entry, plain)
+                        onDismiss()
+                    },
+                    onTogglePin = onTogglePin,
+                    onDeleteEntry = onDeleteEntry,
+                    onTogglePaused = onTogglePaused,
+                    onClearUnpinned = onClearUnpinned,
+                    autoFocusSearch = autoFocusSearch,
+                    semanticEntryIds = semanticOnlyIds,
+                    onHoverEnter = onHoverEnter,
+                    onHoverExit = onHoverExit,
+                    onHoverRowCenterY = onHoverRowCenterY,
+                    modifier = Modifier.weight(1f),
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = "Clic : copier · + / Entrée : écrire au curseur · ${if (KeychainPlatformActions.isMacOs) "Cmd" else "Ctrl"}+Entrée : Noteelus",
+                        style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textFaded),
+                    )
+                    Text(
+                        text = "${if (KeychainPlatformActions.isMacOs) "Cmd" else "Ctrl"}+P : épingler · Échap",
+                        style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textFaded),
+                    )
+                }
+            }
+        }
+    }
 }

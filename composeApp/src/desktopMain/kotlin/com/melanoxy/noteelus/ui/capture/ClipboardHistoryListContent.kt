@@ -10,8 +10,8 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,37 +28,27 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.roundToInt
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardEntry
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardItemKind
-import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ClipboardPaste
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileSymlink
@@ -68,17 +57,14 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pin
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.PinFilled
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.Search
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.semantic_badge_text
 import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.skia.Image as SkiaImage
 import java.io.File
+import kotlin.math.roundToInt
 
 @Composable
 internal fun ClipboardHistoryListContent(
@@ -122,11 +108,32 @@ internal fun ClipboardHistoryListContent(
         verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
     ) {
         if (compact) {
-            CompactClipboardSearchBar(
+            val searchBg = if (Notee.colors.isDark) {
+                Notee.colors.windowBg.copy(alpha = 0.7f)
+            } else {
+                Notee.colors.windowBg.copy(alpha = 0.9f)
+            }
+            CaptureSearchBar(
                 query = query,
                 onQueryChange = onQueryChange,
-                shortcutHint = shortcutHint,
+                placeholder = "Rechercher…",
+                backgroundColor = searchBg,
+                cornerRadius = 7.dp,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                iconSize = 13.dp,
+                iconTint = Notee.colors.textHint,
+                placeholderColor = Notee.colors.textHint,
                 focusRequester = focusRequester,
+                modifier = Modifier.fillMaxWidth(),
+                trailing = if (!shortcutHint.isNullOrBlank()) {
+                    {
+                        Text(
+                            text = shortcutHint,
+                            style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textHint),
+                            maxLines = 1,
+                        )
+                    }
+                } else null,
             )
         } else {
             // Search & controls header
@@ -135,40 +142,18 @@ internal fun ClipboardHistoryListContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Notee.colors.insetBg)
-                        .border(1.dp, Notee.colors.borderSoft, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 10.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Icon(
-                        imageVector = NoteeIconPack.Search,
-                        contentDescription = null,
-                        tint = Notee.colors.textFaded,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Box(modifier = Modifier.weight(1f)) {
-                            if (query.isEmpty()) {
-                            Text(
-                                text = "Rechercher dans le presse-papiers…",
-                                style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textFaded),
-                                maxLines = 1,
-                            )
-                        }
-                        BasicTextField(
-                            value = query,
-                            onValueChange = onQueryChange,
-                            singleLine = true,
-                            textStyle = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
-                            cursorBrush = SolidColor(Notee.colors.accent),
-                            modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
-                        )
-                    }
-                }
+                CaptureSearchBar(
+                    query = query,
+                    onQueryChange = onQueryChange,
+                    placeholder = "Rechercher dans le presse-papiers…",
+                    backgroundColor = Notee.colors.insetBg,
+                    borderColor = Notee.colors.borderSoft,
+                    iconSize = 14.dp,
+                    iconTint = Notee.colors.textFaded,
+                    placeholderColor = Notee.colors.textFaded,
+                    focusRequester = focusRequester,
+                    modifier = Modifier.weight(1f),
+                )
 
                 SmallActionChip(
                     label = if (isPaused) "Reprendre" else "Pause",
@@ -212,45 +197,24 @@ internal fun ClipboardHistoryListContent(
                 verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp),
             ) {
                 itemsIndexed(entries, key = { _, e -> e.id }) { index, entry ->
-                    val imgFile = if (entry.kind == ClipboardItemKind.IMAGE) imageFileOf(entry) else null
-                    val isSemantic = entry.id in semanticEntryIds
-                    if (compact) {
-                        CompactClipboardEntryRow(
-                            entry = entry,
-                            index = index,
-                            isSelected = index == selectedIndex,
-                            isSemanticOnly = isSemantic,
-                            imageFile = imgFile,
-                            onHoverEnter = { onHoverEnter(entry) },
-                            onHoverExit = { onHoverExit(entry.id) },
-                            onHoverRowCenterY = onHoverRowCenterY,
-                            onClick = {
-                                onSelectIndex(index)
-                                onCopyEntry(entry, false)
-                            },
-                            onInsertAtCursor = { onInsertAtCursor(entry, false) },
-                            onTogglePin = { onTogglePin(entry) },
-                            onDelete = { onDeleteEntry(entry) },
-                        )
-                    } else {
-                        ClipboardEntryRow(
-                            entry = entry,
-                            index = index,
-                            isSelected = index == selectedIndex,
-                            isSemanticOnly = isSemantic,
-                            imageFile = imgFile,
-                            onHoverEnter = { onHoverEnter(entry) },
-                            onHoverExit = { onHoverExit(entry.id) },
-                            onHoverRowCenterY = onHoverRowCenterY,
-                            onClick = {
-                                onSelectIndex(index)
-                                onCopyEntry(entry, false)
-                            },
-                            onInsertAtCursor = { onInsertAtCursor(entry, false) },
-                            onTogglePin = { onTogglePin(entry) },
-                            onDelete = { onDeleteEntry(entry) },
-                        )
-                    }
+                    ClipboardEntryRow(
+                        entry = entry,
+                        index = index,
+                        isSelected = index == selectedIndex,
+                        isSemanticOnly = entry.id in semanticEntryIds,
+                        compact = compact,
+                        imageFile = if (entry.kind == ClipboardItemKind.IMAGE) imageFileOf(entry) else null,
+                        onHoverEnter = { onHoverEnter(entry) },
+                        onHoverExit = { onHoverExit(entry.id) },
+                        onHoverRowCenterY = onHoverRowCenterY,
+                        onClick = {
+                            onSelectIndex(index)
+                            onCopyEntry(entry, false)
+                        },
+                        onInsertAtCursor = { onInsertAtCursor(entry, false) },
+                        onTogglePin = { onTogglePin(entry) },
+                        onDelete = { onDeleteEntry(entry) },
+                    )
                 }
             }
         }
@@ -263,223 +227,6 @@ internal fun ClipboardHistoryListContent(
                 onTogglePaused = onTogglePaused,
                 onClearUnpinned = onClearUnpinned,
             )
-        }
-    }
-}
-
-@Composable
-private fun CompactClipboardSearchBar(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    shortcutHint: String?,
-    focusRequester: FocusRequester,
-) {
-    val bg = if (Notee.colors.isDark) {
-        Notee.colors.windowBg.copy(alpha = 0.7f)
-    } else {
-        Notee.colors.windowBg.copy(alpha = 0.9f)
-    }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(7.dp))
-            .background(bg)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Icon(
-            imageVector = NoteeIconPack.Search,
-            contentDescription = null,
-            tint = Notee.colors.textHint,
-            modifier = Modifier.size(13.dp),
-        )
-        Box(modifier = Modifier.weight(1f)) {
-            if (query.isEmpty()) {
-                Text(
-                    text = "Rechercher…",
-                    style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
-                    maxLines = 1,
-                )
-            }
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                singleLine = true,
-                textStyle = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
-                cursorBrush = SolidColor(Notee.colors.accent),
-                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
-            )
-        }
-        if (!shortcutHint.isNullOrBlank()) {
-            Text(
-                text = shortcutHint,
-                style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textHint),
-                maxLines = 1,
-            )
-        }
-    }
-}
-
-@Composable
-private fun CompactClipboardEntryRow(
-    entry: ClipboardEntry,
-    index: Int,
-    isSelected: Boolean,
-    isSemanticOnly: Boolean,
-    imageFile: File?,
-    onHoverEnter: () -> Unit,
-    onHoverExit: () -> Unit,
-    onHoverRowCenterY: (Int) -> Unit,
-    onClick: () -> Unit,
-    onInsertAtCursor: () -> Unit,
-    onTogglePin: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    val density = LocalDensity.current
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
-    var rowCenterYDp by remember(entry.id) { mutableIntStateOf(0) }
-    LaunchedEffect(hovered, entry.id) {
-        if (hovered) {
-            if (rowCenterYDp > 0) onHoverRowCenterY(rowCenterYDp)
-            onHoverEnter()
-        } else {
-            onHoverExit()
-        }
-    }
-    DisposableEffect(entry.id) {
-        onDispose { onHoverExit() }
-    }
-    val thumb by produceState<ImageBitmap?>(null, imageFile?.absolutePath) {
-        value = if (imageFile == null) null else withContext(Dispatchers.IO) {
-            runCatching { SkiaImage.makeFromEncoded(imageFile.readBytes()).toComposeImageBitmap() }.getOrNull()
-        }
-    }
-    val metaLine = remember(entry.sourceApp, entry.createdAtMs) {
-        listOfNotNull(
-            entry.sourceApp?.takeIf { it.isNotBlank() },
-            formatRelativeAge(entry.createdAtMs),
-        ).joinToString(" · ")
-    }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .onGloballyPositioned { coords ->
-                rowCenterYDp = ((coords.positionInWindow().y + coords.size.height / 2f) / density.density).roundToInt()
-            }
-            .clip(RoundedCornerShape(6.dp))
-            .background(if (isSelected || hovered) Notee.colors.menuLit else Color.Transparent)
-            .hoverable(interaction)
-            .clickable(onClick = onClick)
-            .pointerHoverIcon(PointerIcon.Hand)
-            .padding(horizontal = 8.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
-    ) {
-        Box(modifier = Modifier.width(16.dp), contentAlignment = Alignment.Center) {
-            if (index in 0..8) {
-                Text(
-                    text = "${index + 1}",
-                    textAlign = TextAlign.Center,
-                    style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textHint),
-                )
-            }
-        }
-
-        if (thumb != null) {
-            Image(
-                bitmap = thumb!!,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(24.dp).clip(RoundedCornerShape(4.dp)),
-            )
-        }
-
-        Column(modifier = Modifier.weight(1f)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                Text(
-                    text = entry.previewTitle,
-                    style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Normal, color = Notee.colors.text),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (isSemanticOnly) {
-                    SemanticClipboardBadge()
-                }
-            }
-            Text(
-                text = metaLine,
-                style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textHint),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-
-        if (hovered || isSelected) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(1.dp),
-            ) {
-                CompactRowIcon(
-                    icon = ActionbarIconPack.Plus,
-                    tint = Notee.colors.accent,
-                    tooltip = "Écrire au curseur",
-                    testTag = "clipboard_row_insert_${entry.id}",
-                    onClick = onInsertAtCursor,
-                )
-                CompactRowIcon(
-                    icon = if (entry.isPinned) ActionbarIconPack.PinFilled else ActionbarIconPack.Pin,
-                    tint = if (entry.isPinned) Notee.colors.accent else Notee.colors.textMuted,
-                    tooltip = if (entry.isPinned) "Désépingler" else "Épingler",
-                    onClick = onTogglePin,
-                )
-                CompactRowIcon(
-                    icon = ActionbarIconPack.Trash,
-                    tint = Notee.colors.textMuted,
-                    tooltip = "Supprimer",
-                    onClick = onDelete,
-                )
-            }
-        } else if (entry.isPinned) {
-            CompactRowIcon(
-                icon = ActionbarIconPack.PinFilled,
-                tint = Notee.colors.accent,
-                tooltip = "Désépingler",
-                onClick = onTogglePin,
-            )
-        }
-    }
-}
-
-@Composable
-private fun CompactRowIcon(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    tint: Color,
-    tooltip: String? = null,
-    testTag: String? = null,
-    onClick: () -> Unit,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
-    NoteeTooltip(labelResourceId = null, label = tooltip) {
-        Box(
-            modifier = Modifier
-                .size(22.dp)
-                .clip(RoundedCornerShape(5.dp))
-                .background(if (hovered) Notee.colors.menuLit else Color.Transparent)
-                .hoverable(interaction)
-                .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
-                .clickable(onClick = onClick)
-                .pointerHoverIcon(PointerIcon.Hand),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(13.dp))
         }
     }
 }
@@ -511,43 +258,30 @@ private fun CompactClipboardFooter(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CompactTextButton(
+            CaptureHoverTextButton(
                 label = if (isPaused) "Reprendre" else "Pause",
-                isHighlighted = isPaused,
+                textColor = if (isPaused) Notee.colors.accent else Notee.colors.textMuted,
+                hoverTextColor = if (isPaused) Notee.colors.accent else Notee.colors.text,
+                hoverBg = Color.Transparent,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 11.sp,
+                cornerRadius = 4.dp,
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
                 onClick = onTogglePaused,
             )
-            CompactTextButton(
+            CaptureHoverTextButton(
                 label = "Vider",
-                isHighlighted = false,
+                textColor = Notee.colors.textMuted,
+                hoverTextColor = Notee.colors.text,
+                hoverBg = Color.Transparent,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 11.sp,
+                cornerRadius = 4.dp,
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
                 onClick = onClearUnpinned,
             )
         }
     }
-}
-
-@Composable
-private fun CompactTextButton(
-    label: String,
-    isHighlighted: Boolean,
-    onClick: () -> Unit,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
-    val color = when {
-        isHighlighted -> Notee.colors.accent
-        hovered -> Notee.colors.text
-        else -> Notee.colors.textMuted
-    }
-    Text(
-        text = label,
-        style = NoteeStyle().copy(fontSize = 11.sp, color = color),
-        modifier = Modifier
-            .clip(RoundedCornerShape(4.dp))
-            .hoverable(interaction)
-            .clickable(onClick = onClick)
-            .pointerHoverIcon(PointerIcon.Hand)
-            .padding(horizontal = 4.dp, vertical = 2.dp),
-    )
 }
 
 @Composable
@@ -556,6 +290,7 @@ private fun ClipboardEntryRow(
     index: Int,
     isSelected: Boolean,
     isSemanticOnly: Boolean,
+    compact: Boolean,
     imageFile: File?,
     onHoverEnter: () -> Unit,
     onHoverExit: () -> Unit,
@@ -569,7 +304,7 @@ private fun ClipboardEntryRow(
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     var rowCenterYDp by remember(entry.id) { mutableIntStateOf(0) }
-    LaunchedEffect(hovered, entry.id) {
+    LaunchedEffect(hovered, entry.id, rowCenterYDp) {
         if (hovered) {
             if (rowCenterYDp > 0) onHoverRowCenterY(rowCenterYDp)
             onHoverEnter()
@@ -580,18 +315,14 @@ private fun ClipboardEntryRow(
     DisposableEffect(entry.id) {
         onDispose { onHoverExit() }
     }
-    val thumb by produceState<ImageBitmap?>(null, imageFile?.absolutePath) {
-        value = if (imageFile == null) null else withContext(Dispatchers.IO) {
-            runCatching { SkiaImage.makeFromEncoded(imageFile.readBytes()).toComposeImageBitmap() }.getOrNull()
-        }
-    }
-    val shape = RoundedCornerShape(8.dp)
+    val thumb = rememberSkiaImageBitmap(imageFile)
+    val shape = RoundedCornerShape(if (compact) 6.dp else 8.dp)
     val bg = when {
+        compact -> if (isSelected || hovered) Notee.colors.menuLit else Color.Transparent
         isSelected -> Notee.colors.accent.copy(alpha = 0.14f)
         hovered -> Notee.colors.menuLit
         else -> Notee.colors.insetBgSoft
     }
-    val border = if (isSelected) Notee.colors.accent.copy(alpha = 0.45f) else Notee.colors.borderSoft
 
     Row(
         modifier = Modifier
@@ -601,22 +332,39 @@ private fun ClipboardEntryRow(
             }
             .clip(shape)
             .background(bg)
-            .border(1.dp, border, shape)
+            .then(
+                if (!compact) {
+                    val border = if (isSelected) Notee.colors.accent.copy(alpha = 0.45f) else Notee.colors.borderSoft
+                    Modifier.border(1.dp, border, shape)
+                } else Modifier
+            )
             .hoverable(interaction)
             .clickable(onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = 8.dp, vertical = if (compact) 5.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 7.dp else 8.dp),
     ) {
+        if (compact) {
+            Box(modifier = Modifier.width(16.dp), contentAlignment = Alignment.Center) {
+                if (index in 0..8) {
+                    Text(
+                        text = "${index + 1}",
+                        textAlign = TextAlign.Center,
+                        style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textHint),
+                    )
+                }
+            }
+        }
+
         if (thumb != null) {
             Image(
-                bitmap = thumb!!,
+                bitmap = thumb,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(32.dp).clip(RoundedCornerShape(4.dp)),
+                modifier = Modifier.size(if (compact) 24.dp else 32.dp).clip(RoundedCornerShape(4.dp)),
             )
-        } else {
+        } else if (!compact) {
             Icon(
                 imageVector = when (entry.kind) {
                     ClipboardItemKind.TEXT -> ActionbarIconPack.ClipboardPaste
@@ -631,32 +379,42 @@ private fun ClipboardEntryRow(
         }
 
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = entry.previewTitle,
-                style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.text, fontWeight = FontWeight.Medium),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                entry.sourceApp?.takeIf { it.isNotBlank() }?.let { app ->
+            if (compact) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
                     Text(
-                        text = app,
-                        style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textFaded),
+                        text = entry.previewTitle,
+                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Normal, color = Notee.colors.text),
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
+                    if (isSemanticOnly) SemanticClipboardBadge()
                 }
+                val metaLine = remember(entry.sourceApp, entry.createdAtMs) {
+                    listOfNotNull(entry.sourceApp?.takeIf { it.isNotBlank() }, formatRelativeAge(entry.createdAtMs)).joinToString(" · ")
+                }
+                Text(metaLine, style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textHint), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            } else {
                 Text(
-                    text = formatRelativeAge(entry.createdAtMs),
-                    style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textFaded),
-                    maxLines = 1,
+                    text = entry.previewTitle,
+                    style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.text, fontWeight = FontWeight.Medium),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                if (isSemanticOnly) {
-                    SemanticClipboardBadge()
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    entry.sourceApp?.takeIf { it.isNotBlank() }?.let { app ->
+                        Text(app, style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textFaded), maxLines = 1)
+                    }
+                    Text(formatRelativeAge(entry.createdAtMs), style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textFaded), maxLines = 1)
+                    if (isSemanticOnly) SemanticClipboardBadge()
                 }
             }
         }
 
-        if (index in 0..8) {
+        if (!compact && index in 0..8) {
             Text(
                 text = "${index + 1}",
                 style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textFaded),
@@ -667,47 +425,41 @@ private fun ClipboardEntryRow(
             )
         }
 
-        MiniRowIcon(
-            icon = ActionbarIconPack.Plus,
-            tint = Notee.colors.accent,
-            tooltip = "Écrire au curseur",
-            testTag = "clipboard_row_insert_${entry.id}",
-            onClick = onInsertAtCursor,
-        )
-        MiniRowIcon(
-            icon = if (entry.isPinned) ActionbarIconPack.PinFilled else ActionbarIconPack.Pin,
-            tint = if (entry.isPinned) Notee.colors.accent else Notee.colors.textFaded,
-            tooltip = if (entry.isPinned) "Désépingler" else "Épingler",
-            onClick = onTogglePin,
-        )
-        MiniRowIcon(
-            icon = ActionbarIconPack.Trash,
-            tint = Notee.colors.textFaded,
-            tooltip = "Supprimer",
-            onClick = onDelete,
-        )
-    }
-}
+        @Composable
+        fun rowIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, tooltip: String, tag: String? = null, onAction: () -> Unit) {
+            CaptureIconButton(
+                icon = icon,
+                onClick = onAction,
+                size = if (compact) 22.dp else 24.dp,
+                iconSize = 13.dp,
+                cornerRadius = if (compact) 5.dp else 6.dp,
+                tint = tint,
+                hoverTint = tint,
+                hoverBg = if (compact) Notee.colors.menuLit else Color.Transparent,
+                tooltip = tooltip,
+                testTag = tag,
+            )
+        }
 
-@Composable
-private fun MiniRowIcon(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    tint: androidx.compose.ui.graphics.Color,
-    tooltip: String? = null,
-    testTag: String? = null,
-    onClick: () -> Unit,
-) {
-    NoteeTooltip(labelResourceId = null, label = tooltip) {
-        Box(
-            modifier = Modifier
-                .size(24.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
-                .clickable(onClick = onClick)
-                .pointerHoverIcon(PointerIcon.Hand),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(13.dp))
+        if (!compact || hovered || isSelected) {
+            val iconTint = if (compact) Notee.colors.textMuted else Notee.colors.textFaded
+            val rowIcons: @Composable () -> Unit = {
+                rowIcon(ActionbarIconPack.Plus, Notee.colors.accent, "Écrire au curseur", "clipboard_row_insert_${entry.id}", onInsertAtCursor)
+                rowIcon(
+                    if (entry.isPinned) ActionbarIconPack.PinFilled else ActionbarIconPack.Pin,
+                    if (entry.isPinned) Notee.colors.accent else iconTint,
+                    if (entry.isPinned) "Désépingler" else "Épingler",
+                    onAction = onTogglePin,
+                )
+                rowIcon(ActionbarIconPack.Trash, iconTint, "Supprimer", onAction = onDelete)
+            }
+            if (compact) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(1.dp)) { rowIcons() }
+            } else {
+                rowIcons()
+            }
+        } else if (entry.isPinned) {
+            rowIcon(ActionbarIconPack.PinFilled, Notee.colors.accent, "Désépingler", onAction = onTogglePin)
         }
     }
 }

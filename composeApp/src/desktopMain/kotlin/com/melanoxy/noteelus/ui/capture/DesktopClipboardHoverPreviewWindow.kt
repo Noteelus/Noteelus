@@ -1,7 +1,6 @@
 package com.melanoxy.noteelus.ui.capture
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,9 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -32,7 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -41,12 +36,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -56,31 +48,23 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
 import com.melanoxy.noteelus.data.capture.TrayAnchorRect
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardEntry
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardItemKind
-import com.melanoxy.noteelus.data.keychain.KeychainPlatformActions
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowsDiagonal
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ExternalLink
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Files
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.PinFilled
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.NoteeTheme
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
-import org.jetbrains.skia.Image as SkiaImage
 import java.awt.Desktop
 import java.awt.MouseInfo
 import java.awt.Point
@@ -343,23 +327,20 @@ internal fun DesktopClipboardHoverPreviewWindow(
             if (displayed == null) delay(150L)
             displayed = entry
         } else if (!isPreviewHovered) {
-            delay(420L)
-            while (displayed != null) {
+            fun isPointerInside(): Boolean {
                 val ptr = runCatching { MouseInfo.getPointerInfo()?.location }.getOrNull()
                 val curPreview = latestPreviewBounds
                 val curHost = latestHostBounds
-                val stillInside = isPreviewHovered ||
+                return isPreviewHovered ||
                     (curPreview != null && curHost != null && isPointerInHoverPreviewOrBridge(ptr, curPreview, curHost))
-                if (stillInside) {
+            }
+            delay(420L)
+            while (displayed != null) {
+                if (isPointerInside()) {
                     delay(80L)
                 } else {
                     delay(180L)
-                    val retryPtr = runCatching { MouseInfo.getPointerInfo()?.location }.getOrNull()
-                    val retryPreview = latestPreviewBounds
-                    val retryHost = latestHostBounds
-                    val retryInside = isPreviewHovered ||
-                        (retryPreview != null && retryHost != null && isPointerInHoverPreviewOrBridge(retryPtr, retryPreview, retryHost))
-                    if (!retryInside) break
+                    if (!isPointerInside()) break
                 }
             }
             if (!isPreviewHovered) {
@@ -417,72 +398,34 @@ internal fun DesktopClipboardHoverPreviewWindow(
         scrollState.scrollTo(0)
     }
 
-    val imageFile = remember(active.id) {
-        if (active.kind == ClipboardItemKind.IMAGE) imageFileOf(active) else null
-    }
-    val previewBitmap by produceState<ImageBitmap?>(null, imageFile?.absolutePath) {
-        value = if (imageFile == null) null else withContext(Dispatchers.IO) {
-            runCatching { SkiaImage.makeFromEncoded(imageFile.readBytes()).toComposeImageBitmap() }.getOrNull()
-        }
-    }
-    val imageSizeBytes = remember(imageFile?.absolutePath) {
-        imageFile?.takeIf { it.isFile }?.length() ?: 0L
-    }
+    val imagePreview = rememberClipboardImagePreview(active, imageFileOf)
 
-    Window(
-        onCloseRequest = {},
-        visible = true,
+    CaptureThemedWindow(
         title = "Aperçu presse-papiers",
-        undecorated = true,
-        transparent = true,
-        resizable = false,
-        alwaysOnTop = true,
-        focusable = false,
         state = windowState,
+        appearance = appearance,
+        onCloseRequest = {},
+        focusable = false,
+        onConfigureWindow = onConfigureWindow,
+        onEscape = null,
     ) {
-        remember(window) {
-            if (!KeychainPlatformActions.isMacOs && !window.isDisplayable) {
-                runCatching { window.type = java.awt.Window.Type.UTILITY }
-            }
-            Unit
-        }
-        LaunchedEffect(window) {
-            onConfigureWindow()
-            delay(50L)
-            onConfigureWindow()
-        }
-        NoteeTheme(
-            themeMode = appearance.themeMode,
-            darkBackground = appearance.darkBackground,
-            accent = appearance.accentColor,
+        remember(window) { configureUtilityWindowTypeIfNeeded(window); Unit }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .trackPointerHover(Unit) { isPreviewHovered = it }
+                .padding(HoverPreviewShadowPad),
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pointerInput(Unit) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                when (event.type) {
-                                    PointerEventType.Enter, PointerEventType.Move -> isPreviewHovered = true
-                                    PointerEventType.Exit -> isPreviewHovered = false
-                                }
-                            }
-                        }
-                    }
-                    .padding(HoverPreviewShadowPad),
-            ) {
-                ClipboardHoverPreviewCard(
-                    entry = active,
-                    previewBitmap = previewBitmap,
-                    imageSizeBytes = imageSizeBytes,
-                    scrollState = scrollState,
-                    onOpenUrl = onOpenUrl,
-                    onExpandEntry = onExpandEntry,
-                    onRevealFile = onRevealFile,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
+            ClipboardHoverPreviewCard(
+                entry = active,
+                previewBitmap = imagePreview.bitmap,
+                imageSizeBytes = imagePreview.sizeBytes,
+                scrollState = scrollState,
+                onOpenUrl = onOpenUrl,
+                onExpandEntry = onExpandEntry,
+                onRevealFile = onRevealFile,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
     }
 }
@@ -578,25 +521,23 @@ internal fun ClipboardHoverPreviewCard(
     onRevealFile: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val active = entry
-    val shape = RoundedCornerShape(12.dp)
     Column(
         modifier = modifier
-            .captureWindowShadow(
+            .captureFloatingCardSurface(
                 cornerRadius = 12.dp,
                 isDark = Notee.colors.isDark,
+                backgroundColor = Notee.colors.menuBg,
+                borderColor = Notee.colors.menuBorder,
                 ambientSigma = 8.dp,
                 ambientOffsetY = 5.dp,
                 contactSigma = 2.5.dp,
                 contactOffsetY = 1.5.dp,
             )
-            .clip(shape)
-            .background(Notee.colors.menuBg)
-            .border(0.5.dp, Notee.colors.menuBorder, shape)
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        val offerExpand = shouldOfferExpandInHover(active, scrollState.maxValue > 0)
+    val active = entry
+    val offerExpand = shouldOfferExpandInHover(active, scrollState.maxValue > 0)
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -697,36 +638,27 @@ internal fun ClipboardHoverPreviewCard(
                 val normalizedUrl = normalizePreviewUrl(rawUrl)
                 val urlHoverSource = remember { MutableInteractionSource() }
                 val isUrlHovered by urlHoverSource.collectIsHoveredAsState()
-                Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(scrollState)
-                            .padding(end = if (scrollState.maxValue > 0) 8.dp else 0.dp),
-                    ) {
-                        Text(
-                            text = rawUrl,
-                            style = NoteeStyle().copy(
-                                fontSize = 12.sp,
-                                lineHeight = 17.sp,
-                                color = Notee.colors.link,
-                                textDecoration = if (isUrlHovered) TextDecoration.Underline else TextDecoration.None,
-                            ),
-                            modifier = if (normalizedUrl != null) {
-                                Modifier
-                                    .fillMaxWidth()
-                                    .hoverable(urlHoverSource)
-                                    .pointerHoverIcon(PointerIcon.Hand)
-                                    .clickable { onOpenUrl(normalizedUrl) }
-                            } else Modifier.fillMaxWidth(),
-                        )
-                    }
-                    if (scrollState.maxValue > 0) {
-                        VerticalScrollbar(
-                            adapter = rememberScrollbarAdapter(scrollState),
-                            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
-                        )
-                    }
+                ClipboardScrollableBox(
+                    scrollState = scrollState,
+                    scrollbarGap = 8.dp,
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                ) {
+                    Text(
+                        text = rawUrl,
+                        style = NoteeStyle().copy(
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            color = Notee.colors.link,
+                            textDecoration = if (isUrlHovered) TextDecoration.Underline else TextDecoration.None,
+                        ),
+                        modifier = if (normalizedUrl != null) {
+                            Modifier
+                                .fillMaxWidth()
+                                .hoverable(urlHoverSource)
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .clickable { onOpenUrl(normalizedUrl) }
+                        } else Modifier.fillMaxWidth(),
+                    )
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -779,33 +711,24 @@ internal fun ClipboardHoverPreviewCard(
                         onOpenUrl = onOpenUrl,
                     )
                 }
-                Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(scrollState)
-                            .padding(end = if (scrollState.maxValue > 0) 8.dp else 0.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
+                ClipboardScrollableBox(
+                    scrollState = scrollState,
+                    scrollbarGap = 8.dp,
+                    verticalSpacing = 6.dp,
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                ) {
+                    Text(
+                        text = linkedText,
+                        style = NoteeStyle().copy(
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            color = Notee.colors.text,
+                        ),
+                    )
+                    if (isTruncated) {
                         Text(
-                            text = linkedText,
-                            style = NoteeStyle().copy(
-                                fontSize = 12.sp,
-                                lineHeight = 17.sp,
-                                color = Notee.colors.text,
-                            ),
-                        )
-                        if (isTruncated) {
-                            Text(
-                                text = "Aperçu limité aux $PREVIEW_MAX_CHARS premiers caractères…",
-                                style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
-                            )
-                        }
-                    }
-                    if (scrollState.maxValue > 0) {
-                        VerticalScrollbar(
-                            adapter = rememberScrollbarAdapter(scrollState),
-                            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+                            text = "Aperçu limité aux $PREVIEW_MAX_CHARS premiers caractères…",
+                            style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
                         )
                     }
                 }
@@ -840,78 +763,31 @@ internal fun ClipboardHoverPreviewCard(
             }
 
             ClipboardItemKind.FILES -> {
-                Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(scrollState)
-                            .padding(end = if (scrollState.maxValue > 0) 8.dp else 0.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        active.filePaths.take(100).forEach { path ->
-                            val f = File(path)
-                            val canReveal = remember(path) { f.exists() || f.parentFile?.isDirectory == true }
-                            val rowHover = remember { MutableInteractionSource() }
-                            val isRowHovered by rowHover.collectIsHoveredAsState()
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(5.dp))
-                                    .then(
-                                        if (isRowHovered && canReveal) Modifier.background(Notee.colors.menuLit) else Modifier
-                                    )
-                                    .then(
-                                        if (canReveal) {
-                                            Modifier
-                                                .hoverable(rowHover)
-                                                .pointerHoverIcon(PointerIcon.Hand)
-                                                .clickable { onRevealFile(path) }
-                                        } else Modifier
-                                    )
-                                    .padding(horizontal = 4.dp, vertical = 3.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Icon(
-                                    imageVector = ActionbarIconPack.Files,
-                                    contentDescription = null,
-                                    tint = if (isRowHovered && canReveal) Notee.colors.accent else Notee.colors.textMuted,
-                                    modifier = Modifier.size(12.dp),
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = f.name.ifBlank { path },
-                                        style = NoteeStyle().copy(
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = Notee.colors.text,
-                                        ),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    f.parent?.let { parent ->
-                                        Text(
-                                            text = parent,
-                                            style = NoteeStyle().copy(fontSize = 10.sp, color = Notee.colors.textHint),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        if (active.filePaths.size > 100) {
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = "+${active.filePaths.size - 100} autres fichiers",
-                                style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
-                            )
-                        }
+                ClipboardScrollableBox(
+                    scrollState = scrollState,
+                    scrollbarGap = 8.dp,
+                    verticalSpacing = 2.dp,
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                ) {
+                    active.filePaths.take(100).forEach { path ->
+                        ClipboardFileEntryRow(
+                            path = path,
+                            cornerRadius = 5.dp,
+                            rowPadding = PaddingValues(horizontal = 4.dp, vertical = 3.dp),
+                            spacing = 6.dp,
+                            iconSize = 12.dp,
+                            titleFontSize = 12.sp,
+                            parentFontSize = 10.sp,
+                            fadeMissingTitle = false,
+                            showSizeText = false,
+                            onRevealFile = onRevealFile,
+                        )
                     }
-                    if (scrollState.maxValue > 0) {
-                        VerticalScrollbar(
-                            adapter = rememberScrollbarAdapter(scrollState),
-                            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+                    if (active.filePaths.size > 100) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "+${active.filePaths.size - 100} autres fichiers",
+                            style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
                         )
                     }
                 }
@@ -939,35 +815,21 @@ private fun PreviewFooterActionLink(
     tint: Color = Notee.colors.textMuted,
     onClick: () -> Unit,
 ) {
-    val hoverSource = remember { MutableInteractionSource() }
-    val hovered by hoverSource.collectIsHoveredAsState()
-    val activeTint = if (hovered) Notee.colors.text else tint
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(if (hovered) Notee.colors.menuLit else Color.Transparent)
-            .hoverable(hoverSource)
-            .pointerHoverIcon(PointerIcon.Hand)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 5.dp, vertical = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = activeTint,
-            modifier = Modifier.size(11.dp),
-        )
-        Text(
-            text = label,
-            style = NoteeStyle().copy(
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.Medium,
-                color = activeTint,
-            ),
-        )
-    }
+    CapturePillButton(
+        label = label,
+        onClick = onClick,
+        icon = icon,
+        iconSize = 11.dp,
+        spacing = 3.dp,
+        cornerRadius = 4.dp,
+        backgroundColor = Color.Transparent,
+        hoverBackgroundColor = Notee.colors.menuLit,
+        borderColor = null,
+        contentColor = tint,
+        hoverContentColor = Notee.colors.text,
+        fontSize = 10.5.sp,
+        contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp),
+    )
 }
 
 internal fun estimatePreviewSizeDp(

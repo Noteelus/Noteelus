@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -21,7 +19,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -32,11 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -44,9 +37,10 @@ import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.PasswordCheck
 import com.melanoxy.noteelus.data.lock.SystemAnswer
 import com.melanoxy.noteelus.data.lock.SystemUnlockKind
-import com.melanoxy.noteelus.ui.components.items.NoteeDialogTextField
 import com.melanoxy.noteelus.ui.components.items.RoundedCornerCheckbox
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
+import com.melanoxy.noteelus.ui.components.items.vault.NoteLine
+import com.melanoxy.noteelus.ui.components.items.vault.PasswordFieldRowList
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Fingerprint
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
@@ -130,32 +124,22 @@ fun SetPasswordDialog(appLock: AppLock) {
         systemError = null
         pwError = null
         when {
-            useSystem && hasPasswordInput -> {
+            useSystem -> {
                 val chosen = values[0]
                 isVerifying = true
                 scope.launch {
                     val answer = try {
-                        appLock.setPasswordAndSystemLock(chosen, systemReason, lockNow = state.locksOnceSet)
+                        if (hasPasswordInput) appLock.setPasswordAndSystemLock(chosen, systemReason, lockNow = state.locksOnceSet)
+                        else appLock.enableSystemLock(systemReason, lockNow = state.locksOnceSet)
                     } finally {
                         isVerifying = false
                     }
                     if (answer == SystemAnswer.Verified) {
-                        values[0] = ""
-                        values[1] = ""
+                        if (hasPasswordInput) {
+                            values[0] = ""
+                            values[1] = ""
+                        }
                     } else {
-                        systemError = getString(Res.string.lock_system_not_verified)
-                    }
-                }
-            }
-            useSystem -> {
-                isVerifying = true
-                scope.launch {
-                    val answer = try {
-                        appLock.enableSystemLock(systemReason, lockNow = state.locksOnceSet)
-                    } finally {
-                        isVerifying = false
-                    }
-                    if (answer != SystemAnswer.Verified) {
                         systemError = getString(Res.string.lock_system_not_verified)
                     }
                 }
@@ -219,19 +203,9 @@ fun SetPasswordDialog(appLock: AppLock) {
                     )
                 }
                 if (useSystem) {
-                    Text(
-                        text = stringResource(Res.string.lock_setup_password_optional_note, methodName),
-                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
-                        textAlign = TextAlign.Start,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    NoteLine(stringResource(Res.string.lock_setup_password_optional_note, methodName))
                 }
-                Text(
-                    text = footnote,
-                    style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
-                    textAlign = TextAlign.Start,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                NoteLine(footnote)
             }
         },
     )
@@ -247,32 +221,13 @@ private fun LockPasswordFieldsContent(
     onClearError: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    val firstField = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        try {
-            firstField.requestFocus()
-        } catch (_: IllegalStateException) {
-            // The dialog is not placed yet
-        }
-    }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        labels.forEachIndexed { index, label ->
-            val isLast = index == labels.lastIndex
-            NoteeDialogTextField(
-                value = values[index],
-                onValueChange = { values[index] = it; onClearError() },
-                label = stringResource(label),
-                isPassword = true,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Password,
-                    autoCorrectEnabled = false,
-                    imeAction = if (isLast) ImeAction.Done else ImeAction.Next,
-                ),
-                keyboardActions = KeyboardActions(onDone = { onConfirm() }),
-                onEnter = if (isLast) onConfirm else null,
-                modifier = if (index == 0) Modifier.focusRequester(firstField) else Modifier,
-            )
-        }
+        PasswordFieldRowList(
+            labels = labels,
+            values = values,
+            onChange = onClearError,
+            onDone = onConfirm,
+        )
         val reason = error ?: if (differ) stringResource(Res.string.lock_passwords_differ) else null
         if (reason != null) {
             Text(
@@ -283,12 +238,7 @@ private fun LockPasswordFieldsContent(
             )
         }
         if (footnote != null) {
-            Text(
-                text = footnote,
-                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
-                textAlign = TextAlign.Start,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            NoteLine(footnote)
         }
     }
 }

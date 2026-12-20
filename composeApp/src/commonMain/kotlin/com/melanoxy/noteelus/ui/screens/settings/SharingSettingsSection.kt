@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,8 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -42,6 +39,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.drive.drivePublicShareUrl
@@ -58,6 +56,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedLinkEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.data.local.domain.model.FolderBranch
 import com.melanoxy.noteelus.data.local.domain.model.SpacesTree
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
@@ -79,7 +78,6 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Refresh
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Unlink
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.World
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.Search
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.Notee
@@ -88,7 +86,6 @@ import com.melanoxy.noteelus.ui.theme.accentColorOf
 import kotlin.time.Instant
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.a11y_shared_item_menu
-import noteelus.composeapp.generated.resources.settings_search_clear_a11y
 import noteelus.composeapp.generated.resources.settings_sharing_collab_revoke
 import noteelus.composeapp.generated.resources.settings_sharing_collabs_count
 import noteelus.composeapp.generated.resources.settings_sharing_collabs_empty
@@ -137,6 +134,7 @@ import noteelus.composeapp.generated.resources.shared_with_me_copy_to_space
 import noteelus.composeapp.generated.resources.shared_with_me_disconnect
 import noteelus.composeapp.generated.resources.shared_with_me_refresh
 import noteelus.composeapp.generated.resources.shared_with_me_sync_error
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 private enum class SharingTab { All, Outgoing, Incoming, Lan }
@@ -168,59 +166,32 @@ data class SharingSettingsCallbacks(
 
 fun resolveSharedOutTargets(spacesTree: SpacesTree): Map<Pair<String, String>, ResolvedSharedOutInfo> {
     val result = mutableMapOf<Pair<String, String>, ResolvedSharedOutInfo>()
+    fun addInfo(kind: String, uuid: String, title: String, spaceId: Long, noteId: Long? = null) {
+        result[kind to uuid] = ResolvedSharedOutInfo(
+            title = title,
+            spaceId = spaceId,
+            noteId = noteId,
+            isMissingLocally = false,
+        )
+    }
+    fun addFolder(spaceId: Long, folderBranch: FolderBranch) {
+        val folder = folderBranch.folder
+        addInfo(SHARED_KIND_FOLDER, folder.uuid, folder.name, spaceId)
+        for (note in folderBranch.notes) {
+            addInfo(SHARED_KIND_NOTE, note.uuid, note.title.ifBlank { note.uuid.take(8) }, spaceId, note.id)
+        }
+    }
     for (spaceBranch in spacesTree.spaces) {
         val spaceId = spaceBranch.space.id
         for (containerBranch in spaceBranch.tree.containers) {
             val container = containerBranch.container
-            result[SHARED_KIND_CONTAINER to container.uuid] = ResolvedSharedOutInfo(
-                title = container.name,
-                spaceId = spaceId,
-                noteId = null,
-                isMissingLocally = false,
-            )
+            addInfo(SHARED_KIND_CONTAINER, container.uuid, container.name, spaceId)
             for (note in containerBranch.notes) {
-                result[SHARED_KIND_NOTE to note.uuid] = ResolvedSharedOutInfo(
-                    title = note.title.ifBlank { note.uuid.take(8) },
-                    spaceId = spaceId,
-                    noteId = note.id,
-                    isMissingLocally = false,
-                )
+                addInfo(SHARED_KIND_NOTE, note.uuid, note.title.ifBlank { note.uuid.take(8) }, spaceId, note.id)
             }
-            for (folderBranch in containerBranch.folders) {
-                val folder = folderBranch.folder
-                result[SHARED_KIND_FOLDER to folder.uuid] = ResolvedSharedOutInfo(
-                    title = folder.name,
-                    spaceId = spaceId,
-                    noteId = null,
-                    isMissingLocally = false,
-                )
-                for (note in folderBranch.notes) {
-                    result[SHARED_KIND_NOTE to note.uuid] = ResolvedSharedOutInfo(
-                        title = note.title.ifBlank { note.uuid.take(8) },
-                        spaceId = spaceId,
-                        noteId = note.id,
-                        isMissingLocally = false,
-                    )
-                }
-            }
+            for (folderBranch in containerBranch.folders) addFolder(spaceId, folderBranch)
         }
-        for (folderBranch in spaceBranch.tree.folders) {
-            val folder = folderBranch.folder
-            result[SHARED_KIND_FOLDER to folder.uuid] = ResolvedSharedOutInfo(
-                title = folder.name,
-                spaceId = spaceId,
-                noteId = null,
-                isMissingLocally = false,
-            )
-            for (note in folderBranch.notes) {
-                result[SHARED_KIND_NOTE to note.uuid] = ResolvedSharedOutInfo(
-                    title = note.title.ifBlank { note.uuid.take(8) },
-                    spaceId = spaceId,
-                    noteId = note.id,
-                    isMissingLocally = false,
-                )
-            }
-        }
+        for (folderBranch in spaceBranch.tree.folders) addFolder(spaceId, folderBranch)
     }
     return result
 }
@@ -264,13 +235,7 @@ fun SharingSettingsPanel(
     modifier: Modifier = Modifier,
 ) {
     val isDark = Notee.colors.isDark
-    val groupBg = if (isDark) {
-        Notee.colors.windowBg.copy(alpha = 0.78f).compositeOver(Notee.colors.cardBg)
-    } else {
-        Color(0xFFE7EAEE)
-    }
-    val groupBorder = if (isDark) Notee.colors.cardBorder else Color(0xFFD5DAE2)
-    val groupDivider = if (isDark) Notee.colors.divider else Color(0xFFD9DDE4)
+    val insetGroupColors = rememberSettingsInsetGroupColors()
     val greenColor = if (isDark) ForestGreenColor else Color(0xFF3C8D42)
 
     val resolvedOut = remember(spacesTree) { resolveSharedOutTargets(spacesTree) }
@@ -398,51 +363,12 @@ fun SharingSettingsPanel(
 
         // Quick search filter (auto-shown for 4+ total items or while filtering)
         if (totalAll >= 4 || filterQuery.isNotEmpty()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Notee.colors.insetBg)
-                    .border(0.75.dp, Notee.colors.cardBorder, RoundedCornerShape(8.dp))
-                    .padding(horizontal = 9.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    imageVector = NoteeIconPack.Search,
-                    contentDescription = null,
-                    tint = Notee.colors.textHint,
-                    modifier = Modifier.size(13.5.dp),
-                )
-                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (filterQuery.isEmpty()) {
-                        Text(
-                            text = stringResource(Res.string.settings_sharing_filter_placeholder),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
-                        )
-                    }
-                    BasicTextField(
-                        value = filterQuery,
-                        onValueChange = { filterQuery = it },
-                        singleLine = true,
-                        textStyle = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
-                        cursorBrush = SolidColor(Notee.colors.accent),
-                        modifier = Modifier.fillMaxWidth().testTag("sharing_filter_input"),
-                    )
-                }
-                if (filterQuery.isNotEmpty()) {
-                    NoteeIconButton(
-                        icon = NoteeIconPack.X,
-                        onClick = { filterQuery = "" },
-                        tooltip = Res.string.settings_search_clear_a11y,
-                        size = 18.dp,
-                        iconSize = 12.dp,
-                        tint = Notee.colors.textMuted,
-                    )
-                }
-            }
+            SettingsFilterInput(
+                value = filterQuery,
+                onValueChange = { filterQuery = it },
+                placeholder = stringResource(Res.string.settings_sharing_filter_placeholder),
+                inputTestTag = "sharing_filter_input",
+            )
         }
 
         val showOut = (activeTab == SharingTab.All || activeTab == SharingTab.Outgoing) && filteredOut.isNotEmpty()
@@ -451,113 +377,74 @@ fun SharingSettingsPanel(
         val showLanPeers = (activeTab == SharingTab.All || activeTab == SharingTab.Lan) && filteredLanPeers.isNotEmpty()
 
         if (!showOut && !showIn && !showLanSpaces && !showLanPeers) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(9.dp))
-                    .border(0.75.dp, Notee.colors.cardBorder, RoundedCornerShape(9.dp))
-                    .padding(horizontal = 12.dp, vertical = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(Res.string.settings_sharing_filter_empty),
-                    style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
+            SettingsEmptyNoticeCard(text = stringResource(Res.string.settings_sharing_filter_empty))
+        }
+
+        if (showOut) {
+            SharingGroupListCard(
+                title = stringResource(Res.string.settings_sharing_group_outgoing),
+                items = filteredOut,
+                colors = insetGroupColors,
+            ) { out ->
+                val rowKey = "${out.accountKey}|${out.itemKind}|${out.itemUuid}"
+                val info = resolvedOut[out.itemKind to out.itemUuid] ?: ResolvedSharedOutInfo(
+                    title = out.itemUuid.take(8),
+                    spaceId = null,
+                    noteId = null,
+                    isMissingLocally = true,
+                )
+                OutgoingShareRow(
+                    out = out,
+                    info = info,
+                    collabsExpanded = expandedCollabsKey == rowKey,
+                    onToggleCollabs = {
+                        expandedCollabsKey = if (expandedCollabsKey == rowKey) null else rowKey
+                    },
+                    greenColor = greenColor,
+                    callbacks = callbacks,
                 )
             }
         }
 
-        if (showOut) {
-            SharingGroupCard(
-                title = stringResource(Res.string.settings_sharing_group_outgoing),
-                count = filteredOut.size,
-                groupBg = groupBg,
-                groupBorder = groupBorder,
-            ) {
-                filteredOut.forEachIndexed { idx, out ->
-                    if (idx > 0) {
-                        HorizontalDivider(thickness = 0.5.dp, color = groupDivider, modifier = Modifier.padding(start = 31.dp))
-                    }
-                    val rowKey = "${out.accountKey}|${out.itemKind}|${out.itemUuid}"
-                    val info = resolvedOut[out.itemKind to out.itemUuid] ?: ResolvedSharedOutInfo(
-                        title = out.itemUuid.take(8),
-                        spaceId = null,
-                        noteId = null,
-                        isMissingLocally = true,
-                    )
-                    OutgoingShareRow(
-                        out = out,
-                        info = info,
-                        collabsExpanded = expandedCollabsKey == rowKey,
-                        onToggleCollabs = {
-                            expandedCollabsKey = if (expandedCollabsKey == rowKey) null else rowKey
-                        },
-                        greenColor = greenColor,
-                        callbacks = callbacks,
-                    )
-                }
-            }
-        }
-
         if (showIn) {
-            SharingGroupCard(
+            SharingGroupListCard(
                 title = stringResource(Res.string.settings_sharing_group_incoming),
-                count = filteredIn.size,
-                groupBg = groupBg,
-                groupBorder = groupBorder,
-            ) {
-                filteredIn.forEachIndexed { idx, link ->
-                    if (idx > 0) {
-                        HorizontalDivider(thickness = 0.5.dp, color = groupDivider, modifier = Modifier.padding(start = 31.dp))
-                    }
-                    IncomingShareRow(
-                        link = link,
-                        greenColor = greenColor,
-                        callbacks = callbacks,
-                    )
-                }
+                items = filteredIn,
+                colors = insetGroupColors,
+            ) { link ->
+                IncomingShareRow(link = link, greenColor = greenColor, callbacks = callbacks)
             }
         }
 
         if (showLanSpaces) {
-            SharingGroupCard(
+            SharingGroupListCard(
                 title = stringResource(Res.string.settings_sharing_group_lan_spaces),
-                count = filteredLanSpaces.size,
-                groupBg = groupBg,
-                groupBorder = groupBorder,
-            ) {
-                filteredLanSpaces.forEachIndexed { idx, space ->
-                    if (idx > 0) {
-                        HorizontalDivider(thickness = 0.5.dp, color = groupDivider, modifier = Modifier.padding(start = 31.dp))
-                    }
-                    LanSpaceRow(
-                        space = space,
-                        status = lanRoomStatuses[space.uuid],
-                        isProtected = space.uuid in lanProtectedRoomUuids,
-                        greenColor = greenColor,
-                        callbacks = callbacks,
-                    )
-                }
+                items = filteredLanSpaces,
+                colors = insetGroupColors,
+            ) { space ->
+                LanSpaceRow(
+                    space = space,
+                    status = lanRoomStatuses[space.uuid],
+                    isProtected = space.uuid in lanProtectedRoomUuids,
+                    greenColor = greenColor,
+                    callbacks = callbacks,
+                )
             }
         }
 
         if (showLanPeers) {
-            SharingGroupCard(
+            SharingGroupListCard(
                 title = stringResource(Res.string.settings_sharing_group_lan_peers),
-                count = filteredLanPeers.size,
-                groupBg = groupBg,
-                groupBorder = groupBorder,
-            ) {
-                filteredLanPeers.forEachIndexed { idx, peer ->
-                    if (idx > 0) {
-                        HorizontalDivider(thickness = 0.5.dp, color = groupDivider, modifier = Modifier.padding(start = 25.dp))
-                    }
-                    DetectedLanPeerRow(
-                        peer = peer,
-                        joinedLanRoomUuids = joinedLanRoomUuids,
-                        greenColor = greenColor,
-                        onJoinRoom = callbacks.onJoinLanRoom,
-                    )
-                }
+                items = filteredLanPeers,
+                colors = insetGroupColors,
+                dividerStartPadding = 25.dp,
+            ) { peer ->
+                DetectedLanPeerRow(
+                    peer = peer,
+                    joinedLanRoomUuids = joinedLanRoomUuids,
+                    greenColor = greenColor,
+                    onJoinRoom = callbacks.onJoinLanRoom,
+                )
             }
         }
 
@@ -668,14 +555,13 @@ private fun SharingUnderlineTab(
 }
 
 @Composable
-private fun SharingGroupCard(
+private fun <T> SharingGroupListCard(
     title: String,
-    count: Int,
-    groupBg: Color,
-    groupBorder: Color,
-    content: @Composable () -> Unit,
+    items: List<T>,
+    colors: SettingsInsetGroupColors,
+    dividerStartPadding: Dp = 31.dp,
+    rowContent: @Composable (T) -> Unit,
 ) {
-    val badgeBg = if (Notee.colors.isDark) Notee.colors.insetBg else Color(0xFFE5E8ED)
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -698,30 +584,29 @@ private fun SharingGroupCard(
                     color = Notee.colors.textMuted,
                 ),
             )
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(badgeBg)
-                    .padding(horizontal = 6.dp, vertical = 1.dp),
-            ) {
-                Text(
-                    text = count.toString(),
-                    style = NoteeStyle().copy(
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Notee.colors.textMuted,
-                    ),
-                )
-            }
+            SettingsStatusPill(
+                text = items.size.toString(),
+                textColor = Notee.colors.textMuted,
+                backgroundColor = colors.badgeBg,
+            )
         }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(9.dp))
-                .background(groupBg)
-                .border(0.75.dp, groupBorder, RoundedCornerShape(9.dp)),
+                .background(colors.bg)
+                .border(0.75.dp, colors.border, RoundedCornerShape(9.dp)),
         ) {
-            content()
+            items.forEachIndexed { idx, item ->
+                if (idx > 0) {
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = colors.divider,
+                        modifier = Modifier.padding(start = dividerStartPadding),
+                    )
+                }
+                rowContent(item)
+            }
         }
     }
 }
@@ -733,21 +618,147 @@ private fun ShareModePill(mode: String, greenColor: Color) {
         SHARED_MODE_READ_WRITE -> Res.string.settings_sharing_mode_write to greenColor
         else -> Res.string.settings_sharing_mode_read to Notee.colors.link
     }
-    Box(
+    SettingsStatusPill(
+        text = stringResource(labelRes),
+        textColor = tint,
+        backgroundColor = tint.copy(alpha = 0.14f),
+        fontSize = 10.sp,
+        softWrap = false,
+    )
+}
+
+@Composable
+private fun SharingItemRowShell(
+    leadingIcon: ImageVector,
+    leadingTint: Color = Notee.colors.textMuted,
+    primaryActionIcon: ImageVector,
+    primaryActionTooltip: StringResource,
+    primaryActionTint: Color = Notee.colors.textMuted,
+    primaryActionTestTag: String? = null,
+    onPrimaryAction: () -> Unit,
+    menuTestTag: String? = null,
+    menuEntries: @Composable (closeMenu: () -> Unit) -> List<NoteeMenuEntry>,
+    titleContent: @Composable () -> Unit,
+    subtitleContent: @Composable () -> Unit,
+    drawerContent: (@Composable () -> Unit)? = null,
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    val row: @Composable () -> Unit = {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = leadingIcon,
+                contentDescription = null,
+                tint = leadingTint,
+                modifier = Modifier.size(14.dp),
+            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                titleContent()
+                subtitleContent()
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(1.dp),
+            ) {
+                NoteeIconButton(
+                    icon = primaryActionIcon,
+                    onClick = onPrimaryAction,
+                    tooltip = primaryActionTooltip,
+                    size = 26.dp,
+                    iconSize = 14.dp,
+                    tint = primaryActionTint,
+                    modifier = primaryActionTestTag?.let { Modifier.testTag(it) } ?: Modifier,
+                )
+                Box {
+                    NoteeIconButton(
+                        icon = ActionbarIconPack.Dots,
+                        onClick = { menuOpen = true },
+                        tooltip = Res.string.a11y_shared_item_menu,
+                        size = 26.dp,
+                        iconSize = 14.dp,
+                        tint = Notee.colors.textMuted,
+                        modifier = menuTestTag?.let { Modifier.testTag(it) } ?: Modifier,
+                    )
+                    if (menuOpen) {
+                        NoteeMenu(
+                            expanded = true,
+                            onDismissRequest = { menuOpen = false },
+                            entries = menuEntries { menuOpen = false },
+                        )
+                    }
+                }
+            }
+        }
+    }
+    if (drawerContent != null) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            row()
+            drawerContent()
+        }
+    } else {
+        row()
+    }
+}
+
+@Composable
+private fun sharingModeSwitchEntries(
+    currentMode: String,
+    onSelectMode: (String) -> Unit,
+): List<NoteeMenuEntry> {
+    val targets = when (currentMode) {
+        SHARED_MODE_UNIVERSAL -> listOf(
+            Triple(Res.string.share_drive_switch_noteelus_ro, ActionbarIconPack.Link, SHARED_MODE_READ_ONLY),
+            Triple(Res.string.share_drive_switch_noteelus_rw, ActionbarIconPack.Pencil, SHARED_MODE_READ_WRITE),
+        )
+        SHARED_MODE_READ_WRITE -> listOf(
+            Triple(Res.string.share_drive_switch_read_only, ActionbarIconPack.Link, SHARED_MODE_READ_ONLY),
+            Triple(Res.string.share_drive_switch_universal, ActionbarIconPack.World, SHARED_MODE_UNIVERSAL),
+        )
+        else -> listOf(
+            Triple(Res.string.share_drive_enable_write, ActionbarIconPack.Pencil, SHARED_MODE_READ_WRITE),
+            Triple(Res.string.share_drive_switch_universal, ActionbarIconPack.World, SHARED_MODE_UNIVERSAL),
+        )
+    }
+    return targets.map { (labelRes, icon, mode) ->
+        NoteeMenuEntry.Action(
+            label = stringResource(labelRes),
+            icon = icon,
+            onClick = { onSelectMode(mode) },
+        )
+    }
+}
+
+@Composable
+private fun RevocablePillChip(
+    text: String,
+    revokeTooltip: StringResource,
+    onRevoke: () -> Unit,
+) {
+    Row(
         modifier = Modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(tint.copy(alpha = 0.14f))
-            .padding(horizontal = 6.dp, vertical = 1.dp),
+            .background(Notee.colors.cardBg)
+            .border(0.5.dp, Notee.colors.cardBorder, RoundedCornerShape(999.dp))
+            .padding(start = 8.dp, end = 3.dp, top = 2.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
-            text = stringResource(labelRes),
-            maxLines = 1,
-            softWrap = false,
-            style = NoteeStyle().copy(
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = tint,
-            ),
+            text = text,
+            style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.text),
+        )
+        NoteeIconButton(
+            icon = NoteeIconPack.X,
+            onClick = onRevoke,
+            tooltip = revokeTooltip,
+            size = 18.dp,
+            iconSize = 11.dp,
+            tint = Notee.colors.textMuted,
         )
     }
 }
@@ -762,7 +773,6 @@ private fun OutgoingShareRow(
     greenColor: Color,
     callbacks: SharingSettingsCallbacks,
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
     val collabs = remember(out.collaboratorManifestIdsCsv) { parseCsvIds(out.collaboratorManifestIdsCsv) }
     val attachmentCount = remember(out.sharedAttachmentIdsCsv) { parseCsvIds(out.sharedAttachmentIdsCsv).size }
     val dateLabel = remember(out.sharedAtMillis) {
@@ -778,216 +788,123 @@ private fun OutgoingShareRow(
         add(dateLabel)
     }
 
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(
-                imageVector = kindIconFor(out.itemKind),
-                contentDescription = null,
-                tint = Notee.colors.textMuted,
-                modifier = Modifier.size(14.dp),
-            )
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = info.title,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    ShareModePill(mode = out.accessMode, greenColor = greenColor)
-                    Text(
-                        text = metaParts.joinToString(" · "),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textMuted),
+    SharingItemRowShell(
+        leadingIcon = kindIconFor(out.itemKind),
+        primaryActionIcon = ActionbarIconPack.Link,
+        primaryActionTooltip = Res.string.share_drive_copy_link,
+        primaryActionTint = Notee.colors.link,
+        primaryActionTestTag = "sharing_copy_out_${out.itemUuid}",
+        onPrimaryAction = { callbacks.onCopyShareUrl(out.shareUrl) },
+        menuTestTag = "sharing_menu_out_${out.itemUuid}",
+        menuEntries = { closeMenu ->
+            buildList {
+                val spaceId = info.spaceId
+                val noteId = info.noteId
+                if (!info.isMissingLocally && spaceId != null) {
+                    add(
+                        NoteeMenuEntry.Action(
+                            label = stringResource(
+                                if (noteId != null) Res.string.settings_sharing_open else Res.string.settings_sharing_open_space,
+                            ),
+                            icon = ActionbarIconPack.FileSymlink,
+                            onClick = {
+                                closeMenu()
+                                if (noteId != null) callbacks.onOpenLocalNote(spaceId, noteId)
+                                else callbacks.onOpenSpace(spaceId)
+                            },
+                        ),
                     )
                 }
+                if (out.accessMode == SHARED_MODE_READ_WRITE) {
+                    add(
+                        NoteeMenuEntry.Action(
+                            label = stringResource(Res.string.share_drive_add_collaborator),
+                            icon = ActionbarIconPack.LinkPlus,
+                            onClick = { closeMenu(); callbacks.onOpenAddCollaborator(out) },
+                        ),
+                    )
+                    add(
+                        NoteeMenuEntry.Action(
+                            label = stringResource(Res.string.settings_sharing_collabs_manage, collabs.size),
+                            onClick = { closeMenu(); onToggleCollabs() },
+                        ),
+                    )
+                }
+                add(NoteeMenuEntry.Divider)
+                addAll(
+                    sharingModeSwitchEntries(out.accessMode) { targetMode ->
+                        closeMenu()
+                        callbacks.onSetPublicShareMode(out, targetMode)
+                    },
+                )
+                add(NoteeMenuEntry.Divider)
+                add(
+                    NoteeMenuEntry.Action(
+                        label = stringResource(Res.string.share_drive_stop),
+                        icon = ActionbarIconPack.Unlink,
+                        isDestructive = true,
+                        onClick = { closeMenu(); callbacks.onStopPublicSharing(out) },
+                    ),
+                )
             }
+        },
+        titleContent = {
+            Text(
+                text = info.title,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
+            )
+        },
+        subtitleContent = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(1.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                NoteeIconButton(
-                    icon = ActionbarIconPack.Link,
-                    onClick = { callbacks.onCopyShareUrl(out.shareUrl) },
-                    tooltip = Res.string.share_drive_copy_link,
-                    size = 26.dp,
-                    iconSize = 14.dp,
-                    tint = Notee.colors.link,
-                    modifier = Modifier.testTag("sharing_copy_out_${out.itemUuid}"),
-                )
-                Box {
-                    NoteeIconButton(
-                        icon = ActionbarIconPack.Dots,
-                        onClick = { menuOpen = true },
-                        tooltip = Res.string.a11y_shared_item_menu,
-                        size = 26.dp,
-                        iconSize = 14.dp,
-                        tint = Notee.colors.textMuted,
-                        modifier = Modifier.testTag("sharing_menu_out_${out.itemUuid}"),
-                    )
-                    if (menuOpen) {
-                        NoteeMenu(
-                            expanded = true,
-                            onDismissRequest = { menuOpen = false },
-                            entries = buildList {
-                                val spaceId = info.spaceId
-                                val noteId = info.noteId
-                                if (!info.isMissingLocally && spaceId != null) {
-                                    add(
-                                        NoteeMenuEntry.Action(
-                                            label = stringResource(
-                                                if (noteId != null) Res.string.settings_sharing_open else Res.string.settings_sharing_open_space,
-                                            ),
-                                            icon = ActionbarIconPack.FileSymlink,
-                                            onClick = {
-                                                menuOpen = false
-                                                if (noteId != null) callbacks.onOpenLocalNote(spaceId, noteId)
-                                                else callbacks.onOpenSpace(spaceId)
-                                            },
-                                        ),
-                                    )
-                                }
-                                if (out.accessMode == SHARED_MODE_READ_WRITE) {
-                                    add(
-                                        NoteeMenuEntry.Action(
-                                            label = stringResource(Res.string.share_drive_add_collaborator),
-                                            icon = ActionbarIconPack.LinkPlus,
-                                            onClick = { menuOpen = false; callbacks.onOpenAddCollaborator(out) },
-                                        ),
-                                    )
-                                    add(
-                                        NoteeMenuEntry.Action(
-                                            label = stringResource(Res.string.settings_sharing_collabs_manage, collabs.size),
-                                            onClick = { menuOpen = false; onToggleCollabs() },
-                                        ),
-                                    )
-                                }
-                                add(NoteeMenuEntry.Divider)
-                                when (out.accessMode) {
-                                    SHARED_MODE_UNIVERSAL -> {
-                                        add(
-                                            NoteeMenuEntry.Action(
-                                                label = stringResource(Res.string.share_drive_switch_noteelus_ro),
-                                                icon = ActionbarIconPack.Link,
-                                                onClick = { menuOpen = false; callbacks.onSetPublicShareMode(out, SHARED_MODE_READ_ONLY) },
-                                            ),
-                                        )
-                                        add(
-                                            NoteeMenuEntry.Action(
-                                                label = stringResource(Res.string.share_drive_switch_noteelus_rw),
-                                                icon = ActionbarIconPack.Pencil,
-                                                onClick = { menuOpen = false; callbacks.onSetPublicShareMode(out, SHARED_MODE_READ_WRITE) },
-                                            ),
-                                        )
-                                    }
-                                    SHARED_MODE_READ_WRITE -> {
-                                        add(
-                                            NoteeMenuEntry.Action(
-                                                label = stringResource(Res.string.share_drive_switch_read_only),
-                                                icon = ActionbarIconPack.Link,
-                                                onClick = { menuOpen = false; callbacks.onSetPublicShareMode(out, SHARED_MODE_READ_ONLY) },
-                                            ),
-                                        )
-                                        add(
-                                            NoteeMenuEntry.Action(
-                                                label = stringResource(Res.string.share_drive_switch_universal),
-                                                icon = ActionbarIconPack.World,
-                                                onClick = { menuOpen = false; callbacks.onSetPublicShareMode(out, SHARED_MODE_UNIVERSAL) },
-                                            ),
-                                        )
-                                    }
-                                    else -> {
-                                        add(
-                                            NoteeMenuEntry.Action(
-                                                label = stringResource(Res.string.share_drive_enable_write),
-                                                icon = ActionbarIconPack.Pencil,
-                                                onClick = { menuOpen = false; callbacks.onSetPublicShareMode(out, SHARED_MODE_READ_WRITE) },
-                                            ),
-                                        )
-                                        add(
-                                            NoteeMenuEntry.Action(
-                                                label = stringResource(Res.string.share_drive_switch_universal),
-                                                icon = ActionbarIconPack.World,
-                                                onClick = { menuOpen = false; callbacks.onSetPublicShareMode(out, SHARED_MODE_UNIVERSAL) },
-                                            ),
-                                        )
-                                    }
-                                }
-                                add(NoteeMenuEntry.Divider)
-                                add(
-                                    NoteeMenuEntry.Action(
-                                        label = stringResource(Res.string.share_drive_stop),
-                                        icon = ActionbarIconPack.Unlink,
-                                        isDestructive = true,
-                                        onClick = { menuOpen = false; callbacks.onStopPublicSharing(out) },
-                                    ),
-                                )
-                            },
-                        )
-                    }
-                }
-            }
-        }
-        if (collabsExpanded && out.accessMode == SHARED_MODE_READ_WRITE) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 32.dp, end = 10.dp, bottom = 9.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
+                ShareModePill(mode = out.accessMode, greenColor = greenColor)
                 Text(
-                    text = stringResource(Res.string.settings_sharing_collabs_label),
+                    text = metaParts.joinToString(" · "),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textMuted),
                 )
-                if (collabs.isEmpty()) {
+            }
+        },
+        drawerContent = if (collabsExpanded && out.accessMode == SHARED_MODE_READ_WRITE) {
+            {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 32.dp, end = 10.dp, bottom = 9.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
                     Text(
-                        text = stringResource(Res.string.settings_sharing_collabs_empty),
-                        style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textHint),
+                        text = stringResource(Res.string.settings_sharing_collabs_label),
+                        style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textMuted),
                     )
-                } else {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        collabs.forEach { collabId ->
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(Notee.colors.cardBg)
-                                    .border(0.5.dp, Notee.colors.cardBorder, RoundedCornerShape(999.dp))
-                                    .padding(start = 8.dp, end = 3.dp, top = 2.dp, bottom = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Text(
+                    if (collabs.isEmpty()) {
+                        Text(
+                            text = stringResource(Res.string.settings_sharing_collabs_empty),
+                            style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textHint),
+                        )
+                    } else {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            collabs.forEach { collabId ->
+                                RevocablePillChip(
                                     text = "#${collabId.take(6)}",
-                                    style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.text),
-                                )
-                                NoteeIconButton(
-                                    icon = NoteeIconPack.X,
-                                    onClick = { callbacks.onRemoveCollaborator(out, collabId) },
-                                    tooltip = Res.string.settings_sharing_collab_revoke,
-                                    size = 18.dp,
-                                    iconSize = 11.dp,
-                                    tint = Notee.colors.textMuted,
+                                    revokeTooltip = Res.string.settings_sharing_collab_revoke,
+                                    onRevoke = { callbacks.onRemoveCollaborator(out, collabId) },
                                 )
                             }
                         }
                     }
                 }
             }
-        }
-    }
+        } else null,
+    )
 }
 
 @Composable
@@ -996,7 +913,6 @@ private fun IncomingShareRow(
     greenColor: Color,
     callbacks: SharingSettingsCallbacks,
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
     val hasError = !link.lastError.isNullOrBlank()
     val syncLabel = if (hasError) {
         stringResource(Res.string.shared_with_me_sync_error)
@@ -1004,26 +920,56 @@ private fun IncomingShareRow(
         link.lastSyncedAtMillis?.let { formatDriveDateTime(Instant.fromEpochMilliseconds(it)) }
     }
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Icon(
-            imageVector = kindIconFor(link.kind),
-            contentDescription = null,
-            tint = Notee.colors.textMuted,
-            modifier = Modifier.size(14.dp),
-        )
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    SharingItemRowShell(
+        leadingIcon = kindIconFor(link.kind),
+        primaryActionIcon = ActionbarIconPack.Refresh,
+        primaryActionTooltip = Res.string.shared_with_me_refresh,
+        onPrimaryAction = { callbacks.onSyncSharedLink(link.id) },
+        menuEntries = { closeMenu ->
+            buildList {
+                add(
+                    NoteeMenuEntry.Action(
+                        label = stringResource(Res.string.share_drive_copy_link),
+                        icon = ActionbarIconPack.Link,
+                        onClick = { closeMenu(); callbacks.onCopyShareUrl(drivePublicShareUrl(link.manifestFileId)) },
+                    ),
+                )
+                if (link.accessMode == SHARED_MODE_READ_WRITE) {
+                    add(
+                        NoteeMenuEntry.Action(
+                            label = stringResource(Res.string.share_contrib_return_link_menu),
+                            icon = ActionbarIconPack.LinkPlus,
+                            onClick = { closeMenu(); callbacks.onCopyCollaboratorReturnLink(link.id) },
+                        ),
+                    )
+                }
+                add(
+                    NoteeMenuEntry.Action(
+                        label = stringResource(Res.string.shared_with_me_copy_to_space),
+                        icon = ActionbarIconPack.Files,
+                        onClick = { closeMenu(); callbacks.onDuplicateSharedLink(link.id) },
+                    ),
+                )
+                add(NoteeMenuEntry.Divider)
+                add(
+                    NoteeMenuEntry.Action(
+                        label = stringResource(Res.string.shared_with_me_disconnect),
+                        icon = ActionbarIconPack.Unlink,
+                        isDestructive = true,
+                        onClick = { closeMenu(); callbacks.onDisconnectSharedLink(link.id) },
+                    ),
+                )
+            }
+        },
+        titleContent = {
             Text(
                 text = link.title,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
             )
+        },
+        subtitleContent = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -1058,71 +1004,8 @@ private fun IncomingShareRow(
                     )
                 }
             }
-        }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(1.dp),
-        ) {
-            NoteeIconButton(
-                icon = ActionbarIconPack.Refresh,
-                onClick = { callbacks.onSyncSharedLink(link.id) },
-                tooltip = Res.string.shared_with_me_refresh,
-                size = 26.dp,
-                iconSize = 14.dp,
-                tint = Notee.colors.textMuted,
-            )
-            Box {
-                NoteeIconButton(
-                    icon = ActionbarIconPack.Dots,
-                    onClick = { menuOpen = true },
-                    tooltip = Res.string.a11y_shared_item_menu,
-                    size = 26.dp,
-                    iconSize = 14.dp,
-                    tint = Notee.colors.textMuted,
-                )
-                if (menuOpen) {
-                    NoteeMenu(
-                        expanded = true,
-                        onDismissRequest = { menuOpen = false },
-                        entries = buildList {
-                            add(
-                                NoteeMenuEntry.Action(
-                                    label = stringResource(Res.string.share_drive_copy_link),
-                                    icon = ActionbarIconPack.Link,
-                                    onClick = { menuOpen = false; callbacks.onCopyShareUrl(drivePublicShareUrl(link.manifestFileId)) },
-                                ),
-                            )
-                            if (link.accessMode == SHARED_MODE_READ_WRITE) {
-                                add(
-                                    NoteeMenuEntry.Action(
-                                        label = stringResource(Res.string.share_contrib_return_link_menu),
-                                        icon = ActionbarIconPack.LinkPlus,
-                                        onClick = { menuOpen = false; callbacks.onCopyCollaboratorReturnLink(link.id) },
-                                    ),
-                                )
-                            }
-                            add(
-                                NoteeMenuEntry.Action(
-                                    label = stringResource(Res.string.shared_with_me_copy_to_space),
-                                    icon = ActionbarIconPack.Files,
-                                    onClick = { menuOpen = false; callbacks.onDuplicateSharedLink(link.id) },
-                                ),
-                            )
-                            add(NoteeMenuEntry.Divider)
-                            add(
-                                NoteeMenuEntry.Action(
-                                    label = stringResource(Res.string.shared_with_me_disconnect),
-                                    icon = ActionbarIconPack.Unlink,
-                                    isDestructive = true,
-                                    onClick = { menuOpen = false; callbacks.onDisconnectSharedLink(link.id) },
-                                ),
-                            )
-                        },
-                    )
-                }
-            }
-        }
-    }
+        },
+    )
 }
 
 @Composable
@@ -1133,24 +1016,32 @@ private fun LanSpaceRow(
     greenColor: Color,
     callbacks: SharingSettingsCallbacks,
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
     val spaceTint = accentColorOf(space.accentColor ?: AccentColor.Coral)
     val connectedCount = status?.connectedCount ?: 0
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Icon(
-            imageVector = ActionbarIconPack.LanWifi,
-            contentDescription = null,
-            tint = spaceTint,
-            modifier = Modifier.size(14.dp),
-        )
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    SharingItemRowShell(
+        leadingIcon = ActionbarIconPack.LanWifi,
+        leadingTint = spaceTint,
+        primaryActionIcon = ActionbarIconPack.FileSymlink,
+        primaryActionTooltip = Res.string.settings_sharing_open_space,
+        onPrimaryAction = { callbacks.onOpenSpace(space.id) },
+        menuEntries = { closeMenu ->
+            listOf(
+                NoteeMenuEntry.Action(
+                    label = stringResource(Res.string.settings_sharing_open_space),
+                    icon = ActionbarIconPack.FileSymlink,
+                    onClick = { closeMenu(); callbacks.onOpenSpace(space.id) },
+                ),
+                NoteeMenuEntry.Divider,
+                NoteeMenuEntry.Action(
+                    label = stringResource(Res.string.settings_sharing_leave_lan),
+                    icon = ActionbarIconPack.Unlink,
+                    isDestructive = true,
+                    onClick = { closeMenu(); callbacks.onLeaveLanSpace(space.id) },
+                ),
+            )
+        },
+        titleContent = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -1171,6 +1062,8 @@ private fun LanSpaceRow(
                     )
                 }
             }
+        },
+        subtitleContent = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -1192,51 +1085,8 @@ private fun LanSpaceRow(
                     style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textMuted),
                 )
             }
-        }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(1.dp),
-        ) {
-            NoteeIconButton(
-                icon = ActionbarIconPack.FileSymlink,
-                onClick = { callbacks.onOpenSpace(space.id) },
-                tooltip = Res.string.settings_sharing_open_space,
-                size = 26.dp,
-                iconSize = 14.dp,
-                tint = Notee.colors.textMuted,
-            )
-            Box {
-                NoteeIconButton(
-                    icon = ActionbarIconPack.Dots,
-                    onClick = { menuOpen = true },
-                    tooltip = Res.string.a11y_shared_item_menu,
-                    size = 26.dp,
-                    iconSize = 14.dp,
-                    tint = Notee.colors.textMuted,
-                )
-                if (menuOpen) {
-                    NoteeMenu(
-                        expanded = true,
-                        onDismissRequest = { menuOpen = false },
-                        entries = listOf(
-                            NoteeMenuEntry.Action(
-                                label = stringResource(Res.string.settings_sharing_open_space),
-                                icon = ActionbarIconPack.FileSymlink,
-                                onClick = { menuOpen = false; callbacks.onOpenSpace(space.id) },
-                            ),
-                            NoteeMenuEntry.Divider,
-                            NoteeMenuEntry.Action(
-                                label = stringResource(Res.string.settings_sharing_leave_lan),
-                                icon = ActionbarIconPack.Unlink,
-                                isDestructive = true,
-                                onClick = { menuOpen = false; callbacks.onLeaveLanSpace(space.id) },
-                            ),
-                        ),
-                    )
-                }
-            }
-        }
-    }
+        },
+    )
 }
 
 @Composable

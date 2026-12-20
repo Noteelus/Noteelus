@@ -4,10 +4,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,15 +17,13 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -48,19 +44,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -86,13 +74,16 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.platform.ClipboardManager
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.melanoxy.noteelus.data.keychain.SecureClipboardController
@@ -152,7 +143,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.snapshotFlow
-import noteelus.composeapp.generated.resources.drive_title
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.TEXT_SCALE_RANGE
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
@@ -174,36 +164,25 @@ import com.melanoxy.noteelus.data.services.FilePicker
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.buildGitHubCrashIssueUrl
 import com.melanoxy.noteelus.data.services.clearCrashLog
-import com.melanoxy.noteelus.data.services.localOffsetAt
 import com.melanoxy.noteelus.data.services.readCrashLog
 import com.melanoxy.noteelus.getPlatform
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
 import com.melanoxy.noteelus.ui.components.fileTree.explorerDateLabel
-import com.melanoxy.noteelus.ui.components.items.LeftRightSelector
-import com.melanoxy.noteelus.ui.components.items.LeftRightSide
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.Search
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
-import com.melanoxy.noteelus.ui.theme.BigPadding
-import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
-import com.melanoxy.noteelus.ui.theme.DefaultTextSize
-import com.melanoxy.noteelus.ui.theme.DefaultTitleTextSize
 import com.melanoxy.noteelus.ui.theme.EditorStyle
-import com.melanoxy.noteelus.ui.theme.MediumPadding
-import com.melanoxy.noteelus.ui.theme.MediumTextSize
-import com.melanoxy.noteelus.ui.theme.MediumTitleTextSize
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.SmallPadding
-import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import com.melanoxy.noteelus.ui.theme.accentColorOf
 import com.melanoxy.noteelus.ui.theme.darkNoteeColors
 import kotlin.math.roundToInt
 import noteelus.composeapp.generated.resources.settings_export_action
 import kotlin.time.Instant
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
@@ -376,15 +355,13 @@ import noteelus.composeapp.generated.resources.settings_show_identifiers
 import noteelus.composeapp.generated.resources.settings_show_identifiers_detail
 import noteelus.composeapp.generated.resources.settings_scroll_sync_detail
 import noteelus.composeapp.generated.resources.space_default_name
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.currentKoinScope
 import com.melanoxy.noteelus.data.lock.AppLock
 
 private const val SUPPORT_EMAIL = "noteelus-support@googlegroups.com"
 private const val USER_GUIDE_URL = "https://noteelus.github.io/guide/"
-private val SettingsStatusGreen = Color(0xFF2E9E5B)
-private val SettingsStatusAmber = Color(0xFFD98A2B)
-private val SettingsStatusRed = Color(0xFFD94A4A)
 
 enum class SettingsSection {
     GENERAL,
@@ -432,10 +409,11 @@ fun SettingsScreen(
 ) {
     SuppressAppUpdateBanner(active = !platformIsDesktop())
     val coroutineScope = rememberCoroutineScope()
+    fun launchPref(block: suspend UserPreferencesRepository.() -> Unit) {
+        coroutineScope.launch { userPreferencesRepository.block() }
+    }
     var isPhoneGuideOpen by remember { mutableStateOf(false) }
     var isUpdateDialogOpen by remember { mutableStateOf(false) }
-    var supportEmailCopied by remember { mutableStateOf(false) }
-    var guideUrlCopied by remember { mutableStateOf(false) }
     val preferences by userPreferencesRepository.userPreferencesFlow.collectAsState(UserPreferencesEntity())
     val animateGifs by userPreferencesRepository.animateGifsFlow.collectAsState()
     val showIdentifiers by userPreferencesRepository.showIdentifiersFlow.collectAsState()
@@ -630,6 +608,33 @@ fun SettingsScreen(
         }
     }
 
+    @Composable
+    fun SectionBlock(
+        section: SettingsSection,
+        title: String,
+        subtitle: String?,
+        icon: ImageVector,
+        showDivider: Boolean,
+        badgeDotColor: Color? = null,
+        summary: String? = null,
+        extraModifier: Modifier = Modifier,
+        content: @Composable () -> Unit,
+    ) {
+        CollapsibleSettingsSection(
+            title = title,
+            subtitle = subtitle,
+            icon = icon,
+            expanded = section in expandedSections,
+            onToggle = { toggleSection(section) },
+            summary = summary,
+            badgeDotColor = badgeDotColor,
+            showDivider = showDivider,
+            highlighted = highlightedSection == section,
+            modifier = extraModifier.sectionAnchor(section),
+            content = content,
+        )
+    }
+
     LaunchedEffect(driveSectionRequested) {
         if (!driveSectionRequested) return@LaunchedEffect
         if (searchQuery.isNotBlank()) searchQuery = ""
@@ -768,26 +773,23 @@ fun SettingsScreen(
                 ) {
                     // GÉNÉRAL
                     if (isSectionVisible(SettingsSection.GENERAL)) {
-                    CollapsibleSettingsSection(
+                    SectionBlock(
+                        section = SettingsSection.GENERAL,
                         title = stringResource(Res.string.settings_section_general),
                         subtitle = stringResource(Res.string.settings_subtitle_general),
                         icon = SettingsSectionIcons.General,
-                        expanded = SettingsSection.GENERAL in expandedSections,
-                        onToggle = { toggleSection(SettingsSection.GENERAL) },
-                        highlighted = highlightedSection == SettingsSection.GENERAL,
                         showDivider = hasLaterVisibleSection(
                             SettingsSection.GOOGLE to true,
                             SettingsSection.LAN to true,
                             SettingsSection.SHARING to true,
                         ),
-                        modifier = Modifier.sectionAnchor(SettingsSection.GENERAL),
                     ) {
                         SettingsCard(
                             {
                                 SettingsSwitchRow(
                                     label = stringResource(Res.string.settings_reopen_last_note),
                                     checked = preferences.reopenLastNoteAtLaunch,
-                                    onCheckedChange = { checked -> coroutineScope.launch { userPreferencesRepository.setReopenLastNoteAtLaunch(checked) } },
+                                    onCheckedChange = { checked -> launchPref { setReopenLastNoteAtLaunch(checked) } },
                                 )
                             },
                             if (platformIsDesktop() && captureState.isAvailable && DesktopCaptureBridge.controller != null) {
@@ -807,9 +809,7 @@ fun SettingsScreen(
                                     label = stringResource(Res.string.settings_ask_import_destination),
                                     description = stringResource(Res.string.settings_ask_import_destination_description),
                                     checked = askExternalImportDestination,
-                                    onCheckedChange = { checked ->
-                                        coroutineScope.launch { userPreferencesRepository.setAskExternalImportDestination(checked) }
-                                    },
+                                    onCheckedChange = { checked -> launchPref { setAskExternalImportDestination(checked) } },
                                 )
                             },
                             // How the desktop opens is not chosen here: it opens in the layout it was left in
@@ -828,7 +828,7 @@ fun SettingsScreen(
                                         stringResource(Res.string.settings_language_chinese),
                                     ),
                                     selectedIndex = AppLanguage.entries.indexOf(preferences.language),
-                                    onSelect = { index -> coroutineScope.launch { userPreferencesRepository.setLanguage(AppLanguage.entries[index]) } },
+                                    onSelect = { index -> launchPref { setLanguage(AppLanguage.entries[index]) } },
                                 )
                             },
                             if (platformIsDesktop() && graphicsState.isWindows && DesktopGraphicsBridge.controller != null) {
@@ -884,21 +884,17 @@ fun SettingsScreen(
 
                     // GOOGLE DRIVE & AGENDA
                     if (isSectionVisible(SettingsSection.GOOGLE)) {
-                    CollapsibleSettingsSection(
+                    SectionBlock(
+                        section = SettingsSection.GOOGLE,
                         title = stringResource(Res.string.settings_section_google),
                         subtitle = googleSubtitle,
                         icon = SettingsSectionIcons.GoogleSync,
-                        expanded = SettingsSection.GOOGLE in expandedSections,
-                        onToggle = { toggleSection(SettingsSection.GOOGLE) },
                         badgeDotColor = googleBadgeColor,
                         showDivider = hasLaterVisibleSection(
                             SettingsSection.LAN to true,
                             SettingsSection.SHARING to true,
                         ),
-                        highlighted = highlightedSection == SettingsSection.GOOGLE,
-                        modifier = Modifier
-                            .sectionAnchor(SettingsSection.GOOGLE)
-                            .onGloballyPositioned { driveTop = it.positionInParent().y },
+                        extraModifier = Modifier.onGloballyPositioned { driveTop = it.positionInParent().y },
                     ) {
                         val defaultSpaceName = stringResource(Res.string.space_default_name)
                         val primarySpaceCount = if (spaces.size >= 2 || secondaryDriveStatuses.isNotEmpty()) {
@@ -955,9 +951,7 @@ fun SettingsScreen(
                                 }
                             } else null,
                             defaultMediaStorage = defaultNoteMediaStorage,
-                            onDefaultMediaStorageChange = { mode ->
-                                coroutineScope.launch { userPreferencesRepository.setDefaultNoteMediaStorage(mode) }
-                            },
+                            onDefaultMediaStorageChange = { mode -> launchPref { setDefaultNoteMediaStorage(mode) } },
                             calendarSettings = calendarSettings,
                         ), *agendaReminderSettingsRows(showGoogleRemindersToggle = calendarSettings != null))
                     }
@@ -965,148 +959,44 @@ fun SettingsScreen(
 
                     // RÉSEAU LOCAL (LAN)
                     if (isSectionVisible(SettingsSection.LAN)) {
-                    CollapsibleSettingsSection(
+                    SectionBlock(
+                        section = SettingsSection.LAN,
                         title = stringResource(Res.string.settings_section_lan),
                         subtitle = stringResource(Res.string.settings_subtitle_lan),
                         icon = ActionbarIconPack.LanWifi,
-                        expanded = SettingsSection.LAN in expandedSections,
-                        onToggle = { toggleSection(SettingsSection.LAN) },
                         showDivider = isSectionVisible(SettingsSection.SHARING),
-                        highlighted = highlightedSection == SettingsSection.LAN,
-                        modifier = Modifier.sectionAnchor(SettingsSection.LAN),
                     ) {
                         LanReceiveSettingsCard(
                             askConfirmation = lanReceiveAskConfirmation,
                             destination = lanReceiveDestination,
                             customDiskFolder = lanReceiveDiskFolder,
                             diskWriter = lanDiskWriter,
-                            onAskConfirmationChange = { checked ->
-                                coroutineScope.launch { userPreferencesRepository.setLanReceiveAskConfirmation(checked) }
-                            },
-                            onDestinationChange = { dest ->
-                                coroutineScope.launch { userPreferencesRepository.setLanReceiveDestination(dest) }
-                            },
+                            onAskConfirmationChange = { checked -> launchPref { setLanReceiveAskConfirmation(checked) } },
+                            onDestinationChange = { dest -> launchPref { setLanReceiveDestination(dest) } },
                             onChooseDiskFolder = {
                                 coroutineScope.launch {
                                     val picked = filePicker.pickFolder() ?: return@launch
                                     userPreferencesRepository.setLanReceiveDiskFolder(picked)
                                 }
                             },
-                            onResetDiskFolder = {
-                                coroutineScope.launch { userPreferencesRepository.setLanReceiveDiskFolder(null) }
-                            },
+                            onResetDiskFolder = { launchPref { setLanReceiveDiskFolder(null) } },
                         )
                     }
                     }
 
                     // PARTAGES
                     if (isSectionVisible(SettingsSection.SHARING)) {
-                    val sharingCallbacks = remember(sharedComponentViewModel, sharedDriveService, lanSpaceService, noteRepository, clipboardManager, onClose) {
-                        SharingSettingsCallbacks(
-                            onCopyShareUrl = { url ->
-                                if (sharedComponentViewModel != null) {
-                                    sharedComponentViewModel.onActionClick(ActionBarAction.CopyPublicShareUrl(url))
-                                } else {
-                                    clipboardManager.setText(AnnotatedString(url))
-                                }
-                            },
-                            onOpenLocalNote = { spaceId, noteId ->
-                                if (sharedComponentViewModel != null) {
-                                    sharedComponentViewModel.onActionClick(ActionBarAction.SelectSpaceAndOpenNote(spaceId, noteId))
-                                    if (!platformIsDesktop()) onClose()
-                                } else {
-                                    coroutineScope.launch {
-                                        noteRepository.selectSpace(spaceId, reopenLastNote = false)
-                                        noteRepository.noteEditorSession.openNote(noteId)
-                                        if (!platformIsDesktop()) onClose()
-                                    }
-                                }
-                            },
-                            onOpenSpace = { spaceId ->
-                                if (sharedComponentViewModel != null) {
-                                    sharedComponentViewModel.onActionClick(ActionBarAction.SelectSpace(spaceId))
-                                    if (!platformIsDesktop()) onClose()
-                                } else {
-                                    coroutineScope.launch {
-                                        noteRepository.selectSpace(spaceId, reopenLastNote = false)
-                                        if (!platformIsDesktop()) onClose()
-                                    }
-                                }
-                            },
-                            onSetPublicShareMode = { out, mode ->
-                                if (sharedComponentViewModel != null) {
-                                    sharedComponentViewModel.onActionClick(ActionBarAction.SetPublicShareMode(out, mode))
-                                } else {
-                                    coroutineScope.launch { sharedDriveService?.setPublicShareMode(out, mode) }
-                                }
-                            },
-                            onOpenAddCollaborator = { out ->
-                                sharedComponentViewModel?.onActionClick(ActionBarAction.OpenAddCollaboratorDialog(out))
-                            },
-                            onRemoveCollaborator = { out, collabManifestId ->
-                                coroutineScope.launch {
-                                    sharedDriveService?.removeCollaboratorLink(out, collabManifestId)
-                                }
-                            },
-                            onStopPublicSharing = { out ->
-                                if (sharedComponentViewModel != null) {
-                                    sharedComponentViewModel.onActionClick(ActionBarAction.StopPublicSharing(out))
-                                } else {
-                                    coroutineScope.launch { sharedDriveService?.stopPublicSharing(out) }
-                                }
-                            },
-                            onSyncSharedLink = { linkId ->
-                                if (sharedComponentViewModel != null) {
-                                    sharedComponentViewModel.onActionClick(ActionBarAction.SyncSharedLink(linkId))
-                                } else {
-                                    coroutineScope.launch { sharedDriveService?.syncSharedLink(linkId) }
-                                }
-                            },
-                            onCopyCollaboratorReturnLink = { linkId ->
-                                sharedComponentViewModel?.onActionClick(ActionBarAction.CopyCollaboratorReturnLink(linkId))
-                            },
-                            onDuplicateSharedLink = { linkId ->
-                                if (sharedComponentViewModel != null) {
-                                    sharedComponentViewModel.onActionClick(ActionBarAction.DuplicateSharedItemToSpace(linkId))
-                                } else {
-                                    coroutineScope.launch { sharedDriveService?.duplicateSharedItemLocally(linkId) }
-                                }
-                            },
-                            onDisconnectSharedLink = { linkId ->
-                                if (sharedComponentViewModel != null) {
-                                    sharedComponentViewModel.onActionClick(ActionBarAction.DisconnectSharedLink(linkId))
-                                } else {
-                                    coroutineScope.launch { sharedDriveService?.disconnectSharedLink(linkId) }
-                                }
-                            },
-                            onOpenConnectSharedLink = {
-                                sharedComponentViewModel?.onActionClick(ActionBarAction.OpenConnectSharedLinkDialog)
-                            },
-                            onRefreshAll = {
-                                if (sharedComponentViewModel != null) {
-                                    sharedComponentViewModel.onActionClick(ActionBarAction.SyncAllSharedLinks)
-                                } else {
-                                    coroutineScope.launch { sharedDriveService?.syncAllSharedLinks() }
-                                }
-                                coroutineScope.launch { sharedDriveService?.refreshAllSharedOutManifests() }
-                            },
-                            onLeaveLanSpace = { spaceId ->
-                                if (sharedComponentViewModel != null) {
-                                    sharedComponentViewModel.onActionClick(ActionBarAction.LeaveLanSpace(spaceId))
-                                } else {
-                                    coroutineScope.launch { lanSpaceService?.leaveLanSpace(spaceId) }
-                                }
-                            },
-                            onJoinLanRoom = { room, peer ->
-                                if (sharedComponentViewModel != null) {
-                                    sharedComponentViewModel.onActionClick(ActionBarAction.JoinLanRoom(room, peer))
-                                } else {
-                                    coroutineScope.launch { lanSpaceService?.joinLanRoom(room, peer) }
-                                }
-                            },
-                        )
-                    }
-                    CollapsibleSettingsSection(
+                    val sharingCallbacks = rememberSharingSettingsCallbacks(
+                        coroutineScope = coroutineScope,
+                        sharedComponentViewModel = sharedComponentViewModel,
+                        sharedDriveService = sharedDriveService,
+                        lanSpaceService = lanSpaceService,
+                        noteRepository = noteRepository,
+                        clipboardManager = clipboardManager,
+                        onClose = onClose,
+                    )
+                    SectionBlock(
+                        section = SettingsSection.SHARING,
                         title = stringResource(Res.string.settings_section_sharing),
                         subtitle = sharingSectionSubtitle(
                             outCount = sharedOutItems.size,
@@ -1115,11 +1005,7 @@ fun SettingsScreen(
                             detectedPeersCount = discoveredLanPeers.size,
                         ),
                         icon = ActionbarIconPack.Share,
-                        expanded = SettingsSection.SHARING in expandedSections,
-                        onToggle = { toggleSection(SettingsSection.SHARING) },
                         showDivider = false,
-                        highlighted = highlightedSection == SettingsSection.SHARING,
-                        modifier = Modifier.sectionAnchor(SettingsSection.SHARING),
                     ) {
                         SharingSettingsPanel(
                             sharedOutItems = sharedOutItems,
@@ -1152,12 +1038,11 @@ fun SettingsScreen(
                     ) {
                         if (isSectionVisible(SettingsSection.LOCK, showLockSection)) {
                             val lockState by remember(appLock) { appLock?.state ?: MutableStateFlow(null) }.collectAsState()
-                            CollapsibleSettingsSection(
+                            SectionBlock(
+                                section = SettingsSection.LOCK,
                                 title = stringResource(Res.string.settings_section_lock),
                                 subtitle = stringResource(Res.string.settings_subtitle_lock),
                                 icon = SettingsSectionIcons.Lock,
-                                expanded = SettingsSection.LOCK in expandedSections,
-                                onToggle = { toggleSection(SettingsSection.LOCK) },
                                 badgeDotColor = if (lockState?.isEnabled == true) SettingsStatusGreen else null,
                                 showDivider = hasLaterVisibleSection(
                                     SettingsSection.KEYCHAIN to showKeychainSection,
@@ -1165,8 +1050,6 @@ fun SettingsScreen(
                                     SettingsSection.MCP to showMcpSection,
                                     SettingsSection.SEMANTIC to showSemanticSection,
                                 ),
-                                highlighted = highlightedSection == SettingsSection.LOCK,
-                                modifier = Modifier.sectionAnchor(SettingsSection.LOCK),
                             ) {
                                 if (appLock != null) LockSection(appLock, showHeader = false)
                                 // The encrypted containers' time away, where the system can open them
@@ -1177,37 +1060,31 @@ fun SettingsScreen(
                         }
 
                         if (isSectionVisible(SettingsSection.KEYCHAIN, showKeychainSection)) {
-                            CollapsibleSettingsSection(
+                            SectionBlock(
+                                section = SettingsSection.KEYCHAIN,
                                 title = stringResource(Res.string.keychain_settings_section_title),
                                 subtitle = stringResource(Res.string.settings_subtitle_keychain),
                                 icon = SettingsSectionIcons.Keychain,
-                                expanded = SettingsSection.KEYCHAIN in expandedSections,
-                                onToggle = { toggleSection(SettingsSection.KEYCHAIN) },
                                 showDivider = hasLaterVisibleSection(
                                     SettingsSection.CAPTURE to showCaptureSection,
                                     SettingsSection.MCP to showMcpSection,
                                     SettingsSection.SEMANTIC to showSemanticSection,
                                 ),
-                                highlighted = highlightedSection == SettingsSection.KEYCHAIN,
-                                modifier = Modifier.sectionAnchor(SettingsSection.KEYCHAIN),
                             ) {
                                 KeychainSettingsSection(clipboardController!!, showHeader = false)
                             }
                         }
 
                         if (isSectionVisible(SettingsSection.CAPTURE, showCaptureSection)) {
-                            CollapsibleSettingsSection(
+                            SectionBlock(
+                                section = SettingsSection.CAPTURE,
                                 title = stringResource(Res.string.settings_section_capture),
                                 subtitle = stringResource(Res.string.settings_subtitle_capture),
                                 icon = SettingsSectionIcons.Capture,
-                                expanded = SettingsSection.CAPTURE in expandedSections,
-                                onToggle = { toggleSection(SettingsSection.CAPTURE) },
                                 showDivider = hasLaterVisibleSection(
                                     SettingsSection.MCP to showMcpSection,
                                     SettingsSection.SEMANTIC to showSemanticSection,
                                 ),
-                                highlighted = highlightedSection == SettingsSection.CAPTURE,
-                                modifier = Modifier.sectionAnchor(SettingsSection.CAPTURE),
                             ) {
                                 CaptureSettingsSection(showHeader = false)
                             }
@@ -1234,16 +1111,13 @@ fun SettingsScreen(
                                 )
                                 else -> stringResource(Res.string.mcp_settings_status_stopped)
                             }
-                            CollapsibleSettingsSection(
+                            SectionBlock(
+                                section = SettingsSection.MCP,
                                 title = stringResource(Res.string.settings_section_mcp),
                                 subtitle = mcpSubtitle,
                                 icon = SettingsSectionIcons.Mcp,
-                                expanded = SettingsSection.MCP in expandedSections,
-                                onToggle = { toggleSection(SettingsSection.MCP) },
                                 badgeDotColor = mcpBadgeColor,
                                 showDivider = isSectionVisible(SettingsSection.SEMANTIC, showSemanticSection),
-                                highlighted = highlightedSection == SettingsSection.MCP,
-                                modifier = Modifier.sectionAnchor(SettingsSection.MCP),
                             ) {
                                 McpSettingsSection(showHeader = false)
                             }
@@ -1263,16 +1137,13 @@ fun SettingsScreen(
                                     stringResource(Res.string.settings_subtitle_semantic_synced, semanticState.totalVectors)
                                 else -> stringResource(Res.string.settings_subtitle_semantic)
                             }
-                            CollapsibleSettingsSection(
+                            SectionBlock(
+                                section = SettingsSection.SEMANTIC,
                                 title = stringResource(Res.string.settings_section_semantic),
                                 subtitle = semanticSubtitle,
                                 icon = SettingsSectionIcons.Semantic,
-                                expanded = SettingsSection.SEMANTIC in expandedSections,
-                                onToggle = { toggleSection(SettingsSection.SEMANTIC) },
                                 badgeDotColor = semanticBadgeColor,
                                 showDivider = false,
-                                highlighted = highlightedSection == SettingsSection.SEMANTIC,
-                                modifier = Modifier.sectionAnchor(SettingsSection.SEMANTIC),
                             ) {
                                 SemanticSettingsSection(showHeader = false)
                             }
@@ -1281,18 +1152,20 @@ fun SettingsScreen(
                 }
 
                 // Group 3: Interface & Édition (Apparence, Éditeur, Fenêtre)
-                val themeSubtitlePart = when (preferences.themeMode) {
-                    ThemeMode.System -> stringResource(Res.string.settings_theme_system)
-                    ThemeMode.Light -> stringResource(Res.string.settings_theme_light)
-                    ThemeMode.Dark -> stringResource(Res.string.settings_theme_dark)
-                }
-                val accentSubtitlePart = when (preferences.accentColor) {
-                    AccentColor.Coral -> stringResource(Res.string.settings_accent_coral)
-                    AccentColor.Blue -> stringResource(Res.string.settings_accent_blue)
-                    AccentColor.Green -> stringResource(Res.string.settings_accent_green)
-                    AccentColor.Violet -> stringResource(Res.string.settings_accent_violet)
-                    AccentColor.Gold -> stringResource(Res.string.settings_accent_gold)
-                }
+                val themeOptions = listOf(
+                    stringResource(Res.string.settings_theme_system),
+                    stringResource(Res.string.settings_theme_light),
+                    stringResource(Res.string.settings_theme_dark),
+                )
+                val accentSwatches = listOf(
+                    accentColorOf(AccentColor.Coral) to stringResource(Res.string.settings_accent_coral),
+                    accentColorOf(AccentColor.Blue) to stringResource(Res.string.settings_accent_blue),
+                    accentColorOf(AccentColor.Green) to stringResource(Res.string.settings_accent_green),
+                    accentColorOf(AccentColor.Violet) to stringResource(Res.string.settings_accent_violet),
+                    accentColorOf(AccentColor.Gold) to stringResource(Res.string.settings_accent_gold),
+                )
+                val themeSubtitlePart = themeOptions[ThemeMode.entries.indexOf(preferences.themeMode)]
+                val accentSubtitlePart = accentSwatches[AccentColor.entries.indexOf(preferences.accentColor)].second
                 val editorFontLabel = when (preferences.editorFont) {
                     EditorFont.Mono -> "JetBrains Mono"
                     EditorFont.Inter -> "Inter"
@@ -1311,30 +1184,23 @@ fun SettingsScreen(
                 ) {
                     // APPARENCE
                     if (isSectionVisible(SettingsSection.APPEARANCE)) {
-                    CollapsibleSettingsSection(
+                    SectionBlock(
+                        section = SettingsSection.APPEARANCE,
                         title = stringResource(Res.string.settings_section_appearance),
                         subtitle = "$themeSubtitlePart · $accentSubtitlePart",
                         icon = SettingsSectionIcons.Appearance,
-                        expanded = SettingsSection.APPEARANCE in expandedSections,
-                        onToggle = { toggleSection(SettingsSection.APPEARANCE) },
                         showDivider = hasLaterVisibleSection(
                             SettingsSection.EDITOR to true,
                             SettingsSection.WINDOW to platformIsDesktop(),
                         ),
-                        highlighted = highlightedSection == SettingsSection.APPEARANCE,
-                        modifier = Modifier.sectionAnchor(SettingsSection.APPEARANCE),
                     ) {
                         SettingsCard(
                             {
                                 SettingsRow(label = stringResource(Res.string.settings_theme), below = {
                                     SettingsSegmented(
-                                        options = listOf(
-                                            stringResource(Res.string.settings_theme_system),
-                                            stringResource(Res.string.settings_theme_light),
-                                            stringResource(Res.string.settings_theme_dark),
-                                        ),
+                                        options = themeOptions,
                                         selectedIndex = ThemeMode.entries.indexOf(preferences.themeMode),
-                                        onSelect = { index -> coroutineScope.launch { userPreferencesRepository.setThemeMode(ThemeMode.entries[index]) } },
+                                        onSelect = { index -> launchPref { setThemeMode(ThemeMode.entries[index]) } },
                                     )
                                 })
                             },
@@ -1349,22 +1215,16 @@ fun SettingsScreen(
                                         ),
                                         dots = DarkBackground.entries.map { darkNoteeColors(it).windowBg },
                                         selectedIndex = DarkBackground.entries.indexOf(preferences.darkBackground),
-                                        onSelect = { index -> coroutineScope.launch { userPreferencesRepository.setDarkBackground(DarkBackground.entries[index]) } },
+                                        onSelect = { index -> launchPref { setDarkBackground(DarkBackground.entries[index]) } },
                                     )
                                 })
                             },
                             {
                                 SettingsRow(label = stringResource(Res.string.settings_accent), trailing = {
                                     SettingsAccentDots(
-                                        swatches = listOf(
-                                            accentColorOf(AccentColor.Coral) to stringResource(Res.string.settings_accent_coral),
-                                            accentColorOf(AccentColor.Blue) to stringResource(Res.string.settings_accent_blue),
-                                            accentColorOf(AccentColor.Green) to stringResource(Res.string.settings_accent_green),
-                                            accentColorOf(AccentColor.Violet) to stringResource(Res.string.settings_accent_violet),
-                                            accentColorOf(AccentColor.Gold) to stringResource(Res.string.settings_accent_gold),
-                                        ),
+                                        swatches = accentSwatches,
                                         selectedIndex = AccentColor.entries.indexOf(preferences.accentColor),
-                                        onSelect = { index -> coroutineScope.launch { userPreferencesRepository.setAccentColor(AccentColor.entries[index]) } },
+                                        onSelect = { index -> launchPref { setAccentColor(AccentColor.entries[index]) } },
                                     )
                                 })
                             },
@@ -1374,7 +1234,7 @@ fun SettingsScreen(
                                     // The state it is in: the line is read beside the switch, not as the rule for one position
                                     description = stringResource(if (animateGifs) Res.string.settings_animate_gifs_on else Res.string.settings_animate_gifs_off),
                                     checked = animateGifs,
-                                    onCheckedChange = { checked -> coroutineScope.launch { userPreferencesRepository.setAnimateGifs(checked) } },
+                                    onCheckedChange = { checked -> launchPref { setAnimateGifs(checked) } },
                                 )
                             },
                         )
@@ -1383,22 +1243,19 @@ fun SettingsScreen(
 
                     // ÉDITEUR
                     if (isSectionVisible(SettingsSection.EDITOR)) {
-                    CollapsibleSettingsSection(
+                    SectionBlock(
+                        section = SettingsSection.EDITOR,
                         title = stringResource(Res.string.settings_section_editor),
                         subtitle = editorSubtitle,
                         icon = SettingsSectionIcons.Editor,
-                        expanded = SettingsSection.EDITOR in expandedSections,
-                        onToggle = { toggleSection(SettingsSection.EDITOR) },
                         showDivider = isSectionVisible(SettingsSection.WINDOW, platformIsDesktop()),
-                        highlighted = highlightedSection == SettingsSection.EDITOR,
-                        modifier = Modifier.sectionAnchor(SettingsSection.EDITOR),
                     ) {
                         SettingsCard(
                             {
                                 SettingsSwitchRow(
                                     label = stringResource(Res.string.settings_line_numbers),
                                     checked = preferences.isEditorShowLineNumber,
-                                    onCheckedChange = { checked -> coroutineScope.launch { userPreferencesRepository.setEditorShowLineNumber(checked) } },
+                                    onCheckedChange = { checked -> launchPref { setEditorShowLineNumber(checked) } },
                                 )
                             },
                             {
@@ -1406,7 +1263,7 @@ fun SettingsScreen(
                                     label = stringResource(Res.string.settings_align_tables),
                                     description = stringResource(Res.string.settings_align_tables_detail),
                                     checked = preferences.alignEditorTables,
-                                    onCheckedChange = { checked -> coroutineScope.launch { userPreferencesRepository.setAlignEditorTables(checked) } },
+                                    onCheckedChange = { checked -> launchPref { setAlignEditorTables(checked) } },
                                 )
                             },
                             {
@@ -1414,7 +1271,7 @@ fun SettingsScreen(
                                     label = stringResource(Res.string.settings_show_identifiers),
                                     description = stringResource(Res.string.settings_show_identifiers_detail),
                                     checked = showIdentifiers,
-                                    onCheckedChange = { checked -> coroutineScope.launch { userPreferencesRepository.setShowIdentifiers(checked) } },
+                                    onCheckedChange = { checked -> launchPref { setShowIdentifiers(checked) } },
                                 )
                             },
                             // A phone shows one pane at a time: nothing to scroll together
@@ -1424,7 +1281,7 @@ fun SettingsScreen(
                                         label = stringResource(Res.string.settings_scroll_sync),
                                         description = stringResource(Res.string.settings_scroll_sync_detail),
                                         checked = preferences.scrollSync,
-                                        onCheckedChange = { checked -> coroutineScope.launch { userPreferencesRepository.setScrollSync(checked) } },
+                                        onCheckedChange = { checked -> launchPref { setScrollSync(checked) } },
                                     )
                                 }
                             },
@@ -1434,7 +1291,7 @@ fun SettingsScreen(
                                     trailing = { PercentText(preferences.textScale) },
                                     below = {
                                         SettingsSlider(preferences.textScale, TEXT_SCALE_RANGE) { scale ->
-                                            coroutineScope.launch { userPreferencesRepository.setTextScale(scale) }
+                                            launchPref { setTextScale(scale) }
                                         }
                                     },
                                 )
@@ -1444,7 +1301,7 @@ fun SettingsScreen(
                                     SettingsSegmented(
                                         options = listOf("JetBrains Mono", "Inter"),
                                         selectedIndex = EditorFont.entries.indexOf(preferences.editorFont),
-                                        onSelect = { index -> coroutineScope.launch { userPreferencesRepository.setEditorFont(EditorFont.entries[index]) } },
+                                        onSelect = { index -> launchPref { setEditorFont(EditorFont.entries[index]) } },
                                     )
                                 })
                             },
@@ -1454,26 +1311,18 @@ fun SettingsScreen(
                                     trailing = { PercentText(preferences.editorLineSpacing) },
                                     below = {
                                         SettingsSlider(preferences.editorLineSpacing, EDITOR_LINE_SPACING_RANGE) { spacing ->
-                                            coroutineScope.launch { userPreferencesRepository.setEditorLineSpacing(spacing) }
+                                            launchPref { setEditorLineSpacing(spacing) }
                                         }
                                     },
                                 )
                             },
                             {
                                 // The size, the font and the spacing together, as the editor will show them
-                                val currentDensity = LocalDensity.current
-                                CompositionLocalProvider(
-                                    LocalDensity provides Density(density = currentDensity.density, fontScale = currentDensity.fontScale * preferences.textScale)
-                                ) {
-                                    Text(
-                                        text = stringResource(Res.string.settings_editor_sample),
-                                        style = EditorStyle(font = preferences.editorFont, lineSpacing = preferences.editorLineSpacing)
-                                            .copy(color = Notee.colors.text),
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)
-                                            .background(Notee.colors.insetBg, RoundedCornerShape(8.dp))
-                                            .padding(horizontal = 10.dp, vertical = 8.dp)
-                                    )
-                                }
+                                EditorSamplePreview(
+                                    textScale = preferences.textScale,
+                                    style = EditorStyle(font = preferences.editorFont, lineSpacing = preferences.editorLineSpacing)
+                                        .copy(color = Notee.colors.text),
+                                )
                             },
                             {
                                 SettingsRow(
@@ -1481,26 +1330,18 @@ fun SettingsScreen(
                                     trailing = { PercentText(paneLineSpacing) },
                                     below = {
                                         SettingsSlider(paneLineSpacing, EDITOR_LINE_SPACING_RANGE) { spacing ->
-                                            coroutineScope.launch { userPreferencesRepository.setPaneLineSpacing(spacing) }
+                                            launchPref { setPaneLineSpacing(spacing) }
                                         }
                                     },
                                 )
                             },
                             {
                                 // The size and the spacing together, as the rendered pane will show them
-                                val currentDensity = LocalDensity.current
-                                CompositionLocalProvider(
-                                    LocalDensity provides Density(density = currentDensity.density, fontScale = currentDensity.fontScale * preferences.textScale)
-                                ) {
-                                    Text(
-                                        text = stringResource(Res.string.settings_editor_sample),
-                                        style = NoteeStyle(lineSpacing = paneLineSpacing)
-                                            .copy(fontWeight = FontWeight.Normal, color = Notee.colors.text),
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)
-                                            .background(Notee.colors.insetBg, RoundedCornerShape(8.dp))
-                                            .padding(horizontal = 10.dp, vertical = 8.dp)
-                                    )
-                                }
+                                EditorSamplePreview(
+                                    textScale = preferences.textScale,
+                                    style = NoteeStyle(lineSpacing = paneLineSpacing)
+                                        .copy(fontWeight = FontWeight.Normal, color = Notee.colors.text),
+                                )
                             },
                         )
                     }
@@ -1508,21 +1349,18 @@ fun SettingsScreen(
 
                     // FENÊTRE, desktop
                     if (isSectionVisible(SettingsSection.WINDOW, platformIsDesktop())) {
-                        CollapsibleSettingsSection(
+                        SectionBlock(
+                            section = SettingsSection.WINDOW,
                             title = stringResource(Res.string.settings_section_window),
                             subtitle = stringResource(Res.string.settings_subtitle_window),
                             icon = SettingsSectionIcons.Window,
-                            expanded = SettingsSection.WINDOW in expandedSections,
-                            onToggle = { toggleSection(SettingsSection.WINDOW) },
                             showDivider = false,
-                            highlighted = highlightedSection == SettingsSection.WINDOW,
-                            modifier = Modifier.sectionAnchor(SettingsSection.WINDOW),
                         ) {
                             SettingsCard({
                                 SettingsSwitchRow(
                                     label = stringResource(Res.string.settings_always_on_top),
                                     checked = preferences.noteeIsAlwaysOnTop,
-                                    onCheckedChange = { checked -> coroutineScope.launch { userPreferencesRepository.setAlwaysOnTop(checked) } },
+                                    onCheckedChange = { checked -> launchPref { setAlwaysOnTop(checked) } },
                                 )
                             })
                         }
@@ -1543,197 +1381,37 @@ fun SettingsScreen(
                 ) {
                     // NOTES ET DONNÉES
                     if (isSectionVisible(SettingsSection.NOTES_AND_DATA)) {
-                    CollapsibleSettingsSection(
+                    SectionBlock(
+                        section = SettingsSection.NOTES_AND_DATA,
                         title = stringResource(Res.string.settings_section_notes_and_data),
                         subtitle = stringResource(Res.string.settings_subtitle_notes_data),
                         icon = SettingsSectionIcons.NotesData,
-                        expanded = SettingsSection.NOTES_AND_DATA in expandedSections,
-                        onToggle = { toggleSection(SettingsSection.NOTES_AND_DATA) },
                         showDivider = hasLaterVisibleSection(
                             SettingsSection.SHORTCUTS to platformIsDesktop(),
                             SettingsSection.ABOUT to true,
                         ),
-                        highlighted = highlightedSection == SettingsSection.NOTES_AND_DATA,
-                        modifier = Modifier.sectionAnchor(SettingsSection.NOTES_AND_DATA),
                     ) {
                         SettingsCard(
                             {
                                 SettingsSwitchRow(
                                     label = stringResource(Res.string.settings_trash_auto_empty),
                                     checked = preferences.trashAutoEmpty,
-                                    onCheckedChange = { checked -> coroutineScope.launch { userPreferencesRepository.setTrashAutoEmpty(checked) } },
+                                    onCheckedChange = { checked -> launchPref { setTrashAutoEmpty(checked) } },
                                 )
                             },
                             {
-                                // The Corbeille: collapsed by default with item count, expands to show each note and empty-all action
-                                val hasTrashItems = trashedNotes.isNotEmpty() || lockedContainers.isNotEmpty() || hasDeletedEmptyParents
-                                if (!hasTrashItems) {
-                                    SettingsRow(
-                                        label = stringResource(Res.string.settings_trash_title),
-                                        description = stringResource(Res.string.settings_trash_empty_message),
-                                    )
-                                } else {
-                                    val trashItemCount = trashedNotes.size + lockedContainers.size
-                                    var trashFilter by remember { mutableStateOf("") }
-                                    LaunchedEffect(trashExpanded, trashedNotes.isEmpty()) {
-                                        if (!trashExpanded || trashedNotes.isEmpty()) trashFilter = ""
-                                    }
-                                    Column(Modifier.fillMaxWidth()) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                        ) {
-                                            Row(
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .clip(RoundedCornerShape(6.dp))
-                                                    .pointerHoverIcon(PointerIcon.Hand)
-                                                    .clickable { trashExpanded = !trashExpanded }
-                                                    .padding(vertical = 2.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            ) {
-                                                Icon(
-                                                    imageVector = if (trashExpanded) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                                    contentDescription = null,
-                                                    tint = Notee.colors.textMuted,
-                                                    modifier = Modifier.size(16.dp),
-                                                )
-                                                Text(
-                                                    text = stringResource(Res.string.settings_trash_title),
-                                                    style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
-                                                )
-                                                if (trashItemCount > 0) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .clip(RoundedCornerShape(999.dp))
-                                                            .background(Notee.colors.insetBg)
-                                                            .padding(horizontal = 6.dp, vertical = 1.dp),
-                                                    ) {
-                                                        Text(
-                                                            text = trashItemCount.toString(),
-                                                            style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.textMuted),
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                            if (trashExpanded && (trashedNotes.isNotEmpty() || hasDeletedEmptyParents)) {
-                                                SettingsAction(stringResource(Res.string.settings_trash_empty), color = MaterialTheme.colorScheme.error) {
-                                                    showEmptyTrashConfirmDialog = true
-                                                }
-                                            }
-                                        }
-                                        if (trashExpanded) {
-                                            HorizontalDivider(thickness = 0.5.dp, color = Notee.colors.divider)
-                                            val normalizedQuery = trashFilter.trim().lowercase()
-                                            val filteredNotes = if (normalizedQuery.isEmpty()) {
-                                                trashedNotes
-                                            } else {
-                                                trashedNotes.filter { note ->
-                                                    note.title.lowercase().contains(normalizedQuery) ||
-                                                        note.cameFrom.lowercase().contains(normalizedQuery) ||
-                                                        note.spaceName.orEmpty().lowercase().contains(normalizedQuery)
-                                                }
-                                            }
-                                            val groupedNotes = remember(filteredNotes, showSpaceInTrash) {
-                                                val map = LinkedHashMap<Pair<String?, String>, MutableList<TrashedNote>>()
-                                                for (note in filteredNotes) {
-                                                    val spaceKey = if (showSpaceInTrash) note.spaceName?.takeIf { it.isNotBlank() } else null
-                                                    val key = spaceKey to note.cameFrom
-                                                    map.getOrPut(key) { mutableListOf() }.add(note)
-                                                }
-                                                map.entries.toList()
-                                            }
-                                            Column(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp),
-                                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                                            ) {
-                                                if (trashedNotes.size >= 4 || trashFilter.isNotEmpty()) {
-                                                    Row(
-                                                        modifier = Modifier
-                                                            .fillMaxWidth()
-                                                            .clip(RoundedCornerShape(8.dp))
-                                                            .background(Notee.colors.insetBg)
-                                                            .border(0.75.dp, Notee.colors.cardBorder, RoundedCornerShape(8.dp))
-                                                            .padding(horizontal = 9.dp, vertical = 6.dp),
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                    ) {
-                                                        Icon(
-                                                            imageVector = NoteeIconPack.Search,
-                                                            contentDescription = null,
-                                                            tint = Notee.colors.textHint,
-                                                            modifier = Modifier.size(13.5.dp),
-                                                        )
-                                                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                                                            if (trashFilter.isEmpty()) {
-                                                                Text(
-                                                                    text = stringResource(Res.string.settings_trash_filter_placeholder),
-                                                                    maxLines = 1,
-                                                                    overflow = TextOverflow.Ellipsis,
-                                                                    style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
-                                                                )
-                                                            }
-                                                            BasicTextField(
-                                                                value = trashFilter,
-                                                                onValueChange = { trashFilter = it },
-                                                                singleLine = true,
-                                                                textStyle = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
-                                                                cursorBrush = SolidColor(Notee.colors.accent),
-                                                                modifier = Modifier.fillMaxWidth(),
-                                                            )
-                                                        }
-                                                        if (trashFilter.isNotEmpty()) {
-                                                            NoteeIconButton(
-                                                                icon = NoteeIconPack.X,
-                                                                onClick = { trashFilter = "" },
-                                                                tooltip = Res.string.settings_search_clear_a11y,
-                                                                size = 18.dp,
-                                                                iconSize = 12.dp,
-                                                                tint = Notee.colors.textMuted,
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                                // A locked container's line tells nothing of what it holds:
-                                                // its password shows it here. « Vider la corbeille » leaves it
-                                                lockedContainers.forEach { container ->
-                                                    LockedContainerTrashRow(container) { containerDialogs?.unlock(container) }
-                                                }
-                                                if (trashedNotes.isNotEmpty() && filteredNotes.isEmpty()) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .fillMaxWidth()
-                                                            .clip(RoundedCornerShape(9.dp))
-                                                            .border(0.75.dp, Notee.colors.cardBorder, RoundedCornerShape(9.dp))
-                                                            .padding(horizontal = 12.dp, vertical = 14.dp),
-                                                        contentAlignment = Alignment.Center,
-                                                    ) {
-                                                        Text(
-                                                            text = stringResource(Res.string.settings_trash_filter_empty),
-                                                            style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
-                                                        )
-                                                    }
-                                                } else {
-                                                    groupedNotes.forEach { (originKey, groupItems) ->
-                                                        TrashedNoteGroup(
-                                                            spaceLabel = originKey.first,
-                                                            originLabel = originKey.second,
-                                                            notes = groupItems,
-                                                            onRestore = { note -> coroutineScope.launch { noteRepository.restoreNote(note.noteId) } },
-                                                            onDeleteForever = { note -> noteToDeleteForever = note },
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
+                                TrashSectionContent(
+                                    trashedNotes = trashedNotes,
+                                    lockedContainers = lockedContainers,
+                                    hasDeletedEmptyParents = hasDeletedEmptyParents,
+                                    showSpaceInTrash = showSpaceInTrash,
+                                    trashExpanded = trashExpanded,
+                                    onToggleExpanded = { trashExpanded = !trashExpanded },
+                                    onRequestEmptyTrash = { showEmptyTrashConfirmDialog = true },
+                                    onUnlockContainer = { container -> containerDialogs?.unlock(container) },
+                                    onRestoreNote = { note -> coroutineScope.launch { noteRepository.restoreNote(note.noteId) } },
+                                    onDeleteForever = { note -> noteToDeleteForever = note },
+                                )
                             },
                             if (!platformIsWeb()) {
                                 {
@@ -1845,40 +1523,14 @@ fun SettingsScreen(
 
                     // RACCOURCIS: keys of a keyboard, none on a phone
                     if (isSectionVisible(SettingsSection.SHORTCUTS, platformIsDesktop())) {
-                        CollapsibleSettingsSection(
+                        SectionBlock(
+                            section = SettingsSection.SHORTCUTS,
                             title = stringResource(Res.string.settings_section_shortcuts),
                             subtitle = stringResource(Res.string.settings_subtitle_shortcuts),
                             icon = SettingsSectionIcons.Shortcuts,
-                            expanded = SettingsSection.SHORTCUTS in expandedSections,
-                            onToggle = { toggleSection(SettingsSection.SHORTCUTS) },
                             showDivider = isSectionVisible(SettingsSection.ABOUT),
-                            highlighted = highlightedSection == SettingsSection.SHORTCUTS,
-                            modifier = Modifier.sectionAnchor(SettingsSection.SHORTCUTS),
                         ) {
-                            val shortcuts = listOf(
-                                Res.string.settings_shortcut_bold to shortcutLabel(KeyShortcut.BOLD, isMac),
-                                Res.string.settings_shortcut_italic to shortcutLabel(KeyShortcut.ITALIC, isMac),
-                                Res.string.settings_shortcut_underline to shortcutLabel(KeyShortcut.UNDERLINE, isMac),
-                                Res.string.settings_shortcut_undo to shortcutLabel(KeyShortcut.UNDO, isMac),
-                                Res.string.settings_shortcut_redo to shortcutLabel(KeyShortcut.REDO, isMac),
-                                Res.string.settings_shortcut_find to shortcutLabel(KeyShortcut.FIND, isMac),
-                                Res.string.settings_shortcut_replace to shortcutLabel(KeyShortcut.REPLACE, isMac),
-                                Res.string.settings_shortcut_back to shortcutLabel(KeyShortcut.NAVIGATE_BACK, isMac),
-                                Res.string.settings_shortcut_forward to shortcutLabel(KeyShortcut.NAVIGATE_FORWARD, isMac),
-                                Res.string.settings_shortcut_agenda to shortcutLabel(KeyShortcut.AGENDA, isMac),
-                                Res.string.settings_shortcut_files to shortcutLabel(KeyShortcut.FILES, isMac),
-                                Res.string.settings_shortcut_notes_map to shortcutLabel(KeyShortcut.NOTES_MAP, isMac),
-                            )
-                            SettingsCard(*shortcuts.map { (labelRes, keyLabel) ->
-                                @Composable {
-                                    SettingsRow(label = stringResource(labelRes), trailing = {
-                                        Text(
-                                            text = keyLabel,
-                                            style = EditorStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted)
-                                        )
-                                    })
-                                }
-                            }.toTypedArray())
+                            ShortcutsSettingsCard(isMac = isMac)
                         }
                     }
 
@@ -1890,17 +1542,14 @@ fun SettingsScreen(
                     val hasPendingUpdate = aboutUpdateState is AppUpdateState.Available ||
                         aboutUpdateState is AppUpdateState.Downloading ||
                         aboutUpdateState is AppUpdateState.ReadyToInstall
-                    CollapsibleSettingsSection(
+                    SectionBlock(
+                        section = SettingsSection.ABOUT,
                         title = stringResource(Res.string.settings_section_about),
                         subtitle = stringResource(Res.string.settings_subtitle_about),
                         icon = SettingsSectionIcons.About,
-                        expanded = SettingsSection.ABOUT in expandedSections,
-                        onToggle = { toggleSection(SettingsSection.ABOUT) },
                         summary = getAppVersion(),
                         badgeDotColor = if (hasPendingUpdate) Notee.colors.accent else null,
                         showDivider = false,
-                        highlighted = highlightedSection == SettingsSection.ABOUT,
-                        modifier = Modifier.sectionAnchor(SettingsSection.ABOUT),
                     ) {
                         SettingsCard(
                             {
@@ -1926,68 +1575,7 @@ fun SettingsScreen(
                                 )
                             },
                             if (appUpdater == null) null else {
-                                {
-                                    val updateState by appUpdater.state.collectAsState()
-                                    val activeUpdate = when (val s = updateState) {
-                                        is AppUpdateState.Available -> s.update
-                                        is AppUpdateState.Downloading -> s.update
-                                        is AppUpdateState.ReadyToInstall -> s.update
-                                        is AppUpdateState.Installing -> s.update
-                                        is AppUpdateState.Error -> s.update
-                                        else -> null
-                                    }
-                                    val statusText = when (val s = updateState) {
-                                        AppUpdateState.Idle -> null
-                                        AppUpdateState.Checking -> stringResource(Res.string.settings_updates_checking)
-                                        is AppUpdateState.UpToDate -> stringResource(Res.string.settings_updates_up_to_date)
-                                        is AppUpdateState.Available -> stringResource(Res.string.settings_updates_available, s.update.version)
-                                        is AppUpdateState.Downloading -> stringResource(Res.string.settings_updates_available, s.update.version)
-                                        is AppUpdateState.ReadyToInstall -> stringResource(
-                                            if (s.isSilentInstallReady) Res.string.settings_updates_ready else Res.string.settings_updates_available,
-                                            s.update.version,
-                                        )
-                                        is AppUpdateState.Installing -> stringResource(Res.string.settings_updates_available, s.update.version)
-                                        is AppUpdateState.Error -> if (s.kind == UpdateErrorKind.CheckFailed) {
-                                            stringResource(Res.string.update_error_check)
-                                        } else {
-                                            s.update?.let { stringResource(Res.string.settings_updates_available, it.version) }
-                                        }
-                                    }
-                                    SettingsRow(
-                                        label = stringResource(Res.string.settings_updates),
-                                        description = statusText,
-                                        modifier = if (activeUpdate != null) {
-                                            Modifier.clickable(role = Role.Button) { isUpdateDialogOpen = true }
-                                        } else {
-                                            Modifier
-                                        },
-                                        trailing = {
-                                            when {
-                                                (updateState as? AppUpdateState.ReadyToInstall)?.isSilentInstallReady == true -> {
-                                                    SettingsAction(stringResource(Res.string.update_banner_restart)) {
-                                                        appUpdater.installDownloaded()
-                                                    }
-                                                }
-                                                activeUpdate != null -> {
-                                                    SettingsAction(stringResource(Res.string.settings_updates_open_action)) {
-                                                        isUpdateDialogOpen = true
-                                                    }
-                                                }
-                                                updateState is AppUpdateState.Checking -> {
-                                                    Text(
-                                                        text = stringResource(Res.string.settings_updates_checking),
-                                                        style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textMuted),
-                                                    )
-                                                }
-                                                else -> {
-                                                    SettingsAction(stringResource(Res.string.settings_updates_check)) {
-                                                        appUpdater.checkNow()
-                                                    }
-                                                }
-                                            }
-                                        },
-                                    )
-                                }
+                                { AboutUpdateRow(appUpdater = appUpdater, onOpenUpdateDialog = { isUpdateDialogOpen = true }) }
                             },
                             if (appUpdater == null) null else {
                                 {
@@ -2001,35 +1589,25 @@ fun SettingsScreen(
                                 }
                             },
                             {
-                                val guideCopiedMessage = stringResource(Res.string.settings_user_guide_copied, USER_GUIDE_URL)
-                                SettingsRow(
+                                SettingsUriActionRow(
                                     label = stringResource(Res.string.settings_user_guide),
-                                    description = if (guideUrlCopied) guideCopiedMessage else null,
-                                    modifier = Modifier.clickable(role = Role.Button) {
-                                        val opened = runCatching { uriHandler.openUri(USER_GUIDE_URL) }.isSuccess
-                                        if (!opened) {
-                                            clipboardManager.setText(AnnotatedString(USER_GUIDE_URL))
-                                            guideUrlCopied = true
-                                            noteeManager?.triggerNoteeSnackBar(NativeText.StringText(guideCopiedMessage))
-                                        }
-                                    },
-                                    trailing = { Text("›", style = NoteeStyle().copy(fontSize = 16.sp, color = Notee.colors.textMuted)) },
+                                    uri = USER_GUIDE_URL,
+                                    clipboardText = USER_GUIDE_URL,
+                                    copiedMessage = stringResource(Res.string.settings_user_guide_copied, USER_GUIDE_URL),
+                                    noteeManager = noteeManager,
+                                    uriHandler = uriHandler,
+                                    clipboardManager = clipboardManager,
                                 )
                             },
                             {
-                                val supportCopiedMessage = stringResource(Res.string.settings_contact_support_copied, SUPPORT_EMAIL)
-                                SettingsRow(
+                                SettingsUriActionRow(
                                     label = stringResource(Res.string.settings_contact_support),
-                                    description = if (supportEmailCopied) supportCopiedMessage else null,
-                                    modifier = Modifier.clickable(role = Role.Button) {
-                                        val opened = runCatching { uriHandler.openUri("mailto:$SUPPORT_EMAIL") }.isSuccess
-                                        if (!opened) {
-                                            clipboardManager.setText(AnnotatedString(SUPPORT_EMAIL))
-                                            supportEmailCopied = true
-                                            noteeManager?.triggerNoteeSnackBar(NativeText.StringText(supportCopiedMessage))
-                                        }
-                                    },
-                                    trailing = { Text("›", style = NoteeStyle().copy(fontSize = 16.sp, color = Notee.colors.textMuted)) },
+                                    uri = "mailto:$SUPPORT_EMAIL",
+                                    clipboardText = SUPPORT_EMAIL,
+                                    copiedMessage = stringResource(Res.string.settings_contact_support_copied, SUPPORT_EMAIL),
+                                    noteeManager = noteeManager,
+                                    uriHandler = uriHandler,
+                                    clipboardManager = clipboardManager,
                                 )
                             },
                         )
@@ -2064,54 +1642,398 @@ fun SettingsScreen(
         }
 
         // Confirm Delete Forever Dialog
-        if (noteToDeleteForever != null) {
-            NoteeDialogBox(
-                topCenterImageVector = ActionbarIconPack.Trash,
-                dialogTitleResourceId = Res.string.settings_trash_confirm_delete_title,
-                dialogTextResourceId = Res.string.settings_trash_confirm_delete_message,
-                dialogTextArgument = null,
-                dismissTextResourceId = Res.string.dialog_box_dismiss_button,
-                onDismissRequest = { noteToDeleteForever = null },
-                confirmTextResourceId = Res.string.dialog_box_confirm_delete,
-                isConfirmDestructive = true,
-                onConfirmation = {
-                    val id = noteToDeleteForever?.noteId
+        noteToDeleteForever?.let { target ->
+            ConfirmTrashDeleteDialog(
+                titleRes = Res.string.settings_trash_confirm_delete_title,
+                messageRes = Res.string.settings_trash_confirm_delete_message,
+                onDismiss = { noteToDeleteForever = null },
+                onConfirm = {
                     noteToDeleteForever = null
-                    if (id != null) {
-                        coroutineScope.launch {
-                            noteRepository.deleteNoteForever(id)
-                        }
-                    }
+                    coroutineScope.launch { noteRepository.deleteNoteForever(target.noteId) }
                 },
-                additionalButtonTextResourceId = null,
-                onAdditionalButtonClicked = {},
-                additionalContent = null,
             )
         }
 
         // Confirm Empty Trash Dialog
         if (showEmptyTrashConfirmDialog) {
-            NoteeDialogBox(
-                topCenterImageVector = ActionbarIconPack.Trash,
-                dialogTitleResourceId = Res.string.settings_trash_confirm_empty_title,
-                dialogTextResourceId = Res.string.settings_trash_confirm_empty_message,
-                dialogTextArgument = null,
-                dismissTextResourceId = Res.string.dialog_box_dismiss_button,
-                onDismissRequest = { showEmptyTrashConfirmDialog = false },
-                confirmTextResourceId = Res.string.dialog_box_confirm_delete,
-                isConfirmDestructive = true,
-                onConfirmation = {
+            ConfirmTrashDeleteDialog(
+                titleRes = Res.string.settings_trash_confirm_empty_title,
+                messageRes = Res.string.settings_trash_confirm_empty_message,
+                onDismiss = { showEmptyTrashConfirmDialog = false },
+                onConfirm = {
                     showEmptyTrashConfirmDialog = false
-                    coroutineScope.launch {
-                        noteRepository.emptyTrash()
-                    }
+                    coroutineScope.launch { noteRepository.emptyTrash() }
                 },
-                additionalButtonTextResourceId = null,
-                onAdditionalButtonClicked = {},
-                additionalContent = null,
             )
         }
     }
+}
+
+@Composable
+private fun rememberSharingSettingsCallbacks(
+    coroutineScope: CoroutineScope,
+    sharedComponentViewModel: SharedComponentViewModel?,
+    sharedDriveService: SharedDriveService?,
+    lanSpaceService: LanSpaceService?,
+    noteRepository: NoteRepository,
+    clipboardManager: ClipboardManager,
+    onClose: () -> Unit,
+): SharingSettingsCallbacks = remember(
+    sharedComponentViewModel,
+    sharedDriveService,
+    lanSpaceService,
+    noteRepository,
+    clipboardManager,
+    onClose,
+) {
+    fun dispatchOrRun(action: ActionBarAction, onAfter: (() -> Unit)? = null, fallback: suspend () -> Unit) {
+        if (sharedComponentViewModel != null) {
+            sharedComponentViewModel.onActionClick(action)
+            onAfter?.invoke()
+        } else {
+            coroutineScope.launch {
+                fallback()
+                onAfter?.invoke()
+            }
+        }
+    }
+    SharingSettingsCallbacks(
+        onCopyShareUrl = { url ->
+            if (sharedComponentViewModel != null) {
+                sharedComponentViewModel.onActionClick(ActionBarAction.CopyPublicShareUrl(url))
+            } else {
+                clipboardManager.setText(AnnotatedString(url))
+            }
+        },
+        onOpenLocalNote = { spaceId, noteId ->
+            dispatchOrRun(
+                ActionBarAction.SelectSpaceAndOpenNote(spaceId, noteId),
+                onAfter = { if (!platformIsDesktop()) onClose() },
+            ) {
+                noteRepository.selectSpace(spaceId, reopenLastNote = false)
+                noteRepository.noteEditorSession.openNote(noteId)
+            }
+        },
+        onOpenSpace = { spaceId ->
+            dispatchOrRun(
+                ActionBarAction.SelectSpace(spaceId),
+                onAfter = { if (!platformIsDesktop()) onClose() },
+            ) {
+                noteRepository.selectSpace(spaceId, reopenLastNote = false)
+            }
+        },
+        onSetPublicShareMode = { out, mode ->
+            dispatchOrRun(ActionBarAction.SetPublicShareMode(out, mode)) { sharedDriveService?.setPublicShareMode(out, mode) }
+        },
+        onOpenAddCollaborator = { out ->
+            sharedComponentViewModel?.onActionClick(ActionBarAction.OpenAddCollaboratorDialog(out))
+        },
+        onRemoveCollaborator = { out, collabManifestId ->
+            coroutineScope.launch { sharedDriveService?.removeCollaboratorLink(out, collabManifestId) }
+        },
+        onStopPublicSharing = { out ->
+            dispatchOrRun(ActionBarAction.StopPublicSharing(out)) { sharedDriveService?.stopPublicSharing(out) }
+        },
+        onSyncSharedLink = { linkId ->
+            dispatchOrRun(ActionBarAction.SyncSharedLink(linkId)) { sharedDriveService?.syncSharedLink(linkId) }
+        },
+        onCopyCollaboratorReturnLink = { linkId ->
+            sharedComponentViewModel?.onActionClick(ActionBarAction.CopyCollaboratorReturnLink(linkId))
+        },
+        onDuplicateSharedLink = { linkId ->
+            dispatchOrRun(ActionBarAction.DuplicateSharedItemToSpace(linkId)) { sharedDriveService?.duplicateSharedItemLocally(linkId) }
+        },
+        onDisconnectSharedLink = { linkId ->
+            dispatchOrRun(ActionBarAction.DisconnectSharedLink(linkId)) { sharedDriveService?.disconnectSharedLink(linkId) }
+        },
+        onOpenConnectSharedLink = {
+            sharedComponentViewModel?.onActionClick(ActionBarAction.OpenConnectSharedLinkDialog)
+        },
+        onRefreshAll = {
+            dispatchOrRun(ActionBarAction.SyncAllSharedLinks) { sharedDriveService?.syncAllSharedLinks() }
+            coroutineScope.launch { sharedDriveService?.refreshAllSharedOutManifests() }
+        },
+        onLeaveLanSpace = { spaceId ->
+            dispatchOrRun(ActionBarAction.LeaveLanSpace(spaceId)) { lanSpaceService?.leaveLanSpace(spaceId) }
+        },
+        onJoinLanRoom = { room, peer ->
+            dispatchOrRun(ActionBarAction.JoinLanRoom(room, peer)) { lanSpaceService?.joinLanRoom(room, peer) }
+        },
+    )
+}
+
+@Composable
+private fun EditorSamplePreview(textScale: Float, style: TextStyle) {
+    val currentDensity = LocalDensity.current
+    CompositionLocalProvider(
+        LocalDensity provides Density(density = currentDensity.density, fontScale = currentDensity.fontScale * textScale)
+    ) {
+        Text(
+            text = stringResource(Res.string.settings_editor_sample),
+            style = style,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)
+                .background(Notee.colors.insetBg, RoundedCornerShape(8.dp))
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+        )
+    }
+}
+
+@Composable
+private fun TrashSectionContent(
+    trashedNotes: List<TrashedNote>,
+    lockedContainers: List<ContainerEntity>,
+    hasDeletedEmptyParents: Boolean,
+    showSpaceInTrash: Boolean,
+    trashExpanded: Boolean,
+    onToggleExpanded: () -> Unit,
+    onRequestEmptyTrash: () -> Unit,
+    onUnlockContainer: (ContainerEntity) -> Unit,
+    onRestoreNote: (TrashedNote) -> Unit,
+    onDeleteForever: (TrashedNote) -> Unit,
+) {
+    // The Corbeille: collapsed by default with item count, expands to show each note and empty-all action
+    val hasTrashItems = trashedNotes.isNotEmpty() || lockedContainers.isNotEmpty() || hasDeletedEmptyParents
+    if (!hasTrashItems) {
+        SettingsRow(
+            label = stringResource(Res.string.settings_trash_title),
+            description = stringResource(Res.string.settings_trash_empty_message),
+        )
+        return
+    }
+    val trashItemCount = trashedNotes.size + lockedContainers.size
+    var trashFilter by remember { mutableStateOf("") }
+    LaunchedEffect(trashExpanded, trashedNotes.isEmpty()) {
+        if (!trashExpanded || trashedNotes.isEmpty()) trashFilter = ""
+    }
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(6.dp))
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .clickable(onClick = onToggleExpanded)
+                    .padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = if (trashExpanded) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = Notee.colors.textMuted,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = stringResource(Res.string.settings_trash_title),
+                    style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
+                )
+                if (trashItemCount > 0) {
+                    SettingsStatusPill(
+                        text = trashItemCount.toString(),
+                        textColor = Notee.colors.textMuted,
+                        backgroundColor = Notee.colors.insetBg,
+                        fontSize = 11.sp,
+                    )
+                }
+            }
+            if (trashExpanded && (trashedNotes.isNotEmpty() || hasDeletedEmptyParents)) {
+                SettingsAction(stringResource(Res.string.settings_trash_empty), color = MaterialTheme.colorScheme.error, onClick = onRequestEmptyTrash)
+            }
+        }
+        if (trashExpanded) {
+            HorizontalDivider(thickness = 0.5.dp, color = Notee.colors.divider)
+            val normalizedQuery = trashFilter.trim().lowercase()
+            val filteredNotes = if (normalizedQuery.isEmpty()) {
+                trashedNotes
+            } else {
+                trashedNotes.filter { note ->
+                    note.title.lowercase().contains(normalizedQuery) ||
+                        note.cameFrom.lowercase().contains(normalizedQuery) ||
+                        note.spaceName.orEmpty().lowercase().contains(normalizedQuery)
+                }
+            }
+            val groupedNotes = remember(filteredNotes, showSpaceInTrash) {
+                val map = LinkedHashMap<Pair<String?, String>, MutableList<TrashedNote>>()
+                for (note in filteredNotes) {
+                    val spaceKey = if (showSpaceInTrash) note.spaceName?.takeIf { it.isNotBlank() } else null
+                    map.getOrPut(spaceKey to note.cameFrom) { mutableListOf() }.add(note)
+                }
+                map.entries.toList()
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (trashedNotes.size >= 4 || trashFilter.isNotEmpty()) {
+                    SettingsFilterInput(
+                        value = trashFilter,
+                        onValueChange = { trashFilter = it },
+                        placeholder = stringResource(Res.string.settings_trash_filter_placeholder),
+                    )
+                }
+                // A locked container's line tells nothing of what it holds:
+                // its password shows it here. « Vider la corbeille » leaves it
+                lockedContainers.forEach { container ->
+                    LockedContainerTrashRow(container) { onUnlockContainer(container) }
+                }
+                if (trashedNotes.isNotEmpty() && filteredNotes.isEmpty()) {
+                    SettingsEmptyNoticeCard(text = stringResource(Res.string.settings_trash_filter_empty))
+                } else {
+                    groupedNotes.forEach { (originKey, groupItems) ->
+                        TrashedNoteGroup(
+                            spaceLabel = originKey.first,
+                            originLabel = originKey.second,
+                            notes = groupItems,
+                            onRestore = onRestoreNote,
+                            onDeleteForever = onDeleteForever,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShortcutsSettingsCard(isMac: Boolean) {
+    val shortcuts = listOf(
+        Res.string.settings_shortcut_bold to shortcutLabel(KeyShortcut.BOLD, isMac),
+        Res.string.settings_shortcut_italic to shortcutLabel(KeyShortcut.ITALIC, isMac),
+        Res.string.settings_shortcut_underline to shortcutLabel(KeyShortcut.UNDERLINE, isMac),
+        Res.string.settings_shortcut_undo to shortcutLabel(KeyShortcut.UNDO, isMac),
+        Res.string.settings_shortcut_redo to shortcutLabel(KeyShortcut.REDO, isMac),
+        Res.string.settings_shortcut_find to shortcutLabel(KeyShortcut.FIND, isMac),
+        Res.string.settings_shortcut_replace to shortcutLabel(KeyShortcut.REPLACE, isMac),
+        Res.string.settings_shortcut_back to shortcutLabel(KeyShortcut.NAVIGATE_BACK, isMac),
+        Res.string.settings_shortcut_forward to shortcutLabel(KeyShortcut.NAVIGATE_FORWARD, isMac),
+        Res.string.settings_shortcut_agenda to shortcutLabel(KeyShortcut.AGENDA, isMac),
+        Res.string.settings_shortcut_files to shortcutLabel(KeyShortcut.FILES, isMac),
+        Res.string.settings_shortcut_notes_map to shortcutLabel(KeyShortcut.NOTES_MAP, isMac),
+    )
+    SettingsCard(*shortcuts.map { (labelRes, keyLabel) ->
+        @Composable {
+            SettingsRow(label = stringResource(labelRes), trailing = {
+                Text(
+                    text = keyLabel,
+                    style = EditorStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted)
+                )
+            })
+        }
+    }.toTypedArray())
+}
+
+@Composable
+private fun AboutUpdateRow(
+    appUpdater: AppUpdater,
+    onOpenUpdateDialog: () -> Unit,
+) {
+    val updateState by appUpdater.state.collectAsState()
+    val activeUpdate = when (val s = updateState) {
+        is AppUpdateState.Available -> s.update
+        is AppUpdateState.Downloading -> s.update
+        is AppUpdateState.ReadyToInstall -> s.update
+        is AppUpdateState.Installing -> s.update
+        is AppUpdateState.Error -> s.update
+        else -> null
+    }
+    val statusText = when (val s = updateState) {
+        AppUpdateState.Idle -> null
+        AppUpdateState.Checking -> stringResource(Res.string.settings_updates_checking)
+        is AppUpdateState.UpToDate -> stringResource(Res.string.settings_updates_up_to_date)
+        is AppUpdateState.Available -> stringResource(Res.string.settings_updates_available, s.update.version)
+        is AppUpdateState.Downloading -> stringResource(Res.string.settings_updates_available, s.update.version)
+        is AppUpdateState.ReadyToInstall -> stringResource(
+            if (s.isSilentInstallReady) Res.string.settings_updates_ready else Res.string.settings_updates_available,
+            s.update.version,
+        )
+        is AppUpdateState.Installing -> stringResource(Res.string.settings_updates_available, s.update.version)
+        is AppUpdateState.Error -> if (s.kind == UpdateErrorKind.CheckFailed) {
+            stringResource(Res.string.update_error_check)
+        } else {
+            s.update?.let { stringResource(Res.string.settings_updates_available, it.version) }
+        }
+    }
+    SettingsRow(
+        label = stringResource(Res.string.settings_updates),
+        description = statusText,
+        modifier = if (activeUpdate != null) Modifier.clickable(role = Role.Button, onClick = onOpenUpdateDialog) else Modifier,
+        trailing = {
+            when {
+                (updateState as? AppUpdateState.ReadyToInstall)?.isSilentInstallReady == true -> {
+                    SettingsAction(stringResource(Res.string.update_banner_restart)) { appUpdater.installDownloaded() }
+                }
+                activeUpdate != null -> {
+                    SettingsAction(stringResource(Res.string.settings_updates_open_action), onClick = onOpenUpdateDialog)
+                }
+                updateState is AppUpdateState.Checking -> {
+                    Text(
+                        text = stringResource(Res.string.settings_updates_checking),
+                        style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textMuted),
+                    )
+                }
+                else -> {
+                    SettingsAction(stringResource(Res.string.settings_updates_check)) { appUpdater.checkNow() }
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun SettingsUriActionRow(
+    label: String,
+    uri: String,
+    clipboardText: String,
+    copiedMessage: String,
+    noteeManager: NoteeManager?,
+    uriHandler: UriHandler,
+    clipboardManager: ClipboardManager,
+) {
+    var copied by remember { mutableStateOf(false) }
+    SettingsRow(
+        label = label,
+        description = if (copied) copiedMessage else null,
+        modifier = Modifier.clickable(role = Role.Button) {
+            val opened = runCatching { uriHandler.openUri(uri) }.isSuccess
+            if (!opened) {
+                clipboardManager.setText(AnnotatedString(clipboardText))
+                copied = true
+                noteeManager?.triggerNoteeSnackBar(NativeText.StringText(copiedMessage))
+            }
+        },
+        trailing = { Text("›", style = NoteeStyle().copy(fontSize = 16.sp, color = Notee.colors.textMuted)) },
+    )
+}
+
+@Composable
+private fun ConfirmTrashDeleteDialog(
+    titleRes: StringResource,
+    messageRes: StringResource,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    NoteeDialogBox(
+        topCenterImageVector = ActionbarIconPack.Trash,
+        dialogTitleResourceId = titleRes,
+        dialogTextResourceId = messageRes,
+        dialogTextArgument = null,
+        dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+        onDismissRequest = onDismiss,
+        confirmTextResourceId = Res.string.dialog_box_confirm_delete,
+        isConfirmDestructive = true,
+        onConfirmation = onConfirm,
+        additionalButtonTextResourceId = null,
+        onAdditionalButtonClicked = {},
+        additionalContent = null,
+    )
 }
 
 // « 125 % », beside a slider
@@ -2153,19 +2075,14 @@ private val TrashIconRestore: ImageVector by lazy {
 @Composable
 private fun LockedContainerTrashRow(container: ContainerEntity, onUnlock: () -> Unit) {
     val lockTint = container.color.takeIf { it != ContainerColor.Grey }?.let { containerSwatchOf(it) } ?: Notee.colors.link
-    val bgColor = if (Notee.colors.isDark) {
-        Notee.colors.windowBg.copy(alpha = 0.78f).compositeOver(Notee.colors.cardBg)
-    } else {
-        Color(0xFFE7EAEE)
-    }
-    val borderColor = if (Notee.colors.isDark) Notee.colors.cardBorder else Color(0xFFD5DAE2)
+    val insetColors = rememberSettingsInsetGroupColors()
     val shape = RoundedCornerShape(9.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(bgColor)
-            .border(0.75.dp, borderColor, shape)
+            .background(insetColors.bg)
+            .border(0.75.dp, insetColors.border, shape)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -2220,14 +2137,7 @@ private fun TrashedNoteGroup(
     val groupTint = first.containerColor?.takeIf { it != ContainerColor.Grey }?.let { containerSwatchOf(it) }
         ?: first.spaceAccentColor?.let { accentColorOf(it) }
         ?: Notee.colors.accent
-    val cardBg = if (Notee.colors.isDark) {
-        Notee.colors.windowBg.copy(alpha = 0.78f).compositeOver(Notee.colors.cardBg)
-    } else {
-        Color(0xFFE7EAEE)
-    }
-    val cardBorder = if (Notee.colors.isDark) Notee.colors.cardBorder else Color(0xFFD5DAE2)
-    val dividerColor = if (Notee.colors.isDark) Notee.colors.divider else Color(0xFFD9DDE4)
-    val badgeBg = if (Notee.colors.isDark) Notee.colors.insetBg else Color(0xFFE5E8ED)
+    val insetColors = rememberSettingsInsetGroupColors()
     val shape = RoundedCornerShape(9.dp)
 
     Column(
@@ -2273,35 +2183,25 @@ private fun TrashedNoteGroup(
                         )
                     }
                 }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(badgeBg)
-                        .padding(horizontal = 6.dp, vertical = 1.dp),
-                ) {
-                    Text(
-                        text = notes.size.toString(),
-                        style = NoteeStyle().copy(
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Notee.colors.textMuted,
-                        ),
-                    )
-                }
+                SettingsStatusPill(
+                    text = notes.size.toString(),
+                    textColor = Notee.colors.textMuted,
+                    backgroundColor = insetColors.badgeBg,
+                )
             }
         }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(shape)
-                .background(cardBg)
-                .border(0.75.dp, cardBorder, shape),
+                .background(insetColors.bg)
+                .border(0.75.dp, insetColors.border, shape),
         ) {
             notes.forEachIndexed { idx, note ->
                 if (idx > 0) {
                     HorizontalDivider(
                         thickness = 0.5.dp,
-                        color = dividerColor,
+                        color = insetColors.divider,
                         modifier = Modifier.padding(start = 10.dp),
                     )
                 }
@@ -2524,31 +2424,25 @@ internal fun SettingsSearchQuickMatchesCard(
                     modifier = Modifier.weight(1f),
                 )
                 if (item.isSemanticMatch) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Notee.colors.accent.copy(alpha = 0.14f))
-                            .padding(horizontal = 5.dp, vertical = 1.5.dp),
-                    ) {
-                        Text(
-                            text = semanticBadgeLabel,
-                            style = NoteeStyle().copy(fontSize = 9.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.accent),
-                            maxLines = 1,
-                        )
-                    }
-                }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(Notee.colors.insetBg)
-                        .padding(horizontal = 6.dp, vertical = 1.5.dp),
-                ) {
-                    Text(
-                        text = item.entry.sectionTitle,
-                        style = NoteeStyle().copy(fontSize = 10.sp, color = Notee.colors.textMuted),
-                        maxLines = 1,
+                    SettingsStatusPill(
+                        text = semanticBadgeLabel,
+                        textColor = Notee.colors.accent,
+                        backgroundColor = Notee.colors.accent.copy(alpha = 0.14f),
+                        cornerRadius = 4.dp,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        padding = PaddingValues(horizontal = 5.dp, vertical = 1.5.dp),
                     )
                 }
+                SettingsStatusPill(
+                    text = item.entry.sectionTitle,
+                    textColor = Notee.colors.textMuted,
+                    backgroundColor = Notee.colors.insetBg,
+                    cornerRadius = 4.dp,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Normal,
+                    padding = PaddingValues(horizontal = 6.dp, vertical = 1.5.dp),
+                )
             }
             if (idx < results.lastIndex) {
                 HorizontalDivider(

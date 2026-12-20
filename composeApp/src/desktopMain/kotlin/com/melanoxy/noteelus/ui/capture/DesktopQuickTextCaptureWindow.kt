@@ -3,17 +3,15 @@ package com.melanoxy.noteelus.ui.capture
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,10 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -41,7 +36,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
 import com.melanoxy.noteelus.data.capture.CaptureDestinationKind
@@ -57,7 +51,6 @@ import com.melanoxy.noteelus.data.vault.VaultAnswer
 import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -108,214 +101,181 @@ internal fun DesktopQuickTextCaptureWindow(
         }
     }
 
-    Window(
-        onCloseRequest = onDismiss,
-        visible = true,
+    CaptureThemedWindow(
         title = "Capture texte Noteelus",
-        undecorated = true,
-        transparent = true,
-        resizable = true,
-        alwaysOnTop = true,
         state = windowState,
-        onPreviewKeyEvent = { ev ->
-            if (ev.type == KeyEventType.KeyDown && ev.key == Key.Escape) {
-                onDismiss()
-                true
-            } else false
-        },
+        appearance = appearance,
+        onCloseRequest = onDismiss,
+        resizable = true,
+        onConfigureWindow = onConfigureWindow,
     ) {
         LaunchedEffect(visible) {
             runCatching { bodyFocus.requestFocus() }
         }
-        LaunchedEffect(window) {
-            onConfigureWindow()
-            kotlinx.coroutines.delay(50L)
-            onConfigureWindow()
+        DesktopQuickTextCaptureContent(
+            title = title,
+            onTitleChange = { title = it },
+            body = body,
+            onBodyChange = { body = it },
+            destKind = destKind,
+            onDestKindChange = {
+                destKind = it
+                blockedLock = null
+            },
+            statusError = statusError,
+            blockedLock = blockedLock,
+            unlockPassword = unlockPassword,
+            onUnlockPasswordChange = { unlockPassword = it; statusError = null },
+            isSaving = isSaving,
+            appLock = appLock,
+            vault = vault,
+            onPrefillSelection = {
+                scope.launch {
+                    val sel = onPrefillSelection()
+                    if (!sel.isNullOrBlank()) {
+                        body = if (body.isBlank()) sel else "$body\n\n$sel"
+                    } else {
+                        statusError = "Aucune sélection récupérée"
+                    }
+                }
+            },
+            onPickOcrRegion = onPickOcrRegion,
+            onSubmitSave = ::submitSave,
+            onUnlockSuccess = {
+                blockedLock = null
+                unlockPassword = ""
+                submitSave()
+            },
+            onUnlockFailed = { msg -> statusError = msg },
+            onRedirectPlain = {
+                destKind = CaptureDestinationKind.INBOX
+                blockedLock = null
+            },
+            onDismiss = onDismiss,
+            bodyFocus = bodyFocus,
+            modifier = Modifier.fillMaxSize().padding(10.dp),
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun DesktopQuickTextCaptureContent(
+    title: String,
+    onTitleChange: (String) -> Unit,
+    body: String,
+    onBodyChange: (String) -> Unit,
+    destKind: CaptureDestinationKind,
+    onDestKindChange: (CaptureDestinationKind) -> Unit,
+    statusError: String?,
+    blockedLock: CaptureWriteResult?,
+    unlockPassword: String,
+    onUnlockPasswordChange: (String) -> Unit,
+    isSaving: Boolean,
+    appLock: AppLock?,
+    vault: ContainerVault?,
+    onPrefillSelection: () -> Unit,
+    onPickOcrRegion: () -> Unit,
+    onSubmitSave: () -> Unit,
+    onUnlockSuccess: () -> Unit,
+    onUnlockFailed: (String) -> Unit,
+    onRedirectPlain: () -> Unit,
+    onDismiss: () -> Unit,
+    bodyFocus: FocusRequester = remember { FocusRequester() },
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .captureCardSurface(backgroundColor = Notee.colors.cardBg, borderColor = Notee.colors.borderSoft)
+            .onPreviewKeyEvent { ev ->
+                if (ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                val primary = if (KeychainPlatformActions.isMacOs) ev.isMetaPressed else ev.isCtrlPressed
+                when {
+                    ev.key == Key.Escape -> { onDismiss(); true }
+                    ev.key == Key.Enter && primary -> { onSubmitSave(); true }
+                    else -> false
+                }
+            }
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Capture texte rapide",
+                style = NoteeStyle().copy(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Notee.colors.text),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                SmallActionChip(label = "Sélection", isActive = false, onClick = onPrefillSelection)
+                SmallActionChip(label = "OCR écran", isActive = false, onClick = onPickOcrRegion)
+            }
         }
 
-        NoteeTheme(
-            themeMode = appearance.themeMode,
-            darkBackground = appearance.darkBackground,
-            accent = appearance.accentColor,
+        CaptureDestinationSelectorChips(
+            selectedKind = destKind,
+            onSelect = onDestKindChange,
+            labelStyle = EditorStyle().copy(fontSize = 11.sp, color = Notee.colors.textFaded),
+            newNoteLabel = "Nouvelle note",
+        )
+
+        CaptureTextInputBox(
+            value = title,
+            onValueChange = onTitleChange,
+            placeholder = "Titre optionnel…",
+            backgroundColor = Notee.colors.insetBg,
+            borderColor = Notee.colors.borderSoft,
+            placeholderStyle = EditorStyle().copy(fontSize = 12.sp, color = Notee.colors.textFaded),
+            textStyle = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
+            onSubmit = onSubmitSave,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        CaptureTextInputBox(
+            value = body,
+            onValueChange = onBodyChange,
+            placeholder = "Écrire ou coller du texte Notee / Markdown…",
+            backgroundColor = Notee.colors.insetBgSoft,
+            borderColor = Notee.colors.borderSoft,
+            contentPadding = PaddingValues(10.dp),
+            placeholderStyle = EditorStyle().copy(fontSize = 13.sp, color = Notee.colors.textFaded),
+            textStyle = EditorStyle().copy(fontSize = 13.sp, color = Notee.colors.text),
+            singleLine = false,
+            focusRequester = bodyFocus,
+            modifier = Modifier.fillMaxWidth().weight(1f).heightIn(min = 120.dp),
+        )
+
+        if (blockedLock != null) {
+            InlineCaptureUnlockBar(
+                blocked = blockedLock,
+                password = unlockPassword,
+                onPasswordChange = onUnlockPasswordChange,
+                appLock = appLock,
+                vault = vault,
+                onUnlocked = onUnlockSuccess,
+                onUnlockFailed = onUnlockFailed,
+                onRedirectPlain = onRedirectPlain,
+            )
+        }
+
+        statusError?.let { err ->
+            Text(err, style = EditorStyle().copy(fontSize = 11.sp, color = Notee.colors.error))
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            val shape = RoundedCornerShape(14.dp)
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(10.dp)
-                    .shadow(16.dp, shape)
-                    .clip(shape)
-                    .background(Notee.colors.cardBg)
-                    .border(1.dp, Notee.colors.borderSoft, shape)
-                    .onPreviewKeyEvent { ev ->
-                        if (ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                        val primary = if (KeychainPlatformActions.isMacOs) ev.isMetaPressed else ev.isCtrlPressed
-                        when {
-                            ev.key == Key.Escape -> { onDismiss(); true }
-                            ev.key == Key.Enter && primary -> { submitSave(); true }
-                            else -> false
-                        }
-                    }
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "Capture texte rapide",
-                        style = NoteeStyle().copy(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Notee.colors.text),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        SmallActionChip(label = "Sélection", isActive = false) {
-                            scope.launch {
-                                val sel = onPrefillSelection()
-                                if (!sel.isNullOrBlank()) {
-                                    body = if (body.isBlank()) sel else "$body\n\n$sel"
-                                } else {
-                                    statusError = "Aucune sélection récupérée"
-                                }
-                            }
-                        }
-                        SmallActionChip(label = "OCR écran", isActive = false) {
-                            onPickOcrRegion()
-                        }
-                    }
-                }
-
-                // Destination selector
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        "Vers :",
-                        style = EditorStyle().copy(fontSize = 11.sp, color = Notee.colors.textFaded),
-                        modifier = Modifier.align(Alignment.CenterVertically),
-                    )
-                    SmallActionChip("Inbox", destKind == CaptureDestinationKind.INBOX) {
-                        destKind = CaptureDestinationKind.INBOX
-                        blockedLock = null
-                    }
-                    SmallActionChip("Note active", destKind == CaptureDestinationKind.ACTIVE_NOTE) {
-                        destKind = CaptureDestinationKind.ACTIVE_NOTE
-                        blockedLock = null
-                    }
-                    SmallActionChip("Nouvelle note", destKind == CaptureDestinationKind.NEW_NOTE) {
-                        destKind = CaptureDestinationKind.NEW_NOTE
-                        blockedLock = null
-                    }
-                    SmallActionChip("Presse-papiers", destKind == CaptureDestinationKind.CLIPBOARD) {
-                        destKind = CaptureDestinationKind.CLIPBOARD
-                        blockedLock = null
-                    }
-                }
-
-                // Optional title
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Notee.colors.insetBg)
-                        .border(1.dp, Notee.colors.borderSoft, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 10.dp, vertical = 7.dp),
-                ) {
-                    if (title.isEmpty()) {
-                        Text(
-                            text = "Titre optionnel…",
-                            style = EditorStyle().copy(fontSize = 12.sp, color = Notee.colors.textFaded),
-                        )
-                    }
-                    BasicTextField(
-                        value = title,
-                        onValueChange = { title = it },
-                        singleLine = true,
-                        textStyle = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
-                        cursorBrush = SolidColor(Notee.colors.accent),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .onPreviewKeyEvent { ev ->
-                                if (ev.type == KeyEventType.KeyDown &&
-                                    (ev.key == Key.Enter || ev.key == Key.NumPadEnter)
-                                ) {
-                                    submitSave()
-                                    true
-                                } else false
-                            },
-                    )
-                }
-
-                // Markdown / Notee body
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .heightIn(min = 120.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Notee.colors.insetBgSoft)
-                        .border(1.dp, Notee.colors.borderSoft, RoundedCornerShape(8.dp))
-                        .padding(10.dp),
-                ) {
-                    if (body.isEmpty()) {
-                        Text(
-                            text = "Écrire ou coller du texte Notee / Markdown…",
-                            style = EditorStyle().copy(fontSize = 13.sp, color = Notee.colors.textFaded),
-                        )
-                    }
-                    BasicTextField(
-                        value = body,
-                        onValueChange = { body = it },
-                        textStyle = EditorStyle().copy(fontSize = 13.sp, color = Notee.colors.text),
-                        cursorBrush = SolidColor(Notee.colors.accent),
-                        modifier = Modifier.fillMaxSize().focusRequester(bodyFocus),
-                    )
-                }
-
-                // Inline lock prompt if blocked
-                val lockPrompt = blockedLock
-                if (lockPrompt != null) {
-                    InlineCaptureUnlockBar(
-                        blocked = lockPrompt,
-                        password = unlockPassword,
-                        onPasswordChange = { unlockPassword = it; statusError = null },
-                        appLock = appLock,
-                        vault = vault,
-                        onUnlocked = {
-                            blockedLock = null
-                            unlockPassword = ""
-                            submitSave()
-                        },
-                        onUnlockFailed = { msg -> statusError = msg },
-                        onRedirectPlain = {
-                            destKind = CaptureDestinationKind.INBOX
-                            blockedLock = null
-                        },
-                    )
-                }
-
-                statusError?.let { err ->
-                    Text(err, style = EditorStyle().copy(fontSize = 11.sp, color = Notee.colors.error))
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "${if (KeychainPlatformActions.isMacOs) "Cmd" else "Ctrl"}+Entrée pour enregistrer · Échap",
-                        style = EditorStyle().copy(fontSize = 10.sp, color = Notee.colors.textFaded),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SmallActionChip(label = "Annuler", isActive = false, onClick = onDismiss)
-                        SmallActionChip(label = if (isSaving) "Enregistrement…" else "Enregistrer", isActive = true) {
-                            submitSave()
-                        }
-                    }
-                }
+            Text(
+                text = "${if (KeychainPlatformActions.isMacOs) "Cmd" else "Ctrl"}+Entrée pour enregistrer · Échap",
+                style = EditorStyle().copy(fontSize = 10.sp, color = Notee.colors.textFaded),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SmallActionChip(label = "Annuler", isActive = false, onClick = onDismiss)
+                SmallActionChip(label = if (isSaving) "Enregistrement…" else "Enregistrer", isActive = true, onClick = onSubmitSave)
             }
         }
     }
@@ -382,42 +342,23 @@ internal fun InlineCaptureUnlockBar(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(Notee.colors.cardBg)
-                    .border(1.dp, Notee.colors.borderSoft, RoundedCornerShape(6.dp))
-                    .padding(horizontal = 8.dp, vertical = 5.dp),
-            ) {
-                if (password.isEmpty()) {
-                    Text("Mot de passe…", style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textFaded))
-                }
-                BasicTextField(
-                    value = password,
-                    onValueChange = onPasswordChange,
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    textStyle = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
-                    cursorBrush = SolidColor(Notee.colors.accent),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onPreviewKeyEvent { ev ->
-                            if (ev.type == KeyEventType.KeyDown &&
-                                (ev.key == Key.Enter || ev.key == Key.NumPadEnter)
-                            ) {
-                                submitUnlock()
-                                true
-                            } else false
-                        },
-                )
-            }
+            CaptureTextInputBox(
+                value = password,
+                onValueChange = onPasswordChange,
+                placeholder = "Mot de passe…",
+                backgroundColor = Notee.colors.cardBg,
+                borderColor = Notee.colors.borderSoft,
+                cornerRadius = 6.dp,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 5.dp),
+                placeholderStyle = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textFaded),
+                textStyle = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
+                visualTransformation = PasswordVisualTransformation(),
+                onSubmit = { submitUnlock() },
+                modifier = Modifier.weight(1f),
+            )
             SmallActionChip(label = "Déverrouiller", isActive = true) { submitUnlock() }
-            val canBiometric = when (blocked) {
-                is CaptureWriteResult.RequiresAppUnlock -> appLock?.state?.value?.systemUnlock == true
-                is CaptureWriteResult.RequiresVaultUnlock -> false
-                else -> false
-            }
+            val canBiometric = blocked is CaptureWriteResult.RequiresAppUnlock &&
+                appLock?.state?.value?.systemUnlock == true
             if (canBiometric) {
                 SmallActionChip(label = "Biométrie", isActive = false) {
                     scope.launch {
