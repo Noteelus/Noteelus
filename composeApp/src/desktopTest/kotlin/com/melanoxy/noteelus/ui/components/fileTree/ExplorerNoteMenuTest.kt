@@ -9,13 +9,16 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Files
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.explorer_menu_details
 import noteelus.composeapp.generated.resources.explorer_menu_duplicate
+import noteelus.composeapp.generated.resources.explorer_menu_icon
 import noteelus.composeapp.generated.resources.explorer_menu_select
 import noteelus.composeapp.generated.resources.explorer_tool_copy
 import noteelus.composeapp.generated.resources.explorer_tool_cut
 import noteelus.composeapp.generated.resources.explorer_tool_delete
 import noteelus.composeapp.generated.resources.explorer_tool_paste
 import noteelus.composeapp.generated.resources.explorer_tool_rename
+import noteelus.composeapp.generated.resources.share_by_email
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -44,13 +47,16 @@ class ExplorerNoteMenuTest {
     @Test
     fun aNotesRowOffersDupliquerRightAfterRenommerAndWhatDestroysLast() = runBlocking {
         val rename = getString(Res.string.explorer_tool_rename)
+        val icon = getString(Res.string.explorer_menu_icon)
         val duplicate = getString(Res.string.explorer_menu_duplicate)
+        val details = getString(Res.string.explorer_menu_details)
         val clipboard = listOf(Res.string.explorer_tool_copy, Res.string.explorer_tool_cut, Res.string.explorer_tool_paste).map { getString(it) }
+        val email = getString(Res.string.share_by_email)
         val delete = getString(Res.string.explorer_tool_delete)
 
-        assertEquals(listOf(rename, duplicate, "|") + clipboard + listOf("|", delete), shape(entriesOf(withSelect = false)))
+        assertEquals(listOf(rename, icon, duplicate, details, "|") + clipboard + listOf("|", email, "|", delete), shape(entriesOf(withSelect = false)))
         assertEquals(
-            listOf(rename, duplicate, "|") + clipboard + listOf("|", getString(Res.string.explorer_menu_select), "|", delete),
+            listOf(rename, icon, duplicate, details, "|") + clipboard + listOf("|", email, "|", getString(Res.string.explorer_menu_select), "|", delete),
             shape(entriesOf(withSelect = true)),
         )
 

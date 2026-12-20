@@ -206,8 +206,10 @@ fun shareButtonMenuEntries(
 }
 
 /**
- * Explorer row public Drive share submenu. Returns emptyList() when Drive is not connected
- * (so offline/unauthenticated Explorer context menus remain clean and preserve existing test expectations).
+ * Explorer row share menu entries for notes, folders, and containers:
+ * - Always offers native email sharing (`ActionBarAction.EmailExplorerElement`) for non-keychain, unlocked items.
+ * - When Drive is connected on plain elements, wraps both Email and Drive actions in the single `Partager` submenu.
+ * - When Drive is disconnected or on an unlocked encrypted container, shows the direct `Envoyer par e-mail…` action.
  */
 @Composable
 fun explorerShareSubMenu(
@@ -216,8 +218,18 @@ fun explorerShareSubMenu(
     sharedOutMap: Map<Pair<String, String>, SharedOutEntity>,
     onAction: (ActionBarAction) -> Unit,
 ): List<NoteeMenuEntry> {
-    if (!isDriveConnected) return emptyList()
-    if (element is ContainerElement && element.isEncrypted) return emptyList()
+    if ((element is ContainerElement && (element.isKeychain || element.isLocked)) || element.container?.isKeychain == true) {
+        return emptyList()
+    }
+    val emailEntry = NoteeMenuEntry.Action(
+        label = stringResource(Res.string.share_by_email),
+        icon = ActionbarIconPack.Mail,
+        onClick = { onAction(ActionBarAction.EmailExplorerElement(element)) },
+    )
+    val canDriveShare = isDriveConnected && !(element is ContainerElement && element.isEncrypted)
+    if (!canDriveShare) {
+        return listOf(NoteeMenuEntry.Divider, emailEntry)
+    }
     val key = element.sharedOutKey()
     val existing = sharedOutMap[key]
     return listOf(
@@ -225,7 +237,7 @@ fun explorerShareSubMenu(
         NoteeMenuEntry.SubMenu(
             label = stringResource(Res.string.action_item_share_note),
             icon = ActionbarIconPack.Share,
-            entries = driveShareEntries(
+            entries = listOf(emailEntry, NoteeMenuEntry.Divider) + driveShareEntries(
                 existing = existing,
                 onCreateShare = { mode -> onAction(ActionBarAction.ShareExplorerElementPublicly(element, mode)) },
                 onAction = onAction,

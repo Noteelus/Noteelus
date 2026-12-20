@@ -64,6 +64,7 @@ import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.InstalledBrowser
 import com.melanoxy.noteelus.data.services.LinkBrowserPreferences
+import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.data.services.EmailAttachment
 import com.melanoxy.noteelus.data.services.EmailComposeResult
 import com.melanoxy.noteelus.data.services.EmailComposer
@@ -1799,6 +1800,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             ActionBarAction.ExportCurrentNoteAsPdf -> openNoteExportPreview(NoteExportFormat.Pdf)
             ActionBarAction.ShareCurrentNote -> shareCurrentNote()
             ActionBarAction.EmailCurrentNote -> openEmailCurrentNoteDialog()
+            is ActionBarAction.EmailExplorerElement -> emailExplorerElement(actionBarAction.element)
 
             // ---- PUBLIC GOOGLE DRIVE SHARING ----
 
@@ -2418,23 +2420,173 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             val noteId = open.noteId
             val title = noteId?.let { noteRepository.getNoteById(it).first()?.title } ?: ""
             val isEncrypted = open.place?.let { noteRepository.isEncryptedPlace(it) } == true
-            val prefs = emailPreferences.load()
+            openEmailNoteDialog(open = open, noteId = noteId, title = title, isEncrypted = isEncrypted)
+        }
+    }
 
-            val attachments = withContext(IoDispatcher) {
-                resolveEmailAttachmentsForNote(noteId, liveText, prefs.includeAttachments)
+    private suspend fun openEmailNoteDialog(
+        open: NoteEditorState,
+        noteId: Long?,
+        title: String,
+        isEncrypted: Boolean,
+    ) {
+        val prefs = emailPreferences.load()
+        val liveText = open.textFieldValue.text
+        val attachments = withContext(IoDispatcher) {
+            resolveEmailAttachmentsForNote(noteId, liveText, prefs.includeAttachments)
+        }
+        emailNoteDialogMutableStateFlow.value = EmailNoteDialogState(
+            open = open,
+            noteId = noteId,
+            noteTitle = title,
+            subject = title,
+            includeBody = prefs.includeBody,
+            includePdf = prefs.includePdf,
+            attachments = attachments,
+            isEncryptedNote = isEncrypted,
+            isPreparing = false,
+        )
+    }
+
+    private fun emailExplorerElement(element: ExplorerElement) {
+        when (element) {
+            is NoteElement -> {
+                val place = element.noteEntity.folderId?.let { NotePlace.Folder(it) }
+                    ?: element.noteEntity.containerId?.let { NotePlace.Container(it) }
+                viewModelScope.launch {
+                    if (place != null && noteRepository.isKeychainPlace(place)) {
+                        showSnackbar(Res.string.keychain_export_blocked)
+                        return@launch
+                    }
+                    noteEditorSession.flush()
+                    val currentOpen = noteEditorSession.editorStateFlow.value
+                    if (currentOpen.noteId == element.id) {
+                        val liveText = currentOpen.textFieldValue.text
+                        if (liveText.isBlank()) {
+                            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_note_empty))
+                            return@launch
+                        }
+                        val title = noteRepository.getNoteById(element.id).first()?.title ?: element.name
+                        val isEncrypted = currentOpen.place?.let { noteRepository.isEncryptedPlace(it) } == true
+                        openEmailNoteDialog(open = currentOpen, noteId = element.id, title = title, isEncrypted = isEncrypted)
+                        return@launch
+                    }
+                    val entity = noteRepository.getNoteById(element.id).first() ?: return@launch
+                    val resolved = noteRepository.withTheirTexts(listOf(entity)).firstOrNull() ?: return@launch
+                    if (resolved.content.isBlank()) {
+                        noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_note_empty))
+                        return@launch
+                    }
+                    val resolvedPlace = resolved.folderId?.let { NotePlace.Folder(it) }
+                        ?: resolved.containerId?.let { NotePlace.Container(it) }
+                    val isEncrypted = resolvedPlace?.let { noteRepository.isEncryptedPlace(it) } == true
+                    val syntheticOpen = NoteEditorState(
+                        folderId = resolved.folderId,
+                        noteId = resolved.id,
+                        textFieldValue = TextFieldValue(resolved.content),
+                        savedText = resolved.content,
+                        bufferId = -resolved.id,
+                        containerId = resolved.containerId,
+                    )
+                    openEmailNoteDialog(open = syntheticOpen, noteId = resolved.id, title = resolved.title, isEncrypted = isEncrypted)
+                }
             }
-
-            emailNoteDialogMutableStateFlow.value = EmailNoteDialogState(
-                open = open,
-                noteId = noteId,
-                noteTitle = title,
-                subject = title,
-                includeBody = prefs.includeBody,
-                includePdf = prefs.includePdf,
-                attachments = attachments,
-                isEncryptedNote = isEncrypted,
-                isPreparing = false,
-            )
+            is FolderElement -> {
+                val place = NotePlace.Folder(element.id)
+                val composer = emailComposer ?: run {
+                    noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_email_no_client))
+                    return
+                }
+                viewModelScope.launch {
+                    if (noteRepository.isKeychainPlace(place)) {
+                        showSnackbar(Res.string.keychain_export_blocked)
+                        return@launch
+                    }
+                    noteEditorSession.flush()
+                    val folder = noteRepository.getFolderById(element.id).first()
+                    val notes = noteRepository.withTheirTexts(noteRepository.getNotesAssociatedWithAFolderFlow(element.id).first())
+                    if (folder == null || notes.isEmpty()) {
+                        noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_folder_empty))
+                        return@launch
+                    }
+                    try {
+                        val untitled = getString(Res.string.file_name_untitled)
+                        val folderName = fileNameFor(folder.name, untitled, "zip")
+                        val zipBytes = withContext(IoDispatcher) {
+                            val entries = zipEntriesOfFolderWithMedia(folderName, notes, untitled, ::readAttachmentBytesForDownload)
+                            zipOf(entries)
+                        }
+                        val notEncrypted = noteRepository.isEncryptedPlace(place)
+                        val result = composer.compose(
+                            EmailDraft(
+                                subject = folder.name,
+                                attachments = listOf(
+                                    EmailAttachment(
+                                        fileName = "$folderName.zip",
+                                        mimeType = "application/zip",
+                                        bytes = zipBytes,
+                                    )
+                                ),
+                            )
+                        )
+                        reportEmailComposeResult(result, notEncrypted = notEncrypted, missingAttachments = false)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Throwable) {
+                        noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_email_failed))
+                    }
+                }
+            }
+            is ContainerElement -> {
+                val place = NotePlace.Container(element.id)
+                val composer = emailComposer ?: run {
+                    noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_email_no_client))
+                    return
+                }
+                viewModelScope.launch {
+                    if (noteRepository.isKeychainPlace(place)) {
+                        showSnackbar(Res.string.keychain_export_blocked)
+                        return@launch
+                    }
+                    noteEditorSession.flush()
+                    val branch = noteRepository.getNotesTreeFlow().first().containers.firstOrNull { it.container.id == element.id }?.let { shown ->
+                        shown.copy(
+                            notes = noteRepository.withTheirTexts(shown.notes),
+                            folders = shown.folders.map { it.copy(notes = noteRepository.withTheirTexts(it.notes)) },
+                        )
+                    }
+                    if (branch == null || (branch.notes.isEmpty() && branch.folders.all { it.notes.isEmpty() })) {
+                        noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_folder_empty))
+                        return@launch
+                    }
+                    try {
+                        val untitled = getString(Res.string.file_name_untitled)
+                        val name = fileNameFor(branch.container.name, untitled, "zip")
+                        val zipBytes = withContext(IoDispatcher) {
+                            val entries = zipEntriesOfContainerWithMedia(name, branch, untitled, ::readAttachmentBytesForDownload)
+                            zipOf(entries)
+                        }
+                        val notEncrypted = noteRepository.isEncryptedPlace(place)
+                        val result = composer.compose(
+                            EmailDraft(
+                                subject = branch.container.name,
+                                attachments = listOf(
+                                    EmailAttachment(
+                                        fileName = "$name.zip",
+                                        mimeType = "application/zip",
+                                        bytes = zipBytes,
+                                    )
+                                ),
+                            )
+                        )
+                        reportEmailComposeResult(result, notEncrypted = notEncrypted, missingAttachments = false)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Throwable) {
+                        noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_email_failed))
+                    }
+                }
+            }
         }
     }
 

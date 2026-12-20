@@ -1,6 +1,11 @@
 package com.melanoxy.noteelus.ui.components
 
+import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.services.EmailComposeResult
+import com.melanoxy.noteelus.ui.components.fileTree.ContainerElement
+import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
+import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotHost
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
@@ -134,5 +139,62 @@ class EmailShareTest {
         assertEquals("application/pdf", draft.attachments[0].mimeType)
         assertTrue(draft.attachments[0].fileName.endsWith(".pdf"))
         assertTrue(draft.attachments[0].bytes.decodeToString(0, 4) == "%PDF")
+    }
+
+    @Test
+    fun emailExplorerNoteOpensDialogEvenWhenNotCurrentlyOpen() = runBlocking {
+        val (folder, notes) = app.folder("Dossier", "Autre note" to "Contenu d'une autre note")
+        val targetNote = notes.single()
+        val (_, openNotes) = app.folder("Ouvert", "Active" to "Note ouverte")
+        app.ui { app.clickNote(folder, openNotes.single()) }
+        app.waitForEditorText("Note ouverte")
+
+        val noteElement = NoteElement(id = targetNote.id, name = targetNote.title, folderEntity = folder, noteEntity = targetNote)
+        app.ui { app.sharedComponentViewModel.onActionClick(ActionBarAction.EmailExplorerElement(noteElement)) }
+        app.waitUntil("email dialog opens for unselected note") { app.sharedComponentViewModel.emailNoteDialogStateFlow.value != null }
+
+        val state = app.sharedComponentViewModel.emailNoteDialogStateFlow.value!!
+        assertEquals(targetNote.id, state.noteId)
+        assertEquals("Autre note", state.subject)
+        assertEquals("Contenu d'une autre note", state.open.textFieldValue.text)
+    }
+
+    @Test
+    fun emailExplorerFolderSendsZipAttachment() = runBlocking {
+        val (folder, _) = app.folder("Voyage", "J1" to "Départ", "J2" to "Arrivée")
+        val folderElement = FolderElement(id = folder.id, name = folder.name, children = emptyList(), folderEntity = folder)
+
+        app.ui { app.sharedComponentViewModel.onActionClick(ActionBarAction.EmailExplorerElement(folderElement)) }
+        app.waitUntil("folder zip email composed") { app.emailComposer.composed.isNotEmpty() }
+
+        val draft = app.emailComposer.composed.single()
+        assertEquals("Voyage", draft.subject)
+        assertEquals(1, draft.attachments.size)
+        assertEquals("application/zip", draft.attachments[0].mimeType)
+        assertTrue(draft.attachments[0].fileName.endsWith(".zip"))
+        assertTrue(draft.attachments[0].bytes.isNotEmpty())
+    }
+
+    @Test
+    fun emailExplorerContainerSendsZipAttachment() = runBlocking {
+        val containerId = app.noteRepository.createContainer("Administratif")
+        app.noteRepository.createNote(
+            place = NotePlace.Container(containerId),
+            title = "Impôts",
+            content = "Déclaration 2026",
+            uuid = "note-admin-1",
+        )
+        val container = ContainerEntity(id = containerId, name = "Administratif")
+        val containerElement = ContainerElement(id = container.id, name = container.name, children = emptyList(), containerEntity = container)
+
+        app.ui { app.sharedComponentViewModel.onActionClick(ActionBarAction.EmailExplorerElement(containerElement)) }
+        app.waitUntil("container zip email composed") { app.emailComposer.composed.isNotEmpty() }
+
+        val draft = app.emailComposer.composed.single()
+        assertEquals("Administratif", draft.subject)
+        assertEquals(1, draft.attachments.size)
+        assertEquals("application/zip", draft.attachments[0].mimeType)
+        assertTrue(draft.attachments[0].fileName.endsWith(".zip"))
+        assertTrue(draft.attachments[0].bytes.isNotEmpty())
     }
 }

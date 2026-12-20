@@ -614,6 +614,7 @@ private fun encryptedContainerMenuEntries(
             onAction(ActionBarAction.SetLinkBrowser(LinkBrowserScope.CONTAINER, element.containerEntity.uuid, choice))
         },
     )
+    val shareEmail = explorerShareSubMenu(element, isDriveConnected = false, sharedOutMap = emptyMap(), onAction = onAction)
     return listOfNotNull(
         rename, color, linkBrowserEntry,
         NoteeMenuEntry.Divider,
@@ -626,7 +627,7 @@ private fun encryptedContainerMenuEntries(
             stringResource(Res.string.explorer_tool_paste), ActionbarIconPack.ClipboardPaste,
             isEnabled = hasSomethingToPaste, onClick = on(ActionBarAction.PasteExplorerSelectedItem),
         ),
-    ) + keychainTools + moveContainer + select + listOfNotNull(
+    ) + keychainTools + moveContainer + shareEmail + select + listOfNotNull(
         if (element.isKeychain) null else NoteeMenuEntry.Divider,
         if (element.isKeychain) null else NoteeMenuEntry.Action(stringResource(Res.string.container_recover_files), ActionbarIconPack.AlertTriangle, onClick = encryption(EncryptionAction.RecoverFiles)),
         NoteeMenuEntry.Divider,

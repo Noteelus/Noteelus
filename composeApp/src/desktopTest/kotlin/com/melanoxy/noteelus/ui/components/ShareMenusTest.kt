@@ -65,35 +65,79 @@ class ShareMenusTest {
     )
 
     @Test
-    fun explorerShareSubMenuIsEmptyWhenDisconnectedOrEncrypted() = runBlocking {
+    fun explorerShareSubMenuOffersEmailWhenDisconnectedOrUnlockedEncryptedAndHidesForLockedOrKeychain() = runBlocking {
         val note = sampleNoteElement()
-        val encrypted = ContainerElement(
+        val emailLabel = getString(Res.string.share_by_email)
+        val encryptedUnlocked = ContainerElement(
             id = 7L,
             name = "Coffre",
             children = emptyList(),
             containerEntity = ContainerEntity(id = 7L, name = "Coffre", isEncrypted = true),
+            isLocked = false,
         )
-        var disconnectedEntries: List<NoteeMenuEntry> = listOf(NoteeMenuEntry.Divider)
-        var encryptedEntries: List<NoteeMenuEntry> = listOf(NoteeMenuEntry.Divider)
+        val encryptedLocked = encryptedUnlocked.copy(id = 8L, isLocked = true)
+        val keychain = ContainerElement(
+            id = 9L,
+            name = "Trousseau",
+            children = emptyList(),
+            containerEntity = ContainerEntity(id = 9L, name = "Trousseau", isEncrypted = true, isKeychain = true),
+            isLocked = false,
+        )
+        var disconnectedEntries: List<NoteeMenuEntry> = emptyList()
+        var encryptedUnlockedEntries: List<NoteeMenuEntry> = emptyList()
+        var encryptedLockedEntries: List<NoteeMenuEntry> = listOf(NoteeMenuEntry.Divider)
+        var keychainEntries: List<NoteeMenuEntry> = listOf(NoteeMenuEntry.Divider)
+        val actions = mutableListOf<ActionBarAction>()
 
         val scene = TestScene(400, 200) {
             disconnectedEntries = explorerShareSubMenu(
                 element = note,
                 isDriveConnected = false,
                 sharedOutMap = emptyMap(),
-                onAction = {},
+                onAction = { actions += it },
             )
-            encryptedEntries = explorerShareSubMenu(
-                element = encrypted,
+            encryptedUnlockedEntries = explorerShareSubMenu(
+                element = encryptedUnlocked,
                 isDriveConnected = true,
                 sharedOutMap = emptyMap(),
-                onAction = {},
+                onAction = { actions += it },
+            )
+            encryptedLockedEntries = explorerShareSubMenu(
+                element = encryptedLocked,
+                isDriveConnected = true,
+                sharedOutMap = emptyMap(),
+                onAction = { actions += it },
+            )
+            keychainEntries = explorerShareSubMenu(
+                element = keychain,
+                isDriveConnected = true,
+                sharedOutMap = emptyMap(),
+                onAction = { actions += it },
             )
         }
         try {
             scene.renderFrame()
-            assertEquals(emptyList(), disconnectedEntries)
-            assertEquals(emptyList(), encryptedEntries)
+            assertEquals(2, disconnectedEntries.size)
+            assertEquals(NoteeMenuEntry.Divider, disconnectedEntries[0])
+            val noteEmail = disconnectedEntries[1] as NoteeMenuEntry.Action
+            assertEquals(emailLabel, noteEmail.label)
+            noteEmail.onClick()
+
+            assertEquals(2, encryptedUnlockedEntries.size)
+            assertEquals(NoteeMenuEntry.Divider, encryptedUnlockedEntries[0])
+            val encEmail = encryptedUnlockedEntries[1] as NoteeMenuEntry.Action
+            assertEquals(emailLabel, encEmail.label)
+            encEmail.onClick()
+
+            assertEquals(emptyList(), encryptedLockedEntries)
+            assertEquals(emptyList(), keychainEntries)
+            assertEquals(
+                listOf<ActionBarAction>(
+                    ActionBarAction.EmailExplorerElement(note),
+                    ActionBarAction.EmailExplorerElement(encryptedUnlocked),
+                ),
+                actions,
+            )
         } finally {
             scene.close()
         }
@@ -103,6 +147,7 @@ class ShareMenusTest {
     fun explorerShareSubMenuWrapsThreeShareModesWhenUnshared() = runBlocking {
         val note = sampleNoteElement()
         val shareLabel = getString(Res.string.action_item_share_note)
+        val emailLabel = getString(Res.string.share_by_email)
         val universalLabel = getString(Res.string.share_drive_universal_link)
         val roLabel = getString(Res.string.share_drive_public_link)
         val rwLabel = getString(Res.string.share_drive_write_link)
@@ -125,11 +170,12 @@ class ShareMenusTest {
             val subMenu = entries[1] as NoteeMenuEntry.SubMenu
             assertEquals(shareLabel, subMenu.label)
             val subActions = subMenu.entries.filterIsInstance<NoteeMenuEntry.Action>()
-            assertEquals(listOf(universalLabel, roLabel, rwLabel), subActions.map { it.label })
+            assertEquals(listOf(emailLabel, universalLabel, roLabel, rwLabel), subActions.map { it.label })
 
             subActions.forEach { it.onClick() }
             assertEquals(
                 listOf<ActionBarAction>(
+                    ActionBarAction.EmailExplorerElement(note),
                     ActionBarAction.ShareExplorerElementPublicly(note, SHARED_MODE_UNIVERSAL),
                     ActionBarAction.ShareExplorerElementPublicly(note, SHARED_MODE_READ_ONLY),
                     ActionBarAction.ShareExplorerElementPublicly(note, SHARED_MODE_READ_WRITE),
@@ -181,9 +227,9 @@ class ShareMenusTest {
                 assertEquals(expectedLabels, subMenu.entries.filterIsInstance<NoteeMenuEntry.Action>().map { it.label })
             }
 
-            checkSubMenu(universalEntries, listOf(copyLabel, switchRoLabel, switchRwLabel, stopLabel))
-            checkSubMenu(rwEntries, listOf(copyLabel, addCollaboratorLabel, readOnlyLabel, switchUniversalLabel, stopLabel))
-            checkSubMenu(roEntries, listOf(copyLabel, enableWriteLabel, switchUniversalLabel, stopLabel))
+            checkSubMenu(universalEntries, listOf(getString(Res.string.share_by_email), copyLabel, switchRoLabel, switchRwLabel, stopLabel))
+            checkSubMenu(rwEntries, listOf(getString(Res.string.share_by_email), copyLabel, addCollaboratorLabel, readOnlyLabel, switchUniversalLabel, stopLabel))
+            checkSubMenu(roEntries, listOf(getString(Res.string.share_by_email), copyLabel, enableWriteLabel, switchUniversalLabel, stopLabel))
         } finally {
             scene.close()
         }
@@ -269,6 +315,7 @@ class ShareMenusTest {
     fun explorerMenuEntriesContainsSingleShareSubmenuAndNoFlatDriveShareActions() = runBlocking {
         val note = sampleNoteElement()
         val shareLabel = getString(Res.string.action_item_share_note)
+        val emailLabel = getString(Res.string.share_by_email)
         val universalLabel = getString(Res.string.share_drive_universal_link)
         val roLabel = getString(Res.string.share_drive_public_link)
         val rwLabel = getString(Res.string.share_drive_write_link)
@@ -285,13 +332,14 @@ class ShareMenusTest {
         try {
             scene.renderFrame()
             val topActions = connectedEntries.filterIsInstance<NoteeMenuEntry.Action>().map { it.label }
+            assertTrue(emailLabel !in topActions)
             assertTrue(universalLabel !in topActions)
             assertTrue(roLabel !in topActions)
             assertTrue(rwLabel !in topActions)
 
             val shareSubMenu = connectedEntries.filterIsInstance<NoteeMenuEntry.SubMenu>().singleOrNull { it.label == shareLabel }
             assertNotNull(shareSubMenu)
-            assertEquals(listOf(universalLabel, roLabel, rwLabel), shareSubMenu.entries.filterIsInstance<NoteeMenuEntry.Action>().map { it.label })
+            assertEquals(listOf(emailLabel, universalLabel, roLabel, rwLabel), shareSubMenu.entries.filterIsInstance<NoteeMenuEntry.Action>().map { it.label })
         } finally {
             scene.close()
         }
