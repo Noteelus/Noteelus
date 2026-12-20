@@ -13,8 +13,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.yield
 import okio.Path.Companion.toPath
 import org.jetbrains.skia.Image
 import kotlin.coroutines.resume
@@ -29,6 +29,75 @@ import kotlin.math.roundToLong
 private val WEB_VIDEO_EXTENSIONS = setOf("mp4", "m4v", "webm", "mov", "ogv")
 private const val MAX_POSTER_WIDTH = 480
 
+// Primes a reusable HTMLVideoElement on the user's first pointer/key interaction so that even
+// when an OnlineOnly or encrypted video takes several seconds to download and decrypt, calling
+// video.play() immediately afterward succeeds with sound on the first click across browsers.
+@OptIn(ExperimentalWasmJsInterop::class)
+internal fun installWebVideoUnlockHook(): Unit = js(
+    """
+    (function() {
+        try {
+            if (typeof window === 'undefined' || window.__noteelusVideoUnlockInstalled) return;
+            window.__noteelusVideoUnlockInstalled = true;
+            var SILENT_WAV = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQIAAAAAAA==';
+            var unlock = function() {
+                try {
+                    if (!window.__noteelusVideoEl) {
+                        var el = document.createElement('video');
+                        el.preload = 'auto';
+                        el.playsInline = true;
+                        el.muted = false;
+                        el.controls = false;
+                        el.disablePictureInPicture = true;
+                        el.style.position = 'fixed';
+                        el.style.display = 'none';
+                        el.style.pointerEvents = 'none';
+                        el.style.objectFit = 'contain';
+                        el.style.background = '#000';
+                        el.style.zIndex = '5';
+                        el.style.margin = '0';
+                        el.style.padding = '0';
+                        el.style.border = '0';
+                        el.__unlocked = false;
+                        el.__realSrc = false;
+                        if (document.body && !el.parentNode) {
+                            document.body.appendChild(el);
+                        }
+                        window.__noteelusVideoEl = el;
+                    }
+                    var v = window.__noteelusVideoEl;
+                    if (document.body && !v.parentNode) {
+                        document.body.appendChild(v);
+                    }
+                    if (!v.__unlocked && !v.__realSrc) {
+                        v.src = SILENT_WAV;
+                        var p = v.play();
+                        if (p && typeof p.then === 'function') {
+                            p.then(function() {
+                                v.__unlocked = true;
+                                if (!v.__realSrc) {
+                                    v.pause();
+                                    try { v.currentTime = 0; } catch (_) {}
+                                }
+                            }).catch(function() {});
+                        } else {
+                            v.__unlocked = true;
+                            if (!v.__realSrc) {
+                                v.pause();
+                            }
+                        }
+                    }
+                } catch (_) {}
+            };
+            window.addEventListener('pointerdown', unlock, { passive: true, capture: true });
+            window.addEventListener('click', unlock, { passive: true, capture: true });
+            window.addEventListener('touchend', unlock, { passive: true, capture: true });
+            window.addEventListener('keydown', unlock, { passive: true, capture: true });
+        } catch (_) {}
+    })()
+    """
+)
+
 @OptIn(ExperimentalWasmJsInterop::class)
 private fun jsCreateVideoElement(
     blobUrl: String,
@@ -39,7 +108,23 @@ private fun jsCreateVideoElement(
     """
     (function() {
         try {
-            var v = document.createElement('video');
+            var v = (typeof window !== 'undefined' && window.__noteelusVideoEl)
+                ? window.__noteelusVideoEl
+                : document.createElement('video');
+            if (typeof window !== 'undefined' && !window.__noteelusVideoEl) {
+                window.__noteelusVideoEl = v;
+            }
+            if (document.body && !v.parentNode) {
+                document.body.appendChild(v);
+            }
+            var token = (v.__loadToken || 0) + 1;
+            v.__loadToken = token;
+            v.__realSrc = true;
+            v.onended = null;
+            v.onloadeddata = null;
+            v.onloadedmetadata = null;
+            v.onerror = null;
+            try { v.pause(); } catch (_) {}
             v.preload = 'auto';
             v.playsInline = true;
             v.muted = false;
@@ -55,11 +140,12 @@ private fun jsCreateVideoElement(
             v.style.padding = '0';
             v.style.border = '0';
             v.onended = function() {
+                if (v.__loadToken !== token) return;
                 try { onEnded(); } catch (_) {}
             };
             var settled = false;
             var finish = function() {
-                if (settled) return;
+                if (settled || v.__loadToken !== token) return;
                 settled = true;
                 v.onloadeddata = null;
                 v.onloadedmetadata = null;
@@ -70,7 +156,7 @@ private fun jsCreateVideoElement(
             v.onloadeddata = finish;
             v.onloadedmetadata = finish;
             v.onerror = function() {
-                if (settled) return;
+                if (settled || v.__loadToken !== token) return;
                 settled = true;
                 v.onloadeddata = null;
                 v.onloadedmetadata = null;
@@ -289,19 +375,22 @@ private fun jsVideoDurationMs(v: JsAny): Double = js("((v && isFinite(v.duration
 private fun jsVideoIsPlaying(v: JsAny): Boolean = js("(!!v && !v.paused && !v.ended)")
 
 @OptIn(ExperimentalWasmJsInterop::class)
+private fun jsVideoHasFrame(v: JsAny): Boolean = js("(!!v && v.readyState >= 2 && (v.videoWidth || 0) > 0)")
+
+@OptIn(ExperimentalWasmJsInterop::class)
 private fun jsVideoRelease(v: JsAny): Unit = js(
     """
     (function() {
         try {
+            v.__loadToken = (v.__loadToken || 0) + 1;
+            v.__realSrc = false;
             v.onended = null;
             v.onloadeddata = null;
             v.onloadedmetadata = null;
             v.onerror = null;
             v.pause();
             v.style.display = 'none';
-            if (v.parentNode) v.parentNode.removeChild(v);
             v.removeAttribute('src');
-            v.load();
         } catch (e) {}
     })()
     """
@@ -329,7 +418,6 @@ internal suspend fun randomAccessSourceToBlobUrl(
     val chunkSize = 524_286 // ~512 KiB, multiple of 3 for padding-free Base64
     val scratch = ByteArray(chunkSize)
     var offset = 0L
-    var chunkIndex = 0
     try {
         while (offset < total) {
             val want = minOf(chunkSize.toLong(), total - offset).toInt()
@@ -343,9 +431,9 @@ internal suspend fun randomAccessSourceToBlobUrl(
             val b64 = Base64.encode(scratch, 0, filled)
             jsPushBase64BlobPart(parts, b64)
             offset += filled
-            chunkIndex++
-            // Yield periodically so large encrypted media decryption never freezes the browser tab.
-            if (chunkIndex % 4 == 0) yield()
+            // Yield to the browser event loop (macrotask via delay) after each 512 KiB chunk so
+            // decrypting large encrypted videos never stalls rendering or triggers "Page Unresponsive".
+            if (offset < total) delay(1)
         }
     } finally {
         scratch.fill(0)
@@ -355,6 +443,10 @@ internal suspend fun randomAccessSourceToBlobUrl(
 }
 
 class WebVideoPlayer : VideoPlayer {
+
+    init {
+        installWebVideoUnlockHook()
+    }
 
     override fun playsItself(name: String): Boolean =
         name.substringAfterLast('.', "").lowercase() in WEB_VIDEO_EXTENSIONS
@@ -475,6 +567,8 @@ private class WebHtmlVideo(
     private var released = false
     private var playRequested = false
     private var hasEnded = false
+    private var surfaceCounter = 0
+    private var activeSurfaceToken = 0
 
     fun markEnded() {
         playRequested = false
@@ -542,24 +636,29 @@ private class WebHtmlVideo(
     @Composable
     override fun Picture(modifier: Modifier) {
         val density = LocalDensity.current.density.coerceAtLeast(1f)
-        DisposableEffect(this) {
+        val myToken = androidx.compose.runtime.remember(this) { ++surfaceCounter }
+        DisposableEffect(this, myToken) {
+            activeSurfaceToken = myToken
             onDispose {
-                if (!released) jsHideVideo(video)
+                if (!released && activeSurfaceToken == myToken) {
+                    jsHideVideo(video)
+                }
             }
         }
         Box(
             modifier = modifier
                 .background(Color.Black)
                 .onGloballyPositioned { coords ->
-                    if (released || !coords.isAttached) {
-                        if (!released) jsHideVideo(video)
+                    if (released || !coords.isAttached || activeSurfaceToken != myToken) {
+                        if (!released && activeSurfaceToken == myToken) jsHideVideo(video)
                         return@onGloballyPositioned
                     }
                     val pos = coords.positionInWindow()
                     val vis = coords.boundsInWindow()
                     val fullW = coords.size.width.toFloat()
                     val fullH = coords.size.height.toFloat()
-                    val isVisible = vis.width > 1f && vis.height > 1f && fullW > 1f && fullH > 1f
+                    val hasVisual = playRequested || jsVideoIsPlaying(video) || jsVideoHasFrame(video)
+                    val isVisible = hasVisual && vis.width > 1f && vis.height > 1f && fullW > 1f && fullH > 1f
                     val clipTop = ((vis.top - pos.y) / density).coerceAtLeast(0f).toDouble()
                     val clipLeft = ((vis.left - pos.x) / density).coerceAtLeast(0f).toDouble()
                     val clipBottom = ((pos.y + fullH - vis.bottom) / density).coerceAtLeast(0f).toDouble()

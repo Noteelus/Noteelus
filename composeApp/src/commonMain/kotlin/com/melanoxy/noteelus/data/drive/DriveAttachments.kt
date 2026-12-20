@@ -25,6 +25,7 @@ import com.melanoxy.noteelus.notee.noteeBoardAttachmentNamesOf
 import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
 import com.melanoxy.noteelus.notee.readNoteeEmbeds
 import com.melanoxy.noteelus.ui.screens.composition.FileType
+import com.melanoxy.noteelus.utils.platformIsWeb
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readAvailable
 import io.ktor.utils.io.toByteArray
@@ -550,18 +551,24 @@ internal class DriveAttachments(
             val toDownload = if (uploadsOnly) {
                 emptySet()
             } else if (mediaEntries == null) {
-                val knownOnlineOnly = files.onlineOnlyUuidsOf(row.uuid)
-                val lockedSkip = (evictedUuids + knownOnlineOnly) - pinnedUuids
-                val candidates = there.keys - here - notToTake - lockedSkip
-                // Defer multi-MB files while locked: their note's ONLINE_ONLY_LARGE policy cannot
-                // be read until unlocked, so downloading them locked would waste gigabytes only to
-                // evict them immediately on unlock.
-                val (deferredLarge, smallOrPinned) = candidates.partition { uuid ->
-                    uuid !in pinnedUuids && (there[uuid]?.size ?: 0L) >= LARGE_ATTACHMENT_THRESHOLD_BYTES
+                if (forceOnlineOnlyMedia) {
+                    // Web (RAM-only): never prefetch locked container media into RAM upfront.
+                    nextDeferredLarge.remove(row.uuid)
+                    (there.keys - here - notToTake) intersect pinnedUuids
+                } else {
+                    val knownOnlineOnly = files.onlineOnlyUuidsOf(row.uuid)
+                    val lockedSkip = (evictedUuids + knownOnlineOnly) - pinnedUuids
+                    val candidates = there.keys - here - notToTake - lockedSkip
+                    // Defer multi-MB files while locked: their note's ONLINE_ONLY_LARGE policy cannot
+                    // be read until unlocked, so downloading them locked would waste gigabytes only to
+                    // evict them immediately on unlock.
+                    val (deferredLarge, smallOrPinned) = candidates.partition { uuid ->
+                        uuid !in pinnedUuids && (there[uuid]?.size ?: 0L) >= LARGE_ATTACHMENT_THRESHOLD_BYTES
+                    }
+                    if (deferredLarge.isEmpty()) nextDeferredLarge.remove(row.uuid)
+                    else nextDeferredLarge[row.uuid] = deferredLarge.toSet()
+                    smallOrPinned.toSet()
                 }
-                if (deferredLarge.isEmpty()) nextDeferredLarge.remove(row.uuid)
-                else nextDeferredLarge[row.uuid] = deferredLarge.toSet()
-                smallOrPinned.toSet()
             } else {
                 nextDeferredLarge.remove(row.uuid)
                 val liveLocalUuids = mutableSetOf<String>()
@@ -730,7 +737,12 @@ internal class DriveAttachments(
                     }
                 }
                 val wantLocally = (allLocalUuids - evictedUuids) + pinnedUuids
-                val keepSealed = wantLocally + tempUuids
+                // Re-read tempSealedFiles fresh right before eviction so an on-demand fetchTemp()
+                // that completed while this pass was running is never evicted mid-render.
+                val freshTempUuids = tempSealedLock.withLock {
+                    tempSealedFiles.filter { it.first == row.uuid }.mapTo(mutableSetOf()) { it.second }
+                }
+                val keepSealed = wantLocally + tempUuids + freshTempUuids
                 val confirmedOnDrive = (there.keys + uploaded.keys) - pendingResealed
                 val nextOnlineOnly = (allReferencedUuids - wantLocally) intersect confirmedOnDrive
                 files.setOnlineOnlyUuids(row.uuid, nextOnlineOnly)
@@ -1337,7 +1349,14 @@ internal class DriveAttachments(
             val currentVault = vault ?: return
             val files = currentVault.sealedFiles ?: return
             val pending = names.filterNot { name -> currentVault.shownPathOf(sealedContainerUuid, name) != null }.toSet()
-            if (pending.isEmpty()) return
+            if (pending.isEmpty()) {
+                val hadTransfer = names.any { it in tempTransfersFlow.value }
+                if (hadTransfer) {
+                    tempTransfersFlow.update { it - names }
+                    localMediaVersionFlow.update { it + 1 }
+                }
+                return
+            }
             tempTransfersFlow.update { current -> current + pending.associateWith { AttachmentTransfer.Coming } }
             val resolvedSealed = mutableMapOf<String, Pair<String, DriveFile>>()
             val resolvedPlainFallback = mutableMapOf<String, DriveFile>()
@@ -1389,6 +1408,9 @@ internal class DriveAttachments(
                             false
                         }
                         if (ok) {
+                            if (forceOnlineOnlyMedia) {
+                                tempSealedLock.withLock { tempSealedFiles += (sealedContainerUuid to fileUuid) }
+                            }
                             tempTransfersFlow.update { it - name }
                             localMediaVersionFlow.update { it + 1 }
                         } else {
@@ -1510,11 +1532,18 @@ internal class DriveAttachments(
         }
     }
 
-    suspend fun clearTemp() {
-        tempTransfersFlow.value = emptyMap()
+    suspend fun clearTemp(keepNames: Set<String> = emptySet()) {
+        val keepUuids = keepNames.mapNotNull(::uuidPartOf).toSet()
+        tempTransfersFlow.update { current ->
+            if (keepNames.isEmpty()) emptyMap() else current.filterKeys { it in keepNames }
+        }
         val files = vault?.sealedFiles
         val pinnedUuids = storage.pinnedLocalFiles().mapNotNull(::uuidPartOf).toSet()
-        val toDelete = tempSealedLock.withLock { tempSealedFiles.toList().also { tempSealedFiles.clear() } }
+        val toDelete = tempSealedLock.withLock {
+            val victims = tempSealedFiles.filter { (_, fileUuid) -> fileUuid !in keepUuids }
+            tempSealedFiles.removeAll(victims.toSet())
+            victims
+        }
         if (files != null && toDelete.isNotEmpty()) {
             for ((containerUuid, fileUuid) in toDelete) {
                 if (fileUuid !in pinnedUuids) {
@@ -1523,8 +1552,10 @@ internal class DriveAttachments(
                 }
             }
         }
-        storage.clearTempFiles()
-        localMediaVersionFlow.update { it + 1 }
+        if (keepNames.isEmpty()) storage.clearTempFiles() else storage.clearTempFilesExcept(keepNames)
+        if (toDelete.isNotEmpty() || keepNames.isEmpty()) {
+            localMediaVersionFlow.update { it + 1 }
+        }
     }
 
     suspend fun downloadLocally(name: String, sealedContainerUuid: String? = null): Boolean {
@@ -1942,6 +1973,7 @@ internal class DriveAttachments(
         storedName: String,
         sealedContainerUuid: String? = null,
     ): com.melanoxy.noteelus.data.cipher.RandomAccessByteSource? {
+        if (platformIsWeb()) return null
         val ext = AppDiagnostics.safeExtensionOf(storedName)
         if (sealedContainerUuid != null) {
             val vault = vault ?: run {

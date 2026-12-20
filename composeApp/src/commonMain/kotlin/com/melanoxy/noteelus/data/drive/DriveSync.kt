@@ -181,7 +181,9 @@ interface DriveSync {
     fun fetchTempAttachments(names: Set<String>) {}
 
     // Clears temporary on-demand media cache (when leaving a note or locking).
-    fun clearTempAttachments() {}
+    // When clearAll is false, attachments referenced by the newly opened note are preserved so
+    // note-switch cleanup never races with or deletes the incoming note's on-demand fetches.
+    fun clearTempAttachments(clearAll: Boolean = false) {}
 
     // Downloads and pins a specific attachment into permanent local storage for this device.
     suspend fun downloadAttachmentLocally(name: String, noteId: Long? = null): Boolean = false

@@ -14,6 +14,8 @@ import com.melanoxy.noteelus.data.local.domain.model.DesktopLayout
 import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.NoteeManager
+import com.melanoxy.noteelus.data.services.installWebAudioUnlockHook
+import com.melanoxy.noteelus.data.services.installWebVideoUnlockHook
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.di.initKoin
 import com.melanoxy.noteelus.ui.web.WebAuthGate
@@ -115,6 +117,10 @@ fun main() {
     )
 
     jsHideSplash()
+    // Prime reusable HTML audio & video elements from the user's very first click/key press so
+    // async Drive downloads + encrypted media decryption play immediately on the first Play tap.
+    installWebAudioUnlockHook()
+    installWebVideoUnlockHook()
     ComposeViewport(viewportContainerId = "ComposeTarget") {
         WebAuthGate(driveAuth = driveAuth) {
             LaunchedEffect(Unit) {

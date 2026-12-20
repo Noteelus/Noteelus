@@ -441,15 +441,13 @@ private fun NoteeMissingAttachment(file: NoteeAttachedFile, uiState: NoteeAttach
     if (file.isTempFetch) {
         val tempTransfers by uiState.tempTransfers.collectAsStateWithLifecycle()
         LaunchedEffect(file.name) { uiState.onFetchTemp?.invoke(file) }
-        when (val transfer = tempTransfers[file.name]) {
-            null -> NoteeAbsentAttachment(file)
-            else -> NoteeAttachmentOnItsWay(
-                label = attachmentLabelWithExtension(file.alt, file.name),
-                failed = transfer == AttachmentTransfer.Failed,
-                notOnDriveYet = transfer == AttachmentTransfer.NotOnDrive,
-                onRetry = { uiState.onFetchTemp?.invoke(file) },
-            )
-        }
+        val transfer = tempTransfers[file.name]
+        NoteeAttachmentOnItsWay(
+            label = attachmentLabelWithExtension(file.alt, file.name),
+            failed = transfer == AttachmentTransfer.Failed,
+            notOnDriveYet = transfer == AttachmentTransfer.NotOnDrive,
+            onRetry = { uiState.onFetchTemp?.invoke(file) },
+        )
         return
     }
     val transfers by uiState.transfers.collectAsStateWithLifecycle()

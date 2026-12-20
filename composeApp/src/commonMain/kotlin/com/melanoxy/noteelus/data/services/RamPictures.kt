@@ -18,13 +18,16 @@ import okio.Path.Companion.toPath
 // exclusively by SealedPictureFetcher while plain/temp/poster RAM paths decode via Skia.
 internal data class RamPicture(val path: String)
 
-private object RamPictureMapper : Mapper<String, RamPicture> {
+private class RamPictureMapper(
+    private val isSealedPath: (String) -> Boolean,
+) : Mapper<String, RamPicture> {
     override fun map(data: String, options: Options): RamPicture? {
         val normalized = when {
             data.startsWith("file:///") -> data.removePrefix("file://")
             data.startsWith("/") -> data
             else -> return null
         }
+        if (isSealedPath(normalized)) return null
         return RamPicture(normalized)
     }
 }
@@ -50,8 +53,8 @@ private class RamPictureFetcher(private val picture: RamPicture) : Fetcher {
     }
 }
 
-fun ComponentRegistry.Builder.addRamPictures() {
-    add(RamPictureMapper)
+fun ComponentRegistry.Builder.addRamPictures(isSealedPath: (String) -> Boolean = { false }) {
+    add(RamPictureMapper(isSealedPath))
     add(RamPictureKeyer)
     add(RamPictureFetcher.Factory)
 }

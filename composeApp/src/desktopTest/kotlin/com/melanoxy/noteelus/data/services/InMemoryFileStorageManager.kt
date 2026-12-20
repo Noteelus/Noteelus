@@ -109,6 +109,20 @@ class InMemoryFileStorageManager : FileStorageManager {
         if (folder != "/memory") java.io.File(getTempStoragePath()).deleteRecursively()
     }
 
+    override suspend fun clearTempFilesExcept(keepNames: Set<String>) {
+        if (keepNames.isEmpty()) {
+            clearTempFiles()
+            return
+        }
+        val prefix = "${getTempStoragePath()}/"
+        files.keys.filter { it.startsWith(prefix) && it.removePrefix(prefix) !in keepNames }.forEach { files.remove(it) }
+        if (folder != "/memory") {
+            java.io.File(getTempStoragePath()).listFiles()?.forEach { child ->
+                if (child.name !in keepNames) child.deleteRecursively()
+            }
+        }
+    }
+
     override suspend fun posterFileExists(storedName: String): Boolean {
         requirePlainFileName(storedName)
         return files.containsKey(posterPathOf(storedName))

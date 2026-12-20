@@ -181,7 +181,7 @@ val repositoryModule = module {
             SingletonImageLoader.setSafe { context ->
                 ImageLoader.Builder(context).components {
                     addSealedPictures(vault)
-                    if (platformIsWeb()) addRamPictures()
+                    if (platformIsWeb()) addRamPictures(vault::isSealedPath)
                 }.build().also { imageLoader = it }
             }
             vault.onLock { imageLoader?.memoryCache?.clear() }

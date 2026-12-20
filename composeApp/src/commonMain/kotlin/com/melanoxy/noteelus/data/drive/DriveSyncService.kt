@@ -251,6 +251,7 @@ class DriveSyncService(
     }
     private val tempMutex = Mutex()
     private var tempJob: Job? = null
+    private var tempJobBufferId: Long? = null
 
     init {
         // A container that opens or locks shows or hides what of it waits for its password
@@ -963,7 +964,9 @@ class DriveSyncService(
         val target = files ?: return
         if (names.isEmpty()) return
         if (auth.account.value !is DriveAccount.SignedIn) return
+        val callerBufferId = session.editorStateFlow.value.bufferId
         val previous = tempJob
+        tempJobBufferId = callerBufferId
         tempJob = scope.launch(context) {
             previous?.join()
             val sealedUuid = session.editorStateFlow.value.noteId?.let { vault?.containerOfNote(it)?.uuid }
@@ -973,13 +976,20 @@ class DriveSyncService(
         }
     }
 
-    override fun clearTempAttachments() {
+    override fun clearTempAttachments(clearAll: Boolean) {
         val target = files ?: return
-        tempJob?.cancel()
-        tempJob = null
-        scope.launch(context) {
+        val openState = session.editorStateFlow.value
+        val keepNames = if (clearAll) emptySet() else attachmentNamesOf(openState.textFieldValue.text)
+        val shouldCancelPrevious = clearAll || tempJobBufferId != openState.bufferId
+        val previous = tempJob
+        if (shouldCancelPrevious) {
+            previous?.cancel()
+        }
+        tempJobBufferId = if (clearAll) null else openState.bufferId
+        tempJob = scope.launch(context) {
+            if (!shouldCancelPrevious) previous?.join()
             tempMutex.withLock {
-                target.clearTemp()
+                target.clearTemp(keepNames = keepNames)
             }
         }
     }

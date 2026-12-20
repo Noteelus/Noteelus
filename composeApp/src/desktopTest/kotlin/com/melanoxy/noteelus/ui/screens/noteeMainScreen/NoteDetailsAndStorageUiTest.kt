@@ -95,7 +95,7 @@ class NoteDetailsAndStorageUiTest {
             fetchedTemp += names
         }
 
-        override fun clearTempAttachments() {
+        override fun clearTempAttachments(clearAll: Boolean) {
             clearTempCalls.incrementAndGet()
         }
 

@@ -135,6 +135,26 @@ interface FileStorageManager {
         }
     }
 
+    suspend fun clearTempFilesExcept(keepNames: Set<String>) {
+        if (keepNames.isEmpty()) {
+            clearTempFiles()
+            return
+        }
+        withContext(Dispatchers.Default) {
+            val folder = getTempStoragePath().toPath()
+            val system = platformFileSystem
+            if (!system.exists(folder)) return@withContext
+            runCatching {
+                for (entry in system.list(folder)) {
+                    if (entry.name !in keepNames) {
+                        releaseFilesIn(entry.toString())
+                        system.deleteRecursively(entry, mustExist = false)
+                    }
+                }
+            }
+        }
+    }
+
     // Persistent JPEG thumbnail posters for videos (including online-only videos whose full video is evicted).
     fun getPosterStoragePath(): String = "${getStoragePath()}/video-posters"
 

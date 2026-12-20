@@ -592,9 +592,9 @@ class MultiAccountDriveSync(
         }
     }
 
-    override fun clearTempAttachments() {
-        primary.clearTempAttachments()
-        workersFlow.value.forEach { it.service.clearTempAttachments() }
+    override fun clearTempAttachments(clearAll: Boolean) {
+        primary.clearTempAttachments(clearAll = clearAll)
+        workersFlow.value.forEach { it.service.clearTempAttachments(clearAll = clearAll) }
     }
 
     override suspend fun downloadAttachmentLocally(name: String, noteId: Long?): Boolean {

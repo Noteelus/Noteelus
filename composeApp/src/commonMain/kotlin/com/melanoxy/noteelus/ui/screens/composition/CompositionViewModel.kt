@@ -544,17 +544,19 @@ class CompositionViewModel(
     private val noteEditorSession = noteRepository.noteEditorSession
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val openNoteMediaStorageFlow: StateFlow<NoteMediaStorage> = noteEditorSession.editorStateFlow
-        .map { it.noteId }
-        .distinctUntilChanged()
-        .flatMapLatest { noteId ->
-            if (noteId == null) flowOf(NoteMediaStorage.LOCAL)
-            else noteRepository.getNoteById(noteId).map {
-                if (platformIsWeb()) NoteMediaStorage.ONLINE_ONLY else it?.mediaStorageMode ?: NoteMediaStorage.LOCAL
+    private val openNoteMediaStorageFlow: StateFlow<NoteMediaStorage> = if (platformIsWeb()) {
+        MutableStateFlow(NoteMediaStorage.ONLINE_ONLY)
+    } else {
+        noteEditorSession.editorStateFlow
+            .map { it.noteId }
+            .distinctUntilChanged()
+            .flatMapLatest { noteId ->
+                if (noteId == null) flowOf(NoteMediaStorage.LOCAL)
+                else noteRepository.getNoteById(noteId).map { it?.mediaStorageMode ?: NoteMediaStorage.LOCAL }
             }
-        }
-        .distinctUntilChanged()
-        .stateIn(viewModelScope, SharingStarted.Eagerly, NoteMediaStorage.LOCAL)
+            .distinctUntilChanged()
+            .stateIn(viewModelScope, SharingStarted.Eagerly, NoteMediaStorage.LOCAL)
+    }
 
     @Volatile
     private var pendingTempOpenName: String? = null
@@ -587,7 +589,7 @@ class CompositionViewModel(
                 viewModelScope.launch { sync.uploadSealedVideoPoster(containerUuid, storedName, replace = replace) }
             }
         },
-        openStream = { storedName, sealedContainerUuid ->
+        openStream = if (platformIsWeb()) null else { storedName, sealedContainerUuid ->
             driveSync?.openVideoStream(storedName, sealedContainerUuid)
         },
         onStreamFallback = { file ->
@@ -754,7 +756,7 @@ class CompositionViewModel(
                 }?.let {
                     calls.of2(item.key, "send lan") { file, peer -> sendAttachmentToLanPeer(file, openNoteId, peer) }
                 },
-                onPlayStream = if (isLanNote) null else driveSync?.takeIf { item.uiState.kind == NoteeAttachmentKind.OnlineOnly }?.let {
+                onPlayStream = if (isLanNote || platformIsWeb()) null else driveSync?.takeIf { item.uiState.kind == NoteeAttachmentKind.OnlineOnly }?.let {
                     calls.of1(item.key, "play stream") { file ->
                         viewModelScope.launch {
                             val noteId = noteEditorSession.editorStateFlow.value.noteId
@@ -912,7 +914,7 @@ class CompositionViewModel(
             attachments.stop()
             attachments.clearPosters()
         }
-        driveSync?.clearTempAttachments()
+        driveSync?.clearTempAttachments(clearAll = true)
         if (driveSync == null) runCatching { fileStorageManager.clearTempFiles() }
         apiAnswers.update { answers -> answers.filterKeys { key -> key.substringBefore(':').toLongOrNull() !in locked.noteIds } }
     }
@@ -957,7 +959,7 @@ class CompositionViewModel(
                 pendingTempOpenName = null
                 attachments.stop()
                 attachments.clearPosters()
-                driveSync?.clearTempAttachments()
+                driveSync?.clearTempAttachments(clearAll = false)
                 if (driveSync == null) runCatching { fileStorageManager.clearTempFiles() }
             }
         }
@@ -1195,21 +1197,7 @@ class CompositionViewModel(
                         .let { items ->
                             val targetTemp = pendingTempOpenName
                             if (targetTemp != null) {
-                                val ready = items.filterIsInstance<CompositionItem.Attachment>()
-                                    .firstNotNullOfOrNull { item ->
-                                        item.uiState.files.firstOrNull {
-                                            it.name == targetTemp && (
-                                                it.isTemporary || (
-                                                    it.path.isNotEmpty() &&
-                                                        item.uiState.kind != NoteeAttachmentKind.OnlineOnly &&
-                                                        item.uiState.kind != NoteeAttachmentKind.Missing &&
-                                                        item.uiState.kind != NoteeAttachmentKind.Importing
-                                                    )
-                                                )
-                                        }?.let { file ->
-                                            item.uiState.kind to file
-                                        }
-                                    }
+                                val ready = findReadyTempAttachment(items, targetTemp)
                                 if (ready != null) {
                                     pendingTempOpenName = null
                                     val (kind, readyFile) = ready
@@ -4333,6 +4321,34 @@ class CompositionViewModel(
                 webClipsRefreshing.update { it - key }
             }
         }
+    }
+
+    private fun findReadyTempAttachment(
+        items: List<CompositionItem>,
+        targetName: String,
+    ): Pair<NoteeAttachmentKind, NoteeAttachedFile>? {
+        for (item in items) {
+            when (item) {
+                is CompositionItem.Attachment -> {
+                    val file = item.uiState.files.firstOrNull {
+                        it.name == targetName && (
+                            it.isTemporary || (
+                                it.path.isNotEmpty() &&
+                                    item.uiState.kind != NoteeAttachmentKind.OnlineOnly &&
+                                    item.uiState.kind != NoteeAttachmentKind.Missing &&
+                                    item.uiState.kind != NoteeAttachmentKind.Importing
+                                )
+                            )
+                    }
+                    if (file != null) return item.uiState.kind to file
+                }
+                is CompositionItem.Details -> findReadyTempAttachment(item.items, targetName)?.let { return it }
+                is CompositionItem.Frame -> findReadyTempAttachment(item.items, targetName)?.let { return it }
+                is CompositionItem.WebClip -> findReadyTempAttachment(item.items, targetName)?.let { return it }
+                else -> Unit
+            }
+        }
+        return null
     }
 
     private fun findAttachmentByKey(items: List<CompositionItem>, key: String): CompositionItem.Attachment? {

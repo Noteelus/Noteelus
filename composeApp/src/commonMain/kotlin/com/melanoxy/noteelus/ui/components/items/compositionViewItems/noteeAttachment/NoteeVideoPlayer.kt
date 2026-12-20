@@ -93,6 +93,7 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import com.melanoxy.noteelus.utils.platformIsDesktop
+import com.melanoxy.noteelus.utils.platformIsWeb
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_audio_pause
 import noteelus.composeapp.generated.resources.composition_audio_play
@@ -202,14 +203,20 @@ internal fun NoteeVideoPlayer(
         val targetPosterMillis = file.look.posterMillis
         var seenCustomPoster by remember(file.path) { mutableStateOf(targetPosterMillis != null) }
         if (targetPosterMillis != null) seenCustomPoster = true
-        val needsDecode = forExport || file.posterPath == null || targetPosterMillis != null || seenCustomPoster || posterVersion > 0
+        val needsDecode = forExport ||
+            file.posterPath == null ||
+            targetPosterMillis != null ||
+            seenCustomPoster ||
+            (posterVersion > 0 && !platformIsWeb())
         var poster by remember(file.path) { mutableStateOf<VideoPoster?>(null) }
         var posterRatio by remember(file.path, file.posterPath) { mutableStateOf<Float?>(null) }
         var isLooking by remember(file.path, file.posterPath, targetPosterMillis, posterVersion, forExport) {
             mutableStateOf(needsDecode)
         }
         LaunchedEffect(file.path, file.posterPath, targetPosterMillis, posterVersion, posterWidth, forExport) {
-            if (needsDecode) {
+            // On Web, never decrypt a full video a second time for a poster while playback is
+            // already loading or running.
+            if (needsDecode && !(platformIsWeb() && (isLoading || own?.video != null))) {
                 uiState.posterOf(file, posterWidth)?.let { poster = it }
             }
             isLooking = false

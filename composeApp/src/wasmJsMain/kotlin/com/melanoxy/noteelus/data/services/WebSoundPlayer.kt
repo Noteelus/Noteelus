@@ -15,39 +15,48 @@ private val WEB_AUDIO_EXTENSIONS = setOf("mp3", "wav", "m4a", "aac", "ogg", "opu
 // Primes a reusable HTMLAudioElement on the user's first pointer/key interaction so that even
 // when an OnlineOnly audio file takes several seconds to download from Google Drive, calling
 // audio.play() immediately after download succeeds on the first click across Chrome/Safari/Firefox.
+// Uses a verified 46-byte valid PCM silent WAV (fmt chunk = 16 bytes, data tag at offset 36).
 @OptIn(ExperimentalWasmJsInterop::class)
-private fun jsInstallAudioUnlockHook(): Unit = js(
+internal fun installWebAudioUnlockHook(): Unit = js(
     """
     (function() {
         try {
             if (typeof window === 'undefined' || window.__noteelusAudioUnlockInstalled) return;
             window.__noteelusAudioUnlockInstalled = true;
+            var SILENT_WAV = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQIAAAAAAA==';
             var unlock = function() {
                 try {
                     if (!window.__noteelusAudioEl) {
                         var el = new Audio();
                         el.preload = 'auto';
+                        el.__unlocked = false;
+                        el.__realSrc = false;
                         window.__noteelusAudioEl = el;
                     }
                     var a = window.__noteelusAudioEl;
-                    if (!a.__unlocked && (!a.src || a.paused)) {
-                        // Tiny valid 1-sample silent WAV so play() unlocks the element under user gesture
-                        a.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+                    if (!a.__unlocked && !a.__realSrc) {
+                        a.src = SILENT_WAV;
                         var p = a.play();
                         if (p && typeof p.then === 'function') {
                             p.then(function() {
-                                a.pause();
-                                a.currentTime = 0;
                                 a.__unlocked = true;
+                                if (!a.__realSrc) {
+                                    a.pause();
+                                    try { a.currentTime = 0; } catch (_) {}
+                                }
                             }).catch(function() {});
                         } else {
-                            a.pause();
                             a.__unlocked = true;
+                            if (!a.__realSrc) {
+                                a.pause();
+                            }
                         }
                     }
                 } catch (_) {}
             };
             window.addEventListener('pointerdown', unlock, { passive: true, capture: true });
+            window.addEventListener('click', unlock, { passive: true, capture: true });
+            window.addEventListener('touchend', unlock, { passive: true, capture: true });
             window.addEventListener('keydown', unlock, { passive: true, capture: true });
         } catch (_) {}
     })()
@@ -67,15 +76,26 @@ private fun jsCreateAudioElement(
             var audio = (typeof window !== 'undefined' && window.__noteelusAudioEl)
                 ? window.__noteelusAudioEl
                 : new Audio();
+            if (typeof window !== 'undefined' && !window.__noteelusAudioEl) {
+                window.__noteelusAudioEl = audio;
+            }
+            var token = (audio.__loadToken || 0) + 1;
+            audio.__loadToken = token;
+            audio.__realSrc = true;
+            audio.onended = null;
+            audio.onloadedmetadata = null;
+            audio.oncanplay = null;
+            audio.onerror = null;
             try { audio.pause(); } catch (_) {}
             audio.preload = 'auto';
             audio.loop = false;
             audio.onended = function() {
+                if (audio.__loadToken !== token) return;
                 try { onEnded(); } catch (_) {}
             };
             var settled = false;
             var finish = function() {
-                if (settled) return;
+                if (settled || audio.__loadToken !== token) return;
                 settled = true;
                 audio.onloadedmetadata = null;
                 audio.oncanplay = null;
@@ -86,7 +106,7 @@ private fun jsCreateAudioElement(
             audio.onloadedmetadata = finish;
             audio.oncanplay = finish;
             audio.onerror = function() {
-                if (settled) return;
+                if (settled || audio.__loadToken !== token) return;
                 settled = true;
                 audio.onloadedmetadata = null;
                 audio.oncanplay = null;
@@ -153,13 +173,14 @@ private fun jsAudioRelease(audio: JsAny): Unit = js(
     """
     (function() {
         try {
+            audio.__loadToken = (audio.__loadToken || 0) + 1;
+            audio.__realSrc = false;
             audio.onended = null;
             audio.onloadedmetadata = null;
             audio.oncanplay = null;
             audio.onerror = null;
             audio.pause();
             audio.removeAttribute('src');
-            audio.load();
         } catch (e) {}
     })()
     """
@@ -227,7 +248,7 @@ private fun jsGetFloat32(arr: JsAny, index: Int): Float = js("arr[index]")
 class WebSoundPlayer : SoundPlayer {
 
     init {
-        jsInstallAudioUnlockHook()
+        installWebAudioUnlockHook()
     }
 
     override fun playsItself(name: String): Boolean =
