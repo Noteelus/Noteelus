@@ -1,6 +1,6 @@
 /* 7-language i18n runtime (English built-in; non-English dictionaries loaded on demand from /assets/i18n/<lang>.js). */
 (function () {
-  var BUNDLE_VER = "24";
+  var BUNDLE_VER = "25";
   var langMeta = {
     en: { full: "English", short: "EN" },
     "zh-CN": { full: "简体中文", short: "中文" },
@@ -40,6 +40,9 @@
       "nav.download": "Download",
       "nav.web": "Anywhere",
       "hero.platforms": "macOS · Windows · Linux · Android · iPhone coming soon",
+      "hero.anywhere": "Or open Noteelus Anywhere in your browser ↗",
+      "dl.web.arch": "Browser access via Google Drive (no install)",
+      "dl.web.open": "Open",
       "hero.title": "Plain text, quietly <em>coming alive</em>.",
       "hero.sub": "A quiet, private space for your notes, weekly agenda, budgets, travel maps, and photos. Stored on your own devices. No account. No server.",
       "hero.cta": "Download Free",
