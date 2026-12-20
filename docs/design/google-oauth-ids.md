@@ -18,6 +18,7 @@ None of these values are secret: they ship inside the installed app. The Desktop
 | Noteelus Android debug | Android | package `com.melanoxy.noteelus`, debug SHA-1 `60:BD:8A:35:9B:1A:22:8E:93:CF:D3:BE:0C:7C:A3:04:0D:87:5E:1E` | `242726323767-k1f3tmn7qtkkuaqmk6v2rpg0bfnh9685.apps.googleusercontent.com` |
 | Noteelus iOS | iOS | bundle `com.melanoxy.noteelus.Noteelus` (TEAM_ID empty), no App Store ID, no team ID, no App Check | `242726323767-pnjjs7ei5td1j39hq6bpc2ovbjjme35q.apps.googleusercontent.com`; reversed (URL scheme): `com.googleusercontent.apps.242726323767-pnjjs7ei5td1j39hq6bpc2ovbjjme35q` |
 | Noteelus Desktop | Desktop app (loopback + PKCE) | none | `242726323767-beg5e5bpjj5l7fm3rs3k45c7cp27ncgu.apps.googleusercontent.com`; its secret is never in the repo: see docs/design/drive-recherche.md and local.properties |
+| Noteelus Anywhere | Web application (Google Identity Services) | JS origins: `https://noteelus.github.io`, `http://localhost:8080`, `http://127.0.0.1:8080` | `242726323767-cdrjsg8md307pu71f8elp643ai4egqgr.apps.googleusercontent.com` (stored in `local.properties` as `google.web.clientId`, alongside referrer- and Drive-API-restricted `google.web.apiKey`) |
 
 ## Caveats for the Drive spike
 
@@ -25,4 +26,4 @@ None of these values are secret: they ship inside the installed app. The Desktop
 - The iOS client is tied to `com.melanoxy.noteelus.Noteelus`, the bundle id while `TEAM_ID` is empty in `iosApp/Configuration/Config.xcconfig`. The project builds the bundle id as `${BUNDLE_ID}${TEAM_ID}`, so filling TEAM_ID changes it, and this client must then be edited to the new bundle id (or recreated).
 - The public pages no longer say "no e-mail address is published" (site commit eba30b0), since the consent screen shows the support group's address.
 
-Not created yet: the Android release client (needs the release key, guide step 16). No Web client: the app has no server.
+Not created yet: the Android release client (needs the release key, guide step 16).
