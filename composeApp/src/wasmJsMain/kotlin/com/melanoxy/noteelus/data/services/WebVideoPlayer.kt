@@ -12,11 +12,15 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
+import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.yield
 import okio.Path.Companion.toPath
 import org.jetbrains.skia.Image
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.js.JsAny
 import kotlin.js.js
@@ -315,49 +319,77 @@ private fun encodedImageToImageBitmap(bytes: ByteArray): ImageBitmap? {
     }.getOrNull()
 }
 
+@OptIn(ExperimentalWasmJsInterop::class, ExperimentalEncodingApi::class)
+internal suspend fun randomAccessSourceToBlobUrl(
+    source: RandomAccessByteSource,
+    mimeType: String,
+): String {
+    val parts = jsNewBlobParts()
+    val total = source.size
+    val chunkSize = 524_286 // ~512 KiB, multiple of 3 for padding-free Base64
+    val scratch = ByteArray(chunkSize)
+    var offset = 0L
+    var chunkIndex = 0
+    try {
+        while (offset < total) {
+            val want = minOf(chunkSize.toLong(), total - offset).toInt()
+            var filled = 0
+            while (filled < want) {
+                val n = source.readAt(offset + filled, scratch, filled, want - filled)
+                if (n <= 0) break
+                filled += n
+            }
+            if (filled <= 0) break
+            val b64 = Base64.encode(scratch, 0, filled)
+            jsPushBase64BlobPart(parts, b64)
+            offset += filled
+            chunkIndex++
+            // Yield periodically so large encrypted media decryption never freezes the browser tab.
+            if (chunkIndex % 4 == 0) yield()
+        }
+    } finally {
+        scratch.fill(0)
+        runCatching { source.close() }
+    }
+    return jsCreateBlobUrlFromParts(parts, mimeType)
+}
+
 class WebVideoPlayer : VideoPlayer {
 
     override fun playsItself(name: String): Boolean =
         name.substringAfterLast('.', "").lowercase() in WEB_VIDEO_EXTENSIONS
 
+    override val supportsStreaming: Boolean = true
+
     @OptIn(ExperimentalWasmJsInterop::class)
-    override suspend fun posterOf(path: String, maxWidth: Int, atMillis: Long): VideoPoster? {
-        val bytes = webInMemoryFileSystem.readBytesOrNull(path.toPath()) ?: return null
-        val blobUrl = jsCreateBlobUrl(bytes.toJsUint8Array(), mimeTypeForFileName(path))
-        return try {
-            val cappedWidth = if (maxWidth > 0) minOf(maxWidth, MAX_POSTER_WIDTH) else MAX_POSTER_WIDTH
-            suspendCancellableCoroutine { cont ->
-                jsSeekAndGrabPosterJpeg(
-                    blobUrl = blobUrl,
-                    atSeconds = atMillis.coerceAtLeast(0L).toDouble() / 1000.0,
-                    maxWidth = cappedWidth,
-                ) { jpegJs, vw, vh, durMs ->
-                    if (!cont.isActive) return@jsSeekAndGrabPosterJpeg
-                    val bitmap = jpegJs?.let { encodedImageToImageBitmap(it.toKotlinByteArray()) }
-                    if (bitmap != null) {
-                        cont.resume(
-                            VideoPoster(
-                                picture = bitmap,
-                                width = vw.takeIf { it > 0 } ?: bitmap.width,
-                                height = vh.takeIf { it > 0 } ?: bitmap.height,
-                                durationMillis = durMs.roundToLong().coerceAtLeast(0L),
-                            )
+    private suspend fun posterFromBlobUrl(blobUrl: String, maxWidth: Int, atMillis: Long): VideoPoster? {
+        val cappedWidth = if (maxWidth > 0) minOf(maxWidth, MAX_POSTER_WIDTH) else MAX_POSTER_WIDTH
+        return suspendCancellableCoroutine { cont ->
+            jsSeekAndGrabPosterJpeg(
+                blobUrl = blobUrl,
+                atSeconds = atMillis.coerceAtLeast(0L).toDouble() / 1000.0,
+                maxWidth = cappedWidth,
+            ) { jpegJs, vw, vh, durMs ->
+                if (!cont.isActive) return@jsSeekAndGrabPosterJpeg
+                val bitmap = jpegJs?.let { encodedImageToImageBitmap(it.toKotlinByteArray()) }
+                if (bitmap != null) {
+                    cont.resume(
+                        VideoPoster(
+                            picture = bitmap,
+                            width = vw.takeIf { it > 0 } ?: bitmap.width,
+                            height = vh.takeIf { it > 0 } ?: bitmap.height,
+                            durationMillis = durMs.roundToLong().coerceAtLeast(0L),
                         )
-                    } else {
-                        cont.resume(null)
-                    }
+                    )
+                } else {
+                    cont.resume(null)
                 }
             }
-        } finally {
-            jsRevokeBlobUrl(blobUrl)
         }
     }
 
     @OptIn(ExperimentalWasmJsInterop::class)
-    override suspend fun load(path: String): Video {
-        val bytes = webInMemoryFileSystem.readBytesOrNull(path.toPath())
-            ?: throw IllegalStateException("Video file not in memory: $path")
-        val blobUrl = jsCreateBlobUrl(bytes.toJsUint8Array(), mimeTypeForFileName(path))
+    private suspend fun loadFromBlobUrl(blobUrl: String): Video {
         var endedCallback: (() -> Unit)? = null
         val result = try {
             suspendCancellableCoroutine<QuadVideoMeta> { cont ->
@@ -381,6 +413,46 @@ class WebVideoPlayer : VideoPlayer {
         return WebHtmlVideo(result.element, blobUrl, result.width, result.height, result.durationMillis).also { vid ->
             endedCallback = { vid.markEnded() }
         }
+    }
+
+    @OptIn(ExperimentalWasmJsInterop::class)
+    override suspend fun posterOf(path: String, maxWidth: Int, atMillis: Long): VideoPoster? {
+        val bytes = webInMemoryFileSystem.readBytesRefOrNull(path.toPath()) ?: return null
+        val blobUrl = bytes.toBlobUrlChunked(mimeTypeForFileName(path))
+        return try {
+            posterFromBlobUrl(blobUrl, maxWidth, atMillis)
+        } finally {
+            jsRevokeBlobUrl(blobUrl)
+        }
+    }
+
+    @OptIn(ExperimentalWasmJsInterop::class)
+    override suspend fun posterOfStream(
+        name: String,
+        source: RandomAccessByteSource,
+        maxWidth: Int,
+        atMillis: Long,
+    ): VideoPoster? {
+        val blobUrl = randomAccessSourceToBlobUrl(source, mimeTypeForFileName(name))
+        return try {
+            posterFromBlobUrl(blobUrl, maxWidth, atMillis)
+        } finally {
+            jsRevokeBlobUrl(blobUrl)
+        }
+    }
+
+    @OptIn(ExperimentalWasmJsInterop::class)
+    override suspend fun load(path: String): Video {
+        val bytes = webInMemoryFileSystem.readBytesRefOrNull(path.toPath())
+            ?: throw IllegalStateException("Video file not in memory: $path")
+        val blobUrl = bytes.toBlobUrlChunked(mimeTypeForFileName(path))
+        return loadFromBlobUrl(blobUrl)
+    }
+
+    @OptIn(ExperimentalWasmJsInterop::class)
+    override suspend fun loadStream(name: String, source: RandomAccessByteSource, sourcePath: String?): Video {
+        val blobUrl = randomAccessSourceToBlobUrl(source, mimeTypeForFileName(name))
+        return loadFromBlobUrl(blobUrl)
     }
 
     @OptIn(ExperimentalWasmJsInterop::class)

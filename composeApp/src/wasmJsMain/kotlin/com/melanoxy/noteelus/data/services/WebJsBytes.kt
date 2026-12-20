@@ -65,6 +65,33 @@ private fun jsEncodeBase64ChunkFrom(src: JsAny, start: Int, end: Int): String = 
     """
 )
 
+@OptIn(ExperimentalWasmJsInterop::class)
+internal fun jsNewBlobParts(): JsAny = js("[]")
+
+@OptIn(ExperimentalWasmJsInterop::class)
+internal fun jsPushBase64BlobPart(parts: JsAny, b64: String): Unit = js(
+    """
+    (function() {
+        if (typeof Uint8Array.fromBase64 === 'function') {
+            parts.push(Uint8Array.fromBase64(b64));
+            return;
+        }
+        var bin = atob(b64);
+        var len = bin.length;
+        var chunk = new Uint8Array(len);
+        for (var i = 0; i < len; i++) {
+            chunk[i] = bin.charCodeAt(i);
+        }
+        parts.push(chunk);
+    })()
+    """
+)
+
+@OptIn(ExperimentalWasmJsInterop::class)
+internal fun jsCreateBlobUrlFromParts(parts: JsAny, mimeType: String): String = js(
+    "URL.createObjectURL(new Blob(parts, { type: mimeType || 'application/octet-stream' }))"
+)
+
 @OptIn(ExperimentalWasmJsInterop::class, ExperimentalEncodingApi::class)
 internal fun ByteArray.toJsUint8Array(): JsAny {
     val arr = jsAllocUint8Array(size)
@@ -82,6 +109,23 @@ internal fun ByteArray.toJsUint8Array(): JsAny {
         offset = end
     }
     return arr
+}
+
+/**
+ * Builds a browser `blob:` URL from a Kotlin [ByteArray] chunk by chunk so large media files
+ * never require a huge contiguous JS Uint8Array allocation alongside the Wasm heap.
+ */
+@OptIn(ExperimentalWasmJsInterop::class, ExperimentalEncodingApi::class)
+internal fun ByteArray.toBlobUrlChunked(mimeType: String): String {
+    val parts = jsNewBlobParts()
+    var offset = 0
+    while (offset < size) {
+        val end = minOf(size, offset + B64_CHUNK_BYTES)
+        val b64 = Base64.encode(this, offset, end)
+        jsPushBase64BlobPart(parts, b64)
+        offset = end
+    }
+    return jsCreateBlobUrlFromParts(parts, mimeType)
 }
 
 @OptIn(ExperimentalWasmJsInterop::class, ExperimentalEncodingApi::class)

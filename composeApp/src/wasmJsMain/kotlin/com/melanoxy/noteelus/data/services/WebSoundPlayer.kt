@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.services
 
+import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okio.Path.Companion.toPath
 import kotlin.coroutines.resume
@@ -232,11 +233,10 @@ class WebSoundPlayer : SoundPlayer {
     override fun playsItself(name: String): Boolean =
         name.substringAfterLast('.', "").lowercase() in WEB_AUDIO_EXTENSIONS
 
+    override val supportsStreaming: Boolean = true
+
     @OptIn(ExperimentalWasmJsInterop::class)
-    override suspend fun load(path: String): Sound {
-        val bytes = webInMemoryFileSystem.readBytesOrNull(path.toPath())
-            ?: throw IllegalStateException("Audio file not in memory: $path")
-        val blobUrl = jsCreateBlobUrl(bytes.toJsUint8Array(), mimeTypeForFileName(path))
+    private suspend fun loadFromBlobUrl(blobUrl: String): Sound {
         var endedCallback: (() -> Unit)? = null
         val (element, initialDurationMs) = try {
             suspendCancellableCoroutine<Pair<JsAny, Long>> { cont ->
@@ -261,8 +261,22 @@ class WebSoundPlayer : SoundPlayer {
     }
 
     @OptIn(ExperimentalWasmJsInterop::class)
+    override suspend fun load(path: String): Sound {
+        val bytes = webInMemoryFileSystem.readBytesRefOrNull(path.toPath())
+            ?: throw IllegalStateException("Audio file not in memory: $path")
+        val blobUrl = bytes.toBlobUrlChunked(mimeTypeForFileName(path))
+        return loadFromBlobUrl(blobUrl)
+    }
+
+    @OptIn(ExperimentalWasmJsInterop::class)
+    override suspend fun loadStream(name: String, source: RandomAccessByteSource, sourcePath: String?): Sound {
+        val blobUrl = randomAccessSourceToBlobUrl(source, mimeTypeForFileName(name))
+        return loadFromBlobUrl(blobUrl)
+    }
+
+    @OptIn(ExperimentalWasmJsInterop::class)
     override suspend fun waveformOf(path: String, buckets: Int): AudioWaveform? {
-        val bytes = webInMemoryFileSystem.readBytesOrNull(path.toPath()) ?: return null
+        val bytes = webInMemoryFileSystem.readBytesRefOrNull(path.toPath()) ?: return null
         val (raw, durMs) = suspendCancellableCoroutine<Pair<JsAny?, Double>> { cont ->
             jsDecodeWaveform(bytes.toJsUint8Array(), buckets) { arr, duration ->
                 if (cont.isActive) cont.resume(arr to duration)

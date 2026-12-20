@@ -133,7 +133,8 @@ internal object PortableAesGcm : AesGcm {
         }
     }
 
-    // GHASH in GF(2^128) with polynomial x^128 + x^7 + x^2 + x + 1 (NIST SP 800-38D §6.4)
+    // GHASH in GF(2^128) with polynomial x^128 + x^7 + x^2 + x + 1 (NIST SP 800-38D §6.4),
+    // accelerated 4x with Shoup's 4-bit table (16 precomputed multiples of H, wiped in finally).
     private fun computeGhash(
         h: ByteArray,
         aad: ByteArray,
@@ -142,72 +143,97 @@ internal object PortableAesGcm : AesGcm {
         cipherLength: Int,
         out: ByteArray,
     ) {
-        out.fill(0)
+        val mHi = LongArray(16)
+        val mLo = LongArray(16)
         val block = ByteArray(16)
         try {
+            // Build M[0..15] where M[8] = H, M[4] = H*x, M[2] = H*x^2, M[1] = H*x^3
+            var tHi = getLongBE(h, 0)
+            var tLo = getLongBE(h, 8)
+            mHi[8] = tHi
+            mLo[8] = tLo
+            for (bit in intArrayOf(4, 2, 1)) {
+                val rMask = -(tLo and 1L)
+                tLo = (tLo ushr 1) or (tHi shl 63)
+                tHi = (tHi ushr 1) xor (0xE100000000000000UL.toLong() and rMask)
+                mHi[bit] = tHi
+                mLo[bit] = tLo
+            }
+            for (i in 1 until 16) {
+                val lowBit = i and -i
+                if (lowBit != i) {
+                    val rest = i xor lowBit
+                    mHi[i] = mHi[rest] xor mHi[lowBit]
+                    mLo[i] = mLo[rest] xor mLo[lowBit]
+                }
+            }
+
+            var xHi = 0L
+            var xLo = 0L
+
+            fun ghashBlock(bHi: Long, bLo: Long) {
+                val yHi = xHi xor bHi
+                val yLo = xLo xor bLo
+                var zHi = 0L
+                var zLo = 0L
+                // Process 16 bytes LSB-to-MSB, two 4-bit nibbles per byte (32 iterations vs 128)
+                for (i in 0 until 16) {
+                    val nibble = ((yLo ushr (i * 4)) and 0xFL).toInt()
+                    val rem = (zLo and 0xFL).toInt()
+                    zLo = (zLo ushr 4) or (zHi shl 60)
+                    zHi = (zHi ushr 4) xor (GHASH_R[rem] shl 48)
+                    zHi = zHi xor mHi[nibble]
+                    zLo = zLo xor mLo[nibble]
+                }
+                for (i in 0 until 16) {
+                    val nibble = ((yHi ushr (i * 4)) and 0xFL).toInt()
+                    val rem = (zLo and 0xFL).toInt()
+                    zLo = (zLo ushr 4) or (zHi shl 60)
+                    zHi = (zHi ushr 4) xor (GHASH_R[rem] shl 48)
+                    zHi = zHi xor mHi[nibble]
+                    zLo = zLo xor mLo[nibble]
+                }
+                xHi = zHi
+                xLo = zLo
+            }
+
             var pos = 0
-            while (pos < aad.size) {
-                block.fill(0)
-                val take = minOf(16, aad.size - pos)
-                aad.copyInto(block, 0, pos, pos + take)
-                xor16(out, block)
-                gfMul128(out, h)
-                pos += take
+            while (pos + 16 <= aad.size) {
+                ghashBlock(getLongBE(aad, pos), getLongBE(aad, pos + 8))
+                pos += 16
             }
+            if (pos < aad.size) {
+                block.fill(0)
+                aad.copyInto(block, 0, pos, aad.size)
+                ghashBlock(getLongBE(block, 0), getLongBE(block, 8))
+            }
+
             pos = 0
-            while (pos < cipherLength) {
+            while (pos + 16 <= cipherLength) {
+                ghashBlock(getLongBE(cipher, cipherOffset + pos), getLongBE(cipher, cipherOffset + pos + 8))
+                pos += 16
+            }
+            if (pos < cipherLength) {
                 block.fill(0)
-                val take = minOf(16, cipherLength - pos)
-                cipher.copyInto(block, 0, cipherOffset + pos, cipherOffset + pos + take)
-                xor16(out, block)
-                gfMul128(out, h)
-                pos += take
+                cipher.copyInto(block, 0, cipherOffset + pos, cipherOffset + cipherLength)
+                ghashBlock(getLongBE(block, 0), getLongBE(block, 8))
             }
+
             // Length block: 64-bit big-endian bit length of AAD || 64-bit big-endian bit length of C
-            val aadBits = aad.size.toLong() * 8L
-            val cipherBits = cipherLength.toLong() * 8L
-            for (i in 0 until 8) {
-                block[i] = ((aadBits ushr ((7 - i) * 8)) and 0xFFL).toByte()
-                block[8 + i] = ((cipherBits ushr ((7 - i) * 8)) and 0xFFL).toByte()
-            }
-            xor16(out, block)
-            gfMul128(out, h)
+            ghashBlock(aad.size.toLong() * 8L, cipherLength.toLong() * 8L)
+            putLongBE(out, 0, xHi)
+            putLongBE(out, 8, xLo)
         } finally {
+            mHi.fill(0L)
+            mLo.fill(0L)
             block.fill(0)
         }
     }
 
-    private fun xor16(dst: ByteArray, src: ByteArray) {
-        for (i in 0 until 16) dst[i] = (dst[i].toInt() xor src[i].toInt()).toByte()
-    }
-
-    // Constant-loop GF(2^128) multiplication: x = x * y (MSB-first bit order per NIST SP 800-38D)
-    private fun gfMul128(x: ByteArray, y: ByteArray) {
-        var zHi = 0L
-        var zLo = 0L
-        var vHi = getLongBE(y, 0)
-        var vLo = getLongBE(y, 8)
-        val xHi = getLongBE(x, 0)
-        val xLo = getLongBE(x, 8)
-
-        for (i in 0 until 128) {
-            val bit = if (i < 64) {
-                (xHi ushr (63 - i)) and 1L
-            } else {
-                (xLo ushr (127 - i)) and 1L
-            }
-            val mask = -bit // 0L or -1L (all 1s)
-            zHi = zHi xor (vHi and mask)
-            zLo = zLo xor (vLo and mask)
-
-            val lsb = vLo and 1L
-            val rMask = -lsb
-            vLo = (vLo ushr 1) or (vHi shl 63)
-            vHi = (vHi ushr 1) xor (0xE100000000000000UL.toLong() and rMask)
-        }
-        putLongBE(x, 0, zHi)
-        putLongBE(x, 8, zLo)
-    }
+    private val GHASH_R = longArrayOf(
+        0x0000L, 0x1C20L, 0x3840L, 0x2460L, 0x7080L, 0x6CA0L, 0x48C0L, 0x54E0L,
+        0xE100L, 0xFD20L, 0xD940L, 0xC560L, 0x9180L, 0x8DA0L, 0xA9C0L, 0xB5E0L,
+    )
 
     private fun getLongBE(b: ByteArray, off: Int): Long =
         ((b[off].toLong() and 0xFF) shl 56) or

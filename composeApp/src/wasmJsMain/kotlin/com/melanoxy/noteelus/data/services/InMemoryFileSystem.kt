@@ -14,8 +14,9 @@ import okio.Timeout
 import kotlin.time.Clock
 
 /**
- * Pure-RAM Okio [FileSystem] for Noteelus Web so zero files ever touch the disk of a shared PC.
- * Supports atomic moves, random-access reads/writes, timestamps, and instant full wipe on sign-out.
+ * Pure-RAM Okio [FileSystem] for Noteelus Anywhere so zero files ever touch the disk of a shared PC.
+ * Supports atomic moves, zero-copy reads, O(N) buffered writes, random-access handles, timestamps,
+ * and instant full wipe on sign-out.
  */
 class InMemoryFileSystem : FileSystem() {
 
@@ -52,6 +53,13 @@ class InMemoryFileSystem : FileSystem() {
 
     fun readBytesOrNull(path: Path): ByteArray? =
         (nodes[normalize(path)] as? Node.RegularFile)?.bytes?.copyOf()
+
+    /**
+     * Read-only view of the stored backing array without allocating a defensive copy.
+     * Callers must never mutate the returned array.
+     */
+    fun readBytesRefOrNull(path: Path): ByteArray? =
+        (nodes[normalize(path)] as? Node.RegularFile)?.bytes
 
     fun totalFileBytes(): Long =
         nodes.values.sumOf { (it as? Node.RegularFile)?.bytes?.size?.toLong() ?: 0L }
@@ -119,11 +127,12 @@ class InMemoryFileSystem : FileSystem() {
         return InMemoryFileHandle(readWrite = true, node = node)
     }
 
+    // Zero-copy sequential reader over node.bytes (avoids copying multi-MB files into okio Buffer).
     override fun source(file: Path): Source {
         val normalized = normalize(file)
         val node = nodes[normalized] as? Node.RegularFile
             ?: throw FileNotFoundException("no such file: $file")
-        return Buffer().write(node.bytes)
+        return ByteArraySource(node.bytes)
     }
 
     override fun sink(file: Path, mustCreate: Boolean): Sink {
@@ -212,7 +221,6 @@ class InMemoryFileSystem : FileSystem() {
     private fun ensureParentDirectoryExists(path: Path) {
         val parent = path.parent ?: return
         if (nodes[parent] is Node.Directory) return
-        // Auto-create parents for convenience in virtual web storage
         val chain = mutableListOf<Path>()
         var cur: Path? = parent
         while (cur != null && cur !in nodes) {
@@ -223,6 +231,29 @@ class InMemoryFileSystem : FileSystem() {
         chain.asReversed().forEach { nodes[it] = Node.Directory(ts) }
     }
 
+    private class ByteArraySource(private val data: ByteArray) : Source {
+        private var offset = 0
+        private var closed = false
+
+        override fun read(sink: Buffer, byteCount: Long): Long {
+            check(!closed) { "closed" }
+            if (byteCount == 0L) return 0L
+            if (offset >= data.size) return -1L
+            val toRead = minOf(byteCount, (data.size - offset).toLong()).toInt()
+            sink.write(data, offset, toRead)
+            offset += toRead
+            return toRead.toLong()
+        }
+
+        override fun timeout(): Timeout = Timeout.NONE
+
+        override fun close() {
+            closed = true
+        }
+    }
+
+    // O(N) sink: accumulates chunks in Okio's segmented Buffer and materializes a single
+    // contiguous ByteArray exactly once on close() — preventing O(N²) heap churn on multi-MB media.
     private inner class InMemorySink(
         private val node: Node.RegularFile,
         initial: ByteArray?,
@@ -235,12 +266,11 @@ class InMemoryFileSystem : FileSystem() {
         override fun write(source: Buffer, byteCount: Long) {
             check(!closed) { "closed" }
             buffer.write(source, byteCount)
-            flush()
         }
 
         override fun flush() {
-            node.bytes = buffer.snapshot().toByteArray()
-            node.lastModifiedMillis = nowMillis()
+            // Intentionally no-op: callers materialize the file on close(), avoiding O(N²) copies
+            // when BufferedSink flushes intermediate segments during streaming downloads/decryption.
         }
 
         override fun timeout(): Timeout = Timeout.NONE
@@ -248,8 +278,10 @@ class InMemoryFileSystem : FileSystem() {
         override fun close() {
             if (closed) return
             closed = true
-            flush()
-            buffer.clear()
+            val old = node.bytes
+            node.bytes = buffer.readByteArray()
+            node.lastModifiedMillis = nowMillis()
+            if (old.isNotEmpty()) old.fill(0)
         }
     }
 
@@ -257,16 +289,27 @@ class InMemoryFileSystem : FileSystem() {
         readWrite: Boolean,
         private val node: Node.RegularFile,
     ) : FileHandle(readWrite) {
+        private var buffer: ByteArray = node.bytes
+        private var logicalSize: Int = node.bytes.size
+        private var dirty: Boolean = false
+
+        private fun syncToNode() {
+            if (!dirty) return
+            node.bytes = if (buffer.size == logicalSize) buffer else buffer.copyOf(logicalSize)
+            buffer = node.bytes
+            node.lastModifiedMillis = nowMillis()
+            dirty = false
+        }
+
         override fun protectedRead(
             fileOffset: Long,
             array: ByteArray,
             arrayOffset: Int,
             byteCount: Int,
         ): Int {
-            val data = node.bytes
-            if (fileOffset >= data.size) return -1
-            val toCopy = minOf(byteCount.toLong(), data.size.toLong() - fileOffset).toInt()
-            data.copyInto(array, arrayOffset, fileOffset.toInt(), fileOffset.toInt() + toCopy)
+            if (fileOffset >= logicalSize) return -1
+            val toCopy = minOf(byteCount.toLong(), logicalSize.toLong() - fileOffset).toInt()
+            buffer.copyInto(array, arrayOffset, fileOffset.toInt(), fileOffset.toInt() + toCopy)
             return toCopy
         }
 
@@ -277,22 +320,35 @@ class InMemoryFileSystem : FileSystem() {
             byteCount: Int,
         ) {
             val end = (fileOffset + byteCount).toInt()
-            if (end > node.bytes.size) {
-                node.bytes = node.bytes.copyOf(end)
+            if (end > buffer.size) {
+                val nextCap = maxOf(end, maxOf(4096, buffer.size * 2))
+                buffer = buffer.copyOf(nextCap)
             }
-            array.copyInto(node.bytes, fileOffset.toInt(), arrayOffset, arrayOffset + byteCount)
-            node.lastModifiedMillis = nowMillis()
+            array.copyInto(buffer, fileOffset.toInt(), arrayOffset, arrayOffset + byteCount)
+            if (end > logicalSize) logicalSize = end
+            dirty = true
         }
 
-        override fun protectedFlush() {}
+        override fun protectedFlush() {
+            syncToNode()
+        }
 
         override fun protectedResize(size: Long) {
-            node.bytes = node.bytes.copyOf(size.toInt())
-            node.lastModifiedMillis = nowMillis()
+            val target = size.toInt().coerceAtLeast(0)
+            if (target > buffer.size) {
+                buffer = buffer.copyOf(target)
+            } else if (target < logicalSize) {
+                buffer.fill(0, target, logicalSize)
+            }
+            logicalSize = target
+            dirty = true
+            syncToNode()
         }
 
-        override fun protectedSize(): Long = node.bytes.size.toLong()
+        override fun protectedSize(): Long = logicalSize.toLong()
 
-        override fun protectedClose() {}
+        override fun protectedClose() {
+            syncToNode()
+        }
     }
 }

@@ -1801,7 +1801,10 @@ fun SettingsScreen(
                                         description = stringResource(Res.string.web_session_sign_out_desc) + "\n" + stringResource(Res.string.web_session_ephemeral_notice),
                                         trailing = {
                                             SettingsAction(stringResource(Res.string.web_session_sign_out_action)) {
-                                                coroutineScope.launch { driveAuth?.signOut() }
+                                                coroutineScope.launch {
+                                                    runCatching { driveSync?.flush() }
+                                                    driveAuth?.signOut()
+                                                }
                                             }
                                         },
                                     )

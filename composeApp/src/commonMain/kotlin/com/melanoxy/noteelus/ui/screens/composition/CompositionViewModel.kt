@@ -935,7 +935,7 @@ class CompositionViewModel(
                 vault = vault,
                 containerUuid = it.uuid,
                 opensMediaIntoFiles = platformIsDesktop(),
-                streamsMedia = getPlatform().platformOs == PlatformOs.ANDROID,
+                streamsMedia = getPlatform().platformOs == PlatformOs.ANDROID || platformIsWeb(),
             )
         }
         sealedFilesFor = key to files
