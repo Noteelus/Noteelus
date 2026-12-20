@@ -2,6 +2,14 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.255] - 2026-12-20
+- Added direct peer-to-peer **LAN file and note sending** with receive settings (save to disk, add to the open note, or create a new note), sequential incoming offer queueing, and hardened transfer handling.
+- Grouped **Trash** notes in Settings by origin with colored cards, a filter field, and icon actions.
+- Decluttered the mobile **Weekly Agenda** view with compact pluralized day summaries while keeping all event details and actions accessible.
+- Redesigned **Webclip** cards as a compact mini-browser address bar.
+- Cleaned up the **Audio Player** by removing the duplicate duration label and moving the Google Drive keep-local action into the metadata pill.
+- Updated the website with cookie-free daily visit/download counters, public community metrics (`/community/`), and an updated `/stats/` dashboard.
+
 ## [1.0.254] - 2026-12-20
 - Added native **Linux (`x86_64` AppImage, FUSE 3)** support with full desktop feature parity:
   - XDG data/config directory compliance (`$XDG_DATA_HOME`, `$XDG_CONFIG_HOME`), `$APPIMAGE`-aware autostart & MCP stdio bridge, and hardened XDG Desktop Portal file dialogs (`x11:<hex>` window handle).

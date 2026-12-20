@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Noteelus Releases</title>
+  <subtitle>Desktop and mobile updates for Noteelus.</subtitle>
+  <id>https://noteelus.github.io/release-notes/</id>
+  <link rel="alternate" href="https://noteelus.github.io/release-notes/"/>
+  <link rel="self" type="application/atom+xml" href="https://noteelus.github.io/feed.xml"/>
+  <updated>2026-12-20T00:00:00Z</updated>
+  <author><name>Noteelus</name></author>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.255</id>
+    <title>Noteelus v1.0.255</title>
+    <updated>2026-12-20T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.255"/>
+    <summary type="text">- Added direct peer-to-peer LAN file and note sending with receive settings (save to disk, add to the open note, or create a new note), sequential incoming offer queueing, and hardened transfer handling. - Grouped Trash notes in Settings by origin with colored cards, a filter field, and icon actions. - Decluttered the mobile Weekly Agenda view with compact pluralized day summaries while keeping all event details and actions accessible. - Redesigned Webclip cards as a compact mini-browser address bar. - Cleaned up the Audio Player by removing the duplicate duration label and moving the Google D</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.254</id>
+    <title>Noteelus v1.0.254</title>
+    <updated>2026-12-20T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.254"/>
+    <summary type="text">- Added native Linux (x86_64 AppImage, FUSE 3) support with full desktop feature parity: - XDG data/config directory compliance ($XDG_DATA_HOME, $XDG_CONFIG_HOME), $APPIMAGE-aware autostart &amp; MCP stdio bridge, and hardened XDG Desktop Portal file dialogs (x11:&lt;hex&gt; window handle). - Secret Service (secret-tool) keystore backed by an automatic encrypted machine-bound file keystore fallback (LinuxFileNoteeKeyStore, AES-256-GCM) when no keyring daemon is active. - X11 global hotkeys via JNA libX11.so.6, X11/Wayland screenshots (grim + multi-resolution Robot), PNG clipboard (wl-copy/xclip), concea</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.253</id>
+    <title>Noteelus v1.0.253</title>
+    <updated>2026-12-18T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.253"/>
+    <summary type="text">- Overhauled local semantic search and multimodal embeddings (EmbeddingGemma 2): - Added anisotropy removal and note centroids (including linked attachments) in Similar Notes, plus adaptive z-score/margin thresholding and confidence-weighted RRF across DeepSearch (⌘P), Explorer, Files Gallery, Agenda, Settings, and Clipboard History, dramatically cutting false positives. - Split ONNX Runtime mutexes (text, vision, audio) with interactive query priority so background image/audio indexing never stalls search, added a binary tokenizer cache (tokenizer.json.nbt), increased Vision/Audio CPU paralle</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.252</id>
+    <title>Noteelus v1.0.252</title>
+    <updated>2026-12-18T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.252"/>
+    <summary type="text">- Added YouTube-style left/right double-tap seeking (±5s) in mobile fullscreen and large-view video playback, with rapid follow-up tap chaining (+10s, +15s, -5s…), reliable thumb-hold double-tap timing, and a translucent seek indicator badge while keeping single-tap control toggling intact.</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.250</id>
+    <title>Noteelus v1.0.250</title>
+    <updated>2026-12-18T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.250"/>
+    <summary type="text">- Enriched the built-in onboarding demo notes (without adding extra notes) with an embedded Infinite Whiteboard (schema-atlas.noteeboard) in *Atlas — Notes techniques* and *Syntaxe*, plus a Webclip bookmark card in *Syntaxe*.</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.249</id>
+    <title>Noteelus v1.0.249</title>
+    <updated>2026-12-18T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.249"/>
+    <summary type="text">- Cached appDataDirectory() on Desktop and replaced repeated Windows attrib.exe subprocess calls with Java NIO dos:hidden. - Virtualized editor LineNumbers to only compose visible viewport lines and cached gutter metrics and map fence checks, eliminating lag on long notes. - Skipped full-document syntax highlighting on selection-only cursor movements in NoteEditorSession. - Switched Windows Launch at Startup to direct JNA registry access, removed synchronous browser-launch waits on macOS/Linux, and batched FileDeviceSettings disk flushes.</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.248</id>
+    <title>Noteelus v1.0.248</title>
+    <updated>2026-12-18T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.248"/>
+    <summary type="text">- Fixed severe UI and typing lag on Windows by caching getPlatform() once and replacing the per-recomposition wmic subprocess with a single JNA Windows registry lookup (SystemManufacturer). - Fixed an Android crash in Notes Map (IllegalArgumentException: Software rendering doesn&#x27;t support RuntimeShader) by rendering RuntimeShader directly on the hardware-accelerated Compose canvas instead of an offscreen ImageBitmap, with automatic Compose oval fallback on software canvases. - Fixed crash report URL truncation for oversized crash.log entries so the newest crash&#x27;s exception header and top stack</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.247</id>
+    <title>Noteelus v1.0.247</title>
+    <updated>2026-12-18T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.247"/>
+    <summary type="text">- Replaced the legacy macOS osascript notification fallback with native UserNotifications (UNUserNotificationCenter) integration in libnoteelus_capture.dylib: Agenda reminders now appear as genuine macOS Notification Center banners with the Noteelus app icon, structured title/subtitle/body hierarchy, Notification Center thread grouping, foreground presentation, click-to-open navigation to the exact task or event (including cold launches), and scheduled delivery when reminders are queued.</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.246</id>
+    <title>Noteelus v1.0.246</title>
+    <updated>2026-12-18T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.246"/>
+    <summary type="text">- Fixed the Notes Map mobile portrait layout: split the top bar into a 2-row compact header so Search, Spaces, Filters, and Close stay unclipped, prevented the bottom legend from colliding with zoom controls, and balanced labels across unindexed rings. - Fixed the Whiteboard mobile editor chrome so floating toolbars stay clear of the phone status bar and navigation bar (safeDrawingPadding), and fixed camera jumps when releasing one finger after a two-finger Hand pinch-zoom.</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.245</id>
+    <title>Noteelus v1.0.245</title>
+    <updated>2026-12-18T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.245"/>
+    <summary type="text">- Removed the 50 MiB file limits across MCP (attach_file and read_attachment), Semantic Search media/document indexing (including loopback HTTP Range streaming for encrypted audio and video without writing plaintext temp files to disk), and .zip import (refactored ZipArchive and DEFLATE to stream from disk via RandomAccessByteSource on Desktop, Android, and iOS).</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.244</id>
+    <title>Noteelus v1.0.244</title>
+    <updated>2026-12-17T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.244"/>
+    <summary type="text">- Eliminated contour aliasing in Notes Map by increasing the world-space contour texture cache cap to Retina resolution (1024px) with bicubic FilterQuality.High blitting and smoother analytical SkSL anti-aliasing, and tuned the subtle 24dp background dot matrix for both Light and Dark themes.</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.243</id>
+    <title>Noteelus v1.0.243</title>
+    <updated>2026-12-17T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.243"/>
+    <summary type="text">- Made Notes Map panning, zooming, hovering, and inspector transitions smooth by caching topographic cluster contours in world space, reusing edge geometry and text layouts across frames, and replacing the heavy graph-paper background grid with a single-call quiet micro-dot matrix.</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.242</id>
+    <title>Noteelus v1.0.242</title>
+    <updated>2026-12-17T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.242"/>
+    <summary type="text">- Refined the Notes Map Swiss Topographic Field: restored connectivity-scaled dot shapes with specular glints, original on-line borderless % similarity pills, and cluster-size-proportional contour relief (2 quiet rings for 2-node pairs up to 5–6 rings for larger clusters).</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.241</id>
+    <title>Noteelus v1.0.241</title>
+    <updated>2026-12-17T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.241"/>
+    <summary type="text">- Redesigned the Notes Map canvas as a minimalist Swiss Topographic Field powered by a real-time multiplatform SkSL/AGSL elevation-contour shader (Desktop, iOS, and Android 13+ with Canvas fallback): crisp analytic-gradient Swisstopo contour hairlines with subtle plateau tint and outer glow around each semantic cluster, an adaptive + architectural survey grid, understated single-ring focus selection with curved directional similarity arrows and tucked % badges, and per-island texture caching for zero-cost panning and inspector transitions.</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.240</id>
+    <title>Noteelus v1.0.240</title>
+    <updated>2026-12-17T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.240"/>
+    <summary type="text">- Redesigned the Notes Map embedding view with real-time multiplatform SkSL/AGSL GPU shaders (Desktop, iOS, and Android 13+ with Canvas fallback): ray-marched 3D glossy iridescent 4-point stars with spring-damped cursor tilt and selection spin on focused/local-hub notes, 3D liquid-glass jewel orbs for indexed notes, faceted 3D prism crystals for indexed media, a quarter-resolution IGN-dithered volumetric cluster light-field with an interactive pointer light-well, luminous optical filaments with traveling photon pulses, and a prismatic 256D vector fingerprint ribbon in the inspector. - Refined </summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.236</id>
+    <title>Noteelus v1.0.236</title>
+    <updated>2026-12-17T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.236"/>
+    <summary type="text">- Replaced parallel Agenda sync loops with a single sequential AgendaSyncCoordinator (Drive pull -&gt; Google Calendar events and reminders -&gt; Google Tasks -&gt; single Drive push) gated on Drive pull success, with optimistic Drive revision checks, duplicate agenda.json convergence, and structured sync diagnostics. - Rewrote Google Tasks bidirectional sync around deterministic [noteelus:&lt;localKey&gt;] ID markers and removed all title-matching and tombstone-based local deletion heuristics (AgendaTaskDeduplication), eliminating accidental task deletions across devices. - Unified Agenda day, weekly, and b</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.230</id>
+    <title>Noteelus v1.0.230</title>
+    <updated>2026-12-16T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.230"/>
+    <summary type="text">- Fixed Agenda startup sync so Google Calendar and Google Tasks sync automatically trigger once Spaces finish loading from local storage, and added immediate local deduplication of bare duplicate tasks and phantom subtask copies whenever Agenda opens (including offline and cross-Space).</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.229</id>
+    <title>Noteelus v1.0.229</title>
+    <updated>2026-12-16T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.229"/>
+    <summary type="text">- Fixed Agenda Google Tasks sync creating duplicate tasks, phantom top-level copies of subtasks, and resurrecting deleted tasks across devices by always pulling Google Drive agenda.json before reconciling with Google Tasks and automatically cleaning up bare local/remote duplicates. - Added Spacebar shortcut in Desktop screenshot capture to toggle between Area and Window selection modes.</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.228</id>
+    <title>Noteelus v1.0.228</title>
+    <updated>2026-12-16T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.228"/>
+    <summary type="text">- Simplified in-app update notifications to a single dismissible floating banner (plus subtle indicator dots and the Settings &gt; About update row) by removing the duplicate update cards from Settings and the mobile drawer, and hiding the floating banner while mobile overlays or the update dialog are open.</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.227</id>
+    <title>Noteelus v1.0.227</title>
+    <updated>2026-12-16T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.227"/>
+    <summary type="text">- Displayed the next undone subtask directly beneath the progress bar on collapsed Agenda task cards (Desktop and Mobile) with a one-click completion checkbox and clickable due date. - Scaled up Agenda mobile typography, spacing, and touch targets across both Week and Day views (header controls, Kanban tabs, 2-line task cards, pinned notes, 7-day overview with today highlight, hourly timeline, and magnet quick-tray) without changing Desktop density.</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.226</id>
+    <title>Noteelus v1.0.226</title>
+    <updated>2026-12-16T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.226"/>
+    <summary type="text">- Fixed Notes Map canvas clipping so panning the graph never draws nodes or edges over the left sidebar, action bar, or top bar. - Fixed Notes Map right-rail layout so the Filters panel stacks cleanly above the open note inspector without overlapping, and fixed the duplicate %% in the similarity threshold label.</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.225</id>
+    <title>Noteelus v1.0.225</title>
+    <updated>2026-12-16T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.225"/>
+    <summary type="text">- Fixed Google Tasks sync so deleting a duplicate remote task rebinds to the surviving copy (with canonical smallest-ID convergence across devices) and never soft-deletes local Agenda tasks that hold subtasks or Noteelus links. - Removed legacy and backward-compatibility sync workarounds from Google Tasks, Google Calendar task reminders, and Agenda Drive sync for a simpler, direct pipeline. - Added optional subtasks support to the Noteelus MCP add_agenda_task and update_agenda_task tools.</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.224</id>
+    <title>Noteelus v1.0.224</title>
+    <updated>2026-12-16T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.224"/>
+    <summary type="text">- Fixed Google Tasks and Google Calendar sync duplicating tasks and task-reminder alerts across devices by syncing Google Tasks mappings via Google Drive (agenda.json), automatically deduplicating and cleaning up duplicate remote Google Tasks and phantom top-level subtask imports, and using deterministic base32hex event IDs (with HTTP 409 fallback) for Google Calendar task reminders. - Stopped registering notifications retroactively on pre-existing Agenda tasks, subtasks, and synced Google Calendar events via Room schema v28 (MIGRATION_27_28): reminders are now enabled by default only when add</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.223</id>
+    <title>Noteelus v1.0.223</title>
+    <updated>2026-12-15T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.223"/>
+    <summary type="text">- Added multi-day date range creation and editing (From → To) in Agenda events with an inline cross-month calendar picker, automatic all-day switching when spanning multiple days, full Google Calendar and offline sync preservation, per-day span indicators (1/N), and full-range hover cards. - Updated the Agenda day task zone header to show Subtask / Subtasks (Sous-tâche / Sous-tâches) when a day only contains scheduled subtasks, and made hover info cards dismiss immediately on click.</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.222</id>
+    <title>Noteelus v1.0.222</title>
+    <updated>2026-12-15T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.222"/>
+    <summary type="text">- Updated Agenda navigation so clicking linked events, linked tasks, or scheduled dates jumps directly to and highlights the target item in the calendar, while explicit pencil controls open the task/subtask/event editors. - Added non-interactive hover info cards across compact and truncated Agenda items (events, day tasks, scheduled subtasks, day notes, magnets, and board tasks) so full details stay readable on hover without overlapping inner badge tooltips. - Configured default Google Calendar day-before and same-day notification + email alerts for newly created events and scheduled tasks/sub</summary>
+  </entry>
+</feed>

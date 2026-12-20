@@ -22,6 +22,7 @@ import datetime as dt
 import json
 import math
 import os
+import pathlib
 import re
 import sys
 import urllib.error
@@ -483,7 +484,7 @@ def fetch_gsc(sa_info: dict[str, Any] | None, site_url: str, today: dt.date) -> 
     def strip_origin(u: str) -> str:
         return re.sub(r"^https?://noteelus\.github\.io", "", u) or "/"
 
-    top_queries = [
+    all_queries = [
         {
             "q": str((r.get("keys") or [""])[0])[:100],
             "c": int(round(float(r.get("clicks") or 0))),
@@ -491,8 +492,45 @@ def fetch_gsc(sa_info: dict[str, Any] | None, site_url: str, today: dt.date) -> 
             "ctr": round(float(r.get("ctr") or 0.0) * 100, 1),
             "p": round(float(r.get("position") or 0.0), 1),
         }
-        for r in fetch_dim("query", 15)
+        for r in fetch_dim("query", 50)
     ]
+    top_queries = all_queries[:15]
+    striking = sorted(
+        [q for q in all_queries if 4.0 <= q["p"] <= 20.0],
+        key=lambda r: r["i"],
+        reverse=True,
+    )[:8]
+    low_ctr = sorted(
+        [q for q in all_queries if q["i"] >= 10 and q["ctr"] < 3.5],
+        key=lambda r: r["i"],
+        reverse=True,
+    )[:8]
+    opportunities = {"striking": striking, "lowCtr": low_ctr}
+
+    # Fetch submitted sitemaps status using the same webmasters.readonly token.
+    encoded_site = urllib.parse.quote(resolved_url, safe="")
+    sm_status, sm_resp = http_json(
+        f"https://www.googleapis.com/webmasters/v3/sites/{encoded_site}/sitemaps",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    sitemaps: list[dict[str, Any]] = []
+    if sm_status < 400 and isinstance(sm_resp, dict):
+        for sm in sm_resp.get("sitemap") or []:
+            submitted = 0
+            indexed = 0
+            for c_item in sm.get("contents") or []:
+                submitted += int(c_item.get("submitted") or 0)
+                indexed += int(c_item.get("indexed") or 0)
+            sitemaps.append(
+                {
+                    "path": strip_origin(str(sm.get("path") or ""))[:80],
+                    "submitted": submitted,
+                    "indexed": indexed,
+                    "warnings": int(sm.get("warnings") or 0),
+                    "errors": int(sm.get("errors") or 0),
+                    "lastDownloaded": str(sm.get("lastDownloaded") or "")[:10],
+                }
+            )
     top_pages = [
         {
             "url": strip_origin(str((r.get("keys") or ["/"])[0]))[:120],
@@ -530,6 +568,8 @@ def fetch_gsc(sa_info: dict[str, Any] | None, site_url: str, today: dt.date) -> 
         "topPages": top_pages,
         "topCountries": top_countries,
         "devices": devices,
+        "sitemaps": sitemaps,
+        "opportunities": opportunities,
     }
     return data, {"ok": True, "note": f"{days28['clicks']} clicks / {days28['impressions']} impr (28d)"}
 
@@ -1019,6 +1059,23 @@ def main() -> int:
         "questionsAnswered": community_data["byStatus"]["answered"],
     }
 
+    # 6b. On-site SEO health audit + GSC sitemaps/opportunities
+    seo_health: dict[str, Any] | None = None
+    try:
+        scripts_dir = str(pathlib.Path(__file__).resolve().parent)
+        if scripts_dir not in sys.path:
+            sys.path.insert(0, scripts_dir)
+        import audit_seo  # type: ignore[import-not-found]
+        seo_health = audit_seo.run_audit(pathlib.Path(__file__).resolve().parent.parent)
+    except Exception as e:
+        print(f"WARN running SEO audit: {e}", file=sys.stderr)
+
+    seo_payload: dict[str, Any] = {
+        "health": seo_health,
+        "sitemaps": (gsc_data or {}).get("sitemaps") or [],
+        "opportunities": (gsc_data or {}).get("opportunities") or {"striking": [], "lowCtr": []},
+    }
+
     admin_doc: dict[str, Any] = {
         "updatedAt": updated_at,
         "sources": sources,
@@ -1026,6 +1083,7 @@ def main() -> int:
         "history": history,
         "site": site_data,
         "gsc": gsc_data,
+        "seo": seo_payload,
         "github": github_payload,
         "community": community_data,
         "meta": {"docBytes": 0, "historyDays": len(history)},
@@ -1047,6 +1105,7 @@ def main() -> int:
                     "adminStats_recentReleases_sample": downloads["recentReleases"][:5],
                     "adminStats_history_today": history[-1] if history else None,
                     "adminStats_github": github_payload,
+                    "adminStats_seo_health": seo_health,
                 },
                 indent=2,
                 ensure_ascii=False,

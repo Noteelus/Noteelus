@@ -1,0 +1,40 @@
+# Noteelus
+
+> Free, open-source, offline-first notes app for macOS, Windows, Linux, and Android. Local storage by default, no Noteelus account, no ads, and no telemetry inside the app.
+
+Noteelus combines plain-text writing with live math tables and charts, offline 2D and 3D travel maps, a weekly agenda, infinite whiteboards, a unified media gallery, Spaces, and password-locked encrypted folders. Optional sync works directly through the user's own Google Drive, Google Calendar, and Google Tasks.
+
+## Key Links
+
+- [Home](https://noteelus.github.io/): Overview of features and platforms.
+- [Download](https://noteelus.github.io/download/): Direct installers for macOS (Apple Silicon & Intel `.pkg`), Windows (`.exe`), Linux (`.AppImage`), and Android (`.apk`).
+- [User Guide](https://noteelus.github.io/guide/): Documentation across 7 languages (English, French, Spanish, Portuguese, Russian, Turkish, Simplified Chinese).
+- [Community](https://noteelus.github.io/community/): Public questions, ideas, and bug reports.
+- [Release Notes](https://noteelus.github.io/release-notes/): Changelog timeline for desktop and mobile releases.
+- [Releases Feed (Atom)](https://noteelus.github.io/feed.xml): Subscribe to new Noteelus versions.
+- [Privacy Policy](https://noteelus.github.io/privacy.html): Local-first storage, encrypted vaults, optional Google API Limited Use.
+- [Source Code (GitHub)](https://github.com/Noteelus/Noteelus): Main repository.
+
+## Comparisons & Use Cases
+
+- [Notion alternative (offline & free)](https://noteelus.github.io/compare/notion-alternative/)
+- [Obsidian alternative (simpler, built-in charts & maps)](https://noteelus.github.io/compare/obsidian-alternative/)
+- [Math & charts notes app](https://noteelus.github.io/compare/math-charts-notes-app/)
+- [Offline travel planner app](https://noteelus.github.io/compare/offline-travel-planner-app/)
+- [Password-protected notes app](https://noteelus.github.io/compare/password-protected-notes-app/)
+- [Alternative gratuite à Notion (FR)](https://noteelus.github.io/fr/alternative-notion/)
+- [Application de notes hors-ligne (FR)](https://noteelus.github.io/fr/application-notes-hors-ligne/)
+
+## Guide Highlights
+
+- [Getting started](https://noteelus.github.io/guide/getting-started/)
+- [Writing and formatting](https://noteelus.github.io/guide/writing-and-formatting/)
+- [Formulas and charts](https://noteelus.github.io/guide/formulas-and-charts/)
+- [Travel journal & offline maps](https://noteelus.github.io/guide/travel-journal/)
+- [Weekly agenda](https://noteelus.github.io/guide/weekly-agenda/)
+- [Whiteboards](https://noteelus.github.io/guide/whiteboards/)
+- [Spaces and organization](https://noteelus.github.io/guide/spaces-and-organization/)
+- [Privacy and encrypted vaults](https://noteelus.github.io/guide/privacy-and-vaults/)
+- [Phone and Google Drive sync](https://noteelus.github.io/guide/phone-and-sync/)
+- [Semantic search](https://noteelus.github.io/guide/semantic-search/)
+- [AI assistants & MCP](https://noteelus.github.io/guide/ai-assistants-mcp/)

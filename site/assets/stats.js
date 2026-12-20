@@ -364,6 +364,31 @@
         uniqueAuthors: 2,
         byCategory: { question: 1, idea: 1, bug: 1 },
         byStatus: { open: 1, answered: 1, planned: 0, done: 1, closed: 0 }
+      },
+      seo: {
+        health: {
+          pages: 146,
+          sitemapUrls: 146,
+          orphanCount: 0,
+          brokenLinkCount: 0,
+          missingMetaCount: 0,
+          dupTitleCount: 0,
+          longTitles: 12,
+          hasLlms: true,
+          hasFeed: true,
+          hasIndexNow: true,
+          hasRobots: true
+        },
+        sitemaps: [{ path: "/sitemap.xml", submitted: 146, indexed: 112, warnings: 0, errors: 0, lastDownloaded: "2026-12-19" }],
+        opportunities: {
+          striking: [
+            { q: "offline notes app mac windows", c: 19, i: 410, ctr: 4.6, p: 9.8 },
+            { q: "free offline travel map notes", c: 11, i: 260, ctr: 4.2, p: 11.4 }
+          ],
+          lowCtr: [
+            { q: "obsidian alternative offline", c: 9, i: 380, ctr: 2.4, p: 18.2 }
+          ]
+        }
       }
     };
   }
@@ -732,6 +757,9 @@
           })
         )
       );
+      var tip = el("div", "st-inline-summary");
+      tip.textContent = "Append ?ref=reddit or ?ref=hn to shared links to measure campaigns.";
+      els.detailBody.appendChild(tip);
       return;
     }
 
@@ -860,6 +888,77 @@
       }
       if (!queries.length && !pages.length) {
         els.detailBody.appendChild(el("p", "st-detail-note", "No Search Console rows for the last 28 days."));
+      }
+      return;
+    }
+
+    if (tab === "seo") {
+      var seo = data.seo || {};
+      var h = seo.health || null;
+      var sitemaps = seo.sitemaps || [];
+      var opps = seo.opportunities || {};
+      var healthRows = [];
+
+      if (sitemaps.length) {
+        var sm = sitemaps[0];
+        healthRows.push({
+          label: "Sitemap indexed (Google)",
+          primaryNum: sm.indexed || sm.submitted || 1,
+          primary: fmtInt(sm.indexed || 0),
+          secondary: "of " + fmtInt(sm.submitted || 0)
+        });
+      }
+      if (h) {
+        healthRows.push({ label: "Indexable pages", primaryNum: h.pages || 0, primary: fmtInt(h.pages || 0), secondary: fmtInt(h.sitemapUrls || 0) + " in sitemap" });
+        healthRows.push({ label: "Orphan pages", primaryNum: h.orphanCount || 0, primary: fmtInt(h.orphanCount || 0), secondary: h.orphanCount === 0 ? "clean" : "fix" });
+        healthRows.push({ label: "Broken internal links", primaryNum: h.brokenLinkCount || 0, primary: fmtInt(h.brokenLinkCount || 0), secondary: h.brokenLinkCount === 0 ? "clean" : "fix" });
+        healthRows.push({ label: "Missing meta tags", primaryNum: h.missingMetaCount || 0, primary: fmtInt(h.missingMetaCount || 0), secondary: h.missingMetaCount === 0 ? "clean" : "fix" });
+        healthRows.push({ label: "Titles > 65 chars", primaryNum: h.longTitles || 0, primary: fmtInt(h.longTitles || 0), secondary: "info" });
+      }
+      if (healthRows.length) {
+        els.detailBody.appendChild(el("div", "st-detail-subhead", "Site health"));
+        els.detailBody.appendChild(buildPropList("Check", "Count", healthRows));
+      } else {
+        els.detailBody.appendChild(el("p", "st-detail-note", "Run sync-stats to populate the SEO audit."));
+      }
+
+      if (h) {
+        var assetsLine = el("div", "st-inline-summary");
+        assetsLine.textContent = [
+          "llms.txt: " + (h.hasLlms ? "yes" : "no"),
+          "feed.xml: " + (h.hasFeed ? "yes" : "no"),
+          "IndexNow: " + (h.hasIndexNow ? "yes" : "no"),
+          "robots.txt: " + (h.hasRobots ? "yes" : "no")
+        ].join(" · ");
+        els.detailBody.appendChild(assetsLine);
+      }
+
+      var striking = opps.striking || [];
+      if (striking.length) {
+        els.detailBody.appendChild(el("div", "st-detail-subhead", "Striking distance (pos 4–20)"));
+        els.detailBody.appendChild(
+          buildPropList(
+            "Query",
+            "Impr / Pos",
+            striking.slice(0, 6).map(function (q) {
+              return { label: q.q, title: q.q + " (" + fmtPct(q.ctr) + " CTR)", primaryNum: q.i, primary: fmtInt(q.i), secondary: "pos " + fmtPos(q.p) };
+            })
+          )
+        );
+      }
+
+      var lowCtr = opps.lowCtr || [];
+      if (lowCtr.length) {
+        els.detailBody.appendChild(el("div", "st-detail-subhead", "Low CTR (< 3.5%)"));
+        els.detailBody.appendChild(
+          buildPropList(
+            "Query",
+            "Impr / CTR",
+            lowCtr.slice(0, 6).map(function (q) {
+              return { label: q.q, title: q.q + " (pos " + fmtPos(q.p) + ")", primaryNum: q.i, primary: fmtInt(q.i), secondary: fmtPct(q.ctr) };
+            })
+          )
+        );
       }
       return;
     }

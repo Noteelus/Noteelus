@@ -1160,9 +1160,26 @@ def update_sitemap(all_pages: list[tuple[str, list[dict]]]) -> None:
                 continue
             prio = "0.85" if not p["slug"] else ("0.75" if not prefix else "0.7")
             guide_urls.append((f"{BASE_URL}{page_url(p['slug'], prefix)}", prio))
+    import datetime as _dt
+    today_iso = _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%d")
+
+    def _lastmod_for(loc_url: str) -> str:
+        rel = loc_url[len(BASE_URL):] if loc_url.startswith(BASE_URL) else loc_url
+        rel = rel.lstrip("/")
+        if not rel or rel.endswith("/"):
+            cand = SITE_DIR / rel / "index.html"
+        else:
+            cand = SITE_DIR / rel
+        if cand.exists():
+            return _dt.datetime.fromtimestamp(cand.stat().st_mtime, tz=_dt.timezone.utc).strftime("%Y-%m-%d")
+        return today_iso
+
     entries = []
     for loc, prio in core_urls + guide_urls:
-        entries.append(f"  <url>\n    <loc>{loc}</loc>\n    <priority>{prio}</priority>\n  </url>")
+        lastmod = _lastmod_for(loc)
+        entries.append(
+            f"  <url>\n    <loc>{loc}</loc>\n    <lastmod>{lastmod}</lastmod>\n    <priority>{prio}</priority>\n  </url>"
+        )
     SITEMAP_XML.write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'

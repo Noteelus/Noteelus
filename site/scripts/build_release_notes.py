@@ -8,6 +8,8 @@ import re
 SITE_DIR = pathlib.Path(__file__).resolve().parent.parent
 CHANGELOG = SITE_DIR / "CHANGELOG.md"
 OUT_HTML = SITE_DIR / "release-notes" / "index.html"
+OUT_FEED = SITE_DIR / "feed.xml"
+BASE_URL = "https://noteelus.github.io"
 
 BOLD = re.compile(r"\*\*([^*]+)\*\*")
 CODE = re.compile(r"`([^`]+)`")
@@ -88,6 +90,7 @@ def build_html(versions) -> str:
 <title>Noteelus Release Notes</title>
 <meta name="description" content="Recent updates and improvements in Noteelus across desktop and mobile.">
 <link rel="canonical" href="https://noteelus.github.io/release-notes/">
+<link rel="alternate" type="application/atom+xml" title="Noteelus Releases" href="/feed.xml">
 <link rel="icon" type="image/png" href="/assets/favicon-64.png?v=4">
 <link rel="apple-touch-icon" href="/assets/icon-256.png?v=4">
 <meta property="og:type" content="website">
@@ -180,6 +183,7 @@ def build_html(versions) -> str:
     <a href="/community/" data-i18n="nav.community">Community</a>
     <a href="/download/" data-i18n="nav.download">Download</a>
     <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
+    <a href="/feed.xml">RSS</a>
     <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
     <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
     <a href="/THIRD_PARTY_NOTICES.md" data-i18n="foot.notices">Third-Party Notices</a>
@@ -197,11 +201,53 @@ def build_html(versions) -> str:
 """
 
 
+def build_atom_feed(versions) -> str:
+    latest = versions[:25]
+    updated_iso = f"{latest[0]['date']}T00:00:00Z" if latest else datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    entries = []
+    for v in latest:
+        ver = html.escape(v["version"])
+        url = f"{BASE_URL}/release-notes/#v{ver}"
+        dt_iso = f"{v['date']}T00:00:00Z"
+        summary_parts = list(v.get("summary") or [])
+        for sec_name, bullets in v.get("sections") or []:
+            if bullets:
+                summary_parts.append(f"{sec_name}: " + "; ".join(bullets[:5]))
+        summary_txt = re.sub(r"\*\*([^*]+)\*\*", r"\1", " ".join(summary_parts))
+        summary_txt = re.sub(r"`([^`]+)`", r"\1", summary_txt)
+        summary_txt = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", summary_txt).strip()[:600]
+        if not summary_txt:
+            summary_txt = f"Noteelus v{v['version']} release."
+        entries.append(
+            f"""  <entry>
+    <id>{url}</id>
+    <title>Noteelus v{ver}</title>
+    <updated>{dt_iso}</updated>
+    <link rel="alternate" href="{url}"/>
+    <summary type="text">{html.escape(summary_txt)}</summary>
+  </entry>"""
+        )
+    return (
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<feed xmlns="http://www.w3.org/2005/Atom">\n'
+        '  <title>Noteelus Releases</title>\n'
+        f'  <subtitle>Desktop and mobile updates for Noteelus.</subtitle>\n'
+        f'  <id>{BASE_URL}/release-notes/</id>\n'
+        f'  <link rel="alternate" href="{BASE_URL}/release-notes/"/>\n'
+        f'  <link rel="self" type="application/atom+xml" href="{BASE_URL}/feed.xml"/>\n'
+        f'  <updated>{updated_iso}</updated>\n'
+        '  <author><name>Noteelus</name></author>\n'
+        + "\n".join(entries)
+        + "\n</feed>\n"
+    )
+
+
 def main():
     versions = parse_changelog(CHANGELOG.read_text(encoding="utf-8"))
     OUT_HTML.parent.mkdir(parents=True, exist_ok=True)
     OUT_HTML.write_text(build_html(versions), encoding="utf-8")
-    print(f"Wrote {OUT_HTML} ({len(versions)} releases)")
+    OUT_FEED.write_text(build_atom_feed(versions), encoding="utf-8")
+    print(f"Wrote {OUT_HTML} ({len(versions)} releases) and {OUT_FEED}")
 
 
 if __name__ == "__main__":
