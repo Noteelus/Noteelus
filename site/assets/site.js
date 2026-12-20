@@ -848,5 +848,33 @@
         sendIncrements(["out_" + ch]);
       });
     })();
+
+    // Split Download / Anywhere menu in topbar
+    document.querySelectorAll("[data-dl-split]").forEach(function (wrap) {
+      var btn = wrap.querySelector("[data-dl-split-toggle]");
+      var pop = wrap.querySelector("[data-dl-split-popover]");
+      if (!btn || !pop) return;
+      function close() {
+        pop.hidden = true;
+        btn.setAttribute("aria-expanded", "false");
+      }
+      function open() {
+        pop.hidden = false;
+        btn.setAttribute("aria-expanded", "true");
+      }
+      btn.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        if (pop.hidden) open(); else close();
+      });
+      document.addEventListener("click", function (ev) {
+        if (!pop.hidden && !wrap.contains(ev.target)) close();
+      });
+      document.addEventListener("keydown", function (ev) {
+        if (ev.key === "Escape" && !pop.hidden) {
+          close();
+          btn.focus();
+        }
+      });
+    });
   });
 })();
