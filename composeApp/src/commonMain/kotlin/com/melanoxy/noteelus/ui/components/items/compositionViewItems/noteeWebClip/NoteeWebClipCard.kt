@@ -3,45 +3,61 @@ package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWebC
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.services.isWebUrl
 import com.melanoxy.noteelus.notee.NoteeWebClipMeta
 import com.melanoxy.noteelus.notee.NoteeWebClipMode
-import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Bookmark
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileSymlink
-import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
+import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
+import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonBox
 import com.melanoxy.noteelus.ui.theme.EditorStyle
-import com.melanoxy.noteelus.ui.theme.MediumPadding
+import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import noteelus.composeapp.generated.resources.Res
@@ -62,6 +78,90 @@ data class NoteeWebClipUiState(
     val onRefresh: (() -> Unit)? = null,
 )
 
+private val WebClipIconRefresh: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "WebClipRefresh",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(
+            fill = null,
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 2f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round,
+        ) {
+            moveTo(20f, 11f)
+            arcTo(8.1f, 8.1f, 0f, false, false, 4.5f, 9f)
+            moveTo(4f, 5f)
+            verticalLineTo(9f)
+            horizontalLineTo(8f)
+        }
+        path(
+            fill = null,
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 2f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round,
+        ) {
+            moveTo(4f, 13f)
+            arcTo(8.1f, 8.1f, 0f, false, false, 19.5f, 15f)
+            moveTo(20f, 19f)
+            verticalLineTo(15f)
+            horizontalLineTo(16f)
+        }
+    }.build()
+}
+
+private val WebClipIconExternalLink: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "WebClipExternalLink",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(
+            fill = null,
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 2f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round,
+        ) {
+            moveTo(15f, 3f)
+            horizontalLineTo(21f)
+            verticalLineTo(9f)
+            moveTo(10f, 14f)
+            lineTo(21f, 3f)
+            moveTo(18f, 13f)
+            verticalLineTo(19f)
+            arcTo(2f, 2f, 0f, false, true, 16f, 21f)
+            horizontalLineTo(5f)
+            arcTo(2f, 2f, 0f, false, true, 3f, 19f)
+            verticalLineTo(8f)
+            arcTo(2f, 2f, 0f, false, true, 5f, 6f)
+            horizontalLineTo(11f)
+        }
+    }.build()
+}
+
+private fun webClipDisplayPath(url: String): String? {
+    val cleaned = url.trim()
+        .removePrefix("https://")
+        .removePrefix("http://")
+        .removePrefix("www.")
+        .trimEnd('/')
+    return cleaned.takeIf { it.isNotBlank() }
+}
+
+private fun webClipMonogram(domain: String?, title: String): String {
+    val source = domain?.takeIf { it.isNotBlank() } ?: title
+    val letter = source.firstOrNull { it.isLetterOrDigit() } ?: 'W'
+    return letter.uppercaseChar().toString()
+}
+
 @Composable
 fun NoteeWebClipCard(
     modifier: Modifier = Modifier,
@@ -70,11 +170,10 @@ fun NoteeWebClipCard(
 ) {
     val uriHandler = LocalUriHandler.current
     val meta = uiState.meta
-    val shape = RoundedCornerShape(CornerShapeInSize)
+    val shape = RoundedCornerShape(11.dp)
+    val canOpenUrl = isWebUrl(meta.url)
     val openLabel = stringResource(Res.string.webclip_open_url)
-    val refreshLabel = stringResource(
-        if (uiState.isRefreshing) Res.string.webclip_refreshing else Res.string.webclip_refresh
-    )
+    val refreshTooltip = if (uiState.isRefreshing) Res.string.webclip_refreshing else Res.string.webclip_refresh
     val modeLabel = stringResource(
         when (meta.mode) {
             NoteeWebClipMode.EASEL -> Res.string.webclip_mode_easel
@@ -82,159 +181,249 @@ fun NoteeWebClipCard(
             NoteeWebClipMode.ARTICLE -> Res.string.webclip_mode_article
         }
     )
+    val modeTint = when (meta.mode) {
+        NoteeWebClipMode.BOOKMARK -> Notee.colors.link
+        NoteeWebClipMode.EASEL -> if (Notee.colors.isDark) ForestGreenColor else Color(0xFF4B9E51)
+        NoteeWebClipMode.ARTICLE -> Notee.colors.accent
+    }
+    val chromeBg = if (Notee.colors.isDark) {
+        Notee.colors.windowBg.copy(alpha = 0.55f).compositeOver(Notee.colors.cardBg)
+    } else {
+        Notee.colors.headerBg.copy(alpha = 0.72f).compositeOver(Notee.colors.cardBg)
+    }
+    val omniboxBg = if (Notee.colors.isDark) Notee.colors.windowBg else Notee.colors.cardBg
+    val domain = meta.domain?.takeIf { it.isNotBlank() }
+    val displayPath = webClipDisplayPath(meta.url)
+    val monogram = webClipMonogram(domain, meta.title)
+    val omniboxInteraction = remember { MutableInteractionSource() }
+    val omniboxHovered by omniboxInteraction.collectIsHoveredAsState()
+
+    val omniboxText = buildAnnotatedString {
+        if (domain != null) {
+            withStyle(SpanStyle(color = Notee.colors.text, fontWeight = FontWeight.SemiBold)) {
+                append(domain)
+            }
+            if (meta.title.isNotBlank() && !meta.title.equals(domain, ignoreCase = true)) {
+                withStyle(SpanStyle(color = Notee.colors.textHint)) {
+                    append(" · ")
+                }
+                withStyle(SpanStyle(color = Notee.colors.textMuted)) {
+                    append(meta.title)
+                }
+            }
+        } else {
+            withStyle(SpanStyle(color = Notee.colors.text, fontWeight = FontWeight.SemiBold)) {
+                append(meta.title.ifBlank { meta.url })
+            }
+        }
+    }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .border(1.dp, Notee.colors.borderSoft, shape)
-            .background(Notee.colors.insetBgSoft),
+            .border(1.dp, Notee.colors.cardBorder, shape)
+            .background(Notee.colors.cardBg),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Notee.colors.insetBg)
-                .padding(horizontal = MediumPadding, vertical = SmallPadding),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(SmallPadding),
-        ) {
-            Icon(
-                imageVector = if (meta.mode == NoteeWebClipMode.BOOKMARK) ActionbarIconPack.Bookmark else ActionbarIconPack.FileDescription,
-                contentDescription = null,
-                tint = Notee.colors.accent,
-                modifier = Modifier.size(SmallIconSize),
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = meta.title.ifBlank { meta.domain ?: meta.url },
-                    style = NoteeStyle().copy(fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+        // Compact single-row browser address bar
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(chromeBg)
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text(
-                        text = modeLabel,
-                        style = EditorStyle().copy(fontSize = SmallTextSize, color = Notee.colors.accent),
-                        maxLines = 1,
-                    )
-                    meta.domain?.takeIf { it.isNotBlank() }?.let { domain ->
+                    if (uiState.canRefresh && uiState.onRefresh != null) {
+                        NoteeIconButtonBox(
+                            onClick = if (uiState.isRefreshing) null else uiState.onRefresh,
+                            size = 26.dp,
+                            cornerRadius = 7.dp,
+                            tooltip = refreshTooltip,
+                            modifier = Modifier.testTag("webclip_refresh_button"),
+                        ) {
+                            if (uiState.isRefreshing) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(13.dp),
+                                    strokeWidth = 1.6.dp,
+                                    color = Notee.colors.accent,
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = WebClipIconRefresh,
+                                    contentDescription = null,
+                                    tint = Notee.colors.textMuted,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(omniboxBg)
+                            .border(
+                                width = 1.dp,
+                                color = if (omniboxHovered && canOpenUrl) Notee.colors.border else Notee.colors.cardBorder,
+                                shape = RoundedCornerShape(999.dp),
+                            )
+                            .hoverable(omniboxInteraction)
+                            .testTag("webclip_omnibox")
+                            .then(
+                                if (canOpenUrl) {
+                                    Modifier
+                                        .pointerHoverIcon(PointerIcon.Hand)
+                                        .semantics { contentDescription = openLabel }
+                                        .clickable(role = Role.Button) {
+                                            runCatching { uriHandler.openUri(meta.url) }
+                                        }
+                                } else Modifier
+                            )
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(16.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(modeTint.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = monogram,
+                                style = NoteeStyle().copy(
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = modeTint,
+                                ),
+                            )
+                        }
+
                         Text(
-                            text = "· $domain",
-                            style = EditorStyle().copy(fontSize = SmallTextSize, color = Notee.colors.textFaded),
+                            text = omniboxText,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                            style = NoteeStyle().copy(fontSize = 12.sp),
                         )
-                    }
-                }
-            }
 
-            if (uiState.canRefresh && uiState.onRefresh != null) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable(
-                            enabled = !uiState.isRefreshing,
-                            role = Role.Button,
-                            onClick = uiState.onRefresh,
-                        )
-                        .pointerHoverIcon(PointerIcon.Hand)
-                        .semantics { contentDescription = refreshLabel }
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (uiState.isRefreshing) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(modeTint.copy(alpha = 0.14f))
+                                .padding(horizontal = 6.dp, vertical = 1.5.dp),
                         ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(12.dp),
-                                strokeWidth = 1.5.dp,
-                                color = Notee.colors.accent,
-                            )
                             Text(
-                                text = refreshLabel,
-                                style = EditorStyle().copy(fontSize = SmallTextSize, color = Notee.colors.textFaded),
+                                text = modeLabel,
+                                maxLines = 1,
+                                softWrap = false,
+                                style = EditorStyle().copy(
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = modeTint,
+                                ),
                             )
                         }
-                    } else {
-                        Text(
-                            text = "↻ $refreshLabel",
-                            style = EditorStyle().copy(fontSize = SmallTextSize, color = Notee.colors.text),
+                    }
+
+                    if (canOpenUrl) {
+                        NoteeIconButton(
+                            icon = WebClipIconExternalLink,
+                            onClick = { runCatching { uriHandler.openUri(meta.url) } },
+                            tooltip = Res.string.webclip_open_url,
+                            size = 26.dp,
+                            cornerRadius = 7.dp,
+                            iconSize = 14.dp,
+                            tint = Notee.colors.textMuted,
+                            modifier = Modifier.testTag("webclip_open_button"),
                         )
                     }
                 }
+                HorizontalDivider(thickness = 1.dp, color = Notee.colors.divider)
             }
 
-            if (isWebUrl(meta.url)) {
-                Row(
+            if (uiState.isRefreshing) {
+                LinearProgressIndicator(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable(role = Role.Button) {
-                            runCatching { uriHandler.openUri(meta.url) }
-                        }
-                        .pointerHoverIcon(PointerIcon.Hand)
-                        .semantics { contentDescription = openLabel }
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = ActionbarIconPack.FileSymlink,
-                        contentDescription = null,
-                        tint = Notee.colors.accent,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = openLabel,
-                        style = EditorStyle().copy(fontSize = SmallTextSize, color = Notee.colors.accent),
-                    )
-                }
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .align(Alignment.BottomCenter),
+                    color = Notee.colors.accent,
+                    trackColor = Color.Transparent,
+                )
             }
         }
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(MediumPadding),
-            verticalArrangement = Arrangement.spacedBy(SmallPadding),
-        ) {
-            meta.excerpt?.takeIf { it.isNotBlank() && meta.mode != NoteeWebClipMode.ARTICLE }?.let { excerpt ->
+        // Optional excerpt strip (hidden in Article mode where full content is shown)
+        meta.excerpt?.takeIf { it.isNotBlank() && meta.mode != NoteeWebClipMode.ARTICLE }?.let { excerpt ->
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+            ) {
                 Text(
                     text = excerpt,
-                    style = NoteeStyle().copy(fontSize = SmallTextSize, color = Notee.colors.textFaded),
-                    maxLines = 4,
+                    style = NoteeStyle().copy(fontSize = SmallTextSize, color = Notee.colors.textMuted),
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            HorizontalDivider(thickness = 0.5.dp, color = Notee.colors.divider)
+        }
+
+        // Embedded page viewport
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(SmallPadding),
+        ) {
             content()
-            val footerError = uiState.refreshError?.takeIf { it.isNotBlank() }
-            val updated = meta.updatedIso?.takeIf { it.isNotBlank() }
-            if (footerError != null || updated != null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (updated != null) {
-                        Text(
-                            text = stringResource(Res.string.webclip_updated_at, updated.replace('T', ' ').take(16)),
-                            style = EditorStyle().copy(fontSize = SmallTextSize, color = Notee.colors.textFaded),
-                        )
-                    } else {
-                        Spacer(Modifier.width(1.dp))
-                    }
-                    if (footerError != null) {
-                        Text(
-                            text = footerError,
-                            style = EditorStyle().copy(fontSize = SmallTextSize, color = Notee.colors.error),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+        }
+
+        // Slim browser status bar
+        val footerError = uiState.refreshError?.takeIf { it.isNotBlank() }
+        val updated = meta.updatedIso?.takeIf { it.isNotBlank() }
+        if (footerError != null || updated != null) {
+            HorizontalDivider(thickness = 0.5.dp, color = Notee.colors.divider)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(chromeBg)
+                    .padding(horizontal = 11.dp, vertical = 5.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (updated != null) {
+                    Text(
+                        text = stringResource(Res.string.webclip_updated_at, updated.replace('T', ' ').take(16)),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                        style = EditorStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
+                    )
+                } else {
+                    Spacer(Modifier.width(1.dp).weight(1f))
+                }
+                if (footerError != null) {
+                    Text(
+                        text = footerError,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = EditorStyle().copy(fontSize = 11.sp, color = Notee.colors.error),
+                    )
+                } else if (displayPath != null) {
+                    Text(
+                        text = displayPath,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = EditorStyle().copy(fontSize = 11.sp, color = Notee.colors.textHint),
+                    )
                 }
             }
         }
