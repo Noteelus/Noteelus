@@ -216,6 +216,15 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    function initOne(field) {
+      return !(field in request.resource.data) || request.resource.data[field] == 1;
+    }
+
+    function incOne(field) {
+      return !(field in request.resource.data.diff(resource.data).affectedKeys())
+        || request.resource.data[field] == resource.data.get(field, 0) + 1;
+    }
+
     match /publicStats/{docId} {
       allow read: if true;
       allow write: if false;
@@ -224,6 +233,35 @@ service cloud.firestore {
     match /adminStats/{docId} {
       allow read: if isAdmin();
       allow write: if false;
+    }
+
+    match /siteDaily/{dayId} {
+      allow read: if isAdmin();
+
+      allow create: if dayId.matches('^20[2-9][0-9]-[0-1][0-9]-[0-3][0-9]$')
+        && request.resource.data.keys().size() >= 1
+        && request.resource.data.keys().size() <= 8
+        && initOne('visits')
+        && initOne('dl_total')
+        && initOne('dl_mac')
+        && initOne('dl_mac_intel')
+        && initOne('dl_win')
+        && initOne('dl_linux')
+        && initOne('dl_android');
+
+      allow update: if dayId.matches('^20[2-9][0-9]-[0-1][0-9]-[0-3][0-9]$')
+        && request.resource.data.diff(resource.data).affectedKeys().size() >= 1
+        && request.resource.data.diff(resource.data).affectedKeys().size() <= 8
+        && request.resource.data.keys().size() <= 250
+        && incOne('visits')
+        && incOne('dl_total')
+        && incOne('dl_mac')
+        && incOne('dl_mac_intel')
+        && incOne('dl_win')
+        && incOne('dl_linux')
+        && incOne('dl_android');
+
+      allow delete: if false;
     }
   }
 }

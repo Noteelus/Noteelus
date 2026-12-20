@@ -14,7 +14,7 @@
 (function(){var r=document.documentElement;try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)r.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)r.setAttribute("data-theme","dark");}})();
 </script>
 <link rel="stylesheet" href="/assets/site.css?v=26">
-<link rel="stylesheet" href="/assets/stats.css?v=1">
+<link rel="stylesheet" href="/assets/stats.css?v=2">
 </head>
 <body>
 
@@ -106,13 +106,25 @@
     </section>
 
     <div id="st-content">
+      <section class="st-live-strip" id="st-live-today" aria-label="Live today" hidden></section>
+
       <section class="st-kpi-grid" id="st-kpis" aria-label="Key metrics"></section>
+
+      <section class="st-panel" id="st-split-section" hidden>
+        <div class="st-panel-head">
+          <h2>New Downloads vs Updates</h2>
+          <span class="st-panel-sub" id="st-split-sub">Last 30 days</span>
+        </div>
+        <div id="st-split-body"></div>
+      </section>
 
       <section class="st-panel st-chart-panel" id="st-chart-section">
         <div class="st-chart-head">
           <div class="st-seg" role="tablist" aria-label="Chart metric" id="st-metric-tabs">
-            <button type="button" class="st-seg-btn" data-metric="dDl" aria-pressed="true">Daily downloads</button>
+            <button type="button" class="st-seg-btn" data-metric="dDl" aria-pressed="true">Daily dl</button>
             <button type="button" class="st-seg-btn" data-metric="dl" aria-pressed="false">Cumulative</button>
+            <button type="button" class="st-seg-btn" data-metric="vis" aria-pressed="false">Site visits</button>
+            <button type="button" class="st-seg-btn" data-metric="sDl" aria-pressed="false">Site dl</button>
             <button type="button" class="st-seg-btn" data-metric="gscC" aria-pressed="false">Google clicks</button>
             <button type="button" class="st-seg-btn" data-metric="gscI" aria-pressed="false">Impressions</button>
             <button type="button" class="st-seg-btn" data-metric="ghV" aria-pressed="false">GH views</button>
@@ -152,6 +164,14 @@
           <div class="st-com-breakdown" id="st-community"></div>
         </section>
       </div>
+
+      <section class="st-panel" id="st-audience-section">
+        <div class="st-panel-head">
+          <h2>Audience &amp; Acquisition</h2>
+          <span class="st-panel-sub" id="st-aud-sub">Last 30 days · zero cookies · zero IP</span>
+        </div>
+        <div id="st-aud-body"></div>
+      </section>
 
       <section class="st-panel" id="st-gsc-section">
         <div class="st-panel-head">
@@ -199,8 +219,8 @@
   </div>
 </main>
 
-<script src="/assets/site.js?v=17" defer></script>
+<script src="/assets/site.js?v=18" defer></script>
 <script src="/community/firebase-config.js?v=3" defer></script>
-<script type="module" src="/assets/stats.js?v=1"></script>
+<script type="module" src="/assets/stats.js?v=2"></script>
 </body>
 </html>

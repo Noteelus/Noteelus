@@ -501,6 +501,9 @@
       if (thanksEl) {
         document.querySelectorAll("[data-dl-trigger]").forEach(function (trigger) {
           trigger.addEventListener("click", function () {
+            if (typeof window.__nlTrackDl === "function") {
+              window.__nlTrackDl(trigger, detected);
+            }
             thanksEl.hidden = false;
             var rect = thanksEl.getBoundingClientRect();
             if (rect.top < 72 || rect.bottom > window.innerHeight) {
@@ -581,5 +584,249 @@
           loadFromGitHubApi().catch(function () {});
         });
     }
+
+    // Frugal cookie-free aggregate counters (zero cookies, zero IP, zero user ID).
+    // Writes anonymous +1 increments to Firestore siteDaily/YYYY-MM-DD.
+    (function initFrugalCounters() {
+      var host = (window.location.hostname || "").toLowerCase();
+      var path = window.location.pathname || "/";
+      var ua = navigator.userAgent || "";
+      if (
+        !host ||
+        host === "localhost" ||
+        host === "127.0.0.1" ||
+        window.location.protocol === "file:" ||
+        path.indexOf("/stats") === 0 ||
+        navigator.webdriver === true ||
+        /bot|crawl|spider|slurp|lighthouse|headless|preview/i.test(ua)
+      ) {
+        return;
+      }
+
+      var FS_PROJECT = "noteelus-community";
+      var COMMIT_URL = "https://firestore.googleapis.com/v1/projects/" + FS_PROJECT + "/databases/(default)/documents:commit";
+      var todayUtc = new Date().toISOString().slice(0, 10);
+      var DOC_NAME = "projects/" + FS_PROJECT + "/databases/(default)/documents/siteDaily/" + todayUtc;
+
+      function cleanKey(s, maxLen) {
+        var out = String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+        return out.slice(0, maxLen || 26) || "other";
+      }
+
+      function normalizeRef(rawRef) {
+        var h = String(rawRef || "").toLowerCase().replace(/^www\./, "");
+        if (!h || h === "noteelus.github.io") return "direct";
+        if (/(^|\.)google\./.test(h)) return "google";
+        if (/(^|\.)bing\./.test(h)) return "bing";
+        if (/duckduckgo\./.test(h)) return "duckduckgo";
+        if (/ecosia\./.test(h)) return "ecosia";
+        if (/yandex\./.test(h)) return "yandex";
+        if (/baidu\./.test(h)) return "baidu";
+        if (/yahoo\./.test(h)) return "yahoo";
+        if (/reddit\.com$|redd\.it$/.test(h)) return "reddit";
+        if (/news\.ycombinator\.com$/.test(h)) return "hackernews";
+        if (/(^|\.)github\.com$/.test(h)) return "github";
+        if (/youtube\.com$|youtu\.be$/.test(h)) return "youtube";
+        if (/^(twitter|x)\.com$|^t\.co$/.test(h)) return "x";
+        if (/producthunt\.com$/.test(h)) return "producthunt";
+        if (/alternativeto\.net$/.test(h)) return "alternativeto";
+        if (/ko-fi\.com$/.test(h)) return "kofi";
+        if (/linkedin\.com$|lnkd\.in$/.test(h)) return "linkedin";
+        if (/bsky\.app$/.test(h)) return "bluesky";
+        if (/mastodon\./.test(h)) return "mastodon";
+        if (/lemmy\./.test(h)) return "lemmy";
+        if (/facebook\.com$|fb\.com$/.test(h)) return "facebook";
+        if (/instagram\.com$/.test(h)) return "instagram";
+        if (/discord\.(com|gg)$/.test(h)) return "discord";
+        return cleanKey(h.replace(/\.(com|org|net|io|co|fr|de|es|it|br|ru|tr|cn)$/, ""), 24);
+      }
+
+      function detectLanding(p) {
+        var norm = (p || "/").toLowerCase();
+        if (norm === "/" || norm === "/index.html") return "home";
+        if (norm.indexOf("/download") === 0) return "download";
+        if (norm.indexOf("/guide") === 0) return "guide";
+        if (norm.indexOf("/community") === 0) return "community";
+        if (norm.indexOf("/release-notes") === 0) return "release_notes";
+        if (norm.indexOf("/compare/obsidian") === 0) return "compare_obsidian";
+        if (norm.indexOf("/compare/notion") === 0) return "compare_notion";
+        if (norm.indexOf("/compare/password") === 0) return "compare_vault";
+        if (norm.indexOf("/compare/offline-travel") === 0) return "compare_travel";
+        if (norm.indexOf("/compare/math-charts") === 0) return "compare_math";
+        if (norm.indexOf("/fr/") === 0 || norm === "/fr") return "fr";
+        return "other";
+      }
+
+      var TZ_CC = {
+        "Europe/Paris":"FR","Europe/Monaco":"FR","Europe/Brussels":"BE","Europe/Luxembourg":"LU",
+        "Europe/Zurich":"CH","Europe/Geneva":"CH","Europe/London":"GB","Europe/Belfast":"GB",
+        "Europe/Dublin":"IE","Europe/Berlin":"DE","Europe/Busingen":"DE","Europe/Vienna":"AT",
+        "Europe/Amsterdam":"NL","Europe/Madrid":"ES","Atlantic/Canary":"ES","Europe/Ceuta":"ES",
+        "Europe/Lisbon":"PT","Atlantic/Azores":"PT","Atlantic/Madeira":"PT","Europe/Rome":"IT",
+        "Europe/Vatican":"IT","Europe/San_Marino":"IT","Europe/Stockholm":"SE","Europe/Oslo":"NO",
+        "Europe/Copenhagen":"DK","Europe/Helsinki":"FI","Europe/Warsaw":"PL","Europe/Prague":"CZ",
+        "Europe/Bratislava":"SK","Europe/Budapest":"HU","Europe/Bucharest":"RO","Europe/Sofia":"BG",
+        "Europe/Athens":"GR","Europe/Zagreb":"HR","Europe/Ljubljana":"SI","Europe/Belgrade":"RS",
+        "Europe/Kiev":"UA","Europe/Kyiv":"UA","Europe/Minsk":"BY","Europe/Chisinau":"MD",
+        "Europe/Vilnius":"LT","Europe/Riga":"LV","Europe/Tallinn":"EE","Europe/Reykjavik":"IS",
+        "Europe/Moscow":"RU","Europe/Kaliningrad":"RU","Europe/Samara":"RU","Asia/Yekaterinburg":"RU",
+        "Asia/Omsk":"RU","Asia/Novosibirsk":"RU","Asia/Krasnoyarsk":"RU","Asia/Irkutsk":"RU",
+        "Asia/Yakutsk":"RU","Asia/Vladivostok":"RU","Europe/Istanbul":"TR","Asia/Istanbul":"TR",
+        "America/New_York":"US","America/Chicago":"US","America/Denver":"US","America/Los_Angeles":"US",
+        "America/Phoenix":"US","America/Anchorage":"US","Pacific/Honolulu":"US","America/Detroit":"US",
+        "America/Indiana/Indianapolis":"US","America/Toronto":"CA","America/Vancouver":"CA",
+        "America/Montreal":"CA","America/Edmonton":"CA","America/Winnipeg":"CA","America/Halifax":"CA",
+        "America/St_Johns":"CA","America/Mexico_City":"MX","America/Monterrey":"MX","America/Tijuana":"MX",
+        "America/Sao_Paulo":"BR","America/Rio_Branco":"BR","America/Manaus":"BR","America/Fortaleza":"BR",
+        "America/Recife":"BR","America/Belem":"BR","America/Bahia":"BR","America/Cuiaba":"BR",
+        "America/Argentina/Buenos_Aires":"AR","America/Buenos_Aires":"AR","America/Santiago":"CL",
+        "America/Bogota":"CO","America/Lima":"PE","America/Caracas":"VE","America/Montevideo":"UY",
+        "America/Guayaquil":"EC","America/La_Paz":"BO","America/Asuncion":"PY","America/Costa_Rica":"CR",
+        "America/Panama":"PA","America/Guatemala":"GT","America/Havana":"CU","America/Santo_Domingo":"DO",
+        "Asia/Tokyo":"JP","Asia/Seoul":"KR","Asia/Shanghai":"CN","Asia/Chongqing":"CN","Asia/Harbin":"CN",
+        "Asia/Urumqi":"CN","Asia/Hong_Kong":"HK","Asia/Macau":"MO","Asia/Taipei":"TW",
+        "Asia/Singapore":"SG","Asia/Kuala_Lumpur":"MY","Asia/Bangkok":"TH","Asia/Ho_Chi_Minh":"VN",
+        "Asia/Saigon":"VN","Asia/Jakarta":"ID","Asia/Makassar":"ID","Asia/Manila":"PH",
+        "Asia/Kolkata":"IN","Asia/Calcutta":"IN","Asia/Karachi":"PK","Asia/Dhaka":"BD",
+        "Asia/Colombo":"LK","Asia/Kathmandu":"NP","Asia/Almaty":"KZ","Asia/Tashkent":"UZ",
+        "Asia/Tbilisi":"GE","Asia/Yerevan":"AM","Asia/Baku":"AZ","Asia/Dubai":"AE",
+        "Asia/Riyadh":"SA","Asia/Qatar":"QA","Asia/Kuwait":"KW","Asia/Jerusalem":"IL",
+        "Asia/Tel_Aviv":"IL","Asia/Amman":"JO","Asia/Beirut":"LB","Asia/Tehran":"IR",
+        "Australia/Sydney":"AU","Australia/Melbourne":"AU","Australia/Brisbane":"AU",
+        "Australia/Perth":"AU","Australia/Adelaide":"AU","Australia/Hobart":"AU","Pacific/Auckland":"NZ",
+        "Africa/Casablanca":"MA","Africa/Algiers":"DZ","Africa/Tunis":"TN","Africa/Cairo":"EG",
+        "Africa/Johannesburg":"ZA","Africa/Lagos":"NG","Africa/Nairobi":"KE","Africa/Dakar":"SN",
+        "Africa/Abidjan":"CI","Africa/Accra":"GH","Indian/Reunion":"FR","America/Guadeloupe":"FR",
+        "America/Martinique":"FR","America/Cayenne":"FR"
+      };
+
+      function detectCountry() {
+        try {
+          var tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+          if (TZ_CC[tz]) return TZ_CC[tz];
+          if (tz.indexOf("America/") === 0) return "US";
+          if (tz.indexOf("Europe/") === 0) return "EU";
+          if (tz.indexOf("Asia/") === 0) return "AS";
+          if (tz.indexOf("Africa/") === 0) return "AF";
+          if (tz.indexOf("Australia/") === 0) return "AU";
+        } catch (_) {}
+        return "ZZ";
+      }
+
+      function detectLangShort() {
+        var raw = String((navigator.languages && navigator.languages[0]) || navigator.language || document.documentElement.lang || "en").toLowerCase();
+        var m = raw.match(/^([a-z]{2})/);
+        return m ? m[1] : "en";
+      }
+
+      function getAttribution() {
+        var refKey = "noteelus_ref_v1";
+        var landKey = "noteelus_land_v1";
+        var qs = new URLSearchParams(window.location.search || "");
+        var explicitRef = qs.get("ref") || qs.get("utm_source") || "";
+        var savedRef = null;
+        var savedLand = null;
+        try {
+          savedRef = sessionStorage.getItem(refKey);
+          savedLand = sessionStorage.getItem(landKey);
+        } catch (_) {}
+
+        var ref = savedRef;
+        if (explicitRef) {
+          ref = normalizeRef(explicitRef);
+          try { sessionStorage.setItem(refKey, ref); } catch (_) {}
+        } else if (!ref) {
+          var docRefHost = "";
+          if (document.referrer) {
+            try { docRefHost = new URL(document.referrer).hostname; } catch (_) {}
+          }
+          ref = normalizeRef(docRefHost);
+          try { sessionStorage.setItem(refKey, ref); } catch (_) {}
+        }
+
+        var land = savedLand;
+        if (!land) {
+          land = detectLanding(path);
+          try { sessionStorage.setItem(landKey, land); } catch (_) {}
+        }
+        return { ref: ref, land: land };
+      }
+
+      function sendIncrements(fields) {
+        if (!fields || !fields.length || typeof fetch !== "function") return;
+        var unique = [];
+        fields.forEach(function (f) {
+          if (f && unique.indexOf(f) === -1) unique.push(f);
+        });
+        if (unique.length > 8) unique = unique.slice(0, 8);
+        var payload = {
+          writes: [{
+            transform: {
+              document: DOC_NAME,
+              fieldTransforms: unique.map(function (f) {
+                return { fieldPath: f, increment: { integerValue: "1" } };
+              })
+            }
+          }]
+        };
+        try {
+          fetch(COMMIT_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+            keepalive: true
+          }).catch(function () {});
+        } catch (_) {}
+      }
+
+      var attr = getAttribution();
+      var cc = detectCountry();
+      var lang = detectLangShort();
+      var osKey = cleanKey((detected && detected.os) || "other", 12);
+
+      // 1. One visit ping per session (6 fields)
+      try {
+        if (!sessionStorage.getItem("noteelus_visit_v1")) {
+          sessionStorage.setItem("noteelus_visit_v1", "1");
+          sendIncrements([
+            "visits",
+            "cc_" + cc,
+            "ref_" + attr.ref,
+            "land_" + attr.land,
+            "lang_" + lang,
+            "os_" + osKey
+          ]);
+        }
+      } catch (_) {}
+
+      // 2. Download click ping (1 per platform per session, 5 fields)
+      window.__nlTrackDl = function (trigger, det) {
+        var id = (trigger && trigger.id) || "";
+        var href = ((trigger && trigger.getAttribute("href")) || "").toLowerCase();
+        var plat = "mac";
+        if (id === "dl-mac-intel" || /mac.*(intel|x86_64|x64)/.test(href)) plat = "mac_intel";
+        else if (id === "dl-win" || /windows.*\.exe/.test(href)) plat = "win";
+        else if (id === "dl-linux" || /linux.*\.appimage/.test(href)) plat = "linux";
+        else if (id === "dl-android" || /android.*\.apk/.test(href)) plat = "android";
+        else if (id === "dl-mac" || /mac.*(apple-silicon|arm64)/.test(href)) plat = "mac";
+        else if (det && det.os === "mac" && det.arch === "x64") plat = "mac_intel";
+        else if (det && (det.os === "win" || det.os === "linux" || det.os === "android" || det.os === "mac")) plat = det.os;
+
+        var dlFlag = "noteelus_dl_v1_" + plat;
+        try {
+          if (sessionStorage.getItem(dlFlag)) return;
+          sessionStorage.setItem(dlFlag, "1");
+        } catch (_) {}
+
+        var curAttr = getAttribution();
+        sendIncrements([
+          "dl_total",
+          "dl_" + plat,
+          "dl_cc_" + cc,
+          "dl_ref_" + curAttr.ref,
+          "dl_land_" + curAttr.land
+        ]);
+      };
+    })();
   });
 })();

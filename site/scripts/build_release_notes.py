@@ -191,7 +191,7 @@ def build_html(versions) -> str:
 </footer>
 
 <script src="/assets/i18n.js?v=20" defer></script>
-<script src="/assets/site.js?v=15" defer></script>
+<script src="/assets/site.js?v=18" defer></script>
 </body>
 </html>
 """

@@ -3,11 +3,11 @@
 Ce guide explique comment activer la collecte quotidienne automatique des statistiques Noteelus vers Cloud Firestore (**plan gratuit Spark**), **sans aucun script de tracking, sans cookie et sans modification de la politique de confidentialité**.
 
 ### Architecture frugale
-- **0 script client** de tracking sur le site (les téléchargements, étoiles GitHub, vues/referrers GitHub et Google Search Console sont lus côté serveur).
+- **Compteurs agrégés anonymes sur le site web uniquement** (zéro cookie, zéro adresse IP, zéro empreinte, zéro tracking dans l'app desktop/mobile) : un ping `visits` par session et un ping `dl_total` par clic de téléchargement / plateforme vers `siteDaily/YYYY-MM-DD`.
 - **1 GitHub Action quotidienne** (`site/.github/workflows/sync-stats.yml`, sur le dépôt **public** `Noteelus/noteelus.github.io`, donc minutes gratuites et illimitées).
-- **2 écritures Firestore par jour** (sur 20 000/jour gratuites) :
+- **2 écritures Firestore de synthèse par jour** (sur 20 000/jour gratuites) + **nettoyage automatique** des `siteDaily/YYYY-MM-DD` de plus de 35 jours :
   - `publicStats/summary` (< 1 Ko) : affiché discrètement dans `/community/` (1 lecture mise en cache 30 min en `sessionStorage`).
-  - `adminStats/dashboard` (~30–80 Ko) : lisible uniquement par l'admin sur `https://noteelus.github.io/stats/` (`noindex`, non référencé dans le menu public).
+  - `adminStats/dashboard` (~30–80 Ko) : lisible uniquement par l'admin sur `https://noteelus.github.io/stats/` (`noindex`, non référencé dans le menu public), avec en plus le **Live Today** lu directement depuis `siteDaily/{aujourd'hui}` (2 lectures total par ouverture).
 - Les historiques de plus de 400 jours sont archivés automatiquement par année dans `adminStats/archive_YYYY`.
 - **Auto-entretien permanent :** si aucun commit n'a eu lieu sur `main` depuis 45 jours, le workflow pousse un commit vide `[skip ci]` (sans redéployer GitHub Pages) pour éviter que GitHub ne mette le cron en pause après 60 jours. La clé Service Account Firebase n'expire pas.
 

@@ -193,6 +193,13 @@ def fs_set_doc(project_id: str, token: str, doc_path: str, data: dict[str, Any])
         raise RuntimeError(f"Firestore PATCH {doc_path} failed ({status}): {body}")
 
 
+def fs_delete_doc(project_id: str, token: str, doc_path: str) -> None:
+    url = f"{fs_base_url(project_id)}/{doc_path}"
+    status, body = http_json(url, method="DELETE", headers={"Authorization": f"Bearer {token}"})
+    if status >= 400 and status != 404:
+        raise RuntimeError(f"Firestore DELETE {doc_path} failed ({status}): {body}")
+
+
 # ---------------------------------------------------------------------------
 # Data collectors
 # ---------------------------------------------------------------------------
@@ -587,6 +594,170 @@ def fetch_community(project_id: str, fs_token: str) -> tuple[dict[str, Any], dic
     return data, {"ok": True, "note": f"{threads} threads, {replies} replies"}
 
 
+SITE_RETENTION_DAYS = 35
+DAY_ID_RE = re.compile(r"^20\d{2}-\d{2}-\d{2}$")
+
+
+def fetch_site_daily(
+    project_id: str,
+    fs_token: str,
+    today_dt: dt.date,
+) -> tuple[dict[str, Any] | None, dict[str, dict[str, int]], dict[str, Any]]:
+    base = f"{fs_base_url(project_id)}/siteDaily"
+    cutoff_prune = (today_dt - dt.timedelta(days=SITE_RETENTION_DAYS)).isoformat()
+    cutoff_30 = (today_dt - dt.timedelta(days=29)).isoformat()
+    cutoff_7 = (today_dt - dt.timedelta(days=6)).isoformat()
+    today_str = today_dt.isoformat()
+
+    raw_docs: list[tuple[str, dict[str, Any]]] = []
+    page_token = ""
+    for _ in range(10):
+        url = f"{base}?pageSize=100"
+        if page_token:
+            url += f"&pageToken={urllib.parse.quote(page_token, safe='')}"
+        status, body = http_json(url, headers={"Authorization": f"Bearer {fs_token}"})
+        if status == 404:
+            break
+        if status >= 400 or not isinstance(body, dict):
+            return None, {}, {"ok": False, "note": f"siteDaily read failed (HTTP {status})"}
+        for raw_doc in body.get("documents") or []:
+            name = str(raw_doc.get("name") or "")
+            day_id = name.rsplit("/", 1)[-1]
+            if not DAY_ID_RE.match(day_id):
+                continue
+            raw_docs.append((day_id, from_fs_doc(raw_doc)))
+        page_token = str(body.get("nextPageToken") or "")
+        if not page_token:
+            break
+
+    pruned = 0
+    v30 = 0
+    dl30 = 0
+    v7 = 0
+    dl7 = 0
+    v_today = 0
+    dl_today = 0
+    cc_v: dict[str, int] = {}
+    cc_dl: dict[str, int] = {}
+    ref_v: dict[str, int] = {}
+    ref_dl: dict[str, int] = {}
+    land_v: dict[str, int] = {}
+    land_dl: dict[str, int] = {}
+    lang_v: dict[str, int] = {}
+    os_v: dict[str, int] = {}
+    dl_plat = {"mac": 0, "macIntel": 0, "win": 0, "linux": 0, "android": 0}
+    daily_map: dict[str, dict[str, int]] = {}
+
+    for day_id, doc in raw_docs:
+        if day_id < cutoff_prune:
+            try:
+                fs_delete_doc(project_id, fs_token, f"siteDaily/{day_id}")
+                pruned += 1
+            except Exception as e:
+                print(f"WARN pruning siteDaily/{day_id}: {e}", file=sys.stderr)
+            continue
+
+        day_vis = int(doc.get("visits") or 0)
+        day_dl = int(doc.get("dl_total") or 0)
+        daily_map[day_id] = {"vis": day_vis, "sDl": day_dl}
+
+        if day_id == today_str:
+            v_today = day_vis
+            dl_today = day_dl
+        if day_id >= cutoff_7:
+            v7 += day_vis
+            dl7 += day_dl
+        if day_id >= cutoff_30:
+            v30 += day_vis
+            dl30 += day_dl
+            dl_plat["mac"] += int(doc.get("dl_mac") or 0)
+            dl_plat["macIntel"] += int(doc.get("dl_mac_intel") or 0)
+            dl_plat["win"] += int(doc.get("dl_win") or 0)
+            dl_plat["linux"] += int(doc.get("dl_linux") or 0)
+            dl_plat["android"] += int(doc.get("dl_android") or 0)
+            for k, val in doc.items():
+                n = int(val) if isinstance(val, (int, float)) else 0
+                if n <= 0:
+                    continue
+                if k.startswith("cc_"):
+                    key = k[3:].upper()
+                    cc_v[key] = cc_v.get(key, 0) + n
+                elif k.startswith("dl_cc_"):
+                    key = k[6:].upper()
+                    cc_dl[key] = cc_dl.get(key, 0) + n
+                elif k.startswith("ref_"):
+                    key = k[4:]
+                    ref_v[key] = ref_v.get(key, 0) + n
+                elif k.startswith("dl_ref_"):
+                    key = k[7:]
+                    ref_dl[key] = ref_dl.get(key, 0) + n
+                elif k.startswith("land_"):
+                    key = k[5:]
+                    land_v[key] = land_v.get(key, 0) + n
+                elif k.startswith("dl_land_"):
+                    key = k[8:]
+                    land_dl[key] = land_dl.get(key, 0) + n
+                elif k.startswith("lang_"):
+                    key = k[5:]
+                    lang_v[key] = lang_v.get(key, 0) + n
+                elif k.startswith("os_"):
+                    key = k[3:]
+                    os_v[key] = os_v.get(key, 0) + n
+
+    def pct(part: int, whole: int) -> float:
+        return round((part / whole) * 100, 1) if whole > 0 else 0.0
+
+    all_cc = set(cc_v) | set(cc_dl)
+    by_country = sorted(
+        [{"cc": c, "v": cc_v.get(c, 0), "dl": cc_dl.get(c, 0), "conv": pct(cc_dl.get(c, 0), cc_v.get(c, 0))} for c in all_cc],
+        key=lambda r: (r["dl"], r["v"]),
+        reverse=True,
+    )[:15]
+
+    all_ref = set(ref_v) | set(ref_dl)
+    by_referrer = sorted(
+        [{"ref": r, "v": ref_v.get(r, 0), "dl": ref_dl.get(r, 0), "conv": pct(ref_dl.get(r, 0), ref_v.get(r, 0))} for r in all_ref],
+        key=lambda r: (r["dl"], r["v"]),
+        reverse=True,
+    )[:15]
+
+    all_land = set(land_v) | set(land_dl)
+    by_landing = sorted(
+        [{"land": l, "v": land_v.get(l, 0), "dl": land_dl.get(l, 0), "conv": pct(land_dl.get(l, 0), land_v.get(l, 0))} for l in all_land],
+        key=lambda r: (r["dl"], r["v"]),
+        reverse=True,
+    )[:12]
+
+    by_lang = sorted(
+        [{"lang": k, "v": v} for k, v in lang_v.items()],
+        key=lambda r: r["v"],
+        reverse=True,
+    )[:10]
+
+    by_os = sorted(
+        [{"os": k, "v": v} for k, v in os_v.items()],
+        key=lambda r: r["v"],
+        reverse=True,
+    )[:8]
+
+    data = {
+        "days30": {"visits": v30, "dlClicks": dl30, "convPct": pct(dl30, v30)},
+        "days7": {"visits": v7, "dlClicks": dl7, "convPct": pct(dl7, v7)},
+        "today": {"visits": v_today, "dlClicks": dl_today},
+        "byCountry": by_country,
+        "byReferrer": by_referrer,
+        "byLanding": by_landing,
+        "byLang": by_lang,
+        "byOs": by_os,
+        "dlByPlatform30d": dl_plat,
+        "prunedDocs": pruned,
+    }
+    note = f"{v30} visits, {dl30} site dl (30d)"
+    if pruned:
+        note += f", pruned {pruned}"
+    return data, daily_map, {"ok": True, "note": note}
+
+
 # ---------------------------------------------------------------------------
 # History compaction & deltas
 # ---------------------------------------------------------------------------
@@ -600,7 +771,8 @@ def merge_history(
     threads_count: int,
     gsc: dict[str, Any] | None,
     traffic: dict[str, Any] | None,
-) -> tuple[list[dict[str, Any]], dict[str, list[dict[str, Any]]], dict[str, int]]:
+    site_daily_map: dict[str, dict[str, int]] | None = None,
+) -> tuple[list[dict[str, Any]], dict[str, list[dict[str, Any]]], dict[str, int], dict[str, int]]:
     by_date: dict[str, dict[str, Any]] = {}
     for item in prior_history:
         if isinstance(item, dict) and item.get("d"):
@@ -635,8 +807,16 @@ def merge_history(
         "gscC": gsc_latest_c,
         "gscI": gsc_latest_i,
         "ghV": gh_latest_v,
+        "vis": int((site_daily_map or {}).get(today_str, {}).get("vis", 0)),
+        "sDl": int((site_daily_map or {}).get(today_str, {}).get("sDl", 0)),
     }
     by_date[today_str] = entry
+
+    if site_daily_map:
+        for sd, svals in site_daily_map.items():
+            if sd in by_date:
+                by_date[sd]["vis"] = int(svals.get("vis") or 0)
+                by_date[sd]["sDl"] = int(svals.get("sDl") or 0)
 
     # Backfill daily GSC clicks/impressions onto matching historical dates when present.
     if gsc and gsc.get("daily"):
@@ -683,6 +863,23 @@ def merge_history(
 
     deltas = {"d1": delta_since(1), "d7": delta_since(7), "d30": delta_since(30)}
 
+    def split_window(days: int) -> tuple[int, int]:
+        cutoff = (today_dt - dt.timedelta(days=days - 1)).isoformat()
+        new_cnt = 0
+        upd_cnt = 0
+        for r in sorted_rows:
+            if r["d"] < cutoff:
+                continue
+            s_dl = int(r.get("sDl") or 0)
+            d_dl = int(r.get("dDl") or 0)
+            new_cnt += s_dl
+            upd_cnt += max(0, d_dl - s_dl)
+        return new_cnt, upd_cnt
+
+    new7, upd7 = split_window(7)
+    new30, upd30 = split_window(30)
+    split = {"new7d": new7, "upd7d": upd7, "new30d": new30, "upd30d": upd30}
+
     # Keep only last MAX_HISTORY_DAYS in main dashboard doc; archive older rows by year.
     archive_by_year: dict[str, list[dict[str, Any]]] = {}
     if len(sorted_rows) > MAX_HISTORY_DAYS:
@@ -692,7 +889,7 @@ def merge_history(
             yr = str(row["d"])[:4]
             archive_by_year.setdefault(yr, []).append(row)
 
-    return sorted_rows, archive_by_year, deltas
+    return sorted_rows, archive_by_year, deltas, split
 
 
 # ---------------------------------------------------------------------------
@@ -758,6 +955,8 @@ def main() -> int:
         "byStatus": {"open": 0, "answered": 0, "planned": 0, "done": 0, "closed": 0},
     }
 
+    site_data: dict[str, Any] | None = None
+    site_daily_map: dict[str, dict[str, int]] = {}
     if sa_info is not None:
         fs_token = get_oauth_token(sa_info, [FIRESTORE_SCOPE])
         try:
@@ -768,8 +967,10 @@ def main() -> int:
             print(f"WARN reading existing adminStats/dashboard: {e}", file=sys.stderr)
 
         community_data, sources["community"] = fetch_community(project_id, fs_token)
+        site_data, site_daily_map, sources["site"] = fetch_site_daily(project_id, fs_token, today_dt)
     else:
         sources["community"] = {"ok": False, "note": "Skipped in --dry-run (no Firestore credentials)"}
+        sources["site"] = {"ok": False, "note": "Skipped in --dry-run (no Firestore credentials)"}
 
     # 5. Google Search Console (optional)
     if args.dry_run:
@@ -779,7 +980,7 @@ def main() -> int:
         gsc_data, sources["gsc"] = fetch_gsc(sa_info, gsc_site_url, today_dt)
 
     # 6. Merge history & compute deltas
-    history, archive_by_year, deltas = merge_history(
+    history, archive_by_year, deltas, split = merge_history(
         prior_history=prior_history,
         today_str=today_str,
         downloads=downloads,
@@ -787,8 +988,10 @@ def main() -> int:
         threads_count=community_data["threads"],
         gsc=gsc_data,
         traffic=traffic_data,
+        site_daily_map=site_daily_map,
     )
     downloads["deltas"] = deltas
+    downloads["split"] = split
 
     github_payload: dict[str, Any] = {
         "repos": repos_data["repos"],
@@ -821,6 +1024,7 @@ def main() -> int:
         "sources": sources,
         "downloads": downloads,
         "history": history,
+        "site": site_data,
         "gsc": gsc_data,
         "github": github_payload,
         "community": community_data,
