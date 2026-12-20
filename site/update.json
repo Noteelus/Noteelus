@@ -1,33 +1,39 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.253",
-  "publishedAt": "2026-12-18",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.253",
-  "summary": "- Overhauled local semantic search and multimodal embeddings (**EmbeddingGemma 2**): - Added anisotropy removal and note centroids (including linked attachments) in **Similar Notes**, plus adaptive z-score/margin thresholding and confidence-weighted RRF across **DeepSearch (`\u2318P`)**, **Explorer**, **Files Gallery**, **Agenda**, **Settings**, and **Clipboard History**, dramatically cutting false positives. - Split ONNX Runtime mutexes (`text`, `vision`, `audio`) with interactive query priority so background image/audio indexing never stalls search, added a binary tokenizer cache (`tokenizer.json.nbt`), increased Vision/Audio CPU parallelism (~35% faster image indexing), added an in-memory vector cache (zeroed immediately on container/`AppLock`) with a query LRU cache, and switched unchanged attachments to fast head+tail fingerprinting with single-pass batch decryption for sealed notes. - Expanded content indexing: fixed whiteboard (`board` / `board-canvas`) and inline embed extraction, added `NotesMapNodeKind.DOCUMENT` for PDF/Office files on **Notes Map**, extracted `:::webclip` excerpts/domains, added Space/Folder path context and section-heading continuations, added page-by-page PDF indexing via PDFBox with a **Vision fallback for scanned PDFs** (first 3 pages), added `.xlsx`, `.pptx`, `.ods`, `.odp`, and source-code attachment support, and passed filtered multimodal titles to Vision, Video, and Audio encoders. - Added **PDF page badges (`p.N`) and jump-to-page** from `\u2318P`/Explorer, a **Similar** reverse-similarity filter in the **Files Gallery** (Desktop and mobile), enriched **MCP** (`modality` & `page` in `search_notes`, plus new `find_similar_notes` and `search_attachments` tools), transparent **DEFLATE** compression for Drive semantic index sync, and an optional authenticated **LAN query-embedding relay** for mobile semantic search. - Fixed quick-capture selector z-ordering above native popups and stabilized the capture pipeline.",
+  "version": "1.0.254",
+  "publishedAt": "2026-12-20",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.254",
+  "summary": "- Added native **Linux (`x86_64` AppImage, FUSE 3)** support with full desktop feature parity: - XDG data/config directory compliance (`$XDG_DATA_HOME`, `$XDG_CONFIG_HOME`), `$APPIMAGE`-aware autostart & MCP stdio bridge, and hardened XDG Desktop Portal file dialogs (`x11:<hex>` window handle). - Secret Service (`secret-tool`) keystore backed by an automatic encrypted machine-bound file keystore fallback (`LinuxFileNoteeKeyStore`, AES-256-GCM) when no keyring daemon is active. - X11 global hotkeys via JNA `libX11.so.6`, X11/Wayland screenshots (`grim` + multi-resolution `Robot`), PNG clipboard (`wl-copy`/`xclip`), concealed sensitive clipboard tracking, window listing (`wmctrl`), screen video recording with PulseAudio/PipeWire system audio (`wf-recorder` / `ffmpeg`), headless Chromium Webclip refresh, `xdotool`/`wtype` auto-type, `xdg-open` browser/file fallbacks, per-Space browser discovery, and close-to-tray safety when no tray icon is available. - Seamless in-place silent AppImage auto-updates (atomic replacement + automatic relaunch) with `xdg-open` folder fallback when non-writable. - Clarified the macOS Apple Silicon download label across all 7 website languages (`Apple Silicon (M-series)` / `Puce M`). - Fixed LAN Space rename propagation and self-healing across peers, and improved MCP search guidance so agents prefer `search_notes` or lightweight tree listings.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.253-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.253/Noteelus-1.0.253-mac-apple-silicon.pkg",
-      "size": 151258817,
-      "sha256": "e8d7921c0109f93c2a89823e760c12f6c069c3fbfd38678cdcecf8a153cb76f1"
+      "name": "Noteelus-1.0.254-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.254/Noteelus-1.0.254-mac-apple-silicon.pkg",
+      "size": 151334451,
+      "sha256": "b223b8afe9bb31d42cf5452839f53abf2f09305221d09064d9ed5ced9addf150"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.253-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.253/Noteelus-1.0.253-mac-intel.pkg",
-      "size": 164544164,
-      "sha256": "965e0a93c94a5eb806069f42fb99980278b7a9fb94e534576542927dade57303"
+      "name": "Noteelus-1.0.254-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.254/Noteelus-1.0.254-mac-intel.pkg",
+      "size": 164624301,
+      "sha256": "db41a8cd828a7e0fb58fbf0ff26eee079f6d06253a13e7a51a5b44f5439a11d5"
     },
     "windows": {
-      "name": "Noteelus-1.0.253-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.253/Noteelus-1.0.253-windows.exe",
-      "size": 114346077,
-      "sha256": "1318b7a97bdada811cea7b236199aa50a76dc1637ff3a49c8f1390197b4a74cf"
+      "name": "Noteelus-1.0.254-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.254/Noteelus-1.0.254-windows.exe",
+      "size": 114423014,
+      "sha256": "2e371fe7093e209af27e2cb73d528983ee42b05d610d4f03236eb1f06fd7827f"
+    },
+    "linux-x64": {
+      "name": "Noteelus-1.0.254-linux-x86_64.AppImage",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.254/Noteelus-1.0.254-linux-x86_64.AppImage",
+      "size": 134748664,
+      "sha256": "0c0691e4186f7cc68597cc59ffde5f5a6fb296ace01382aba1b929489305d17c"
     },
     "android": {
-      "name": "Noteelus-1.0.253-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.253/Noteelus-1.0.253-android.apk",
-      "size": 16996774,
-      "sha256": "eddbb49bb5b0cfc545028ec853f8f5b9db3ff386980b647bc1aecc59224aedd9"
+      "name": "Noteelus-1.0.254-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.254/Noteelus-1.0.254-android.apk",
+      "size": 17013654,
+      "sha256": "112b757daf8a97615a5dc2a0c7f835611882b264ae018d7cec1014be4d1d8e02"
     }
   }
 }

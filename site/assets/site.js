@@ -339,6 +339,7 @@
         mac: seeded.assets["mac-apple-silicon"] || null,
         "mac-intel": seeded.assets["mac-intel"] || null,
         win: seeded.assets.windows || null,
+        linux: seeded.assets["linux-x64"] || null,
         android: seeded.assets.android || null
       } : null
     };

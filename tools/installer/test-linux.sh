@@ -16,7 +16,7 @@ if ! docker info >/dev/null 2>&1; then
     exit 1
 fi
 
-image_tag="noteelus-linux-selftest:22.04"
+image_tag="noteelus-linux-selftest:22.04-v2"
 if ! docker image inspect "$image_tag" >/dev/null 2>&1; then
     docker build --platform linux/amd64 -t "$image_tag" - <<'DOCKERFILE'
 FROM ubuntu:22.04
@@ -39,30 +39,56 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fonts-dejavu-core \
     libgtk-3-0 \
     libasound2 \
+    libasound2-plugins \
+    pulseaudio \
     gstreamer1.0-libav \
     gstreamer1.0-plugins-base \
     gstreamer1.0-plugins-good \
     gstreamer1.0-plugins-bad \
+    gstreamer1.0-pulseaudio \
     xdg-utils \
     libstdc++6 \
     libgomp1 \
     libglib2.0-0 \
     dbus \
+    locales \
+    && locale-gen C.UTF-8 \
     && rm -rf /var/lib/apt/lists/*
 DOCKERFILE
 fi
 
 abs_appimage="$(cd "$(dirname "$appimage")" && pwd)/$(basename "$appimage")"
 
+# Prepare runnable binary inside the container: Docker Desktop's Rosetta for Linux rejects ELF
+# e_ident[EI_PAD] AppImage magic bytes ("AI\x02") with Exec format error, so copy & clear those
+# 3 bytes ONLY inside the ephemeral container copy when needed (dist/ remains untouched).
+PREP_SNIPPET='
+BIN=/app/Noteelus.AppImage
+if ! "$BIN" --appimage-version >/dev/null 2>&1; then
+    cp "$BIN" /tmp/test.AppImage
+    printf "\x00\x00\x00" | dd of=/tmp/test.AppImage bs=1 seek=8 count=3 conv=notrunc status=none
+    chmod +x /tmp/test.AppImage
+    BIN=/tmp/test.AppImage
+fi
+'
+
 echo "=== 1. Running --self-test inside $image_tag ==="
 docker run --rm --platform linux/amd64 \
     -v "$abs_appimage:/app/Noteelus.AppImage:ro" \
     -e LIBGL_ALWAYS_SOFTWARE=1 \
     -e APPIMAGE_EXTRACT_AND_RUN=1 \
+    -e LC_ALL=C.UTF-8 \
+    -e LANG=C.UTF-8 \
     "$image_tag" \
     bash -lc '
         set -euo pipefail
-        xvfb-run -a -s "-screen 0 1440x900x24" /app/Noteelus.AppImage --appimage-extract-and-run --self-test /tmp/report.txt
+        '"$PREP_SNIPPET"'
+        export HOME=/tmp/noteelus-home
+        mkdir -p "$HOME/.config/pulse"
+        pulseaudio --start --exit-idle-time=-1 --disallow-exit >/dev/null 2>&1 || true
+        pactl load-module module-null-sink sink_name=noteelus_null >/dev/null 2>&1 || true
+        pactl set-default-sink noteelus_null >/dev/null 2>&1 || true
+        xvfb-run -a -s "-screen 0 1440x900x24" "$BIN" --appimage-extract-and-run --self-test /tmp/report.txt
         echo "--- report ---"
         cat /tmp/report.txt
     '
@@ -71,11 +97,14 @@ echo "=== 2. Running --mcp initialize handshake ==="
 docker run --rm -i --platform linux/amd64 \
     -v "$abs_appimage:/app/Noteelus.AppImage:ro" \
     -e APPIMAGE_EXTRACT_AND_RUN=1 \
+    -e LC_ALL=C.UTF-8 \
+    -e LANG=C.UTF-8 \
     "$image_tag" \
     bash -lc '
         set -euo pipefail
+        '"$PREP_SNIPPET"'
         out=$(printf "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2024-11-05\",\"capabilities\":{},\"clientInfo\":{\"name\":\"smoke\",\"version\":\"1\"}}}\n" \
-            | /app/Noteelus.AppImage --appimage-extract-and-run --mcp | head -n 1)
+            | "$BIN" --appimage-extract-and-run --mcp | head -n 1)
         echo "$out"
         echo "$out" | grep -q "protocolVersion"
         echo "$out" | grep -qi "noteelus"

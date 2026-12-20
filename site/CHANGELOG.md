@@ -2,6 +2,15 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.254] - 2026-12-20
+- Added native **Linux (`x86_64` AppImage, FUSE 3)** support with full desktop feature parity:
+  - XDG data/config directory compliance (`$XDG_DATA_HOME`, `$XDG_CONFIG_HOME`), `$APPIMAGE`-aware autostart & MCP stdio bridge, and hardened XDG Desktop Portal file dialogs (`x11:<hex>` window handle).
+  - Secret Service (`secret-tool`) keystore backed by an automatic encrypted machine-bound file keystore fallback (`LinuxFileNoteeKeyStore`, AES-256-GCM) when no keyring daemon is active.
+  - X11 global hotkeys via JNA `libX11.so.6`, X11/Wayland screenshots (`grim` + multi-resolution `Robot`), PNG clipboard (`wl-copy`/`xclip`), concealed sensitive clipboard tracking, window listing (`wmctrl`), screen video recording with PulseAudio/PipeWire system audio (`wf-recorder` / `ffmpeg`), headless Chromium Webclip refresh, `xdotool`/`wtype` auto-type, `xdg-open` browser/file fallbacks, per-Space browser discovery, and close-to-tray safety when no tray icon is available.
+  - Seamless in-place silent AppImage auto-updates (atomic replacement + automatic relaunch) with `xdg-open` folder fallback when non-writable.
+- Clarified the macOS Apple Silicon download label across all 7 website languages (`Apple Silicon (M-series)` / `Puce M`).
+- Fixed LAN Space rename propagation and self-healing across peers, and improved MCP search guidance so agents prefer `search_notes` or lightweight tree listings.
+
 ## [1.0.253] - 2026-12-18
 - Overhauled local semantic search and multimodal embeddings (**EmbeddingGemma 2**):
   - Added anisotropy removal and note centroids (including linked attachments) in **Similar Notes**, plus adaptive z-score/margin thresholding and confidence-weighted RRF across **DeepSearch (`⌘P`)**, **Explorer**, **Files Gallery**, **Agenda**, **Settings**, and **Clipboard History**, dramatically cutting false positives.

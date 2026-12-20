@@ -349,8 +349,8 @@ def sync_download_html(manifest: dict, download_html_path: pathlib.Path) -> None
         sz = _format_mb(item.get("size"))
         if sz:
             text = re.sub(
-                rf'(<span class="dl-row-size" id="size-{re.escape(dom_key)}">)[^<]*(</span>)',
-                rf"\g<1>{sz}\g<2>",
+                rf'<span class="dl-row-size(?:\s+is-empty)?" id="size-{re.escape(dom_key)}">[^<]*</span>',
+                f'<span class="dl-row-size" id="size-{dom_key}">{sz}</span>',
                 text,
                 count=1,
             )

@@ -171,7 +171,18 @@ APP_DIR="\$HERE/usr/lib/app"
 JAVA_BIN="\$HERE/usr/lib/runtime/bin/java"
 
 CP=""
+MAIN_JAR=""
+for jar in "\$APP_DIR"/composeApp-desktop*.jar; do
+    if [ -f "\$jar" ]; then
+        MAIN_JAR="\$jar"
+        CP="\$jar"
+        break
+    fi
+done
 for jar in "\$APP_DIR"/*.jar; do
+    if [ "\$jar" = "\$MAIN_JAR" ]; then
+        continue
+    fi
     if [ -z "\$CP" ]; then
         CP="\$jar"
     else

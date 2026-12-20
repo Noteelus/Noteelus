@@ -133,6 +133,7 @@ class LinuxCapturePlatform : DesktopCapturePlatform {
         if (isWaylandSession && isOnThePath("wl-copy")) {
             val ok = runCatching {
                 val proc = ProcessBuilder("wl-copy", "--type", "image/png")
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                     .redirectError(ProcessBuilder.Redirect.DISCARD)
                     .start()
                 proc.outputStream.use { it.write(pngBytes) }
@@ -142,7 +143,8 @@ class LinuxCapturePlatform : DesktopCapturePlatform {
         }
         if (isOnThePath("xclip")) {
             val ok = runCatching {
-                val proc = ProcessBuilder("xclip", "-selection", "clipboard", "-t", "image/png")
+                val proc = ProcessBuilder("xclip", "-selection", "clipboard", "-t", "image/png", "-i")
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                     .redirectError(ProcessBuilder.Redirect.DISCARD)
                     .start()
                 proc.outputStream.use { it.write(pngBytes) }

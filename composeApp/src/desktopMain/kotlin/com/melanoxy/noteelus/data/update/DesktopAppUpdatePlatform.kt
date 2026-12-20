@@ -310,6 +310,8 @@ class DesktopAppUpdatePlatform(
                     if mv "${'$'}NEW_FILE" "${'$'}TARGET"; then
                         rm -f "${'$'}BACKUP_FILE" "${'$'}DOWNLOADED" 2>/dev/null || true
                         rm -rf "${'$'}WORK_DIR" 2>/dev/null || true
+                        cd "${'$'}(dirname "${'$'}TARGET")" 2>/dev/null || cd /
+                        unset APPIMAGE APPDIR ARGV0 OWD
                         nohup "${'$'}TARGET" >/dev/null 2>&1 &
                         exit 0
                     else

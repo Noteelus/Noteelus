@@ -1,6 +1,6 @@
 /* 7-language i18n runtime (English built-in; non-English dictionaries loaded on demand from /assets/i18n/<lang>.js). */
 (function () {
-  var BUNDLE_VER = "21";
+  var BUNDLE_VER = "22";
   var langMeta = {
     en: { full: "English", short: "EN" },
     "zh-CN": { full: "简体中文", short: "中文" },
@@ -38,7 +38,7 @@
       "nav.guide": "Guide",
       "nav.community": "Community",
       "nav.download": "Download",
-      "hero.platforms": "macOS · Windows · Android · iPhone coming soon",
+      "hero.platforms": "macOS · Windows · Linux · Android · iPhone coming soon",
       "hero.title": "Plain text, quietly <em>coming alive</em>.",
       "hero.sub": "A quiet, private space for your notes, weekly agenda, budgets, travel maps, and photos. Stored on your own devices. No account. No server.",
       "hero.cta": "Download Free",
@@ -97,7 +97,7 @@
       "priv.t3.p": "Keep your computer and phone in sync directly through your own Google Drive.",
       "dev.eyebrow": "Desktop & Phone",
       "dev.title": "Calm on any screen, day or night.",
-      "dev.lede": "Enjoy the same clean reading and editing experience across macOS, Windows, and Android, in Light Paper or Dark Ink.",
+      "dev.lede": "Enjoy the same clean reading and editing experience across macOS, Windows, Linux, and Android, in Light Paper or Dark Ink.",
       "dev.t.title": "Light & Dark Ink",
       "dev.t.desc": "Warm white paper for daytime, deep Ink for quiet evening focus.",
       "dev.m.title": "Made for desktop and phone",
@@ -111,7 +111,7 @@
       "qa.4.q": "What if I forget a locked folder's password?",
       "qa.4.a": "You can unlock it with the recovery key shown when you create the lock. Nobody else has access to your private folders.",
       "close.title": "Ready for a calmer notebook?",
-      "close.sub": "Free for macOS, Windows, and Android.",
+      "close.sub": "Free for macOS, Windows, Linux, and Android.",
       "close.cta": "Download Noteelus",
       "foot.note": "A calm, private home for your notes, plans, and trips.",
       "foot.prod": "Product",
@@ -143,7 +143,7 @@
       "dl.tip": "<b>Already using Noteelus on Mac or Windows?</b> You can also send the Android app straight to your phone from <i>Settings → Install on my phone</i>.",
       "dl.detected": "Detected for your device",
       "dl.other": "Other platforms & architectures",
-      "dl.mac.arch": "Apple Silicon",
+      "dl.mac.arch": "Apple Silicon (M-series)",
       "dl.mac.intel.arch": "Intel (x86_64)",
       "dl.mac.intel.desc": "Native app for macOS 12 and later.",
       "dl.win.arch": "64-bit (x64)",
