@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#121316">
     <title>Noteelus Anywhere</title>
-    <link rel="icon" type="image/png" href="../assets/favicon-64.png">
+    <link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
+    <link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
     <style>
         html, body {
             margin: 0;
@@ -35,6 +36,12 @@
         #noteelus-splash.hidden {
             opacity: 0;
             pointer-events: none;
+        }
+        .noteelus-splash-icon {
+            width: 56px;
+            height: 56px;
+            border-radius: 14px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
         }
         .noteelus-spinner {
             width: 34px;
@@ -67,6 +74,7 @@
 </head>
 <body>
     <div id="noteelus-splash">
+        <img class="noteelus-splash-icon" src="../assets/icon-112.png?v=4" srcset="../assets/icon-112.png?v=4 1x, ../assets/icon-256.png?v=4 2x" width="56" height="56" alt="">
         <div class="noteelus-spinner"></div>
         <div id="noteelus-splash-title">Noteelus Anywhere</div>
         <div id="noteelus-splash-sub">Loading WebAssembly…</div>

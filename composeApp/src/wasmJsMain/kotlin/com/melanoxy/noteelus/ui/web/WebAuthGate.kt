@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.web
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -15,6 +16,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -33,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.drive.DriveAccount
 import com.melanoxy.noteelus.data.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.WebDriveAuth
@@ -42,6 +45,7 @@ import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.launch
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.noteelus_app_icon
 import noteelus.composeapp.generated.resources.web_auth_error_generic
 import noteelus.composeapp.generated.resources.web_auth_not_configured
 import noteelus.composeapp.generated.resources.web_auth_ram_notice
@@ -49,6 +53,7 @@ import noteelus.composeapp.generated.resources.web_auth_sign_in_button
 import noteelus.composeapp.generated.resources.web_auth_signing_in
 import noteelus.composeapp.generated.resources.web_auth_subtitle
 import noteelus.composeapp.generated.resources.web_auth_title
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -100,22 +105,15 @@ fun WebAuthGate(
                     modifier = Modifier.padding(horizontal = 32.dp, vertical = 36.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Box(
+                    Image(
+                        painter = painterResource(Res.drawable.noteelus_app_icon),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .size(56.dp)
-                            .background(
-                                Notee.colors.accent.copy(alpha = 0.14f),
-                                RoundedCornerShape(16.dp),
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = "#",
-                            fontSize = 30.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Notee.colors.accent,
-                        )
-                    }
+                            .size(68.dp)
+                            .shadow(elevation = 4.dp, shape = RoundedCornerShape(16.dp), clip = false)
+                            .clip(RoundedCornerShape(16.dp)),
+                    )
 
                     Spacer(modifier = Modifier.height(18.dp))
 

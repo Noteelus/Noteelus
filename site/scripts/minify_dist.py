@@ -31,18 +31,24 @@ def _compact_jsonld(match: re.Match[str]) -> str:
 def main() -> None:
     saved = 0
     for css in sorted(SITE_DIR.rglob("*.css")):
+        if "anywhere" in css.relative_to(SITE_DIR).parts:
+            continue
         orig = css.read_text(encoding="utf-8")
         mini = rcssmin.cssmin(orig)
         css.write_text(mini, encoding="utf-8")
         saved += len(orig.encode("utf-8")) - len(mini.encode("utf-8"))
 
     for js in sorted(SITE_DIR.rglob("*.js")):
+        if "anywhere" in js.relative_to(SITE_DIR).parts:
+            continue
         orig = js.read_text(encoding="utf-8")
         mini = rjsmin.jsmin(orig)
         js.write_text(mini, encoding="utf-8")
         saved += len(orig.encode("utf-8")) - len(mini.encode("utf-8"))
 
     for html_path in sorted(SITE_DIR.rglob("*.html")):
+        if "anywhere" in html_path.relative_to(SITE_DIR).parts:
+            continue
         orig = html_path.read_text(encoding="utf-8")
         updated = JSONLD_RE.sub(_compact_jsonld, orig)
         if updated != orig:
