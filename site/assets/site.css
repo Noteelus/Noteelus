@@ -356,9 +356,6 @@ picture { display: block; }
   background: var(--surface-alt);
   outline: none;
 }
-.dl-split-item.is-web:hover, .dl-split-item.is-web:focus-visible {
-  background: color-mix(in srgb, var(--coral) 11%, transparent);
-}
 .dl-split-title {
   display: flex;
   align-items: center;
@@ -367,10 +364,6 @@ picture { display: block; }
   font-size: 13px;
   font-weight: 600;
   line-height: 1.25;
-}
-.dl-split-arrow {
-  color: var(--coral);
-  font-weight: 600;
 }
 .dl-split-sub {
   font-size: 11.5px;
