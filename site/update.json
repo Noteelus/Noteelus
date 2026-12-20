@@ -1,39 +1,39 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.254",
+  "version": "1.0.255",
   "publishedAt": "2026-12-20",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.254",
-  "summary": "- Added native **Linux (`x86_64` AppImage, FUSE 3)** support with full desktop feature parity: - XDG data/config directory compliance (`$XDG_DATA_HOME`, `$XDG_CONFIG_HOME`), `$APPIMAGE`-aware autostart & MCP stdio bridge, and hardened XDG Desktop Portal file dialogs (`x11:<hex>` window handle). - Secret Service (`secret-tool`) keystore backed by an automatic encrypted machine-bound file keystore fallback (`LinuxFileNoteeKeyStore`, AES-256-GCM) when no keyring daemon is active. - X11 global hotkeys via JNA `libX11.so.6`, X11/Wayland screenshots (`grim` + multi-resolution `Robot`), PNG clipboard (`wl-copy`/`xclip`), concealed sensitive clipboard tracking, window listing (`wmctrl`), screen video recording with PulseAudio/PipeWire system audio (`wf-recorder` / `ffmpeg`), headless Chromium Webclip refresh, `xdotool`/`wtype` auto-type, `xdg-open` browser/file fallbacks, per-Space browser discovery, and close-to-tray safety when no tray icon is available. - Seamless in-place silent AppImage auto-updates (atomic replacement + automatic relaunch) with `xdg-open` folder fallback when non-writable. - Clarified the macOS Apple Silicon download label across all 7 website languages (`Apple Silicon (M-series)` / `Puce M`). - Fixed LAN Space rename propagation and self-healing across peers, and improved MCP search guidance so agents prefer `search_notes` or lightweight tree listings.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.255",
+  "summary": "- Added direct peer-to-peer **LAN file and note sending** with receive settings (save to disk, add to the open note, or create a new note), sequential incoming offer queueing, and hardened transfer handling. - Grouped **Trash** notes in Settings by origin with colored cards, a filter field, and icon actions. - Decluttered the mobile **Weekly Agenda** view with compact pluralized day summaries while keeping all event details and actions accessible. - Redesigned **Webclip** cards as a compact mini-browser address bar. - Cleaned up the **Audio Player** by removing the duplicate duration label and moving the Google Drive keep-local action into the metadata pill. - Updated the website with cookie-free daily visit/download counters, public community metrics (`/community/`), and an updated `/stats/` dashboard.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.254-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.254/Noteelus-1.0.254-mac-apple-silicon.pkg",
-      "size": 151334451,
-      "sha256": "b223b8afe9bb31d42cf5452839f53abf2f09305221d09064d9ed5ced9addf150"
+      "name": "Noteelus-1.0.255-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.255/Noteelus-1.0.255-mac-apple-silicon.pkg",
+      "size": 151735013,
+      "sha256": "1970955f3ab9a593e43d5bad3d8acae199289393fe7ecc69662832d4655e102d"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.254-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.254/Noteelus-1.0.254-mac-intel.pkg",
-      "size": 164624301,
-      "sha256": "db41a8cd828a7e0fb58fbf0ff26eee079f6d06253a13e7a51a5b44f5439a11d5"
+      "name": "Noteelus-1.0.255-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.255/Noteelus-1.0.255-mac-intel.pkg",
+      "size": 165021767,
+      "sha256": "4a0a55b44636d2eec11b29aca0f2b330efca74679a5160903799b2cbf75062b0"
     },
     "windows": {
-      "name": "Noteelus-1.0.254-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.254/Noteelus-1.0.254-windows.exe",
-      "size": 114423014,
-      "sha256": "2e371fe7093e209af27e2cb73d528983ee42b05d610d4f03236eb1f06fd7827f"
+      "name": "Noteelus-1.0.255-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.255/Noteelus-1.0.255-windows.exe",
+      "size": 114809581,
+      "sha256": "1c41fdb82862765ce05d1ab9e9d69f0b8467f2f0519d9033612a725700b3d931"
     },
     "linux-x64": {
-      "name": "Noteelus-1.0.254-linux-x86_64.AppImage",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.254/Noteelus-1.0.254-linux-x86_64.AppImage",
-      "size": 134748664,
-      "sha256": "0c0691e4186f7cc68597cc59ffde5f5a6fb296ace01382aba1b929489305d17c"
+      "name": "Noteelus-1.0.255-linux-x86_64.AppImage",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.255/Noteelus-1.0.255-linux-x86_64.AppImage",
+      "size": 135141880,
+      "sha256": "94172c816a0f67fee9125513ce404a876acec80e9b3b065b8f8055a642061969"
     },
     "android": {
-      "name": "Noteelus-1.0.254-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.254/Noteelus-1.0.254-android.apk",
-      "size": 17013654,
-      "sha256": "112b757daf8a97615a5dc2a0c7f835611882b264ae018d7cec1014be4d1d8e02"
+      "name": "Noteelus-1.0.255-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.255/Noteelus-1.0.255-android.apk",
+      "size": 17085950,
+      "sha256": "1f2c07d50b4b2d4eca70fe5819dba5339cfe517459a9230bc261bce9f8419ca7"
     }
   }
 }
