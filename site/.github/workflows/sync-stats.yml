@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install Google Auth helper
-        run: python3 -m pip install -q google-auth
+        run: python3 -m pip install -q google-auth requests
       - name: Sync GitHub, Search Console, and Community stats
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
