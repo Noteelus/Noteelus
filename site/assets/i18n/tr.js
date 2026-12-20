@@ -12,6 +12,7 @@
     "nav.guide": "Rehber",
     "nav.community": "Topluluk",
     "nav.download": "İndir",
+    "nav.web": "Anywhere",
     "hero.platforms": "macOS · Windows · Linux · Android · iPhone yakında",
     "hero.title": "Düz metin, sessizce <em>canlanıyor</em>.",
     "hero.sub": "Notlarınız, haftalık ajandanız, bütçeleriniz, seyahat haritalarınız ve fotoğraflarınız için sakin ve özel bir alan. Kendi cihazlarınızda saklanır. Hesap yok. Sunucu yok.",

@@ -208,6 +208,79 @@ internal fun openFileStream(suite: CipherSuite, containerKey: ContainerKey, bind
     }
 }
 
+internal fun resealFileStream(
+    suite: CipherSuite,
+    fromContainerKey: ContainerKey,
+    fromBinding: ByteArray,
+    toContainerKey: ContainerKey,
+    toBinding: ByteArray,
+    from: ByteSource,
+    to: ByteSink,
+): FileOpening {
+    val inHeader = ByteArray(FILE_HEADER_BYTES)
+    val got = fill(from, inHeader, 0, FILE_HEADER_BYTES)
+    if (got < MAGIC.size + 1 || !inHeader.copyOf(MAGIC.size).contentEquals(MAGIC)) return FileOpening.Damaged
+    val format = inHeader[MAGIC.size].toInt() and 0xFF
+    if (format > FILE_FORMAT) return FileOpening.NewerFormat
+    if (format != FILE_FORMAT || got < FILE_HEADER_BYTES) return FileOpening.Damaged
+    val inSalt = inHeader.copyOfRange(MAGIC.size + 1, MAGIC.size + 1 + FILE_SALT_BYTES)
+    val inPrefix = inHeader.copyOfRange(FILE_HEADER_BYTES - PREFIX_BYTES, FILE_HEADER_BYTES)
+    val fromFileKey = fromContainerKey.withBytes { derivedKey(suite, it, inSalt, fromBinding) }
+    val inAssociatedData = inHeader + fromBinding
+
+    val outSalt = suite.random.nextBytes(FILE_SALT_BYTES)
+    val outPrefix = suite.random.nextBytes(PREFIX_BYTES)
+    check(outSalt.size == FILE_SALT_BYTES && outPrefix.size == PREFIX_BYTES) { "the random source gave a salt or a prefix of another size" }
+    val outHeader = MAGIC + byteArrayOf(FILE_FORMAT.toByte()) + outSalt + outPrefix
+    val toFileKey = try {
+        toContainerKey.withBytes { derivedKey(suite, it, outSalt, toBinding) }
+    } catch (t: Throwable) {
+        fromFileKey.fill(0)
+        throw t
+    }
+    val outAssociatedData = outHeader + toBinding
+
+    val inSealed = ByteArray(SEALED_CHUNK_BYTES + 1)
+    val plain = ByteArray(CHUNK_BYTES)
+    val outSealed = ByteArray(SEALED_CHUNK_BYTES)
+    val inNonce = ByteArray(NONCE_BYTES)
+    val outNonce = ByteArray(NONCE_BYTES)
+    try {
+        to.write(outHeader, 0, outHeader.size)
+        var held = 0
+        var index = 0L
+        var size = 0L
+        while (true) {
+            held = fill(from, inSealed, held, SEALED_CHUNK_BYTES + 1)
+            val last = held <= SEALED_CHUNK_BYTES
+            val length = if (last) held else SEALED_CHUNK_BYTES
+            if (length < TAG_BYTES || index >= MAX_CHUNKS) return FileOpening.Damaged
+            chunkNonce(inPrefix, index, last, inNonce)
+            if (!suite.aesGcm.open(fromFileKey, inNonce, inAssociatedData, inSealed, 0, length, plain, 0)) {
+                return FileOpening.Damaged
+            }
+            fromContainerKey.checkWhole()
+            toContainerKey.checkWhole()
+            val plainLen = length - TAG_BYTES
+            chunkNonce(outPrefix, index, last, outNonce)
+            suite.aesGcm.seal(toFileKey, outNonce, outAssociatedData, plain, 0, plainLen, outSealed, 0)
+            to.write(outSealed, 0, plainLen + TAG_BYTES)
+            size += plainLen
+            if (last) return FileOpening.Opened(size)
+            inSealed[0] = inSealed[SEALED_CHUNK_BYTES]
+            held = 1
+            index++
+        }
+    } finally {
+        fromFileKey.fill(0)
+        toFileKey.fill(0)
+        plain.fill(0)
+        outSealed.fill(0)
+        inNonce.fill(0)
+        outNonce.fill(0)
+    }
+}
+
 // The prefix, the chunk's number big-endian, and whether it is the last
 private fun chunkNonce(prefix: ByteArray, index: Long, last: Boolean, nonce: ByteArray) {
     prefix.copyInto(nonce)

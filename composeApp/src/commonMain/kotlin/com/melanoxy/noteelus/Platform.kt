@@ -18,7 +18,8 @@ data class Platform(
     val platformOs: PlatformOs,
     val osVersion: String,
     val model: String,
-    val brand: String
+    val brand: String,
+    val isWeb: Boolean = false,
 )
 
 /*fun Platform.toData() = PlatformData(

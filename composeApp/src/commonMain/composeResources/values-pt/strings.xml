@@ -2611,4 +2611,16 @@
     <string name="snackbar_email_failed">Não foi possível abrir o rascunho de e-mail</string>
     <string name="snackbar_email_attachment_missing">Alguns anexos não puderam ser lidos e foram ignorados</string>
     <string name="a11y_share_attachment">Partilhar anexo</string>
+    <string name="web_auth_title">Noteelus Anywhere</string>
+    <string name="web_auth_subtitle">Conecte seu Google Drive para consultar, editar e criar notas, pastas e contêineres em qualquer navegador.</string>
+    <string name="web_auth_ram_notice">Sessão apenas na memória: suas notas, chaves de criptografia e token nunca são salvos neste computador e somem ao fechar a aba.</string>
+    <string name="web_auth_sign_in_button">Entrar com Google Drive</string>
+    <string name="web_auth_signing_in">Entrando…</string>
+    <string name="web_auth_not_configured">O Google OAuth Web não está configurado nesta compilação.</string>
+    <string name="web_auth_error_generic">Não foi possível entrar no Google Drive. Tente novamente.</string>
+    <string name="web_auth_syncing">Sincronizando seu Google Drive…</string>
+    <string name="web_session_sign_out_title">Sair e apagar sessão</string>
+    <string name="web_session_sign_out_desc">Revoga seu token do Google e limpa imediatamente todas as notas e chaves da memória.</string>
+    <string name="web_session_sign_out_action">Sair</string>
+    <string name="web_session_ephemeral_notice">Modo somente memória. Fechar esta aba limpa a sessão local mantendo tudo seguro no Google Drive.</string>
 </resources>

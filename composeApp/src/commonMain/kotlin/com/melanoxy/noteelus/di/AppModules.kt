@@ -12,7 +12,7 @@ import com.melanoxy.noteelus.ui.components.items.drive.DriveConflictQueue
 import com.melanoxy.noteelus.data.drive.DriveSyncService
 import com.melanoxy.noteelus.ui.theme.AppearanceState
 import androidx.room3.RoomDatabase
-import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import com.melanoxy.noteelus.data.local.database.configurePlatformDriver
 import com.melanoxy.noteelus.data.local.database.MIGRATION_10_11
 import com.melanoxy.noteelus.data.local.database.MIGRATION_11_12
 import com.melanoxy.noteelus.data.local.database.MIGRATION_12_13
@@ -34,7 +34,6 @@ import com.melanoxy.noteelus.data.local.database.MIGRATION_27_28
 import com.melanoxy.noteelus.data.local.database.MIGRATION_28_29
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.database.SealedRowsGuard
-import com.melanoxy.noteelus.data.local.database.SecureDeleteDriver
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepositoryImp
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
@@ -64,7 +63,6 @@ import com.melanoxy.noteelus.ui.screens.composition.encodePosterJpeg
 import com.melanoxy.noteelus.ui.screens.editor.EditorViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.ensureActive
 import org.koin.core.KoinApplication
@@ -107,8 +105,7 @@ val appModules = module {
 
 // Also called by the tests, so they open the database exactly like the app does
 fun RoomDatabase.Builder<NoteeDatabase>.buildNoteeDatabase(): NoteeDatabase {
-    return setDriver(SecureDeleteDriver(BundledSQLiteDriver()))
-        .setQueryCoroutineContext(Dispatchers.IO)
+    return configurePlatformDriver()
         // Every file of an older version held test data only (the owner, 11 and 12 November 2026):
         // it starts empty rather than being migrated, its settings and its Drive state with it.
         // From v10 onward (15 November 2026), preserve user notes by converting/migrating forward
@@ -271,6 +268,7 @@ val repositoryModule = module {
             backgroundSync = getOrNull() ?: com.melanoxy.noteelus.data.drive.NoOpDriveBackgroundSync,
             isFileActivelyPlaying = { name -> koinScope.getOrNullIfOpen<NoteeManager>()?.isPlaybackActiveFor(name) == true },
             versionHistory = get(),
+            forceOnlineOnlyMedia = com.melanoxy.noteelus.utils.platformIsWeb(),
             captureVideoPoster = { filePath, storedName ->
                 val player = koinScope.getOrNullIfOpen<VideoPlayer>() ?: return@MultiAccountDriveSync
                 val storage = koinScope.getOrNullIfOpen<FileStorageManager>() ?: return@MultiAccountDriveSync
@@ -470,7 +468,7 @@ val repositoryModule = module {
             database = get(),
             scope = get(),
             settingsStore = get(),
-            canWriteIndex = com.melanoxy.noteelus.utils.platformIsDesktop(),
+            canWriteIndex = com.melanoxy.noteelus.utils.platformIsDesktop() && !com.melanoxy.noteelus.utils.platformIsWeb(),
             isHeld = { koinScope.getOrNullIfOpen<AppLock>()?.holdsSync == true },
         )
     }

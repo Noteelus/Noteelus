@@ -2579,4 +2579,16 @@
     <string name="snackbar_email_failed">无法打开邮件草稿</string>
     <string name="snackbar_email_attachment_missing">部分附件无法读取，已跳过</string>
     <string name="a11y_share_attachment">分享附件</string>
+    <string name="web_auth_title">Noteelus Anywhere</string>
+    <string name="web_auth_subtitle">连接您的 Google Drive，即可在任意浏览器中查看、编辑并创建笔记、文件夹和容器。</string>
+    <string name="web_auth_ram_notice">纯内存会话：您的笔记、加密密钥与令牌不会保存到此电脑，关闭标签页后将立即清除。</string>
+    <string name="web_auth_sign_in_button">使用 Google Drive 登录</string>
+    <string name="web_auth_signing_in">正在登录…</string>
+    <string name="web_auth_not_configured">此构建版本未配置 Google Web OAuth。</string>
+    <string name="web_auth_error_generic">无法登录 Google Drive，请重试。</string>
+    <string name="web_auth_syncing">正在同步 Google Drive…</string>
+    <string name="web_session_sign_out_title">退出登录并清除会话</string>
+    <string name="web_session_sign_out_desc">立即吊销 Google 令牌并清空内存中的所有笔记与密钥。</string>
+    <string name="web_session_sign_out_action">退出登录</string>
+    <string name="web_session_ephemeral_notice">当前为纯内存模式。关闭标签页会清除本地会话，所有数据安全保留在 Google Drive 中。</string>
 </resources>

@@ -3,8 +3,6 @@ package com.melanoxy.noteelus.data.services
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.ui.screens.settings.getAppVersion
 import kotlinx.coroutines.CoroutineExceptionHandler
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 
@@ -12,16 +10,9 @@ const val CRASH_LOG_FILE_NAME = "crash.log"
 const val CRASH_LOG_MAX_BYTES = 64 * 1024
 const val PENDING_CRASH_FILE_NAME = "pending-crash.log"
 const val PENDING_CRASH_MAX_BYTES = 16 * 1024
-private const val SAVE_ON_EXIT_TIMEOUT_MILLIS = 2_000L
 
 // The last keys may still be waiting for the autosave. Bounded: closing must not hang on a stuck disk
-fun saveOpenNote(noteEditorSession: NoteEditorSession): Boolean =
-    runBlocking {
-        withTimeoutOrNull(SAVE_ON_EXIT_TIMEOUT_MILLIS) {
-            noteEditorSession.flush()
-            true
-        } != null
-    }
+expect fun saveOpenNote(noteEditorSession: NoteEditorSession): Boolean
 
 // The newest crashes are at the end
 internal fun keepCrashLogEnd(log: ByteArray): ByteArray {

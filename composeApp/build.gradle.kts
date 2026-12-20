@@ -1,5 +1,6 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Properties
 
@@ -47,6 +48,107 @@ val driveSecretSource = tasks.register<DriveSecretSource>("driveSecretSource") {
     outputDir.set(layout.buildDirectory.dir("generated/driveSecret/kotlin"))
 }
 
+// Public Google Web OAuth Client ID (SPA, no client secret) and referrer-restricted Drive API key
+// for public "Shared with me" CORS downloads. Injected from local.properties or environment variables.
+abstract class WebConfigSource : DefaultTask() {
+    @get:Input abstract val webClientId: Property<String>
+    @get:Input abstract val webApiKey: Property<String>
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun write() {
+        fun esc(s: String) = s.map { if (it == '\\' || it == '"' || it == '$') "\\$it" else "$it" }.joinToString("")
+        val folder = outputDir.get().asFile.resolve("com/melanoxy/noteelus/data/drive")
+        folder.mkdirs()
+        folder.resolve("WebBuildConfig.kt").writeText(
+            "package com.melanoxy.noteelus.data.drive\n\n" +
+                "// Written by the build from local.properties or the environment\n" +
+                "internal const val GOOGLE_WEB_CLIENT_ID = \"${esc(webClientId.get())}\"\n" +
+                "internal const val GOOGLE_WEB_API_KEY = \"${esc(webApiKey.get())}\"\n"
+        )
+    }
+}
+
+val webConfigSource = tasks.register<WebConfigSource>("webConfigSource") {
+    val localPropertiesFile = rootProject.file("local.properties").takeIf { it.isFile }
+        ?: rootProject.projectDir.parentFile?.parentFile?.parentFile?.resolve("local.properties")?.takeIf { it.isFile }
+        ?: rootProject.file("local.properties")
+    fun prop(key: String) = providers.fileContents(rootProject.layout.projectDirectory.file(localPropertiesFile.absolutePath))
+        .asText.map { text ->
+            Properties().apply { load(text.reader()) }.getProperty(key).orEmpty().trim()
+        }.filter { it.isNotEmpty() }
+    webClientId.set(
+        prop("google.web.clientId")
+            .orElse(providers.environmentVariable("NOTEELUS_GOOGLE_WEB_CLIENT_ID").map { it.trim() })
+            .orElse("")
+    )
+    webApiKey.set(
+        prop("google.web.apiKey")
+            .orElse(providers.environmentVariable("NOTEELUS_GOOGLE_WEB_API_KEY").map { it.trim() })
+            .orElse("")
+    )
+    outputDir.set(layout.buildDirectory.dir("generated/webConfig/kotlin"))
+}
+
+// Fetches pinned @sqlite.org/sqlite-wasm and pdfjs-dist static browser assets into build/ so
+// third-party binaries are never committed to the private git repo.
+abstract class DownloadWebVendorAssets : DefaultTask() {
+    @get:Input abstract val sqliteWasmVersion: Property<String>
+    @get:Input abstract val pdfJsVersion: Property<String>
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun fetch() {
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        val sqliteDir = out.resolve("vendor/sqlite").apply { mkdirs() }
+        val pdfDir = out.resolve("vendor/pdfjs").apply { mkdirs() }
+        val script = """
+            import urllib.request, tarfile, io, os, sys
+            sqlite_ver, pdf_ver, sqlite_out, pdf_out = sys.argv[1:5]
+            def extract(url, prefix, dest, skip_names=()):
+                data = urllib.request.urlopen(url, timeout=60).read()
+                with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tf:
+                    for m in tf.getmembers():
+                        if not m.isfile() or not m.name.startswith(prefix):
+                            continue
+                        rel = m.name[len(prefix):]
+                        if "/" in rel or rel in skip_names or rel.endswith(".map"):
+                            continue
+                        target = os.path.join(dest, rel)
+                        with tf.extractfile(m) as src, open(target, "wb") as dst:
+                            dst.write(src.read())
+            extract(
+                f"https://registry.npmjs.org/@sqlite.org/sqlite-wasm/-/sqlite-wasm-{sqlite_ver}.tgz",
+                "package/dist/",
+                sqlite_out,
+                skip_names=("node.mjs", "index.d.mts", "LICENSE.md"),
+            )
+            extract(
+                f"https://registry.npmjs.org/pdfjs-dist/-/pdfjs-dist-{pdf_ver}.tgz",
+                "package/build/",
+                pdf_out,
+                skip_names=(),
+            )
+        """.trimIndent()
+        val proc = ProcessBuilder(
+            "python3", "-c", script,
+            sqliteWasmVersion.get(),
+            pdfJsVersion.get(),
+            sqliteDir.absolutePath,
+            pdfDir.absolutePath,
+        ).inheritIO().start()
+        val code = proc.waitFor()
+        check(code == 0) { "Failed to download web vendor assets (exit $code)" }
+    }
+}
+
+val downloadWebVendorAssets = tasks.register<DownloadWebVendorAssets>("downloadWebVendorAssets") {
+    sqliteWasmVersion.set("3.55.0-build1")
+    pdfJsVersion.set("6.5.438")
+    outputDir.set(layout.buildDirectory.dir("generated/webVendorResources"))
+}
+
 // The JavaFX modules the videos need, and the build of them for the machine that builds the app
 val javaFxModules = listOf("base", "graphics", "media")
 val javaFxPlatform = run {
@@ -92,11 +194,38 @@ kotlin {
             freeCompilerArgs.add("-Xbackend-threads=0")
         }
     }
-    
+
+    @OptIn(ExperimentalWasmDsl::class)
+    wasmJs {
+        browser {
+            commonWebpackConfig {
+                outputFileName = "noteelus.js"
+            }
+        }
+        binaries.executable()
+    }
+
+    @OptIn(ExperimentalKotlinGradlePluginApi::class)
+    applyDefaultHierarchyTemplate()
+
     sourceSets {
-        val desktopMain = getByName("desktopMain")
+        val nonWebMain by creating {
+            dependsOn(commonMain.get())
+            dependencies {
+                implementation(libs.sqlite.bundled)
+            }
+        }
+        val desktopMain = getByName("desktopMain").apply {
+            dependsOn(nonWebMain)
+        }
         val desktopTest = getByName("desktopTest")
         desktopMain.kotlin.srcDir(driveSecretSource.map { it.outputDir })
+        androidMain.get().dependsOn(nonWebMain)
+        iosMain.get().dependsOn(nonWebMain)
+
+        val wasmJsMain = getByName("wasmJsMain")
+        wasmJsMain.kotlin.srcDir(webConfigSource.map { it.outputDir })
+        wasmJsMain.resources.srcDir(downloadWebVendorAssets.map { it.outputDir })
 
         commonMain.dependencies {
             implementation(libs.compose.runtime)
@@ -120,15 +249,21 @@ kotlin {
             implementation(libs.navigationevent.compose)
             // Compottie (lottie)
             implementation(libs.compottie)
-            //Room
+            // Room
             implementation(libs.room.runtime)
-            implementation(libs.sqlite.bundled)
-            //kotkinx serialization
+            // Okio (explicitly declared for common + wasmJs in-memory filesystem)
+            implementation(libs.okio)
+            // kotlinx serialization
             implementation(libs.kotlinx.serialization.json)
             // coil
             implementation(libs.coil.compose)
             // ktor, the network of the api fences
             implementation(libs.ktor.client.core)
+        }
+
+        wasmJsMain.dependencies {
+            implementation(libs.sqlite.web)
+            implementation(libs.ktor.client.js)
         }
 
         iosMain.dependencies {
@@ -219,6 +354,7 @@ dependencies {
     add("kspDesktop", libs.room.compiler)
     add("kspIosArm64", libs.room.compiler)
     add("kspIosSimulatorArm64", libs.room.compiler)
+    add("kspWasmJs", libs.room.compiler)
 }
 
 val runtimeModules = rootProject.file("tools/installer/runtime-modules.txt").readLines()

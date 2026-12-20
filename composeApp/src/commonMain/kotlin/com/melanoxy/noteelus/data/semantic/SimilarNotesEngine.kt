@@ -273,7 +273,7 @@ class SimilarNotesEngine(
             val gf = fileByStored[row.ownerUuid] ?: continue
             val extracted = extractVectorAndModality(row, gf.isSealed, gf.containerUuid) ?: continue
             vectorsByStored.getOrPut(row.ownerUuid) { mutableListOf() }.add(extracted.first to 1f)
-            modalityByStored.putIfAbsent(row.ownerUuid, extracted.second)
+            if (row.ownerUuid !in modalityByStored) modalityByStored[row.ownerUuid] = extracted.second
         }
 
         val orderedNames = ArrayList<String>(vectorsByStored.size)

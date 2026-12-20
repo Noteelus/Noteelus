@@ -65,7 +65,7 @@ import noteelus.composeapp.generated.resources.phone_install_title
 import noteelus.composeapp.generated.resources.settings_close
 import org.jetbrains.compose.resources.stringResource
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
+import com.melanoxy.noteelus.utils.IoDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -85,7 +85,7 @@ fun PhoneInstallDialog(installer: PhoneInstaller, driveConnected: Boolean = fals
     // leaves meanwhile, so that the session it opened is closed rather than lost while it listens
     LaunchedEffect(opening) {
         withContext(NonCancellable) {
-            val session = withContext(Dispatchers.IO) { installer.open() }
+            val session = withContext(IoDispatcher) { installer.open() }
             // Back on the main thread, where the guide leaves
             opening.opened(session)
         }

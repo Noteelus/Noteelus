@@ -58,6 +58,7 @@ internal class CipherSuite(
     val aesGcm: AesGcm,
     val sha256: Sha256,
     val normalizer: PasswordNormalizer,
+    val suspendPbkdf2: (suspend (password: ByteArray, salt: ByteArray, iterations: Int, length: Int) -> ByteArray)? = null,
 )
 
 // This system's primitives, or null where it has none: iOS, whose CommonCrypto has no public GCM

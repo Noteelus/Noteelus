@@ -78,7 +78,7 @@
 }
 </script>
 <script>
-(function(){var r=document.documentElement,d=false;try{var s=localStorage.getItem("noteelus_theme");d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);}catch(_){d=!!(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);}if(d)r.setAttribute("data-theme","dark");var sm=(Math.min(window.innerWidth||screen.width||1024,860)-32)*Math.min(window.devicePixelRatio||1,2)<=800;window.__nlHeroSmall=sm;var hp="/assets/clips/split-live"+(d?"-dark":"")+(sm?"-720":"")+".webp?v=12";window.__nlHeroPoster=hp;var l=document.createElement("link");l.rel="preload";l.as="image";l.fetchPriority="high";l.href=hp;document.head.appendChild(l);try{var nm=function(t){if(!t)return"";var n=String(t).trim().replace(/_/g,"-").toLowerCase();return n==="zh"||n==="zh-cn"||n.indexOf("zh-hans")===0?"zh-CN":n==="pt"||n==="pt-br"||n.indexOf("pt-br-")===0?"pt-BR":n==="ru"||n.indexOf("ru-")===0?"ru":n==="es"||n.indexOf("es-")===0?"es":n==="fr"||n.indexOf("fr-")===0?"fr":n==="tr"||n.indexOf("tr-")===0?"tr":n==="en"||n.indexOf("en-")===0?"en":"";};var lg=nm(new URLSearchParams(location.search).get("lang"))||nm(localStorage.getItem("noteelus_lang"));if(!lg){var ls=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||"en"];for(var i=0;i<ls.length&&!lg;i++)lg=nm(ls[i]);}if(lg&&lg!=="en"){r.setAttribute("data-initial-lang","en");r.lang=lg;var sc=document.createElement("script");sc.src="/assets/i18n/"+lg+".js?v=23";sc.async=true;sc.setAttribute("data-i18n-bundle",lg);document.head.appendChild(sc);}}catch(_){}})();
+(function(){var r=document.documentElement,d=false;try{var s=localStorage.getItem("noteelus_theme");d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);}catch(_){d=!!(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);}if(d)r.setAttribute("data-theme","dark");var sm=(Math.min(window.innerWidth||screen.width||1024,860)-32)*Math.min(window.devicePixelRatio||1,2)<=800;window.__nlHeroSmall=sm;var hp="/assets/clips/split-live"+(d?"-dark":"")+(sm?"-720":"")+".webp?v=12";window.__nlHeroPoster=hp;var l=document.createElement("link");l.rel="preload";l.as="image";l.fetchPriority="high";l.href=hp;document.head.appendChild(l);try{var nm=function(t){if(!t)return"";var n=String(t).trim().replace(/_/g,"-").toLowerCase();return n==="zh"||n==="zh-cn"||n.indexOf("zh-hans")===0?"zh-CN":n==="pt"||n==="pt-br"||n.indexOf("pt-br-")===0?"pt-BR":n==="ru"||n.indexOf("ru-")===0?"ru":n==="es"||n.indexOf("es-")===0?"es":n==="fr"||n.indexOf("fr-")===0?"fr":n==="tr"||n.indexOf("tr-")===0?"tr":n==="en"||n.indexOf("en-")===0?"en":"";};var lg=nm(new URLSearchParams(location.search).get("lang"))||nm(localStorage.getItem("noteelus_lang"));if(!lg){var ls=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||"en"];for(var i=0;i<ls.length&&!lg;i++)lg=nm(ls[i]);}if(lg&&lg!=="en"){r.setAttribute("data-initial-lang","en");r.lang=lg;var sc=document.createElement("script");sc.src="/assets/i18n/"+lg+".js?v=24";sc.async=true;sc.setAttribute("data-i18n-bundle",lg);document.head.appendChild(sc);}}catch(_){}})();
 </script>
 <link rel="stylesheet" href="/assets/site.css?v=27">
 </head>
@@ -99,6 +99,10 @@
         <a class="nav-link" href="/community/" data-i18n-aria="nav.community" aria-label="Community" title="Community">
           <svg class="com-nav-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.8A1.8 1.8 0 0 1 4.3 2h7.4a1.8 1.8 0 0 1 1.8 1.8v5.4a1.8 1.8 0 0 1-1.8 1.8H6.6L3.4 13.7V11A1.8 1.8 0 0 1 2.5 9.2V3.8z"/></svg>
           <span data-i18n="nav.community">Community</span>
+        </a>
+        <a class="nav-link" href="/web/" data-i18n-aria="nav.web" aria-label="Noteelus Anywhere" title="Noteelus Anywhere">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12"/></svg>
+          <span data-i18n="nav.web">Anywhere</span>
         </a>
         <a class="nav-link top-coffee" href="https://ko-fi.com/noteelus" target="_blank" rel="noopener noreferrer" data-i18n-aria="foot.coffee" aria-label="Buy me a coffee" title="Buy me a coffee">
           <svg class="coffee-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5h8.5v4.2a3.3 3.3 0 0 1-3.3 3.3H5.8a3.3 3.3 0 0 1-3.3-3.3V5.5z"/><path d="M11 6.5h1.5a1.8 1.8 0 0 1 0 3.6H11"/><path d="M5.2 2.4c0 .9.6 1 .6 1.8M7.8 2.4c0 .9.6 1 .6 1.8"/></svg>
@@ -336,7 +340,7 @@
   <div>© 2026 Noteelus</div>
 </footer>
 
-<script src="/assets/i18n.js?v=23" defer></script>
+<script src="/assets/i18n.js?v=24" defer></script>
 <script src="/assets/site.js?v=19" defer></script>
 </body>
 </html>

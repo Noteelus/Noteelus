@@ -100,6 +100,11 @@
       Drive, Calendar, and Tasks data and credentials travel directly between the user's device and Google's APIs, are cached locally on the device for offline access, and are never sent to the developer, shared with third parties, sold, used for advertising, or used to train AI/ML models. Sign-in tokens stay locally on the device, and disconnecting Google Calendar in Settings immediately removes its OAuth token and clears cached calendar events and Google Tasks sync mappings on that device.
     </p>
 
+    <h2>Noteelus Anywhere (browser companion)</h2>
+    <p>
+      The optional WebAssembly companion hosted at <code>https://noteelus.github.io/web/</code> runs entirely in browser memory (RAM) with no Noteelus backend server. OAuth access tokens, synced notes, on-demand attachments, and unlocked container encryption keys (derived client-side via Web Crypto API) are never written to browser persistent storage and are wiped when you sign out or close the tab.
+    </p>
+
     <h2>Revoking access and Google API Limited Use</h2>
     <p>
       The user can disconnect in the app at any time and can also revoke access at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.

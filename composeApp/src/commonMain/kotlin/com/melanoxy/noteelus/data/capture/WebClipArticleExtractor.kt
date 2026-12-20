@@ -81,7 +81,7 @@ object WebClipArticleExtractor {
             val attrs = parseAttrs(match.groupValues[1])
             val key = (attrs["property"] ?: attrs["name"])?.lowercase()?.trim() ?: continue
             val content = attrs["content"]?.trim()?.takeIf { it.isNotEmpty() } ?: continue
-            result.putIfAbsent(key, decodeHtmlEntities(content))
+            if (key !in result) result[key] = decodeHtmlEntities(content)
         }
         return result
     }

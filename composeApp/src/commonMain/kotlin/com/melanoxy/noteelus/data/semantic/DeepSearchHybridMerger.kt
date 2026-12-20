@@ -59,7 +59,8 @@ object DeepSearchHybridMerger {
                 }
                 lexicalOccurrencesByNoteId.getOrPut(occ.noteId) { mutableListOf() }.add(occ)
                 if (occ.kind == DeepSearchResultKind.FILE && occ.fileStoredName != null) {
-                    fileLexicalRankByKey.putIfAbsent("${occ.noteId}:${occ.fileStoredName}", lexRank)
+                    val fileKey = "${occ.noteId}:${occ.fileStoredName}"
+                    if (fileKey !in fileLexicalRankByKey) fileLexicalRankByKey[fileKey] = lexRank
                 }
             }
         }
@@ -118,7 +119,7 @@ object DeepSearchHybridMerger {
         // Keep active space first as lexical does
         for (doc in scopedDocs) {
             val key = SpaceKey(doc.spaceId, doc.isSharedWithMe)
-            spaceOrder.putIfAbsent(key, doc)
+            if (key !in spaceOrder) spaceOrder[key] = doc
         }
 
         val matchingNoteIds = HashSet<Long>(lexical.matchingNoteIds)
@@ -225,7 +226,7 @@ object DeepSearchHybridMerger {
             totalOccurrences += occs.size
 
             val key = SpaceKey(doc.spaceId, doc.isSharedWithMe)
-            spaceOrder.putIfAbsent(key, doc)
+            if (key !in spaceOrder) spaceOrder[key] = doc
             val rrf = rrfScores[noteId] ?: 0.0
             blocksBySpace.getOrPut(key) { mutableListOf() }.add(rrf to occs)
         }

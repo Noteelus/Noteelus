@@ -18,6 +18,7 @@ compottie="2.3.3" # https://github.com/alexzhirkevich/compottie
 room = "3.0.3" # https://developer.android.com/kotlin/multiplatform/room
 ksp = "2.3.13" # https://kotlinlang.org/docs/ksp-quickstart.html
 sqlite = "2.7.1"
+okio = "3.18.2"
 javafx = "21.0.5" # the videos on the desktop: JavaFX Media, built per platform (composeApp/build.gradle.kts)
 kotlinxSerialization = "1.12.0" # https://github.com/Kotlin/kotlinx.serialization
 dbus-java = "5.2.2"
@@ -73,6 +74,8 @@ compottie = { module = "io.github.alexzhirkevich:compottie", version.ref = "comp
 room-runtime = { module = "androidx.room3:room3-runtime", version.ref = "room" }
 room-compiler = { module = "androidx.room3:room3-compiler", version.ref = "room" }
 sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqlite" }
+sqlite-web = { module = "androidx.sqlite:sqlite-web", version.ref = "sqlite" }
+okio = { module = "com.squareup.okio:okio", version.ref = "okio" }
 # kotlinx (Json)
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 # dbus
@@ -88,6 +91,7 @@ ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
 ktor-client-java = { module = "io.ktor:ktor-client-java", version.ref = "ktor" }
 ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
 ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
+ktor-client-js = { module = "io.ktor:ktor-client-js", version.ref = "ktor" }
 ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 # the Drive sign-in on Android, from Google's Maven
 play-services-auth = { module = "com.google.android.gms:play-services-auth", version.ref = "play-services-auth" }

@@ -259,7 +259,7 @@ class NoteEditorSession(
     var paneFocus: NoteePaneFocus? = null
 
     // The note offset last edited or focused in the rendered pane, for switching to the editor
-    @Volatile
+    @kotlin.concurrent.Volatile
     var lastPaneEdit: PaneEditLocation? = null
 
     fun recordPaneEdit(bufferId: Long, offset: Int) {

@@ -4,6 +4,7 @@
 #
 # Usage:
 #   tools/site/sync_public_repo.sh --dry-run    preview changes without pushing
+#   tools/site/sync_public_repo.sh --with-web   rebuild site/web/ first, then sync and push
 #   tools/site/sync_public_repo.sh              sync, commit, and push to noteelus/noteelus.github.io
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -11,11 +12,19 @@ cd "$(dirname "$0")/../.."
 PUBLIC_REPO="${PUBLIC_REPO:-https://github.com/Noteelus/noteelus.github.io.git}"
 SITE_SRC="site"
 DRY_RUN=false
-if [ "${1:-}" = "--dry-run" ]; then
-    DRY_RUN=true
-fi
+WITH_WEB=false
+for arg in "$@"; do
+    case "$arg" in
+        --dry-run) DRY_RUN=true ;;
+        --with-web) WITH_WEB=true ;;
+    esac
+done
 
 [ -d "$SITE_SRC" ] || { echo "Missing $SITE_SRC directory"; exit 1; }
+
+if $WITH_WEB; then
+    ./tools/site/build_web.sh
+fi
 
 # Rebuild guide, release notes HTML, and update manifest cleanly before syncing
 python3 "$SITE_SRC/scripts/build_guide.py"
@@ -53,8 +62,13 @@ if ! git clone --depth 1 "$PUBLIC_REPO" "$WORK/public" 2>/dev/null; then
     exit 1
 fi
 
-# Mirror site/ into the cloned public repo while preserving .git
-rsync -av --delete --exclude '.git' --exclude '.DS_Store' "$SITE_SRC"/ "$WORK/public"/
+# Mirror site/ into the cloned public repo while preserving .git.
+# If site/web/ was not built locally (it is gitignored), preserve any existing /web/ deployment.
+RSYNC_EXTRA=()
+if [ ! -f "$SITE_SRC/web/index.html" ]; then
+    RSYNC_EXTRA+=(--exclude 'web')
+fi
+rsync -av --delete --exclude '.git' --exclude '.DS_Store' "${RSYNC_EXTRA[@]}" "$SITE_SRC"/ "$WORK/public"/
 
 cd "$WORK/public"
 git status --short

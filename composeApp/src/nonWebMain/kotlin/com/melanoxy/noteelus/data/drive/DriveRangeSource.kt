@@ -32,7 +32,6 @@ private const val DEFAULT_MAX_PREFETCH_CONCURRENCY = 3
 private const val SEQUENTIAL_GAP_TOLERANCE_BYTES = 512 * 1024L
 private const val BACKWARD_OVERLAP_TOLERANCE_BYTES = 64 * 1024L
 private const val MAX_TRACK_CURSORS = 4 // tracks interleaved video/audio streams independently
-private const val DEFAULT_SEALED_PREFETCH_CHUNKS = 32 // 2 MiB pre-decryption read-ahead
 
 // Tracks an independent sequential read stream (e.g. interleaved video & audio tracks in MP4)
 // so jumping between tracks never resets sequential read-ahead.
@@ -520,7 +519,7 @@ private class SealedThreadSafeSource(
 
 private const val RANGE_TRANSIENT_RETRIES = 2
 
-internal fun SealedFileReader.asThreadSafeSource(
+internal fun SealedFileReader.asThreadSafeSourceWithPrefetch(
     prefetchChunks: Int = DEFAULT_SEALED_PREFETCH_CHUNKS,
 ): RandomAccessByteSource =
     SealedThreadSafeSource(reader = this, prefetchChunks = prefetchChunks)

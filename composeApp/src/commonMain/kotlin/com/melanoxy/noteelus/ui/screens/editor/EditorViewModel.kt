@@ -211,7 +211,7 @@ import com.melanoxy.noteelus.utils.platformIsDesktop
 import com.melanoxy.noteelus.utils.toIntRange
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
+import com.melanoxy.noteelus.utils.IoDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -1012,23 +1012,21 @@ class EditorViewModel : ViewModel(), KoinComponent {
     ): StoredAttachment? {
         if (batch != null) return batch.storeStream(name, extension, size, openStream)
         val vault = getKoin().getOrNull<ContainerVault>() ?: return null
-        val added = vault.sealNewFileFromStream(
+        val added = vault.sealNewFileFromSuspendStream(
             noteId = noteId,
             originalName = name,
             openSource = {
-                object : com.melanoxy.noteelus.data.cipher.ByteSource, AutoCloseable {
+                object : com.melanoxy.noteelus.data.cipher.SuspendByteSource, AutoCloseable {
                     private val input = openStream()
-                    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                    override suspend fun read(buffer: ByteArray, offset: Int, length: Int): Int {
                         if (length <= 0) return 0
-                        val read = kotlinx.coroutines.runBlocking {
-                            if (offset == 0) {
-                                input.readInto(buffer, length)
-                            } else {
-                                val tmp = ByteArray(length)
-                                val n = input.readInto(tmp, length)
-                                if (n > 0) tmp.copyInto(buffer, offset, 0, n)
-                                n
-                            }
+                        val read = if (offset == 0) {
+                            input.readInto(buffer, length)
+                        } else {
+                            val tmp = ByteArray(length)
+                            val n = input.readInto(tmp, length)
+                            if (n > 0) tmp.copyInto(buffer, offset, 0, n)
+                            n
                         }
                         return if (read <= 0) -1 else read
                     }
@@ -2278,7 +2276,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                         val outgoing = mutableListOf<EmailAttachment>()
                         var missingAny = false
                         var hasSealed = false
-                        withContext(Dispatchers.IO) {
+                        withContext(IoDispatcher) {
                             for (file in files) {
                                 if (file.isSealed) hasSealed = true
                                 val bytes = if (file.isSealed) {

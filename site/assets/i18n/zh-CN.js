@@ -12,6 +12,7 @@
     "nav.guide": "指南",
     "nav.community": "社区",
     "nav.download": "下载",
+    "nav.web": "Anywhere",
     "hero.platforms": "支持 macOS · Windows · Linux · Android · iPhone 即将推出",
     "hero.title": "纯文本笔记，悄然<em>焕发生机</em>。",
     "hero.sub": "一个安静、私密的笔记空间，容纳日常笔记、每周日程、预算、旅行地图与照片。数据保存在你自己的设备上，无需账号，无需服务器。",

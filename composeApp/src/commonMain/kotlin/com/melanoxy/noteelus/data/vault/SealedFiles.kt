@@ -6,6 +6,9 @@ import com.melanoxy.noteelus.data.cipher.OpenedFileSink
 import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
 import com.melanoxy.noteelus.data.drive.SEALED_FILE_EXTENSION
 import com.melanoxy.noteelus.data.drive.SEALED_POSTER_EXTENSION
+import com.melanoxy.noteelus.data.services.platformFileSystem
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okio.FileSystem
 import okio.Path
 import okio.Path.Companion.toPath
@@ -24,7 +27,7 @@ import kotlin.uuid.Uuid
 // under sealed/ with that name, which no file has, and the readers open it from the .nfile beside
 class SealedFiles(
     dataFolder: String,
-    private val fileSystem: FileSystem = FileSystem.SYSTEM,
+    private val fileSystem: FileSystem = platformFileSystem,
     private val beforeDelete: (Path) -> Unit = {},
 ) {
 
@@ -35,6 +38,7 @@ class SealedFiles(
 
     private class PathLockEntry {
         val lock = VaultLock()
+        val mutex = Mutex()
         var waiters = 0
     }
 
@@ -47,6 +51,19 @@ class SealedFiles(
         }
         return try {
             entry.lock.withLock(block)
+        } finally {
+            pathLocksGuard.withLock {
+                if (--entry.waiters == 0) pathLocks.remove(path)
+            }
+        }
+    }
+
+    private suspend inline fun <T> withPathMutex(path: Path, block: () -> T): T {
+        val entry = pathLocksGuard.withLock {
+            pathLocks.getOrPut(path) { PathLockEntry() }.also { it.waiters++ }
+        }
+        return try {
+            entry.mutex.withLock { block() }
         } finally {
             pathLocksGuard.withLock {
                 if (--entry.waiters == 0) pathLocks.remove(path)
@@ -577,7 +594,23 @@ class SealedFiles(
         }
     }
 
+    suspend fun <T> writeWholeSuspend(path: Path, write: suspend (ByteSink) -> T): T = withPathMutex(path) {
+        path.parent?.let { fileSystem.createDirectories(it) }
+        val part = "$path.part".toPath()
+        try {
+            val result = fileSystem.sink(part).buffer().use { sink -> write(ByteSink { buffer, offset, length -> sink.write(buffer, offset, length) }) }
+            fileSystem.atomicMove(part, path)
+            result
+        } catch (failure: Throwable) {
+            fileSystem.delete(part, mustExist = false)
+            throw failure
+        }
+    }
+
     fun <T> read(path: Path, read: (ByteSource) -> T): T =
+        fileSystem.source(path).buffer().use { source -> read(ByteSource { buffer, offset, length -> source.read(buffer, offset, length) }) }
+
+    suspend fun <T> readSuspend(path: Path, read: suspend (ByteSource) -> T): T =
         fileSystem.source(path).buffer().use { source -> read(ByteSource { buffer, offset, length -> source.read(buffer, offset, length) }) }
 
     fun openRandomAccess(path: Path): RandomAccessByteSource {

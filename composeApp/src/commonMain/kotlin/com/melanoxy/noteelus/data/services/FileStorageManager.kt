@@ -42,7 +42,7 @@ interface FileStorageManager {
     // (docs/design/note-files.md). One listing and one size per file, nothing read
     suspend fun storedFileSizes(): Map<String, Long> = withContext(Dispatchers.Default) {
         val folder = getStoragePath().toPath()
-        val system = FileSystem.SYSTEM
+        val system = platformFileSystem
         if (!system.exists(folder)) return@withContext emptyMap()
         system.list(folder).mapNotNull { path ->
             val metadata = system.metadataOrNull(path) ?: return@mapNotNull null
@@ -53,7 +53,7 @@ interface FileStorageManager {
     // order for a file with no row on this device (one that came from Drive). Nothing read
     suspend fun storedFileTimes(): Map<String, Long> = withContext(Dispatchers.Default) {
         val folder = getStoragePath().toPath()
-        val system = FileSystem.SYSTEM
+        val system = platformFileSystem
         if (!system.exists(folder)) return@withContext emptyMap()
         system.list(folder).mapNotNull { path ->
             val metadata = system.metadataOrNull(path) ?: return@mapNotNull null
@@ -73,7 +73,7 @@ interface FileStorageManager {
 
     suspend fun saveTempFile(fileName: String, data: ByteArray): String = withContext(Dispatchers.Default) {
         requirePlainFileName(fileName)
-        val system = FileSystem.SYSTEM
+        val system = platformFileSystem
         val folder = getTempStoragePath().toPath()
         system.createDirectories(folder)
         val target = folder / fileName
@@ -110,7 +110,7 @@ interface FileStorageManager {
     // Moves a verified temp file into permanent storage without loading it into memory.
     suspend fun promoteTempFile(fileName: String): String? = withContext(Dispatchers.Default) {
         requirePlainFileName(fileName)
-        val system = FileSystem.SYSTEM
+        val system = platformFileSystem
         val temp = getTempStoragePath().toPath() / fileName
         if (!system.exists(temp)) return@withContext null
         val target = getStoragePath().toPath() / fileName
@@ -128,7 +128,7 @@ interface FileStorageManager {
             val tempPath = getTempStoragePath()
             releaseFilesIn(tempPath)
             val folder = tempPath.toPath()
-            val system = FileSystem.SYSTEM
+            val system = platformFileSystem
             if (system.exists(folder)) {
                 runCatching { system.deleteRecursively(folder, mustExist = false) }
             }
@@ -149,7 +149,7 @@ interface FileStorageManager {
 
     suspend fun posterMillisOf(storedName: String): Long? = withContext(Dispatchers.Default) {
         requirePlainFileName(storedName)
-        val system = FileSystem.SYSTEM
+        val system = platformFileSystem
         val target = getPosterStoragePath().toPath() / "$storedName.jpg"
         if (!system.exists(target)) return@withContext null
         runCatching {
@@ -169,7 +169,7 @@ interface FileStorageManager {
     suspend fun savePosterFile(storedName: String, data: ByteArray, posterMillis: Long? = null): String = withContext(Dispatchers.Default) {
         requirePlainFileName(storedName)
         val payload = if (posterMillis != null) withPosterMillisMarker(data, posterMillis) else data
-        val system = FileSystem.SYSTEM
+        val system = platformFileSystem
         val folder = getPosterStoragePath().toPath()
         system.createDirectories(folder)
         val target = folder / "$storedName.jpg"
@@ -186,7 +186,7 @@ interface FileStorageManager {
 
     suspend fun prunePosterFiles(keepUuids: Set<String>) {
         withContext(Dispatchers.Default) {
-            val system = FileSystem.SYSTEM
+            val system = platformFileSystem
             val folder = getPosterStoragePath().toPath()
             if (!system.exists(folder)) return@withContext
             val entries = runCatching { system.list(folder) }.getOrNull() ?: return@withContext
@@ -212,7 +212,7 @@ interface FileStorageManager {
 
     suspend fun readWaveformFile(storedName: String): AudioWaveform? = withContext(Dispatchers.Default) {
         requirePlainFileName(storedName)
-        val system = FileSystem.SYSTEM
+        val system = platformFileSystem
         val target = getWaveformStoragePath().toPath() / "$storedName.wave"
         if (!system.exists(target)) return@withContext null
         runCatching {
@@ -224,7 +224,7 @@ interface FileStorageManager {
     suspend fun saveWaveformFile(storedName: String, waveform: AudioWaveform): String = withContext(Dispatchers.Default) {
         requirePlainFileName(storedName)
         val payload = encodeAudioWaveform(waveform)
-        val system = FileSystem.SYSTEM
+        val system = platformFileSystem
         val folder = getWaveformStoragePath().toPath()
         system.createDirectories(folder)
         val target = folder / "$storedName.wave"
@@ -249,7 +249,7 @@ interface FileStorageManager {
         val total = source.size
         if (total <= 0L || total > maxBytes) return@withContext null
         val ext = storedName.substringAfterLast('.', "").takeIf { PLAIN_EXTENSION.matches(it) } ?: "bin"
-        val system = FileSystem.SYSTEM
+        val system = platformFileSystem
         val folder = getTempStoragePath().toPath()
         system.createDirectories(folder)
         val target = folder / "wf_$randomUUID.$ext"
@@ -283,7 +283,7 @@ interface FileStorageManager {
 
     suspend fun readNoteSnapshotsJson(key: String): String? = withContext(Dispatchers.Default) {
         requirePlainFileName(key)
-        val system = FileSystem.SYSTEM
+        val system = platformFileSystem
         val target = getNoteSnapshotsPath().toPath() / "$key.json"
         if (!system.exists(target)) return@withContext null
         runCatching { system.read(target) { readUtf8() } }.getOrNull()
@@ -292,7 +292,7 @@ interface FileStorageManager {
     suspend fun writeNoteSnapshotsJson(key: String, json: String) {
         withContext(Dispatchers.Default) {
             requirePlainFileName(key)
-            val system = FileSystem.SYSTEM
+            val system = platformFileSystem
             val folder = getNoteSnapshotsPath().toPath()
             system.createDirectories(folder)
             val target = folder / "$key.json"
@@ -310,7 +310,7 @@ interface FileStorageManager {
     suspend fun deleteNoteSnapshots(key: String) {
         withContext(Dispatchers.Default) {
             requirePlainFileName(key)
-            val system = FileSystem.SYSTEM
+            val system = platformFileSystem
             val target = getNoteSnapshotsPath().toPath() / "$key.json"
             if (system.exists(target)) {
                 runCatching { system.delete(target, mustExist = false) }

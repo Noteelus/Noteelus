@@ -65,7 +65,7 @@ import kotlin.io.encoding.Base64
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
+import com.melanoxy.noteelus.utils.IoDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Job
@@ -813,7 +813,7 @@ class ContainerVault(
             if (isOpen(container.uuid)) return@withLock VaultAnswer.Done
             waiting(container.uuid)?.let { return@withLock it }
             val (keyFile, opening) = withContext(Dispatchers.Default) {
-                firstThatOpens(container.uuid) { cipher.openKeyFile(it, container.uuid, password) }
+                firstThatOpens(container.uuid) { cipher.openKeyFileSuspend(it, container.uuid, password) }
             } ?: return@withLock VaultAnswer.KeyFileDamaged
             answerOf(container.uuid, opening) { key ->
                 adoptIfDrives(container.uuid, keyFile)
@@ -833,7 +833,7 @@ class ContainerVault(
             val container = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return@withLock VaultAnswer.NotThere
             waiting(container.uuid)?.let { return@withLock it }
             val change = withContext(Dispatchers.Default) {
-                firstThatChanges(container.uuid) { cipher.resetPassword(it, container.uuid, recoveryKey, newPassword, now()) }
+                firstThatChanges(container.uuid) { cipher.resetPasswordSuspend(it, container.uuid, recoveryKey, newPassword, now()) }
             } ?: return@withLock VaultAnswer.KeyFileDamaged
             val wasOpen = isOpen(container.uuid)
             changeAnswerOf(container, change, open = true).also { if (it == VaultAnswer.Done && !wasOpen) unlocked = container }
@@ -848,7 +848,7 @@ class ContainerVault(
         val container = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return@withLock VaultAnswer.NotThere
         waiting(container.uuid)?.let { return@withLock it }
         val change = withContext(Dispatchers.Default) {
-            firstThatChanges(container.uuid) { cipher.changePassword(it, container.uuid, current, newPassword, now()) }
+            firstThatChanges(container.uuid) { cipher.changePasswordSuspend(it, container.uuid, current, newPassword, now()) }
         } ?: return@withLock VaultAnswer.KeyFileDamaged
         changeAnswerOf(container, change, open = false)
     }
@@ -859,7 +859,7 @@ class ContainerVault(
         val container = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return@withLock VaultAnswer.NotThere
         waiting(container.uuid)?.let { return@withLock it }
         val change = withContext(Dispatchers.Default) {
-            firstThatChanges(container.uuid) { cipher.resetPassword(it, container.uuid, recoveryKey, newPassword, now()) }
+            firstThatChanges(container.uuid) { cipher.resetPasswordSuspend(it, container.uuid, recoveryKey, newPassword, now()) }
         } ?: return@withLock VaultAnswer.KeyFileDamaged
         changeAnswerOf(container, change, open = false)
     }
@@ -1000,7 +1000,7 @@ class ContainerVault(
             val container = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return@withLock SystemVaultAnswer.Refused(VaultAnswer.NotThere)
             waiting(container.uuid)?.let { return@withLock SystemVaultAnswer.Refused(it) }
             val change = withContext(Dispatchers.Default) {
-                firstThatChanges(container.uuid) { cipher.resetPassword(it, container.uuid, recoveryKey, newPassword, now()) }
+                firstThatChanges(container.uuid) { cipher.resetPasswordSuspend(it, container.uuid, recoveryKey, newPassword, now()) }
             } ?: return@withLock SystemVaultAnswer.Refused(VaultAnswer.KeyFileDamaged)
             when (change) {
                 is KeyFileChange.Changed -> {
@@ -1128,7 +1128,7 @@ class ContainerVault(
             val container = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return@withLock VaultAnswer.NotThere
             waiting(container.uuid)?.let { return@withLock it }
             val (keyFile, opening) = withContext(Dispatchers.Default) {
-                firstThatOpens(container.uuid) { cipher.openKeyFile(it, container.uuid, password) }
+                firstThatOpens(container.uuid) { cipher.openKeyFileSuspend(it, container.uuid, password) }
             } ?: return@withLock VaultAnswer.KeyFileDamaged
             answerOf(container.uuid, opening) { key ->
                 adoptIfDrives(container.uuid, keyFile)
@@ -1191,7 +1191,7 @@ class ContainerVault(
             // This device's key: the open one, or its password's
             val here: ContainerKey = held ?: run {
                 val password = thisPassword ?: return@withLock MergeAnswer.WrongHere(0)
-                val opening = withContext(Dispatchers.Default) { cipher.openKeyFile(ownKeyFile, container.uuid, password) }
+                val opening = withContext(Dispatchers.Default) { cipher.openKeyFileSuspend(ownKeyFile, container.uuid, password) }
                 when (opening) {
                     is KeyFileOpening.Opened -> opening.key
                     KeyFileOpening.Wrong -> return@withLock (failed(container.uuid) as VaultAnswer.Wrong).let { MergeAnswer.WrongHere(it.retryAtMillis) }
@@ -1204,7 +1204,7 @@ class ContainerVault(
             val theirs = withContext(Dispatchers.Default) {
                 when {
                     otherRecovery != null -> cipher.openKeyFile(first.text, container.uuid, otherRecovery)
-                    else -> cipher.openKeyFile(first.text, container.uuid, otherPassword ?: thisPassword ?: CharArray(0))
+                    else -> cipher.openKeyFileSuspend(first.text, container.uuid, otherPassword ?: thisPassword ?: CharArray(0))
                 }
             }
             val firstKey = when (theirs) {
@@ -1423,51 +1423,15 @@ class ContainerVault(
     // thrown away by the caller with the merge's other copies. Each chunk is wiped once sealed
     internal suspend fun resealStreaming(
         cipher: ContainerCipher, files: SealedFiles, source: okio.Path, staged: okio.Path, from: ContainerKey, to: ContainerKey, fileUuid: String,
-    ): FileOpening = coroutineScope {
-        val chunks = kotlinx.coroutines.channels.Channel<ByteArray>(capacity = 4)
-        val opening = async(Dispatchers.IO) {
-            try {
-                files.read(source) { input ->
-                    cipher.openFile(from, fileUuid, input, object : com.melanoxy.noteelus.data.cipher.OpenedFileSink {
-                        override fun write(buffer: ByteArray, offset: Int, length: Int) {
-                            val chunk = buffer.copyOfRange(offset, offset + length)
-                            kotlinx.coroutines.runBlocking { chunks.send(chunk) }
-                        }
-
-                        // The sealer stops at the channel's end, short: the caller throws its copy away
-                        override fun discard() {}
-                    })
-                }
-            } finally {
-                chunks.close()
-            }
+    ): FileOpening = withContext(IoDispatcher) {
+        val sink = files.openedSink(staged)
+        val opening = files.read(source) { input ->
+            cipher.resealFile(from, to, fileUuid, input, sink)
         }
-        try {
-            withContext(Dispatchers.IO) {
-                var chunk: ByteArray? = null
-                var at = 0
-                val pulled = com.melanoxy.noteelus.data.cipher.ByteSource { buffer, offset, length ->
-                    while (chunk == null || at >= chunk!!.size) {
-                        chunk?.fill(0)
-                        chunk = kotlinx.coroutines.runBlocking { chunks.receiveCatching().getOrNull() } ?: return@ByteSource -1
-                        at = 0
-                    }
-                    val current = checkNotNull(chunk)
-                    minOf(length, current.size - at).also { current.copyInto(buffer, offset, at, at + it); at += it }
-                }
-                try {
-                    files.writeWhole(staged) { sink -> cipher.sealFile(to, fileUuid, pulled, sink) }
-                } finally {
-                    chunk?.fill(0)
-                }
-            }
-        } catch (e: Throwable) {
-            // The opener waits on a full channel: it is let go, then its answer is not needed
-            chunks.cancel()
-            runCatching { opening.await() }
-            throw e
+        if (opening is FileOpening.Opened) {
+            sink.putInPlace()
         }
-        opening.await()
+        opening
     }
 
     fun archivedKeyFilesOf(containerUuid: String): List<String> =
@@ -1560,7 +1524,7 @@ class ContainerVault(
                         var openedForCandidate = false
                         for (pw in passwords) {
                             if (pw.isEmpty()) continue
-                            when (val opening = cipher.openKeyFile(candidateText, factUuid, pw)) {
+                            when (val opening = cipher.openKeyFileSuspend(candidateText, factUuid, pw)) {
                                 is KeyFileOpening.Opened -> {
                                     ownedKeys += opening.key
                                     openedForCandidate = true
@@ -1695,7 +1659,7 @@ class ContainerVault(
 
     // The first key file that opens, with its opening; when none does, the most telling answer: a
     // wrong password before a newer format before a damaged file
-    private suspend fun firstThatOpens(containerUuid: String, open: (String) -> KeyFileOpening): Pair<String, KeyFileOpening>? {
+    private suspend fun firstThatOpens(containerUuid: String, open: suspend (String) -> KeyFileOpening): Pair<String, KeyFileOpening>? {
         val keyFiles = keyFilesToTry(containerUuid) ?: return null
         val tried = mutableListOf<Pair<String, KeyFileOpening>>()
         for (keyFile in keyFiles) {
@@ -1706,7 +1670,7 @@ class ContainerVault(
         return tried.minBy { (_, opening) -> listOf(KeyFileOpening.Wrong, KeyFileOpening.NewerFormat, KeyFileOpening.Damaged).indexOf(opening) }
     }
 
-    private suspend fun firstThatChanges(containerUuid: String, change: (String) -> KeyFileChange): KeyFileChange? {
+    private suspend fun firstThatChanges(containerUuid: String, change: suspend (String) -> KeyFileChange): KeyFileChange? {
         val keyFiles = keyFilesToTry(containerUuid) ?: return null
         val tried = mutableListOf<KeyFileChange>()
         for (keyFile in keyFiles) {
@@ -2046,7 +2010,7 @@ class ContainerVault(
         val cipher = cipher ?: return@withContext Preparation.Refused(VaultAnswer.Unavailable)
         val container = dao.container(containerId)?.takeIf { !it.isEncrypted } ?: return@withContext Preparation.Refused(VaultAnswer.NotThere)
         if (dao.conflictCount(dao.notesOfContainer(container.id).map { it.uuid }) > 0) return@withContext Preparation.Refused(VaultAnswer.ConflictsFirst)
-        val made = withContext(Dispatchers.Default) { cipher.newKey(container.uuid, password, now()) }
+        val made = withContext(Dispatchers.Default) { cipher.newKeySuspend(container.uuid, password, now()) }
         Preparation.Prepared(PreparedEncryption(containerId, made))
     }
 
@@ -2059,7 +2023,7 @@ class ContainerVault(
         val verification = systemUnlock.verify(reason)
         if (verification != SystemAnswer.Verified) return@withContext SystemPreparation.NotVerified(verification)
         val stillPlain = dao.container(containerId)?.takeIf { !it.isEncrypted } ?: return@withContext SystemPreparation.Refused(VaultAnswer.NotThere)
-        val made = withContext(Dispatchers.Default) { cipher.newKey(stillPlain.uuid, password, now()) }
+        val made = withContext(Dispatchers.Default) { cipher.newKeySuspend(stillPlain.uuid, password, now()) }
         SystemPreparation.Prepared(PreparedEncryption(containerId, made, saveBiometric = true))
     }
 
@@ -2214,7 +2178,7 @@ class ContainerVault(
         val container = dao.container(containerId)?.takeIf { it.isEncrypted && !it.isKeychain } ?: return@withLock VaultAnswer.NotThere
         waiting(container.uuid)?.let { return@withLock it }
         val (keyFile, opening) = withContext(Dispatchers.Default) {
-            firstThatOpens(container.uuid) { cipher.openKeyFile(it, container.uuid, password) }
+            firstThatOpens(container.uuid) { cipher.openKeyFileSuspend(it, container.uuid, password) }
         } ?: return@withLock VaultAnswer.KeyFileDamaged
         val key = when (opening) {
             is KeyFileOpening.Opened -> opening.key.also { succeeded(container.uuid) }
@@ -2619,6 +2583,45 @@ class ContainerVault(
                     val source = openSource()
                     try {
                         cipher.sealFile(key, uuid, source, sink)
+                    } finally {
+                        runCatching { (source as? AutoCloseable)?.close() }
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (t: Throwable) {
+                if (t !is ContainerLockedException) {
+                    AppDiagnostics.recordError(
+                        tag = "vault",
+                        event = "seal_stream_failed",
+                        details = "ext=${AppDiagnostics.safeExtensionOf(originalName)}",
+                        throwable = t,
+                    )
+                }
+                throw t
+            }
+        }
+        return AddedFile(storedName, wasThere = false)
+    }
+
+    suspend fun sealNewFileFromSuspendStream(
+        noteId: Long?,
+        originalName: String,
+        openSource: () -> com.melanoxy.noteelus.data.cipher.SuspendByteSource,
+        draftPlace: NotePlace? = null,
+    ): AddedFile? {
+        val container = (if (noteId != null) dao.encryptedContainerOfNote(noteId) else draftPlace?.let { containerOf(it) }) ?: return null
+        val files = files ?: throw IllegalStateException("no folder for the sealed files")
+        val cipher = cipher ?: throw IllegalStateException("no cipher on this system")
+        val key = mutex.withLock { keys[container.uuid]?.takeIf { container.uuid !in removing } } ?: throw ContainerLockedException()
+        val storedName = storageFileName(originalName)
+        val uuid = checkNotNull(uuidPartOf(storedName))
+        withContext(Dispatchers.Default) {
+            try {
+                files.writeWholeSuspend(checkNotNull(files.sealedFile(container.uuid, storedName))) { sink ->
+                    val source = openSource()
+                    try {
+                        cipher.sealFileSuspend(key, uuid, source, sink)
                     } finally {
                         runCatching { (source as? AutoCloseable)?.close() }
                     }
@@ -3511,7 +3514,7 @@ class ContainerVault(
     ): KeychainPreparation = withContext(NonCancellable) {
         val cipher = cipher ?: return@withContext KeychainPreparation.Refused(VaultAnswer.Unavailable)
         val uuid = Uuid.random().toString()
-        val made = withContext(Dispatchers.Default) { cipher.newKey(uuid, password, now()) }
+        val made = withContext(Dispatchers.Default) { cipher.newKeySuspend(uuid, password, now()) }
         KeychainPreparation.Prepared(PreparedKeychainCreation(name, color, spaceId, uuid, made))
     }
 
@@ -3527,7 +3530,7 @@ class ContainerVault(
         val verification = systemUnlock.verify(reason)
         if (verification != SystemAnswer.Verified) return@withContext SystemKeychainPreparation.NotVerified(verification)
         val uuid = Uuid.random().toString()
-        val made = withContext(Dispatchers.Default) { cipher.newKey(uuid, password, now()) }
+        val made = withContext(Dispatchers.Default) { cipher.newKeySuspend(uuid, password, now()) }
         SystemKeychainPreparation.Prepared(
             PreparedKeychainCreation(name, color, spaceId, uuid, made, saveBiometric = true)
         )

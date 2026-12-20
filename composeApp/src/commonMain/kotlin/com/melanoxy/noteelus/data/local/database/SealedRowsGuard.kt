@@ -2,7 +2,6 @@ package com.melanoxy.noteelus.data.local.database
 
 import androidx.room3.RoomDatabase
 import androidx.sqlite.SQLiteConnection
-import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.execSQL
 
 // The rule of encrypted containers that the database itself keeps (docs/design/encrypted-
@@ -60,13 +59,4 @@ internal object SealedRowsGuard : RoomDatabase.Callback() {
     override suspend fun onOpen(connection: SQLiteConnection) {
         SEALED_ROW_TRIGGERS.forEach { connection.execSQL(it) }
     }
-}
-
-// Every connection zeroes the pages it frees (PRAGMA secure_delete), so that a text sealed over or
-// deleted leaves no copy in the file's free pages. Per connection: SQLite forgets it with each one
-internal class SecureDeleteDriver(private val driver: SQLiteDriver) : SQLiteDriver {
-    override val hasConnectionPool: Boolean get() = driver.hasConnectionPool
-
-    override fun open(fileName: String): SQLiteConnection =
-        driver.open(fileName).also { it.execSQL("PRAGMA secure_delete = ON") }
 }

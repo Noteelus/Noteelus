@@ -69,6 +69,13 @@ class ContainerKey internal constructor(val containerUuid: String, bytes: ByteAr
         return result
     }
 
+    internal suspend fun <T> withBytesSuspend(use: suspend (ByteArray) -> T): T {
+        checkWhole()
+        val result = use(key)
+        checkWhole()
+        return result
+    }
+
     internal fun checkWhole() = check(!wiped) { "the container key was wiped" }
 
     // Whether both are the same key of the same container: how a key file that came from elsewhere

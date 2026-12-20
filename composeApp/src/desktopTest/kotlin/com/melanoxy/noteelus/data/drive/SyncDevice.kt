@@ -44,6 +44,7 @@ class SyncDevice(
     // of its own, and Drive's sealed pass, as the app always has. Without it the device is an app
     // from before lot K5: it never sees a sealed item
     encrypts: Boolean = true,
+    forceOnlineOnlyMedia: Boolean = false,
 ) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val dataFolder: File? = if (encrypts) createTempDirectory("device").toFile() else null
@@ -65,6 +66,7 @@ class SyncDevice(
         vault = vault, database = if (encrypts) database else null, settlesAtUnlock = false,
         captureVideoPoster = { filePath, storedName -> onCaptureVideoPoster?.invoke(filePath, storedName) },
         versionHistory = versionHistory,
+        forceOnlineOnlyMedia = forceOnlineOnlyMedia,
     )
 
     // A sync of the notes, then a pass of their files

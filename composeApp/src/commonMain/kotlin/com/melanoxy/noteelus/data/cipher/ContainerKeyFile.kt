@@ -129,6 +129,32 @@ internal class KeyFiles(private val suite: CipherSuite, private val iterations: 
         return NewContainerKey(ContainerKey(container, key), text, recovery)
     }
 
+    suspend fun makeSuspend(containerUuid: String, password: CharArray, nowMillis: Long): NewContainerKey {
+        requireAPassword(password)
+        val container = canonicalUuid(containerUuid)
+        val key = suite.random.nextBytes(KEY_BYTES)
+        check(key.size == KEY_BYTES) { "the random source gave a key of another size" }
+        val recovery = RecoveryKey.random(suite.random)
+        val recoveryWrapKey = recoveryWrapKey(recovery, container)
+        val recoveryWrap = try {
+            sealPiece(suite, recoveryWrapKey, wrapAssociatedData(container, RECOVERY_WRAP), key)
+        } catch (failure: Throwable) {
+            key.fill(0)
+            recovery.wipe()
+            throw failure
+        } finally {
+            recoveryWrapKey.fill(0)
+        }
+        val text = try {
+            writeWithPasswordSuspend(container, key, password, Base64.encode(recoveryWrap), nowMillis)
+        } catch (failure: Throwable) {
+            key.fill(0)
+            recovery.wipe()
+            throw failure
+        }
+        return NewContainerKey(ContainerKey(container, key), text, recovery)
+    }
+
     fun open(keyFile: String, containerUuid: String, password: CharArray): KeyFileOpening {
         val file = when (val read = read(keyFile, containerUuid)) {
             is Read.Whole -> read.file
@@ -136,6 +162,20 @@ internal class KeyFiles(private val suite: CipherSuite, private val iterations: 
             Read.NewerFormat -> return KeyFileOpening.NewerFormat
         }
         val wrapKey = passwordWrapKey(password, file.salt, file.iterations)
+        try {
+            return opening(file, openPiece(suite, wrapKey, wrapAssociatedData(file.container, PASSWORD_WRAP), file.passwordWrap))
+        } finally {
+            wrapKey.fill(0)
+        }
+    }
+
+    suspend fun openSuspend(keyFile: String, containerUuid: String, password: CharArray): KeyFileOpening {
+        val file = when (val read = read(keyFile, containerUuid)) {
+            is Read.Whole -> read.file
+            Read.Damaged -> return KeyFileOpening.Damaged
+            Read.NewerFormat -> return KeyFileOpening.NewerFormat
+        }
+        val wrapKey = passwordWrapKeySuspend(password, file.salt, file.iterations)
         try {
             return opening(file, openPiece(suite, wrapKey, wrapAssociatedData(file.container, PASSWORD_WRAP), file.passwordWrap))
         } finally {
@@ -177,10 +217,20 @@ internal class KeyFiles(private val suite: CipherSuite, private val iterations: 
         return rewrapped(keyFile, open(keyFile, containerUuid, current), newPassword, nowMillis)
     }
 
+    suspend fun changePasswordSuspend(keyFile: String, containerUuid: String, current: CharArray, newPassword: CharArray, nowMillis: Long): KeyFileChange {
+        requireAPassword(newPassword)
+        return rewrappedSuspend(keyFile, openSuspend(keyFile, containerUuid, current), newPassword, nowMillis)
+    }
+
     // The recovery key opens it, and a new password is chosen; the recovery key stays the same
     fun resetPassword(keyFile: String, containerUuid: String, recoveryKey: RecoveryKey, newPassword: CharArray, nowMillis: Long): KeyFileChange {
         requireAPassword(newPassword)
         return rewrapped(keyFile, open(keyFile, containerUuid, recoveryKey), newPassword, nowMillis)
+    }
+
+    suspend fun resetPasswordSuspend(keyFile: String, containerUuid: String, recoveryKey: RecoveryKey, newPassword: CharArray, nowMillis: Long): KeyFileChange {
+        requireAPassword(newPassword)
+        return rewrappedSuspend(keyFile, open(keyFile, containerUuid, recoveryKey), newPassword, nowMillis)
     }
 
     // A container under an empty password would be sealed under nothing. How long a password must
@@ -212,6 +262,18 @@ internal class KeyFiles(private val suite: CipherSuite, private val iterations: 
         // Read again only for its recovery wrap: the file opened a moment ago, so it is whole
         val file = (read(keyFile, key.containerUuid) as Read.Whole).file
         val text = key.withBytes { writeWithPassword(key.containerUuid, it, newPassword, Base64.encode(file.recoveryWrap), nowMillis) }
+        return KeyFileChange.Changed(text, key)
+    }
+
+    private suspend fun rewrappedSuspend(keyFile: String, opening: KeyFileOpening, newPassword: CharArray, nowMillis: Long): KeyFileChange {
+        val key = when (opening) {
+            is KeyFileOpening.Opened -> opening.key
+            KeyFileOpening.Wrong -> return KeyFileChange.Wrong
+            KeyFileOpening.Damaged -> return KeyFileChange.Damaged
+            KeyFileOpening.NewerFormat -> return KeyFileChange.NewerFormat
+        }
+        val file = (read(keyFile, key.containerUuid) as Read.Whole).file
+        val text = key.withBytesSuspend { writeWithPasswordSuspend(key.containerUuid, it, newPassword, Base64.encode(file.recoveryWrap), nowMillis) }
         return KeyFileChange.Changed(text, key)
     }
 
@@ -251,6 +313,24 @@ internal class KeyFiles(private val suite: CipherSuite, private val iterations: 
         val salt = suite.random.nextBytes(SALT_BYTES)
         check(salt.size == SALT_BYTES) { "the random source gave a salt of another size" }
         val wrapKey = passwordWrapKey(password, salt, iterations)
+        return finalizeKeyFileText(container, key, salt, wrapKey, recoveryWrap, nowMillis)
+    }
+
+    private suspend fun writeWithPasswordSuspend(container: String, key: ByteArray, password: CharArray, recoveryWrap: String, nowMillis: Long): String {
+        val salt = suite.random.nextBytes(SALT_BYTES)
+        check(salt.size == SALT_BYTES) { "the random source gave a salt of another size" }
+        val wrapKey = passwordWrapKeySuspend(password, salt, iterations)
+        return finalizeKeyFileText(container, key, salt, wrapKey, recoveryWrap, nowMillis)
+    }
+
+    private fun finalizeKeyFileText(
+        container: String,
+        key: ByteArray,
+        salt: ByteArray,
+        wrapKey: ByteArray,
+        recoveryWrap: String,
+        nowMillis: Long,
+    ): String {
         val passwordWrap = try {
             sealPiece(suite, wrapKey, wrapAssociatedData(container, PASSWORD_WRAP), key)
         } finally {
@@ -269,6 +349,20 @@ internal class KeyFiles(private val suite: CipherSuite, private val iterations: 
         val bytes = passwordBytes(suite.normalizer, password)
         try {
             return pbkdf2HmacSha256(suite.sha256, bytes, salt, iterations, KEY_BYTES)
+        } finally {
+            bytes.fill(0)
+        }
+    }
+
+    private suspend fun passwordWrapKeySuspend(password: CharArray, salt: ByteArray, iterations: Int): ByteArray {
+        val bytes = passwordBytes(suite.normalizer, password)
+        try {
+            val asyncKdf = suite.suspendPbkdf2
+            return if (asyncKdf != null) {
+                asyncKdf(bytes, salt, iterations, KEY_BYTES)
+            } else {
+                pbkdf2HmacSha256(suite.sha256, bytes, salt, iterations, KEY_BYTES)
+            }
         } finally {
             bytes.fill(0)
         }
