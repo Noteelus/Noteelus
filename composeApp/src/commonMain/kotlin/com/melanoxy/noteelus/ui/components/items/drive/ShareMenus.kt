@@ -23,6 +23,7 @@ import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.components.space.lanSendToPeerSubMenu
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.LanWifi
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Link
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.LinkPlus
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Mail
@@ -32,6 +33,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Unlink
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.World
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.action_item_share_note
+import noteelus.composeapp.generated.resources.lan_send_no_peers
 import noteelus.composeapp.generated.resources.share_attachment_by_email
 import noteelus.composeapp.generated.resources.share_attachment_menu
 import noteelus.composeapp.generated.resources.share_by_email
@@ -283,8 +285,44 @@ internal fun attachmentShareMenuEntry(
 }
 
 /**
- * Compact icon button for attachment/media cards that consolidates Email + LAN peer sharing.
- * Triggers Email directly when no LAN peers are available; opens a menu when both options exist.
+ * Entries displayed when opening the Share choices menu on an attachment or media item.
+ * Shows Email and LAN sharing (with a disabled hint row when no nearby LAN device is detected).
+ */
+@Composable
+internal fun attachmentShareMenuEntries(
+    lanPeers: List<LanPeer>,
+    onEmail: (() -> Unit)?,
+    onSendLanPeer: ((LanPeer) -> Unit)?,
+): List<NoteeMenuEntry> = buildList {
+    if (onEmail != null) {
+        add(
+            NoteeMenuEntry.Action(
+                label = stringResource(Res.string.share_attachment_by_email),
+                icon = ActionbarIconPack.Mail,
+                onClick = onEmail,
+            )
+        )
+    }
+    if (onSendLanPeer != null) {
+        if (onEmail != null) add(NoteeMenuEntry.Divider)
+        if (lanPeers.isNotEmpty()) {
+            lanSendToPeerSubMenu(lanPeers, onSelectPeer = onSendLanPeer)?.let { add(it) }
+        } else {
+            add(
+                NoteeMenuEntry.Action(
+                    label = stringResource(Res.string.lan_send_no_peers),
+                    icon = ActionbarIconPack.LanWifi,
+                    isEnabled = false,
+                    onClick = {},
+                )
+            )
+        }
+    }
+}
+
+/**
+ * Compact icon button for attachment/media cards that always opens a Share choices menu
+ * (Email + LAN peer sending).
  */
 @Composable
 internal fun AttachmentShareIconButton(
@@ -295,43 +333,26 @@ internal fun AttachmentShareIconButton(
     size: Dp = 26.dp,
     iconSize: Dp = 15.dp,
 ) {
-    val activeLanSend = onSendLanPeer?.takeIf { lanPeers.isNotEmpty() }
-    if (onEmail == null && activeLanSend == null) return
+    if (onEmail == null && onSendLanPeer == null) return
     var menuOpen by remember { mutableStateOf(false) }
     Box {
         NoteeIconButton(
             icon = ActionbarIconPack.Share,
-            onClick = {
-                if (activeLanSend == null && onEmail != null) {
-                    onEmail()
-                } else {
-                    menuOpen = true
-                }
-            },
+            onClick = { menuOpen = true },
             tooltip = Res.string.share_attachment_menu,
             size = size,
             iconSize = iconSize,
             tint = tint,
         )
         if (menuOpen) {
-            val lanSub = if (activeLanSend != null) lanSendToPeerSubMenu(lanPeers, onSelectPeer = activeLanSend) else null
-            val entries = buildList<NoteeMenuEntry> {
-                if (onEmail != null) {
-                    add(
-                        NoteeMenuEntry.Action(
-                            label = stringResource(Res.string.share_attachment_by_email),
-                            icon = ActionbarIconPack.Mail,
-                            onClick = onEmail,
-                        )
-                    )
-                    if (lanSub != null) add(NoteeMenuEntry.Divider)
-                }
-                if (lanSub != null) add(lanSub)
-            }
             NoteeMenu(
                 expanded = true,
                 onDismissRequest = { menuOpen = false },
-                entries = entries,
+                entries = attachmentShareMenuEntries(
+                    lanPeers = lanPeers,
+                    onEmail = onEmail,
+                    onSendLanPeer = onSendLanPeer,
+                ),
             )
         }
     }

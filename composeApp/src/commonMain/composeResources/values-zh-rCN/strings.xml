@@ -2591,4 +2591,5 @@
     <string name="web_session_sign_out_desc">立即吊销 Google 令牌并清空内存中的所有笔记与密钥。</string>
     <string name="web_session_sign_out_action">退出登录</string>
     <string name="web_session_ephemeral_notice">当前为纯内存模式。关闭标签页会清除本地会话，所有数据安全保留在 Google Drive 中。</string>
+    <string name="lan_send_no_peers">通过局域网发送（附近无设备）</string>
 </resources>

@@ -2623,4 +2623,5 @@
     <string name="web_session_sign_out_desc">Revoca tu token de Google y borra al instante todas las notas y claves de la memoria.</string>
     <string name="web_session_sign_out_action">Cerrar sesión</string>
     <string name="web_session_ephemeral_notice">Modo solo en memoria. Al cerrar esta pestaña se borra la sesión local y todo permanece seguro en Google Drive.</string>
+    <string name="lan_send_no_peers">Enviar por red local (ningún dispositivo cercano)</string>
 </resources>

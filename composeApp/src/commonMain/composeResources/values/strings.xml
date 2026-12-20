@@ -2623,4 +2623,5 @@
     <string name="web_session_sign_out_desc">Revokes your Google token and clears all notes and keys from memory immediately.</string>
     <string name="web_session_sign_out_action">Sign out</string>
     <string name="web_session_ephemeral_notice">Running in memory-only mode. Closing this tab wipes the local session while keeping everything safely on Google Drive.</string>
+    <string name="lan_send_no_peers">Send over LAN (no nearby device)</string>
 </resources>

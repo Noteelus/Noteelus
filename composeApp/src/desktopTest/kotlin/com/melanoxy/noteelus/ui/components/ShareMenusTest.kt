@@ -13,6 +13,8 @@ import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
 import com.melanoxy.noteelus.ui.components.fileTree.explorerMenuEntries
 import com.melanoxy.noteelus.ui.components.fileTree.sharedOutKey
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
+import com.melanoxy.noteelus.data.lan.LanPeer
+import com.melanoxy.noteelus.ui.components.items.drive.attachmentShareMenuEntries
 import com.melanoxy.noteelus.ui.components.items.drive.explorerShareSubMenu
 import com.melanoxy.noteelus.ui.components.items.drive.shareButtonMenuEntries
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
@@ -20,6 +22,9 @@ import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.action_item_share_note
+import noteelus.composeapp.generated.resources.lan_send_menu
+import noteelus.composeapp.generated.resources.lan_send_no_peers
+import noteelus.composeapp.generated.resources.share_attachment_by_email
 import noteelus.composeapp.generated.resources.share_by_email
 import noteelus.composeapp.generated.resources.share_connect_link
 import noteelus.composeapp.generated.resources.share_drive_add_collaborator
@@ -340,6 +345,49 @@ class ShareMenusTest {
             val shareSubMenu = connectedEntries.filterIsInstance<NoteeMenuEntry.SubMenu>().singleOrNull { it.label == shareLabel }
             assertNotNull(shareSubMenu)
             assertEquals(listOf(emailLabel, universalLabel, roLabel, rwLabel), shareSubMenu.entries.filterIsInstance<NoteeMenuEntry.Action>().map { it.label })
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun attachmentShareMenuEntriesShowsEmailAndLanState() = runBlocking {
+        val emailLabel = getString(Res.string.share_attachment_by_email)
+        val noPeersLabel = getString(Res.string.lan_send_no_peers)
+        val lanMenuLabel = getString(Res.string.lan_send_menu)
+        val peer = LanPeer(deviceId = "p1", deviceName = "MacBook", host = "192.168.1.5", port = 45678)
+
+        var emptyEntries: List<NoteeMenuEntry> = emptyList()
+        var onlineEntries: List<NoteeMenuEntry> = emptyList()
+        val scene = TestScene(400, 200) {
+            emptyEntries = attachmentShareMenuEntries(
+                lanPeers = emptyList(),
+                onEmail = {},
+                onSendLanPeer = {},
+            )
+            onlineEntries = attachmentShareMenuEntries(
+                lanPeers = listOf(peer),
+                onEmail = {},
+                onSendLanPeer = {},
+            )
+        }
+        try {
+            scene.renderFrame()
+            assertEquals(3, emptyEntries.size)
+            val emptyEmail = emptyEntries[0] as NoteeMenuEntry.Action
+            assertEquals(emailLabel, emptyEmail.label)
+            assertTrue(emptyEmail.isEnabled)
+            assertEquals(NoteeMenuEntry.Divider, emptyEntries[1])
+            val noPeers = emptyEntries[2] as NoteeMenuEntry.Action
+            assertEquals(noPeersLabel, noPeers.label)
+            assertTrue(!noPeers.isEnabled)
+
+            assertEquals(3, onlineEntries.size)
+            assertEquals(emailLabel, (onlineEntries[0] as NoteeMenuEntry.Action).label)
+            assertEquals(NoteeMenuEntry.Divider, onlineEntries[1])
+            val lanSub = onlineEntries[2] as NoteeMenuEntry.SubMenu
+            assertEquals(lanMenuLabel, lanSub.label)
+            assertEquals("MacBook", (lanSub.entries.single() as NoteeMenuEntry.Action).label)
         } finally {
             scene.close()
         }
