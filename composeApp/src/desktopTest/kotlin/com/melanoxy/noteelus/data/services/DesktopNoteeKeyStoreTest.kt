@@ -29,9 +29,36 @@ class DesktopNoteeKeyStoreTest {
     }
 
     @Test
-    fun linuxKeepsItsKeysWithSecretToolWhenItIsThere() {
-        assertIs<SecretToolNoteeKeyStore>(desktopNoteeKeyStore("Linux", hasSecretTool = true))
-        assertSame(NoNoteeKeyStore, desktopNoteeKeyStore("Linux", hasSecretTool = false))
+    fun linuxKeepsItsKeysWithSecretToolAndEncryptedFileFallback() {
+        val withTool = assertIs<SecretToolNoteeKeyStore>(desktopNoteeKeyStore("Linux", hasSecretTool = true))
+        assertIs<LinuxFileNoteeKeyStore>(withTool.fallback)
+        assertIs<LinuxFileNoteeKeyStore>(desktopNoteeKeyStore("Linux", hasSecretTool = false))
+    }
+
+    @Test
+    fun linuxFileKeyStoreRoundTripsEncryptedAndSecretToolFallsBackOnError() {
+        val store = LinuxFileNoteeKeyStore(
+            service = "com.melanoxy.noteelus.test",
+            protector = LinuxDeviceProtector { "0123456789abcdef0123456789abcdef" },
+            folder = { folder },
+        )
+        assertTrue(store.save("github", NoteeKey("api.github.com", "ghp_linux_secret")))
+        assertEquals("ghp_linux_secret", store.keyOf("github")?.secret)
+        assertFalse(store.file.readBytes().toString(Charsets.ISO_8859_1).contains("ghp_linux_secret"))
+
+        val failingRunner = object : CommandRunner {
+            override fun run(command: List<String>, input: String) = CommandResult(-1, "", "no secret service")
+        }
+        val wrapped = SecretToolNoteeKeyStore(
+            runner = failingRunner,
+            service = "com.melanoxy.noteelus.test",
+            fallback = store,
+        )
+        assertTrue(wrapped.save("openai", NoteeKey("api.openai.com", "sk_test_123")))
+        assertEquals("sk_test_123", wrapped.keyOf("openai")?.secret)
+        assertEquals(listOf("github", "openai"), wrapped.keys().map { it.name })
+        wrapped.delete("openai")
+        assertNull(wrapped.keyOf("openai"))
     }
 
     // The Drive sign-in's store must reach the keychain under its own service, never the api keys'
@@ -39,6 +66,7 @@ class DesktopNoteeKeyStoreTest {
     fun theServiceGivenReachesTheKeychainStore() {
         assertEquals("com.melanoxy.noteelus.drive", (desktopNoteeKeyStore("Mac OS X", false, "com.melanoxy.noteelus.drive") as MacFileNoteeKeyStore).service)
         assertEquals("com.melanoxy.noteelus.drive", (desktopNoteeKeyStore("Linux", true, "com.melanoxy.noteelus.drive") as SecretToolNoteeKeyStore).service)
+        assertEquals("com.melanoxy.noteelus.drive", (desktopNoteeKeyStore("Linux", false, "com.melanoxy.noteelus.drive") as LinuxFileNoteeKeyStore).service)
         assertEquals(NOTEE_KEYS_SERVICE, (desktopNoteeKeyStore("Mac OS X", hasSecretTool = false) as MacFileNoteeKeyStore).service)
         assertEquals("com.melanoxy.noteelus.drive", (desktopNoteeKeyStore("Windows 11", false, "com.melanoxy.noteelus.drive") as WindowsNoteeKeyStore).service)
         assertEquals(NOTEE_KEYS_SERVICE, (desktopNoteeKeyStore("Windows 11", hasSecretTool = false) as WindowsNoteeKeyStore).service)

@@ -296,7 +296,7 @@ class DesktopCaptureCoordinator(
         !GraphicsEnvironment.isHeadless() && System.getProperty("noteelus.keystore") != "memory"
 
     fun shouldCloseToTray(): Boolean =
-        isEnabledEnvironment() && settings.trayEnabled && settings.closeToTray
+        isEnabledEnvironment() && settings.trayEnabled && settings.closeToTray && trayController.isInstalled
 
     fun setDockVisible(visible: Boolean) {
         if (isEnabledEnvironment()) {

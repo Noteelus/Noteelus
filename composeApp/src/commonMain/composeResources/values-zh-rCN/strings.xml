@@ -1392,6 +1392,7 @@
     <string name="update_dialog_android_permission">请在 Android 设置中允许 Noteelus 安装更新，然后再次轻触“安装”。</string>
     <string name="update_dialog_hint_mac">Noteelus 会就地更新并自动重启（如权限需要，将回退至 macOS 安装程序）。</string>
     <string name="update_dialog_hint_windows">Noteelus 将静默安装更新并自动重启。</string>
+    <string name="update_dialog_hint_linux">Noteelus 会就地替换你的 AppImage 并自动重启（如权限需要，将打开已下载文件所在的文件夹）。</string>
     <string name="update_dialog_hint_android">Android 将请求系统确认以安装更新，或者你也可以直接打开下载页面。</string>
     <string name="update_dialog_hint_ios">可从网站或 App Store（可用时）下载最新版本。</string>
     <string name="update_error_check">无法检查更新。请检查网络连接后重试。</string>

@@ -369,4 +369,90 @@ class DesktopAutoStartTest {
         assertFalse(autoStart.isEnabled())
         assertEquals(emptyList(), commands)
     }
+
+    @Test
+    fun linuxAutostartRespectsXdgConfigHomeAndEscapesPath() {
+        val xdgConfig = File(tempDir, "custom-config")
+        val autoStart = DesktopAutoStart(
+            os = DesktopAutoStartOs.LINUX,
+            userHome = tempDir,
+            xdgConfigHomeEnv = xdgConfig.absolutePath,
+            executablePathProvider = { "/home/user/Apps/Noteelus \"v1\".AppImage" },
+            environmentEnabled = { true },
+        )
+
+        assertEquals(File(xdgConfig, "autostart/noteelus.desktop"), autoStart.linuxDesktopFile)
+        assertTrue(autoStart.setEnabled(true))
+        assertTrue(autoStart.isEnabled())
+        val content = autoStart.linuxDesktopFile.readText(Charsets.UTF_8)
+        assertTrue("""Exec="/home/user/Apps/Noteelus \"v1\".AppImage" --background""" in content)
+        assertTrue("Icon=noteelus" in content)
+        assertTrue(autoStart.setEnabled(false))
+        assertFalse(autoStart.isEnabled())
+    }
+
+    @Test
+    fun shouldCloseToTrayIsFalseWhenTrayIsNotInstalled() {
+        appDataDirectoryOverride = tempDir
+        val database = inMemoryNoteeDatabase()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val storage = object : FileStorageManager {
+            override fun getStoragePath(): String = tempDir.absolutePath
+            override suspend fun saveFile(fileName: String, data: ByteArray): String = File(tempDir, fileName).absolutePath
+            override suspend fun saveFileNamed(fileName: String, data: ByteArray): String = File(tempDir, fileName).absolutePath
+            override suspend fun readFile(filePath: String): ByteArray? = null
+            override suspend fun deleteFile(filePath: String): Boolean = false
+            override suspend fun fileExists(filePath: String): Boolean = false
+            override fun appendToCrashLog(entry: String) = Unit
+        }
+        val repository = NoteRepositoryImp(
+            database.folderDao(),
+            database.noteDao(),
+            database.explorerOrderDao(),
+            database.trashDao(),
+            database.containerDao(),
+            scope,
+            fileStorageManager = storage,
+        )
+        val noteFiles = NoteFiles(storage, database)
+        val noteWriter = CaptureNoteWriter(repository, noteFiles, vault = null, appLock = null)
+        val deviceSettings = InMemoryDeviceSettings()
+        val platform = NoOpDesktopCapturePlatform
+        val webClipService = DesktopWebClipService(platform, noteWriter)
+        val noteeManager: NoteeManager = NoteeManagerImpl()
+        val mediaEditorEngine: MediaEditorEngine = DesktopMediaEditorEngine()
+
+        stopKoin()
+        val koinApp = startKoin {
+            modules(
+                module {
+                    single<DesktopCapturePlatform> { platform }
+                    single<DeviceSettings> { deviceSettings }
+                    single<NoteRepository> { repository }
+                    single { noteWriter }
+                    single { webClipService }
+                    single<NoteeManager> { noteeManager }
+                    single<FileStorageManager> { storage }
+                    single<MediaEditorEngine> { mediaEditorEngine }
+                },
+            )
+        }
+        val coordinator = DesktopCaptureCoordinator(
+            koin = koinApp.koin,
+            scope = scope,
+            onOpenMainWindow = {},
+            onOpenSettings = {},
+            onQuitApp = {},
+            autoStart = DesktopAutoStart(os = DesktopAutoStartOs.LINUX, userHome = tempDir, environmentEnabled = { false }),
+        )
+        try {
+            coordinator.settings.trayEnabled = true
+            coordinator.settings.closeToTray = true
+            assertFalse(coordinator.shouldCloseToTray())
+        } finally {
+            coordinator.stop()
+            scope.cancel()
+            database.close()
+        }
+    }
 }

@@ -364,9 +364,11 @@
         os = "win";
       } else if (uadPlat === "macos" || /mac/.test(ua) || /mac/.test(plat)) {
         os = "mac";
+      } else if (uadPlat === "linux" || /linux/.test(ua) || /linux/.test(plat)) {
+        os = "linux";
       }
 
-      var arch = os === "mac" ? "arm64" : os === "win" ? "x64" : os === "android" ? "universal" : "";
+      var arch = os === "mac" ? "arm64" : (os === "win" || os === "linux") ? "x64" : os === "android" ? "universal" : "";
       if (os === "mac") {
         try {
           var c = document.createElement("canvas");
@@ -393,15 +395,16 @@
       var d = currentDict();
       var os = detected.os;
       var platformKey = (os === "mac" && detected.arch === "x64") ? "mac-intel" : os;
-      var supported = os === "mac" || os === "win" || os === "android";
+      var supported = os === "mac" || os === "win" || os === "linux" || os === "android";
       var metaMap = {
         mac: { arch: "dl.mac.arch", desc: "dl.mac.desc", btn: "dl.mac.btn", guide: "dl.mac.guide" },
         "mac-intel": { arch: "dl.mac.intel.arch", desc: "dl.mac.intel.desc", btn: "dl.mac.btn", guide: "dl.mac.guide" },
         win: { arch: "dl.win.arch", desc: "dl.win.desc", btn: "dl.win.btn", guide: "dl.win.guide" },
+        linux: { arch: "dl.linux.arch", desc: "dl.linux.desc", btn: "dl.linux.btn", guide: "dl.linux.guide" },
         android: { arch: "dl.and.arch", desc: "dl.and.desc", btn: "dl.and.btn", guide: "dl.and.guide" }
       };
       var meta = metaMap[platformKey];
-      var titles = { mac: "macOS", win: "Windows", android: "Android", ios: "iPhone & iPad", other: "Noteelus" };
+      var titles = { mac: "macOS", win: "Windows", linux: "Linux", android: "Android", ios: "iPhone & iPad", other: "Noteelus" };
       var assets = releaseState.assets;
       var activeAsset = supported && assets ? assets[platformKey] : null;
 
@@ -474,7 +477,7 @@
         row.classList.toggle("is-current", supported && rowOs === platformKey);
       });
 
-      ["mac", "mac-intel", "win", "android"].forEach(function (p) {
+      ["mac", "mac-intel", "win", "linux", "android"].forEach(function (p) {
         var asset = assets ? assets[p] : null;
         var a = document.getElementById("dl-" + p);
         if (a) a.href = asset && asset.url ? asset.url : FALLBACK_RELEASES;
@@ -533,12 +536,14 @@
               rel.assets.find(function (a) { return /mac.*\.pkg$/i.test(a.name) && !/(intel|x86_64|x64)/i.test(a.name); });
             var macIntelAsset = rel.assets.find(function (a) { return /mac.*(intel|x86_64|x64).*\.pkg$/i.test(a.name); });
             var winAsset = rel.assets.find(function (a) { return /windows.*\.exe$/i.test(a.name); });
+            var linuxAsset = rel.assets.find(function (a) { return /linux.*(x86_64|amd64|x64).*\.AppImage$/i.test(a.name); });
             var andAsset = rel.assets.find(function (a) { return /android.*\.apk$/i.test(a.name); });
             releaseState.tag = rel.tag_name || null;
             releaseState.assets = {
               mac: macAsset ? { url: macAsset.browser_download_url, name: macAsset.name, size: macAsset.size } : null,
               "mac-intel": macIntelAsset ? { url: macIntelAsset.browser_download_url, name: macIntelAsset.name, size: macIntelAsset.size } : null,
               win: winAsset ? { url: winAsset.browser_download_url, name: winAsset.name, size: winAsset.size } : null,
+              linux: linuxAsset ? { url: linuxAsset.browser_download_url, name: linuxAsset.name, size: linuxAsset.size } : null,
               android: andAsset ? { url: andAsset.browser_download_url, name: andAsset.name, size: andAsset.size } : null
             };
             renderDownloadUi(false);
@@ -555,13 +560,15 @@
           var mac = a["mac-apple-silicon"];
           var macIntel = a["mac-intel"];
           var win = a.windows;
+          var linux = a["linux-x64"];
           var and = a.android;
-          var hasAnySize = [mac, macIntel, win, and].some(function (item) { return item && item.size; });
+          var hasAnySize = [mac, macIntel, win, linux, and].some(function (item) { return item && item.size; });
           releaseState.tag = "v" + manifest.version;
           releaseState.assets = {
             mac: mac ? { url: mac.url, name: mac.name, size: mac.size } : null,
             "mac-intel": macIntel ? { url: macIntel.url, name: macIntel.name, size: macIntel.size } : null,
             win: win ? { url: win.url, name: win.name, size: win.size } : null,
+            linux: linux ? { url: linux.url, name: linux.name, size: linux.size } : null,
             android: and ? { url: and.url, name: and.name, size: and.size } : null
           };
           renderDownloadUi(false);

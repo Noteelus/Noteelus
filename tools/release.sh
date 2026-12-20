@@ -4,7 +4,7 @@
 # The Mac apps are signed with this Mac's own identity (tools/signing/sign-mac.sh), not Apple's;
 # nothing else is signed.
 #
-#   tools/release.sh                      all four (android, mac-apple-silicon, mac-intel, windows)
+#   tools/release.sh                      all five (android, mac-apple-silicon, mac-intel, windows, linux)
 #   tools/release.sh mac                  both Mac .pkgs (mac-apple-silicon then mac-intel), or just
 #                                         the targeted .pkg when NOTEELUS_JDK is explicitly set
 #   tools/release.sh mac-apple-silicon    only the Apple silicon .pkg (alias: mac-arm64)
@@ -13,6 +13,7 @@
 #                                         requiring Rosetta 2 for jpackage & --self-test)
 #   tools/release.sh android              only the .apk (shrunk, signed with the debug key)
 #   tools/release.sh windows              only the Windows installer
+#   tools/release.sh linux                only the Linux x86_64 AppImage (FUSE 3)
 #
 # The .apk is built first, whatever is asked for: the desktop apps carry it to hand to a phone
 # (composeApp's phoneApkResource), so a desktop installer made before it would say it has none.
@@ -29,9 +30,9 @@ cd "$(dirname "$0")/.."
 
 what="${1:-all}"
 case "$what" in
-    all|mac|mac-apple-silicon|mac-arm64|mac-intel|mac-x64|android|windows) ;;
+    all|mac|mac-apple-silicon|mac-arm64|mac-intel|mac-x64|android|windows|linux) ;;
     *)
-        echo "Usage: $0 [all|mac|mac-apple-silicon|mac-intel|android|windows]"
+        echo "Usage: $0 [all|mac|mac-apple-silicon|mac-intel|android|windows|linux]"
         exit 1
         ;;
 esac
@@ -266,6 +267,10 @@ fi
 
 if [ "$what" = all ] || [ "$what" = windows ]; then
     tools/installer/build-windows.sh "dist/Noteelus-$version-windows.exe"
+fi
+
+if [ "$what" = all ] || [ "$what" = linux ]; then
+    tools/installer/build-linux.sh "dist/Noteelus-$version-linux-x86_64.AppImage"
 fi
 
 ls -lh dist

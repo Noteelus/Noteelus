@@ -1420,6 +1420,7 @@
     <string name="update_dialog_android_permission">Permite que Noteelus instale actualizaciones en los ajustes de Android y luego toca Instalar de nuevo.</string>
     <string name="update_dialog_hint_mac">Noteelus se actualiza directamente y se reinicia automáticamente (recurre al instalador de macOS si los permisos lo requieren).</string>
     <string name="update_dialog_hint_windows">Noteelus instala la actualización de forma silenciosa y se reinicia automáticamente.</string>
+    <string name="update_dialog_hint_linux">Noteelus reemplaza tu AppImage en su lugar y se reinicia automáticamente (abre la carpeta del archivo descargado si los permisos lo requieren).</string>
     <string name="update_dialog_hint_android">Android solicitará confirmación del sistema para instalar la actualización, o puedes abrir la página de descargas directamente.</string>
     <string name="update_dialog_hint_ios">Descarga la última versión desde el sitio web o App Store cuando esté disponible.</string>
     <string name="update_error_check">No se pudieron buscar actualizaciones. Comprueba tu conexión e inténtalo de nuevo.</string>

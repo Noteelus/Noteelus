@@ -8,18 +8,21 @@ import java.util.concurrent.TimeUnit
 // Discovers installed web browsers and opens http/https links in a chosen one on macOS, Windows, and Linux.
 class DesktopBrowserOpener : BrowserOpener {
 
-    override fun installedBrowsers(): List<InstalledBrowser> = when (getPlatform().platformOs) {
-        PlatformOs.MAC -> discoverMacOsBrowsers()
-        PlatformOs.WINDOWS -> discoverWindowsBrowsers()
-        else -> if (isLinuxHost()) discoverLinuxBrowsers() else emptyList()
-    }
+    override fun installedBrowsers(): List<InstalledBrowser> =
+        if (isLinuxHost()) discoverLinuxBrowsers()
+        else when (getPlatform().platformOs) {
+            PlatformOs.MAC -> discoverMacOsBrowsers()
+            PlatformOs.WINDOWS -> discoverWindowsBrowsers()
+            else -> emptyList()
+        }
 
     override fun openInBrowser(url: String, browserId: String): Boolean {
         if (!isWebUrl(url) || browserId.isBlank()) return false
-        return when (getPlatform().platformOs) {
+        return if (isLinuxHost()) openOnLinux(url, browserId)
+        else when (getPlatform().platformOs) {
             PlatformOs.MAC -> openOnMacOs(url, browserId)
             PlatformOs.WINDOWS -> openOnWindows(url, browserId)
-            else -> if (isLinuxHost()) openOnLinux(url, browserId) else false
+            else -> false
         }
     }
 
@@ -52,7 +55,15 @@ class DesktopBrowserOpener : BrowserOpener {
             .start()
         monitorBrowserLaunch(process, url)
         true
-    }.getOrDefault(false)
+    }.getOrElse {
+        runCatching {
+            ProcessBuilder("xdg-open", url)
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                .redirectError(ProcessBuilder.Redirect.DISCARD)
+                .start()
+            true
+        }.getOrDefault(false)
+    }
 
     private fun monitorBrowserLaunch(process: Process, url: String) {
         Thread({
@@ -60,9 +71,18 @@ class DesktopBrowserOpener : BrowserOpener {
                 process.waitFor(5, TimeUnit.SECONDS) && process.exitValue() != 0
             }.getOrDefault(false)
             if (failed) {
-                runCatching {
+                val browsed = runCatching {
                     if (java.awt.Desktop.isDesktopSupported() && java.awt.Desktop.getDesktop().isSupported(java.awt.Desktop.Action.BROWSE)) {
                         java.awt.Desktop.getDesktop().browse(java.net.URI(url))
+                        true
+                    } else false
+                }.getOrDefault(false)
+                if (!browsed && isLinuxHost()) {
+                    runCatching {
+                        ProcessBuilder("xdg-open", url)
+                            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                            .redirectError(ProcessBuilder.Redirect.DISCARD)
+                            .start()
                     }
                 }
             }
@@ -187,14 +207,19 @@ class DesktopBrowserOpener : BrowserOpener {
             }
         }
 
-        internal fun discoverLinuxBrowsers(): List<InstalledBrowser> {
+        internal fun discoverLinuxBrowsers(
+            xdgDataHomeEnv: String? = System.getenv("XDG_DATA_HOME"),
+        ): List<InstalledBrowser> {
             val home = System.getProperty("user.home").orEmpty()
+            val xdgApps = xdgDataHomeEnv?.trim()?.takeIf { it.isNotEmpty() && File(it).isAbsolute }
+                ?.let { File(it, "applications") }
             val dirs = listOfNotNull(
-                File("/usr/share/applications"),
-                File("/usr/local/share/applications"),
-                File("/var/lib/flatpak/exports/share/applications"),
+                xdgApps,
                 home.takeIf { it.isNotBlank() }?.let { File(it, ".local/share/applications") },
                 home.takeIf { it.isNotBlank() }?.let { File(it, ".local/share/flatpak/exports/share/applications") },
+                File("/usr/local/share/applications"),
+                File("/usr/share/applications"),
+                File("/var/lib/flatpak/exports/share/applications"),
             )
             val byId = LinkedHashMap<String, InstalledBrowser>()
             for (dir in dirs) {

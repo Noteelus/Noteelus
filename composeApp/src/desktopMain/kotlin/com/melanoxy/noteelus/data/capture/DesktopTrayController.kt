@@ -7,7 +7,10 @@ class DesktopTrayController(
     private val platform: DesktopCapturePlatform,
     private val isMacOs: Boolean,
 ) {
+    @Volatile
     private var installed = false
+
+    val isInstalled: Boolean get() = installed
 
     fun syncEnabled(
         enabled: Boolean,

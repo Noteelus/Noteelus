@@ -274,28 +274,43 @@ class DesktopMcpStdioBridge(
 
 fun runMcpStdioBridge(): Int = DesktopMcpStdioBridge().runLoop()
 
-internal fun resolveNoteelusExecutablePath(): String? {
-    // 1. Packaged native launcher (macOS .app, Windows .exe, Linux AppImage/deb)
-    val cmd = runCatching { ProcessHandle.current().info().command().orElse(null) }.getOrNull()
-    if (!cmd.isNullOrBlank()) {
-        val file = File(cmd)
+internal fun resolveNoteelusExecutablePath(): String? = resolveNoteelusExecutablePath(
+    appImageEnv = System.getenv("APPIMAGE"),
+    currentCommand = runCatching { ProcessHandle.current().info().command().orElse(null) }.getOrNull(),
+    localAppDataEnv = System.getenv("LOCALAPPDATA"),
+    programFilesEnv = System.getenv("ProgramFiles"),
+)
+
+internal fun resolveNoteelusExecutablePath(
+    appImageEnv: String?,
+    currentCommand: String?,
+    localAppDataEnv: String? = null,
+    programFilesEnv: String? = null,
+): String? {
+    // 1. Linux AppImage outer binary (ProcessHandle points to the ephemeral /tmp/.mount_* path)
+    val appImagePath = appImageEnv?.trim()?.takeIf { it.isNotEmpty() }
+    if (appImagePath != null) {
+        val appImageFile = File(appImagePath)
+        if (appImageFile.isFile) return appImageFile.absolutePath
+    }
+    // 2. Packaged native launcher (macOS .app, Windows .exe, Linux .deb/binary)
+    if (!currentCommand.isNullOrBlank()) {
+        val file = File(currentCommand)
         val nameLower = file.name.lowercase()
         if (nameLower != "java" && nameLower != "java.exe" && nameLower != "javaw.exe" && file.isFile) {
             return file.absolutePath
         }
     }
-    // 2. Installed macOS bundle fallback
+    // 3. Installed macOS bundle fallback
     val macApp = File("/Applications/Noteelus.app/Contents/MacOS/Noteelus")
     if (macApp.isFile && macApp.canExecute()) return macApp.absolutePath
-    // 3. Installed Windows fallback
-    val localAppData = System.getenv("LOCALAPPDATA")
-    if (!localAppData.isNullOrBlank()) {
-        val winExe = File(localAppData, "Programs/Noteelus/Noteelus.exe")
+    // 4. Installed Windows fallback
+    if (!localAppDataEnv.isNullOrBlank()) {
+        val winExe = File(localAppDataEnv, "Programs/Noteelus/Noteelus.exe")
         if (winExe.isFile) return winExe.absolutePath
     }
-    val programFiles = System.getenv("ProgramFiles")
-    if (!programFiles.isNullOrBlank()) {
-        val winExe = File(programFiles, "Noteelus/Noteelus.exe")
+    if (!programFilesEnv.isNullOrBlank()) {
+        val winExe = File(programFilesEnv, "Noteelus/Noteelus.exe")
         if (winExe.isFile) return winExe.absolutePath
     }
     return null

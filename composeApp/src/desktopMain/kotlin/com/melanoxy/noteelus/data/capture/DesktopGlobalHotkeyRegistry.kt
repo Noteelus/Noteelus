@@ -44,6 +44,7 @@ class DesktopGlobalHotkeyRegistry(
             stopPlatform = when {
                 "mac" in os -> startMac(newBindings)
                 "win" in os -> startWindows(newBindings)
+                "linux" in os -> startLinux(newBindings)
                 else -> null
             }
         }
@@ -159,6 +160,20 @@ class DesktopGlobalHotkeyRegistry(
             }
             thread.interrupt()
         }
+    }
+
+    private fun startLinux(list: List<HotkeyBinding>): (() -> Unit)? {
+        val specs = list.map { binding ->
+            com.melanoxy.noteelus.data.keychain.LinuxX11HotkeySpec(
+                keyCode = binding.keyCode,
+                x11ModMask = com.melanoxy.noteelus.data.keychain.LinuxX11Hotkeys.toX11Modifiers(binding.modifiersMask),
+                onTrigger = { SwingUtilities.invokeLater { binding.onTrigger() } },
+            )
+        }
+        return com.melanoxy.noteelus.data.keychain.LinuxX11Hotkeys.start(
+            specs = specs,
+            threadName = "Noteelus-CaptureHotkeys-X11",
+        )
     }
 
     private fun toMacModifiers(mask: Int): Int {
@@ -292,6 +307,16 @@ class DesktopGlobalHotkeyRegistry(
             return when {
                 "mac" in os -> registerMacSingleKeyListener(macKeyCode, macSignature, macId, onTrigger)
                 "win" in os -> registerWinSingleKeyListener(winKeyCode, winId, threadName, onTrigger)
+                "linux" in os -> com.melanoxy.noteelus.data.keychain.LinuxX11Hotkeys.start(
+                    specs = listOf(
+                        com.melanoxy.noteelus.data.keychain.LinuxX11HotkeySpec(
+                            keyCode = winKeyCode,
+                            x11ModMask = 0,
+                            onTrigger = { SwingUtilities.invokeLater { onTrigger() } },
+                        ),
+                    ),
+                    threadName = "$threadName-X11",
+                ) ?: ({})
                 else -> ({})
             }
         }

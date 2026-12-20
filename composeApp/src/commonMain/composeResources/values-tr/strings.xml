@@ -1420,6 +1420,7 @@
     <string name="update_dialog_android_permission">Android ayarlarından Noteelus'un güncelleme yüklemesine izin verin, ardından Yükle'ye tekrar dokunun.</string>
     <string name="update_dialog_hint_mac">Noteelus yerinde güncellenir ve otomatik olarak yeniden başlar (izinler gerektirirse macOS yükleyicisine geçer).</string>
     <string name="update_dialog_hint_windows">Noteelus güncellemeyi sessizce yükler ve otomatik olarak yeniden başlar.</string>
+    <string name="update_dialog_hint_linux">Noteelus, AppImage dosyanızı yerinde değiştirir ve otomatik olarak yeniden başlar (izinler gerektirirse indirilen dosya klasörünü açar).</string>
     <string name="update_dialog_hint_android">Android güncellemeyi yüklemek için sistem onayı isteyecektir veya doğrudan indirme sayfasını açabilirsiniz.</string>
     <string name="update_dialog_hint_ios">En son sürümü web sitesinden veya kullanıma sunulduğunda App Store'dan indirin.</string>
     <string name="update_error_check">Güncellemeler denetlenemedi. Bağlantınızı kontrol edip yeniden deneyin.</string>

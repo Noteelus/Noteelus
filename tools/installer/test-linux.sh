@@ -1,0 +1,84 @@
+#!/bin/bash
+# Smoke-tests the built Linux x86_64 AppImage inside a clean Ubuntu 22.04 Docker container:
+#   1. Noteelus --self-test (under Xvfb + software GL)
+#   2. Noteelus --mcp stdio JSON-RPC initialize handshake
+#
+#   tools/installer/test-linux.sh [path/to/Noteelus-linux-x86_64.AppImage]
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+version=$(sed -n 's/.*packageVersion = "\(.*\)".*/\1/p' composeApp/build.gradle.kts)
+appimage="${1:-dist/Noteelus-$version-linux-x86_64.AppImage}"
+[ -f "$appimage" ] || { echo "Missing AppImage: $appimage"; exit 1; }
+
+if ! docker info >/dev/null 2>&1; then
+    echo "Docker daemon is not running. Start Docker Desktop and re-run: tools/installer/test-linux.sh $appimage"
+    exit 1
+fi
+
+image_tag="noteelus-linux-selftest:22.04"
+if ! docker image inspect "$image_tag" >/dev/null 2>&1; then
+    docker build --platform linux/amd64 -t "$image_tag" - <<'DOCKERFILE'
+FROM ubuntu:22.04
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    xvfb \
+    libxrender1 \
+    libxtst6 \
+    libxi6 \
+    libxext6 \
+    libxrandr2 \
+    libxcursor1 \
+    libxinerama1 \
+    libx11-6 \
+    libgl1 \
+    libglu1-mesa \
+    libegl1 \
+    libfontconfig1 \
+    fonts-dejavu-core \
+    libgtk-3-0 \
+    libasound2 \
+    gstreamer1.0-libav \
+    gstreamer1.0-plugins-base \
+    gstreamer1.0-plugins-good \
+    gstreamer1.0-plugins-bad \
+    xdg-utils \
+    libstdc++6 \
+    libgomp1 \
+    libglib2.0-0 \
+    dbus \
+    && rm -rf /var/lib/apt/lists/*
+DOCKERFILE
+fi
+
+abs_appimage="$(cd "$(dirname "$appimage")" && pwd)/$(basename "$appimage")"
+
+echo "=== 1. Running --self-test inside $image_tag ==="
+docker run --rm --platform linux/amd64 \
+    -v "$abs_appimage:/app/Noteelus.AppImage:ro" \
+    -e LIBGL_ALWAYS_SOFTWARE=1 \
+    -e APPIMAGE_EXTRACT_AND_RUN=1 \
+    "$image_tag" \
+    bash -lc '
+        set -euo pipefail
+        xvfb-run -a -s "-screen 0 1440x900x24" /app/Noteelus.AppImage --appimage-extract-and-run --self-test /tmp/report.txt
+        echo "--- report ---"
+        cat /tmp/report.txt
+    '
+
+echo "=== 2. Running --mcp initialize handshake ==="
+docker run --rm -i --platform linux/amd64 \
+    -v "$abs_appimage:/app/Noteelus.AppImage:ro" \
+    -e APPIMAGE_EXTRACT_AND_RUN=1 \
+    "$image_tag" \
+    bash -lc '
+        set -euo pipefail
+        out=$(printf "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2024-11-05\",\"capabilities\":{},\"clientInfo\":{\"name\":\"smoke\",\"version\":\"1\"}}}\n" \
+            | /app/Noteelus.AppImage --appimage-extract-and-run --mcp | head -n 1)
+        echo "$out"
+        echo "$out" | grep -q "protocolVersion"
+        echo "$out" | grep -qi "noteelus"
+    '
+
+echo "Linux AppImage smoke tests PASSED."

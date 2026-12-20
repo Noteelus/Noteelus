@@ -93,6 +93,7 @@ data class AutoStartCommandResult(
 class DesktopAutoStart(
     private val os: DesktopAutoStartOs = detectOs(),
     private val userHome: File = File(System.getProperty("user.home", ".")),
+    private val xdgConfigHomeEnv: String? = System.getenv("XDG_CONFIG_HOME"),
     private val executablePathProvider: () -> String? = ::resolveNoteelusExecutablePath,
     private val environmentEnabled: () -> Boolean = {
         !GraphicsEnvironment.isHeadless() && System.getProperty("noteelus.keystore") != "memory"
@@ -105,7 +106,11 @@ class DesktopAutoStart(
         get() = File(userHome, "Library/LaunchAgents/$MAC_AGENT_LABEL.plist")
 
     val linuxDesktopFile: File
-        get() = File(userHome, ".config/autostart/noteelus.desktop")
+        get() {
+            val configHome = xdgConfigHomeEnv?.trim()?.takeIf { it.isNotEmpty() && File(it).isAbsolute }
+                ?.let(::File) ?: File(userHome, ".config")
+            return File(configHome, "autostart/noteelus.desktop")
+        }
 
     fun isSupported(): Boolean = environmentEnabled() && os != DesktopAutoStartOs.OTHER
 
@@ -252,11 +257,13 @@ class DesktopAutoStart(
         val exe = executablePathProvider() ?: return false
         return runCatching {
             linuxDesktopFile.parentFile?.mkdirs()
+            val escapedExe = exe.replace("\\", "\\\\").replace("\"", "\\\"")
             val desktopEntry = buildString {
                 appendLine("[Desktop Entry]")
                 appendLine("Type=Application")
                 appendLine("Name=Noteelus")
-                appendLine("Exec=\"$exe\" $BACKGROUND_ARGUMENT")
+                appendLine("Exec=\"$escapedExe\" $BACKGROUND_ARGUMENT")
+                appendLine("Icon=noteelus")
                 appendLine("Hidden=false")
                 appendLine("NoDisplay=false")
                 appendLine("X-GNOME-Autostart-enabled=true")

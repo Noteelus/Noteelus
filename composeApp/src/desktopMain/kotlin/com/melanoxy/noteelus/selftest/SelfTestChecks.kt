@@ -748,6 +748,24 @@ private fun keyStore(): String {
     if (!store.canKeepKeys) return "none on this system"
     val name = "noteelus-self-test-${UUID.randomUUID()}"
     check(store.keyOf(name) == null) { "the store has a key named $name" }
+    if (PlatformUtil.current == Platform.Linux) {
+        val folder = Files.createTempDirectory("noteelus-self-test-keys").toFile()
+        try {
+            val secret = UUID.randomUUID().toString()
+            val kept = com.melanoxy.noteelus.data.services.LinuxFileNoteeKeyStore("com.melanoxy.noteelus.self-test") { folder }
+            val saved = kept.save(name, NoteeKey("example.org", secret))
+            if (!saved) {
+                return "${store::class.simpleName} has no key named $name (no machine-id for file fallback in this environment)"
+            }
+            check(com.melanoxy.noteelus.data.services.LinuxFileNoteeKeyStore("com.melanoxy.noteelus.self-test") { folder }.keyOf(name)?.secret == secret) {
+                "the Linux file key was not read back"
+            }
+            check(secret !in kept.file.readBytes().toString(Charsets.ISO_8859_1)) { "the Linux key file holds the secret" }
+            return "${store::class.simpleName} ok; LinuxFileNoteeKeyStore kept a key in ${kept.file.length()} bytes and read it back"
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
     if (store !is MacFileNoteeKeyStore) return "${store::class.simpleName} has no key named $name"
     // On a Mac, a random key kept through the real hardware id and the runtime's AES-GCM, in a file
     // of its own in a temporary folder that is removed after

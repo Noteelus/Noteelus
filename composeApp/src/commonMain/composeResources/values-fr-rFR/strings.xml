@@ -1409,6 +1409,7 @@
     <string name="update_dialog_android_permission">Autorisez Noteelus à installer des mises à jour dans les réglages Android, puis appuyez à nouveau sur Installer.</string>
     <string name="update_dialog_hint_mac">Noteelus se met à jour en arrière-plan et redémarre automatiquement (l'installeur macOS s'ouvre en secours si nécessaire).</string>
     <string name="update_dialog_hint_windows">Noteelus installe la mise à jour silencieusement puis redémarre automatiquement.</string>
+    <string name="update_dialog_hint_linux">Noteelus remplace votre AppImage en place et redémarre automatiquement (ouvre le dossier du fichier téléchargé si les droits le demandent).</string>
     <string name="update_dialog_hint_android">Android demandera une confirmation système pour installer la mise à jour, ou vous pouvez ouvrir la page de téléchargement.</string>
     <string name="update_dialog_hint_ios">Téléchargez la dernière version depuis le site ou l'App Store dès qu'elle est disponible.</string>
     <string name="update_error_check">Impossible de vérifier les mises à jour. Vérifiez votre connexion et réessayez.</string>

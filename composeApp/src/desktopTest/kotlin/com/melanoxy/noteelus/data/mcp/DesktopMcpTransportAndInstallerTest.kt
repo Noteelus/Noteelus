@@ -293,4 +293,35 @@ class DesktopMcpTransportAndInstallerTest {
             homeDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun resolveExecutablePrefersAppImageAndLinuxClaudeUsesXdgConfigHome() {
+        val tempDir = Files.createTempDirectory("noteelus-mcp-linux").toFile()
+        try {
+            val appImage = File(tempDir, "Noteelus-1.0.254-linux-x86_64.AppImage").apply { writeText("bin") }
+            val ephemeral = File(tempDir, "mount_point").apply { writeText("mount") }
+            assertEquals(
+                appImage.absolutePath,
+                resolveNoteelusExecutablePath(appImage.absolutePath, ephemeral.absolutePath),
+            )
+            assertEquals(
+                ephemeral.absolutePath,
+                resolveNoteelusExecutablePath(File(tempDir, "missing.AppImage").absolutePath, ephemeral.absolutePath),
+            )
+
+            val xdgConfig = File(tempDir, "xdg-cfg")
+            val linuxInstaller = DesktopMcpClientInstaller(
+                homeDir = tempDir,
+                xdgConfigHomeDir = xdgConfig,
+                os = DesktopOsKind.LINUX,
+                executableResolver = { appImage.absolutePath },
+            )
+            assertEquals(
+                File(xdgConfig, "Claude/claude_desktop_config.json"),
+                linuxInstaller.configFileFor(McpClientApp.CLAUDE_DESKTOP),
+            )
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
 }

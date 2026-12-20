@@ -31,6 +31,10 @@ fun detectDesktopUpdatePlatform(
             else -> UpdatePlatformKey.UNSUPPORTED
         }
         "win" in name -> UpdatePlatformKey.WINDOWS
+        "linux" in name -> when {
+            "x86_64" in arch || "amd64" in arch || "x64" in arch -> UpdatePlatformKey.LINUX_X64
+            else -> UpdatePlatformKey.UNSUPPORTED
+        }
         else -> UpdatePlatformKey.UNSUPPORTED
     }
 }
@@ -42,6 +46,8 @@ class DesktopAppUpdatePlatform(
     private val stagingDirProvider: () -> File = { File(appDataDirectory(), "updates") },
     private val macAppBundleProvider: () -> File? = { detectCurrentMacAppBundle() },
     private val macAppWritableCheck: (File) -> Boolean = { canSilentlyReplaceMacApp(it) },
+    private val linuxAppImageProvider: () -> File? = { detectCurrentLinuxAppImage() },
+    private val linuxAppImageWritableCheck: (File) -> Boolean = { canSilentlyReplaceLinuxAppImage(it) },
     private val processStarter: (List<String>) -> Process = { cmd ->
         ProcessBuilder(cmd)
             .redirectOutput(ProcessBuilder.Redirect.DISCARD)
@@ -153,6 +159,7 @@ class DesktopAppUpdatePlatform(
                     processStarter(listOf(file.absolutePath, "/S", "/RELAUNCH"))
                     UpdateInstallResult.Launched(shouldExitApp = true)
                 }
+                UpdatePlatformKey.LINUX_X64 -> launchLinuxInstaller(file)
                 else -> UpdateInstallResult.Failed("Unsupported desktop platform")
             }
         } catch (e: Exception) {
@@ -261,9 +268,92 @@ class DesktopAppUpdatePlatform(
             }
     }
 
-    private companion object {
-        val ALLOWED_EXTENSIONS = setOf("pkg", "exe")
+    private fun launchLinuxInstaller(appImageFile: File): UpdateInstallResult {
+        runCatching { appImageFile.setExecutable(true, false) }
+        val targetAppImage = linuxAppImageProvider()
+        if (targetAppImage == null || !linuxAppImageWritableCheck(targetAppImage)) {
+            val folder = appImageFile.parentFile ?: appImageFile
+            runCatching { processStarter(listOf("xdg-open", folder.absolutePath)) }
+            return UpdateInstallResult.Launched(shouldExitApp = false)
+        }
+
+        val workDir = File(stagingDirProvider(), "apply-${System.currentTimeMillis()}")
+        if (!workDir.mkdirs()) {
+            val folder = appImageFile.parentFile ?: appImageFile
+            runCatching { processStarter(listOf("xdg-open", folder.absolutePath)) }
+            return UpdateInstallResult.Launched(shouldExitApp = false)
+        }
+
+        val script = File(workDir, "apply-update.sh")
+        script.writeText(
+            """
+            #!/bin/sh
+            set -eu
+            PID="$1"
+            DOWNLOADED="$2"
+            TARGET="$3"
+            WORK_DIR="$4"
+            NEW_FILE="${'$'}{TARGET}.new.${'$'}$"
+            BACKUP_FILE="${'$'}{TARGET}.previous.${'$'}$"
+
+            i=0
+            while kill -0 "${'$'}PID" 2>/dev/null; do
+                i=${'$'}((i + 1))
+                if [ "${'$'}i" -ge 150 ]; then
+                    break
+                fi
+                sleep 0.2
+            done
+
+            if cp "${'$'}DOWNLOADED" "${'$'}NEW_FILE" && chmod +x "${'$'}NEW_FILE"; then
+                if mv "${'$'}TARGET" "${'$'}BACKUP_FILE"; then
+                    if mv "${'$'}NEW_FILE" "${'$'}TARGET"; then
+                        rm -f "${'$'}BACKUP_FILE" "${'$'}DOWNLOADED" 2>/dev/null || true
+                        rm -rf "${'$'}WORK_DIR" 2>/dev/null || true
+                        nohup "${'$'}TARGET" >/dev/null 2>&1 &
+                        exit 0
+                    else
+                        mv "${'$'}BACKUP_FILE" "${'$'}TARGET" 2>/dev/null || true
+                    fi
+                fi
+                rm -f "${'$'}NEW_FILE" 2>/dev/null || true
+            fi
+
+            rm -rf "${'$'}WORK_DIR" 2>/dev/null || true
+            xdg-open "${'$'}(dirname "${'$'}DOWNLOADED")" >/dev/null 2>&1 || true
+            """.trimIndent() + "\n"
+        )
+        script.setExecutable(true, true)
+
+        processStarter(
+            listOf(
+                "/bin/sh",
+                script.absolutePath,
+                currentPidProvider().toString(),
+                appImageFile.absolutePath,
+                targetAppImage.absolutePath,
+                workDir.absolutePath,
+            )
+        )
+        return UpdateInstallResult.Launched(shouldExitApp = true)
     }
+
+    private companion object {
+        val ALLOWED_EXTENSIONS = setOf("pkg", "exe", "appimage")
+    }
+}
+
+internal fun detectCurrentLinuxAppImage(
+    appImageEnv: String? = System.getenv("APPIMAGE"),
+): File? {
+    val raw = appImageEnv?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    return File(raw).takeIf { it.isFile }
+}
+
+internal fun canSilentlyReplaceLinuxAppImage(targetAppImage: File): Boolean {
+    if (!targetAppImage.isFile) return false
+    val parent = targetAppImage.parentFile ?: return false
+    return Files.isWritable(parent.toPath()) && Files.isWritable(targetAppImage.toPath())
 }
 
 internal fun detectCurrentMacAppBundle(

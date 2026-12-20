@@ -39,6 +39,10 @@ class AwtSystemClipboard : SystemClipboard {
         val written = when {
             "mac" in os -> copyMacConcealed(text)
             "win" in os -> copyWindowsConcealed(text)
+            "linux" in os -> {
+                com.melanoxy.noteelus.data.capture.LinuxCapturePlatform.recordConcealedClipboardText(text)
+                false
+            }
             else -> false
         }
         if (!written) copy(text)

@@ -441,6 +441,38 @@ tasks.register<Sync>("windowsSkikoNatives") {
     into(layout.buildDirectory.dir("windows/natives"))
 }
 
+// Cross-packaging the Linux x86_64 AppImage on macOS: mirrors the Windows setup by reusing the
+// ProGuard-shrunk bytecode jars and swapping only skiko-awt-runtime and JavaFX for Linux x64.
+val linuxSkiko by configurations.creating { isTransitive = false }
+linuxSkiko.dependencies.addLater(provider {
+    val skiko = configurations["desktopRuntimeClasspath"].incoming.resolutionResult.allComponents
+        .mapNotNull { it.moduleVersion }
+        .first { it.group == "org.jetbrains.skiko" && it.name == "skiko-awt" }
+    dependencies.create("org.jetbrains.skiko:skiko-awt-runtime-linux-x64:${skiko.version}")
+})
+
+val linuxJavaFx by configurations.creating { isTransitive = false }
+dependencies {
+    javaFxModules.forEach { linuxJavaFx("org.openjfx:javafx-$it:${libs.versions.javafx.get()}:linux") }
+}
+
+tasks.register<Sync>("linuxAppJars") {
+    dependsOn("proguardReleaseJars")
+    from(layout.buildDirectory.dir("compose/tmp/main-release/proguard")) {
+        include("*.jar")
+        exclude("skiko-awt-runtime-*", "javafx-*")
+    }
+    from(linuxJavaFx)
+    into(layout.buildDirectory.dir("linux-x64/jars"))
+}
+
+tasks.register<Sync>("linuxSkikoNatives") {
+    from({ linuxSkiko.map { zipTree(it) } }) {
+        include("*.so", "*.so.sha256", "icudtl.dat")
+    }
+    into(layout.buildDirectory.dir("linux-x64/natives"))
+}
+
 // Compose 1.12.2 cannot start ProGuard under Gradle 9.7: after it has written ProGuard's
 // configuration, its runner reads an output stream that Gradle no longer gives
 // ("getStandardOutput(...) must not be null"). Until the plugin is fixed, ProGuard is started here

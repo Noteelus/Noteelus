@@ -19,6 +19,7 @@ internal fun resolveAppDataDirectory(
     osName: String = System.getProperty("os.name").orEmpty(),
     appDataEnv: String? = System.getenv("APPDATA"),
     userHome: String = System.getProperty("user.home").orEmpty(),
+    xdgDataHomeEnv: String? = System.getenv("XDG_DATA_HOME"),
     hideOnWindows: (File) -> Unit = ::hideDirectoryOnWindows,
 ): File {
     val lowerOs = osName.lowercase()
@@ -26,7 +27,7 @@ internal fun resolveAppDataDirectory(
     val appDataDir = when {
         isWindows -> appDataEnv?.takeIf { it.isNotBlank() } ?: userHome
         lowerOs.contains("mac") -> "$userHome/Library/Application Support"
-        else -> "$userHome/.local/share"
+        else -> xdgDataHomeEnv?.trim()?.takeIf { it.isNotEmpty() && File(it).isAbsolute } ?: "$userHome/.local/share"
     }
     return File(appDataDir, "Noteelus").apply {
         mkdirs()

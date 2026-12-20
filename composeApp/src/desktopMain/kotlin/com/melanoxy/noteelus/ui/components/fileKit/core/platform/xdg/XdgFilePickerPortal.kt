@@ -37,7 +37,7 @@ internal class XdgFilePickerPortal : PlatformFilePicker {
                 ).Get<UInt32>("org.freedesktop.portal.FileChooser", "version")
                 return true
             }
-        } catch (e: Exception) {
+        } catch (_: Throwable) {
             return false
         }
     }
@@ -138,7 +138,7 @@ internal class XdgFilePickerPortal : PlatformFilePicker {
                 options = options
             )
 
-            val file = deferredResult.await()?.first()?.let { File(it) }
+            val file = deferredResult.await()?.firstOrNull()?.let { File(it) }
             if (bytes != null && file != null) file.writeBytes(bytes)
             else file?.createNewFile()
 
@@ -188,9 +188,11 @@ internal class XdgFilePickerPortal : PlatformFilePicker {
         }
     }
 
-    // awt only supports X11
-    private fun getWindowIdentifier(parentWindow: Window?) =
-        parentWindow?.let { "X11:${Native.getWindowID(it)}" }
+    // XDG portal spec: "x11:<hex-id>" (lowercase hex without 0x prefix). AWT only exposes X11 IDs.
+    private fun getWindowIdentifier(parentWindow: Window?): String? =
+        parentWindow?.let { win ->
+            runCatching { "x11:${java.lang.Long.toHexString(Native.getWindowID(win))}" }.getOrNull()
+        }
 
     private fun getFileChooserObject(connection: DBusConnection) = connection.getRemoteObject(
         "org.freedesktop.portal.Desktop",

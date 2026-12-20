@@ -184,4 +184,29 @@ class LinkBrowserPreferencesTest {
         """.trimIndent()
         assertNull(DesktopBrowserOpener.parseLinuxDesktopEntry("hidden.desktop", hiddenLinuxDesktop))
     }
+
+    @Test
+    fun linuxAppDataDirectoryRespectsXdgDataHome() {
+        val xdgRoot = kotlin.io.path.createTempDirectory("noteelus-xdg-data").toFile()
+        try {
+            val resolved = resolveAppDataDirectory(
+                osName = "Linux",
+                appDataEnv = null,
+                userHome = "/home/tester",
+                xdgDataHomeEnv = xdgRoot.absolutePath,
+            )
+            assertEquals(java.io.File(xdgRoot, "Noteelus"), resolved)
+            assertTrue(resolved.isDirectory)
+
+            val fallback = resolveAppDataDirectory(
+                osName = "Linux",
+                appDataEnv = null,
+                userHome = xdgRoot.absolutePath,
+                xdgDataHomeEnv = "relative/path",
+            )
+            assertEquals(java.io.File(xdgRoot, ".local/share/Noteelus"), fallback)
+        } finally {
+            xdgRoot.deleteRecursively()
+        }
+    }
 }

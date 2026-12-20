@@ -24,6 +24,7 @@ ASSET_SPECS = [
     ("mac-apple-silicon", "Noteelus-{version}-mac-apple-silicon.pkg"),
     ("mac-intel", "Noteelus-{version}-mac-intel.pkg"),
     ("windows", "Noteelus-{version}-windows.exe"),
+    ("linux-x64", "Noteelus-{version}-linux-x86_64.AppImage"),
     ("android", "Noteelus-{version}-android.apk"),
 ]
 
@@ -300,7 +301,7 @@ def sync_download_html(manifest: dict, download_html_path: pathlib.Path) -> None
     if not isinstance(ver, str) or not isinstance(assets, dict):
         return
     seed_assets = {}
-    for k in ("mac-apple-silicon", "mac-intel", "windows", "android"):
+    for k in ("mac-apple-silicon", "mac-intel", "windows", "linux-x64", "android"):
         item = assets.get(k)
         if isinstance(item, dict):
             seed_assets[k] = {"name": item.get("name"), "url": item.get("url"), "size": item.get("size")}
@@ -339,6 +340,7 @@ def sync_download_html(manifest: dict, download_html_path: pathlib.Path) -> None
         ("mac", seed_assets.get("mac-apple-silicon")),
         ("mac-intel", seed_assets.get("mac-intel")),
         ("win", seed_assets.get("windows")),
+        ("linux", seed_assets.get("linux-x64")),
         ("android", seed_assets.get("android")),
     ]
     for dom_key, item in row_map:

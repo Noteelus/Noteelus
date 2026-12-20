@@ -20,6 +20,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -84,7 +85,9 @@ class AppUpdaterTest {
         assertEquals(UpdatePlatformKey.MAC_APPLE_SILICON, detectDesktopUpdatePlatform("Mac OS X", "aarch64"))
         assertEquals(UpdatePlatformKey.MAC_INTEL, detectDesktopUpdatePlatform("Mac OS X", "x86_64"))
         assertEquals(UpdatePlatformKey.WINDOWS, detectDesktopUpdatePlatform("Windows 11", "amd64"))
-        assertEquals(UpdatePlatformKey.UNSUPPORTED, detectDesktopUpdatePlatform("Linux", "amd64"))
+        assertEquals(UpdatePlatformKey.LINUX_X64, detectDesktopUpdatePlatform("Linux", "amd64"))
+        assertEquals(UpdatePlatformKey.LINUX_X64, detectDesktopUpdatePlatform("Linux", "x86_64"))
+        assertEquals(UpdatePlatformKey.UNSUPPORTED, detectDesktopUpdatePlatform("Linux", "aarch64"))
     }
 
     @Test
@@ -504,6 +507,93 @@ class AppUpdaterTest {
         } finally {
             root.deleteRecursively()
         }
+    }
+
+    @Test
+    fun linuxAppImageSilentUpdateReplacesInPlaceAndFallsBackWhenNotWritable() = runTest {
+        val root = Files.createTempDirectory("noteelus-linux-update").toFile()
+        try {
+            val stagingDir = File(root, "staging").apply { mkdirs() }
+            val downloaded = File(stagingDir, "Noteelus-1.0.254-linux-x86_64.AppImage").apply { writeText("new-appimage") }
+            val target = File(root, "Applications/Noteelus.AppImage").apply {
+                parentFile.mkdirs()
+                writeText("old-appimage")
+            }
+
+            assertEquals(target.absolutePath, detectCurrentLinuxAppImage(target.absolutePath)?.absolutePath)
+            assertNull(detectCurrentLinuxAppImage(File(root, "missing.AppImage").absolutePath))
+
+            val started = mutableListOf<List<String>>()
+            var writable = true
+            val platform = DesktopAppUpdatePlatform(
+                downloadClient = updateDownloadHttpClient(MockEngine { respond("", HttpStatusCode.NotFound) }),
+                osName = "Linux",
+                osArch = "amd64",
+                stagingDirProvider = { stagingDir },
+                linuxAppImageProvider = { target },
+                linuxAppImageWritableCheck = { writable },
+                processStarter = { cmd ->
+                    started += cmd
+                    ProcessBuilder("sh", "-c", "exit 0").start()
+                },
+                currentPidProvider = { 4242L },
+            )
+
+            assertEquals(UpdatePlatformKey.LINUX_X64, platform.platformKey)
+            assertTrue(platform.supportsSilentUpdate)
+
+            // 1. Writable AppImage -> launches atomic replacement script and requests exit
+            val silentResult = platform.launchInstaller(downloaded.absolutePath)
+            assertEquals(UpdateInstallResult.Launched(shouldExitApp = true), silentResult)
+            assertEquals(1, started.size)
+            assertEquals("/bin/sh", started[0][0])
+            val scriptText = File(started[0][1]).readText()
+            assertTrue("mv \"\$NEW_FILE\" \"\$TARGET\"" in scriptText)
+            assertTrue("nohup \"\$TARGET\"" in scriptText)
+            assertEquals("4242", started[0][2])
+            assertEquals(downloaded.absolutePath, started[0][3])
+            assertEquals(target.absolutePath, started[0][4])
+
+            // 2. Non-writable AppImage -> opens containing folder without exiting
+            started.clear()
+            writable = false
+            val fallbackResult = platform.launchInstaller(downloaded.absolutePath)
+            assertEquals(UpdateInstallResult.Launched(shouldExitApp = false), fallbackResult)
+            assertEquals(listOf(listOf("xdg-open", stagingDir.absolutePath)), started)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun fetcherParsesLinuxAppImageFromGitHubReleaseFallback() = runTest {
+        val ghJson = """
+            {
+              "tag_name": "v1.0.254",
+              "published_at": "2026-12-19T10:00:00Z",
+              "assets": [
+                {
+                  "name": "Noteelus-1.0.254-linux-x86_64.AppImage",
+                  "browser_download_url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.254/Noteelus-1.0.254-linux-x86_64.AppImage",
+                  "size": 123456789
+                }
+              ]
+            }
+        """.trimIndent()
+        val mockEngine = MockEngine { request ->
+            if (request.url.encodedPath.endsWith("update.json")) {
+                respond("not found", HttpStatusCode.NotFound)
+            } else {
+                respond(ghJson, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+            }
+        }
+        val fetcher = KtorUpdateManifestFetcher(updateHttpClient(mockEngine))
+        val result = fetcher.fetch()
+        assertIs<UpdateFetchResult.Success>(result)
+        val linuxAsset = result.manifest.assets[UpdatePlatformKey.LINUX_X64.key]
+        assertNotNull(linuxAsset)
+        assertEquals("Noteelus-1.0.254-linux-x86_64.AppImage", linuxAsset.name)
+        assertEquals(123456789L, linuxAsset.size)
     }
 
     private class FakeUpdatePlatform(

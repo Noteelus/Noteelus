@@ -16,18 +16,27 @@ const val NOTEE_KEYS_SERVICE = "com.melanoxy.noteelus.keys"
 class SecretToolNoteeKeyStore(
     private val runner: CommandRunner = ProcessCommandRunner(),
     internal val service: String = NOTEE_KEYS_SERVICE,
+    internal val fallback: NoteeKeyStore? = null,
 ) : NoteeKeyStore {
 
     override fun keyOf(name: String): NoteeKey? {
         val result = secretTool("lookup", "--", "service", service, "name", name.lowercase())
-        return if (result.exitCode == 0) noteeKeyOfText(result.output.trim()) else null
+        if (result.exitCode == 0) {
+            noteeKeyOfText(result.output.trim())?.let { return it }
+        }
+        return fallback?.keyOf(name)
     }
 
-    override fun keys(): List<NoteeKeyInfo> = items().distinctBy { it.name }.sortedBy { it.name }
+    override fun keys(): List<NoteeKeyInfo> {
+        val primary = items()
+        val secondary = fallback?.keys().orEmpty()
+        return (primary + secondary).distinctBy { it.name }.sortedBy { it.name }
+    }
 
     // The new item is stored first, and replaces the one of the same attributes. Only once it is
     // stored, the items that the name had for another host are cleared, so that a key that cannot be
-    // stored never costs the one it had
+    // stored never costs the one it had. If secret-tool fails (e.g. daemon absent), falls back to
+    // the encrypted Linux file store when configured.
     override fun save(name: String, key: NoteeKey): Boolean {
         val small = name.lowercase()
         val oldHosts = items().filter { it.name == small && it.host != key.host }.map { it.host }.distinct()
@@ -35,13 +44,17 @@ class SecretToolNoteeKeyStore(
             listOf("secret-tool", "store", "--label=Noteelus $small", "--", "service", service, "name", small, "host", key.host),
             noteeKeyText(key),
         )
-        if (stored.exitCode != 0) return false
+        if (stored.exitCode != 0) {
+            return fallback?.save(name, key) ?: false
+        }
         oldHosts.forEach { host -> secretTool("clear", "--", "service", service, "name", small, "host", host) }
+        runCatching { fallback?.delete(name) }
         return true
     }
 
     override fun delete(name: String) {
         secretTool("clear", "--", "service", service, "name", name.lowercase())
+        runCatching { fallback?.delete(name) }
     }
 
     // secret-tool writes the attributes of each item on its standard error, and its label and its

@@ -19,7 +19,9 @@ class DesktopFileOpener : FileOpener {
     override suspend fun open(path: String) = withContext(Dispatchers.IO) {
         val file = File(path)
         check(file.exists()) { "File does not exist" }
-        val isMac = System.getProperty("os.name").orEmpty().contains("mac", ignoreCase = true)
+        val osName = System.getProperty("os.name").orEmpty()
+        val isMac = osName.contains("mac", ignoreCase = true)
+        val isLinux = osName.contains("linux", ignoreCase = true)
         try {
             check(Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) { "Nothing opens files here" }
             Desktop.getDesktop().open(file)
@@ -27,7 +29,7 @@ class DesktopFileOpener : FileOpener {
             AppDiagnostics.recordError(
                 tag = "opener",
                 event = "desktop_open_failed",
-                details = "ext=${AppDiagnostics.safeExtensionOf(path)} size=${file.length()} macFallback=$isMac",
+                details = "ext=${AppDiagnostics.safeExtensionOf(path)} size=${file.length()} macFallback=$isMac linuxFallback=$isLinux",
                 throwable = primary,
             )
             if (isMac) {
@@ -36,6 +38,20 @@ class DesktopFileOpener : FileOpener {
                 AppDiagnostics.recordError(
                     tag = "opener",
                     event = "mac_open_fallback_failed",
+                    details = "ext=${AppDiagnostics.safeExtensionOf(path)} exitCode=$exit",
+                )
+            } else if (isLinux) {
+                val exit = runCatching {
+                    ProcessBuilder("xdg-open", file.absolutePath)
+                        .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                        .redirectError(ProcessBuilder.Redirect.DISCARD)
+                        .start()
+                        .waitFor()
+                }.getOrDefault(-1)
+                if (exit == 0) return@withContext
+                AppDiagnostics.recordError(
+                    tag = "opener",
+                    event = "linux_open_fallback_failed",
                     details = "ext=${AppDiagnostics.safeExtensionOf(path)} exitCode=$exit",
                 )
             }

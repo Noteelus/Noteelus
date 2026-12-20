@@ -34,6 +34,7 @@ enum class UpdatePlatformKey(val key: String) {
     MAC_APPLE_SILICON("mac-apple-silicon"),
     MAC_INTEL("mac-intel"),
     WINDOWS("windows"),
+    LINUX_X64("linux-x64"),
     ANDROID("android"),
     IOS("ios"),
     UNSUPPORTED("unsupported"),

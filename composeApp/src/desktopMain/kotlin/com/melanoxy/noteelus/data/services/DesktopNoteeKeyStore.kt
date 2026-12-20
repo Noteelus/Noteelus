@@ -5,7 +5,8 @@ import java.io.File
 
 // The key store of this desktop: a private file on macOS (not the Keychain, see
 // MacFileNoteeKeyStore), Windows's data protection on Windows,
-// the Secret Service on Linux when secret-tool is there, and none elsewhere
+// the Secret Service on Linux when secret-tool is there (with encrypted file fallback),
+// encrypted Linux file store when secret-tool is absent, and none elsewhere
 fun desktopNoteeKeyStore(
     osName: String = System.getProperty("os.name"),
     hasSecretTool: Boolean = isOnThePath("secret-tool"),
@@ -15,7 +16,11 @@ fun desktopNoteeKeyStore(
     return when {
         os.contains("mac") -> MacFileNoteeKeyStore(service)
         os.contains("win") -> WindowsNoteeKeyStore(service)
-        os.contains("linux") && hasSecretTool -> SecretToolNoteeKeyStore(service = service)
+        os.contains("linux") && hasSecretTool -> SecretToolNoteeKeyStore(
+            service = service,
+            fallback = LinuxFileNoteeKeyStore(service = service),
+        )
+        os.contains("linux") -> LinuxFileNoteeKeyStore(service = service)
         else -> NoNoteeKeyStore
     }
 }

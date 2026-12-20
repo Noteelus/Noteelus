@@ -127,6 +127,8 @@ class KtorUpdateManifestFetcher(
                     ?.let { put(UpdatePlatformKey.MAC_INTEL.key, it) }
                 findAsset(dto.assets) { it.matches(WINDOWS_REGEX) }
                     ?.let { put(UpdatePlatformKey.WINDOWS.key, it) }
+                findAsset(dto.assets) { it.matches(LINUX_X64_REGEX) }
+                    ?.let { put(UpdatePlatformKey.LINUX_X64.key, it) }
                 findAsset(dto.assets) { it.matches(ANDROID_REGEX) }
                     ?.let { put(UpdatePlatformKey.ANDROID.key, it) }
             }
@@ -177,6 +179,7 @@ class KtorUpdateManifestFetcher(
         val INTEL_MARKER_REGEX = Regex("""(intel|x86_64|x64)""", RegexOption.IGNORE_CASE)
         val MAC_INTEL_REGEX = Regex(""".*mac.*(intel|x86_64|x64).*\.pkg$""", RegexOption.IGNORE_CASE)
         val WINDOWS_REGEX = Regex(""".*windows.*\.exe$""", RegexOption.IGNORE_CASE)
+        val LINUX_X64_REGEX = Regex(""".*linux.*(x86_64|amd64|x64).*\.AppImage$""", RegexOption.IGNORE_CASE)
         val ANDROID_REGEX = Regex(""".*android.*\.apk$""", RegexOption.IGNORE_CASE)
     }
 }

@@ -32,6 +32,16 @@ class DesktopGlobalHotkey(
         when {
             "mac" in os -> startMac()
             "win" in os -> startWindows()
+            "linux" in os -> stopAction = LinuxX11Hotkeys.start(
+                specs = listOf(
+                    LinuxX11HotkeySpec(
+                        keyCode = java.awt.event.KeyEvent.VK_L,
+                        x11ModMask = LinuxX11Hotkeys.controlShiftMask(),
+                        onTrigger = onTrigger,
+                    ),
+                ),
+                threadName = "Noteelus-GlobalHotkey-X11",
+            )
         }
     }
 

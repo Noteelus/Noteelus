@@ -10,9 +10,10 @@ Download the free installer for your system from the [Download page](/download/)
 |:-------|:-----|:------------------|
 | **Mac** (Apple Silicon & Intel) | `.pkg` | If macOS prompts about an unverified developer, open **System Settings → Privacy & Security** and click **Open Anyway**. |
 | **Windows 10 / 11** | `.exe` | If Windows SmartScreen appears, click **More info → Run anyway**. |
+| **Linux (x86_64)** | `.AppImage` | Make the file executable (`chmod +x Noteelus-*.AppImage` or right-click → **Properties**) and run it. Uses FUSE 3 (fallback: `--appimage-extract-and-run`). |
 | **Android phone or tablet** | `.apk` | Tap the downloaded `.apk` file and allow installation when asked. |
 
-> [!tip] Already using Noteelus on Mac or Windows?
+> [!tip] Already using Noteelus on Mac, Windows, or Linux?
 > Open **Settings → Install on my phone** on your computer and scan the QR code with your Android camera over your home Wi-Fi. See [Computer & Phone Sync](/guide/phone-and-sync/) for the full walkthrough.
 
 ## 2. Pick How You Prefer to Write

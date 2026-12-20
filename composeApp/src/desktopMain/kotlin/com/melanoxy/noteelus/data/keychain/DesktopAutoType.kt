@@ -58,6 +58,7 @@ object DesktopAutoType {
 
     @Volatile private var previousMacPid: Int = -1
     @Volatile private var previousWinHwnd: WinDef.HWND? = null
+    @Volatile private var previousLinuxWindowId: String? = null
     @Volatile private var previousTargetIsSelf: Boolean = false
     @Volatile private var previousSelfWindow: WeakReference<Window>? = null
 
@@ -102,10 +103,12 @@ object DesktopAutoType {
             isLinux -> {
                 if (activeSelfWin != null) {
                     previousTargetIsSelf = true
+                    previousLinuxWindowId = null
                     previousSelfWindow = WeakReference(activeSelfWin)
                 } else {
                     previousTargetIsSelf = false
                     previousSelfWindow = null
+                    previousLinuxWindowId = captureLinuxActiveWindowId()
                 }
             }
         }
@@ -216,6 +219,25 @@ object DesktopAutoType {
                     }
                 }
             }
+            isLinux -> typeLinux {
+                var ok = true
+                if (username.isNotEmpty()) {
+                    ok = sendLinuxText(username) && ok
+                    if (password.isNotEmpty()) {
+                        Thread.sleep(25)
+                        ok = sendLinuxKey("Tab") && ok
+                        Thread.sleep(25)
+                    }
+                }
+                if (password.isNotEmpty()) {
+                    ok = sendLinuxText(password) && ok
+                    if (pressEnter) {
+                        Thread.sleep(25)
+                        ok = sendLinuxKey("Return") && ok
+                    }
+                }
+                ok
+            }
             else -> false
         }
     }
@@ -225,6 +247,7 @@ object DesktopAutoType {
         return when {
             isMac -> typeMac { sendMacText(text) }
             isWindows -> typeWindows { sendWinText(text) }
+            isLinux -> typeLinux { sendLinuxText(text) }
             else -> false
         }
     }
@@ -308,8 +331,90 @@ object DesktopAutoType {
         return dispatched
     }
 
+    private fun isWaylandSession(): Boolean =
+        !System.getenv("WAYLAND_DISPLAY").isNullOrBlank()
+
+    private fun captureLinuxActiveWindowId(): String? {
+        if (!com.melanoxy.noteelus.data.services.isOnThePath("xdotool")) return null
+        return runCatching {
+            val proc = ProcessBuilder("xdotool", "getactivewindow")
+                .redirectError(ProcessBuilder.Redirect.DISCARD)
+                .start()
+            val out = proc.inputStream.bufferedReader(Charsets.UTF_8).readText().trim()
+            if (proc.waitFor(2, TimeUnit.SECONDS) && proc.exitValue() == 0 && out.all { it.isDigit() } && out.isNotEmpty()) {
+                out
+            } else null
+        }.getOrNull()
+    }
+
+    private inline fun typeLinux(block: () -> Boolean): Boolean {
+        val winId = previousLinuxWindowId
+        if (!winId.isNullOrBlank() && com.melanoxy.noteelus.data.services.isOnThePath("xdotool")) {
+            runCatching {
+                ProcessBuilder("xdotool", "windowactivate", "--sync", winId)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .start()
+                    .waitFor(3, TimeUnit.SECONDS)
+            }
+            Thread.sleep(100)
+        }
+        return runCatching(block).getOrDefault(false)
+    }
+
+    private fun sendLinuxText(text: String): Boolean {
+        if (text.isEmpty()) return true
+        if (isWaylandSession() && com.melanoxy.noteelus.data.services.isOnThePath("wtype")) {
+            val proc = ProcessBuilder("wtype", "--", text)
+                .redirectErrorStream(true)
+                .start()
+            if (proc.waitFor(5, TimeUnit.SECONDS) && proc.exitValue() == 0) return true
+        }
+        if (com.melanoxy.noteelus.data.services.isOnThePath("xdotool")) {
+            val proc = ProcessBuilder("xdotool", "type", "--clearmodifiers", "--delay", "4", "--", text)
+                .redirectErrorStream(true)
+                .start()
+            return proc.waitFor(8, TimeUnit.SECONDS) && proc.exitValue() == 0
+        }
+        return false
+    }
+
+    private fun sendLinuxKey(keyName: String): Boolean {
+        if (isWaylandSession() && com.melanoxy.noteelus.data.services.isOnThePath("wtype")) {
+            val proc = ProcessBuilder("wtype", "-k", keyName)
+                .redirectErrorStream(true)
+                .start()
+            if (proc.waitFor(3, TimeUnit.SECONDS) && proc.exitValue() == 0) return true
+        }
+        if (com.melanoxy.noteelus.data.services.isOnThePath("xdotool")) {
+            val proc = ProcessBuilder("xdotool", "key", "--clearmodifiers", keyName)
+                .redirectErrorStream(true)
+                .start()
+            return proc.waitFor(3, TimeUnit.SECONDS) && proc.exitValue() == 0
+        }
+        return false
+    }
+
     private fun pasteLinuxExternal(): Boolean = runCatching {
+        if (isWaylandSession() && com.melanoxy.noteelus.data.services.isOnThePath("wtype")) {
+            val proc = ProcessBuilder("wtype", "-M", "ctrl", "-k", "v", "-m", "ctrl")
+                .redirectErrorStream(true)
+                .start()
+            if (proc.waitFor(3, TimeUnit.SECONDS) && proc.exitValue() == 0) return true
+        }
         val proc = ProcessBuilder("xdotool", "key", "--clearmodifiers", "ctrl+v")
+            .redirectErrorStream(true)
+            .start()
+        proc.waitFor(3, TimeUnit.SECONDS) && proc.exitValue() == 0
+    }.getOrDefault(false)
+
+    private fun copyLinuxExternal(): Boolean = runCatching {
+        if (isWaylandSession() && com.melanoxy.noteelus.data.services.isOnThePath("wtype")) {
+            val proc = ProcessBuilder("wtype", "-M", "ctrl", "-k", "c", "-m", "ctrl")
+                .redirectErrorStream(true)
+                .start()
+            if (proc.waitFor(3, TimeUnit.SECONDS) && proc.exitValue() == 0) return true
+        }
+        val proc = ProcessBuilder("xdotool", "key", "--clearmodifiers", "ctrl+c")
             .redirectErrorStream(true)
             .start()
         proc.waitFor(3, TimeUnit.SECONDS) && proc.exitValue() == 0
@@ -329,6 +434,7 @@ object DesktopAutoType {
         val sent = when {
             isMac -> typeMac { sendMacCommandCombo(K_VK_ANSI_C) }
             isWindows -> typeWindows { sendWinCtrlCombo(VK_C) }
+            isLinux -> typeLinux { copyLinuxExternal() }
             else -> false
         }
         if (!sent) {

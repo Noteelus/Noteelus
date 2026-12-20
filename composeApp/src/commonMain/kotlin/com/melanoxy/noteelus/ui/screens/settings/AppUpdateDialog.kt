@@ -72,6 +72,7 @@ import noteelus.composeapp.generated.resources.update_dialog_downloading
 import noteelus.composeapp.generated.resources.update_dialog_downloading_indeterminate
 import noteelus.composeapp.generated.resources.update_dialog_hint_android
 import noteelus.composeapp.generated.resources.update_dialog_hint_ios
+import noteelus.composeapp.generated.resources.update_dialog_hint_linux
 import noteelus.composeapp.generated.resources.update_dialog_hint_mac
 import noteelus.composeapp.generated.resources.update_dialog_hint_windows
 import noteelus.composeapp.generated.resources.update_dialog_install_now
@@ -559,6 +560,7 @@ private fun UpdateSolidActionButton(
 private fun platformUpdateHint(platformKey: UpdatePlatformKey): StringResource? = when (platformKey) {
     UpdatePlatformKey.MAC_APPLE_SILICON, UpdatePlatformKey.MAC_INTEL -> Res.string.update_dialog_hint_mac
     UpdatePlatformKey.WINDOWS -> Res.string.update_dialog_hint_windows
+    UpdatePlatformKey.LINUX_X64 -> Res.string.update_dialog_hint_linux
     UpdatePlatformKey.ANDROID -> Res.string.update_dialog_hint_android
     UpdatePlatformKey.IOS -> Res.string.update_dialog_hint_ios
     UpdatePlatformKey.UNSUPPORTED -> null

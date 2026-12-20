@@ -25,6 +25,10 @@ enum class DesktopOsKind { MAC, WINDOWS, LINUX }
 class DesktopMcpClientInstaller(
     private val homeDir: File = File(System.getProperty("user.home").orEmpty()),
     private val appDataDir: File? = System.getenv("APPDATA")?.takeIf { it.isNotBlank() }?.let(::File),
+    private val xdgConfigHomeDir: File? = System.getenv("XDG_CONFIG_HOME")
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() && File(it).isAbsolute }
+        ?.let(::File),
     private val os: DesktopOsKind = currentDesktopOs(),
     private val executableResolver: () -> String = {
         resolveNoteelusExecutablePath() ?: defaultExecutablePlaceholder(currentDesktopOs())
@@ -119,7 +123,7 @@ class DesktopMcpClientInstaller(
         McpClientApp.CLAUDE_DESKTOP -> when (os) {
             DesktopOsKind.MAC -> File(homeDir, "Library/Application Support/Claude/claude_desktop_config.json")
             DesktopOsKind.WINDOWS -> File(appDataDir ?: File(homeDir, "AppData/Roaming"), "Claude/claude_desktop_config.json")
-            DesktopOsKind.LINUX -> File(homeDir, ".config/Claude/claude_desktop_config.json")
+            DesktopOsKind.LINUX -> File(xdgConfigHomeDir ?: File(homeDir, ".config"), "Claude/claude_desktop_config.json")
         }
         McpClientApp.CURSOR -> File(homeDir, ".cursor/mcp.json")
         McpClientApp.CLAUDE_CODE -> File(homeDir, ".claude.json")

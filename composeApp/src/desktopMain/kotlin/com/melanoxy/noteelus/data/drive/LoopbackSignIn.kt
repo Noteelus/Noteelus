@@ -165,7 +165,8 @@ private fun page(wrongState: Boolean): String {
 }
 
 // Opens a page in the system's browser, and says whether it could. On Windows, where Java's own
-// way can fail without a reason given, the shell's URL handler opens it instead
+// way can fail without a reason given, the shell's URL handler opens it instead; on Linux, xdg-open
+// handles desktops where AWT Desktop.browse is unavailable.
 internal fun openInBrowser(url: String): Boolean {
     try {
         if (canBrowse()) {
@@ -174,23 +175,41 @@ internal fun openInBrowser(url: String): Boolean {
         }
     } catch (_: Exception) {
     }
-    if (!isWindows()) return false
-    return try {
-        // No shell between: the address goes to the handler as one argument, & and all
-        ProcessBuilder("rundll32", "url.dll,FileProtocolHandler", url).start()
-        true
-    } catch (_: Exception) {
-        false
+    if (isWindows()) {
+        return try {
+            // No shell between: the address goes to the handler as one argument, & and all
+            ProcessBuilder("rundll32", "url.dll,FileProtocolHandler", url).start()
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
+    if (isLinux()) {
+        return try {
+            ProcessBuilder("xdg-open", url)
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                .redirectError(ProcessBuilder.Redirect.DISCARD)
+                .start()
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+    return false
 }
 
 private fun canBrowse(): Boolean = Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)
 
 private fun isWindows(): Boolean = System.getProperty("os.name").lowercase(Locale.ROOT).contains("win")
 
+private fun isLinux(): Boolean = System.getProperty("os.name").lowercase(Locale.ROOT).contains("linux")
+
 // Whether openInBrowser has a way here, for the self-test: nothing is opened
-internal fun canOpenABrowser(): Boolean = try {
-    canBrowse() || isWindows()
-} catch (_: Exception) {
-    isWindows()
+internal fun canOpenABrowser(): Boolean {
+    val linuxXdg = isLinux() && com.melanoxy.noteelus.data.services.isOnThePath("xdg-open")
+    return try {
+        canBrowse() || isWindows() || linuxXdg
+    } catch (_: Exception) {
+        isWindows() || linuxXdg
+    }
 }

@@ -1476,6 +1476,7 @@
     <string name="update_dialog_android_permission">Разрешите Noteelus установку обновлений в настройках Android, затем снова нажмите «Установить».</string>
     <string name="update_dialog_hint_mac">Noteelus обновляется на месте и перезапускается автоматически (при нехватке прав запускается установщик macOS).</string>
     <string name="update_dialog_hint_windows">Noteelus устанавливает обновление в фоне и перезапускается автоматически.</string>
+    <string name="update_dialog_hint_linux">Noteelus заменяет файл AppImage на месте и перезапускается автоматически (при нехватке прав открывает папку с загруженным файлом).</string>
     <string name="update_dialog_hint_android">Android запросит системное подтверждение для установки обновления, либо вы можете открыть страницу загрузки напрямую.</string>
     <string name="update_dialog_hint_ios">Скачайте последнюю версию с сайта или из App Store, когда она станет доступна.</string>
     <string name="update_error_check">Не удалось проверить обновления. Проверьте подключение и повторите попытку.</string>
