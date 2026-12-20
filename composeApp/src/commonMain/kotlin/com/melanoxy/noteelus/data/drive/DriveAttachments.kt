@@ -6,6 +6,7 @@ import com.melanoxy.noteelus.data.local.dao.SyncedNoteRow
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_CONTAINER
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_KEY
 import com.melanoxy.noteelus.data.local.domain.model.LARGE_ATTACHMENT_THRESHOLD_BYTES
+import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
 import com.melanoxy.noteelus.data.local.domain.model.isAttachmentOnlineOnly
 import com.melanoxy.noteelus.data.local.domain.model.noteMediaStorageOf
 import com.melanoxy.noteelus.data.services.AppDiagnostics
@@ -106,6 +107,7 @@ internal class DriveAttachments(
     private val syncProgressFlow: MutableStateFlow<DriveSyncProgress?>? = null,
     private val isFileActivelyPlaying: (String) -> Boolean = { false },
     private val cacheMutex: Mutex = Mutex(),
+    private val forceOnlineOnlyMedia: Boolean = false,
 ) {
     internal data class FilesSyncOutcome(
         val mutatedDrive: Boolean,
@@ -566,10 +568,11 @@ internal class DriveAttachments(
                 for (entry in mediaEntries) {
                     for (name in entry.names) {
                         val uuid = uuidPartOf(name) ?: continue
-                        storedNameByUuid.putIfAbsent(uuid, name)
+                        if (uuid !in storedNameByUuid) storedNameByUuid[uuid] = name
                         if (entry.deleted) continue
                         val size = files.size(files.sealedFileOf(row.uuid, uuid)) ?: there[uuid]?.size
-                        if (!entry.mode.isAttachmentOnlineOnly(name, size)) liveLocalUuids += uuid
+                        val effectiveMode = if (forceOnlineOnlyMedia) NoteMediaStorage.ONLINE_ONLY else entry.mode
+                        if (!effectiveMode.isAttachmentOnlineOnly(name, size)) liveLocalUuids += uuid
                     }
                 }
                 val wantedSealed = (liveLocalUuids - evictedUuids) + pinnedUuids
@@ -722,7 +725,8 @@ internal class DriveAttachments(
                             nextSealedRemote[name] = DriveAttachmentInfo(name, driveFile.size)
                         }
                         val size = files.size(files.sealedFileOf(row.uuid, uuid)) ?: driveFile?.size
-                        if (!entry.mode.isAttachmentOnlineOnly(name, size)) allLocalUuids += uuid
+                        val effectiveMode = if (forceOnlineOnlyMedia) NoteMediaStorage.ONLINE_ONLY else entry.mode
+                        if (!effectiveMode.isAttachmentOnlineOnly(name, size)) allLocalUuids += uuid
                     }
                 }
                 val wantLocally = (allLocalUuids - evictedUuids) + pinnedUuids
@@ -1065,7 +1069,7 @@ internal class DriveAttachments(
         val liveLocalWanted = mutableSetOf<String>() // by live LOCAL notes (and small/image items of ONLINE_ONLY_LARGE), to have here
         for (note in notes) {
             if (note.deletedAt != null) continue
-            val mode = noteMediaStorageOf(note.mediaStorage)
+            val mode = if (forceOnlineOnlyMedia) NoteMediaStorage.ONLINE_ONLY else noteMediaStorageOf(note.mediaStorage)
             for (name in attachmentNamesOf(note.content)) {
                 val size = storage.fileSize(pathOf(name)) ?: onDrive[name]?.size
                 if (!mode.isAttachmentOnlineOnly(name, size)) {
@@ -1150,7 +1154,7 @@ internal class DriveAttachments(
         val allNotesEverywhere = allLocalNotes()
         val keepLocally = mutableSetOf<String>()
         for (note in allNotesEverywhere) {
-            val mode = noteMediaStorageOf(note.mediaStorage)
+            val mode = if (forceOnlineOnlyMedia) NoteMediaStorage.ONLINE_ONLY else noteMediaStorageOf(note.mediaStorage)
             for (name in attachmentNamesOf(note.content)) {
                 val size = storage.fileSize(pathOf(name)) ?: uploadedConfirmed[name]?.size ?: onDrive[name]?.size
                 if (!mode.isAttachmentOnlineOnly(name, size) && name !in evicted) {
@@ -1968,7 +1972,7 @@ internal class DriveAttachments(
                 triedSizedIds += remote.id
                 sawSizedCopy = true
                 updateSealedRemoteAttachments { it + (storedName to DriveAttachmentInfo(storedName, sealedSize)) }
-                val raw = DriveRangeSource(drive, remote.id, sealedSize)
+                val raw = openDriveRangeSource(drive, remote.id, sealedSize) ?: return null
                 val reader = vault.openSealedFileReader(ownerContainerUuid, storedName, raw)
                 if (reader != null) {
                     vault.clearDamagedFile(ownerContainerUuid, storedName)
@@ -2069,7 +2073,7 @@ internal class DriveAttachments(
                     updatePlainRemoteAttachments {
                         it + (storedName to DriveAttachmentInfo(storedName, plainSize, plainRemote.thumbnailLink ?: it[storedName]?.thumbnailLink))
                     }
-                    return DriveRangeSource(drive, plainRemote.id, plainSize)
+                    return openDriveRangeSource(drive, plainRemote.id, plainSize)
                 }
             }
             val sawAnyCopy = (liveCopies?.isNotEmpty() == true) || allCopies.isNotEmpty()
@@ -2107,7 +2111,7 @@ internal class DriveAttachments(
         updatePlainRemoteAttachments {
             it + (storedName to DriveAttachmentInfo(storedName, size, remote.thumbnailLink ?: it[storedName]?.thumbnailLink))
         }
-        return DriveRangeSource(drive, remote.id, size)
+        return openDriveRangeSource(drive, remote.id, size)
     }
 
     suspend fun downloadSealedContainerFiles(
@@ -2187,7 +2191,7 @@ internal class DriveAttachments(
             var anyValid = false
             for (remote in ordered) {
                 val sealedSize = remote.size ?: continue
-                val raw = DriveRangeSource(drive, remote.id, sealedSize)
+                val raw = openDriveRangeSource(drive, remote.id, sealedSize) ?: continue
                 val reader = vault.openSealedFileReader(containerUuid, storedName, raw)
                 if (reader != null) {
                     runCatching { reader.close() }
@@ -2256,7 +2260,7 @@ internal class DriveAttachments(
                 .mapValues { (_, same) -> same.maxWith(compareBy<DriveFile> { it.createdTime }.thenBy { it.id }) }
             for ((fileUuid, file) in matches) {
                 val name = byUuid[fileUuid] ?: continue
-                result.putIfAbsent(name, row.uuid to file)
+                if (name !in result) result[name] = row.uuid to file
             }
         }
         return result
@@ -2283,7 +2287,7 @@ internal class DriveAttachments(
                 val found = runCatching { drive.findSealedFile(folderId, fileUuid) }.getOrNull()
                 if (found != null) {
                     upsertRemoteCached(found)
-                    result.putIfAbsent(name, row.uuid to found)
+                    if (name !in result) result[name] = row.uuid to found
                     break
                 }
             }

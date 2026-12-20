@@ -81,6 +81,7 @@ class DriveSyncService(
     private val captureAudioWaveform: (suspend (filePath: String, storedName: String) -> Unit)? = null,
     private val isFileActivelyPlaying: (String) -> Boolean = { false },
     private val versionHistory: NoteVersionHistoryStore? = storage?.let { NoteVersionHistoryStore(it) },
+    private val forceOnlineOnlyMedia: Boolean = false,
 ) : DriveSync {
 
     private enum class UnlockFilesWork { None, Background, Urgent }
@@ -245,6 +246,7 @@ class DriveSyncService(
             syncProgressFlow = syncProgressFlow,
             isFileActivelyPlaying = isFileActivelyPlaying,
             cacheMutex = cacheMutex,
+            forceOnlineOnlyMedia = forceOnlineOnlyMedia,
         )
     }
     private val tempMutex = Mutex()

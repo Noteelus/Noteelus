@@ -248,7 +248,7 @@ import com.melanoxy.noteelus.ui.icons.noteeiconpack.FilePlus2
 import com.melanoxy.noteelus.ui.theme.SteelBlueColor
 import com.melanoxy.noteelus.utils.NativeText
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.IO
+import com.melanoxy.noteelus.utils.IoDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -1431,7 +1431,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     }
 
     private suspend fun readAttachmentBytesForDownload(storedName: String, noteId: Long?): ByteArray? =
-        withContext(Dispatchers.IO) {
+        withContext(IoDispatcher) {
             if (noteId != null) {
                 vault?.let { v ->
                     v.containerOfNote(noteId)?.uuid?.let { cUuid ->
@@ -2420,7 +2420,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             val isEncrypted = open.place?.let { noteRepository.isEncryptedPlace(it) } == true
             val prefs = emailPreferences.load()
 
-            val attachments = withContext(Dispatchers.IO) {
+            val attachments = withContext(IoDispatcher) {
                 resolveEmailAttachmentsForNote(noteId, liveText, prefs.includeAttachments)
             }
 

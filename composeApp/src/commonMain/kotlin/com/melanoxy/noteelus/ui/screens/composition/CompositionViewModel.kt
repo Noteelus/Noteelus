@@ -24,6 +24,7 @@ import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
 import com.melanoxy.noteelus.utils.platformIsDesktop
+import com.melanoxy.noteelus.utils.platformIsWeb
 import kotlinx.coroutines.flow.update
 import com.melanoxy.noteelus.data.local.domain.model.keysName
 import com.melanoxy.noteelus.ui.screens.editor.FileDropPlace
@@ -328,7 +329,7 @@ import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.TitaniumGrayColor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
+import com.melanoxy.noteelus.utils.IoDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -337,6 +338,7 @@ import kotlinx.coroutines.flow.StateFlow
 import com.melanoxy.noteelus.PlatformOs
 import com.melanoxy.noteelus.getPlatform
 import com.melanoxy.noteelus.utils.platformIsDesktop
+import com.melanoxy.noteelus.utils.platformIsWeb
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
@@ -547,7 +549,9 @@ class CompositionViewModel(
         .distinctUntilChanged()
         .flatMapLatest { noteId ->
             if (noteId == null) flowOf(NoteMediaStorage.LOCAL)
-            else noteRepository.getNoteById(noteId).map { it?.mediaStorageMode ?: NoteMediaStorage.LOCAL }
+            else noteRepository.getNoteById(noteId).map {
+                if (platformIsWeb()) NoteMediaStorage.ONLINE_ONLY else it?.mediaStorageMode ?: NoteMediaStorage.LOCAL
+            }
         }
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, NoteMediaStorage.LOCAL)
@@ -4373,7 +4377,7 @@ class CompositionViewModel(
                 if (place != null && noteRepository.isKeychainPlace(place)) {
                     return@launch
                 }
-                val bytes = withContext(Dispatchers.IO) { readAttachmentBytesForCopy(file, noteId) }
+                val bytes = withContext(IoDispatcher) { readAttachmentBytesForCopy(file, noteId) }
                 if (bytes == null) {
                     noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_media_export_failed))
                     return@launch
@@ -4410,7 +4414,7 @@ class CompositionViewModel(
                 if (place != null && noteRepository.isKeychainPlace(place)) {
                     return@launch
                 }
-                val bytes = withContext(Dispatchers.IO) { readAttachmentBytesForCopy(file, noteId) }
+                val bytes = withContext(IoDispatcher) { readAttachmentBytesForCopy(file, noteId) }
                 if (bytes == null) {
                     noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_media_export_failed))
                     return@launch

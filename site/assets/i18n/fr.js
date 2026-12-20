@@ -12,6 +12,7 @@
     "nav.guide": "Guide",
     "nav.community": "Communauté",
     "nav.download": "Télécharger",
+    "nav.web": "Anywhere",
     "hero.platforms": "macOS · Windows · Linux · Android · iPhone bientôt disponible",
     "hero.title": "Une note simple, prête à <em>prendre vie</em>.",
     "hero.sub": "Un espace calme et privé pour vos notes, votre agenda de la semaine, vos budgets, cartes de voyage et photos. Enregistré sur vos appareils. Sans compte. Sans serveur.",

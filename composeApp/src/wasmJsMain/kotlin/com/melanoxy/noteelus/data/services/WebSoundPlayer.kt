@@ -1,0 +1,228 @@
+package com.melanoxy.noteelus.data.services
+
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okio.Path.Companion.toPath
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlin.js.ExperimentalWasmJsInterop
+import kotlin.js.JsAny
+import kotlin.js.js
+import kotlin.math.roundToLong
+
+private val WEB_AUDIO_EXTENSIONS = setOf("mp3", "wav", "m4a", "aac", "ogg", "opus", "flac", "webm")
+
+@OptIn(ExperimentalWasmJsInterop::class)
+private fun jsCreateAudioElement(
+    blobUrl: String,
+    onReady: (JsAny, Double) -> Unit,
+    onError: (String) -> Unit,
+): Unit = js(
+    """
+    (function() {
+        try {
+            var audio = new Audio();
+            audio.preload = 'metadata';
+            var settled = false;
+            audio.onloadedmetadata = function() {
+                if (settled) return;
+                settled = true;
+                var dur = (isFinite(audio.duration) && audio.duration > 0) ? audio.duration * 1000 : 0;
+                onReady(audio, dur);
+            };
+            audio.onerror = function() {
+                if (settled) return;
+                settled = true;
+                onError('audio_load_failed');
+            };
+            audio.src = blobUrl;
+            audio.load();
+        } catch (e) {
+            onError((e && e.message) ? String(e.message) : 'audio_exception');
+        }
+    })()
+    """
+)
+
+@OptIn(ExperimentalWasmJsInterop::class)
+private fun jsAudioPlay(audio: JsAny): Unit = js("(function() { try { if (audio.ended) audio.currentTime = 0; audio.play().catch(function(){}); } catch (e) {} })()")
+
+@OptIn(ExperimentalWasmJsInterop::class)
+private fun jsAudioPause(audio: JsAny): Unit = js("(function() { try { audio.pause(); } catch (e) {} })()")
+
+@OptIn(ExperimentalWasmJsInterop::class)
+private fun jsAudioSeek(audio: JsAny, seconds: Double): Unit = js("(function() { try { audio.currentTime = Math.max(0, seconds); } catch (e) {} })()")
+
+@OptIn(ExperimentalWasmJsInterop::class)
+private fun jsAudioSetVolume(audio: JsAny, volume: Float): Unit = js("(function() { try { audio.volume = Math.max(0, Math.min(1, volume)); } catch (e) {} })()")
+
+@OptIn(ExperimentalWasmJsInterop::class)
+private fun jsAudioSetMuted(audio: JsAny, muted: Boolean): Unit = js("(function() { try { audio.muted = muted; } catch (e) {} })()")
+
+@OptIn(ExperimentalWasmJsInterop::class)
+private fun jsAudioSetLooping(audio: JsAny, looping: Boolean): Unit = js("(function() { try { audio.loop = looping; } catch (e) {} })()")
+
+@OptIn(ExperimentalWasmJsInterop::class)
+private fun jsAudioCurrentTimeMs(audio: JsAny): Double = js("((audio && isFinite(audio.currentTime)) ? audio.currentTime * 1000 : 0)")
+
+@OptIn(ExperimentalWasmJsInterop::class)
+private fun jsAudioDurationMs(audio: JsAny): Double = js("((audio && isFinite(audio.duration)) ? audio.duration * 1000 : 0)")
+
+@OptIn(ExperimentalWasmJsInterop::class)
+private fun jsAudioIsPlaying(audio: JsAny): Boolean = js("(!!audio && !audio.paused && !audio.ended)")
+
+@OptIn(ExperimentalWasmJsInterop::class)
+private fun jsAudioRelease(audio: JsAny): Unit = js(
+    "(function() { try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch (e) {} })()"
+)
+
+@OptIn(ExperimentalWasmJsInterop::class)
+private fun jsDecodeWaveform(
+    bytes: JsAny,
+    buckets: Int,
+    onDone: (JsAny?, Double) -> Unit,
+): Unit = js(
+    """
+    (function() {
+        try {
+            var Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) { onDone(null, 0); return; }
+            var ctx = new Ctx();
+            var copy = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+            ctx.decodeAudioData(copy).then(function(buf) {
+                try {
+                    var ch = buf.getChannelData(0);
+                    var n = Math.max(1, buckets);
+                    var out = new Float32Array(n * 2);
+                    var step = Math.max(1, Math.floor(ch.length / n));
+                    var maxPeak = 1e-6;
+                    for (var b = 0; b < n; b++) {
+                        var start = b * step;
+                        var end = (b === n - 1) ? ch.length : Math.min(ch.length, start + step);
+                        var peak = 0;
+                        var sumSq = 0;
+                        var count = Math.max(1, end - start);
+                        for (var i = start; i < end; i++) {
+                            var v = Math.abs(ch[i]);
+                            if (v > peak) peak = v;
+                            sumSq += v * v;
+                        }
+                        if (peak > maxPeak) maxPeak = peak;
+                        out[b] = peak;
+                        out[n + b] = Math.sqrt(sumSq / count);
+                    }
+                    for (var j = 0; j < n * 2; j++) {
+                        out[j] = Math.min(1, out[j] / maxPeak);
+                    }
+                    var durMs = buf.duration * 1000;
+                    ctx.close().catch(function(){});
+                    onDone(out, durMs);
+                } catch (e) {
+                    ctx.close().catch(function(){});
+                    onDone(null, 0);
+                }
+            }).catch(function() {
+                ctx.close().catch(function(){});
+                onDone(null, 0);
+            });
+        } catch (e) {
+            onDone(null, 0);
+        }
+    })()
+    """
+)
+
+@OptIn(ExperimentalWasmJsInterop::class)
+private fun jsGetFloat32(arr: JsAny, index: Int): Float = js("arr[index]")
+
+class WebSoundPlayer : SoundPlayer {
+
+    override fun playsItself(name: String): Boolean =
+        name.substringAfterLast('.', "").lowercase() in WEB_AUDIO_EXTENSIONS
+
+    @OptIn(ExperimentalWasmJsInterop::class)
+    override suspend fun load(path: String): Sound {
+        val bytes = webInMemoryFileSystem.readBytesOrNull(path.toPath())
+            ?: throw IllegalStateException("Audio file not in memory: $path")
+        val blobUrl = jsCreateBlobUrl(bytes.toJsUint8Array(), mimeTypeForFileName(path))
+        val (element, initialDurationMs) = try {
+            suspendCancellableCoroutine<Pair<JsAny, Long>> { cont ->
+                jsCreateAudioElement(
+                    blobUrl = blobUrl,
+                    onReady = { audio, durMs ->
+                        if (cont.isActive) cont.resume(audio to durMs.roundToLong())
+                    },
+                    onError = { err ->
+                        if (cont.isActive) cont.resumeWithException(IllegalStateException(err))
+                    },
+                )
+            }
+        } catch (t: Throwable) {
+            jsRevokeBlobUrl(blobUrl)
+            throw t
+        }
+        return WebHtmlSound(element, blobUrl, initialDurationMs)
+    }
+
+    @OptIn(ExperimentalWasmJsInterop::class)
+    override suspend fun waveformOf(path: String, buckets: Int): AudioWaveform? {
+        val bytes = webInMemoryFileSystem.readBytesOrNull(path.toPath()) ?: return null
+        val (raw, durMs) = suspendCancellableCoroutine<Pair<JsAny?, Double>> { cont ->
+            jsDecodeWaveform(bytes.toJsUint8Array(), buckets) { arr, duration ->
+                if (cont.isActive) cont.resume(arr to duration)
+            }
+        }
+        val arr = raw ?: return null
+        val peaks = FloatArray(buckets) { i -> jsGetFloat32(arr, i) }
+        val rms = FloatArray(buckets) { i -> jsGetFloat32(arr, buckets + i) }
+        return AudioWaveform(peaks = peaks, rms = rms, durationMillis = durMs.roundToLong().coerceAtLeast(0L))
+    }
+}
+
+@OptIn(ExperimentalWasmJsInterop::class)
+private class WebHtmlSound(
+    private val audio: JsAny,
+    private val blobUrl: String,
+    private val initialDurationMillis: Long,
+) : Sound {
+    private var released = false
+
+    override val durationMillis: Long
+        get() = if (released) initialDurationMillis else jsAudioDurationMs(audio).roundToLong().takeIf { it > 0L } ?: initialDurationMillis
+
+    override val positionMillis: Long
+        get() = if (released) 0L else jsAudioCurrentTimeMs(audio).roundToLong().coerceAtLeast(0L)
+
+    override val isPlaying: Boolean
+        get() = !released && jsAudioIsPlaying(audio)
+
+    override fun play() {
+        if (!released) jsAudioPlay(audio)
+    }
+
+    override fun pause() {
+        if (!released) jsAudioPause(audio)
+    }
+
+    override fun seekTo(positionMillis: Long) {
+        if (!released) jsAudioSeek(audio, positionMillis.toDouble() / 1000.0)
+    }
+
+    override fun setVolume(volume: Float) {
+        if (!released) jsAudioSetVolume(audio, volume)
+    }
+
+    override fun setMuted(muted: Boolean) {
+        if (!released) jsAudioSetMuted(audio, muted)
+    }
+
+    override fun setLooping(looping: Boolean) {
+        if (!released) jsAudioSetLooping(audio, looping)
+    }
+
+    override fun release() {
+        if (released) return
+        released = true
+        jsAudioRelease(audio)
+        jsRevokeBlobUrl(blobUrl)
+    }
+}

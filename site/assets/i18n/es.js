@@ -12,6 +12,7 @@
     "nav.guide": "Guía",
     "nav.community": "Comunidad",
     "nav.download": "Descargar",
+    "nav.web": "Anywhere",
     "hero.platforms": "macOS · Windows · Linux · Android · iPhone próximamente",
     "hero.title": "Texto plano que <em>cobra vida</em>.",
     "hero.sub": "Un espacio tranquilo y privado para tus notas, agenda semanal, presupuestos, mapas de viaje y fotos. Guardado en tus dispositivos. Sin cuenta. Sin servidor.",

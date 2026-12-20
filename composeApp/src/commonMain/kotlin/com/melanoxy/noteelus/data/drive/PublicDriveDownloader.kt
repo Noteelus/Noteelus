@@ -45,9 +45,14 @@ class PublicDriveDownloader(private val http: HttpClient) {
         timeoutMillis: Long,
         read: suspend (HttpResponse) -> T,
     ): PublicDownloadOutcome<T> {
-        val initialUrl = "https://drive.google.com/uc?export=download&id=$fileId"
+        val webApiKey = platformPublicDriveApiKey()
+        val initialUrl = if (webApiKey.isNotEmpty()) {
+            "https://www.googleapis.com/drive/v3/files/$fileId?alt=media&supportsAllDrives=true&key=$webApiKey"
+        } else {
+            "https://drive.google.com/uc?export=download&id=$fileId"
+        }
         return try {
-            fetchUrl(fileId, initialUrl, timeoutMillis, allowHtmlConfirmRetry = true, read = read)
+            fetchUrl(fileId, initialUrl, timeoutMillis, allowHtmlConfirmRetry = webApiKey.isEmpty(), read = read)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: IOException) {

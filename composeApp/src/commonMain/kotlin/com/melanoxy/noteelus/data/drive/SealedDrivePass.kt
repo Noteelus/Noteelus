@@ -37,10 +37,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import com.melanoxy.noteelus.data.services.platformFileSystem
 import okio.FileSystem
 import okio.HashingSink
 import okio.blackholeSink
 import okio.buffer
+import okio.use
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -880,9 +882,9 @@ internal class SealedDrivePass(
     }
 
     private fun fileMd5Hex(path: okio.Path): String? = runCatching {
-        if (!FileSystem.SYSTEM.exists(path)) return null
+        if (!platformFileSystem.exists(path)) return null
         val hashing = HashingSink.md5(blackholeSink())
-        FileSystem.SYSTEM.source(path).buffer().use { src -> src.readAll(hashing) }
+        platformFileSystem.source(path).buffer().use { src -> src.readAll(hashing) }
         hashing.hash.hex()
     }.getOrNull()
 

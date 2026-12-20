@@ -2588,7 +2588,7 @@
     <string name="export_dialog_send_email">Par e-mail</string>
     <string name="email_dialog_title">Envoyer par e-mail</string>
     <string name="email_dialog_subject_label">Objet</string>
-    <string name="email_dialog_subject_placeholder">Objet de l\'e-mail</string>
+    <string name="email_dialog_subject_placeholder">Objet de l’e-mail</string>
     <string name="email_dialog_include_body">Contenu de la note</string>
     <string name="email_dialog_include_body_hint">Texte mis en forme dans le corps du message</string>
     <string name="email_dialog_include_pdf">Joindre la note en PDF</string>
@@ -2597,13 +2597,25 @@
     <string name="email_dialog_attachment_missing">Indisponible</string>
     <string name="email_dialog_total_size">Taille des pièces jointes : %1$s</string>
     <string name="email_dialog_large_warning">Les pièces jointes volumineuses (&gt; 20 Mo) peuvent être refusées par certains fournisseurs.</string>
-    <string name="email_dialog_encrypted_warning">Cette note provient d\'un coffre chiffré : l\'e-mail ne sera pas chiffré.</string>
+    <string name="email_dialog_encrypted_warning">Cette note provient d’un coffre chiffré : l’e-mail ne sera pas chiffré.</string>
     <string name="email_dialog_nothing_selected">Sélectionnez au moins un élément à envoyer.</string>
     <string name="email_dialog_confirm">Ouvrir dans Mail</string>
     <string name="email_dialog_preparing">Préparation…</string>
-    <string name="snackbar_email_opened">Brouillon d\'e-mail ouvert</string>
+    <string name="snackbar_email_opened">Brouillon d’e-mail ouvert</string>
     <string name="snackbar_email_no_client">Aucune application e-mail trouvée sur cet appareil</string>
-    <string name="snackbar_email_failed">Impossible d\'ouvrir le brouillon d\'e-mail</string>
+    <string name="snackbar_email_failed">Impossible d’ouvrir le brouillon d’e-mail</string>
     <string name="snackbar_email_attachment_missing">Certaines pièces jointes sont introuvables et ont été ignorées</string>
     <string name="a11y_share_attachment">Partager la pièce jointe</string>
+    <string name="web_auth_title">Noteelus Anywhere</string>
+    <string name="web_auth_subtitle">Connectez votre Google Drive pour consulter, modifier et créer vos notes, dossiers et conteneurs depuis n’importe quel navigateur.</string>
+    <string name="web_auth_ram_notice">Session en mémoire uniquement : vos notes, clés de chiffrement et jeton ne sont jamais enregistrés sur cet ordinateur et disparaissent à la fermeture de l’onglet.</string>
+    <string name="web_auth_sign_in_button">Se connecter avec Google Drive</string>
+    <string name="web_auth_signing_in">Connexion en cours…</string>
+    <string name="web_auth_not_configured">La connexion Google OAuth Web n’est pas configurée dans cette version.</string>
+    <string name="web_auth_error_generic">Impossible de se connecter à Google Drive. Veuillez réessayer.</string>
+    <string name="web_auth_syncing">Synchronisation de votre Google Drive…</string>
+    <string name="web_session_sign_out_title">Déconnecter et effacer la session</string>
+    <string name="web_session_sign_out_desc">Révoque votre jeton Google et efface immédiatement toutes les notes et clés de la mémoire.</string>
+    <string name="web_session_sign_out_action">Déconnecter</string>
+    <string name="web_session_ephemeral_notice">Mode mémoire uniquement. Fermer cet onglet efface la session locale tout en conservant vos données sur Google Drive.</string>
 </resources>

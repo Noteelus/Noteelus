@@ -760,4 +760,39 @@ class NoteMediaStorageSyncTest {
             a.close()
         }
     }
+
+    @Test
+    fun webForceOnlineOnlyMediaSkipsBulkDownloadWithoutMutatingDriveMetadata() = runBlocking<Unit> {
+        val drive = FakeDrive()
+        val desktop = SyncDevice(drive)
+        val web = SyncDevice(drive, forceOnlineOnlyMedia = true)
+        try {
+            desktop.file(video, videoBytes)
+            desktop.file(picture, pictureBytes)
+            desktop.note(desktop.folder("Vacances"), "Album", "![Clip]($video)\n![Photo]($picture)")
+            desktop.syncedWithFiles()
+
+            // Web syncs the note whose mediaStorage is LOCAL on Desktop:
+            // attachments must NOT be bulk-downloaded into browser RAM, and note.mediaStorage stays LOCAL.
+            web.syncedWithFiles()
+            assertEquals(MEDIA_STORAGE_LOCAL, web.note("Album").mediaStorage)
+            assertNull(web.fileOrNull(video), "Web must not bulk-download LOCAL video into RAM")
+            assertNull(web.fileOrNull(picture), "Web must not bulk-download LOCAL picture into RAM")
+            assertTrue(video in web.sync.remoteAttachments.value)
+            assertTrue(picture in web.sync.remoteAttachments.value)
+
+            // Syncing back to Desktop keeps LOCAL metadata and files intact.
+            desktop.syncedWithFiles()
+            assertEquals(MEDIA_STORAGE_LOCAL, desktop.note("Album").mediaStorage)
+            assertContentEquals(videoBytes, desktop.fileOrNull(video))
+            assertContentEquals(pictureBytes, desktop.fileOrNull(picture))
+
+            // On-demand download on Web still works when the user opens a media item.
+            assertTrue(web.sync.downloadAttachmentLocally(video))
+            assertContentEquals(videoBytes, web.fileOrNull(video))
+        } finally {
+            web.close()
+            desktop.close()
+        }
+    }
 }

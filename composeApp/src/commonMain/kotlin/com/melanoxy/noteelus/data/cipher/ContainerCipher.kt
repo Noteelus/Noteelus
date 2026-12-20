@@ -77,6 +77,26 @@ class ContainerCipher internal constructor(
         }
     }
 
+    // Re-seals a file chunk by chunk from one key to another without holding the whole file in memory.
+    fun resealFile(
+        fromKey: ContainerKey,
+        toKey: ContainerKey,
+        fileUuid: String,
+        from: ByteSource,
+        to: OpenedFileSink,
+    ): FileOpening {
+        val fromBinding = fileBinding(fromKey, fileUuid)
+        val toBinding = fileBinding(toKey, fileUuid)
+        var whole = false
+        try {
+            val opening = resealFileStream(suite, fromKey, fromBinding, toKey, toBinding, from, to)
+            whole = opening is FileOpening.Opened
+            return opening
+        } finally {
+            if (!whole) to.discard()
+        }
+    }
+
     // ---- The key file ----
 
     // A new random key for the container, its key file wrapped by the password and by a new recovery
@@ -84,8 +104,14 @@ class ContainerCipher internal constructor(
     fun newKey(containerUuid: String, password: CharArray, nowMillis: Long): NewContainerKey =
         keyFiles.make(containerUuid, password, nowMillis)
 
+    suspend fun newKeySuspend(containerUuid: String, password: CharArray, nowMillis: Long): NewContainerKey =
+        keyFiles.makeSuspend(containerUuid, password, nowMillis)
+
     fun openKeyFile(keyFile: String, containerUuid: String, password: CharArray): KeyFileOpening =
         keyFiles.open(keyFile, containerUuid, password)
+
+    suspend fun openKeyFileSuspend(keyFile: String, containerUuid: String, password: CharArray): KeyFileOpening =
+        keyFiles.openSuspend(keyFile, containerUuid, password)
 
     fun openKeyFile(keyFile: String, containerUuid: String, recoveryKey: RecoveryKey): KeyFileOpening =
         keyFiles.open(keyFile, containerUuid, recoveryKey)
@@ -101,8 +127,14 @@ class ContainerCipher internal constructor(
     fun changePassword(keyFile: String, containerUuid: String, current: CharArray, newPassword: CharArray, nowMillis: Long): KeyFileChange =
         keyFiles.changePassword(keyFile, containerUuid, current, newPassword, nowMillis)
 
+    suspend fun changePasswordSuspend(keyFile: String, containerUuid: String, current: CharArray, newPassword: CharArray, nowMillis: Long): KeyFileChange =
+        keyFiles.changePasswordSuspend(keyFile, containerUuid, current, newPassword, nowMillis)
+
     fun resetPassword(keyFile: String, containerUuid: String, recoveryKey: RecoveryKey, newPassword: CharArray, nowMillis: Long): KeyFileChange =
         keyFiles.resetPassword(keyFile, containerUuid, recoveryKey, newPassword, nowMillis)
+
+    suspend fun resetPasswordSuspend(keyFile: String, containerUuid: String, recoveryKey: RecoveryKey, newPassword: CharArray, nowMillis: Long): KeyFileChange =
+        keyFiles.resetPasswordSuspend(keyFile, containerUuid, recoveryKey, newPassword, nowMillis)
 
     // Whole, damaged or newer, with no password. What it says is not proved yet: check is a sum
     // against damage, and the mac that proves the file is only checked once a wrap has opened. A key

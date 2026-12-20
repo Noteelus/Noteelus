@@ -24,7 +24,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
+import com.melanoxy.noteelus.utils.IoDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.isActive
@@ -194,7 +194,7 @@ internal class AttachmentActions(
             }
             runCatching { existing?.source?.close() }
             activePosterStream = null
-            val opened = withContext(Dispatchers.IO) {
+            val opened = withContext(IoDispatcher) {
                 var created: RandomAccessByteSource? = null
                 try {
                     val currentVault = vault()
@@ -220,13 +220,13 @@ internal class AttachmentActions(
             } ?: return@withLock null
             try {
                 if (posterStreamGeneration != gen) {
-                    withContext(NonCancellable + Dispatchers.IO) { runCatching { opened.close() } }
+                    withContext(NonCancellable + IoDispatcher) { runCatching { opened.close() } }
                     return@withLock null
                 }
                 activePosterStream = ActivePosterStream(key, opened, gen)
                 AcquiredPosterStream(opened, reused = false)
             } catch (e: CancellationException) {
-                withContext(NonCancellable + Dispatchers.IO) { runCatching { opened.close() } }
+                withContext(NonCancellable + IoDispatcher) { runCatching { opened.close() } }
                 throw e
             }
         }
@@ -238,14 +238,14 @@ internal class AttachmentActions(
                 activePosterStream = null
             }
         }
-        withContext(NonCancellable + Dispatchers.IO) {
+        withContext(NonCancellable + IoDispatcher) {
             runCatching { broken.close() }
         }
     }
 
     fun closePosterSession() {
         val closingGen = ++posterStreamGeneration
-        scope.launch(Dispatchers.IO) {
+        scope.launch(IoDispatcher) {
             posterStreamMutex.withLock {
                 val existing = activePosterStream
                 if (existing != null && existing.generation < closingGen) {
@@ -319,7 +319,7 @@ internal class AttachmentActions(
                 // activePosterStream for interactive scrubbing in the preview frame picker).
                 cardPosterStreamPermits.withPermit {
                     val sealedUuid = currentSealedContainerUuid()
-                    val oneShot = withContext(Dispatchers.IO) {
+                    val oneShot = withContext(IoDispatcher) {
                         runCatching { openStream?.invoke(file.name, sealedUuid) }.getOrNull()
                     } ?: return@withPermit null
                     videos().posterOfStream(file.name, oneShot, width, atMillis)
@@ -474,7 +474,7 @@ internal class AttachmentActions(
                     val resolvedPoster = poster ?: runCatching {
                         if (file.path.isEmpty()) {
                             if (!canStream(file.name)) return@runCatching null
-                            val oneShot = withContext(Dispatchers.IO) { openStream?.invoke(file.name, sealedUuid) }
+                            val oneShot = withContext(IoDispatcher) { openStream?.invoke(file.name, sealedUuid) }
                                 ?: return@runCatching null
                             videos().posterOfStream(file.name, oneShot, 960, target)
                         } else {
@@ -702,7 +702,7 @@ internal class AttachmentActions(
                 if (file.name in failedRemoteWaveforms) return@withPermit null
                 val streamProvider = openStream
                 var sourceMissing = false
-                val extracted = withContext(Dispatchers.IO) {
+                val extracted = withContext(IoDispatcher) {
                     val source = runCatching { streamProvider.invoke(file.name, null) }.getOrNull()
                     if (source == null) {
                         sourceMissing = true
@@ -730,13 +730,13 @@ internal class AttachmentActions(
                 extracted
             }
         }
-        val computed = withContext(Dispatchers.IO) {
+        val computed = withContext(IoDispatcher) {
             runCatching { player().waveformOf(file.path) }.getOrNull()
         }
         waveforms[key] = computed
         if (waveforms.size > WAVEFORMS_KEPT) waveforms.remove(waveforms.keys.first())
         if (computed != null && !isSealed) {
-            scope.launch(Dispatchers.IO) {
+            scope.launch(IoDispatcher) {
                 runCatching { storage().saveWaveformFile(file.name, computed) }
             }
         }
@@ -777,7 +777,7 @@ internal class AttachmentActions(
         playbackFlow.value = NoteePlayback(key, isPlaying = false, positionMillis = 0, durationMillis = 0, isLoading = true, storedName = file.name)
         scope.launch {
             var openError: Throwable? = null
-            val source = withContext(Dispatchers.IO) {
+            val source = withContext(IoDispatcher) {
                 try {
                     openStream?.invoke(file.name, sealedContainerUuid)
                 } catch (e: CancellationException) {
@@ -896,7 +896,7 @@ internal class AttachmentActions(
             onActiveMediaChanged(file.name)
             playbackFlow.value = NoteePlayback(file.path, isPlaying = false, positionMillis = 0, durationMillis = 0, isLoading = true, storedName = file.name)
             val loaded = try {
-                if (isSound) withContext(Dispatchers.IO) { player().load(file.path) } else videos().load(file.path)
+                if (isSound) withContext(IoDispatcher) { player().load(file.path) } else videos().load(file.path)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {

@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.data.services
 
 import com.melanoxy.noteelus.data.cipher.ByteSource
+import com.melanoxy.noteelus.data.cipher.SuspendByteSource
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
@@ -17,12 +18,11 @@ import io.ktor.utils.io.close
 import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import com.melanoxy.noteelus.data.services.platformFileSystem
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import okio.FileSystem
 import okio.Path.Companion.toPath
 import okio.buffer
 
@@ -102,7 +102,7 @@ class NoteFiles(
             extension: String,
             localPath: String,
         ): StoredAttachment {
-            val size = FileSystem.SYSTEM.metadataOrNull(localPath.toPath())?.size
+            val size = platformFileSystem.metadataOrNull(localPath.toPath())?.size
             return storeStreamFromSource(
                 name = name,
                 extension = extension,
@@ -115,9 +115,9 @@ class NoteFiles(
             name: String,
             extension: String,
             size: Long?,
-            openSource: () -> ByteSource,
+            openSource: () -> SuspendByteSource,
         ): StoredAttachment {
-            vault?.sealNewFileFromStream(
+            vault?.sealNewFileFromSuspendStream(
                 noteId = noteId,
                 originalName = name,
                 openSource = openSource,
@@ -170,10 +170,10 @@ class NoteFiles(
         }
     }
 
-    private fun okioFileByteSource(localPath: String): ByteSource {
-        val buffered = FileSystem.SYSTEM.source(localPath.toPath()).buffer()
-        return object : ByteSource, AutoCloseable {
-            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+    private fun okioFileByteSource(localPath: String): SuspendByteSource {
+        val buffered = platformFileSystem.source(localPath.toPath()).buffer()
+        return object : SuspendByteSource, AutoCloseable {
+            override suspend fun read(buffer: ByteArray, offset: Int, length: Int): Int {
                 if (length <= 0) return 0
                 return buffered.read(buffer, offset, length)
             }
@@ -184,18 +184,16 @@ class NoteFiles(
         }
     }
 
-    private fun platformInputByteSource(input: PlatformInputStream): ByteSource = object : ByteSource, AutoCloseable {
-        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+    private fun platformInputByteSource(input: PlatformInputStream): SuspendByteSource = object : SuspendByteSource, AutoCloseable {
+        override suspend fun read(buffer: ByteArray, offset: Int, length: Int): Int {
             if (length <= 0) return 0
-            val read = runBlocking {
-                if (offset == 0) {
-                    input.readInto(buffer, length)
-                } else {
-                    val tmp = ByteArray(length)
-                    val n = input.readInto(tmp, length)
-                    if (n > 0) tmp.copyInto(buffer, offset, 0, n)
-                    n
-                }
+            val read = if (offset == 0) {
+                input.readInto(buffer, length)
+            } else {
+                val tmp = ByteArray(length)
+                val n = input.readInto(tmp, length)
+                if (n > 0) tmp.copyInto(buffer, offset, 0, n)
+                n
             }
             return if (read <= 0) -1 else read
         }

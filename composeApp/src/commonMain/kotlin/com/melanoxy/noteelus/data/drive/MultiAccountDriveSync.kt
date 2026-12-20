@@ -79,6 +79,7 @@ class MultiAccountDriveSync(
     private val backgroundSync: DriveBackgroundSync = NoOpDriveBackgroundSync,
     private val isFileActivelyPlaying: (String) -> Boolean = { false },
     private val versionHistory: NoteVersionHistoryStore? = storage?.let { NoteVersionHistoryStore(it) },
+    private val forceOnlineOnlyMedia: Boolean = false,
 ) : DriveSync {
 
     private val driveDao = database.driveDao()
@@ -178,6 +179,7 @@ class MultiAccountDriveSync(
         captureAudioWaveform = captureAudioWaveform,
         isFileActivelyPlaying = isFileActivelyPlaying,
         versionHistory = versionHistory,
+        forceOnlineOnlyMedia = forceOnlineOnlyMedia,
     )
 
     val primaryState: StateFlow<DriveSyncState> = primary.state
@@ -376,6 +378,7 @@ class MultiAccountDriveSync(
                         captureAudioWaveform = captureAudioWaveform,
                         isFileActivelyPlaying = isFileActivelyPlaying,
                         versionHistory = versionHistory,
+                        forceOnlineOnlyMedia = forceOnlineOnlyMedia,
                     )
                     val worker = Worker(sec.email, key, childAuth, workerScope, service)
                     workersMap[key] = worker

@@ -145,11 +145,11 @@ object DesktopCaptureBridge {
     private val _settings = MutableStateFlow(DesktopCaptureSettingsSnapshot())
     val settingsFlow: StateFlow<DesktopCaptureSettingsSnapshot> = _settings.asStateFlow()
 
-    @Volatile
+    @kotlin.concurrent.Volatile
     var controller: DesktopCaptureController? = null
         private set
 
-    @Volatile
+    @kotlin.concurrent.Volatile
     var isRecordingShortcut: Boolean = false
         private set
 

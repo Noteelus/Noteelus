@@ -139,6 +139,7 @@ import noteelus.composeapp.generated.resources.media_editor_video_export_failed
 import noteelus.composeapp.generated.resources.media_editor_video_kept_summary
 import noteelus.composeapp.generated.resources.media_editor_video_segments
 import noteelus.composeapp.generated.resources.media_editor_video_title
+import com.melanoxy.noteelus.data.services.platformFileSystem
 import okio.FileSystem
 import okio.Path.Companion.toPath
 import okio.buffer
@@ -313,7 +314,7 @@ fun MediaEditorDialog(
         val path = previewVideoPath
         previewVideoPath = null
         if (path != null) {
-            runCatching { FileSystem.SYSTEM.delete(path.toPath(), mustExist = false) }
+            runCatching { platformFileSystem.delete(path.toPath(), mustExist = false) }
         }
     }
 
@@ -325,12 +326,12 @@ fun MediaEditorDialog(
             loadedVideo?.release()
             loadedVideo = null
             previewPath?.let { path ->
-                runCatching { FileSystem.SYSTEM.delete(path.toPath(), mustExist = false) }
+                runCatching { platformFileSystem.delete(path.toPath(), mustExist = false) }
             }
             stagedInputTempName?.let { tempName ->
                 runCatching {
                     val target = storage.getTempStoragePath().toPath() / tempName
-                    FileSystem.SYSTEM.delete(target, mustExist = false)
+                    platformFileSystem.delete(target, mustExist = false)
                 }
             }
         }
@@ -370,23 +371,23 @@ fun MediaEditorDialog(
         } else {
             val resolvedPath = when (source) {
                 is MediaEditorSource.ExistingVideo -> runCatching { source.resolveLocalPath() }.getOrNull()?.takeIf { path ->
-                    runCatching { FileSystem.SYSTEM.exists(path.toPath()) }.getOrDefault(false)
+                    runCatching { platformFileSystem.exists(path.toPath()) }.getOrDefault(false)
                 }
                 is MediaEditorSource.Picked -> {
                     val file = source.file
                     val directPath = file.path?.takeIf { path ->
-                        runCatching { FileSystem.SYSTEM.exists(path.toPath()) }.getOrDefault(false)
+                        runCatching { platformFileSystem.exists(path.toPath()) }.getOrDefault(false)
                     }
                     directPath ?: runCatching {
                         val ext = file.extension.lowercase().ifBlank { "mp4" }
                         val tempName = "edit-src-$randomUUID.$ext"
                         val tempDir = storage.getTempStoragePath().toPath()
                         withContext(Dispatchers.Default) {
-                            FileSystem.SYSTEM.createDirectories(tempDir)
+                            platformFileSystem.createDirectories(tempDir)
                             val dst = tempDir / tempName
                             val input = file.getStream()
                             try {
-                                val sink = FileSystem.SYSTEM.sink(dst).buffer()
+                                val sink = platformFileSystem.sink(dst).buffer()
                                 try {
                                     val buf = ByteArray(64 * 1024)
                                     while (true) {
@@ -645,7 +646,7 @@ fun MediaEditorDialog(
             try {
                 val tempDir = storage.getTempStoragePath().toPath()
                 withContext(Dispatchers.Default) {
-                    FileSystem.SYSTEM.createDirectories(tempDir)
+                    platformFileSystem.createDirectories(tempDir)
                 }
                 val renderedPath = (tempDir / "edit-preview-$randomUUID.mp4").toString()
                 outPath = renderedPath
@@ -666,14 +667,14 @@ fun MediaEditorDialog(
                     loaded.play()
                     isVideoPlaying = true
                 } else {
-                    runCatching { FileSystem.SYSTEM.delete(renderedPath.toPath(), mustExist = false) }
+                    runCatching { platformFileSystem.delete(renderedPath.toPath(), mustExist = false) }
                     errorRes = Res.string.media_editor_video_export_failed
                 }
             } catch (e: CancellationException) {
-                outPath?.let { p -> runCatching { FileSystem.SYSTEM.delete(p.toPath(), mustExist = false) } }
+                outPath?.let { p -> runCatching { platformFileSystem.delete(p.toPath(), mustExist = false) } }
                 throw e
             } catch (_: Throwable) {
-                outPath?.let { p -> runCatching { FileSystem.SYSTEM.delete(p.toPath(), mustExist = false) } }
+                outPath?.let { p -> runCatching { platformFileSystem.delete(p.toPath(), mustExist = false) } }
             } finally {
                 isPreparingPreview = false
                 previewBuildJob = null
@@ -916,7 +917,7 @@ fun MediaEditorDialog(
                                             val outTempName = "edit-out-$randomUUID.mp4"
                                             val tempDir = storage.getTempStoragePath().toPath()
                                             withContext(Dispatchers.Default) {
-                                                FileSystem.SYSTEM.createDirectories(tempDir)
+                                                platformFileSystem.createDirectories(tempDir)
                                             }
                                             val outPath = (tempDir / outTempName).toString()
                                             exportedOutPath = outPath
@@ -932,13 +933,13 @@ fun MediaEditorDialog(
                                                 exportedOutPath = null
                                                 onConfirmVideo(outPath, editedName)
                                             } else {
-                                                runCatching { FileSystem.SYSTEM.delete(outPath.toPath(), mustExist = false) }
+                                                runCatching { platformFileSystem.delete(outPath.toPath(), mustExist = false) }
                                                 exportedOutPath = null
                                                 errorRes = Res.string.media_editor_video_export_failed
                                             }
                                         } catch (t: Throwable) {
                                             exportedOutPath?.let { p ->
-                                                runCatching { FileSystem.SYSTEM.delete(p.toPath(), mustExist = false) }
+                                                runCatching { platformFileSystem.delete(p.toPath(), mustExist = false) }
                                             }
                                             throw t
                                         }

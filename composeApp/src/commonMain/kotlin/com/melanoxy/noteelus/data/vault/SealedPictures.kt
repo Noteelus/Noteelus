@@ -10,6 +10,7 @@ import coil3.fetch.SourceFetchResult
 import coil3.key.Keyer
 import coil3.map.Mapper
 import coil3.request.Options
+import com.melanoxy.noteelus.data.services.platformFileSystem
 import okio.Buffer
 import okio.FileSystem
 
@@ -31,7 +32,7 @@ private class SealedPictureFetcher(private val vault: ContainerVault, private va
     // Locked or damaged, the picture fails to load as a missing file would
     override suspend fun fetch(): FetchResult {
         val bytes = vault.openPicture(picture.path) ?: throw IllegalStateException("the picture does not open")
-        return SourceFetchResult(ImageSource(Buffer().write(bytes), FileSystem.SYSTEM), null, DataSource.MEMORY)
+        return SourceFetchResult(ImageSource(Buffer().write(bytes), platformFileSystem), null, DataSource.MEMORY)
     }
 
     class Factory(private val vault: ContainerVault) : Fetcher.Factory<SealedPicture> {

@@ -28,6 +28,7 @@ import com.melanoxy.noteelus.notee.format.stripPendingImportEmbeds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import com.melanoxy.noteelus.utils.IoDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -418,8 +419,8 @@ class LanSpaceService(
                                 recordRecentContentLocked(meta.noteUuid, text)
                                 if (state.noteId == noteId && text == state.savedText) {
                                     val md5 = md5Hex(text)
-                                    lastSyncedMd5ByNoteUuid.putIfAbsent(meta.noteUuid, md5)
-                                    lastSyncedContentByNoteUuid.putIfAbsent(meta.noteUuid, text)
+                                    if (meta.noteUuid !in lastSyncedMd5ByNoteUuid) lastSyncedMd5ByNoteUuid[meta.noteUuid] = md5
+                                    if (meta.noteUuid !in lastSyncedContentByNoteUuid) lastSyncedContentByNoteUuid[meta.noteUuid] = text
                                 }
                             }
                             if (state.noteId == noteId && text != state.savedText && !hasPendingImports(text)) {
@@ -1982,7 +1983,7 @@ class LanSpaceService(
 
             is LanMessage.AttachmentRequest -> {
                 if (msg.roomUuid == session.roomUuid) {
-                    scope.launch(Dispatchers.IO) {
+                    scope.launch(IoDispatcher) {
                         sendAttachmentChunks(session, msg.storedName)
                     }
                 }
@@ -3846,7 +3847,7 @@ class LanSpaceService(
             }
         }
         if (completed != null) {
-            val saved = withContext(Dispatchers.IO) {
+            val saved = withContext(IoDispatcher) {
                 runCatching {
                     noteFiles?.keep(listOf(chunk.storedName))
                     mgr.saveFileNamed(chunk.storedName, completed)

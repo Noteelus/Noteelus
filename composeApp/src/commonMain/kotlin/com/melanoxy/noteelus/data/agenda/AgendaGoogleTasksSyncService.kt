@@ -129,7 +129,7 @@ class AgendaGoogleTasksSyncService(
             val email = space.driveAccountEmail?.takeIf { it.isNotBlank() } ?: primaryEmail ?: continue
             if (calendarAuth.stateFor(email) !is CalendarAccountState.Connected) continue
             val key = email.lowercase()
-            displayEmailByKey.putIfAbsent(key, email)
+            if (key !in displayEmailByKey) displayEmailByKey[key] = email
             spacesByEmailKey.getOrPut(key) { mutableListOf() }.add(space)
         }
 

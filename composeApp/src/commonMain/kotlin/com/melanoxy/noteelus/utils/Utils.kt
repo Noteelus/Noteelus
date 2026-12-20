@@ -13,6 +13,10 @@ fun platformIsDesktop(): Boolean {
     return getPlatform().platformCategory == PlatformCategory.DESKTOP
 }
 
+fun platformIsWeb(): Boolean {
+    return getPlatform().isWeb
+}
+
 fun TextRange.toIntRange(): IntRange {
     return IntRange(this.min, this.max -1)
 }

@@ -17,6 +17,7 @@ import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import com.melanoxy.noteelus.utils.IoDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -721,7 +722,7 @@ class LanDirectTransferService(
                 eventsMutable.tryEmit(LanDirectTransferEvent.SendFailed(transferId, peer.deviceName, "too_large"))
                 return
             }
-            val bytes = withContext(Dispatchers.IO) { file.readBytes() }
+            val bytes = withContext(IoDispatcher) { file.readBytes() }
             if (bytes == null) {
                 eventsMutable.tryEmit(LanDirectTransferEvent.SendFailed(transferId, peer.deviceName, "read_failed"))
                 return
@@ -785,7 +786,7 @@ class LanDirectTransferService(
             return
         }
         for (storedName in attachmentNames) {
-            val bytes = withContext(Dispatchers.IO) { readAttachmentBytesForNote(container?.uuid, container?.isEncrypted == true, storedName) }
+            val bytes = withContext(IoDispatcher) { readAttachmentBytesForNote(container?.uuid, container?.isEncrypted == true, storedName) }
             if (bytes == null) continue
             if (bytes.size > LAN_MAX_ATTACHMENT_BYTES) {
                 eventsMutable.tryEmit(LanDirectTransferEvent.SendFailed(transferId, peer.deviceName, "too_large"))

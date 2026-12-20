@@ -25,3 +25,6 @@ dist/
 
 # The Windows JDK that tools/installer/build-windows.sh downloads
 tools/installer/cache/
+
+# Generated Noteelus Web (wasmJs) static bundle staged by tools/site/build_web.sh
+site/web/

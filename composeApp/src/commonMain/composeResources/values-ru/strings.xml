@@ -2675,4 +2675,16 @@
     <string name="snackbar_email_failed">Не удалось открыть черновик письма</string>
     <string name="snackbar_email_attachment_missing">Некоторые вложения не удалось прочитать, они были пропущены</string>
     <string name="a11y_share_attachment">Поделиться вложением</string>
+    <string name="web_auth_title">Noteelus Anywhere</string>
+    <string name="web_auth_subtitle">Подключите Google Диск, чтобы просматривать, редактировать и создавать заметки, папки и контейнеры из любого браузера.</string>
+    <string name="web_auth_ram_notice">Сессия только в памяти: заметки, ключи шифрования и токен не сохраняются на этом компьютере и удаляются при закрытии вкладки.</string>
+    <string name="web_auth_sign_in_button">Войти через Google Диск</string>
+    <string name="web_auth_signing_in">Вход…</string>
+    <string name="web_auth_not_configured">Веб-авторизация Google OAuth не настроена в этой сборке.</string>
+    <string name="web_auth_error_generic">Не удалось войти в Google Диск. Повторите попытку.</string>
+    <string name="web_auth_syncing">Синхронизация Google Диска…</string>
+    <string name="web_session_sign_out_title">Выйти и очистить сессию</string>
+    <string name="web_session_sign_out_desc">Отзывает токен Google и немедленно очищает все заметки и ключи из памяти.</string>
+    <string name="web_session_sign_out_action">Выйти</string>
+    <string name="web_session_ephemeral_notice">Режим только в памяти. Закрытие вкладки очищает локальную сессию, а все данные остаются в Google Диске.</string>
 </resources>

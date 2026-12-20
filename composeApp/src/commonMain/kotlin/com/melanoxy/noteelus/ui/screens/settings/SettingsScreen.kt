@@ -33,6 +33,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import com.melanoxy.noteelus.utils.platformIsDesktop
+import com.melanoxy.noteelus.utils.platformIsWeb
 import com.melanoxy.noteelus.data.install.PhoneInstaller
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.update.AppUpdateState
@@ -221,6 +222,10 @@ import noteelus.composeapp.generated.resources.settings_phone_install
 import noteelus.composeapp.generated.resources.settings_phone_install_action
 import noteelus.composeapp.generated.resources.settings_phone_install_detail
 import noteelus.composeapp.generated.resources.settings_demo_notes_detail
+import noteelus.composeapp.generated.resources.web_session_ephemeral_notice
+import noteelus.composeapp.generated.resources.web_session_sign_out_action
+import noteelus.composeapp.generated.resources.web_session_sign_out_desc
+import noteelus.composeapp.generated.resources.web_session_sign_out_title
 import noteelus.composeapp.generated.resources.snackbar_demo_notes_already_there
 import noteelus.composeapp.generated.resources.snackbar_demo_notes_created
 import noteelus.composeapp.generated.resources.snackbar_demo_notes_failed
@@ -510,13 +515,13 @@ fun SettingsScreen(
     val captureState by DesktopCaptureBridge.settingsFlow.collectAsState()
     val graphicsState by DesktopGraphicsBridge.stateFlow.collectAsState()
     val hasVaultLock = containerVault?.isAvailable == true
-    val showLockSection = appLock != null || hasVaultLock
+    val showLockSection = (appLock != null && !platformIsWeb()) || hasVaultLock
     val showKeychainSection = clipboardController != null
-    val showCaptureSection = platformIsDesktop() && captureState.isAvailable && DesktopCaptureBridge.controller != null
+    val showCaptureSection = platformIsDesktop() && !platformIsWeb() && captureState.isAvailable && DesktopCaptureBridge.controller != null
     val mcpState by DesktopMcpBridge.settingsFlow.collectAsState()
-    val showMcpSection = platformIsDesktop() && mcpState.isAvailable && DesktopMcpBridge.controller != null
+    val showMcpSection = platformIsDesktop() && !platformIsWeb() && mcpState.isAvailable && DesktopMcpBridge.controller != null
     val semanticState by SemanticSearchBridge.settingsFlow.collectAsState()
-    val showSemanticSection = SemanticSearchBridge.controller != null
+    val showSemanticSection = !platformIsWeb() && SemanticSearchBridge.controller != null
 
     var searchQuery by remember { mutableStateOf(initialSearchQuery) }
     val trimmedSearchQuery = searchQuery.trim()
@@ -1730,39 +1735,41 @@ fun SettingsScreen(
                                     }
                                 }
                             },
-                            {
-                                // Sauvegarde automatique: on the Mac in a folder the user chooses, the switch
-                                // asking for one first; on the phones in a fixed folder the Files app shows
-                                SettingsSwitchRow(
-                                    label = stringResource(Res.string.settings_auto_backup),
-                                    description = listOfNotNull(
-                                        stringResource(Res.string.settings_auto_backup_detail),
-                                        when (getPlatform().platformOs) {
-                                            PlatformOs.IOS -> stringResource(Res.string.settings_auto_backup_where_ios)
-                                            PlatformOs.ANDROID -> stringResource(
-                                                if (backupFolder?.isInTheAppsOwnFolder == true) Res.string.settings_auto_backup_where_android_app
-                                                else Res.string.settings_auto_backup_where_android
-                                            )
-                                            else -> null
-                                        },
-                                        preferences.lastAutoBackupMillis?.let {
-                                            stringResource(Res.string.settings_auto_backup_last, explorerDateLabel(Instant.fromEpochMilliseconds(it)))
-                                        },
-                                    ).joinToString("\n"),
-                                    checked = preferences.autoBackupEnabled,
-                                    onCheckedChange = { checked ->
-                                        coroutineScope.launch {
-                                            if (checked && isMac && preferences.autoBackupFolder == null) {
-                                                val folder = filePicker.pickFolder() ?: return@launch
-                                                userPreferencesRepository.setAutoBackup(true, folder)
-                                            } else {
-                                                userPreferencesRepository.setAutoBackup(checked, null)
+                            if (!platformIsWeb()) {
+                                {
+                                    // Sauvegarde automatique: on the Mac in a folder the user chooses, the switch
+                                    // asking for one first; on the phones in a fixed folder the Files app shows
+                                    SettingsSwitchRow(
+                                        label = stringResource(Res.string.settings_auto_backup),
+                                        description = listOfNotNull(
+                                            stringResource(Res.string.settings_auto_backup_detail),
+                                            when (getPlatform().platformOs) {
+                                                PlatformOs.IOS -> stringResource(Res.string.settings_auto_backup_where_ios)
+                                                PlatformOs.ANDROID -> stringResource(
+                                                    if (backupFolder?.isInTheAppsOwnFolder == true) Res.string.settings_auto_backup_where_android_app
+                                                    else Res.string.settings_auto_backup_where_android
+                                                )
+                                                else -> null
+                                            },
+                                            preferences.lastAutoBackupMillis?.let {
+                                                stringResource(Res.string.settings_auto_backup_last, explorerDateLabel(Instant.fromEpochMilliseconds(it)))
+                                            },
+                                        ).joinToString("\n"),
+                                        checked = preferences.autoBackupEnabled,
+                                        onCheckedChange = { checked ->
+                                            coroutineScope.launch {
+                                                if (checked && isMac && preferences.autoBackupFolder == null) {
+                                                    val folder = filePicker.pickFolder() ?: return@launch
+                                                    userPreferencesRepository.setAutoBackup(true, folder)
+                                                } else {
+                                                    userPreferencesRepository.setAutoBackup(checked, null)
+                                                }
                                             }
-                                        }
-                                    },
-                                )
-                            },
-                            if (isMac) {
+                                        },
+                                    )
+                                }
+                            } else null,
+                            if (isMac && !platformIsWeb()) {
                                 {
                                     SettingsRow(
                                         label = preferences.autoBackupFolder?.let { stringResource(Res.string.settings_auto_backup_folder, it) }
@@ -1787,22 +1794,36 @@ fun SettingsScreen(
                                     trailing = { SettingsAction(stringResource(Res.string.settings_export_action)) { sharedComponentViewModel?.exportAllNotes() } },
                                 )
                             },
-                            {
-                                // Notes de démonstration: the demo's tree, then its first note opens. Closing
-                                // Réglages meanwhile must not leave half a tree
-                                val createDemoNotes = {
-                                    coroutineScope.launch {
-                                        val (message, isGood) = withContext(NonCancellable) { createDemoNotes(noteRepository, fileStorageManager) }
-                                        if (isGood) noteeManager?.triggerNoteeSuccessSnackBar(NativeText.StringText(message))
-                                        else noteeManager?.triggerNoteeSnackBar(NativeText.StringText(message))
-                                    }
-                                    Unit
+                            if (platformIsWeb()) {
+                                {
+                                    SettingsRow(
+                                        label = stringResource(Res.string.web_session_sign_out_title),
+                                        description = stringResource(Res.string.web_session_sign_out_desc) + "\n" + stringResource(Res.string.web_session_ephemeral_notice),
+                                        trailing = {
+                                            SettingsAction(stringResource(Res.string.web_session_sign_out_action)) {
+                                                coroutineScope.launch { driveAuth?.signOut() }
+                                            }
+                                        },
+                                    )
                                 }
-                                SettingsRow(
-                                    label = stringResource(Res.string.settings_demo_notes),
-                                    description = stringResource(Res.string.settings_demo_notes_detail),
-                                    trailing = { SettingsAction(stringResource(Res.string.settings_demo_notes_action), onClick = createDemoNotes) },
-                                )
+                            } else {
+                                {
+                                    // Notes de démonstration: the demo's tree, then its first note opens. Closing
+                                    // Réglages meanwhile must not leave half a tree
+                                    val createDemoNotes = {
+                                        coroutineScope.launch {
+                                            val (message, isGood) = withContext(NonCancellable) { createDemoNotes(noteRepository, fileStorageManager) }
+                                            if (isGood) noteeManager?.triggerNoteeSuccessSnackBar(NativeText.StringText(message))
+                                            else noteeManager?.triggerNoteeSnackBar(NativeText.StringText(message))
+                                        }
+                                        Unit
+                                    }
+                                    SettingsRow(
+                                        label = stringResource(Res.string.settings_demo_notes),
+                                        description = stringResource(Res.string.settings_demo_notes_detail),
+                                        trailing = { SettingsAction(stringResource(Res.string.settings_demo_notes_action), onClick = createDemoNotes) },
+                                    )
+                                }
                             },
                             // Installer sur mon téléphone: only a desktop app carries the phone's app to hand over
                             if (phoneInstaller == null || !platformIsDesktop()) null else {

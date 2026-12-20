@@ -758,7 +758,7 @@ object DeepSearchEngine {
                 else -> 2
             }
             val key = SpaceKey(doc.spaceId, doc.isSharedWithMe)
-            groupMetadata.putIfAbsent(key, doc)
+            if (key !in groupMetadata) groupMetadata[key] = doc
             groupedDocBlocks.getOrPut(key) { mutableListOf() }.add(rank to docOccurrences)
         }
 

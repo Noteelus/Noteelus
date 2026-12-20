@@ -227,7 +227,7 @@ internal suspend fun buildNotesAndAttachmentsGraph(
             }
             val cleanAlt = alt.trim()
             if (cleanAlt.isNotEmpty()) acc.legends += cleanAlt
-            acc.hostsByUuid.putIfAbsent(note.uuid, hostRecord)
+            if (note.uuid !in acc.hostsByUuid) acc.hostsByUuid[note.uuid] = hostRecord
         }
     }
 

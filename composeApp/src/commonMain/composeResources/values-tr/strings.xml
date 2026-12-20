@@ -2604,11 +2604,23 @@
     <string name="email_dialog_large_warning">Büyük ekler (&gt; 20 MB) bazı e-posta sağlayıcıları tarafından reddedilebilir.</string>
     <string name="email_dialog_encrypted_warning">Bu not şifreli bir kapsayıcıya ait; e-posta şifrelenmeyecek.</string>
     <string name="email_dialog_nothing_selected">Göndermek için en az bir öğe seçin.</string>
-    <string name="email_dialog_confirm">Mail\'de aç</string>
+    <string name="email_dialog_confirm">Mail’de aç</string>
     <string name="email_dialog_preparing">Hazırlanıyor…</string>
     <string name="snackbar_email_opened">E-posta taslağı açıldı</string>
     <string name="snackbar_email_no_client">Bu cihazda e-posta uygulaması bulunamadı</string>
     <string name="snackbar_email_failed">E-posta taslağı açılamadı</string>
     <string name="snackbar_email_attachment_missing">Bazı ekler okunamadı ve atlandı</string>
     <string name="a11y_share_attachment">Eki paylaş</string>
+    <string name="web_auth_title">Noteelus Anywhere</string>
+    <string name="web_auth_subtitle">Herhangi bir tarayıcıdan notları, klasörleri ve kapsayıcıları görüntülemek, düzenlemek ve oluşturmak için Google Drive hesabınızı bağlayın.</string>
+    <string name="web_auth_ram_notice">Yalnızca bellek içi oturum: notlarınız, şifreleme anahtarlarınız ve belirteciniz bu bilgisayara asla kaydedilmez ve sekme kapatıldığında silinir.</string>
+    <string name="web_auth_sign_in_button">Google Drive ile giriş yap</string>
+    <string name="web_auth_signing_in">Giriş yapılıyor…</string>
+    <string name="web_auth_not_configured">Bu derlemede Google Web OAuth yapılandırılmamış.</string>
+    <string name="web_auth_error_generic">Google Drive ile giriş yapılamadı. Lütfen tekrar deneyin.</string>
+    <string name="web_auth_syncing">Google Drive eşitleniyor…</string>
+    <string name="web_session_sign_out_title">Çıkış yap ve oturumu sil</string>
+    <string name="web_session_sign_out_desc">Google belirtecinizi iptal eder ve tüm notlarla anahtarları bellekten hemen temizler.</string>
+    <string name="web_session_sign_out_action">Çıkış yap</string>
+    <string name="web_session_ephemeral_notice">Yalnızca bellek modunda çalışıyor. Sekmeyi kapatmak yerel oturumu silerken tüm verileriniz Google Drive’da güvende kalır.</string>
 </resources>
