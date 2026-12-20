@@ -1119,6 +1119,22 @@ class DriveSyncService(
         return withContext(context) { target.probeRemoteDamagedSealedFiles(containerUuid, onProgress) }
     }
 
+    override suspend fun trashRemoteFiles(accountKey: String, fileIds: Collection<String>): Int {
+        val target = files ?: return 0
+        if (auth.account.value !is DriveAccount.SignedIn) return 0
+        return withContext(context) { target.trashRemoteFileIds(fileIds) }
+    }
+
+    override suspend fun cleanAttachmentDuplicates(
+        storedName: String,
+        sealedContainerUuid: String?,
+        accountKey: String,
+    ): DriveDuplicateCleanupResult {
+        val target = files ?: return DriveDuplicateCleanupResult()
+        if (auth.account.value !is DriveAccount.SignedIn) return DriveDuplicateCleanupResult()
+        return withContext(context) { target.cleanAttachmentDuplicates(storedName, sealedContainerUuid) }
+    }
+
     override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {
         resolveAll(listOf(conflict), choice)
     }

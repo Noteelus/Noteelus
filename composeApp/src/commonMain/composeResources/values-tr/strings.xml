@@ -128,6 +128,42 @@
     <string name="gallery_tag_pdf" translatable="false">PDF</string>
     <string name="gallery_tag_no_legend">Açıklama yok</string>
     <string name="gallery_tag_sealed">Şifreli</string>
+    <string name="gallery_tag_unused">Kullanılmayan</string>
+    <string name="gallery_tag_corrupted">Bozuk</string>
+    <string name="gallery_tag_drive_duplicates">Drive kopyaları</string>
+    <string name="gallery_tag_online_only">Yalnızca çevrimiçi</string>
+    <string name="gallery_badge_corrupted">Bozuk</string>
+    <string name="gallery_badge_missing">Eksik</string>
+    <string name="gallery_badge_unused">0 not</string>
+    <string name="gallery_badge_trash_only">Çöp</string>
+    <string name="gallery_badge_drive_copies">×%1$d Drive</string>
+    <string name="gallery_notes_zero">0 not</string>
+    <plurals name="gallery_refs_count"><item quantity="one">%1$d ref.</item><item quantity="other">%1$d ref.</item></plurals>
+    <plurals name="gallery_trash_notes"><item quantity="one">Çöp (%1$d)</item><item quantity="other">Çöp (%1$d)</item></plurals>
+    <plurals name="gallery_drive_copies"><item quantity="one">%1$d Drive kopyası</item><item quantity="other">%1$d Drive kopyası</item></plurals>
+    <plurals name="gallery_drive_residual_plain"><item quantity="one">+%1$d şifresiz (Drive)</item><item quantity="other">+%1$d şifresiz (Drive)</item></plurals>
+    <plurals name="gallery_library_subtitle_total"><item quantity="one">%1$d dosya</item><item quantity="other">%1$d dosya</item></plurals>
+    <plurals name="gallery_library_summary_unused"><item quantity="one">%1$d kullanılmayan</item><item quantity="other">%1$d kullanılmayan</item></plurals>
+    <plurals name="gallery_library_summary_corrupted"><item quantity="one">%1$d bozuk</item><item quantity="other">%1$d bozuk</item></plurals>
+    <plurals name="gallery_library_summary_duplicates"><item quantity="one">%1$d Drive yinelemesi</item><item quantity="other">%1$d Drive yinelemesi</item></plurals>
+    <string name="gallery_library_status_orphan">Artık dosya: hiçbir not bu dosyaya referans vermiyor</string>
+    <plurals name="gallery_library_status_trash_only"><item quantity="one">Yalnızca Çöp kutusunda kullanılıyor (%1$d not)</item><item quantity="other">Yalnızca Çöp kutusunda kullanılıyor (%1$d not)</item></plurals>
+    <string name="gallery_library_status_corrupted">Dosya açılamıyor (bozuk veya yanlış anahtar)</string>
+    <string name="gallery_library_status_missing">Notlarda geçiyor ancak yerel olarak ve Drive üzerinde bulunamadı</string>
+    <string name="gallery_library_status_online_only">Yalnızca Google Drive üzerinde saklanıyor</string>
+    <plurals name="gallery_library_used_in_count"><item quantity="one">%1$d notta kullanılıyor:</item><item quantity="other">%1$d notta kullanılıyor:</item></plurals>
+    <plurals name="gallery_library_delete_remnants"><item quantity="one">Artığı sil</item><item quantity="other">%1$d artığı sil</item></plurals>
+    <plurals name="gallery_library_clean_duplicates"><item quantity="one">Kopyaları temizle</item><item quantity="other">%1$d kopyayı temizle</item></plurals>
+    <plurals name="gallery_confirm_delete_title"><item quantity="one">Bu artık dosya silinsin mi?</item><item quantity="other">%1$d artık dosya silinsin mi?</item></plurals>
+    <string name="gallery_confirm_delete_message">Etkin veya Çöp kutusundaki hiçbir not bu dosyalara referans vermiyor. Yerel kopyalar silinecek ve Google Drive kopyaları Drive çöp kutusuna taşınacaktır.</string>
+    <string name="gallery_confirm_delete_action">Sil</string>
+    <plurals name="gallery_confirm_dedup_title"><item quantity="one">Google Drive kopyaları temizlensin mi?</item><item quantity="other">%1$d dosyanın Drive kopyaları temizlensin mi?</item></plurals>
+    <string name="gallery_confirm_dedup_message">Geçerli kopya korunacak (ve gerekirse bozuk yerel kopyayı onarmak için kullanılacak). Fazla veya artık kopyalar Google Drive çöp kutusuna taşınacaktır.</string>
+    <string name="gallery_confirm_dedup_action">Temizle</string>
+    <plurals name="snackbar_gallery_remnants_deleted"><item quantity="one">%1$d artık silindi</item><item quantity="other">%1$d artık silindi</item></plurals>
+    <plurals name="snackbar_gallery_duplicates_cleaned"><item quantity="one">%1$d yineleyen Drive kopyası temizlendi</item><item quantity="other">%1$d yineleyen Drive kopyası temizlendi</item></plurals>
+    <string name="snackbar_gallery_cleanup_nothing">Temizlenecek öğe bulunamadı</string>
+    <string name="a11y_gallery_file_unused">%1$s, %2$s, kullanılmayan</string>
     <string name="media_editor_image_title">Resmi düzenle</string>
     <string name="media_editor_video_title">Videoyu düzenle</string>
     <string name="media_editor_back">Dosya eklemeye dön</string>

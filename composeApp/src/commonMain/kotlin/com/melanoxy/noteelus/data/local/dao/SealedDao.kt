@@ -158,6 +158,14 @@ interface SealedDao {
     )
     suspend fun livePlainNotes(): List<NoteEntity>
 
+    @Query(
+        "SELECT note.* FROM note LEFT JOIN folder ON folder.id = note.folderId " +
+            "LEFT JOIN container ON container.id = COALESCE(folder.containerId, note.containerId) " +
+            "WHERE note.deletedAt IS NOT NULL AND note.sealedHead IS NULL AND note.waitsForSeal = 0 " +
+            "AND (container.id IS NULL OR container.isEncrypted = 0)"
+    )
+    suspend fun trashedPlainNotes(): List<NoteEntity>
+
     @Query("SELECT localText || char(10) || driveText FROM driveConflict")
     suspend fun conflictTexts(): List<String>
 
@@ -212,6 +220,9 @@ interface SealedDao {
     @Query("SELECT * FROM sealedSync WHERE accountKey = :accountKey AND kind = :kind")
     suspend fun sealedSyncRowsOfKind(kind: String, accountKey: String): List<SealedSyncEntity>
     suspend fun sealedSyncRowsOfKind(kind: String): List<SealedSyncEntity> = sealedSyncRowsOfKind(kind, "")
+
+    @Query("SELECT * FROM sealedSync WHERE kind = :kind")
+    suspend fun allSealedSyncRowsOfKind(kind: String): List<SealedSyncEntity>
 
     @Query("SELECT * FROM sealedSync WHERE accountKey = :accountKey AND kind = :kind AND uuid = :uuid")
     suspend fun sealedSyncRow(kind: String, uuid: String, accountKey: String): SealedSyncEntity?

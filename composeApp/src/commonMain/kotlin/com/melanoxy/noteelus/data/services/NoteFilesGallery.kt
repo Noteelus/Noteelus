@@ -1,12 +1,21 @@
 package com.melanoxy.noteelus.data.services
 
+import com.melanoxy.noteelus.data.drive.DRIVE_KIND_ATTACHMENT
+import com.melanoxy.noteelus.data.drive.DRIVE_KIND_SEALED_FILE
+import com.melanoxy.noteelus.data.drive.DRIVE_STORED_NAME
+import com.melanoxy.noteelus.data.drive.DriveFile
+import com.melanoxy.noteelus.data.drive.toDriveFile
+import com.melanoxy.noteelus.data.local.dao.DriveDao
 import com.melanoxy.noteelus.data.local.dao.SealedDao
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
+import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveRemoteFileEntity
+import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_CONTAINER
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.isAStoredName
 import com.melanoxy.noteelus.data.vault.uuidPartOf
+import com.melanoxy.noteelus.data.vault.uuidsIn
 import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
 import com.melanoxy.noteelus.notee.readNoteeEmbeds
 import com.melanoxy.noteelus.ui.screens.composition.FileType
@@ -18,14 +27,11 @@ import kotlinx.coroutines.withContext
 // device's notes already name, on the side of the border of the note it is opened for, to be put
 // into that note with no copy, the new line naming the file that is there, as a file added again
 // with the same bytes does (docs/design/note-files.md).
-// - A plain note is offered the plain files that live notes of the plain side name (a note of a
-//   plain container or of none; the Corbeille's alone do not count), and that are on this device.
-// - A note of an encrypted container is offered that container's own sealed files that its live
-//   notes name, and only while it is open: its texts are opened in memory for the listing and
-//   forgotten with it. Never a file of the other side, never anything of a locked container.
-// Nothing is read until the gallery opens, and nothing is written to list: one listing of the
-// folder, one query of the notes, the documentFile rows (the name a file was added with, only on
-// the device that added it), the lines' legends
+// - The picker (filesFor) lists only healthy local files referenced by live notes on the open
+//   note's side of the border.
+// - The library (library, « Fichiers ») lists plain files and open encrypted containers' files
+//   together — including online-only Drive files, corrupted/missing files, 0-note remnants, and
+//   Drive duplicate copies — while strictly hiding locked encrypted containers and border-kept files.
 
 // How the gallery shows a file: a picture, a gif (still) and a video as a thumbnail, a sound and any
 // other file as a card. As the pane reads the extension (FileType), a gif apart
@@ -50,8 +56,7 @@ data class GalleryNote(val id: Long, val title: String)
 data class GalleryFile(
     // What a new line names: <uuid>.<ext> as a line names it already
     val storedName: String,
-    // Where the pane finds it: the plain file, or a sealed file's shown path, which only Coil's sealed
-    // fetcher opens, in memory
+    // Where the pane finds it: the plain file, a sealed file's shown path, or empty when remote-only/missing
     val path: String,
     val kind: GalleryKind,
     // The name it was added with, from this device's row; null where it has none (a file that came
@@ -65,13 +70,35 @@ data class GalleryFile(
     val size: Long?,
     // How many live notes name it, the open one included
     val noteCount: Int,
-    // When it came to this device: its row's instant, else its file's time on the disk
+    // When it came to this device: its row's instant, else its file's time on the disk (or Drive)
     val addedAtMillis: Long,
     val isSealed: Boolean,
     // For the library alone: the live notes that name it, in the order they were read, and the
     // encrypted container a sealed file is of
     val notes: List<GalleryNote> = emptyList(),
     val containerUuid: String? = null,
+    // Total embed occurrences across live notes (>= noteCount when referenced multiple times in one note)
+    val referenceCount: Int = noteCount,
+    // Distinct notes in Trash (Corbeille) that reference this file
+    val trashNoteCount: Int = 0,
+    // Whether this file is referenced in an unresolved Drive sync conflict
+    val inConflict: Boolean = false,
+    // Whether a local copy exists on this device right now
+    val isLocal: Boolean = true,
+    // Non-trashed copies on Google Drive for this file (sealed copies if sealed, plain copies if plain)
+    val driveCopyCount: Int = 0,
+    // Residual unencrypted Drive copies in Attachments/ beside a sealed file (not used by any plain note)
+    val residualPlainDriveCopyCount: Int = 0,
+    // Drive file IDs (newest first) for cleanup
+    val driveFileIds: List<String> = emptyList(),
+    // Residual unencrypted Drive file IDs beside a sealed file
+    val residualPlainDriveFileIds: List<String> = emptyList(),
+    // True when the local sealed file fails integrity/key check, is marked damaged, or local file is 0-byte broken
+    val isCorrupted: Boolean = false,
+    // True when referenced by >= 1 live note, but absent both locally and on Drive
+    val isMissing: Boolean = false,
+    // Drive account key owning the remote copies (empty string for primary Drive account)
+    val driveAccountKey: String = "",
 ) {
     val extension: String get() = storedName.substringAfterLast('.', "")
 
@@ -100,6 +127,17 @@ data class GalleryFile(
                 ?: description?.takeIf { it.isNotBlank() }
                 ?: written.firstOrNull()
         }
+
+    val isOnlineOnly: Boolean get() = !isLocal && driveCopyCount > 0
+    val isUnused: Boolean get() = noteCount == 0
+    val isOrphan: Boolean get() = noteCount == 0 && trashNoteCount == 0 && !inConflict
+    val isBroken: Boolean get() = isCorrupted || isMissing
+    val totalDriveCopies: Int get() = driveCopyCount + residualPlainDriveCopyCount
+    val hasDriveDuplicates: Boolean get() = driveCopyCount > 1 || residualPlainDriveCopyCount > 0
+    val hasAlertBadge: Boolean get() = isBroken || isUnused || hasDriveDuplicates
+    val canDeleteRemnant: Boolean get() = isOrphan && (isLocal || driveFileIds.isNotEmpty() || residualPlainDriveFileIds.isNotEmpty())
+    val canCleanDriveDuplicates: Boolean get() = hasDriveDuplicates
+    val canInsertIntoNote: Boolean get() = isLocal && !isCorrupted && !isMissing
 }
 
 // What the gallery lists for a note: the plain side, or one open encrypted container
@@ -111,16 +149,17 @@ sealed interface GallerySide {
     data class Sealed(val container: ContainerEntity, override val files: List<GalleryFile>) : GallerySide
 
     // The library (« Fichiers »): the plain side and every encrypted container open now, together,
-    // each file with the notes that name it. What goes into the open note is still only what is on
-    // its side of the border (take)
+    // each file with the notes that name it and full diagnostic metadata (references, corrupted,
+    // remnants, Drive copies). What goes into the open note is still only what is on its side of the border (take)
     data class Library(override val files: List<GalleryFile>) : GallerySide
 }
 
 class NoteFilesGallery internal constructor(
     private val storage: FileStorageManager,
     private val dao: SealedDao,
-    private val documentFiles: DocumentFileRepository?,
-    private val vault: ContainerVault?,
+    private val driveDao: DriveDao? = null,
+    private val documentFiles: DocumentFileRepository? = null,
+    private val vault: ContainerVault? = null,
     // The plain files a new line is about to name, those still here kept from the launch's clean-up
     private val takePlain: suspend (Collection<String>) -> Set<String>,
 ) {
@@ -137,23 +176,35 @@ class NoteFilesGallery internal constructor(
     // nothing of it is listed, not even a count
     suspend fun filesFor(noteId: Long?, place: NotePlace?, openText: String): GallerySide? = withContext(Dispatchers.Default) {
         val container = containerOf(noteId, place)
-        if (container == null) GallerySide.Plain(plainFiles(noteId, openText))
-        else sealedFiles(container, noteId, openText)?.let { GallerySide.Sealed(container, it) }
+        if (container == null) GallerySide.Plain(plainFiles(noteId, openText, withNotes = false, includeDiagnostics = false))
+        else sealedFiles(container, noteId, openText, withNotes = false, includeDiagnostics = false)?.let { GallerySide.Sealed(container, it) }
     }
 
-    // What « Fichiers » lists: every plain file a live plain note names and, for each encrypted
-    // container open now, its sealed files its live notes name; nothing of a locked one. Each with
-    // its notes. The note open in the editor counts with its text as the editor holds it; a draft
-    // does not count. Never a file no note names: on the plain side such a file cannot be told from
-    // one that waits to be sealed into a locked container, and the launch's clean-up takes it anyway
+    // What « Fichiers » lists: every plain file (local, Drive, corrupted/missing, or 0-note remnant)
+    // and, for each encrypted container open now, every sealed file (local, Drive, corrupted/missing,
+    // or 0-note remnant); strictly nothing of a locked container nor any border-kept plain file.
     suspend fun library(noteId: Long?, place: NotePlace?, openText: String): GallerySide.Library = withContext(Dispatchers.Default) {
         val own = containerOf(noteId, place)
         val text = openText.takeIf { noteId != null }
-        val plain = plainFiles(noteId.takeIf { own == null }, text.takeIf { own == null }, withNotes = true)
+        val remoteSnapshot = loadRemoteSnapshot()
+        val plain = plainFiles(
+            noteId = noteId.takeIf { own == null },
+            openText = text.takeIf { own == null },
+            withNotes = true,
+            includeDiagnostics = true,
+            remoteSnapshot = remoteSnapshot,
+        )
         val sealed = vault?.let { vault ->
             vault.encryptedContainers().filter { vault.isOpen(it.uuid) }.flatMap { container ->
                 val isOwn = container.uuid == own?.uuid
-                sealedFiles(container, noteId.takeIf { isOwn }, text.takeIf { isOwn }, withNotes = true).orEmpty()
+                sealedFiles(
+                    container = container,
+                    noteId = noteId.takeIf { isOwn },
+                    openText = text.takeIf { isOwn },
+                    withNotes = true,
+                    includeDiagnostics = true,
+                    remoteSnapshot = remoteSnapshot,
+                ).orEmpty()
             }
         }.orEmpty()
         GallerySide.Library((plain + sealed).sortedWith(NEWEST_FIRST))
@@ -169,34 +220,100 @@ class NoteFilesGallery internal constructor(
             is GallerySide.Plain -> {
                 if (container != null) return null
                 val kept = takePlain(chosen.map { it.storedName })
-                chosen.filter { it.storedName in kept }
+                chosen.filter { it.storedName in kept && it.canInsertIntoNote }
             }
             is GallerySide.Sealed -> {
                 val vault = vault ?: return null
                 if (container?.uuid != side.container.uuid || !vault.isOpen(container.uuid)) return null
                 val here = vault.sealedFilesHere(container.uuid)
-                chosen.filter { uuidPartOf(it.storedName) in here }
+                chosen.filter { uuidPartOf(it.storedName) in here && it.canInsertIntoNote }
             }
             // From the library: only what is on the note's side of the border, the plain files for
             // a plain note, its container's own for a note of an open encrypted container
             is GallerySide.Library -> if (container == null) {
-                val plain = chosen.filter { !it.isSealed }
+                val plain = chosen.filter { !it.isSealed && it.canInsertIntoNote }
                 val kept = takePlain(plain.map { it.storedName })
                 plain.filter { it.storedName in kept }
             } else {
                 val vault = vault ?: return null
                 if (!vault.isOpen(container.uuid)) return null
                 val here = vault.sealedFilesHere(container.uuid)
-                chosen.filter { it.containerUuid == container.uuid && uuidPartOf(it.storedName) in here }
+                chosen.filter { it.containerUuid == container.uuid && uuidPartOf(it.storedName) in here && it.canInsertIntoNote }
             }
         }
     }
 
+    private data class RemoteEntry(
+        val accountKey: String,
+        val file: DriveFile,
+        val storedName: String,
+    )
+
+    private data class RemoteSnapshot(
+        val plain: List<RemoteEntry>,
+        val sealed: List<RemoteEntry>,
+        val sealedUuidsOnDrive: Set<String>,
+        val containerFolderIds: Map<String, Set<String>>,
+        val containerAccountKeys: Map<String, String>,
+        val conflictUuids: Set<String>,
+        val hasLockedWaiting: Boolean,
+    )
+
+    private suspend fun loadRemoteSnapshot(): RemoteSnapshot {
+        val entities = driveDao?.allLiveRemoteFilesByKinds(listOf(DRIVE_KIND_ATTACHMENT, DRIVE_KIND_SEALED_FILE)).orEmpty()
+        val plain = mutableListOf<RemoteEntry>()
+        val sealed = mutableListOf<RemoteEntry>()
+        val sealedUuids = mutableSetOf<String>()
+        for (entity: DriveRemoteFileEntity in entities) {
+            if (entity.trashed) continue
+            val df = entity.toDriveFile()
+            val stored = df.appProperties[DRIVE_STORED_NAME]?.takeIf { it.isNotBlank() } ?: df.name
+            when (entity.kind) {
+                DRIVE_KIND_ATTACHMENT -> if (isAStoredName(stored.lowercase())) {
+                    plain += RemoteEntry(entity.accountKey, df, stored)
+                }
+                DRIVE_KIND_SEALED_FILE -> {
+                    val uuid = uuidPartOf(stored) ?: stored.lowercase().takeIf { uuidPartOf("$it.bin") != null }
+                    if (uuid != null) {
+                        sealed += RemoteEntry(entity.accountKey, df, uuid)
+                        sealedUuids += uuid
+                    }
+                }
+            }
+        }
+        val syncRows = dao.allSealedSyncRowsOfKind(SEALED_CONTAINER)
+        val folderIds = mutableMapOf<String, MutableSet<String>>()
+        val accountKeys = mutableMapOf<String, String>()
+        for (row in syncRows) {
+            val fid = row.fileId ?: continue
+            folderIds.getOrPut(row.uuid) { mutableSetOf() } += fid
+            if (row.uuid !in accountKeys) accountKeys[row.uuid] = row.accountKey
+        }
+        val conflictUuids = mutableSetOf<String>()
+        dao.conflictTexts().forEach { uuidsIn(it, conflictUuids) }
+        val hasLockedWaiting = vault?.hasLockedWaitingContainers() == true
+        return RemoteSnapshot(
+            plain = plain,
+            sealed = sealed,
+            sealedUuidsOnDrive = sealedUuids,
+            containerFolderIds = folderIds,
+            containerAccountKeys = accountKeys,
+            conflictUuids = conflictUuids,
+            hasLockedWaiting = hasLockedWaiting,
+        )
+    }
+
     // ---- THE PLAIN SIDE ----
 
-    private suspend fun plainFiles(noteId: Long?, openText: String?, withNotes: Boolean = false): List<GalleryFile> {
+    private suspend fun plainFiles(
+        noteId: Long?,
+        openText: String?,
+        withNotes: Boolean = false,
+        includeDiagnostics: Boolean = false,
+        remoteSnapshot: RemoteSnapshot? = null,
+    ): List<GalleryFile> {
         val sizes = storage.storedFileSizes().filterKeys(::isAStoredName)
-        if (sizes.isEmpty()) return emptyList()
+        if (!includeDiagnostics && sizes.isEmpty()) return emptyList()
         // A line may name a file in another case than the disk's (the Mac's and Windows' disks ignore it)
         val byLowerName = sizes.keys.associateBy { it.lowercase() }
         val live = dao.livePlainNotes()
@@ -205,26 +322,156 @@ class NoteFilesGallery internal constructor(
         // Who each text is, for the library: the open note last, as its text is
         val named = if (!withNotes) emptyList() else others.map { GalleryNote(it.id, it.title) } +
             listOfNotNull(openText).map { live.firstOrNull { it.id == noteId }?.let { note -> GalleryNote(note.id, note.title) } }
-        val uses = usesIn(texts) { dest -> byLowerName[dest.lowercase()] }
-        if (uses.isEmpty()) return emptyList()
+
+        val remoteByLower = if (includeDiagnostics && remoteSnapshot != null) {
+            remoteSnapshot.plain
+                .groupBy { it.storedName.lowercase() }
+                .mapValues { (_, list) -> list.sortedWith(REMOTE_NEWEST_FIRST) }
+        } else {
+            emptyMap()
+        }
+
+        val liveUses = usesIn(texts) { dest ->
+            val lower = dest.lowercase()
+            if (!includeDiagnostics) {
+                byLowerName[lower]
+            } else if (isAStoredName(lower)) {
+                byLowerName[lower] ?: remoteByLower[lower]?.firstOrNull()?.storedName ?: lower
+            } else {
+                null
+            }
+        }
+
+        if (!includeDiagnostics) {
+            if (liveUses.isEmpty()) return emptyList()
+            val rows = documentFiles?.getAllDocumentFilesFlow()?.first().orEmpty()
+                .associateBy { it.filePath.substringAfterLast('/').substringAfterLast('\\').lowercase() }
+            val times = if (liveUses.keys.any { it.lowercase() !in rows }) storage.storedFileTimes() else emptyMap()
+            val folder = storage.getStoragePath()
+            return liveUses.map { (stored, use) ->
+                val row = rows[stored.lowercase()]
+                GalleryFile(
+                    storedName = stored,
+                    path = "$folder/$stored",
+                    kind = galleryKindOf(stored),
+                    name = row?.fileName?.takeIf { it.isNotBlank() },
+                    description = row?.fileDescription?.takeIf { it.isNotBlank() },
+                    legends = use.legends.toList(),
+                    size = sizes[stored],
+                    noteCount = use.notes.size,
+                    addedAtMillis = row?.uploadedInstant?.toEpochMilliseconds() ?: times[stored] ?: 0L,
+                    isSealed = false,
+                    notes = use.notes.mapNotNull { named.getOrNull(it) },
+                    referenceCount = use.occurrences,
+                )
+            }.sortedWith(NEWEST_FIRST)
+        }
+
+        // ---- LIBRARY DIAGNOSTIC MODE (plain side: used, online-only, corrupted, missing, remnants, Drive duplicates) ----
+        val trashed = dao.trashedPlainNotes()
+        val trashUses = usesIn(trashed.map { it.content }) { dest ->
+            val lower = dest.lowercase()
+            if (isAStoredName(lower)) {
+                byLowerName[lower] ?: remoteByLower[lower]?.firstOrNull()?.storedName ?: lower
+            } else {
+                null
+            }
+        }
+        val liveByLower = liveUses.entries.associateBy({ it.key.lowercase() }, { it.value })
+        val trashByLower = trashUses.entries.associateBy({ it.key.lowercase() }, { it.value })
+
+        val referencedLowers = liveByLower.keys + trashByLower.keys
+        val unreferencedLocal = sizes.keys.filter { it.lowercase() !in referencedLowers }
+        val borderKeptLocal = vault?.plainFilesTheBorderKeeps(unreferencedLocal).orEmpty()
+            .mapTo(mutableSetOf()) { it.lowercase() }
+        val sealedDriveUuids = remoteSnapshot?.sealedUuidsOnDrive.orEmpty()
+        val hasLockedWaiting = remoteSnapshot?.hasLockedWaiting == true
+        val conflictUuids = remoteSnapshot?.conflictUuids.orEmpty()
+
+        val unreferencedRemote = remoteByLower.keys.filter { it !in referencedLowers }
+        val borderKeptRemote = if (unreferencedRemote.isEmpty()) {
+            emptySet()
+        } else {
+            vault?.plainFilesTheBorderKeeps(unreferencedRemote.map { remoteByLower.getValue(it).first().storedName })
+                .orEmpty()
+                .mapTo(mutableSetOf()) { it.lowercase() }
+        }
+
+        val allLowers = linkedSetOf<String>()
+        allLowers += liveByLower.keys
+        for (name in sizes.keys) {
+            val lower = name.lowercase()
+            if (lower in referencedLowers) {
+                allLowers += lower
+            } else {
+                val uuid = uuidPartOf(lower)
+                if (lower !in borderKeptLocal && (uuid == null || uuid !in sealedDriveUuids)) {
+                    allLowers += lower
+                }
+            }
+        }
+        for (lower in remoteByLower.keys) {
+            if (lower in referencedLowers) {
+                allLowers += lower
+            } else {
+                val uuid = uuidPartOf(lower)
+                if (!hasLockedWaiting && lower !in borderKeptRemote && (uuid == null || uuid !in sealedDriveUuids)) {
+                    allLowers += lower
+                }
+            }
+        }
+        if (allLowers.isEmpty()) return emptyList()
+
         val rows = documentFiles?.getAllDocumentFilesFlow()?.first().orEmpty()
             .associateBy { it.filePath.substringAfterLast('/').substringAfterLast('\\').lowercase() }
-        val times = if (uses.keys.any { it.lowercase() !in rows }) storage.storedFileTimes() else emptyMap()
+        val times = storage.storedFileTimes()
         val folder = storage.getStoragePath()
-        return uses.map { (stored, use) ->
-            val row = rows[stored.lowercase()]
+
+        return allLowers.map { lower ->
+            val localName = byLowerName[lower]
+            val remoteCopies = remoteByLower[lower].orEmpty()
+            val stored = localName
+                ?: remoteCopies.firstOrNull()?.storedName
+                ?: liveUses.keys.firstOrNull { it.equals(lower, ignoreCase = true) }
+                ?: lower
+            val liveUse = liveByLower[lower]
+            val trashUse = trashByLower[lower]
+            val row = rows[lower]
+            val isLocal = localName != null
+            val localSize = localName?.let { sizes[it] }
+            val remoteSize = remoteCopies.firstOrNull()?.file?.size
+            val uuid = uuidPartOf(stored)
+            val isCorrupted = isLocal && (localSize == null || localSize == 0L)
+            val isMissing = !isLocal && remoteCopies.isEmpty() && liveUse != null
+            val addedMillis = row?.uploadedInstant?.toEpochMilliseconds()
+                ?: localName?.let { times[it] }
+                ?: remoteCopies.firstOrNull()?.file?.modifiedTime?.toEpochMilliseconds()
+                ?: 0L
+            val allLegends = buildList {
+                liveUse?.legends?.let(::addAll)
+                trashUse?.legends?.forEach { if (it !in this) add(it) }
+            }
             GalleryFile(
                 storedName = stored,
-                path = "$folder/$stored",
+                path = if (isLocal) "$folder/$localName" else "",
                 kind = galleryKindOf(stored),
                 name = row?.fileName?.takeIf { it.isNotBlank() },
                 description = row?.fileDescription?.takeIf { it.isNotBlank() },
-                legends = use.legends.toList(),
-                size = sizes[stored],
-                noteCount = use.notes.size,
-                addedAtMillis = row?.uploadedInstant?.toEpochMilliseconds() ?: times[stored] ?: 0L,
+                legends = allLegends,
+                size = localSize ?: remoteSize ?: row?.fileSize?.takeIf { it > 0L },
+                noteCount = liveUse?.notes?.size ?: 0,
+                addedAtMillis = addedMillis,
                 isSealed = false,
-                notes = use.notes.mapNotNull { named.getOrNull(it) },
+                notes = liveUse?.notes?.mapNotNull { named.getOrNull(it) }.orEmpty(),
+                referenceCount = liveUse?.occurrences ?: 0,
+                trashNoteCount = trashUse?.notes?.size ?: 0,
+                inConflict = uuid != null && uuid in conflictUuids,
+                isLocal = isLocal,
+                driveCopyCount = remoteCopies.size,
+                driveFileIds = remoteCopies.map { it.file.id },
+                isCorrupted = isCorrupted,
+                isMissing = isMissing,
+                driveAccountKey = remoteCopies.firstOrNull()?.accountKey.orEmpty(),
             )
         }.sortedWith(NEWEST_FIRST)
     }
@@ -233,51 +480,177 @@ class NoteFilesGallery internal constructor(
 
     // One sealed file per uuid: two lines may name it under two extensions (.jpg, .jpeg), the first
     // seen is the one the new line takes
-    private suspend fun sealedFiles(container: ContainerEntity, noteId: Long?, openText: String?, withNotes: Boolean = false): List<GalleryFile>? {
+    private suspend fun sealedFiles(
+        container: ContainerEntity,
+        noteId: Long?,
+        openText: String?,
+        withNotes: Boolean = false,
+        includeDiagnostics: Boolean = false,
+        remoteSnapshot: RemoteSnapshot? = null,
+    ): List<GalleryFile>? {
         val vault = vault ?: return null
         val notes = vault.liveNotesOf(container) ?: return null
         val here = vault.sealedFilesHere(container.uuid)
-        if (here.isEmpty()) return emptyList()
+        if (!includeDiagnostics && here.isEmpty()) return emptyList()
         val others = notes.filter { it.first != noteId }
         val texts = others.map { it.third } + listOfNotNull(openText)
         val named = if (!withNotes) emptyList() else others.map { GalleryNote(it.first, it.second) } +
             listOfNotNull(openText).map { notes.firstOrNull { it.first == noteId }?.let { note -> GalleryNote(note.first, note.second) } }
-        val names = mutableMapOf<String, String>()
-        val uses = usesIn(texts) { dest ->
-            uuidPartOf(dest)?.takeIf { it in here && isAStoredName(dest.lowercase()) }?.also { uuid ->
-                names.getOrPut(uuid) { uuid + dest.substring(uuid.length) }
+
+        val liveNames = mutableMapOf<String, String>()
+        val liveUses = usesIn(texts) { dest ->
+            val lower = dest.lowercase()
+            if (!includeDiagnostics) {
+                uuidPartOf(dest)?.takeIf { it in here && isAStoredName(lower) }?.also { uuid ->
+                    liveNames.getOrPut(uuid) { uuid + dest.substring(uuid.length) }
+                }
+            } else {
+                uuidPartOf(dest)?.takeIf { isAStoredName(lower) }?.also { uuid ->
+                    liveNames.getOrPut(uuid) { uuid + dest.substring(uuid.length) }
+                }
             }
         }
-        val files = uses.mapNotNull { (uuid, use) ->
-            val stored = names.getValue(uuid)
-            val path = vault.shownPathOf(container.uuid, stored) ?: return@mapNotNull null
-            val (sealedSize, time) = here.getValue(uuid)
+
+        if (!includeDiagnostics) {
+            val files = liveUses.mapNotNull { (uuid, use) ->
+                val stored = liveNames.getValue(uuid)
+                val path = vault.shownPathOf(container.uuid, stored) ?: return@mapNotNull null
+                val (sealedSize, time) = here.getValue(uuid)
+                GalleryFile(
+                    storedName = stored,
+                    path = path,
+                    kind = galleryKindOf(stored),
+                    name = null,
+                    description = null,
+                    legends = use.legends.toList(),
+                    size = plainSizeOfSealed(sealedSize),
+                    noteCount = use.notes.size,
+                    addedAtMillis = time,
+                    isSealed = true,
+                    notes = use.notes.mapNotNull { named.getOrNull(it) },
+                    containerUuid = container.uuid,
+                    referenceCount = use.occurrences,
+                )
+            }.sortedWith(NEWEST_FIRST)
+            return files.takeIf { vault.isOpen(container.uuid) }
+        }
+
+        // ---- LIBRARY DIAGNOSTIC MODE (open encrypted container) ----
+        val trashedNotes = vault.trashedNotesOf(container) ?: return null
+        val trashNames = mutableMapOf<String, String>()
+        val trashUses = usesIn(trashedNotes.map { it.third }) { dest ->
+            val lower = dest.lowercase()
+            uuidPartOf(dest)?.takeIf { isAStoredName(lower) }?.also { uuid ->
+                trashNames.getOrPut(uuid) { uuid + dest.substring(uuid.length) }
+            }
+        }
+
+        val containerFolderIds = remoteSnapshot?.containerFolderIds?.get(container.uuid).orEmpty()
+        val remoteByUuid = if (remoteSnapshot != null && containerFolderIds.isNotEmpty()) {
+            remoteSnapshot.sealed
+                .filter { entry -> entry.file.parents.any { it in containerFolderIds } }
+                .groupBy { it.storedName }
+                .mapValues { (_, list) -> list.sortedWith(REMOTE_NEWEST_FIRST) }
+        } else {
+            emptyMap()
+        }
+        val plainRemoteByUuid = remoteSnapshot?.plain
+            ?.mapNotNull { entry -> uuidPartOf(entry.storedName)?.let { it to entry } }
+            ?.groupBy({ it.first }, { it.second })
+            .orEmpty()
+        val docRowsByUuid = documentFiles?.getAllDocumentFilesFlow()?.first().orEmpty()
+            .mapNotNull { row ->
+                val stored = row.filePath.substringAfterLast('/').substringAfterLast('\\')
+                uuidPartOf(stored)?.let { it to stored }
+            }.toMap()
+        val damagedReported = vault.damagedFiles.value[container.uuid].orEmpty()
+            .mapTo(mutableSetOf()) { uuidPartOf(it) ?: it }
+        val conflictUuids = remoteSnapshot?.conflictUuids.orEmpty()
+        val defaultAccountKey = remoteSnapshot?.containerAccountKeys?.get(container.uuid).orEmpty()
+
+        val allUuids = linkedSetOf<String>()
+        allUuids += liveUses.keys
+        allUuids += here.keys
+        allUuids += remoteByUuid.keys
+
+        val files = allUuids.map { uuid ->
+            val liveUse = liveUses[uuid]
+            val trashUse = trashUses[uuid]
+            val localEntry = here[uuid]
+            val isLocal = localEntry != null
+            val remoteCopies = remoteByUuid[uuid].orEmpty()
+            val residualPlain = plainRemoteByUuid[uuid].orEmpty().filter { entry ->
+                !dao.aPlainNoteNames(entry.storedName)
+            }
+            val stored = liveNames[uuid]
+                ?: trashNames[uuid]
+                ?: residualPlain.firstOrNull()?.storedName
+                ?: docRowsByUuid[uuid]
+                ?: "$uuid.nfile"
+            val shownPath = if (isLocal) vault.shownPathOf(container.uuid, stored).orEmpty() else ""
+            val isCorrupted = if (uuid in damagedReported) {
+                true
+            } else if (isLocal) {
+                !vault.isSealedFileHealthy(container.uuid, uuid)
+            } else {
+                false
+            }
+            val isMissing = !isLocal && remoteCopies.isEmpty() && liveUse != null
+            val plainSize = localEntry?.first?.let(::plainSizeOfSealed)
+                ?: remoteCopies.firstOrNull()?.file?.size?.let(::plainSizeOfSealed)
+                ?: residualPlain.firstOrNull()?.file?.size
+            val addedMillis = localEntry?.second
+                ?: remoteCopies.firstOrNull()?.file?.modifiedTime?.toEpochMilliseconds()
+                ?: 0L
+            val allLegends = buildList {
+                liveUse?.legends?.let(::addAll)
+                trashUse?.legends?.forEach { if (it !in this) add(it) }
+            }
             GalleryFile(
                 storedName = stored,
-                path = path,
+                path = shownPath,
                 kind = galleryKindOf(stored),
                 name = null,
                 description = null,
-                legends = use.legends.toList(),
-                size = plainSizeOfSealed(sealedSize),
-                noteCount = use.notes.size,
-                addedAtMillis = time,
+                legends = allLegends,
+                size = plainSize,
+                noteCount = liveUse?.notes?.size ?: 0,
+                addedAtMillis = addedMillis,
                 isSealed = true,
-                notes = use.notes.mapNotNull { named.getOrNull(it) },
+                notes = liveUse?.notes?.mapNotNull { named.getOrNull(it) }.orEmpty(),
                 containerUuid = container.uuid,
+                referenceCount = liveUse?.occurrences ?: 0,
+                trashNoteCount = trashUse?.notes?.size ?: 0,
+                inConflict = uuid in conflictUuids,
+                isLocal = isLocal,
+                driveCopyCount = remoteCopies.size,
+                residualPlainDriveCopyCount = residualPlain.size,
+                driveFileIds = remoteCopies.map { it.file.id },
+                residualPlainDriveFileIds = residualPlain.map { it.file.id },
+                isCorrupted = isCorrupted,
+                isMissing = isMissing,
+                driveAccountKey = remoteCopies.firstOrNull()?.accountKey
+                    ?: residualPlain.firstOrNull()?.accountKey
+                    ?: defaultAccountKey,
             )
         }.sortedWith(NEWEST_FIRST)
         // A lock that came meanwhile: nothing of it is listed
         return files.takeIf { vault.isOpen(container.uuid) }
     }
+
+    private companion object {
+        val REMOTE_NEWEST_FIRST = compareByDescending<RemoteEntry> { it.file.createdTime }
+            .thenByDescending { it.file.id }
+    }
 }
 
 private val NEWEST_FIRST = compareByDescending<GalleryFile> { it.addedAtMillis }.thenBy { it.storedName }
 
-// The notes that name each file and the legends their lines give it. fileOf gives the file a line's
-// target is, null for any other target. Only the lines the pane shows as files: made of embeds alone
+// The notes that name each file, total embed occurrences, and the legends their lines give it.
+// fileOf gives the file a line's target is, null for any other target. Only the lines the pane shows as files
 private class Use {
     val notes = LinkedHashSet<Int>()
+    var occurrences: Int = 0
     val legends = LinkedHashSet<String>()
 }
 
@@ -291,6 +664,7 @@ private fun usesIn(texts: List<String>, fileOf: (String) -> String?): Map<String
                 val file = fileOf(embed.dest) ?: return@forEach
                 val use = uses.getOrPut(file) { Use() }
                 use.notes += index
+                use.occurrences += 1
                 if (embed.alt.isNotBlank()) use.legends += embed.alt
             }
         }
@@ -298,6 +672,7 @@ private fun usesIn(texts: List<String>, fileOf: (String) -> String?): Map<String
             val file = fileOf(embed.dest) ?: return@forEach
             val use = uses.getOrPut(file) { Use() }
             use.notes += index
+            use.occurrences += 1
             if (embed.alt.isNotBlank()) use.legends += embed.alt
         }
     }

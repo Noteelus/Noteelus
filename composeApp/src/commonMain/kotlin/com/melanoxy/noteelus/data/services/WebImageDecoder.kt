@@ -6,3 +6,5 @@ import coil3.ImageLoader
 internal expect fun ComponentRegistry.Builder.addWebImageDecoder()
 
 internal expect fun ImageLoader.Builder.configureWebImageLoader()
+
+internal expect fun platformLogMediaDiagnostic(message: String)

@@ -146,6 +146,42 @@
     <string name="gallery_tag_pdf" translatable="false">PDF</string>
     <string name="gallery_tag_no_legend">Без подписи</string>
     <string name="gallery_tag_sealed">Зашифровано</string>
+    <string name="gallery_tag_unused">Не используется</string>
+    <string name="gallery_tag_corrupted">Повреждены</string>
+    <string name="gallery_tag_drive_duplicates">Дубликаты Drive</string>
+    <string name="gallery_tag_online_only">Только онлайн</string>
+    <string name="gallery_badge_corrupted">Повреждён</string>
+    <string name="gallery_badge_missing">Отсутствует</string>
+    <string name="gallery_badge_unused">0 заметок</string>
+    <string name="gallery_badge_trash_only">Корзина</string>
+    <string name="gallery_badge_drive_copies">×%1$d Drive</string>
+    <string name="gallery_notes_zero">0 заметок</string>
+    <plurals name="gallery_refs_count"><item quantity="one">%1$d ссылка</item><item quantity="few">%1$d ссылки</item><item quantity="many">%1$d ссылок</item><item quantity="other">%1$d ссылок</item></plurals>
+    <plurals name="gallery_trash_notes"><item quantity="one">Корзина (%1$d)</item><item quantity="few">Корзина (%1$d)</item><item quantity="many">Корзина (%1$d)</item><item quantity="other">Корзина (%1$d)</item></plurals>
+    <plurals name="gallery_drive_copies"><item quantity="one">%1$d копия в Drive</item><item quantity="few">%1$d копии в Drive</item><item quantity="many">%1$d копий в Drive</item><item quantity="other">%1$d копий в Drive</item></plurals>
+    <plurals name="gallery_drive_residual_plain"><item quantity="one">+%1$d без шифрования в Drive</item><item quantity="few">+%1$d без шифрования в Drive</item><item quantity="many">+%1$d без шифрования в Drive</item><item quantity="other">+%1$d без шифрования в Drive</item></plurals>
+    <plurals name="gallery_library_subtitle_total"><item quantity="one">%1$d файл</item><item quantity="few">%1$d файла</item><item quantity="many">%1$d файлов</item><item quantity="other">%1$d файлов</item></plurals>
+    <plurals name="gallery_library_summary_unused"><item quantity="one">%1$d не используется</item><item quantity="few">%1$d не используются</item><item quantity="many">%1$d не используются</item><item quantity="other">%1$d не используются</item></plurals>
+    <plurals name="gallery_library_summary_corrupted"><item quantity="one">%1$d повреждён</item><item quantity="few">%1$d повреждены</item><item quantity="many">%1$d повреждено</item><item quantity="other">%1$d повреждено</item></plurals>
+    <plurals name="gallery_library_summary_duplicates"><item quantity="one">%1$d дубликат Drive</item><item quantity="few">%1$d дубликата Drive</item><item quantity="many">%1$d дубликатов Drive</item><item quantity="other">%1$d дубликатов Drive</item></plurals>
+    <string name="gallery_library_status_orphan">Остаточный файл: ни одна заметка не ссылается на него</string>
+    <plurals name="gallery_library_status_trash_only"><item quantity="one">Используется только в Корзине (%1$d заметка)</item><item quantity="few">Используется только в Корзине (%1$d заметки)</item><item quantity="many">Используется только в Корзине (%1$d заметок)</item><item quantity="other">Используется только в Корзине (%1$d заметок)</item></plurals>
+    <string name="gallery_library_status_corrupted">Файл не открывается (повреждён или неверный ключ)</string>
+    <string name="gallery_library_status_missing">Указан в заметках, но отсутствует локально и в Drive</string>
+    <string name="gallery_library_status_online_only">Хранится только в Google Drive</string>
+    <plurals name="gallery_library_used_in_count"><item quantity="one">Используется в %1$d заметке:</item><item quantity="few">Используется в %1$d заметках:</item><item quantity="many">Используется в %1$d заметках:</item><item quantity="other">Используется в %1$d заметках:</item></plurals>
+    <plurals name="gallery_library_delete_remnants"><item quantity="one">Удалить остаток</item><item quantity="few">Удалить %1$d остатка</item><item quantity="many">Удалить %1$d остатков</item><item quantity="other">Удалить %1$d остатков</item></plurals>
+    <plurals name="gallery_library_clean_duplicates"><item quantity="one">Очистить дубликаты</item><item quantity="few">Очистить %1$d дубликата</item><item quantity="many">Очистить %1$d дубликатов</item><item quantity="other">Очистить %1$d дубликатов</item></plurals>
+    <plurals name="gallery_confirm_delete_title"><item quantity="one">Удалить этот остаточный файл?</item><item quantity="few">Удалить %1$d остаточных файла?</item><item quantity="many">Удалить %1$d остаточных файлов?</item><item quantity="other">Удалить %1$d остаточных файлов?</item></plurals>
+    <string name="gallery_confirm_delete_message">Ни одна активная заметка или заметка в Корзине не ссылается на эти файлы. Локальные копии будут удалены, а копии в Google Drive — перемещены в корзину Drive.</string>
+    <string name="gallery_confirm_delete_action">Удалить</string>
+    <plurals name="gallery_confirm_dedup_title"><item quantity="one">Очистить дубликаты в Google Drive?</item><item quantity="few">Очистить дубликаты для %1$d файлов?</item><item quantity="many">Очистить дубликаты для %1$d файлов?</item><item quantity="other">Очистить дубликаты для %1$d файлов?</item></plurals>
+    <string name="gallery_confirm_dedup_message">Рабочая копия будет сохранена (и при необходимости восстановит повреждённую локальную копию). Лишние и остаточные копии будут перемещены в корзину Google Drive.</string>
+    <string name="gallery_confirm_dedup_action">Очистить</string>
+    <plurals name="snackbar_gallery_remnants_deleted"><item quantity="one">Удалён %1$d остаточный файл</item><item quantity="few">Удалено %1$d остаточных файла</item><item quantity="many">Удалено %1$d остаточных файлов</item><item quantity="other">Удалено %1$d остаточных файлов</item></plurals>
+    <plurals name="snackbar_gallery_duplicates_cleaned"><item quantity="one">Очищена %1$d лишняя копия в Drive</item><item quantity="few">Очищено %1$d лишние копии в Drive</item><item quantity="many">Очищено %1$d лишних копий в Drive</item><item quantity="other">Очищено %1$d лишних копий в Drive</item></plurals>
+    <string name="snackbar_gallery_cleanup_nothing">Нечего очищать</string>
+    <string name="a11y_gallery_file_unused">%1$s, %2$s, не используется</string>
     <string name="media_editor_image_title">Редактировать изображение</string>
     <string name="media_editor_video_title">Редактировать видео</string>
     <string name="media_editor_back">Назад к прикреплению файлов</string>

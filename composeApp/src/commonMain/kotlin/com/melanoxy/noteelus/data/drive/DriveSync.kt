@@ -233,7 +233,25 @@ interface DriveSync {
         containerUuid: String,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ): Set<String> = emptySet()
+
+    // Moves specific Drive file IDs (e.g. unreferenced 0-note remnants) to Google Drive's Trash
+    // and updates the local remote metadata cache. Returns how many files were trashed.
+    suspend fun trashRemoteFiles(accountKey: String, fileIds: Collection<String>): Int = 0
+
+    // Cleans duplicate Drive copies (and residual unencrypted Drive copies beside a sealed file),
+    // verifying sealed copies with canOpenSealedFile so the valid copy is preserved and local
+    // damaged copies are repaired when possible.
+    suspend fun cleanAttachmentDuplicates(
+        storedName: String,
+        sealedContainerUuid: String? = null,
+        accountKey: String = "",
+    ): DriveDuplicateCleanupResult = DriveDuplicateCleanupResult()
 }
+
+data class DriveDuplicateCleanupResult(
+    val trashedCount: Int = 0,
+    val repairedLocal: Boolean = false,
+)
 
 data class DriveAttachmentInfo(
     val storedName: String,

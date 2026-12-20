@@ -43,6 +43,11 @@ private fun jsLogImageError(data: String, message: String): Unit = js(
     "(function() { try { console.warn('[Noteelus Image]', data, message); } catch (_) {} })()"
 )
 
+@OptIn(ExperimentalWasmJsInterop::class)
+private fun jsLogMediaDiagnostic(message: String): Unit = js(
+    "(function() { try { console.error('[Noteelus Media]', message); } catch (_) {} })()"
+)
+
 // Browser-native fallback for formats Skia Wasm doesn't bundle codecs for (e.g. AVIF / HEIC on Safari / SVG).
 // Uses a standard main-thread HTMLImageElement + <canvas> (no OffscreenCanvas, no WebWorker, no
 // createImageBitmap resize options) so it works uniformly across Chrome, Safari, Firefox, and Edge.
@@ -264,4 +269,8 @@ internal actual fun ImageLoader.Builder.configureWebImageLoader() {
             jsLogImageError(dataDesc, msg)
         }
     })
+}
+
+internal actual fun platformLogMediaDiagnostic(message: String) {
+    jsLogMediaDiagnostic(message)
 }

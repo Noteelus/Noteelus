@@ -124,6 +124,42 @@
     <string name="gallery_tag_pdf" translatable="false">PDF</string>
     <string name="gallery_tag_no_legend">No legend</string>
     <string name="gallery_tag_sealed">Encrypted</string>
+    <string name="gallery_tag_unused">Unused</string>
+    <string name="gallery_tag_corrupted">Corrupted</string>
+    <string name="gallery_tag_drive_duplicates">Drive duplicates</string>
+    <string name="gallery_tag_online_only">Online only</string>
+    <string name="gallery_badge_corrupted">Corrupted</string>
+    <string name="gallery_badge_missing">Missing</string>
+    <string name="gallery_badge_unused">0 notes</string>
+    <string name="gallery_badge_trash_only">Trash</string>
+    <string name="gallery_badge_drive_copies">×%1$d Drive</string>
+    <string name="gallery_notes_zero">0 notes</string>
+    <plurals name="gallery_refs_count"><item quantity="one">%1$d ref.</item><item quantity="other">%1$d refs</item></plurals>
+    <plurals name="gallery_trash_notes"><item quantity="one">Trash (%1$d)</item><item quantity="other">Trash (%1$d)</item></plurals>
+    <plurals name="gallery_drive_copies"><item quantity="one">%1$d Drive copy</item><item quantity="other">%1$d Drive copies</item></plurals>
+    <plurals name="gallery_drive_residual_plain"><item quantity="one">+%1$d plain on Drive</item><item quantity="other">+%1$d plain on Drive</item></plurals>
+    <plurals name="gallery_library_subtitle_total"><item quantity="one">%1$d file</item><item quantity="other">%1$d files</item></plurals>
+    <plurals name="gallery_library_summary_unused"><item quantity="one">%1$d unused</item><item quantity="other">%1$d unused</item></plurals>
+    <plurals name="gallery_library_summary_corrupted"><item quantity="one">%1$d corrupted</item><item quantity="other">%1$d corrupted</item></plurals>
+    <plurals name="gallery_library_summary_duplicates"><item quantity="one">%1$d Drive duplicate</item><item quantity="other">%1$d Drive duplicates</item></plurals>
+    <string name="gallery_library_status_orphan">Remnant: no note references this file</string>
+    <plurals name="gallery_library_status_trash_only"><item quantity="one">Referenced only in Trash (%1$d note)</item><item quantity="other">Referenced only in Trash (%1$d notes)</item></plurals>
+    <string name="gallery_library_status_corrupted">File cannot be opened (corrupted or wrong key)</string>
+    <string name="gallery_library_status_missing">Referenced in notes, but missing locally and on Drive</string>
+    <string name="gallery_library_status_online_only">Stored on Google Drive only</string>
+    <plurals name="gallery_library_used_in_count"><item quantity="one">Used in %1$d note:</item><item quantity="other">Used in %1$d notes:</item></plurals>
+    <plurals name="gallery_library_delete_remnants"><item quantity="one">Delete remnant</item><item quantity="other">Delete %1$d remnants</item></plurals>
+    <plurals name="gallery_library_clean_duplicates"><item quantity="one">Clean duplicates</item><item quantity="other">Clean %1$d duplicates</item></plurals>
+    <plurals name="gallery_confirm_delete_title"><item quantity="one">Delete this remnant file?</item><item quantity="other">Delete %1$d remnant files?</item></plurals>
+    <string name="gallery_confirm_delete_message">No active or trashed note references these files. Local copies will be deleted and Google Drive copies moved to Drive Trash.</string>
+    <string name="gallery_confirm_delete_action">Delete</string>
+    <plurals name="gallery_confirm_dedup_title"><item quantity="one">Clean duplicate copies on Google Drive?</item><item quantity="other">Clean duplicate copies for %1$d files?</item></plurals>
+    <string name="gallery_confirm_dedup_message">The valid copy will be kept (and used to repair a damaged local copy if needed). Extra or residual copies will be moved to Google Drive Trash.</string>
+    <string name="gallery_confirm_dedup_action">Clean</string>
+    <plurals name="snackbar_gallery_remnants_deleted"><item quantity="one">%1$d remnant deleted</item><item quantity="other">%1$d remnants deleted</item></plurals>
+    <plurals name="snackbar_gallery_duplicates_cleaned"><item quantity="one">%1$d duplicate Drive copy cleaned</item><item quantity="other">%1$d duplicate Drive copies cleaned</item></plurals>
+    <string name="snackbar_gallery_cleanup_nothing">Nothing could be cleaned</string>
+    <string name="a11y_gallery_file_unused">%1$s, %2$s, unused</string>
     <string name="media_editor_image_title">Edit image</string>
     <string name="media_editor_video_title">Edit video</string>
     <string name="media_editor_back">Back to Join files</string>

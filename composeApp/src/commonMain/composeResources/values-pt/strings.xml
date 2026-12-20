@@ -128,6 +128,42 @@
     <string name="gallery_tag_pdf" translatable="false">PDF</string>
     <string name="gallery_tag_no_legend">Sem legenda</string>
     <string name="gallery_tag_sealed">Criptografado</string>
+    <string name="gallery_tag_unused">Sem uso</string>
+    <string name="gallery_tag_corrupted">Corrompidos</string>
+    <string name="gallery_tag_drive_duplicates">Duplicados no Drive</string>
+    <string name="gallery_tag_online_only">Apenas on-line</string>
+    <string name="gallery_badge_corrupted">Corrompido</string>
+    <string name="gallery_badge_missing">Ausente</string>
+    <string name="gallery_badge_unused">0 notas</string>
+    <string name="gallery_badge_trash_only">Lixeira</string>
+    <string name="gallery_badge_drive_copies">×%1$d Drive</string>
+    <string name="gallery_notes_zero">0 notas</string>
+    <plurals name="gallery_refs_count"><item quantity="one">%1$d ref.</item><item quantity="other">%1$d refs.</item></plurals>
+    <plurals name="gallery_trash_notes"><item quantity="one">Lixeira (%1$d)</item><item quantity="other">Lixeira (%1$d)</item></plurals>
+    <plurals name="gallery_drive_copies"><item quantity="one">%1$d cópia no Drive</item><item quantity="other">%1$d cópias no Drive</item></plurals>
+    <plurals name="gallery_drive_residual_plain"><item quantity="one">+%1$d sem criptografia no Drive</item><item quantity="other">+%1$d sem criptografia no Drive</item></plurals>
+    <plurals name="gallery_library_subtitle_total"><item quantity="one">%1$d arquivo</item><item quantity="other">%1$d arquivos</item></plurals>
+    <plurals name="gallery_library_summary_unused"><item quantity="one">%1$d sem uso</item><item quantity="other">%1$d sem uso</item></plurals>
+    <plurals name="gallery_library_summary_corrupted"><item quantity="one">%1$d corrompido</item><item quantity="other">%1$d corrompidos</item></plurals>
+    <plurals name="gallery_library_summary_duplicates"><item quantity="one">%1$d duplicado no Drive</item><item quantity="other">%1$d duplicados no Drive</item></plurals>
+    <string name="gallery_library_status_orphan">Resíduo: nenhuma nota referencia este arquivo</string>
+    <plurals name="gallery_library_status_trash_only"><item quantity="one">Referenciado apenas na Lixeira (%1$d nota)</item><item quantity="other">Referenciado apenas na Lixeira (%1$d notas)</item></plurals>
+    <string name="gallery_library_status_corrupted">Não é possível abrir o arquivo (corrompido ou chave incorreta)</string>
+    <string name="gallery_library_status_missing">Referenciado em notas, mas ausente no dispositivo e no Drive</string>
+    <string name="gallery_library_status_online_only">Armazenado apenas no Google Drive</string>
+    <plurals name="gallery_library_used_in_count"><item quantity="one">Usado em %1$d nota:</item><item quantity="other">Usado em %1$d notas:</item></plurals>
+    <plurals name="gallery_library_delete_remnants"><item quantity="one">Excluir resíduo</item><item quantity="other">Excluir %1$d resíduos</item></plurals>
+    <plurals name="gallery_library_clean_duplicates"><item quantity="one">Limpar duplicados</item><item quantity="other">Limpar %1$d duplicados</item></plurals>
+    <plurals name="gallery_confirm_delete_title"><item quantity="one">Excluir este arquivo residual?</item><item quantity="other">Excluir %1$d arquivos residuais?</item></plurals>
+    <string name="gallery_confirm_delete_message">Nenhuma nota ativa ou na Lixeira referencia estes arquivos. As cópias locais serão excluídas e as do Google Drive movidas para a lixeira do Drive.</string>
+    <string name="gallery_confirm_delete_action">Excluir</string>
+    <plurals name="gallery_confirm_dedup_title"><item quantity="one">Limpar cópias duplicadas no Google Drive?</item><item quantity="other">Limpar cópias duplicadas de %1$d arquivos?</item></plurals>
+    <string name="gallery_confirm_dedup_message">A cópia válida será mantida (e usada para reparar uma cópia local danificada se necessário). Cópias extras ou residuais serão movidas para a lixeira do Google Drive.</string>
+    <string name="gallery_confirm_dedup_action">Limpar</string>
+    <plurals name="snackbar_gallery_remnants_deleted"><item quantity="one">%1$d resíduo excluído</item><item quantity="other">%1$d resíduos excluídos</item></plurals>
+    <plurals name="snackbar_gallery_duplicates_cleaned"><item quantity="one">%1$d cópia duplicada no Drive limpa</item><item quantity="other">%1$d cópias duplicadas no Drive limpas</item></plurals>
+    <string name="snackbar_gallery_cleanup_nothing">Nada pôde ser limpo</string>
+    <string name="a11y_gallery_file_unused">%1$s, %2$s, sem uso</string>
     <string name="media_editor_image_title">Editar imagem</string>
     <string name="media_editor_video_title">Editar vídeo</string>
     <string name="media_editor_back">Voltar para Anexar arquivos</string>

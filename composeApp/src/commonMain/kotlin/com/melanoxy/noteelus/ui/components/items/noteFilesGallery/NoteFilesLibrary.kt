@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -32,9 +33,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -42,6 +47,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -65,6 +71,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.data.lan.LanPeer
+import com.melanoxy.noteelus.data.semantic.SemanticSearchBridge
 import com.melanoxy.noteelus.data.services.AudioWaveform
 import com.melanoxy.noteelus.data.services.GalleryFile
 import com.melanoxy.noteelus.data.services.GalleryKind
@@ -73,8 +81,6 @@ import com.melanoxy.noteelus.data.services.PdfDocumentInfo
 import com.melanoxy.noteelus.data.services.PdfPageImage
 import com.melanoxy.noteelus.data.services.VideoPoster
 import com.melanoxy.noteelus.data.vault.VaultState
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentUiState
@@ -91,42 +97,66 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.FullWindow
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Polaroid
+import com.melanoxy.noteelus.ui.theme.AmberGoldColor
+import com.melanoxy.noteelus.ui.theme.BigElevation
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.Notee
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.a11y_gallery_note
 import noteelus.composeapp.generated.resources.a11y_gallery_tag
 import noteelus.composeapp.generated.resources.composition_attachment_open
 import noteelus.composeapp.generated.resources.composition_audio_play
 import noteelus.composeapp.generated.resources.composition_picture_open_large
+import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
 import noteelus.composeapp.generated.resources.file_name_untitled
 import noteelus.composeapp.generated.resources.gallery_badge_gif
+import noteelus.composeapp.generated.resources.gallery_confirm_dedup_action
+import noteelus.composeapp.generated.resources.gallery_confirm_dedup_message
+import noteelus.composeapp.generated.resources.gallery_confirm_dedup_title
+import noteelus.composeapp.generated.resources.gallery_confirm_delete_action
+import noteelus.composeapp.generated.resources.gallery_confirm_delete_message
+import noteelus.composeapp.generated.resources.gallery_confirm_delete_title
 import noteelus.composeapp.generated.resources.gallery_filter_others
 import noteelus.composeapp.generated.resources.gallery_filter_pictures
 import noteelus.composeapp.generated.resources.gallery_filter_sounds
 import noteelus.composeapp.generated.resources.gallery_filter_videos
 import noteelus.composeapp.generated.resources.gallery_library_add
 import noteelus.composeapp.generated.resources.gallery_library_chosen
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import com.melanoxy.noteelus.data.lan.LanPeer
-import com.melanoxy.noteelus.data.semantic.SemanticSearchBridge
+import noteelus.composeapp.generated.resources.gallery_library_clean_duplicates
 import noteelus.composeapp.generated.resources.gallery_library_clear
-import noteelus.composeapp.generated.resources.gallery_similar_files_action
+import noteelus.composeapp.generated.resources.gallery_library_delete_remnants
 import noteelus.composeapp.generated.resources.gallery_library_hint_pointer
 import noteelus.composeapp.generated.resources.gallery_library_hint_touch
-import noteelus.composeapp.generated.resources.gallery_library_used_in
+import noteelus.composeapp.generated.resources.gallery_library_status_corrupted
+import noteelus.composeapp.generated.resources.gallery_library_status_missing
+import noteelus.composeapp.generated.resources.gallery_library_status_online_only
+import noteelus.composeapp.generated.resources.gallery_library_status_orphan
+import noteelus.composeapp.generated.resources.gallery_library_status_trash_only
+import noteelus.composeapp.generated.resources.gallery_library_used_in_count
+import noteelus.composeapp.generated.resources.gallery_similar_files_action
+import noteelus.composeapp.generated.resources.gallery_tag_corrupted
+import noteelus.composeapp.generated.resources.gallery_tag_drive_duplicates
 import noteelus.composeapp.generated.resources.gallery_tag_no_legend
+import noteelus.composeapp.generated.resources.gallery_tag_online_only
 import noteelus.composeapp.generated.resources.gallery_tag_pdf
 import noteelus.composeapp.generated.resources.gallery_tag_sealed
+import noteelus.composeapp.generated.resources.gallery_tag_unused
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 // « Fichiers »: the gallery opened as a library, from the action bar or the drawer and not from
 // « Joindre des fichiers » (docs/design/files-gallery.md, « The library »). The same mosaic, over
-// every file of the notes: a click chooses, a held press on a picture opens it large, the files
-// chosen say the notes that use them, and go into the note open in the editor when there is one
+// every file of the notes — plus online-only Drive files, corrupted/missing references, 0-note
+// remnants, and Drive duplicate copies, with targeted cleanup actions behind confirmation dialogs.
+
+internal sealed interface LibraryCleanupPrompt {
+    data class DeleteRemnants(val files: List<GalleryFile>) : LibraryCleanupPrompt
+    data class CleanDuplicates(val files: List<GalleryFile>) : LibraryCleanupPrompt
+}
 
 // What the library needs that the picker does not
 class GalleryLibrary(
@@ -139,18 +169,26 @@ class GalleryLibrary(
     val onSendDiskFileToLanPeer: ((LanPeer) -> Unit)? = null,
     // Native email sharing for one or more selected files from the Fichiers library
     val onEmailFiles: ((List<GalleryFile>) -> Unit)? = null,
+    // Targeted cleanup of 0-note remnants (local + Drive) and Drive duplicates (returns cleaned count)
+    val onDeleteRemnants: (suspend (List<GalleryFile>) -> Int)? = null,
+    val onCleanDriveDuplicates: (suspend (List<GalleryFile>) -> Int)? = null,
 ) {
     // The note open in the editor, when one is and it takes files: without it no « Ajouter à la note
     // ouverte » is drawn. Known once the files are read (its side of the border is read with them)
     var openNote by mutableStateOf(openNote)
 
+    // Pending confirmation dialog for destructive cleanup inside the library
+    internal var cleanupPrompt by mutableStateOf<LibraryCleanupPrompt?>(null)
+    internal var isCleaning by mutableStateOf(false)
 
     // The side of the border the open note is on: its encrypted container, null for a plain note
     class OpenNote(val containerUuid: String?)
 
-    // Whether that file may go into the open note: a plain file into a plain note, a sealed one
-    // into a note of its own container, as in the picker
-    fun takes(file: GalleryFile): Boolean = openNote.let { note -> note != null && file.containerUuid == note.containerUuid }
+    // Whether that file may go into the open note: a healthy local plain file into a plain note,
+    // or a healthy local sealed file into a note of its own container, as in the picker
+    fun takes(file: GalleryFile): Boolean = openNote.let { note ->
+        note != null && file.containerUuid == note.containerUuid && file.canInsertIntoNote
+    }
 }
 
 // Playback and file-opening actions for the files gallery & library: lets videos and sounds play
@@ -212,10 +250,10 @@ fun NoteFilesLibraryDialog(
 // ---- THE TAGS THE APP GIVES ----
 
 // The tags the app gives a file by itself, read without opening it (docs/BACKLOG.md, row W): its
-// kind, then what its name and its lines say. They are not stored, cannot be renamed nor taken off
-// a file. The owner's own tags, later, follow them in the same row
+// kind, what its name and lines say, plus diagnostic status tags (unused remnants, corrupted/missing,
+// Drive duplicates, online-only).
 enum class GalleryTag {
-    Pictures, Videos, Sounds, Others, Gif, Pdf, NoLegend, Sealed;
+    Pictures, Videos, Sounds, Others, Gif, Pdf, NoLegend, Sealed, Unused, Corrupted, DriveDuplicates, OnlineOnly;
 
     fun holdsFor(file: GalleryFile): Boolean = when (this) {
         Pictures -> file.kind == GalleryKind.Picture || file.kind == GalleryKind.Gif
@@ -227,6 +265,10 @@ enum class GalleryTag {
         // No words were written for it: no legend that says more than its name, no description
         NoLegend -> !file.hasWords
         Sealed -> file.isSealed
+        Unused -> file.isUnused
+        Corrupted -> file.isBroken
+        DriveDuplicates -> file.hasDriveDuplicates
+        OnlineOnly -> file.isOnlineOnly
     }
 
     // The kind a tag is of: its own for a kind, Images for GIF, Autres for PDF. null for a tag a file
@@ -237,8 +279,14 @@ enum class GalleryTag {
             Videos -> Videos
             Sounds -> Sounds
             Others, Pdf -> Others
-            NoLegend, Sealed -> null
+            NoLegend, Sealed, Unused, Corrupted, DriveDuplicates, OnlineOnly -> null
         }
+
+    val isWarning: Boolean
+        get() = this == Unused || this == DriveDuplicates
+
+    val isError: Boolean
+        get() = this == Corrupted
 }
 
 // The tags chosen once that one is clicked. Two tags chosen: both must hold. But a file has one kind
@@ -257,6 +305,10 @@ private fun labelOf(tag: GalleryTag): StringResource = when (tag) {
     GalleryTag.Pdf -> Res.string.gallery_tag_pdf
     GalleryTag.NoLegend -> Res.string.gallery_tag_no_legend
     GalleryTag.Sealed -> Res.string.gallery_tag_sealed
+    GalleryTag.Unused -> Res.string.gallery_tag_unused
+    GalleryTag.Corrupted -> Res.string.gallery_tag_corrupted
+    GalleryTag.DriveDuplicates -> Res.string.gallery_tag_drive_duplicates
+    GalleryTag.OnlineOnly -> Res.string.gallery_tag_online_only
 }
 
 private fun glyphOf(tag: GalleryTag): ImageVector = when (tag) {
@@ -268,6 +320,10 @@ private fun glyphOf(tag: GalleryTag): ImageVector = when (tag) {
     GalleryTag.Pdf -> ActionbarIconPack.FileTypePdf
     GalleryTag.NoLegend -> NoLegendIcon
     GalleryTag.Sealed -> ActionbarIconPack.Lock
+    GalleryTag.Unused -> UnusedIcon
+    GalleryTag.Corrupted -> AlertTriangleIcon
+    GalleryTag.DriveDuplicates -> DuplicatesIcon
+    GalleryTag.OnlineOnly -> CloudOnlyIcon
 }
 
 internal val TAG_HEIGHT = 32.dp
@@ -301,9 +357,14 @@ private fun TagChip(state: NoteFilesGalleryState, tag: GalleryTag, count: Int, s
     val colors = Notee.colors
     val shape = RoundedCornerShape(CornerShapeInSize)
     val rest = colors.insetBg.compositeOver(colors.dialogBg)
+    val toneColor = when {
+        tag.isError -> colors.error
+        tag.isWarning -> AmberGoldColor
+        else -> colors.accent
+    }
     val background by animateColorAsState(
         when {
-            isChosen -> colors.accent.copy(alpha = if (isPressed) 0.24f else if (isHovered) 0.2f else 0.14f).compositeOver(colors.dialogBg)
+            isChosen -> toneColor.copy(alpha = if (isPressed) 0.24f else if (isHovered) 0.2f else 0.14f).compositeOver(colors.dialogBg)
             isPressed -> colors.selectedBg.compositeOver(rest)
             isHovered -> colors.menuLit.compositeOver(rest)
             else -> rest
@@ -312,8 +373,16 @@ private fun TagChip(state: NoteFilesGalleryState, tag: GalleryTag, count: Int, s
     )
     val outline = when {
         isFocused -> colors.focus
-        isChosen -> colors.accent.copy(alpha = 0.6f)
+        isChosen -> toneColor.copy(alpha = 0.6f)
+        tag.isError -> colors.error.copy(alpha = 0.35f)
+        tag.isWarning -> AmberGoldColor.copy(alpha = 0.4f)
         else -> colors.dividerSoft
+    }
+    val iconTint = when {
+        isChosen -> toneColor
+        tag.isError -> colors.error.copy(alpha = 0.85f)
+        tag.isWarning -> AmberGoldColor.copy(alpha = 0.9f)
+        else -> colors.textFaded.copy(alpha = 0.72f)
     }
     val label = stringResource(labelOf(tag))
     val spoken = pluralStringResource(Res.plurals.a11y_gallery_tag, count, label, count)
@@ -328,7 +397,7 @@ private fun TagChip(state: NoteFilesGalleryState, tag: GalleryTag, count: Int, s
             .padding(start = 9.dp, end = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(imageVector = glyphOf(tag), contentDescription = null, tint = if (isChosen) colors.accent else colors.textFaded.copy(alpha = 0.72f), modifier = Modifier.size(15.dp))
+        Icon(imageVector = glyphOf(tag), contentDescription = null, tint = iconTint, modifier = Modifier.size(15.dp))
         Text(
             modifier = Modifier.padding(start = 6.dp),
             text = label,
@@ -344,12 +413,8 @@ private fun TagChip(state: NoteFilesGalleryState, tag: GalleryTag, count: Int, s
     }
 }
 
-// ---- THE BOTTOM: THE FILES CHOSEN, THEIR NOTES, « AJOUTER À LA NOTE OUVERTE » ----
+// ---- THE BOTTOM: THE FILES CHOSEN, THEIR NOTES, DIAGNOSTICS, CLEANUP, « AJOUTER À LA NOTE OUVERTE » ----
 
-// Under the hairline. Nothing chosen: one quiet line that says what a click and a held press do.
-// Files chosen: what they are, the notes that use them, each a way to that note, and when a note is
-// open in the editor and takes them, the button that writes them into it as the picker does. With
-// no note open there is no button
 @Composable
 internal fun LibraryBottom(
     state: NoteFilesGalleryState,
@@ -377,21 +442,26 @@ internal fun LibraryBottom(
     }
     val notes = remember(chosen) { chosen.flatMap { it.notes }.distinctBy { it.id } }
     val goes = remember(chosen, library) { chosen.filter(library::takes) }
-    val singleOpenable = chosen.singleOrNull()?.takeIf { onOpenFile != null && canOpenFromGallery(it, media) }
+    val remnantTargets = remember(chosen) { chosen.filter { it.canDeleteRemnant } }
+    val duplicateTargets = remember(chosen) { chosen.filter { it.canCleanDriveDuplicates } }
+    val singleFile = chosen.singleOrNull()
+    val singleOpenable = singleFile?.takeIf { onOpenFile != null && canOpenFromGallery(it, media) }
+
     val what: @Composable (Modifier) -> Unit = { modifier ->
         Column(modifier) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     modifier = Modifier.weight(1f, fill = false),
-                    text = if (chosen.size == 1) titleOf(chosen[0]) else pluralStringResource(Res.plurals.gallery_library_chosen, chosen.size, chosen.size),
+                    text = if (singleFile != null) titleOf(singleFile) else pluralStringResource(Res.plurals.gallery_library_chosen, chosen.size, chosen.size),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     style = words(14.sp, FontWeight.SemiBold, Notee.colors.textDefault, 20.sp),
                 )
-                if (chosen.size == 1) Text(
+                if (singleFile != null) Text(
                     modifier = Modifier.padding(start = 8.dp),
-                    text = factsOf(chosen[0], withNotes = false),
+                    text = factsOf(singleFile, withNotes = true),
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     style = quiet(12.5.sp),
                 ) else Text(
                     modifier = Modifier.padding(start = 10.dp).clip(RoundedCornerShape(4.dp))
@@ -406,7 +476,7 @@ internal fun LibraryBottom(
             if (notes.isNotEmpty()) Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     modifier = Modifier.padding(end = 8.dp),
-                    text = pluralStringResource(Res.plurals.gallery_library_used_in, chosen.size),
+                    text = pluralStringResource(Res.plurals.gallery_library_used_in_count, notes.size, notes.size),
                     maxLines = 1,
                     style = quiet(12.5.sp),
                 )
@@ -420,9 +490,99 @@ internal fun LibraryBottom(
                     if (scroll.canScrollBackward) Box(Modifier.align(Alignment.CenterStart).width(24.dp).height(28.dp).background(Brush.horizontalGradient(listOf(card, card.copy(alpha = 0f)))))
                     if (scroll.canScrollForward) Box(Modifier.align(Alignment.CenterEnd).width(24.dp).height(28.dp).background(Brush.horizontalGradient(listOf(card.copy(alpha = 0f), card))))
                 }
+            } else if (singleFile != null) {
+                val statusText = when {
+                    singleFile.trashNoteCount > 0 -> pluralStringResource(Res.plurals.gallery_library_status_trash_only, singleFile.trashNoteCount, singleFile.trashNoteCount)
+                    singleFile.isOrphan -> stringResource(Res.string.gallery_library_status_orphan)
+                    else -> null
+                }
+                if (statusText != null) {
+                    Text(
+                        modifier = Modifier.padding(top = 6.dp),
+                        text = statusText,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        style = words(12.5.sp, FontWeight.Medium, AmberGoldColor),
+                    )
+                }
+            }
+            if (singleFile != null && (singleFile.isCorrupted || singleFile.isMissing || singleFile.isOnlineOnly)) {
+                val diagText = when {
+                    singleFile.isCorrupted -> stringResource(Res.string.gallery_library_status_corrupted)
+                    singleFile.isMissing -> stringResource(Res.string.gallery_library_status_missing)
+                    singleFile.isOnlineOnly -> stringResource(Res.string.gallery_library_status_online_only)
+                    else -> null
+                }
+                val diagColor = when {
+                    singleFile.isCorrupted || singleFile.isMissing -> Notee.colors.error
+                    else -> Notee.colors.textFaded
+                }
+                if (diagText != null) {
+                    Text(
+                        modifier = Modifier.padding(top = 4.dp),
+                        text = diagText,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        style = words(12.sp, FontWeight.Medium, diagColor),
+                    )
+                }
             }
         }
     }
+
+    val cleanDuplicatesBtn: (@Composable (Modifier) -> Unit)? =
+        if (duplicateTargets.isNotEmpty() && library.onCleanDriveDuplicates != null) {
+            { modifier ->
+                OutlinedButton(
+                    onClick = { library.cleanupPrompt = LibraryCleanupPrompt.CleanDuplicates(duplicateTargets) },
+                    enabled = !library.isCleaning,
+                    modifier = modifier.pointerHoverIcon(PointerIcon.Hand),
+                    shape = RoundedCornerShape(CornerShapeInSize),
+                    border = BorderStroke(1.dp, AmberGoldColor.copy(alpha = 0.7f)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = AmberGoldColor.copy(alpha = 0.1f).compositeOver(Notee.colors.dialogBg),
+                        contentColor = Notee.colors.textDefault,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 14.dp),
+                ) {
+                    Icon(
+                        imageVector = DuplicatesIcon,
+                        contentDescription = null,
+                        tint = AmberGoldColor,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = pluralStringResource(Res.plurals.gallery_library_clean_duplicates, duplicateTargets.size, duplicateTargets.size),
+                        maxLines = 1,
+                    )
+                }
+            }
+        } else null
+
+    val deleteRemnantsBtn: (@Composable (Modifier) -> Unit)? =
+        if (remnantTargets.isNotEmpty() && library.onDeleteRemnants != null) {
+            { modifier ->
+                OutlinedButton(
+                    onClick = { library.cleanupPrompt = LibraryCleanupPrompt.DeleteRemnants(remnantTargets) },
+                    enabled = !library.isCleaning,
+                    modifier = modifier.pointerHoverIcon(PointerIcon.Hand),
+                    shape = RoundedCornerShape(CornerShapeInSize),
+                    border = BorderStroke(1.dp, Notee.colors.error.copy(alpha = 0.65f)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = Notee.colors.error.copy(alpha = 0.08f).compositeOver(Notee.colors.dialogBg),
+                        contentColor = Notee.colors.error,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 14.dp),
+                ) {
+                    Text(
+                        text = pluralStringResource(Res.plurals.gallery_library_delete_remnants, remnantTargets.size, remnantTargets.size),
+                        maxLines = 1,
+                    )
+                }
+            }
+        } else null
+
     val openSingle: (@Composable (Modifier) -> Unit)? = singleOpenable?.let { file ->
         { modifier ->
             OutlinedButton(
@@ -447,7 +607,7 @@ internal fun LibraryBottom(
         }
     }
     val semanticSnap by SemanticSearchBridge.settingsFlow.collectAsState()
-    val singleSimilarCandidate = chosen.singleOrNull()?.takeIf { semanticSnap.totalVectors > 0 }
+    val singleSimilarCandidate = singleFile?.takeIf { semanticSnap.totalVectors > 0 && it.isLocal && !it.isBroken }
     val findSimilar: (@Composable (Modifier) -> Unit)? = singleSimilarCandidate?.let { file ->
         { modifier ->
             OutlinedButton(
@@ -468,39 +628,146 @@ internal fun LibraryBottom(
             }
         }
     }
-    val add: @Composable (Modifier) -> Unit = { modifier ->
-        Button(
-            onClick = { onAdd(goes) },
-            modifier = modifier.pointerHoverIcon(PointerIcon.Hand),
-            shape = RoundedCornerShape(CornerShapeInSize),
-            contentPadding = PaddingValues(horizontal = 20.dp),
-        ) {
-            Text(text = pluralStringResource(Res.plurals.gallery_library_add, goes.size, goes.size), maxLines = 1)
+    val add: (@Composable (Modifier) -> Unit)? = if (goes.isNotEmpty()) {
+        { modifier ->
+            Button(
+                onClick = { onAdd(goes) },
+                modifier = modifier.pointerHoverIcon(PointerIcon.Hand),
+                shape = RoundedCornerShape(CornerShapeInSize),
+                contentPadding = PaddingValues(horizontal = 20.dp),
+            ) {
+                Text(text = pluralStringResource(Res.plurals.gallery_library_add, goes.size, goes.size), maxLines = 1)
+            }
         }
-    }
+    } else null
+
+    val actions = listOfNotNull(cleanDuplicatesBtn, deleteRemnantsBtn, findSimilar, openSingle, add)
     if (isNarrow) Column(around) {
         what(Modifier.fillMaxWidth())
-        if (findSimilar != null || openSingle != null || goes.isNotEmpty()) Row(
-            modifier = Modifier.padding(top = 12.dp).fillMaxWidth(),
+        if (actions.isNotEmpty()) Row(
+            modifier = Modifier.padding(top = 12.dp).fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (findSimilar != null) findSimilar(Modifier.weight(1f).height(44.dp))
-            if (openSingle != null) openSingle(Modifier.weight(1f).height(44.dp))
-            if (goes.isNotEmpty()) add(Modifier.weight(1f).height(44.dp))
+            actions.forEach { btn -> btn(Modifier.height(44.dp)) }
         }
     } else Row(around.heightIn(min = CHOSEN_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
         what(Modifier.weight(1f))
-        if (findSimilar != null) {
+        if (actions.isNotEmpty()) {
             Spacer(Modifier.width(12.dp))
-            findSimilar(Modifier.height(CONTROL))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                actions.forEach { btn -> btn(Modifier.height(CONTROL)) }
+            }
         }
-        if (openSingle != null) {
-            Spacer(Modifier.width(if (findSimilar != null) 8.dp else 12.dp))
-            openSingle(Modifier.height(CONTROL))
-        }
-        if (goes.isNotEmpty()) {
-            Spacer(Modifier.width(if (openSingle != null || findSimilar != null) 8.dp else 16.dp))
-            add(Modifier.height(CONTROL))
+    }
+}
+
+// Confirmation overlay drawn above the library card before deleting remnants or cleaning Drive duplicates
+@Composable
+internal fun LibraryCleanupConfirmOverlay(
+    state: NoteFilesGalleryState,
+    library: GalleryLibrary,
+) {
+    val prompt = library.cleanupPrompt ?: return
+    val scope = rememberCoroutineScope()
+    val isDelete = prompt is LibraryCleanupPrompt.DeleteRemnants
+    val count = when (prompt) {
+        is LibraryCleanupPrompt.DeleteRemnants -> prompt.files.size
+        is LibraryCleanupPrompt.CleanDuplicates -> prompt.files.size
+    }
+    val title = when (prompt) {
+        is LibraryCleanupPrompt.DeleteRemnants -> pluralStringResource(Res.plurals.gallery_confirm_delete_title, count, count)
+        is LibraryCleanupPrompt.CleanDuplicates -> pluralStringResource(Res.plurals.gallery_confirm_dedup_title, count, count)
+    }
+    val message = when (prompt) {
+        is LibraryCleanupPrompt.DeleteRemnants -> stringResource(Res.string.gallery_confirm_delete_message)
+        is LibraryCleanupPrompt.CleanDuplicates -> stringResource(Res.string.gallery_confirm_dedup_message)
+    }
+    val confirmLabel = when (prompt) {
+        is LibraryCleanupPrompt.DeleteRemnants -> stringResource(Res.string.gallery_confirm_delete_action)
+        is LibraryCleanupPrompt.CleanDuplicates -> stringResource(Res.string.gallery_confirm_dedup_action)
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.42f))
+            .clickable(enabled = !library.isCleaning, interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                library.cleanupPrompt = null
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Card(
+            modifier = Modifier
+                .padding(24.dp)
+                .widthIn(max = 440.dp)
+                .fillMaxWidth()
+                .clickable(enabled = false) {},
+            shape = RoundedCornerShape(CornerShapeInSize),
+            elevation = CardDefaults.cardElevation(defaultElevation = BigElevation),
+            colors = CardDefaults.cardColors(containerColor = Notee.colors.dialogBg),
+            border = BorderStroke(1.dp, Notee.colors.border),
+        ) {
+            Column(Modifier.padding(20.dp)) {
+                Text(
+                    text = title,
+                    style = words(16.sp, FontWeight.SemiBold, Notee.colors.textDefault, 22.sp),
+                )
+                Text(
+                    modifier = Modifier.padding(top = 8.dp),
+                    text = message,
+                    style = quiet(13.5.sp).copy(lineHeight = 19.sp),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(
+                        onClick = { library.cleanupPrompt = null },
+                        enabled = !library.isCleaning,
+                        modifier = Modifier.height(CONTROL).pointerHoverIcon(PointerIcon.Hand),
+                        shape = RoundedCornerShape(CornerShapeInSize),
+                    ) {
+                        Text(text = stringResource(Res.string.dialog_box_dismiss_button), color = Notee.colors.textDefault)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Button(
+                        onClick = {
+                            if (library.isCleaning) return@Button
+                            library.isCleaning = true
+                            scope.launch {
+                                try {
+                                    when (prompt) {
+                                        is LibraryCleanupPrompt.DeleteRemnants -> library.onDeleteRemnants?.invoke(prompt.files)
+                                        is LibraryCleanupPrompt.CleanDuplicates -> library.onCleanDriveDuplicates?.invoke(prompt.files)
+                                    }
+                                    state.reload()
+                                } finally {
+                                    library.isCleaning = false
+                                    library.cleanupPrompt = null
+                                }
+                            }
+                        },
+                        enabled = !library.isCleaning,
+                        modifier = Modifier.height(CONTROL).pointerHoverIcon(PointerIcon.Hand),
+                        shape = RoundedCornerShape(CornerShapeInSize),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isDelete) Notee.colors.error else Notee.colors.accent,
+                            contentColor = if (isDelete) Notee.colors.onError else Notee.colors.onAccent,
+                        ),
+                        contentPadding = PaddingValues(horizontal = 18.dp),
+                    ) {
+                        if (library.isCleaning) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = if (isDelete) Notee.colors.onError else Notee.colors.onAccent,
+                            )
+                        } else {
+                            Text(text = confirmLabel, maxLines = 1)
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -559,17 +826,21 @@ internal fun galleryAttachedFileOf(file: GalleryFile): NoteeAttachedFile = Notee
     sizeBytes = file.size,
 )
 
-// Whether a file opens inside NoteeLargeView: pictures and gifs always do; videos and sounds do
-// whenever playback actions are wired (both plain and open encrypted containers).
-internal fun opensLarge(file: GalleryFile, media: GalleryMediaActions? = null): Boolean = when (file.kind) {
-    GalleryKind.Picture, GalleryKind.Gif -> true
-    GalleryKind.Video, GalleryKind.Sound -> media != null
-    GalleryKind.Other -> file.extension.equals("pdf", ignoreCase = true) && media?.viewsPdfItself == true
+// Whether a file opens inside NoteeLargeView: only locally available, healthy files can open directly.
+internal fun opensLarge(file: GalleryFile, media: GalleryMediaActions? = null): Boolean {
+    if (!file.isLocal || file.isCorrupted || file.isMissing) return false
+    return when (file.kind) {
+        GalleryKind.Picture, GalleryKind.Gif -> true
+        GalleryKind.Video, GalleryKind.Sound -> media != null
+        GalleryKind.Other -> file.extension.equals("pdf", ignoreCase = true) && media?.viewsPdfItself == true
+    }
 }
 
 // Whether a file can be opened directly from the gallery/library (large viewer or system FileOpener)
-internal fun canOpenFromGallery(file: GalleryFile, media: GalleryMediaActions? = null): Boolean =
-    opensLarge(file, media) || (file.kind == GalleryKind.Other && media != null)
+internal fun canOpenFromGallery(file: GalleryFile, media: GalleryMediaActions? = null): Boolean {
+    if (!file.isLocal || file.isCorrupted || file.isMissing) return false
+    return opensLarge(file, media) || (file.kind == GalleryKind.Other && media != null)
+}
 
 // The pictures, gifs, videos and sounds shown, as the Stage walks them in the mosaic's order
 internal fun libraryLargeEntries(
@@ -692,5 +963,64 @@ private val NoLegendIcon: ImageVector by lazy {
         lineTo(14.5f, 18f)
         moveTo(3f, 3f)
         lineTo(21f, 21f)
+    }
+}
+
+// Circle with diagonal slash: unused / unreferenced remnant
+internal val UnusedIcon: ImageVector by lazy {
+    lines("Unused") {
+        moveTo(12f, 3f)
+        arcTo(9f, 9f, 0f, true, false, 12f, 21f)
+        arcTo(9f, 9f, 0f, true, false, 12f, 3f)
+        moveTo(6f, 6f)
+        lineTo(18f, 18f)
+    }
+}
+
+// Warning triangle with exclamation mark: corrupted or missing file
+internal val AlertTriangleIcon: ImageVector by lazy {
+    lines("AlertTriangle") {
+        moveTo(12f, 4f)
+        lineTo(21f, 19f)
+        lineTo(3f, 19f)
+        close()
+        moveTo(12f, 10f)
+        lineTo(12f, 14f)
+        moveTo(12f, 16.5f)
+        lineTo(12f, 16.6f)
+    }
+}
+
+// Overlapping stacked squares: duplicate copies on Google Drive
+internal val DuplicatesIcon: ImageVector by lazy {
+    lines("Duplicates") {
+        moveTo(8f, 8f)
+        lineTo(18f, 8f)
+        arcTo(2f, 2f, 0f, false, true, 20f, 10f)
+        lineTo(20f, 18f)
+        arcTo(2f, 2f, 0f, false, true, 18f, 20f)
+        lineTo(10f, 20f)
+        arcTo(2f, 2f, 0f, false, true, 8f, 18f)
+        close()
+        moveTo(16f, 8f)
+        lineTo(16f, 6f)
+        arcTo(2f, 2f, 0f, false, false, 14f, 4f)
+        lineTo(6f, 4f)
+        arcTo(2f, 2f, 0f, false, false, 4f, 6f)
+        lineTo(4f, 14f)
+        arcTo(2f, 2f, 0f, false, false, 6f, 16f)
+        lineTo(8f, 16f)
+    }
+}
+
+// Cloud outline: online-only file on Google Drive
+internal val CloudOnlyIcon: ImageVector by lazy {
+    lines("CloudOnly") {
+        moveTo(7f, 18f)
+        lineTo(17.5f, 18f)
+        arcTo(3.5f, 3.5f, 0f, false, false, 18f, 11.1f)
+        arcTo(5f, 5f, 0f, false, false, 8.2f, 9.5f)
+        arcTo(4f, 4f, 0f, false, false, 7f, 18f)
+        close()
     }
 }

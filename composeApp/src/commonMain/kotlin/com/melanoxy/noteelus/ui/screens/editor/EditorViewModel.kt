@@ -85,6 +85,12 @@ import noteelus.composeapp.generated.resources.export_not_encrypted
 import noteelus.composeapp.generated.resources.snackbar_email_attachment_missing
 import noteelus.composeapp.generated.resources.snackbar_email_failed
 import noteelus.composeapp.generated.resources.snackbar_email_no_client
+import com.melanoxy.noteelus.data.drive.DriveSync
+import com.melanoxy.noteelus.data.drive.DriveSyncState
+import com.melanoxy.noteelus.data.vault.uuidPartOf
+import noteelus.composeapp.generated.resources.snackbar_gallery_cleanup_nothing
+import noteelus.composeapp.generated.resources.snackbar_gallery_duplicates_cleaned
+import noteelus.composeapp.generated.resources.snackbar_gallery_remnants_deleted
 import noteelus.composeapp.generated.resources.snackbar_media_export_failed
 import com.melanoxy.noteelus.data.services.GallerySide
 import com.melanoxy.noteelus.data.services.MediaEditorEngine
@@ -295,6 +301,7 @@ import noteelus.composeapp.generated.resources.toolbar_word_field_name
 import noteelus.composeapp.generated.resources.toolbar_word_label
 import noteelus.composeapp.generated.resources.toolbar_word_title
 import org.jetbrains.compose.resources.StringResource
+import com.melanoxy.noteelus.utils.getPluralString
 import com.melanoxy.noteelus.utils.getString
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -2264,6 +2271,8 @@ class EditorViewModel : ViewModel(), KoinComponent {
         val directService = lanDirectTransferService
         val emailComposer = getKoin().getOrNull<EmailComposer>()
         val vault = getKoin().getOrNull<ContainerVault>()
+        val driveSync = getKoin().getOrNull<DriveSync>()
+        val filesService = noteFiles()
         val library = GalleryLibrary(
             onGoToNote = { note ->
                 close()
@@ -2360,6 +2369,74 @@ class EditorViewModel : ViewModel(), KoinComponent {
                             }
                         }
                     }
+                }
+            },
+            onDeleteRemnants = { targets ->
+                val openTextNow = editorStateFlow.value.textFieldValue.text
+                val driveConnected = driveSync != null && driveSync.state.value !is DriveSyncState.Off
+                var deletedCount = 0
+                withContext(IoDispatcher) {
+                    for (file in targets) {
+                        if (!file.canDeleteRemnant) continue
+                        val remoteIds = (file.driveFileIds + file.residualPlainDriveFileIds).distinct()
+                        val trashedRemote = if (driveConnected && remoteIds.isNotEmpty()) {
+                            driveSync.trashRemoteFiles(file.driveAccountKey, remoteIds)
+                        } else {
+                            0
+                        }
+                        val needOfflineMark = !driveConnected && remoteIds.isNotEmpty()
+                        val localDeleted = if (file.isSealed) {
+                            val cUuid = file.containerUuid
+                            val fUuid = uuidPartOf(file.storedName)
+                            if (cUuid != null && fUuid != null && vault != null) {
+                                vault.deleteLocalSealedRemnant(
+                                    containerUuid = cUuid,
+                                    fileUuid = fUuid,
+                                    openNoteText = openTextNow,
+                                    markGoneForDrive = needOfflineMark || file.isLocal,
+                                )
+                            } else false
+                        } else {
+                            filesService?.deleteLocalPlainRemnant(
+                                storedName = file.storedName,
+                                openNoteText = openTextNow,
+                                markGoneForDrive = needOfflineMark || file.isLocal,
+                            ) == true
+                        }
+                        if (localDeleted || trashedRemote > 0) deletedCount++
+                    }
+                }
+                if (deletedCount > 0) {
+                    val msg = getPluralString(Res.plurals.snackbar_gallery_remnants_deleted, deletedCount, deletedCount)
+                    noteeManager.triggerNoteeSnackBar(NativeText.StringText(msg))
+                } else {
+                    noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_gallery_cleanup_nothing))
+                }
+                deletedCount
+            },
+            onCleanDriveDuplicates = driveSync?.let { sync ->
+                { targets ->
+                    var totalTrashed = 0
+                    var repairedAny = false
+                    withContext(IoDispatcher) {
+                        for (file in targets) {
+                            if (!file.canCleanDriveDuplicates) continue
+                            val res = sync.cleanAttachmentDuplicates(
+                                storedName = file.storedName,
+                                sealedContainerUuid = file.containerUuid,
+                                accountKey = file.driveAccountKey,
+                            )
+                            totalTrashed += res.trashedCount
+                            if (res.repairedLocal) repairedAny = true
+                        }
+                    }
+                    if (totalTrashed > 0) {
+                        val msg = getPluralString(Res.plurals.snackbar_gallery_duplicates_cleaned, totalTrashed, totalTrashed)
+                        noteeManager.triggerNoteeSnackBar(NativeText.StringText(msg))
+                    } else if (!repairedAny) {
+                        noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_gallery_cleanup_nothing))
+                    }
+                    totalTrashed
                 }
             },
         )

@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.data.local.dao.DriveDao
+import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveRemoteFileEntity
 import com.melanoxy.noteelus.data.local.dao.SealedDao
 import com.melanoxy.noteelus.data.local.dao.SyncedNoteRow
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_CONTAINER
@@ -11,6 +12,7 @@ import com.melanoxy.noteelus.data.local.domain.model.isAttachmentOnlineOnly
 import com.melanoxy.noteelus.data.local.domain.model.noteMediaStorageOf
 import com.melanoxy.noteelus.data.services.AppDiagnostics
 import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.data.services.platformLogMediaDiagnostic
 import com.melanoxy.noteelus.data.services.WrongSizeException
 import com.melanoxy.noteelus.data.services.evictLocalFiles
 import com.melanoxy.noteelus.data.services.evictedLocalFiles
@@ -1364,7 +1366,10 @@ internal class DriveAttachments(
             }
             tempTransfersFlow.update { current -> current + pending.associateWith { AttachmentTransfer.Coming } }
             val copyOrder = compareByDescending<DriveFile> { it.createdTime }.thenByDescending { it.id }
-            val folderId = sealedDao?.sealedSyncRow(SEALED_CONTAINER, sealedContainerUuid)?.fileId
+            val folderId = sealedDao?.sealedSyncRow(SEALED_CONTAINER, sealedContainerUuid, accountKey)?.fileId
+                ?: sealedDao?.allSealedSyncRowsOfKind(SEALED_CONTAINER)
+                    ?.firstOrNull { it.uuid == sealedContainerUuid && it.fileId != null }
+                    ?.fileId
             val allCachedSealed = try {
                 dao.remoteFilesByKinds(listOf(DRIVE_KIND_SEALED_FILE))
                     .filter { !it.trashed }
@@ -1383,6 +1388,7 @@ internal class DriveAttachments(
                     continue
                 }
                 val triedIds = mutableSetOf<String>()
+                val attemptDiagnostics = mutableListOf<String>()
                 var sawAnySealed = false
                 var openedCleanly = false
                 val staged = files.mergedFileOf(sealedContainerUuid, fileUuid)
@@ -1391,13 +1397,24 @@ internal class DriveAttachments(
                     if (!triedIds.add(candidate.id)) return false
                     sawAnySealed = true
                     return try {
-                        if (downloadSealedTo(files, staged, candidate) &&
-                            currentVault.canOpenSealedFile(sealedContainerUuid, fileUuid, staged)
-                        ) {
+                        val downloaded = downloadSealedTo(files, staged, candidate)
+                        if (downloaded && currentVault.canOpenSealedFile(sealedContainerUuid, fileUuid, staged)) {
                             files.putMergedInPlace(sealedContainerUuid, staged)
                             currentVault.clearDamagedFile(sealedContainerUuid, name)
                             true
                         } else {
+                            val actualSz = if (downloaded) files.size(staged) else null
+                            val headHex = if (downloaded) {
+                                runCatching {
+                                    val buf = ByteArray(8)
+                                    val n = files.read(staged) { s -> s.read(buf, 0, buf.size) }
+                                    if (n > 0) buf.copyOf(n).joinToString("") { b ->
+                                        val v = b.toInt() and 0xFF
+                                        "0123456789abcdef"[v ushr 4].toString() + "0123456789abcdef"[v and 0xF]
+                                    } else "empty"
+                                }.getOrDefault("err")
+                            } else "n/a"
+                            attemptDiagnostics += "id=${candidate.id.take(8)} dl=$downloaded exp=${candidate.size} act=$actualSz head=$headHex"
                             false
                         }
                     } finally {
@@ -1472,6 +1489,10 @@ internal class DriveAttachments(
                 }
 
                 if (sawAnySealed) {
+                    currentVault.reportDamagedFile(sealedContainerUuid, name)
+                    platformLogMediaDiagnostic(
+                        "fetchTemp sealed failed: name=$name folderId=${folderId?.take(8)} copies=${triedIds.size} [${attemptDiagnostics.joinToString("; ")}]"
+                    )
                     AppDiagnostics.recordError(
                         tag = "drive",
                         event = "fetch_temp_sealed_failed",
@@ -1479,6 +1500,7 @@ internal class DriveAttachments(
                     )
                     tempTransfersFlow.update { it + (name to AttachmentTransfer.Failed) }
                 } else {
+                    platformLogMediaDiagnostic("fetchTemp sealed not on Drive: name=$name folderId=${folderId?.take(8)}")
                     tempTransfersFlow.update { it + (name to AttachmentTransfer.NotOnDrive) }
                 }
             }
@@ -2052,7 +2074,10 @@ internal class DriveAttachments(
                 )
                 return null
             }
-            val folderId = sealedDao?.sealedSyncRow(SEALED_CONTAINER, sealedContainerUuid)?.fileId
+            val folderId = sealedDao?.sealedSyncRow(SEALED_CONTAINER, sealedContainerUuid, accountKey)?.fileId
+                ?: sealedDao?.allSealedSyncRowsOfKind(SEALED_CONTAINER)
+                    ?.firstOrNull { it.uuid == sealedContainerUuid && it.fileId != null }
+                    ?.fileId
             val copyOrder = compareByDescending<DriveFile> { it.createdTime }.thenByDescending { it.id }
             val triedSizedIds = mutableSetOf<String>()
             var sawSizedCopy = false
@@ -2417,6 +2442,174 @@ internal class DriveAttachments(
             }
         }
         return result
+    }
+
+    /**
+     * Moves specific Drive file IDs to Google Drive's Trash (recoverable in Drive Trash) and
+     * updates the local `driveRemoteFile` cache so « Fichiers » refreshes immediately.
+     */
+    suspend fun trashRemoteFileIds(fileIds: Collection<String>): Int {
+        if (fileIds.isEmpty()) return 0
+        var trashedCount = 0
+        val trashedEntities = mutableListOf<DriveRemoteFileEntity>()
+        for (fileId in fileIds.distinct()) {
+            try {
+                val trashed = drive.trash(fileId)
+                trashedEntities += trashed.toRemoteEntity(accountKey)
+                trashedCount++
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Best-effort per file; leave untouched if already gone or offline.
+            }
+        }
+        if (trashedEntities.isNotEmpty()) {
+            upsertRemoteCached(trashedEntities)
+            localMediaVersionFlow.update { it + 1 }
+        }
+        return trashedCount
+    }
+
+    /**
+     * Cleans duplicate Drive copies (and residual unencrypted copies beside a sealed file).
+     * For sealed files, tests candidate copies newest-first with `canOpenSealedFile`, keeps the
+     * first copy that opens cleanly (repairing any corrupted local copy), and trashes extras.
+     */
+    suspend fun cleanAttachmentDuplicates(
+        storedName: String,
+        sealedContainerUuid: String?,
+    ): DriveDuplicateCleanupResult {
+        var trashedCount = 0
+        var repairedLocal = false
+        val trashedEntities = mutableListOf<DriveRemoteFileEntity>()
+
+        if (sealedContainerUuid != null) {
+            val currentVault = vault ?: return DriveDuplicateCleanupResult()
+            val files = currentVault.sealedFiles ?: return DriveDuplicateCleanupResult()
+            val sDao = sealedDao ?: return DriveDuplicateCleanupResult()
+            if (!currentVault.isOpen(sealedContainerUuid)) return DriveDuplicateCleanupResult()
+            val fileUuid = uuidPartOf(storedName) ?: return DriveDuplicateCleanupResult()
+            val folderId = sDao.sealedSyncRow(SEALED_CONTAINER, sealedContainerUuid, accountKey)?.fileId
+                ?: sDao.allSealedSyncRowsOfKind(SEALED_CONTAINER)
+                    .firstOrNull { it.uuid == sealedContainerUuid && it.fileId != null }
+                    ?.fileId
+
+            var hasValidOrAnySealedOnDrive = false
+            if (folderId != null) {
+                val copyOrder = compareByDescending<DriveFile> { it.createdTime }.thenByDescending { it.id }
+                val liveCopies = runCatching { drive.listSealedFileCopies(folderId, fileUuid) }
+                    .getOrNull()
+                    ?.filter { !it.trashed }
+                    ?.sortedWith(copyOrder)
+                val copies = if (!liveCopies.isNullOrEmpty()) {
+                    upsertRemoteCached(liveCopies.map { it.toRemoteEntity(accountKey) })
+                    liveCopies
+                } else {
+                    dao.remoteFilesByKinds(listOf(DRIVE_KIND_SEALED_FILE))
+                        .filter { !it.trashed }
+                        .map { it.toDriveFile() }
+                        .filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] == fileUuid }
+                        .sortedWith(copyOrder)
+                }
+                hasValidOrAnySealedOnDrive = copies.isNotEmpty()
+                if (copies.size > 1) {
+                    val localPath = files.sealedFileOf(sealedContainerUuid, fileUuid)
+                    val localWasBad = !files.exists(localPath) || !currentVault.isSealedFileHealthy(sealedContainerUuid, fileUuid)
+                    val staged = files.mergedFileOf(sealedContainerUuid, fileUuid)
+                    var keeper: DriveFile? = null
+                    for (candidate in copies) {
+                        val valid = try {
+                            if (downloadSealedTo(files, staged, candidate) &&
+                                currentVault.canOpenSealedFile(sealedContainerUuid, fileUuid, staged)
+                            ) {
+                                if (localWasBad && files.exists(localPath)) {
+                                    files.putMergedInPlace(sealedContainerUuid, staged)
+                                    repairedLocal = true
+                                }
+                                currentVault.clearDamagedFile(sealedContainerUuid, storedName)
+                                true
+                            } else {
+                                false
+                            }
+                        } finally {
+                            runCatching { files.delete(staged) }
+                        }
+                        if (valid) {
+                            keeper = candidate
+                            break
+                        }
+                    }
+                    // If no copy opened (e.g. needs recovery key), still keep the newest copy so nothing is lost.
+                    val preserved = keeper ?: copies.first()
+                    for (copy in copies) {
+                        if (copy.id == preserved.id) continue
+                        try {
+                            val trashed = drive.trash(copy.id)
+                            trashedEntities += trashed.toRemoteEntity(accountKey)
+                            trashedCount++
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                        }
+                    }
+                }
+            }
+
+            // Clean residual unencrypted Drive copies in Attachments/ if no plain note or conflict uses them
+            // and a sealed copy exists locally or on Drive.
+            val hasSealedCopy = hasValidOrAnySealedOnDrive || files.exists(files.sealedFileOf(sealedContainerUuid, fileUuid))
+            if (hasSealedCopy) {
+                val conflictTexts = sDao.conflictTexts()
+                val residualPlain = dao.remoteFilesByKinds(listOf(DRIVE_KIND_ATTACHMENT))
+                    .filter { !it.trashed }
+                    .map { it.toDriveFile() }
+                    .filter { f ->
+                        val pName = f.appProperties[DRIVE_STORED_NAME] ?: f.name
+                        uuidPartOf(pName) == fileUuid &&
+                            !sDao.aPlainNoteNames(pName) &&
+                            conflictTexts.none { it.contains(fileUuid, ignoreCase = true) }
+                    }
+                for (plain in residualPlain) {
+                    try {
+                        val trashed = drive.trash(plain.id)
+                        trashedEntities += trashed.toRemoteEntity(accountKey)
+                        trashedCount++
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+        } else {
+            val copies = dao.remoteFilesByKinds(listOf(DRIVE_KIND_ATTACHMENT))
+                .filter { !it.trashed }
+                .map { it.toDriveFile() }
+                .filter { (it.appProperties[DRIVE_STORED_NAME] ?: it.name).equals(storedName, ignoreCase = true) }
+            if (copies.size > 1) {
+                val nonEmpty = copies.filter { (it.size ?: 1L) > 0L }
+                val pool = nonEmpty.ifEmpty { copies }
+                val keeper = pool.minWith(compareBy<DriveFile> { it.createdTime }.thenBy { it.id })
+                for (copy in copies) {
+                    if (copy.id == keeper.id) continue
+                    try {
+                        val trashed = drive.trash(copy.id)
+                        trashedEntities += trashed.toRemoteEntity(accountKey)
+                        trashedCount++
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+        }
+
+        if (trashedEntities.isNotEmpty()) {
+            upsertRemoteCached(trashedEntities)
+        }
+        if (trashedCount > 0 || repairedLocal) {
+            localMediaVersionFlow.update { it + 1 }
+        }
+        return DriveDuplicateCleanupResult(trashedCount = trashedCount, repairedLocal = repairedLocal)
     }
 }
 

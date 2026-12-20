@@ -702,6 +702,35 @@ class MultiAccountDriveSync(
         return service.probeRemoteDamagedSealedFiles(containerUuid, onProgress)
     }
 
+    override suspend fun trashRemoteFiles(accountKey: String, fileIds: Collection<String>): Int {
+        if (fileIds.isEmpty()) return 0
+        val service = serviceForAccountKey(accountKey) ?: primary
+        return service.trashRemoteFiles(accountKey, fileIds)
+    }
+
+    override suspend fun cleanAttachmentDuplicates(
+        storedName: String,
+        sealedContainerUuid: String?,
+        accountKey: String,
+    ): DriveDuplicateCleanupResult {
+        val service = (
+            if (accountKey.isNotEmpty()) {
+                serviceForAccountKey(accountKey)
+            } else if (sealedContainerUuid != null) {
+                serviceForContainerUuid(sealedContainerUuid)
+            } else {
+                serviceForAttachment(storedName, null)
+            }
+        ) ?: primary
+        return service.cleanAttachmentDuplicates(storedName, sealedContainerUuid, accountKey)
+    }
+
+    private suspend fun serviceForAccountKey(accountKey: String): DriveSyncService? {
+        val normalized = normalizeAccountKey(accountKey)
+        if (normalized.isEmpty()) return primary
+        return workerMutex.withLock { workersMap[normalized]?.service }
+    }
+
     private suspend fun serviceForContainerUuid(containerUuid: String): DriveSyncService? {
         val container = database.sealedDao().containerByUuid(containerUuid) ?: return null
         return serviceForSpace(container.spaceId)

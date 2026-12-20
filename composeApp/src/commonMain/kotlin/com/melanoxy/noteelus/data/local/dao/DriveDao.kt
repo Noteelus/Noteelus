@@ -617,6 +617,12 @@ interface DriveDao {
     suspend fun remoteFilesByKinds(kinds: List<String>): List<DriveRemoteFileEntity> =
         remoteFilesByKinds("", kinds)
 
+    @Query("SELECT * FROM driveRemoteFile WHERE trashed = 0 AND kind IN (:kinds)")
+    suspend fun allLiveRemoteFilesByKindsRaw(kinds: List<String>): List<DriveRemoteFileEntity>
+
+    suspend fun allLiveRemoteFilesByKinds(kinds: List<String>): List<DriveRemoteFileEntity> =
+        if (kinds.isEmpty()) emptyList() else allLiveRemoteFilesByKindsRaw(kinds)
+
     @Query("SELECT * FROM driveRemoteFile WHERE accountKey = :accountKey AND fileId = :fileId")
     suspend fun remoteFile(accountKey: String, fileId: String): DriveRemoteFileEntity?
     suspend fun remoteFile(fileId: String): DriveRemoteFileEntity? = remoteFile("", fileId)

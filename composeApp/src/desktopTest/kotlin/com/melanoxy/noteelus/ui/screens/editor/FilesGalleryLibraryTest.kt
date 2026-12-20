@@ -97,7 +97,7 @@ class FilesGalleryLibraryTest {
 
     // The files of the mosaic, each by what a screen reader says of it (the tags are checkboxes too)
     private fun isATile(node: SemanticsNode) = node.config.getOrNull(SemanticsProperties.ToggleableState) != null &&
-        node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { "utilisé dans" in it } == true
+        node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { "utilisé dans" in it || "non utilisé" in it } == true
 
     private fun TestScene.tiles(): List<String> {
         val found = mutableListOf<String>()
@@ -163,18 +163,30 @@ class FilesGalleryLibraryTest {
             screen.clickAt(entry.center.x, entry.center.y)
             app.waitUntil("the library is shown") { screen.isLibraryShown() }
             screen.showTheAnimationsToTheEnd()
-            app.waitUntil("the files are listed") { screen.tiles().size == 2 }
+            app.waitUntil("the files are listed") { screen.tiles().size == 3 }
             val tiles = screen.tiles()
             assertTrue(tiles.any { it.startsWith("Plage de Biarritz, plage.png, image, utilisé dans 2 notes") }, tiles.toString())
             assertTrue(tiles.any { it.startsWith("devis.pdf, fichier, utilisé dans 1 note") }, tiles.toString())
+            assertTrue(tiles.any { it.startsWith("seul.png, image, non utilisé") }, tiles.toString())
             assertTrue(screen.texts.any { it.first == getString(Res.string.gallery_library_title) })
-            assertTrue(screen.texts.any { it.first == "2 fichiers dans vos notes" })
+            assertTrue(screen.texts.any { it.first == "3 fichiers · 1 non utilisé" }, screen.texts.map { it.first }.toString())
+            assertNotNull(screen.boundsOf(tag("Non utilisés")))
             assertNull(screen.boundsOf(described(getString(Res.string.a11y_gallery_back))), "no way back to a first step: it is not the picker")
             assertTrue(seul.isNotEmpty())
+
+            // Deleting the 0-note remnant via the confirmation dialog removes it and refreshes the library
+            screen.clickTile("seul.png")
+            app.waitUntil("delete remnant button appears") { screen.boundsOf(hasText("Supprimer le reliquat")) != null }
+            screen.clickOn(hasText("Supprimer le reliquat"))
+            app.waitUntil("confirmation dialog shown") { screen.texts.any { it.first == "Supprimer ce fichier reliquat ?" } }
+            screen.clickOn(hasText("Supprimer"))
+            app.waitUntil("remnant deleted and library reloaded") { screen.tiles().size == 2 }
+            assertFalse(app.fileStorageManager.fileExists("${app.fileStorageManager.getStoragePath()}/$seul"))
 
             // Chosen: its notes, and no button, a draft being no note
             screen.clickTile("Plage de Biarritz")
             app.waitUntil("its notes are listed") { screen.texts.any { it.first == "Vacances" } && screen.texts.any { it.first == "Bureau" } }
+            assertTrue(screen.texts.any { it.first == "Utilisé dans 2 notes :" }, screen.texts.map { it.first }.toString())
             assertTrue(screen.texts.none { it.first.startsWith("Ajouter") }, "never a button that has no note to write into")
 
             // To the note « Vacances »

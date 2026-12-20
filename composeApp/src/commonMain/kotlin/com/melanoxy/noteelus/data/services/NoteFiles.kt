@@ -39,6 +39,7 @@ class NoteFiles(
 ) {
 
     private val dao = database.sealedDao()
+    private val driveDao = database.driveDao()
 
     // The plain files stored or taken for a note in this run: the launch's clean-up never takes
     // them, even before their line is in the note. Read and written under the lock, which also holds
@@ -211,7 +212,46 @@ class NoteFiles(
 
     // The gallery of « Utiliser d'anciens fichiers »: the files the notes name already, put into a
     // note with no copy (docs/design/files-gallery.md)
-    val gallery: NoteFilesGallery by lazy { NoteFilesGallery(storage, dao, documentFiles, vault, ::takeForNewLines) }
+    val gallery: NoteFilesGallery by lazy { NoteFilesGallery(storage, dao, driveDao, documentFiles, vault, ::takeForNewLines) }
+
+    // Deletes a plain remnant file locally (and optionally queues it for Drive deletion) only after
+    // re-verifying that no live note, trashed note, open editor, conflict, or encrypted border holds it.
+    suspend fun deleteLocalPlainRemnant(
+        storedName: String,
+        openNoteText: String? = null,
+        markGoneForDrive: Boolean = true,
+    ): Boolean {
+        if (!isAStoredName(storedName)) return false
+        val uuid = uuidPartOf(storedName) ?: return false
+        if (dao.aNoteOfAPlainContainerNames(storedName)) return false
+        if (openNoteText != null && openNoteText.contains(uuid, ignoreCase = true)) return false
+        val conflictUuids = mutableSetOf<String>()
+        dao.conflictTexts().forEach { uuidsIn(it, conflictUuids) }
+        if (uuid in conflictUuids) return false
+        if (vault?.plainFilesTheBorderKeeps(listOf(storedName)).orEmpty().isNotEmpty()) return false
+        val deleted = lock.withLock {
+            keptThisRun.remove(storedName)
+            val path = pathOf(storedName)
+            if (storage.fileExists(path)) {
+                try {
+                    storage.deleteFile(path)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    return@withLock false
+                }
+            }
+            true
+        }
+        if (!deleted) return false
+        runCatching { dao.deleteDocumentFileRows(storedName) }
+        runCatching { storage.unevictLocalFiles(listOf(storedName)) }
+        runCatching { storage.unpinLocalFiles(listOf(storedName)) }
+        if (markGoneForDrive) {
+            runCatching { storage.markFilesGone(listOf(storedName)) }
+        }
+        return true
+    }
 
     // Plain files a new line of the gallery is about to name: those still here, taken under the lock
     // as a twin is, so that the launch's clean-up either deleted one before or leaves it

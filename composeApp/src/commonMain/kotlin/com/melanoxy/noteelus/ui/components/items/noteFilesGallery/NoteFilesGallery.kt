@@ -144,6 +144,7 @@ import com.melanoxy.noteelus.ui.icons.noteeiconpack.SearchOff
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowLeft
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Polaroid
+import com.melanoxy.noteelus.ui.theme.AmberGoldColor
 import com.melanoxy.noteelus.ui.theme.BigElevation
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.CornerShapeMinSize
@@ -167,6 +168,7 @@ import noteelus.composeapp.generated.resources.gallery_library_subtitle
 import noteelus.composeapp.generated.resources.gallery_library_title
 import noteelus.composeapp.generated.resources.gallery_no_match_tags
 import noteelus.composeapp.generated.resources.a11y_gallery_file
+import noteelus.composeapp.generated.resources.a11y_gallery_file_unused
 import noteelus.composeapp.generated.resources.a11y_gallery_kind_file
 import noteelus.composeapp.generated.resources.a11y_gallery_kind_gif
 import noteelus.composeapp.generated.resources.a11y_gallery_kind_picture
@@ -181,11 +183,25 @@ import noteelus.composeapp.generated.resources.editor_fold_file
 import noteelus.composeapp.generated.resources.editor_fold_image
 import noteelus.composeapp.generated.resources.editor_fold_sound
 import noteelus.composeapp.generated.resources.editor_fold_video
+import noteelus.composeapp.generated.resources.gallery_badge_corrupted
+import noteelus.composeapp.generated.resources.gallery_badge_drive_copies
 import noteelus.composeapp.generated.resources.gallery_badge_gif
+import noteelus.composeapp.generated.resources.gallery_badge_missing
+import noteelus.composeapp.generated.resources.gallery_badge_trash_only
+import noteelus.composeapp.generated.resources.gallery_badge_unused
 import noteelus.composeapp.generated.resources.gallery_clear_search
 import noteelus.composeapp.generated.resources.gallery_confirm
 import noteelus.composeapp.generated.resources.gallery_confirm_none
 import noteelus.composeapp.generated.resources.gallery_decimal_separator
+import noteelus.composeapp.generated.resources.gallery_drive_copies
+import noteelus.composeapp.generated.resources.gallery_drive_residual_plain
+import noteelus.composeapp.generated.resources.gallery_library_subtitle_total
+import noteelus.composeapp.generated.resources.gallery_library_summary_corrupted
+import noteelus.composeapp.generated.resources.gallery_library_summary_duplicates
+import noteelus.composeapp.generated.resources.gallery_library_summary_unused
+import noteelus.composeapp.generated.resources.gallery_notes_zero
+import noteelus.composeapp.generated.resources.gallery_refs_count
+import noteelus.composeapp.generated.resources.gallery_trash_notes
 import noteelus.composeapp.generated.resources.gallery_empty_text
 import noteelus.composeapp.generated.resources.gallery_empty_text_sealed
 import noteelus.composeapp.generated.resources.gallery_empty_title
@@ -300,6 +316,24 @@ class NoteFilesGalleryState(
         isLoaded = true
         if (read != null && read.files.none { filter.takes(it.kind) }) filter = GalleryFilter.All
         return read != null
+    }
+
+    // Reloads after cleanup actions while preserving valid selection and active tags
+    suspend fun reload(): Boolean {
+        val read = load()
+        side = read
+        isLoaded = true
+        if (read == null) return false
+        val remaining = read.files.mapTo(HashSet()) { it.storedName }
+        chosen.retainAll { it in remaining }
+        ratios.keys.retainAll { it in remaining }
+        if (read.files.none { filter.takes(it.kind) }) filter = GalleryFilter.All
+        tags = tags.filterTo(LinkedHashSet()) { tag -> read.files.any(tag::holdsFor) }
+        if (similarAnchor != null && similarAnchor?.storedName !in remaining) {
+            similarAnchor = null
+            similarMatches = emptyMap()
+        }
+        return true
     }
 
     val files: List<GalleryFile> get() = side?.files.orEmpty()
@@ -554,6 +588,9 @@ fun NoteFilesGalleryDialog(
             }
         }
         if (large.isOpen) NoteeLargeView(large, isTouch = !hasAPointer)
+        if (library != null && library.cleanupPrompt != null) {
+            LibraryCleanupConfirmOverlay(state = state, library = library)
+        }
     }
 }
 
@@ -810,7 +847,7 @@ private fun GalleryHeader(
                     text = when (side) {
                         is GallerySide.Sealed -> stringResource(Res.string.gallery_subtitle_sealed, side.container.name)
                         is GallerySide.Plain -> pluralStringResource(Res.plurals.gallery_subtitle, side.files.size, side.files.size)
-                        is GallerySide.Library -> pluralStringResource(Res.plurals.gallery_library_subtitle, side.files.size, side.files.size)
+                        is GallerySide.Library -> librarySubtitleOf(side.files)
                     },
                     // The border's sentence whole, on two lines at a phone's width
                     maxLines = 2,
@@ -1037,9 +1074,21 @@ private fun NoteFilesGalleryState.keyOn(key: Key, file: GalleryFile, onAdd: (Lis
 // image, utilisé dans 3 notes »
 @Composable
 private fun spokenOf(file: GalleryFile): String {
-    val facts = pluralStringResource(Res.plurals.a11y_gallery_file, file.noteCount, nameOf(file), stringResource(kindWordOf(file.kind)), file.noteCount)
+    val kindWord = stringResource(kindWordOf(file.kind))
+    val base = if (file.noteCount > 0) {
+        pluralStringResource(Res.plurals.a11y_gallery_file, file.noteCount, nameOf(file), kindWord, file.noteCount)
+    } else {
+        stringResource(Res.string.a11y_gallery_file_unused, nameOf(file), kindWord)
+    }
+    val extras = buildList {
+        if (file.isCorrupted) add(stringResource(Res.string.gallery_badge_corrupted))
+        else if (file.isMissing) add(stringResource(Res.string.gallery_badge_missing))
+        if (file.trashNoteCount > 0 && file.noteCount == 0) add(pluralStringResource(Res.plurals.gallery_trash_notes, file.trashNoteCount, file.trashNoteCount))
+        if (file.driveCopyCount > 1) add(pluralStringResource(Res.plurals.gallery_drive_copies, file.driveCopyCount, file.driveCopyCount))
+    }
+    val withExtras = if (extras.isEmpty()) base else "$base, ${extras.joinToString(", ")}"
     val words = file.caption?.takeIf { !it.equals(file.name, ignoreCase = true) && !it.equals(file.name?.substringBeforeLast('.'), ignoreCase = true) }
-    return if (words == null) facts else "$words, $facts"
+    return if (words == null) withExtras else "$words, $withExtras"
 }
 
 // The line that edges a picture, so that a white one stands out of a white card and a dark one of a dark card
@@ -1098,10 +1147,13 @@ internal fun mosaicRows(ratios: List<Float>, width: Float, target: Float, gap: F
 // The proportions a file takes in the mosaic: a picture's own, between a tall strip (less tall at a
 // phone's width, where its words stand on it) and a panorama; a
 // video's screen; a square card for a sound or any other file. null while a picture's are not read yet
-private fun NoteFilesGalleryState.mosaicRatioOf(file: GalleryFile, isNarrow: Boolean): Float? = when (file.kind) {
-    GalleryKind.Picture, GalleryKind.Gif -> ratios[file.storedName]?.coerceIn(if (isNarrow) 0.8f else 0.7f, if (isNarrow) 1.9f else 2.4f)
-    GalleryKind.Video -> 16f / 9f
-    GalleryKind.Sound, GalleryKind.Other -> if (isNarrow) 1.35f else 1f
+private fun NoteFilesGalleryState.mosaicRatioOf(file: GalleryFile, isNarrow: Boolean): Float? {
+    if (!file.isLocal || file.isCorrupted || file.isMissing) return if (isNarrow) 1.35f else 1f
+    return when (file.kind) {
+        GalleryKind.Picture, GalleryKind.Gif -> ratios[file.storedName]?.coerceIn(if (isNarrow) 0.8f else 0.7f, if (isNarrow) 1.9f else 2.4f)
+        GalleryKind.Video -> 16f / 9f
+        GalleryKind.Sound, GalleryKind.Other -> if (isNarrow) 1.35f else 1f
+    }
 }
 
 private const val RATIOS_AT_A_TIME = 4
@@ -1113,7 +1165,11 @@ private const val RATIO_PROBE = 96
 private fun MosaicRatios(state: NoteFilesGalleryState) {
     val context = LocalPlatformContext.current
     LaunchedEffect(state, state.side) {
-        val pictures = state.files.filter { (it.kind == GalleryKind.Picture || it.kind == GalleryKind.Gif) && it.storedName !in state.ratios }
+        val pictures = state.files.filter {
+            (it.kind == GalleryKind.Picture || it.kind == GalleryKind.Gif) &&
+                it.isLocal && !it.isCorrupted && !it.isMissing &&
+                it.storedName !in state.ratios
+        }
         if (pictures.isEmpty()) return@LaunchedEffect
         val loader = SingletonImageLoader.get(context)
         var next = 0
@@ -1326,7 +1382,8 @@ private fun MosaicTile(
     val shape = RoundedCornerShape(CornerShapeMinSize)
     val inset by animateDpAsState(if (isChosen) 6.dp else 0.dp, tween(durationMillis = 140))
     val accent = Notee.colors.accent
-    val isACard = file.kind == GalleryKind.Sound || file.kind == GalleryKind.Other
+    val isDiagnosticCard = !file.isLocal || file.isCorrupted || file.isMissing
+    val isACard = isDiagnosticCard || file.kind == GalleryKind.Sound || file.kind == GalleryKind.Other
     val isPointedAt = isHovered || isCurrent || isChosen
     // At rest a picture says the words written for it, or its name: never its bare kind
     val saysItsWords = isPointedAt || (saysWordsAtRest && (file.caption != null || file.name != null))
@@ -1360,12 +1417,13 @@ private fun MosaicTile(
                 )
                 .pointerHoverIcon(PointerIcon.Hand),
         ) {
-            val isPdfThumb = file.extension.equals("pdf", ignoreCase = true) && state.pdfPreview != null
+            val isPdfThumb = !isDiagnosticCard && file.extension.equals("pdf", ignoreCase = true) && state.pdfPreview != null
             Box(Modifier.fillMaxSize().padding(inset).clip(RoundedCornerShape(if (inset > 0.dp) 2.dp else 0.dp))) {
-                when (file.kind) {
-                    GalleryKind.Picture, GalleryKind.Gif -> PictureThumbnail(file)
-                    GalleryKind.Video -> VideoThumbnail(file, state, showsPlay = !saysItsWords || height >= 120.dp)
-                    GalleryKind.Other -> if (isPdfThumb) {
+                when {
+                    isDiagnosticCard -> FileCard(file, isNarrow = isNarrow, isLit = isHovered && !isChosen)
+                    file.kind == GalleryKind.Picture || file.kind == GalleryKind.Gif -> PictureThumbnail(file)
+                    file.kind == GalleryKind.Video -> VideoThumbnail(file, state, showsPlay = !saysItsWords || height >= 120.dp)
+                    file.kind == GalleryKind.Other -> if (isPdfThumb) {
                         PdfThumbnail(
                             file = file,
                             state = state,
@@ -1382,29 +1440,90 @@ private fun MosaicTile(
                 }
                 if (saysItsWords && !isACard) MosaicWords(file, withFacts = isPointedAt && width - inset * 2 >= 150.dp, isOnANarrowFile = width - inset * 2 < 116.dp)
             }
-            // Its edge: the keys' ring, else the accent's frame, else the hairline of a picture
+            // Its edge: the keys' ring, else the accent's frame, else error tint on broken files, else hairline
             when {
                 isCurrent -> Box(Modifier.fillMaxSize().border(2.dp, Notee.colors.focus, shape).padding(2.dp).border(1.dp, Notee.colors.dialogBg, RoundedCornerShape(2.dp)))
                 isChosen -> Box(Modifier.fillMaxSize().border(2.dp, accent, shape))
+                file.isBroken -> Box(Modifier.fillMaxSize().border(1.5.dp, Notee.colors.error.copy(alpha = 0.65f), shape))
                 else -> Box(Modifier.fillMaxSize().border(1.dp, edge(), shape))
             }
             CheckBadge(isChosen = isChosen, isShown = isChosen || isHovered, Modifier.align(Alignment.TopEnd).padding(6.dp))
-            // In the library, where the plain files and those of the open encrypted containers stand
-            // together: a padlock on the sealed ones, under a gif's badge or a video's length
-            if (showsItsLock && file.isSealed) Badge(
-                text = null,
-                modifier = Modifier.align(Alignment.TopStart).padding(top = if (file.kind == GalleryKind.Gif || file.kind == GalleryKind.Video) 22.dp else 0.dp),
-                icon = ActionbarIconPack.Lock,
-            )
+            // Top-start stacked badges: padlock (sealed), alert badges (ONLY on corrupted/missing/unused/duplicates),
+            // subtle cloud (online-only), and semantic modality badge. Healthy used tiles stay completely clean.
+            val hasMediaCornerBadge = !isDiagnosticCard && (file.kind == GalleryKind.Gif || file.kind == GalleryKind.Video || isPdfThumb)
+            var topStartOffset = if (hasMediaCornerBadge) 22.dp else 0.dp
+            if (showsItsLock && file.isSealed) {
+                Badge(
+                    text = null,
+                    modifier = Modifier.align(Alignment.TopStart).padding(top = topStartOffset),
+                    icon = ActionbarIconPack.Lock,
+                )
+                topStartOffset += 22.dp
+            }
+            if (showsItsLock && file.isOnlineOnly) {
+                Badge(
+                    text = null,
+                    modifier = Modifier.align(Alignment.TopStart).padding(top = topStartOffset),
+                    icon = CloudOnlyIcon,
+                )
+                topStartOffset += 22.dp
+            }
+            if (showsItsLock && file.hasAlertBadge) {
+                val alertBg: Color
+                val alertIcon: ImageVector
+                val alertLabel: String?
+                when {
+                    file.isCorrupted -> {
+                        alertBg = Notee.colors.error.copy(alpha = 0.9f)
+                        alertIcon = AlertTriangleIcon
+                        alertLabel = stringResource(Res.string.gallery_badge_corrupted)
+                    }
+                    file.isMissing -> {
+                        alertBg = Notee.colors.error.copy(alpha = 0.9f)
+                        alertIcon = AlertTriangleIcon
+                        alertLabel = stringResource(Res.string.gallery_badge_missing)
+                    }
+                    file.isUnused && file.trashNoteCount > 0 -> {
+                        alertBg = AmberGoldColor.copy(alpha = 0.9f)
+                        alertIcon = UnusedIcon
+                        alertLabel = stringResource(Res.string.gallery_badge_trash_only)
+                    }
+                    file.isUnused -> {
+                        alertBg = AmberGoldColor.copy(alpha = 0.9f)
+                        alertIcon = UnusedIcon
+                        alertLabel = stringResource(Res.string.gallery_badge_unused)
+                    }
+                    else -> {
+                        alertBg = AmberGoldColor.copy(alpha = 0.9f)
+                        alertIcon = DuplicatesIcon
+                        alertLabel = stringResource(Res.string.gallery_badge_drive_copies, file.totalDriveCopies)
+                    }
+                }
+                Badge(
+                    text = if (width >= 112.dp) alertLabel else null,
+                    modifier = Modifier.align(Alignment.TopStart).padding(top = topStartOffset),
+                    icon = alertIcon,
+                    background = alertBg,
+                )
+                topStartOffset += 22.dp
+                // If BOTH broken/unused AND has Drive duplicates, show the duplicate pill underneath when tall enough
+                if ((file.isBroken || file.isUnused) && file.hasDriveDuplicates && height >= 100.dp) {
+                    Badge(
+                        text = if (width >= 112.dp) stringResource(Res.string.gallery_badge_drive_copies, file.totalDriveCopies) else null,
+                        modifier = Modifier.align(Alignment.TopStart).padding(top = topStartOffset),
+                        icon = DuplicatesIcon,
+                        background = AmberGoldColor.copy(alpha = 0.9f),
+                    )
+                    topStartOffset += 22.dp
+                }
+            }
             state.semanticOnlyModalityOf(file)?.let { mod ->
                 val semRes = when (mod) {
                     SemanticModality.IMAGE, SemanticModality.VIDEO -> Res.string.semantic_badge_visual
                     SemanticModality.AUDIO -> Res.string.semantic_badge_audio
                     SemanticModality.TEXT -> Res.string.semantic_badge_text
                 }
-                val topPad = 6.dp +
-                    (if (file.kind == GalleryKind.Gif || file.kind == GalleryKind.Video) 22.dp else 0.dp) +
-                    (if (showsItsLock && file.isSealed) 22.dp else 0.dp)
+                val topPad = 6.dp + topStartOffset
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopStart)
@@ -1570,7 +1689,7 @@ private fun FileCard(file: GalleryFile, isNarrow: Boolean, isLit: Boolean) {
         )
         Text(
             modifier = Modifier.padding(top = 2.dp),
-            text = factsOf(file, withNotes = false),
+            text = factsOf(file, withNotes = true),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
@@ -1689,8 +1808,25 @@ private val VIDEO_BACKDROP_ON_DARK = Color(0xFF40444D)
 // music; any other file, a sheet of paper with its icon (a PDF's own)
 @Composable
 private fun KindMark(file: GalleryFile, height: Dp) {
+    if (file.isBroken) {
+        Box(
+            Modifier.size(height).clip(CircleShape).background(Notee.colors.error.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(imageVector = AlertTriangleIcon, contentDescription = null, tint = Notee.colors.error, modifier = Modifier.size(height * 0.52f))
+        }
+        return
+    }
     if (file.kind == GalleryKind.Sound) Box(Modifier.size(height).clip(CircleShape).background(Notee.colors.accent.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
         Icon(imageVector = MusicIcon, contentDescription = null, tint = Notee.colors.accent, modifier = Modifier.size(height * 0.5f))
+    } else if (file.kind == GalleryKind.Picture || file.kind == GalleryKind.Gif) {
+        Box(Modifier.size(height).clip(CircleShape).background(Notee.colors.accent.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+            Icon(imageVector = ToolbarIconPack.Polaroid, contentDescription = null, tint = Notee.colors.icon, modifier = Modifier.size(height * 0.52f))
+        }
+    } else if (file.kind == GalleryKind.Video) {
+        Box(Modifier.size(height).clip(CircleShape).background(Notee.colors.accent.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+            Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null, tint = Notee.colors.accent, modifier = Modifier.size(height * 0.55f))
+        }
     } else {
         val sheet = RoundedCornerShape(CornerShapeMinSize)
         Box(
@@ -1710,16 +1846,21 @@ private fun KindMark(file: GalleryFile, height: Dp) {
 }
 
 @Composable
-private fun Badge(text: String?, modifier: Modifier, icon: ImageVector? = null) {
+private fun Badge(
+    text: String?,
+    modifier: Modifier,
+    icon: ImageVector? = null,
+    background: Color = Color.Black.copy(alpha = 0.55f),
+) {
     if (text == null && icon == null) return
     Row(
-        modifier = modifier.padding(6.dp).height(18.dp).clip(RoundedCornerShape(CornerShapeMinSize)).background(Color.Black.copy(alpha = 0.55f))
-            .padding(start = if (icon != null) 2.dp else 5.dp, end = if (text != null) 5.dp else 2.dp).widthIn(min = if (text == null) 14.dp else 0.dp),
+        modifier = modifier.padding(6.dp).height(18.dp).clip(RoundedCornerShape(CornerShapeMinSize)).background(background)
+            .padding(start = if (icon != null) 3.dp else 5.dp, end = if (text != null) 5.dp else 3.dp).widthIn(min = if (text == null) 14.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) Icon(imageVector = icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
+        if (icon != null) Icon(imageVector = icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
         if (text != null) Text(
-            modifier = Modifier.padding(start = if (icon != null) 1.dp else 0.dp),
+            modifier = Modifier.padding(start = if (icon != null) 3.dp else 0.dp),
             text = text,
             maxLines = 1,
             style = words(10.sp, FontWeight.SemiBold, Color.White, 13.sp),
@@ -1922,13 +2063,49 @@ private fun LegendField(state: NoteFilesGalleryState, modifier: Modifier) {
 @Composable
 internal fun titleOf(file: GalleryFile): String = file.caption ?: nameOf(file)
 
-// The quiet line of a file: JPG · 1,2 Mo · 3 notes
+// The library header subtitle: stays clean when all files are healthy & used; summarizes
+// unused remnants, corrupted/missing files, and Drive duplicates whenever any exist.
 @Composable
-internal fun factsOf(file: GalleryFile, withNotes: Boolean = true): String = listOfNotNull(
-    file.extension.uppercase().takeIf { it.isNotEmpty() },
-    file.size?.let { sizeText(it) },
-    if (withNotes) pluralStringResource(Res.plurals.gallery_notes, file.noteCount, file.noteCount) else null,
-).joinToString(" · ")
+private fun librarySubtitleOf(files: List<GalleryFile>): String {
+    val unused = files.count { it.isUnused }
+    val broken = files.count { it.isBroken }
+    val duplicates = files.count { it.hasDriveDuplicates }
+    if (unused == 0 && broken == 0 && duplicates == 0) {
+        return pluralStringResource(Res.plurals.gallery_library_subtitle, files.size, files.size)
+    }
+    return buildList {
+        add(pluralStringResource(Res.plurals.gallery_library_subtitle_total, files.size, files.size))
+        if (unused > 0) add(pluralStringResource(Res.plurals.gallery_library_summary_unused, unused, unused))
+        if (broken > 0) add(pluralStringResource(Res.plurals.gallery_library_summary_corrupted, broken, broken))
+        if (duplicates > 0) add(pluralStringResource(Res.plurals.gallery_library_summary_duplicates, duplicates, duplicates))
+    }.joinToString(" · ")
+}
+
+// The quiet line of a file: JPG · 1,2 Mo · 3 notes · 5 réf. · 2 copies Drive
+@Composable
+internal fun factsOf(file: GalleryFile, withNotes: Boolean = true): String = buildList {
+    file.extension.uppercase().takeIf { it.isNotEmpty() }?.let(::add)
+    file.size?.let { add(sizeText(it)) }
+    if (withNotes) {
+        when {
+            file.noteCount > 0 -> {
+                add(pluralStringResource(Res.plurals.gallery_notes, file.noteCount, file.noteCount))
+                if (file.referenceCount > file.noteCount) {
+                    add(pluralStringResource(Res.plurals.gallery_refs_count, file.referenceCount, file.referenceCount))
+                }
+                if (file.trashNoteCount > 0) {
+                    add(pluralStringResource(Res.plurals.gallery_trash_notes, file.trashNoteCount, file.trashNoteCount))
+                }
+            }
+            file.trashNoteCount > 0 -> add(pluralStringResource(Res.plurals.gallery_trash_notes, file.trashNoteCount, file.trashNoteCount))
+            else -> add(stringResource(Res.string.gallery_notes_zero))
+        }
+    }
+    if (file.isCorrupted) add(stringResource(Res.string.gallery_badge_corrupted))
+    else if (file.isMissing) add(stringResource(Res.string.gallery_badge_missing))
+    if (file.driveCopyCount > 1) add(pluralStringResource(Res.plurals.gallery_drive_copies, file.driveCopyCount, file.driveCopyCount))
+    if (file.residualPlainDriveCopyCount > 0) add(pluralStringResource(Res.plurals.gallery_drive_residual_plain, file.residualPlainDriveCopyCount, file.residualPlainDriveCopyCount))
+}.joinToString(" · ")
 
 @Composable
 internal fun words(size: TextUnit, weight: FontWeight, color: Color, lineHeight: TextUnit = size * 1.3f) =

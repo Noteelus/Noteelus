@@ -2925,6 +2925,76 @@ class ContainerVault(
         }
     }
 
+    // Trashed notes of an open encrypted container, opened in memory only, so « Fichiers » can
+    // distinguish trash-only references from true 0-reference remnants without ever leaking locked
+    // containers.
+    suspend fun trashedNotesOf(container: ContainerEntity): List<Triple<Long, String, String>>? {
+        val key = mutex.withLock { keys[container.uuid]?.takeIf { container.uuid !in closing && container.uuid !in removing } } ?: return null
+        return try {
+            withContext(Dispatchers.Default) {
+                dao.notesOfContainer(container.id).filter { it.deletedAt != null && !it.waitsForSeal }
+                    .mapNotNull { note -> fullCopy(key, note)?.let { Triple(note.id, it.title, it.content) } }
+            }.takeIf { isOpen(container.uuid) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    // Fast header + final-chunk integrity check for a local sealed file of an open container.
+    suspend fun isSealedFileHealthy(containerUuid: String, fileUuid: String): Boolean {
+        val files = files ?: return false
+        val path = files.sealedFileOf(containerUuid, fileUuid)
+        if (!files.exists(path)) return false
+        val damaged = damagedFiles.value[containerUuid].orEmpty()
+        if (damaged.any { it == fileUuid || uuidPartOf(it) == fileUuid }) return false
+        return canOpenSealedFile(containerUuid, fileUuid, path)
+    }
+
+    // Returns true if any currently locked encrypted container is still waiting to seal or migrate
+    // plain files (so unreferenced remote plain files are never misclassified as plain remnants).
+    suspend fun hasLockedWaitingContainers(): Boolean {
+        val files = files ?: return true
+        val open = stateFlow.value.open
+        return dao.encryptedContainers().any { container ->
+            container.uuid !in open && (
+                files.filesAreLeft(container.uuid) || files.pendingMigrationUuidsOf(container.uuid).isNotEmpty()
+            )
+        }
+    }
+
+    // Deletes a local sealed file remnant of an open container only after verifying that neither
+    // live nor trashed notes of that container reference it.
+    suspend fun deleteLocalSealedRemnant(
+        containerUuid: String,
+        fileUuid: String,
+        openNoteText: String? = null,
+        markGoneForDrive: Boolean = true,
+    ): Boolean {
+        val files = files ?: return false
+        val container = dao.containerByUuid(containerUuid)?.takeIf { it.isEncrypted } ?: return false
+        if (!isOpen(containerUuid)) return false
+        val live = liveNotesOf(container) ?: return false
+        val trashed = trashedNotesOf(container) ?: return false
+        val referenced = mutableSetOf<String>()
+        live.forEach { uuidsIn(it.third, referenced) }
+        trashed.forEach { uuidsIn(it.third, referenced) }
+        if (openNoteText != null) uuidsIn(openNoteText, referenced)
+        if (fileUuid in referenced) return false
+        val sealedPath = files.sealedFileOf(containerUuid, fileUuid)
+        val posterPath = files.sealedPosterOf(containerUuid, fileUuid)
+        runCatching { files.delete(sealedPath) }
+        runCatching { files.delete(posterPath) }
+        runCatching { files.deleteOpenedCopies(containerUuid, fileUuid) }
+        runCatching { files.forgetOnlineOnly(containerUuid, listOf(fileUuid)) }
+        clearDamagedFile(containerUuid, fileUuid)
+        if (markGoneForDrive) {
+            runCatching { files.markGone(containerUuid, listOf(fileUuid)) }
+        }
+        return true
+    }
+
     // The sealed files of a container on this device, by uuid: their size on the disk and when they
     // were written. Nothing of them is read
     fun sealedFilesHere(containerUuid: String): Map<String, Pair<Long, Long>> {
