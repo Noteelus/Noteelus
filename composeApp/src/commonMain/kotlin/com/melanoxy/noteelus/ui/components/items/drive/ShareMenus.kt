@@ -1,6 +1,15 @@
 package com.melanoxy.noteelus.ui.components.items.drive
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.data.lan.LanPeer
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_READ_ONLY
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_READ_WRITE
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_UNIVERSAL
@@ -8,17 +17,24 @@ import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity
 import com.melanoxy.noteelus.ui.components.fileTree.ContainerElement
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.sharedOutKey
+import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.ui.components.space.lanSendToPeerSubMenu
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Link
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.LinkPlus
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Mail
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Share
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Unlink
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.World
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.action_item_share_note
+import noteelus.composeapp.generated.resources.share_attachment_by_email
+import noteelus.composeapp.generated.resources.share_attachment_menu
+import noteelus.composeapp.generated.resources.share_by_email
 import noteelus.composeapp.generated.resources.share_connect_link
 import noteelus.composeapp.generated.resources.share_drive_add_collaborator
 import noteelus.composeapp.generated.resources.share_drive_copy_link
@@ -159,6 +175,13 @@ fun shareButtonMenuEntries(
             onClick = { onAction(ActionBarAction.ShareCurrentNote) },
         )
     )
+    add(
+        NoteeMenuEntry.Action(
+            label = stringResource(Res.string.share_by_email),
+            icon = ActionbarIconPack.Mail,
+            onClick = { onAction(ActionBarAction.EmailCurrentNote) },
+        )
+    )
     add(NoteeMenuEntry.Divider)
     if (isDriveConnected && canShareCurrentNote) {
         add(
@@ -209,4 +232,95 @@ fun explorerShareSubMenu(
             ),
         ),
     )
+}
+
+/**
+ * Consolidated "Share" menu entry for attachments and media items.
+ * Combines native Email sharing and direct LAN peer sending behind a single entry point.
+ */
+@Composable
+internal fun attachmentShareMenuEntry(
+    lanPeers: List<LanPeer>,
+    onEmail: (() -> Unit)?,
+    onSendLanPeer: ((LanPeer) -> Unit)?,
+): NoteeMenuEntry? {
+    val activeLanSend = onSendLanPeer?.takeIf { lanPeers.isNotEmpty() }
+    val lanSub = if (activeLanSend != null) lanSendToPeerSubMenu(lanPeers, onSelectPeer = activeLanSend) else null
+    return when {
+        onEmail != null && lanSub != null -> NoteeMenuEntry.SubMenu(
+            label = stringResource(Res.string.share_attachment_menu),
+            icon = ActionbarIconPack.Share,
+            entries = listOf(
+                NoteeMenuEntry.Action(
+                    label = stringResource(Res.string.share_attachment_by_email),
+                    icon = ActionbarIconPack.Mail,
+                    onClick = onEmail,
+                ),
+                NoteeMenuEntry.Divider,
+                lanSub,
+            ),
+        )
+        onEmail != null -> NoteeMenuEntry.Action(
+            label = stringResource(Res.string.share_attachment_by_email),
+            icon = ActionbarIconPack.Mail,
+            onClick = onEmail,
+        )
+        lanSub != null -> lanSub
+        else -> null
+    }
+}
+
+/**
+ * Compact icon button for attachment/media cards that consolidates Email + LAN peer sharing.
+ * Triggers Email directly when no LAN peers are available; opens a menu when both options exist.
+ */
+@Composable
+internal fun AttachmentShareIconButton(
+    lanPeers: List<LanPeer>,
+    onEmail: (() -> Unit)?,
+    onSendLanPeer: ((LanPeer) -> Unit)?,
+    tint: Color,
+    size: Dp = 26.dp,
+    iconSize: Dp = 15.dp,
+) {
+    val activeLanSend = onSendLanPeer?.takeIf { lanPeers.isNotEmpty() }
+    if (onEmail == null && activeLanSend == null) return
+    var menuOpen by remember { mutableStateOf(false) }
+    Box {
+        NoteeIconButton(
+            icon = ActionbarIconPack.Share,
+            onClick = {
+                if (activeLanSend == null && onEmail != null) {
+                    onEmail()
+                } else {
+                    menuOpen = true
+                }
+            },
+            tooltip = Res.string.share_attachment_menu,
+            size = size,
+            iconSize = iconSize,
+            tint = tint,
+        )
+        if (menuOpen) {
+            val lanSub = if (activeLanSend != null) lanSendToPeerSubMenu(lanPeers, onSelectPeer = activeLanSend) else null
+            val entries = buildList<NoteeMenuEntry> {
+                if (onEmail != null) {
+                    add(
+                        NoteeMenuEntry.Action(
+                            label = stringResource(Res.string.share_attachment_by_email),
+                            icon = ActionbarIconPack.Mail,
+                            onClick = onEmail,
+                        )
+                    )
+                    if (lanSub != null) add(NoteeMenuEntry.Divider)
+                }
+                if (lanSub != null) add(lanSub)
+            }
+            NoteeMenu(
+                expanded = true,
+                onDismissRequest = { menuOpen = false },
+                entries = entries,
+            )
+        }
+    }
 }

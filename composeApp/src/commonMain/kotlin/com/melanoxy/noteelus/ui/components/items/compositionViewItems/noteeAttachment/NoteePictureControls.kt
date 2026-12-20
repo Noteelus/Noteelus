@@ -76,7 +76,7 @@ import com.melanoxy.noteelus.notee.NoteePictureCrop
 import com.melanoxy.noteelus.notee.NoteePictureLook
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
-import com.melanoxy.noteelus.ui.components.space.lanSendToPeerSubMenu
+import com.melanoxy.noteelus.ui.components.items.drive.attachmentShareMenuEntry
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlignCenter
@@ -1172,9 +1172,13 @@ internal fun noteePictureMenuEntries(controls: NoteePictureControls, file: Notee
             )
         )
     }.orEmpty()
-    val lanSend = uiState.onSendToLanPeer?.let { onSend ->
-        listOfNotNull(lanSendToPeerSubMenu(uiState.lanPeers) { peer -> onSend(file, peer) })
-    }.orEmpty()
+    val shareEntry = listOfNotNull(
+        attachmentShareMenuEntry(
+            lanPeers = uiState.lanPeers,
+            onEmail = uiState.onEmailAttachment?.let { onEmail -> { onEmail(file) } },
+            onSendLanPeer = uiState.onSendToLanPeer?.let { onSend -> { peer -> onSend(file, peer) } },
+        )
+    )
     val delete = uiState.onDelete?.let { onDelete -> listOf(paneDeleteEntry { onDelete(file) }) }.orEmpty()
     // Supprimer comes last, under what its block's menu does, as in every menu of the pane
     val blockEntries = withAlignBelowInsert(
@@ -1182,7 +1186,7 @@ internal fun noteePictureMenuEntries(controls: NoteePictureControls, file: Notee
         insertEntry = LocalPaneItemInsert.current?.entry,
         align = align,
     )
-    return groupedMenuEntries(looks, gallery, caption + saveCopy + lanSend, blockEntries, delete)
+    return groupedMenuEntries(looks, gallery, caption + saveCopy + shareEntry, blockEntries, delete)
 }
 
 private fun withAlignBelowInsert(

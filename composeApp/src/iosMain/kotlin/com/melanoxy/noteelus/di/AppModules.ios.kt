@@ -5,6 +5,8 @@ import com.melanoxy.noteelus.data.services.BackupFolder
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.FileStorageManagerImpl
 import com.melanoxy.noteelus.data.services.KeychainNoteeKeyStore
+import com.melanoxy.noteelus.data.services.EmailComposer
+import com.melanoxy.noteelus.data.services.IosEmailComposer
 import com.melanoxy.noteelus.data.services.NoteSharer
 import com.melanoxy.noteelus.data.services.NoteeKeyStore
 import com.melanoxy.noteelus.data.services.ShareSheetSharer
@@ -50,6 +52,7 @@ actual fun platformModule() = module {
     single { provideDatabaseBuilder() }
     single<FileStorageManager> { FileStorageManagerImpl() }
     single<NoteSharer> { ShareSheetSharer() }
+    single<EmailComposer> { IosEmailComposer() }
     single<NoteeApiFetcher> { KtorApiFetcher(noteeApiClient(Darwin)) }
     single<NoteeKeyStore> { KeychainNoteeKeyStore() }
     single<BackupFolder> { IosBackupFolder() }

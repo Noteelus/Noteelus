@@ -118,6 +118,10 @@ import com.melanoxy.noteelus.data.services.VideoPoster
 import com.melanoxy.noteelus.notee.NoteePictureLook
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePicture
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureRatios
+import com.melanoxy.noteelus.ui.components.items.drive.AttachmentShareIconButton
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.ui.components.space.lanSendToPeerSubMenu
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ChevronLeft
@@ -125,8 +129,10 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.ChevronRight
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ExternalLink
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Mail
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Maximize
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Minimize
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Share
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.Pause
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.DefaultElevation
@@ -139,7 +145,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.a11y_share_attachment
 import noteelus.composeapp.generated.resources.composition_audio_pause
+import noteelus.composeapp.generated.resources.share_attachment_by_email
 import noteelus.composeapp.generated.resources.composition_audio_play
 import noteelus.composeapp.generated.resources.composition_large_close
 import noteelus.composeapp.generated.resources.composition_large_exit_fullscreen
@@ -848,7 +856,7 @@ private fun NoteeLargeContent(
                     modifier = Modifier.align(Alignment.TopEnd).offset { IntOffset(-ControlInset.roundToPx(), (place.centreY - half).roundToInt()) }.graphicsLayer { alpha = controlsAlpha },
                 ) { go(1) }
             }
-            // Top-right controls: Full screen toggle beside Close
+            // Top-right controls: Share + Full screen toggle beside Close
             Row(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -857,6 +865,54 @@ private fun NoteeLargeContent(
                 horizontalArrangement = Arrangement.spacedBy(if (isTouch) 4.dp else 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                val activeEmail = entry.uiState.onEmailAttachment
+                val activeLanSend = entry.uiState.onSendToLanPeer?.takeIf { entry.uiState.lanPeers.isNotEmpty() }
+                if (activeEmail != null || activeLanSend != null) {
+                    var shareMenuOpen by remember(entry.file.name) { mutableStateOf(false) }
+                    Box {
+                        LargeButton(
+                            glyph = LargeGlyph.Share,
+                            label = stringResource(Res.string.a11y_share_attachment),
+                            size = CloseSize,
+                            isTouch = isTouch,
+                            isCinemaDark = isFullScreen,
+                            enabled = controlsInteractive,
+                            onOver = onOver,
+                            onClick = {
+                                forceHide = false
+                                awake++
+                                if (activeLanSend == null && activeEmail != null) {
+                                    activeEmail(entry.file)
+                                } else {
+                                    shareMenuOpen = true
+                                }
+                            },
+                        )
+                        if (shareMenuOpen) {
+                            val lanSub = if (activeLanSend != null) {
+                                lanSendToPeerSubMenu(entry.uiState.lanPeers) { peer -> activeLanSend(entry.file, peer) }
+                            } else null
+                            val menuEntries = buildList<NoteeMenuEntry> {
+                                if (activeEmail != null) {
+                                    add(
+                                        NoteeMenuEntry.Action(
+                                            label = stringResource(Res.string.share_attachment_by_email),
+                                            icon = ActionbarIconPack.Mail,
+                                            onClick = { activeEmail(entry.file) },
+                                        )
+                                    )
+                                    if (lanSub != null) add(NoteeMenuEntry.Divider)
+                                }
+                                if (lanSub != null) add(lanSub)
+                            }
+                            NoteeMenu(
+                                expanded = true,
+                                onDismissRequest = { shareMenuOpen = false },
+                                entries = menuEntries,
+                            )
+                        }
+                    }
+                }
                 if (canFullScreen) {
                     LargeButton(
                         glyph = if (isFullScreen) LargeGlyph.ExitFullScreen else LargeGlyph.FullScreen,
@@ -1650,6 +1706,14 @@ private fun LargePdfBarContent(
                 onClick = onZoomIn,
             )
         }
+        AttachmentShareIconButton(
+            lanPeers = entry.uiState.lanPeers,
+            onEmail = entry.uiState.onEmailAttachment?.let { email -> { email(entry.file) } },
+            onSendLanPeer = entry.uiState.onSendToLanPeer?.let { send -> { peer -> send(entry.file, peer) } },
+            tint = tint,
+            size = 28.dp,
+            iconSize = 15.dp,
+        )
         if (entry.uiState.onSaveCopy != null) {
             BarIcon(
                 icon = ActionbarIconPack.Download,
@@ -2166,7 +2230,7 @@ private fun BarIcon(
     }
 }
 
-private enum class LargeGlyph { Previous, Next, Close, FullScreen, ExitFullScreen }
+private enum class LargeGlyph { Previous, Next, Close, FullScreen, ExitFullScreen, Share }
 
 // A round control of the large view, in the family of the pane's: the card's colour with a soft rim
 // and a soft shadow at rest; the accent under the pointer, and under the key that does what it does;
@@ -2243,12 +2307,16 @@ private fun LargeButton(
                         lineTo(center.x - way * deep, center.y + tall)
                     }, sign, style = stroke)
                 }
-                LargeGlyph.FullScreen, LargeGlyph.ExitFullScreen -> Unit
+                LargeGlyph.FullScreen, LargeGlyph.ExitFullScreen, LargeGlyph.Share -> Unit
             }
         }
-        if (glyph == LargeGlyph.FullScreen || glyph == LargeGlyph.ExitFullScreen) {
+        if (glyph == LargeGlyph.FullScreen || glyph == LargeGlyph.ExitFullScreen || glyph == LargeGlyph.Share) {
             Icon(
-                imageVector = if (glyph == LargeGlyph.FullScreen) ActionbarIconPack.Maximize else ActionbarIconPack.Minimize,
+                imageVector = when (glyph) {
+                    LargeGlyph.FullScreen -> ActionbarIconPack.Maximize
+                    LargeGlyph.ExitFullScreen -> ActionbarIconPack.Minimize
+                    else -> ActionbarIconPack.Share
+                },
                 contentDescription = null,
                 tint = sign,
                 modifier = Modifier.size(16.dp).graphicsLayer { scaleX = scale; scaleY = scale },

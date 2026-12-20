@@ -73,6 +73,7 @@ import com.melanoxy.noteelus.data.services.AudioWaveform
 import com.melanoxy.noteelus.data.services.DEFAULT_AUDIO_WAVEFORM_BUCKETS
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonLook
+import com.melanoxy.noteelus.ui.components.items.drive.AttachmentShareIconButton
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.components.items.iconButtonBackground
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
@@ -471,6 +472,15 @@ internal fun NoteeAudioPlayer(
                             )
                         }
 
+                        if (!forExport) {
+                            AttachmentShareIconButton(
+                                lanPeers = uiState.lanPeers,
+                                onEmail = uiState.onEmailAttachment?.let { email -> { email(file) } },
+                                onSendLanPeer = uiState.onSendToLanPeer?.let { send -> { peer -> send(file, peer) } },
+                                tint = colors.textMuted,
+                                size = 28.dp,
+                            )
+                        }
                         if (uiState.onSaveCopy != null) {
                             NoteeIconButton(
                                 icon = ActionbarIconPack.Download,

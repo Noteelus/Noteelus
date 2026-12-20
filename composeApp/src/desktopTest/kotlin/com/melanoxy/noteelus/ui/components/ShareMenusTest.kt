@@ -20,6 +20,7 @@ import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.action_item_share_note
+import noteelus.composeapp.generated.resources.share_by_email
 import noteelus.composeapp.generated.resources.share_connect_link
 import noteelus.composeapp.generated.resources.share_drive_add_collaborator
 import noteelus.composeapp.generated.resources.share_drive_copy_link
@@ -191,6 +192,7 @@ class ShareMenusTest {
     @Test
     fun shareButtonMenuEntriesGroupsDriveActionsInSubmenuAndKeepsConnectLink() = runBlocking {
         val localShareLabel = getString(Res.string.action_item_share_note)
+        val emailShareLabel = getString(Res.string.share_by_email)
         val driveSubMenuLabel = getString(Res.string.share_drive_submenu)
         val connectLinkLabel = getString(Res.string.share_connect_link)
         val universalLabel = getString(Res.string.share_drive_universal_link)
@@ -226,18 +228,22 @@ class ShareMenusTest {
         try {
             scene.renderFrame()
 
-            assertEquals(4, unsharedEntries.size)
+            assertEquals(5, unsharedEntries.size)
             assertEquals(localShareLabel, (unsharedEntries[0] as NoteeMenuEntry.Action).label)
-            assertEquals(NoteeMenuEntry.Divider, unsharedEntries[1])
-            val driveSubMenu = unsharedEntries[2] as NoteeMenuEntry.SubMenu
+            val emailAction = unsharedEntries[1] as NoteeMenuEntry.Action
+            assertEquals(emailShareLabel, emailAction.label)
+            emailAction.onClick()
+            assertEquals(NoteeMenuEntry.Divider, unsharedEntries[2])
+            val driveSubMenu = unsharedEntries[3] as NoteeMenuEntry.SubMenu
             assertEquals(driveSubMenuLabel, driveSubMenu.label)
-            assertEquals(connectLinkLabel, (unsharedEntries[3] as NoteeMenuEntry.Action).label)
+            assertEquals(connectLinkLabel, (unsharedEntries[4] as NoteeMenuEntry.Action).label)
 
             val driveActions = driveSubMenu.entries.filterIsInstance<NoteeMenuEntry.Action>()
             assertEquals(listOf(universalLabel, roLabel, rwLabel), driveActions.map { it.label })
             driveActions.forEach { it.onClick() }
             assertEquals(
                 listOf<ActionBarAction>(
+                    ActionBarAction.EmailCurrentNote,
                     ActionBarAction.ShareNotePublicly(SHARED_MODE_UNIVERSAL),
                     ActionBarAction.ShareNotePublicly(SHARED_MODE_READ_ONLY),
                     ActionBarAction.ShareNotePublicly(SHARED_MODE_READ_WRITE),
@@ -249,10 +255,11 @@ class ShareMenusTest {
             assertNotNull(sharedSubMenu)
             assertTrue(sharedSubMenu.entries.filterIsInstance<NoteeMenuEntry.Action>().any { it.label == getString(Res.string.share_drive_stop) })
 
-            assertEquals(3, disconnectedEntries.size)
+            assertEquals(4, disconnectedEntries.size)
             assertNull(disconnectedEntries.filterIsInstance<NoteeMenuEntry.SubMenu>().firstOrNull())
-            assertEquals(NoteeMenuEntry.Divider, disconnectedEntries[1])
-            assertEquals(connectLinkLabel, (disconnectedEntries[2] as NoteeMenuEntry.Action).label)
+            assertEquals(emailShareLabel, (disconnectedEntries[1] as NoteeMenuEntry.Action).label)
+            assertEquals(NoteeMenuEntry.Divider, disconnectedEntries[2])
+            assertEquals(connectLinkLabel, (disconnectedEntries[3] as NoteeMenuEntry.Action).label)
         } finally {
             scene.close()
         }

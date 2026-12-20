@@ -213,6 +213,7 @@ import com.melanoxy.noteelus.ui.components.items.LeftRightSelector
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteDetailsDialog
+import com.melanoxy.noteelus.ui.components.items.noteExport.EmailNoteDialog
 import com.melanoxy.noteelus.ui.components.items.noteExport.NoteExportDialog
 import com.melanoxy.noteelus.ui.components.items.noteeTab.AdditionalTabAction
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteTabStateItem
@@ -289,6 +290,7 @@ fun NoteeMainScreen(
     val noteDetailsState by sharedComponentViewModel.noteDetailsStateFlow.collectAsStateWithLifecycle()
     val noteIconPickerState by sharedComponentViewModel.noteIconPickerStateFlow.collectAsStateWithLifecycle()
     val exportPreviewState by sharedComponentViewModel.exportPreviewStateFlow.collectAsStateWithLifecycle()
+    val emailNoteDialogState by sharedComponentViewModel.emailNoteDialogStateFlow.collectAsStateWithLifecycle()
     val actionBarUiState = sharedComponentViewModel.actionBarUiState
     val paneUiState = compositionViewModel.compositionUiState
     val isFullScreen by paneUiState.isFullScreenStateFlow.collectAsStateWithLifecycle()
@@ -1016,6 +1018,20 @@ fun NoteeMainScreen(
                 onRetryPreview = sharedComponentViewModel::retryNoteExportPreview,
                 onConfirm = sharedComponentViewModel::confirmNoteExport,
                 onDismiss = sharedComponentViewModel::dismissNoteExport,
+                onEmail = sharedComponentViewModel::emailNoteFromExport,
+            )
+        }
+
+        emailNoteDialogState?.let { emailState ->
+            EmailNoteDialog(
+                state = emailState,
+                onSubjectChange = sharedComponentViewModel::updateEmailSubject,
+                onIncludeBodyChange = sharedComponentViewModel::setEmailIncludeBody,
+                onIncludePdfChange = sharedComponentViewModel::setEmailIncludePdf,
+                onToggleAttachment = sharedComponentViewModel::toggleEmailAttachment,
+                onSetAllAttachmentsSelected = sharedComponentViewModel::setAllEmailAttachmentsSelected,
+                onConfirm = sharedComponentViewModel::confirmEmailNote,
+                onDismiss = sharedComponentViewModel::dismissEmailNoteDialog,
             )
         }
 

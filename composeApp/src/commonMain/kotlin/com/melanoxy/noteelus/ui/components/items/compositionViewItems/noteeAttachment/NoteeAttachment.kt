@@ -77,6 +77,7 @@ import com.melanoxy.noteelus.data.services.VideoPoster
 import com.melanoxy.noteelus.notee.NoteePictureLook
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonLook
+import com.melanoxy.noteelus.ui.components.items.drive.AttachmentShareIconButton
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePicture
 import com.melanoxy.noteelus.ui.components.items.iconButtonBackground
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
@@ -413,6 +414,12 @@ private fun NoteeFileAttachmentChip(file: NoteeAttachedFile, uiState: NoteeAttac
                 }
             }
         }
+        AttachmentShareIconButton(
+            lanPeers = uiState.lanPeers,
+            onEmail = uiState.onEmailAttachment?.let { email -> { email(file) } },
+            onSendLanPeer = uiState.onSendToLanPeer?.let { send -> { peer -> send(file, peer) } },
+            tint = colors.textMuted,
+        )
         val onSaveCopy = uiState.onSaveCopy
         if (onSaveCopy != null) {
             NoteeIconButton(
@@ -585,6 +592,12 @@ private fun NoteeOnlineOnlyAttachment(file: NoteeAttachedFile, uiState: NoteeAtt
                     tint = Notee.colors.textMuted,
                 )
             }
+            AttachmentShareIconButton(
+                lanPeers = uiState.lanPeers,
+                onEmail = uiState.onEmailAttachment?.let { email -> { email(file) } },
+                onSendLanPeer = uiState.onSendToLanPeer?.let { send -> { peer -> send(file, peer) } },
+                tint = Notee.colors.textMuted,
+            )
             if (uiState.onSaveCopy != null) {
                 NoteeIconButton(
                     icon = ActionbarIconPack.Download,

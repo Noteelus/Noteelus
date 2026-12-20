@@ -8,6 +8,8 @@ import com.melanoxy.noteelus.data.local.database.provideDatabaseBuilder
 import com.melanoxy.noteelus.data.services.AndroidNoteeKeyStore
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.FileStorageManagerImpl
+import com.melanoxy.noteelus.data.services.AndroidEmailComposer
+import com.melanoxy.noteelus.data.services.EmailComposer
 import com.melanoxy.noteelus.data.services.NoteSharer
 import com.melanoxy.noteelus.data.services.NoteeKeyStore
 import com.melanoxy.noteelus.data.services.ShareSheetSharer
@@ -63,6 +65,7 @@ actual fun platformModule(
     single { provideDatabaseBuilder(androidContext()) }
     single<FileStorageManager> { FileStorageManagerImpl(androidContext()) }
     single<NoteSharer> { ShareSheetSharer() }
+    single<EmailComposer> { AndroidEmailComposer() }
     single<NoteeApiFetcher> { KtorApiFetcher(noteeApiClient(OkHttp)) }
     single<NoteeKeyStore> { AndroidNoteeKeyStore(androidContext()) }
     single<BackupFolder> { AndroidBackupFolder(androidContext()) }

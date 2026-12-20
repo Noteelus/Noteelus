@@ -220,6 +220,21 @@ class InMemoryNoteeKeyStore : NoteeKeyStore {
     override fun delete(name: String) { entries.remove(name.lowercase()) }
 }
 
+class RecordingEmailComposer : com.melanoxy.noteelus.data.services.EmailComposer {
+    val composed = CopyOnWriteArrayList<com.melanoxy.noteelus.data.services.EmailDraft>()
+
+    @Volatile
+    var nextResult: com.melanoxy.noteelus.data.services.EmailComposeResult =
+        com.melanoxy.noteelus.data.services.EmailComposeResult.Opened
+
+    override suspend fun compose(
+        draft: com.melanoxy.noteelus.data.services.EmailDraft
+    ): com.melanoxy.noteelus.data.services.EmailComposeResult {
+        composed += draft
+        return nextResult
+    }
+}
+
 class RecordingNoteSharer : NoteSharer {
 
     class SharedText(val subject: String, val text: String)
@@ -317,6 +332,7 @@ class EditorTestApp(
     val fileSaver = RecordingFileSaver() // never the real dialog, which would open on the screen
     val filePicker = ScriptedFilePicker() // the same for the open dialog
     val noteSharer = RecordingNoteSharer() // and for the share sheet
+    val emailComposer = RecordingEmailComposer() // and for native email drafts
     val fileOpener = RecordingFileOpener() // and for the app that opens a file
     val soundPlayer = FakeSoundPlayer() // sounds that play silently
     val videoPlayer = FakeVideoPlayer() // and videos
@@ -370,6 +386,7 @@ class EditorTestApp(
                 single<FileSaver> { fileSaver }
                 single<FilePicker> { filePicker }
                 single<NoteSharer> { noteSharer }
+                single<com.melanoxy.noteelus.data.services.EmailComposer> { emailComposer }
                 single<FileOpener> {
                     if (vault != null) com.melanoxy.noteelus.data.vault.SealedFileOpener(fileOpener) { vault } else fileOpener
                 }

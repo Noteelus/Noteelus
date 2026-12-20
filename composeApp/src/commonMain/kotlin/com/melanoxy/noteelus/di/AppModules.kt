@@ -304,6 +304,7 @@ val repositoryModule = module {
             },
         )
     }
+    single { com.melanoxy.noteelus.data.services.EmailPreferences(get()) }
     single {
         val koinScope = this
         com.melanoxy.noteelus.data.drive.SharedDriveService(

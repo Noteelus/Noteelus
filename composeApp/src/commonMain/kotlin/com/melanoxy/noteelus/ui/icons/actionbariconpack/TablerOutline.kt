@@ -357,3 +357,13 @@ val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.Minimize: ImageVector
     ).also { minimizeIcon = it }
 
 private var minimizeIcon: ImageVector? = null
+
+// Tabler's « mail », for native email sharing actions
+val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.Mail: ImageVector
+    get() = mailIcon ?: tablerOutline(
+        "Mail",
+        "M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10z",
+        "M3 7l9 6l9 -6",
+    ).also { mailIcon = it }
+
+private var mailIcon: ImageVector? = null

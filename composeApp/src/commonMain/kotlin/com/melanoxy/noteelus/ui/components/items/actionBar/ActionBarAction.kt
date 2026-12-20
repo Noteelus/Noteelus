@@ -47,6 +47,7 @@ sealed class ActionBarAction {
     object ExportCurrentNoteAsImage : ActionBarAction()
     object ExportCurrentNoteAsPdf : ActionBarAction()
     object ShareCurrentNote : ActionBarAction()
+    object EmailCurrentNote : ActionBarAction()
     object EditExplorerSelectedItem : ActionBarAction()
     object DeleteExplorerSelectedItem : ActionBarAction()
     object CreateNewFolder : ActionBarAction()

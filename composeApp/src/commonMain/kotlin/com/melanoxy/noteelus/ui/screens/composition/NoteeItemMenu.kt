@@ -18,9 +18,9 @@ import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import com.melanoxy.noteelus.ui.components.items.drive.attachmentShareMenuEntry
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
-import com.melanoxy.noteelus.ui.components.space.lanSendToPeerSubMenu
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowMoveDown
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowMoveUp
@@ -356,16 +356,21 @@ private fun ownMenuEntries(item: CompositionItem): List<NoteeMenuEntry> {
 private fun attachmentMenuEntries(uiState: NoteeAttachmentUiState): List<NoteeMenuEntry> {
     val onEditCaption = uiState.onEditCaption
     val onSaveCopy = uiState.onSaveCopy
+    val onEmailAttachment = uiState.onEmailAttachment
     val onSendToLanPeer = uiState.onSendToLanPeer?.takeIf { uiState.lanPeers.isNotEmpty() }
     val onDelete = uiState.onDelete
-    if (onEditCaption == null && onSaveCopy == null && onSendToLanPeer == null && onDelete == null) return emptyList()
+    if (onEditCaption == null && onSaveCopy == null && onEmailAttachment == null && onSendToLanPeer == null && onDelete == null) return emptyList()
     val editCaption = stringResource(Res.string.composition_menu_edit_caption)
     val downloadLabel = stringResource(Res.string.composition_menu_download)
     val entriesOf: @Composable (NoteeAttachedFile) -> List<NoteeMenuEntry> = { file ->
         listOfNotNull(
             onEditCaption?.let { edit -> NoteeMenuEntry.Action(label = editCaption, icon = ActionbarIconPack.Pencil, onClick = { edit(file) }) },
             onSaveCopy?.let { save -> NoteeMenuEntry.Action(label = downloadLabel, icon = ActionbarIconPack.Download, onClick = { save(file) }) },
-            onSendToLanPeer?.let { send -> lanSendToPeerSubMenu(uiState.lanPeers) { peer -> send(file, peer) } },
+            attachmentShareMenuEntry(
+                lanPeers = uiState.lanPeers,
+                onEmail = onEmailAttachment?.let { email -> { email(file) } },
+                onSendLanPeer = uiState.onSendToLanPeer?.let { send -> { peer -> send(file, peer) } },
+            ),
             onDelete?.let { del -> paneDeleteEntry { del(file) } },
         )
     }

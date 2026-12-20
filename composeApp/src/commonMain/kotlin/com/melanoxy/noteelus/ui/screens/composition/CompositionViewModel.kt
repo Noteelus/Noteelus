@@ -57,9 +57,18 @@ import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.data.services.AppDiagnostics
+import com.melanoxy.noteelus.data.services.EmailAttachment
+import com.melanoxy.noteelus.data.services.EmailComposeResult
+import com.melanoxy.noteelus.data.services.EmailComposer
+import com.melanoxy.noteelus.data.services.EmailDraft
 import com.melanoxy.noteelus.data.services.FileOpener
 import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.data.services.mimeTypeForFileName
+import com.melanoxy.noteelus.data.services.sanitizeEmailFileName
+import noteelus.composeapp.generated.resources.export_not_encrypted
+import noteelus.composeapp.generated.resources.snackbar_email_failed
+import noteelus.composeapp.generated.resources.snackbar_email_no_client
 import noteelus.composeapp.generated.resources.snackbar_media_export_failed
 import noteelus.composeapp.generated.resources.snackbar_media_export_saved
 import com.melanoxy.noteelus.data.services.NoteeManager
@@ -486,6 +495,8 @@ class CompositionViewModel(
     private val fileOpener: FileOpener by inject()
     private val fileSaver: FileSaver? = getKoin().getOrNull()
     private val savingCopyNames = mutableSetOf<String>()
+    private val emailingAttachmentNames = mutableSetOf<String>()
+    private val emailComposer: EmailComposer? by lazy { getKoin().getOrNull() }
     private val soundPlayer: SoundPlayer by inject()
     private val videoPlayer: VideoPlayer by inject()
     private val pdfRenderer: PdfDocumentRenderer = getKoin().getOrNull() ?: UnsupportedPdfDocumentRenderer
@@ -718,6 +729,16 @@ class CompositionViewModel(
                         item.uiState.kind == NoteeAttachmentKind.OnlineOnly
                 }?.let {
                     calls.of1(item.key, "save copy") { file -> saveAttachmentCopy(file, openNoteId) }
+                },
+                onEmailAttachment = emailComposer?.takeIf {
+                    item.uiState.kind == NoteeAttachmentKind.Gallery ||
+                        item.uiState.kind == NoteeAttachmentKind.Video ||
+                        item.uiState.kind == NoteeAttachmentKind.Audio ||
+                        item.uiState.kind == NoteeAttachmentKind.Pdf ||
+                        item.uiState.kind == NoteeAttachmentKind.File ||
+                        item.uiState.kind == NoteeAttachmentKind.OnlineOnly
+                }?.let {
+                    calls.of1(item.key, "email attachment") { file -> emailAttachment(file, openNoteId) }
                 },
                 lanPeers = latestLanPeers,
                 onSendToLanPeer = lanDirectTransferService?.takeIf {
@@ -4348,6 +4369,10 @@ class CompositionViewModel(
         if (!savingCopyNames.add(file.name)) return
         viewModelScope.launch {
             try {
+                val place = noteEditorSession.editorStateFlow.value.place
+                if (place != null && noteRepository.isKeychainPlace(place)) {
+                    return@launch
+                }
                 val bytes = withContext(Dispatchers.IO) { readAttachmentBytesForCopy(file, noteId) }
                 if (bytes == null) {
                     noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_media_export_failed))
@@ -4372,6 +4397,58 @@ class CompositionViewModel(
                 }
             } finally {
                 savingCopyNames.remove(file.name)
+            }
+        }
+    }
+
+    private fun emailAttachment(file: NoteeAttachedFile, noteId: Long?) {
+        val composer = emailComposer ?: return
+        if (!emailingAttachmentNames.add(file.name)) return
+        viewModelScope.launch {
+            try {
+                val place = noteEditorSession.editorStateFlow.value.place
+                if (place != null && noteRepository.isKeychainPlace(place)) {
+                    return@launch
+                }
+                val bytes = withContext(Dispatchers.IO) { readAttachmentBytesForCopy(file, noteId) }
+                if (bytes == null) {
+                    noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_media_export_failed))
+                    return@launch
+                }
+                val ext = file.name.substringAfterLast('.', "").ifBlank { "bin" }
+                val base = sanitizedCopyBaseName(file, ext)
+                val displayName = sanitizeEmailFileName("$base.$ext")
+                val notEncrypted = noteId != null && vault?.containerOfNote(noteId) != null
+                when (composer.compose(
+                    EmailDraft(
+                        subject = base,
+                        attachments = listOf(
+                            EmailAttachment(
+                                fileName = displayName,
+                                mimeType = mimeTypeForFileName(displayName),
+                                bytes = bytes,
+                            )
+                        ),
+                    )
+                )) {
+                    is EmailComposeResult.Opened -> {
+                        if (notEncrypted) {
+                            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.export_not_encrypted))
+                        }
+                    }
+                    is EmailComposeResult.NoEmailClient -> {
+                        noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_email_no_client))
+                    }
+                    is EmailComposeResult.Failed -> {
+                        noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_email_failed))
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_email_failed))
+            } finally {
+                emailingAttachmentNames.remove(file.name)
             }
         }
     }

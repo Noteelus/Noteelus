@@ -81,6 +81,7 @@ import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypeJpg
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Mail
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.screens.composition.EXPORT_JPG_CUSTOM_WIDTH_RANGE
 import com.melanoxy.noteelus.ui.screens.composition.EXPORT_JPG_QUALITY_RANGE
@@ -166,6 +167,7 @@ import noteelus.composeapp.generated.resources.export_dialog_preview_loading
 import noteelus.composeapp.generated.resources.export_dialog_preview_retry
 import noteelus.composeapp.generated.resources.export_dialog_preview_updating
 import noteelus.composeapp.generated.resources.export_dialog_reset
+import noteelus.composeapp.generated.resources.export_dialog_send_email
 import noteelus.composeapp.generated.resources.export_dialog_scale
 import noteelus.composeapp.generated.resources.export_dialog_section_appearance
 import noteelus.composeapp.generated.resources.export_dialog_section_format
@@ -205,6 +207,7 @@ fun NoteExportDialog(
     onRetryPreview: () -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    onEmail: (() -> Unit)? = null,
 ) {
     val density = LocalDensity.current
     val containerSize = LocalWindowInfo.current.containerSize
@@ -234,6 +237,7 @@ fun NoteExportDialog(
                 onRetryPreview = onRetryPreview,
                 onConfirm = onConfirm,
                 onDismiss = onDismiss,
+                onEmail = onEmail,
             )
         }
     }
@@ -250,6 +254,7 @@ internal fun NoteExportDialogCard(
     onRetryPreview: () -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    onEmail: (() -> Unit)? = null,
 ) {
     var previewZoom by remember { mutableFloatStateOf(1.0f) }
     var compactTabIndex by remember { mutableIntStateOf(0) }
@@ -363,6 +368,7 @@ internal fun NoteExportDialogCard(
                 },
                 onDismiss = { if (!state.isExporting) onDismiss() },
                 onConfirm = onConfirm,
+                onEmail = onEmail,
             )
         }
     }
@@ -1362,6 +1368,7 @@ private fun ExportDialogFooter(
     onResetOptions: () -> Unit,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
+    onEmail: (() -> Unit)? = null,
 ) {
     val summary = exportSummaryText(state)
     val canReset = !state.options.isDefaultForFormat() && !state.isExporting
@@ -1418,6 +1425,39 @@ private fun ExportDialogFooter(
                 text = stringResource(Res.string.dialog_box_dismiss_button),
                 style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
             )
+        }
+
+        if (onEmail != null) {
+            OutlinedButton(
+                onClick = onEmail,
+                enabled = canConfirm,
+                modifier = Modifier
+                    .heightIn(min = ButtonDefaults.MinHeight)
+                    .pointerHoverIcon(if (canConfirm) PointerIcon.Hand else PointerIcon.Default),
+                shape = RoundedCornerShape(ButtonCornerRadius),
+                border = BorderStroke(1.dp, Notee.colors.border),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = Notee.colors.dialogBg,
+                    contentColor = Notee.colors.text,
+                ),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+            ) {
+                Icon(
+                    imageVector = ActionbarIconPack.Mail,
+                    contentDescription = null,
+                    tint = if (canConfirm) Notee.colors.text else Notee.colors.textMuted,
+                    modifier = Modifier.size(15.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = stringResource(Res.string.export_dialog_send_email),
+                    style = NoteeStyle().copy(
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (canConfirm) Notee.colors.text else Notee.colors.textMuted,
+                    ),
+                )
+            }
         }
 
         val disabledBg = if (Notee.colors.isDark) Notee.colors.border else Notee.colors.text.copy(alpha = 0.09f)

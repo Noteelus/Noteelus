@@ -64,8 +64,18 @@ import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.InstalledBrowser
 import com.melanoxy.noteelus.data.services.LinkBrowserPreferences
+import com.melanoxy.noteelus.data.services.EmailAttachment
+import com.melanoxy.noteelus.data.services.EmailComposeResult
+import com.melanoxy.noteelus.data.services.EmailComposer
+import com.melanoxy.noteelus.data.services.EmailDraft
+import com.melanoxy.noteelus.data.services.EmailNoteOptions
+import com.melanoxy.noteelus.data.services.EmailPreferences
 import com.melanoxy.noteelus.data.services.NoOpBrowserOpener
 import com.melanoxy.noteelus.data.services.NoteSharer
+import com.melanoxy.noteelus.data.services.mimeTypeForFileName
+import com.melanoxy.noteelus.data.services.noteToEmailHtml
+import com.melanoxy.noteelus.data.services.noteToEmailPlainText
+import com.melanoxy.noteelus.data.services.sanitizeEmailFileName
 import com.melanoxy.noteelus.data.services.NoteSnapshotReason
 import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.services.NoteeManager
@@ -96,6 +106,10 @@ import noteelus.composeapp.generated.resources.snackbar_media_export_failed
 import noteelus.composeapp.generated.resources.snackbar_media_export_saved
 import noteelus.composeapp.generated.resources.snackbar_media_free_failed
 import noteelus.composeapp.generated.resources.snackbar_media_freed_local
+import noteelus.composeapp.generated.resources.snackbar_email_attachment_missing
+import noteelus.composeapp.generated.resources.snackbar_email_failed
+import noteelus.composeapp.generated.resources.snackbar_email_no_client
+import noteelus.composeapp.generated.resources.snackbar_email_opened
 import com.melanoxy.noteelus.data.local.domain.model.DEFAULT_SPLIT_POSITION
 import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
 import com.melanoxy.noteelus.data.services.fileNameFor
@@ -234,6 +248,7 @@ import com.melanoxy.noteelus.ui.icons.noteeiconpack.FilePlus2
 import com.melanoxy.noteelus.ui.theme.SteelBlueColor
 import com.melanoxy.noteelus.utils.NativeText
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -442,6 +457,27 @@ private const val ZIP_EXTENSION = "zip"
 // A zip from this size on says that it is being read, as the import can take a few seconds
 private const val ZIP_SAID_WORKING_FROM = 8L shl 20
 
+data class EmailNoteAttachmentItem(
+    val storedName: String,
+    val displayName: String,
+    val sizeBytes: Long? = null,
+    val isOnlineOnly: Boolean = false,
+    val isSelectable: Boolean = true,
+    val isSelected: Boolean = true,
+)
+
+data class EmailNoteDialogState(
+    val open: NoteEditorState,
+    val noteId: Long?,
+    val noteTitle: String,
+    val subject: String,
+    val includeBody: Boolean = true,
+    val includePdf: Boolean = true,
+    val attachments: List<EmailNoteAttachmentItem> = emptyList(),
+    val isEncryptedNote: Boolean = false,
+    val isPreparing: Boolean = false,
+)
+
 data class NoteExportDialogState(
     val open: NoteEditorState,
     val noteTitle: String,
@@ -475,6 +511,10 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     private val noteSnapshotter: NoteSnapshotter by inject()
     private val filePicker: FilePicker by inject()
     private val noteSharer: NoteSharer by inject()
+    private val emailComposer: EmailComposer? by lazy { getKoin().getOrNull() }
+    private val emailPreferences: EmailPreferences by lazy {
+        getKoin().getOrNull<EmailPreferences>() ?: EmailPreferences(deviceSettings)
+    }
     private val whiteboardStorageService: WhiteboardStorageService? by lazy { getKoin().getOrNull() }
     private val deviceSettings: DeviceSettings by lazy { getKoin().getOrNull<DeviceSettings>() ?: InMemoryDeviceSettings() }
     private val exportPreferences by lazy { NoteExportPreferences(deviceSettings) }
@@ -1758,6 +1798,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             ActionBarAction.ExportCurrentNoteAsImage -> openNoteExportPreview(NoteExportFormat.Jpg)
             ActionBarAction.ExportCurrentNoteAsPdf -> openNoteExportPreview(NoteExportFormat.Pdf)
             ActionBarAction.ShareCurrentNote -> shareCurrentNote()
+            ActionBarAction.EmailCurrentNote -> openEmailCurrentNoteDialog()
 
             // ---- PUBLIC GOOGLE DRIVE SHARING ----
 
@@ -2247,6 +2288,35 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         exportPreviewMutableStateFlow.value = null
     }
 
+    private suspend fun buildExportedNoteBytes(state: NoteExportDialogState): (() -> ByteArray)? {
+        val options = state.options
+        val noteTitle = state.noteTitle
+        val open = state.open
+        return when (options.format) {
+            NoteExportFormat.Jpg -> {
+                val cached = state.cachedJpgBytes
+                val raster = state.raster
+                when {
+                    cached != null -> ({ cached })
+                    raster != null && !state.isRendering -> ({ jpegOfNote(raster, options.jpgQuality) })
+                    else -> noteSnapshotter.exportJpg(open, options)
+                }
+            }
+            NoteExportFormat.Pdf -> {
+                val selectedPages = if (options.pagination == com.melanoxy.noteelus.ui.screens.composition.PdfPagination.Paged && state.totalPdfPages > 0) {
+                    when (val parsed = parsePageRange(options.pageRangeText, state.totalPdfPages)) {
+                        is PageRangeResult.Valid -> parsed.pages.takeIf { it.size < state.totalPdfPages }
+                        PageRangeResult.Invalid -> {
+                            exportPreviewMutableStateFlow.update { it?.copy(isExporting = false, pageRangeInvalid = true) }
+                            return null
+                        }
+                    }
+                } else null
+                noteSnapshotter.exportPdf(open, options, noteTitle.ifBlank { null }, selectedPages)
+            }
+        }
+    }
+
     fun confirmNoteExport() {
         val snapshot = exportPreviewMutableStateFlow.value ?: return
         if (snapshot.isExporting || snapshot.pageRangeInvalid) return
@@ -2257,33 +2327,8 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             jpgEstimateJob?.cancel()
             exportPreviewMutableStateFlow.update { it?.copy(isExporting = true) }
 
-            val options = state.options
-            val noteTitle = state.noteTitle
-            val open = state.open
             val bytesOf: () -> ByteArray = try {
-                when (options.format) {
-                    NoteExportFormat.Jpg -> {
-                        val cached = state.cachedJpgBytes
-                        val raster = state.raster
-                        when {
-                            cached != null -> ({ cached })
-                            raster != null && !state.isRendering -> ({ jpegOfNote(raster, options.jpgQuality) })
-                            else -> noteSnapshotter.exportJpg(open, options)
-                        }
-                    }
-                    NoteExportFormat.Pdf -> {
-                        val selectedPages = if (options.pagination == com.melanoxy.noteelus.ui.screens.composition.PdfPagination.Paged && state.totalPdfPages > 0) {
-                            when (val parsed = parsePageRange(options.pageRangeText, state.totalPdfPages)) {
-                                is PageRangeResult.Valid -> parsed.pages.takeIf { it.size < state.totalPdfPages }
-                                PageRangeResult.Invalid -> {
-                                    exportPreviewMutableStateFlow.update { it?.copy(isExporting = false, pageRangeInvalid = true) }
-                                    return@launchWithFileDialog
-                                }
-                            }
-                        } else null
-                        noteSnapshotter.exportPdf(open, options, noteTitle.ifBlank { null }, selectedPages)
-                    }
-                }
+                buildExportedNoteBytes(state) ?: return@launchWithFileDialog
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -2292,15 +2337,339 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 return@launchWithFileDialog
             }
 
-            val baseName = fileNameFor(noteTitle, getString(Res.string.file_name_untitled), options.format.extension)
+            val options = state.options
+            val baseName = fileNameFor(state.noteTitle, getString(Res.string.file_name_untitled), options.format.extension)
             saveFile(
                 bytes = bytesOf,
                 baseName = baseName,
                 extension = options.format.extension,
                 savedMessage = Res.string.snackbar_note_downloaded,
-                notEncrypted = open.place?.let { noteRepository.isEncryptedPlace(it) } == true,
+                notEncrypted = state.open.place?.let { noteRepository.isEncryptedPlace(it) } == true,
             )
             exportPreviewMutableStateFlow.value = null
+        }
+    }
+
+    fun emailNoteFromExport() {
+        val snapshot = exportPreviewMutableStateFlow.value ?: return
+        if (snapshot.isExporting || snapshot.pageRangeInvalid) return
+        val composer = emailComposer ?: run {
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_email_no_client))
+            return
+        }
+        viewModelScope.launch {
+            val state = exportPreviewMutableStateFlow.value ?: return@launch
+            if (state.isExporting || state.pageRangeInvalid) return@launch
+            exportPreviewJob?.cancel()
+            jpgEstimateJob?.cancel()
+            exportPreviewMutableStateFlow.update { it?.copy(isExporting = true) }
+
+            val bytes = try {
+                val producer = buildExportedNoteBytes(state) ?: return@launch
+                withContext(Dispatchers.Default) { producer() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                exportPreviewMutableStateFlow.update { it?.copy(isExporting = false) }
+                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_email_failed))
+                return@launch
+            }
+
+            val options = state.options
+            val untitled = getString(Res.string.file_name_untitled)
+            val baseName = fileNameFor(state.noteTitle, untitled, options.format.extension)
+            val fileName = "$baseName.${options.format.extension}"
+            val notEncrypted = state.open.place?.let { noteRepository.isEncryptedPlace(it) } == true
+            val result = composer.compose(
+                EmailDraft(
+                    subject = state.noteTitle.ifBlank { untitled },
+                    attachments = listOf(
+                        EmailAttachment(
+                            fileName = fileName,
+                            mimeType = mimeTypeForFileName(fileName),
+                            bytes = bytes,
+                        )
+                    ),
+                )
+            )
+            exportPreviewMutableStateFlow.value = if (result is EmailComposeResult.Opened) null else state.copy(isExporting = false)
+            reportEmailComposeResult(result, notEncrypted = notEncrypted, missingAttachments = false)
+        }
+    }
+
+    // ---- NATIVE EMAIL SHARING ----
+
+    private val emailNoteDialogMutableStateFlow = MutableStateFlow<EmailNoteDialogState?>(null)
+    val emailNoteDialogStateFlow: StateFlow<EmailNoteDialogState?> = emailNoteDialogMutableStateFlow.asStateFlow()
+
+    private fun openEmailCurrentNoteDialog() {
+        if (activeKeychainStateFlow.value != null) {
+            showSnackbar(Res.string.keychain_export_blocked)
+            return
+        }
+        viewModelScope.launch {
+            noteEditorSession.flush()
+            val open = noteEditorSession.editorStateFlow.value
+            val liveText = open.textFieldValue.text
+            if (liveText.isBlank()) {
+                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_note_empty))
+                return@launch
+            }
+            val noteId = open.noteId
+            val title = noteId?.let { noteRepository.getNoteById(it).first()?.title } ?: ""
+            val isEncrypted = open.place?.let { noteRepository.isEncryptedPlace(it) } == true
+            val prefs = emailPreferences.load()
+
+            val attachments = withContext(Dispatchers.IO) {
+                resolveEmailAttachmentsForNote(noteId, liveText, prefs.includeAttachments)
+            }
+
+            emailNoteDialogMutableStateFlow.value = EmailNoteDialogState(
+                open = open,
+                noteId = noteId,
+                noteTitle = title,
+                subject = title,
+                includeBody = prefs.includeBody,
+                includePdf = prefs.includePdf,
+                attachments = attachments,
+                isEncryptedNote = isEncrypted,
+                isPreparing = false,
+            )
+        }
+    }
+
+    private suspend fun resolveEmailAttachmentsForNote(
+        noteId: Long?,
+        liveText: String,
+        defaultSelected: Boolean,
+    ): List<EmailNoteAttachmentItem> {
+        val docs = getKoin().getOrNull<DocumentFileRepository>()?.getAllDocumentFilesFlow()?.first().orEmpty()
+        val docByStoredName = docs.associateBy { it.filePath.substringAfterLast('/') }
+        val captionsByStoredName = linkedMapOf<String, String>()
+        liveText.replace("\r\n", "\n").replace('\r', '\n').lines().forEach { line ->
+            readNoteeEmbeds(line)?.forEach { embed ->
+                if (embed.dest !in captionsByStoredName) {
+                    captionsByStoredName[embed.dest] = embed.alt
+                }
+            }
+        }
+        noteeMapEmbedsIn(liveText).forEach { embed ->
+            if (embed.dest !in captionsByStoredName && embed.alt.isNotBlank()) {
+                captionsByStoredName[embed.dest] = embed.alt
+            }
+        }
+        val orderedNames = linkedSetOf<String>()
+        orderedNames += captionsByStoredName.keys
+        orderedNames += attachmentNamesOf(liveText)
+        if (orderedNames.isEmpty()) return emptyList()
+
+        val storage = fileStorageManager
+        val sealedContainerUuid = noteId?.let { vault?.containerOfNote(it)?.uuid }
+        val remoteAttachments = driveSync?.remoteAttachments?.value.orEmpty()
+
+        return orderedNames.map { storedName ->
+            val doc = docByStoredName[storedName]
+            val ext = storedName.substringAfterLast('.', doc?.fileExtension ?: "")
+            val rawLabel = captionsByStoredName[storedName]?.takeIf { it.isNotBlank() }
+                ?: doc?.fileName?.takeIf { it.isNotBlank() }
+                ?: storedName
+            val displayName = if (ext.isNotBlank() && !rawLabel.endsWith(".$ext", ignoreCase = true)) {
+                "$rawLabel.$ext"
+            } else {
+                rawLabel
+            }
+
+            val plainPath = storage?.let { "${it.getStoragePath()}/$storedName" }
+            val isPlainLocal = plainPath != null && runCatching { storage.fileExists(plainPath) }.getOrDefault(false)
+            val sealedShown = if (sealedContainerUuid != null) vault?.shownPathOf(sealedContainerUuid, storedName) else null
+            val isSealedLocal = sealedShown != null
+            val isLocal = isPlainLocal || isSealedLocal
+            val isTemp = !isLocal && storage != null && runCatching { storage.tempFileExists(storedName) }.getOrDefault(false)
+
+            val localSize: Long? = when {
+                isPlainLocal -> runCatching { storage?.fileSize(plainPath!!) }.getOrNull()
+                isSealedLocal && sealedContainerUuid != null -> {
+                    val sf = vault?.sealedFiles
+                    val uuid = com.melanoxy.noteelus.data.vault.uuidPartOf(storedName)
+                    if (sf != null && uuid != null) sf.size(sf.sealedFileOf(sealedContainerUuid, uuid)) else null
+                }
+                else -> null
+            }
+            val tempSize: Long? = if (isTemp && storage != null) {
+                runCatching { storage.fileSize("${storage.getTempStoragePath()}/$storedName") }.getOrNull()
+            } else null
+
+            val remote = remoteAttachments[storedName]
+            val isOnlineOnly = !isLocal && !isTemp && remote != null
+            val isSelectable = isLocal || isTemp || isOnlineOnly
+            val sizeBytes = localSize ?: tempSize ?: remote?.sizeBytes ?: doc?.fileSize
+
+            EmailNoteAttachmentItem(
+                storedName = storedName,
+                displayName = displayName,
+                sizeBytes = sizeBytes,
+                isOnlineOnly = isOnlineOnly,
+                isSelectable = isSelectable,
+                isSelected = defaultSelected && isSelectable,
+            )
+        }
+    }
+
+    fun updateEmailSubject(subject: String) {
+        emailNoteDialogMutableStateFlow.update { it?.copy(subject = subject) }
+    }
+
+    fun setEmailIncludeBody(include: Boolean) {
+        emailNoteDialogMutableStateFlow.update { it?.copy(includeBody = include) }
+    }
+
+    fun setEmailIncludePdf(include: Boolean) {
+        emailNoteDialogMutableStateFlow.update { it?.copy(includePdf = include) }
+    }
+
+    fun toggleEmailAttachment(storedName: String) {
+        emailNoteDialogMutableStateFlow.update { state ->
+            state?.copy(
+                attachments = state.attachments.map { item ->
+                    if (item.storedName == storedName && item.isSelectable) {
+                        item.copy(isSelected = !item.isSelected)
+                    } else {
+                        item
+                    }
+                }
+            )
+        }
+    }
+
+    fun setAllEmailAttachmentsSelected(selected: Boolean) {
+        emailNoteDialogMutableStateFlow.update { state ->
+            state?.copy(
+                attachments = state.attachments.map { item ->
+                    if (item.isSelectable) item.copy(isSelected = selected) else item
+                }
+            )
+        }
+    }
+
+    fun dismissEmailNoteDialog() {
+        val current = emailNoteDialogMutableStateFlow.value ?: return
+        if (current.isPreparing) return
+        emailNoteDialogMutableStateFlow.value = null
+    }
+
+    fun confirmEmailNote() {
+        val state = emailNoteDialogMutableStateFlow.value ?: return
+        if (state.isPreparing) return
+        val selectedAttachments = state.attachments.filter { it.isSelectable && it.isSelected }
+        if (!state.includeBody && !state.includePdf && selectedAttachments.isEmpty()) return
+
+        val composer = emailComposer ?: run {
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_email_no_client))
+            emailNoteDialogMutableStateFlow.value = null
+            return
+        }
+
+        val savedPrefs = emailPreferences.load()
+        emailPreferences.save(
+            EmailNoteOptions(
+                includeBody = state.includeBody,
+                includePdf = state.includePdf,
+                includeAttachments = if (state.attachments.any { it.isSelectable }) {
+                    selectedAttachments.isNotEmpty()
+                } else {
+                    savedPrefs.includeAttachments
+                },
+            )
+        )
+
+        emailNoteDialogMutableStateFlow.value = state.copy(isPreparing = true)
+        viewModelScope.launch {
+            try {
+                val untitled = getString(Res.string.file_name_untitled)
+                val displayNameMap = state.attachments.associate { it.storedName to it.displayName }
+                val rawContent = state.open.textFieldValue.text
+                val plainBody = if (state.includeBody) {
+                    noteToEmailPlainText(state.noteTitle, rawContent, displayNameMap)
+                } else null
+                val htmlBody = if (state.includeBody) {
+                    noteToEmailHtml(state.noteTitle, rawContent, displayNameMap)
+                } else null
+
+                val outgoingAttachments = mutableListOf<EmailAttachment>()
+                if (state.includePdf) {
+                    val pdfOptions = withContext(Dispatchers.Default) {
+                        exportPreferences.load(NoteExportFormat.Pdf).copy(format = NoteExportFormat.Pdf, pageRangeText = "")
+                    }
+                    val pdfBytes = withContext(Dispatchers.Default) {
+                        noteSnapshotter.exportPdf(
+                            state.open,
+                            pdfOptions,
+                            state.subject.ifBlank { state.noteTitle }.ifBlank { null },
+                            selectedPages = null,
+                        )()
+                    }
+                    val baseName = fileNameFor(state.subject.ifBlank { state.noteTitle }, untitled, "pdf")
+                    outgoingAttachments += EmailAttachment(
+                        fileName = "$baseName.pdf",
+                        mimeType = "application/pdf",
+                        bytes = pdfBytes,
+                    )
+                }
+
+                var missingAttachments = false
+                for (item in selectedAttachments) {
+                    val bytes = readAttachmentBytesForDownload(item.storedName, state.noteId)
+                    if (bytes == null) {
+                        missingAttachments = true
+                        continue
+                    }
+                    val safeName = sanitizeEmailFileName(item.displayName)
+                    outgoingAttachments += EmailAttachment(
+                        fileName = safeName,
+                        mimeType = mimeTypeForFileName(safeName),
+                        bytes = bytes,
+                    )
+                }
+
+                val result = composer.compose(
+                    EmailDraft(
+                        subject = state.subject,
+                        plainBody = plainBody,
+                        htmlBody = htmlBody,
+                        attachments = outgoingAttachments,
+                    )
+                )
+                emailNoteDialogMutableStateFlow.value = null
+                reportEmailComposeResult(result, notEncrypted = state.isEncryptedNote, missingAttachments = missingAttachments)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                emailNoteDialogMutableStateFlow.update { it?.copy(isPreparing = false) }
+                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_email_failed))
+            }
+        }
+    }
+
+    private suspend fun reportEmailComposeResult(
+        result: EmailComposeResult,
+        notEncrypted: Boolean,
+        missingAttachments: Boolean,
+    ) {
+        when (result) {
+            is EmailComposeResult.Opened -> {
+                val parts = mutableListOf<String>()
+                if (missingAttachments) parts += getString(Res.string.snackbar_email_attachment_missing)
+                if (notEncrypted) parts += getString(Res.string.export_not_encrypted)
+                if (parts.isNotEmpty()) {
+                    noteeManager.triggerNoteeSnackBar(NativeText.StringText(parts.joinToString(". ")))
+                }
+            }
+            is EmailComposeResult.NoEmailClient -> {
+                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_email_no_client))
+            }
+            is EmailComposeResult.Failed -> {
+                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_email_failed))
+            }
         }
     }
 

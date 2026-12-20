@@ -73,8 +73,19 @@ import com.melanoxy.noteelus.ui.components.fileDrop.ClipboardAttachments
 import com.melanoxy.noteelus.ui.components.fileDrop.ClipboardPaste
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformInputStream
 import com.melanoxy.noteelus.ui.components.fileKit.core.extension
+import com.melanoxy.noteelus.data.services.EmailAttachment
+import com.melanoxy.noteelus.data.services.EmailComposeResult
+import com.melanoxy.noteelus.data.services.EmailComposer
+import com.melanoxy.noteelus.data.services.EmailDraft
 import com.melanoxy.noteelus.data.services.FileOpener
 import com.melanoxy.noteelus.data.services.GalleryFile
+import com.melanoxy.noteelus.data.services.mimeTypeForFileName
+import com.melanoxy.noteelus.data.services.sanitizeEmailFileName
+import noteelus.composeapp.generated.resources.export_not_encrypted
+import noteelus.composeapp.generated.resources.snackbar_email_attachment_missing
+import noteelus.composeapp.generated.resources.snackbar_email_failed
+import noteelus.composeapp.generated.resources.snackbar_email_no_client
+import noteelus.composeapp.generated.resources.snackbar_media_export_failed
 import com.melanoxy.noteelus.data.services.GallerySide
 import com.melanoxy.noteelus.data.services.MediaEditorEngine
 import com.melanoxy.noteelus.data.services.PdfDocumentRenderer
@@ -200,6 +211,7 @@ import com.melanoxy.noteelus.utils.platformIsDesktop
 import com.melanoxy.noteelus.utils.toIntRange
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -2252,6 +2264,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
         val takesFiles = open.noteId != null && !isNoteeOfANewerVersion(text)
         var close: () -> Unit = {}
         val directService = lanDirectTransferService
+        val emailComposer = getKoin().getOrNull<EmailComposer>()
         val vault = getKoin().getOrNull<ContainerVault>()
         val library = GalleryLibrary(
             onGoToNote = { note ->
@@ -2259,6 +2272,62 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 viewModelScope.launch { if (!isLocked()) noteRepository.openNoteAcrossSpaces(note.id) }
             },
             lanPeers = directService?.availablePeersFlow ?: MutableStateFlow(emptyList()),
+            onEmailFiles = emailComposer?.let { composer ->
+                { files ->
+                    viewModelScope.launch {
+                        val outgoing = mutableListOf<EmailAttachment>()
+                        var missingAny = false
+                        var hasSealed = false
+                        withContext(Dispatchers.IO) {
+                            for (file in files) {
+                                if (file.isSealed) hasSealed = true
+                                val bytes = if (file.isSealed) {
+                                    vault?.openPicture(file.path)
+                                } else if (fileStorageManager.fileExists(file.path)) {
+                                    fileStorageManager.readFile(file.path)
+                                } else null
+                                if (bytes == null) {
+                                    missingAny = true
+                                    continue
+                                }
+                                val ext = file.extension.ifBlank { file.storedName.substringAfterLast('.', "bin") }
+                                val rawBase = file.name?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
+                                    ?: file.caption?.takeIf { it.isNotBlank() }
+                                    ?: file.storedName.substringBeforeLast('.')
+                                val displayName = sanitizeEmailFileName(
+                                    if (rawBase.endsWith(".$ext", ignoreCase = true)) rawBase else "$rawBase.$ext"
+                                )
+                                outgoing += EmailAttachment(
+                                    fileName = displayName,
+                                    mimeType = mimeTypeForFileName(displayName),
+                                    bytes = bytes,
+                                )
+                            }
+                        }
+                        if (outgoing.isEmpty()) {
+                            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_media_export_failed))
+                            return@launch
+                        }
+                        val subject = if (outgoing.size == 1) outgoing[0].fileName.substringBeforeLast('.') else "Noteelus"
+                        when (composer.compose(EmailDraft(subject = subject, attachments = outgoing))) {
+                            is EmailComposeResult.Opened -> {
+                                val parts = mutableListOf<String>()
+                                if (missingAny) parts += getString(Res.string.snackbar_email_attachment_missing)
+                                if (hasSealed) parts += getString(Res.string.export_not_encrypted)
+                                if (parts.isNotEmpty()) {
+                                    noteeManager.triggerNoteeSnackBar(NativeText.StringText(parts.joinToString(". ")))
+                                }
+                            }
+                            is EmailComposeResult.NoEmailClient -> {
+                                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_email_no_client))
+                            }
+                            is EmailComposeResult.Failed -> {
+                                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_email_failed))
+                            }
+                        }
+                    }
+                }
+            },
             onSendFilesToLanPeer = directService?.let { service ->
                 { files, peer ->
                     val outgoing = files.map { file ->

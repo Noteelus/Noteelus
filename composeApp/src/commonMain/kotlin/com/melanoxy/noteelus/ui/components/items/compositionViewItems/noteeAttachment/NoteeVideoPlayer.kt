@@ -70,6 +70,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.melanoxy.noteelus.data.services.VideoPoster
 import com.melanoxy.noteelus.notee.NoteePictureLook
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
+import com.melanoxy.noteelus.ui.components.items.drive.AttachmentShareIconButton
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePicture
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.PictureLoad
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
@@ -384,6 +385,14 @@ internal fun NoteeVideoPlayer(
                             style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Normal, fontFeatureSettings = "tnum")
                         )
                     }
+                    AttachmentShareIconButton(
+                        lanPeers = uiState.lanPeers,
+                        onEmail = uiState.onEmailAttachment?.let { email -> { email(file) } },
+                        onSendLanPeer = uiState.onSendToLanPeer?.let { send -> { peer -> send(file, peer) } },
+                        tint = colors.icon,
+                        size = 36.dp,
+                        iconSize = 18.dp,
+                    )
                     NoteeTooltip(labelResourceId = Res.string.composition_video_full_window) {
                         IconButton(
                             onClick = { uiState.onFullWindow(file) },

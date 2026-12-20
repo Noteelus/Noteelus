@@ -125,6 +125,7 @@ import com.melanoxy.noteelus.data.services.PdfPageImage
 import com.melanoxy.noteelus.data.services.VideoPoster
 import com.melanoxy.noteelus.notee.NoteePictureLook
 import com.melanoxy.noteelus.ui.components.fileDrop.filesDropTarget
+import com.melanoxy.noteelus.ui.components.items.drive.attachmentShareMenuEntry
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeView
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeViewer
@@ -1231,6 +1232,7 @@ private fun MosaicFiles(
                         val canOpen = canOpenFromGallery(file, media)
                         val openThis: (() -> Unit)? = if (canOpen) { { openFile(file, file.kind == GalleryKind.Sound) } } else null
                         val onSendFiles = library?.onSendFilesToLanPeer
+                        val onEmailFiles = library?.onEmailFiles
                         val sendPeersForTile = if (library != null && onSendFiles != null) lanPeers else emptyList()
                         MosaicTile(
                             file = file,
@@ -1254,6 +1256,16 @@ private fun MosaicFiles(
                                     listOf(file)
                                 }
                                 onSendFiles(targets, peer)
+                            } else null,
+                            onEmailFiles = if (onEmailFiles != null) {
+                                {
+                                    val targets = if (file.storedName in state.chosen && state.chosen.size > 1) {
+                                        state.files.filter { it.storedName in state.chosen }
+                                    } else {
+                                        listOf(file)
+                                    }
+                                    onEmailFiles(targets)
+                                }
                             } else null,
                         )
                     }
@@ -1303,12 +1315,13 @@ private fun MosaicTile(
     showsItsLock: Boolean = false,
     lanPeers: List<LanPeer> = emptyList(),
     onSendLanPeer: ((LanPeer) -> Unit)? = null,
+    onEmailFiles: (() -> Unit)? = null,
 ) {
     val hoverInteraction = remember { MutableInteractionSource() }
     val tileInteraction = remember { MutableInteractionSource() }
     val isHovered by hoverInteraction.collectIsHoveredAsState()
     var menuOpen by remember(file.storedName) { mutableStateOf(false) }
-    val hasContextMenu = lanPeers.isNotEmpty() && onSendLanPeer != null
+    val hasContextMenu = onEmailFiles != null || (lanPeers.isNotEmpty() && onSendLanPeer != null)
     val spoken = spokenOf(file)
     val shape = RoundedCornerShape(CornerShapeMinSize)
     val inset by animateDpAsState(if (isChosen) 6.dp else 0.dp, tween(durationMillis = 140))
@@ -1445,15 +1458,17 @@ private fun MosaicTile(
                     onClick = open,
                 )
             }
-            val sendEntry = onSendLanPeer?.let { onSend ->
-                lanSendToPeerSubMenu(lanPeers, onSelectPeer = onSend)
-            }
+            val shareEntry = attachmentShareMenuEntry(
+                lanPeers = lanPeers,
+                onEmail = onEmailFiles,
+                onSendLanPeer = onSendLanPeer,
+            )
             val entries = buildList<NoteeMenuEntry> {
                 if (openEntry != null) {
                     add(openEntry)
-                    if (sendEntry != null) add(NoteeMenuEntry.Divider)
+                    if (shareEntry != null) add(NoteeMenuEntry.Divider)
                 }
-                if (sendEntry != null) add(sendEntry)
+                if (shareEntry != null) add(shareEntry)
             }
             NoteeMenu(
                 expanded = true,

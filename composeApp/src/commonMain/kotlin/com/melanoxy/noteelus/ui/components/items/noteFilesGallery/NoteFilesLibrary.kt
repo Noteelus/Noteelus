@@ -137,6 +137,8 @@ class GalleryLibrary(
     val lanPeers: StateFlow<List<LanPeer>> = MutableStateFlow(emptyList()),
     val onSendFilesToLanPeer: ((List<GalleryFile>, LanPeer) -> Unit)? = null,
     val onSendDiskFileToLanPeer: ((LanPeer) -> Unit)? = null,
+    // Native email sharing for one or more selected files from the Fichiers library
+    val onEmailFiles: ((List<GalleryFile>) -> Unit)? = null,
 ) {
     // The note open in the editor, when one is and it takes files: without it no « Ajouter à la note
     // ouverte » is drawn. Known once the files are read (its side of the border is read with them)

@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.services.PdfDocumentInfo
 import com.melanoxy.noteelus.data.services.PdfPageImage
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
+import com.melanoxy.noteelus.ui.components.items.drive.AttachmentShareIconButton
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.PictureLoad
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ExternalLink
@@ -234,6 +235,15 @@ internal fun NoteePdfCard(
                     iconSize = 15.dp,
                     tint = colors.textMuted,
                 )
+                if (!forExport) {
+                    AttachmentShareIconButton(
+                        lanPeers = uiState.lanPeers,
+                        onEmail = uiState.onEmailAttachment?.let { email -> { email(file) } },
+                        onSendLanPeer = uiState.onSendToLanPeer?.let { send -> { peer -> send(file, peer) } },
+                        tint = colors.textMuted,
+                        size = 28.dp,
+                    )
+                }
                 if (uiState.onSaveCopy != null) {
                     NoteeIconButton(
                         icon = ActionbarIconPack.Download,
