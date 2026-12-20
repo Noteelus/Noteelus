@@ -4,7 +4,7 @@
 #
 # Usage:
 #   tools/site/sync_public_repo.sh --dry-run    preview changes without pushing
-#   tools/site/sync_public_repo.sh --with-web   rebuild site/web/ first, then sync and push
+#   tools/site/sync_public_repo.sh --with-web   rebuild site/anywhere/ first, then sync and push
 #   tools/site/sync_public_repo.sh              sync, commit, and push to noteelus/noteelus.github.io
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -16,7 +16,7 @@ WITH_WEB=false
 for arg in "$@"; do
     case "$arg" in
         --dry-run) DRY_RUN=true ;;
-        --with-web) WITH_WEB=true ;;
+        --with-web|--with-anywhere) WITH_WEB=true ;;
     esac
 done
 
@@ -63,10 +63,10 @@ if ! git clone --depth 1 "$PUBLIC_REPO" "$WORK/public" 2>/dev/null; then
 fi
 
 # Mirror site/ into the cloned public repo while preserving .git.
-# If site/web/ was not built locally (it is gitignored), preserve any existing /web/ deployment.
+# If site/anywhere/ was not built locally (it is gitignored), preserve any existing /anywhere/ deployment.
 RSYNC_EXTRA=()
-if [ ! -f "$SITE_SRC/web/index.html" ]; then
-    RSYNC_EXTRA+=(--exclude 'web')
+if [ ! -f "$SITE_SRC/anywhere/index.html" ]; then
+    RSYNC_EXTRA+=(--exclude 'anywhere')
 fi
 rsync -av --delete --exclude '.git' --exclude '.DS_Store' "${RSYNC_EXTRA[@]}" "$SITE_SRC"/ "$WORK/public"/
 

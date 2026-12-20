@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds the production Compose Multiplatform WebAssembly bundle for Noteelus Anywhere
-# and stages static files into site/web/ (gitignored in the private repo, published to
-# https://noteelus.github.io/web/ via tools/site/sync_public_repo.sh).
+# and stages static files into site/anywhere/ (gitignored in the private repo, published to
+# https://noteelus.github.io/anywhere/ via tools/site/sync_public_repo.sh).
 #
 # Prerequisites in local.properties (or env vars):
 #   google.web.clientId=...   (or NOTEELUS_GOOGLE_WEB_CLIENT_ID)
@@ -13,7 +13,7 @@ echo "Building Noteelus Anywhere (wasmJsBrowserDistribution)..."
 ./gradlew :composeApp:wasmJsBrowserDistribution --no-daemon
 
 DIST_DIR="composeApp/build/dist/wasmJs/productionExecutable"
-OUT_DIR="site/web"
+OUT_DIR="site/anywhere"
 
 [ -d "$DIST_DIR" ] || { echo "Missing build output directory: $DIST_DIR"; exit 1; }
 
