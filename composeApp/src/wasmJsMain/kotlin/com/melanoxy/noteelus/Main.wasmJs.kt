@@ -9,6 +9,7 @@ import androidx.compose.ui.window.ComposeViewport
 import com.melanoxy.noteelus.data.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.DriveSyncState
+import com.melanoxy.noteelus.data.drive.clearAllWebStreams
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.DesktopLayout
 import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
@@ -112,6 +113,7 @@ fun main() {
             appScope.launch { runCatching { driveSync.flush() } }
         },
         onPageHideLock = {
+            runCatching { clearAllWebStreams() }
             appScope.launch { runCatching { vault?.lockAllUntilLocked() } }
         },
     )

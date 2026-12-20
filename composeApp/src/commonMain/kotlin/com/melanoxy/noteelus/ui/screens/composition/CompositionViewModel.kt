@@ -589,7 +589,7 @@ class CompositionViewModel(
                 viewModelScope.launch { sync.uploadSealedVideoPoster(containerUuid, storedName, replace = replace) }
             }
         },
-        openStream = if (platformIsWeb()) null else { storedName, sealedContainerUuid ->
+        openStream = { storedName, sealedContainerUuid ->
             driveSync?.openVideoStream(storedName, sealedContainerUuid)
         },
         onStreamFallback = { file ->
@@ -756,7 +756,7 @@ class CompositionViewModel(
                 }?.let {
                     calls.of2(item.key, "send lan") { file, peer -> sendAttachmentToLanPeer(file, openNoteId, peer) }
                 },
-                onPlayStream = if (isLanNote || platformIsWeb()) null else driveSync?.takeIf { item.uiState.kind == NoteeAttachmentKind.OnlineOnly }?.let {
+                onPlayStream = if (isLanNote) null else driveSync?.takeIf { item.uiState.kind == NoteeAttachmentKind.OnlineOnly }?.let {
                     calls.of1(item.key, "play stream") { file ->
                         viewModelScope.launch {
                             val noteId = noteEditorSession.editorStateFlow.value.noteId

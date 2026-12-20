@@ -17,6 +17,7 @@ import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.data.services.VideoPoster
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.uuidPartOf
+import com.melanoxy.noteelus.utils.platformIsWeb
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAudioState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteePlayback
@@ -201,7 +202,7 @@ internal class AttachmentActions(
                     val useRemoteStream = file.path.isEmpty() ||
                         (currentVault != null && currentVault.isSealedPath(file.path) && !currentVault.isSealedFilePresent(file.path))
                     created = if (useRemoteStream) {
-                        openStream?.invoke(file.name, sealedUuid)
+                        if (platformIsWeb()) null else openStream?.invoke(file.name, sealedUuid)
                     } else {
                         currentVault?.openSealedFileReader(file.path)?.asThreadSafeSource()
                     }
@@ -688,7 +689,7 @@ internal class AttachmentActions(
             }
         }
         if (file.path.isEmpty()) {
-            if (isSealed || openStream == null || !player().playsItself(file.name)) return null
+            if (platformIsWeb() || isSealed || openStream == null || !player().playsItself(file.name)) return null
             if (file.sizeBytes != null && file.sizeBytes > MAX_REMOTE_WAVEFORM_BYTES) return null
             if (file.name in failedRemoteWaveforms) return null
             return remoteWaveformPermits.withPermit {

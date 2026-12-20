@@ -10,6 +10,7 @@ import com.melanoxy.noteelus.data.agenda.WebCalendarAuth
 import com.melanoxy.noteelus.data.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveClient
 import com.melanoxy.noteelus.data.drive.WebDriveAuth
+import com.melanoxy.noteelus.data.drive.clearAllWebStreams
 import com.melanoxy.noteelus.data.drive.driveHttpClient
 import com.melanoxy.noteelus.data.lan.LanDirectDiskWriter
 import com.melanoxy.noteelus.data.lan.LanRoomKeyStore
@@ -132,6 +133,7 @@ actual fun platformModule() = module {
         WebDriveAuth(
             http = driveHttpClient(Js),
             onSignOutCleanup = {
+                runCatching { clearAllWebStreams() }
                 runCatching { koinScope.getOrNullIfOpen<ContainerVault>()?.lockAllUntilLocked() }
                 runCatching { koinScope.getOrNullIfOpen<WebCalendarAuth>()?.clearAll() }
                 runCatching { koinScope.getOrNullIfOpen<WebFileStorageManager>()?.wipeAll() }

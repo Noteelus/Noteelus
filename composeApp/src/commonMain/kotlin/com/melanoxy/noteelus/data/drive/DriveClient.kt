@@ -198,6 +198,9 @@ class DriveClient(
     // Builds another client sharing this HTTP engine & settings for a secondary DriveAuth account.
     fun withAuth(otherAuth: DriveAuth): DriveClient = DriveClient(http, otherAuth, pieceBytes, pause)
 
+    // Exposes a fresh OAuth token for same-origin RAM-only Web media streaming (stream-worker.js).
+    internal suspend fun accessToken(forceRefresh: Boolean = false): String? = auth.accessToken(forceRefresh)
+
     // Unauthenticated public downloader sharing this HTTP client/engine.
     fun publicDownloader(): PublicDriveDownloader = PublicDriveDownloader(http)
 

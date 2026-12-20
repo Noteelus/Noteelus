@@ -1,9 +1,14 @@
 package com.melanoxy.noteelus.data.drive
 
 import io.ktor.client.HttpClient
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -22,7 +27,7 @@ internal fun resolvedWebClientId(): String =
     jsRuntimeWebClientId().trim().ifEmpty { GOOGLE_WEB_CLIENT_ID.trim() }
 
 @OptIn(ExperimentalWasmJsInterop::class)
-private fun jsIsGisReady(): Boolean = js(
+internal fun jsIsGisReady(): Boolean = js(
     "(typeof window !== 'undefined' && typeof window.google !== 'undefined' && window.google.accounts && window.google.accounts.oauth2 && typeof window.google.accounts.oauth2.initTokenClient === 'function')"
 )
 
@@ -33,6 +38,7 @@ internal fun jsRequestGoogleAccessToken(
     prompt: String,
     loginHint: String,
     onResult: (token: String, expiresInSeconds: Int, error: String) -> Unit,
+    onLateToken: (token: String, expiresInSeconds: Int) -> Unit,
 ): Unit = js(
     """
     (function() {
@@ -41,24 +47,60 @@ internal fun jsRequestGoogleAccessToken(
                 onResult('', 0, 'gis_unavailable');
                 return;
             }
+            var gen = (window.__noteelusOAuthGen || 0) + 1;
+            window.__noteelusOAuthGen = gen;
             var settled = false;
+            var closedTimedOut = false;
+            var closeTimer = null;
+            var clearCloseTimer = function() {
+                if (closeTimer !== null) {
+                    clearTimeout(closeTimer);
+                    closeTimer = null;
+                }
+            };
             var cfg = {
                 client_id: clientId,
                 scope: scope,
                 callback: function(resp) {
-                    if (settled) return;
-                    settled = true;
+                    clearCloseTimer();
                     if (resp && resp.access_token) {
                         var exp = parseInt(resp.expires_in, 10);
-                        onResult(String(resp.access_token), isNaN(exp) ? 3500 : exp, '');
-                    } else {
-                        onResult('', 0, (resp && resp.error) ? String(resp.error) : 'no_token');
+                        var expVal = isNaN(exp) ? 3500 : exp;
+                        if (!settled) {
+                            settled = true;
+                            onResult(String(resp.access_token), expVal, '');
+                        } else if (closedTimedOut && window.__noteelusOAuthGen === gen) {
+                            // GIS occasionally delivers the token via postMessage >1s after its
+                            // popup.closed poller fired error_callback('popup_closed'). Recover it!
+                            closedTimedOut = false;
+                            try { onLateToken(String(resp.access_token), expVal); } catch (_) {}
+                        }
+                        return;
                     }
+                    if (settled) return;
+                    settled = true;
+                    onResult('', 0, (resp && resp.error) ? String(resp.error) : 'no_token');
                 },
                 error_callback: function(err) {
                     if (settled) return;
+                    var errType = (err && err.type) ? String(err.type) : 'popup_error';
+                    if (errType === 'popup_closed') {
+                        // Known GIS race: popup.closed polling often fires 50-800ms BEFORE the
+                        // OAuth postMessage delivers resp.access_token to callback(). Wait briefly
+                        // before treating the close as a user cancellation.
+                        if (closeTimer !== null) return;
+                        closeTimer = setTimeout(function() {
+                            closeTimer = null;
+                            if (settled) return;
+                            settled = true;
+                            closedTimedOut = true;
+                            onResult('', 0, 'popup_closed');
+                        }, 1200);
+                        return;
+                    }
+                    clearCloseTimer();
                     settled = true;
-                    onResult('', 0, (err && err.type) ? String(err.type) : 'popup_error');
+                    onResult('', 0, errType);
                 }
             };
             if (loginHint && loginHint.length > 0) cfg.hint = loginHint;
@@ -97,22 +139,32 @@ internal suspend fun requestWebOAuthToken(
     scope: String,
     prompt: String,
     loginHint: String = "",
+    onLateToken: ((token: String, expiresInSeconds: Int) -> Unit)? = null,
 ): WebTokenResponse {
     // Wait briefly if GIS script is still loading asynchronously
     var tries = 0
     while (!jsIsGisReady() && tries < 25) {
-        kotlinx.coroutines.delay(120)
+        delay(120)
         tries++
     }
     if (!jsIsGisReady()) {
         return WebTokenResponse("", 0, "gis_unavailable")
     }
     return suspendCancellableCoroutine { cont ->
-        jsRequestGoogleAccessToken(clientId, scope, prompt, loginHint) { token, expiresIn, error ->
-            if (cont.isActive) {
-                cont.resume(WebTokenResponse(token, expiresIn, error))
-            }
-        }
+        jsRequestGoogleAccessToken(
+            clientId = clientId,
+            scope = scope,
+            prompt = prompt,
+            loginHint = loginHint,
+            onResult = { token, expiresIn, error ->
+                if (cont.isActive) {
+                    cont.resume(WebTokenResponse(token, expiresIn, error))
+                }
+            },
+            onLateToken = { token, expiresIn ->
+                onLateToken?.invoke(token, expiresIn)
+            },
+        )
     }
 }
 
@@ -135,6 +187,7 @@ class WebDriveAuth(
     )
 
     private val mutex = Mutex()
+    private val lateTokenScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var primaryGrant: InMemoryGrant? = null
     private val secondaryGrants = linkedMapOf<String, InMemoryGrant>()
     private val secondaryViews = linkedMapOf<String, SecondaryWebDriveAuth>()
@@ -181,6 +234,33 @@ class WebDriveAuth(
         return null
     }
 
+    private suspend fun fetchAccountEmailWithRetry(accessToken: String): String? {
+        val backoffs = longArrayOf(0L, 250L, 600L)
+        for (waitMs in backoffs) {
+            if (waitMs > 0L) delay(waitMs)
+            val email = runCatching { driveAccountEmail(http, accessToken) }.getOrNull()
+            if (!email.isNullOrBlank()) return email
+        }
+        return null
+    }
+
+    private suspend fun completePrimarySignIn(accessToken: String, expiresInSeconds: Int): Boolean {
+        val email = fetchAccountEmailWithRetry(accessToken)
+        if (email.isNullOrBlank()) {
+            lastErrorMutable.value = "email_unavailable"
+            return false
+        }
+        val grant = InMemoryGrant(
+            email = email,
+            accessToken = accessToken,
+            expiresAtMillis = nowMillis() + expiresInSeconds * 1000L,
+        )
+        mutex.withLock { primaryGrant = grant }
+        lastErrorMutable.value = null
+        accountMutable.value = DriveAccount.SignedIn(email)
+        return true
+    }
+
     override suspend fun signIn() {
         val clientId = clientIdProvider()
         if (clientId.isBlank()) {
@@ -194,6 +274,14 @@ class WebDriveAuth(
             scope = DRIVE_FILE_SCOPE,
             prompt = if (hint.isBlank()) "select_account" else "",
             loginHint = hint,
+            onLateToken = { lateToken, lateExpiresIn ->
+                lateTokenScope.launch {
+                    val current = accountMutable.value
+                    if (current is DriveAccount.SignedOut || current is DriveAccount.MustReconnect) {
+                        completePrimarySignIn(lateToken, lateExpiresIn)
+                    }
+                }
+            },
         )
         if (resp.accessToken.isBlank()) {
             if (resp.error != "popup_closed" && resp.error != "access_denied") {
@@ -201,18 +289,7 @@ class WebDriveAuth(
             }
             return
         }
-        val email = runCatching { driveAccountEmail(http, resp.accessToken) }.getOrNull()
-        if (email.isNullOrBlank()) {
-            lastErrorMutable.value = "email_unavailable"
-            return
-        }
-        val grant = InMemoryGrant(
-            email = email,
-            accessToken = resp.accessToken,
-            expiresAtMillis = nowMillis() + resp.expiresInSeconds * 1000L,
-        )
-        mutex.withLock { primaryGrant = grant }
-        accountMutable.value = DriveAccount.SignedIn(email)
+        completePrimarySignIn(resp.accessToken, resp.expiresInSeconds)
     }
 
     override suspend fun signInSecondary(): String? {

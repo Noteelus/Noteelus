@@ -615,6 +615,12 @@ class ContainerVault(
     // The open key of a container, during its lock too: what the lock saves is still sealed
     internal suspend fun keyOf(containerUuid: String): ContainerKey? = mutex.withLock { keys[containerUuid] }
 
+    // Copies the open container key bytes for transient hand-off to Web's RAM-only stream-worker.js
+    // (which derives a non-extractable file CryptoKey and immediately zeroes the transferred buffer).
+    // Caller must wipe the returned ByteArray in a finally block.
+    internal suspend fun copyContainerKeyBytes(containerUuid: String): ByteArray? =
+        keyOf(containerUuid)?.withBytes { it.copyOf() }
+
     // The encrypted container of a place, null for a plain one
     suspend fun containerOf(place: NotePlace): ContainerEntity? = when (place) {
         is NotePlace.Folder -> dao.encryptedContainerOfFolder(place.folderId)

@@ -13,6 +13,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
+import com.melanoxy.noteelus.data.drive.DirectUrlByteSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okio.Path.Companion.toPath
@@ -481,12 +482,15 @@ class WebVideoPlayer : VideoPlayer {
     }
 
     @OptIn(ExperimentalWasmJsInterop::class)
-    private suspend fun loadFromBlobUrl(blobUrl: String): Video {
+    private suspend fun loadFromUrl(
+        mediaUrl: String,
+        onRelease: () -> Unit,
+    ): Video {
         var endedCallback: (() -> Unit)? = null
         val result = try {
             suspendCancellableCoroutine<QuadVideoMeta> { cont ->
                 jsCreateVideoElement(
-                    blobUrl = blobUrl,
+                    blobUrl = mediaUrl,
                     onReady = { element, w, h, durMs ->
                         if (cont.isActive) {
                             cont.resume(QuadVideoMeta(element, w, h, durMs.roundToLong().coerceAtLeast(0L)))
@@ -499,10 +503,10 @@ class WebVideoPlayer : VideoPlayer {
                 )
             }
         } catch (t: Throwable) {
-            jsRevokeBlobUrl(blobUrl)
+            runCatching { onRelease() }
             throw t
         }
-        return WebHtmlVideo(result.element, blobUrl, result.width, result.height, result.durationMillis).also { vid ->
+        return WebHtmlVideo(result.element, onRelease, result.width, result.height, result.durationMillis).also { vid ->
             endedCallback = { vid.markEnded() }
         }
     }
@@ -525,6 +529,13 @@ class WebVideoPlayer : VideoPlayer {
         maxWidth: Int,
         atMillis: Long,
     ): VideoPoster? {
+        if (source is DirectUrlByteSource) {
+            return try {
+                posterFromBlobUrl(source.streamUrl, maxWidth, atMillis)
+            } finally {
+                runCatching { source.close() }
+            }
+        }
         val blobUrl = randomAccessSourceToBlobUrl(source, mimeTypeForFileName(name))
         return try {
             posterFromBlobUrl(blobUrl, maxWidth, atMillis)
@@ -538,13 +549,16 @@ class WebVideoPlayer : VideoPlayer {
         val bytes = webInMemoryFileSystem.readBytesRefOrNull(path.toPath())
             ?: throw IllegalStateException("Video file not in memory: $path")
         val blobUrl = bytes.toBlobUrlChunked(mimeTypeForFileName(path))
-        return loadFromBlobUrl(blobUrl)
+        return loadFromUrl(blobUrl) { jsRevokeBlobUrl(blobUrl) }
     }
 
     @OptIn(ExperimentalWasmJsInterop::class)
     override suspend fun loadStream(name: String, source: RandomAccessByteSource, sourcePath: String?): Video {
+        if (source is DirectUrlByteSource) {
+            return loadFromUrl(source.streamUrl) { runCatching { source.close() } }
+        }
         val blobUrl = randomAccessSourceToBlobUrl(source, mimeTypeForFileName(name))
-        return loadFromBlobUrl(blobUrl)
+        return loadFromUrl(blobUrl) { jsRevokeBlobUrl(blobUrl) }
     }
 
     @OptIn(ExperimentalWasmJsInterop::class)
@@ -559,7 +573,7 @@ class WebVideoPlayer : VideoPlayer {
 @OptIn(ExperimentalWasmJsInterop::class)
 private class WebHtmlVideo(
     private val video: JsAny,
-    private val blobUrl: String,
+    private val onRelease: () -> Unit,
     override val width: Int,
     override val height: Int,
     private val initialDurationMillis: Long,
@@ -684,6 +698,6 @@ private class WebHtmlVideo(
         released = true
         playRequested = false
         jsVideoRelease(video)
-        jsRevokeBlobUrl(blobUrl)
+        runCatching { onRelease() }
     }
 }

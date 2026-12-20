@@ -51,7 +51,10 @@ import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.NoteeManagerImpl
 import com.melanoxy.noteelus.data.services.NoteFiles
+import com.melanoxy.noteelus.data.drive.revokeWebSealedStreams
 import com.melanoxy.noteelus.data.services.addRamPictures
+import com.melanoxy.noteelus.data.services.addWebImageDecoder
+import com.melanoxy.noteelus.data.services.configureWebImageLoader
 import com.melanoxy.noteelus.utils.platformIsWeb
 import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.services.SoundPlayer
@@ -179,12 +182,22 @@ val repositoryModule = module {
             // what Coil keeps of it decoded goes at the lock
             var imageLoader: ImageLoader? = null
             SingletonImageLoader.setSafe { context ->
-                ImageLoader.Builder(context).components {
-                    addSealedPictures(vault)
-                    if (platformIsWeb()) addRamPictures(vault::isSealedPath)
-                }.build().also { imageLoader = it }
+                ImageLoader.Builder(context)
+                    .apply { if (platformIsWeb()) configureWebImageLoader() }
+                    .components {
+                        addSealedPictures(vault)
+                        if (platformIsWeb()) {
+                            addRamPictures(vault::isSealedPath)
+                            addWebImageDecoder()
+                        }
+                    }
+                    .build()
+                    .also { imageLoader = it }
             }
-            vault.onLock { imageLoader?.memoryCache?.clear() }
+            vault.onLock { locked ->
+                imageLoader?.memoryCache?.clear()
+                revokeWebSealedStreams(locked.uuid)
+            }
             // Tried again while the app stays locked: listen immediately without waiting for cleanUpFiles()
             get<CoroutineScope>().launch {
                 koinScope.getOrNullIfOpen<AppLock>()?.state?.map { it.isLocked }?.distinctUntilChanged()?.collectLatest { isLocked ->

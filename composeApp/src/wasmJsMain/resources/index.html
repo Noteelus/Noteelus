@@ -88,6 +88,14 @@
                 setTimeout(function() { if (el.parentNode) el.parentNode.removeChild(el); }, 300);
             }
         };
+        if ('serviceWorker' in navigator) {
+            window.__noteelusStreamSwReady = navigator.serviceWorker
+                .register('./stream-worker.js', { scope: './' })
+                .then(function(reg) {
+                    return navigator.serviceWorker.ready.then(function() { return reg; });
+                })
+                .catch(function() { return null; });
+        }
     </script>
     <script src="noteelus.js"></script>
 </body>

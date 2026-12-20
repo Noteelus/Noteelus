@@ -1973,7 +1973,6 @@ internal class DriveAttachments(
         storedName: String,
         sealedContainerUuid: String? = null,
     ): com.melanoxy.noteelus.data.cipher.RandomAccessByteSource? {
-        if (platformIsWeb()) return null
         val ext = AppDiagnostics.safeExtensionOf(storedName)
         if (sealedContainerUuid != null) {
             val vault = vault ?: run {
@@ -2004,6 +2003,22 @@ internal class DriveAttachments(
                 triedSizedIds += remote.id
                 sawSizedCopy = true
                 updateSealedRemoteAttachments { it + (storedName to DriveAttachmentInfo(storedName, sealedSize)) }
+                if (platformIsWeb()) {
+                    val webStream = openWebSealedDriveStream(
+                        fileId = remote.id,
+                        storedName = storedName,
+                        sealedSize = sealedSize,
+                        containerUuid = ownerContainerUuid,
+                        fileUuid = fileUuid,
+                        keyBytesProvider = { vault.copyContainerKeyBytes(ownerContainerUuid) },
+                        tokenProvider = { forceRefresh -> drive.accessToken(forceRefresh) },
+                    )
+                    if (webStream != null) {
+                        vault.clearDamagedFile(ownerContainerUuid, storedName)
+                        return webStream
+                    }
+                    return null
+                }
                 val raw = openDriveRangeSource(drive, remote.id, sealedSize) ?: return null
                 val reader = vault.openSealedFileReader(ownerContainerUuid, storedName, raw)
                 if (reader != null) {
@@ -2105,6 +2120,14 @@ internal class DriveAttachments(
                     updatePlainRemoteAttachments {
                         it + (storedName to DriveAttachmentInfo(storedName, plainSize, plainRemote.thumbnailLink ?: it[storedName]?.thumbnailLink))
                     }
+                    if (platformIsWeb()) {
+                        return openWebPlainDriveStream(
+                            fileId = plainRemote.id,
+                            storedName = storedName,
+                            size = plainSize,
+                            tokenProvider = { forceRefresh -> drive.accessToken(forceRefresh) },
+                        )
+                    }
                     return openDriveRangeSource(drive, plainRemote.id, plainSize)
                 }
             }
@@ -2142,6 +2165,14 @@ internal class DriveAttachments(
         }
         updatePlainRemoteAttachments {
             it + (storedName to DriveAttachmentInfo(storedName, size, remote.thumbnailLink ?: it[storedName]?.thumbnailLink))
+        }
+        if (platformIsWeb()) {
+            return openWebPlainDriveStream(
+                fileId = remote.id,
+                storedName = storedName,
+                size = size,
+                tokenProvider = { forceRefresh -> drive.accessToken(forceRefresh) },
+            )
         }
         return openDriveRangeSource(drive, remote.id, size)
     }

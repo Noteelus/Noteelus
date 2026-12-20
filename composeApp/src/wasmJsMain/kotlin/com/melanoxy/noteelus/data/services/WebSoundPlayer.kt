@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.data.services
 
 import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
+import com.melanoxy.noteelus.data.drive.DirectUrlByteSource
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okio.Path.Companion.toPath
 import kotlin.coroutines.resume
@@ -257,12 +258,15 @@ class WebSoundPlayer : SoundPlayer {
     override val supportsStreaming: Boolean = true
 
     @OptIn(ExperimentalWasmJsInterop::class)
-    private suspend fun loadFromBlobUrl(blobUrl: String): Sound {
+    private suspend fun loadFromUrl(
+        mediaUrl: String,
+        onRelease: () -> Unit,
+    ): Sound {
         var endedCallback: (() -> Unit)? = null
         val (element, initialDurationMs) = try {
             suspendCancellableCoroutine<Pair<JsAny, Long>> { cont ->
                 jsCreateAudioElement(
-                    blobUrl = blobUrl,
+                    blobUrl = mediaUrl,
                     onReady = { audio, durMs ->
                         if (cont.isActive) cont.resume(audio to durMs.roundToLong())
                     },
@@ -273,10 +277,10 @@ class WebSoundPlayer : SoundPlayer {
                 )
             }
         } catch (t: Throwable) {
-            jsRevokeBlobUrl(blobUrl)
+            runCatching { onRelease() }
             throw t
         }
-        return WebHtmlSound(element, blobUrl, initialDurationMs).also { sound ->
+        return WebHtmlSound(element, onRelease, initialDurationMs).also { sound ->
             endedCallback = { sound.markEnded() }
         }
     }
@@ -286,13 +290,16 @@ class WebSoundPlayer : SoundPlayer {
         val bytes = webInMemoryFileSystem.readBytesRefOrNull(path.toPath())
             ?: throw IllegalStateException("Audio file not in memory: $path")
         val blobUrl = bytes.toBlobUrlChunked(mimeTypeForFileName(path))
-        return loadFromBlobUrl(blobUrl)
+        return loadFromUrl(blobUrl) { jsRevokeBlobUrl(blobUrl) }
     }
 
     @OptIn(ExperimentalWasmJsInterop::class)
     override suspend fun loadStream(name: String, source: RandomAccessByteSource, sourcePath: String?): Sound {
+        if (source is DirectUrlByteSource) {
+            return loadFromUrl(source.streamUrl) { runCatching { source.close() } }
+        }
         val blobUrl = randomAccessSourceToBlobUrl(source, mimeTypeForFileName(name))
-        return loadFromBlobUrl(blobUrl)
+        return loadFromUrl(blobUrl) { jsRevokeBlobUrl(blobUrl) }
     }
 
     @OptIn(ExperimentalWasmJsInterop::class)
@@ -313,7 +320,7 @@ class WebSoundPlayer : SoundPlayer {
 @OptIn(ExperimentalWasmJsInterop::class)
 private class WebHtmlSound(
     private val audio: JsAny,
-    private val blobUrl: String,
+    private val onRelease: () -> Unit,
     private val initialDurationMillis: Long,
 ) : Sound {
     private var released = false
@@ -375,6 +382,6 @@ private class WebHtmlSound(
         released = true
         playRequested = false
         jsAudioRelease(audio)
-        jsRevokeBlobUrl(blobUrl)
+        runCatching { onRelease() }
     }
 }

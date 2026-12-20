@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,9 +41,12 @@ import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.drive.DriveAccount
 import com.melanoxy.noteelus.data.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.WebDriveAuth
+import com.melanoxy.noteelus.data.drive.jsIsGisReady
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.noteelus_app_icon
@@ -75,6 +79,17 @@ fun WebAuthGate(
     val isDark = isSystemInDarkTheme()
     val scope = rememberCoroutineScope()
     var signingIn by remember { mutableStateOf(false) }
+    var gisReady by remember { mutableStateOf(jsIsGisReady()) }
+    LaunchedEffect(Unit) {
+        var attempts = 0
+        while (!gisReady && attempts < 40) {
+            delay(75)
+            gisReady = jsIsGisReady()
+            attempts++
+        }
+        // Always unlock the button after 3s even if GIS failed to load so signIn() can report the error.
+        gisReady = true
+    }
     val webAuth = driveAuth as? WebDriveAuth
     val lastError by remember(webAuth) {
         webAuth?.lastError ?: kotlinx.coroutines.flow.MutableStateFlow(null)
@@ -141,7 +156,9 @@ fun WebAuthGate(
                         onClick = {
                             if (!signingIn && isConfigured) {
                                 signingIn = true
-                                scope.launch {
+                                // Launch UNDISPATCHED so GIS requestAccessToken() runs synchronously
+                                // inside the browser pointerup/click user gesture (preventing popup blocks).
+                                scope.launch(start = CoroutineStart.UNDISPATCHED) {
                                     try {
                                         driveAuth.signIn()
                                     } finally {
@@ -150,7 +167,7 @@ fun WebAuthGate(
                                 }
                             }
                         },
-                        enabled = isConfigured && !signingIn,
+                        enabled = isConfigured && gisReady && !signingIn,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp),
