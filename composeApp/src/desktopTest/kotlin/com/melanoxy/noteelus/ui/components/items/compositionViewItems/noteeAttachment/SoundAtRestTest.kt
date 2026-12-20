@@ -12,6 +12,7 @@ import noteelus.composeapp.generated.resources.note_details_action_download_loca
 import org.jetbrains.compose.resources.getString
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -83,7 +84,7 @@ class SoundAtRestTest {
             Thread.sleep(200)
             scene.renderFrame()
             val texts = scene.texts.map { it.first }
-            assertTrue("3:42" in texts, "expected resting duration 3:42 in $texts")
+            assertEquals(1, texts.count { it == "3:42" }, "expected resting duration 3:42 exactly once in $texts")
         }
     }
 
@@ -120,8 +121,9 @@ class SoundAtRestTest {
             scene.renderFrame()
             val texts = scene.texts.map { it.first }
             assertFalse(suppressedHint in texts, "idle cloud card should not cover waveform with stream hint pill: $texts")
-            assertTrue("3:42" in texts, "expected duration 3:42 in $texts")
-            assertTrue(texts.any { "Drive" in it && "MP3" in it }, "expected Drive · MP3 subtitle in $texts")
+            assertEquals(1, texts.count { it == "3:42" }, "expected duration 3:42 exactly once in $texts")
+            assertTrue(expectedDownloadDesc in texts, "expected keep-local pill '$expectedDownloadDesc' in $texts")
+            assertTrue(texts.any { "MP3" in it }, "expected MP3 subtitle in $texts")
             assertTrue(scene.boundsOf { node ->
                 androidx.compose.ui.semantics.SemanticsProperties.ContentDescription.let { prop ->
                     node.config.contains(prop) && node.config[prop].contains(expectedDownloadDesc)

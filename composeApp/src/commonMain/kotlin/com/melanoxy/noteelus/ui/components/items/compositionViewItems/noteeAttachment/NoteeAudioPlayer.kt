@@ -187,6 +187,8 @@ internal fun NoteeAudioPlayer(
     }
     val localMetaText = if (sizeText != null) "$extLabel · $sizeText" else extLabel
     val onlineMetaText = listOfNotNull("Drive", extLabel, sizeText, onlineStatusLabel).joinToString(" · ")
+    val onlineShortMetaText = listOfNotNull(extLabel, sizeText, onlineStatusLabel).joinToString(" · ")
+    val hasWaveformRuler = !forExport && lengthMillis != null && lengthMillis >= 10_000L
 
     val playAction: () -> Unit = {
         if (isOnlineOnly && own == null) {
@@ -286,21 +288,64 @@ internal fun NoteeAudioPlayer(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        if (isOnlineOnly) {
-                            Icon(
-                                imageVector = ActionbarIconPack.Cloud,
-                                contentDescription = null,
-                                tint = colors.textMuted,
-                                modifier = Modifier.size(13.dp),
+                        if (isOnlineOnly && uiState.onDownloadLocal != null && !forExport) {
+                            val keepLocalLabel = stringResource(Res.string.note_details_action_download_local)
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(colors.link.copy(alpha = if (colors.isDark) 0.15f else 0.12f))
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .semantics { contentDescription = keepLocalLabel }
+                                    .clickable(role = Role.Button) { uiState.onDownloadLocal.invoke(file) }
+                                    .padding(horizontal = 7.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = ActionbarIconPack.CloudDownload,
+                                    contentDescription = null,
+                                    tint = colors.link,
+                                    modifier = Modifier.size(12.dp),
+                                )
+                                Text(
+                                    text = keepLocalLabel,
+                                    color = colors.link,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium),
+                                )
+                            }
+                            Text(
+                                text = "·",
+                                color = colors.textHint,
+                                maxLines = 1,
+                                softWrap = false,
+                                style = NoteeStyle().copy(fontSize = SmallTextSize),
+                            )
+                            Text(
+                                text = onlineShortMetaText,
+                                color = colors.textMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Normal),
+                            )
+                        } else {
+                            if (isOnlineOnly) {
+                                Icon(
+                                    imageVector = ActionbarIconPack.Cloud,
+                                    contentDescription = null,
+                                    tint = colors.textMuted,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                            }
+                            Text(
+                                text = if (isOnlineOnly) onlineMetaText else localMetaText,
+                                color = colors.textMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Normal),
                             )
                         }
-                        Text(
-                            text = if (isOnlineOnly) onlineMetaText else localMetaText,
-                            color = colors.textMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Normal),
-                        )
                     }
                 }
 
@@ -336,17 +381,38 @@ internal fun NoteeAudioPlayer(
                         own != null && !isLoading -> {
                             val totalMs = own.durationMillis.coerceAtLeast(0L)
                             if (own.hasEnded) {
-                                Text(
-                                    text = noteeTimeOf(totalMs),
-                                    color = colors.textMuted,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    style = NoteeStyle().copy(
-                                        fontSize = SmallTextSize,
-                                        fontWeight = FontWeight.Medium,
-                                        fontFeatureSettings = "tnum",
-                                    ),
-                                )
+                                if (!hasWaveformRuler) {
+                                    Text(
+                                        text = noteeTimeOf(totalMs),
+                                        color = colors.textMuted,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        style = NoteeStyle().copy(
+                                            fontSize = SmallTextSize,
+                                            fontWeight = FontWeight.Medium,
+                                            fontFeatureSettings = "tnum",
+                                        ),
+                                    )
+                                }
+                            } else if (hasWaveformRuler) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(colors.accent.copy(alpha = 0.14f))
+                                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                                ) {
+                                    Text(
+                                        text = noteeTimeOf(displayedPositionMillis),
+                                        color = colors.accent,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        style = NoteeStyle().copy(
+                                            fontSize = SmallTextSize,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontFeatureSettings = "tnum",
+                                        ),
+                                    )
+                                }
                             } else {
                                 Text(
                                     text = buildAnnotatedString {
@@ -367,7 +433,7 @@ internal fun NoteeAudioPlayer(
                                 )
                             }
                         }
-                        lengthMillis != null && lengthMillis > 0L -> {
+                        lengthMillis != null && lengthMillis > 0L && !hasWaveformRuler -> {
                             Text(
                                 text = noteeTimeOf(lengthMillis),
                                 color = colors.textMuted,
@@ -383,43 +449,39 @@ internal fun NoteeAudioPlayer(
                     }
                 }
 
-                if (!forExport && uiState.playsItself) {
-                    NoteeIconButton(
-                        icon = ActionbarIconPack.Repeat,
-                        onClick = uiState.onToggleLoop,
-                        tooltip = if (audio.isLooping) Res.string.composition_audio_repeat_off else Res.string.composition_audio_repeat,
-                        isSelected = audio.isLooping,
-                        size = 26.dp,
-                        iconSize = 15.dp,
-                        tint = if (audio.isLooping) colors.accent else colors.textMuted,
-                        modifier = if (audio.isLooping) {
-                            Modifier.clip(RoundedCornerShape(6.dp)).background(colors.accent.copy(alpha = 0.14f))
-                        } else {
-                            Modifier
-                        },
-                    )
-                }
+                if (!forExport && (uiState.playsItself || uiState.onSaveCopy != null)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        if (uiState.playsItself) {
+                            NoteeIconButton(
+                                icon = ActionbarIconPack.Repeat,
+                                onClick = uiState.onToggleLoop,
+                                tooltip = if (audio.isLooping) Res.string.composition_audio_repeat_off else Res.string.composition_audio_repeat,
+                                isSelected = audio.isLooping,
+                                size = 28.dp,
+                                iconSize = 15.dp,
+                                tint = if (audio.isLooping) colors.accent else colors.textMuted,
+                                modifier = if (audio.isLooping) {
+                                    Modifier.clip(RoundedCornerShape(6.dp)).background(colors.accent.copy(alpha = 0.14f))
+                                } else {
+                                    Modifier
+                                },
+                            )
+                        }
 
-                if (!forExport && isOnlineOnly && uiState.onDownloadLocal != null) {
-                    NoteeIconButton(
-                        icon = ActionbarIconPack.CloudDownload,
-                        onClick = { uiState.onDownloadLocal.invoke(file) },
-                        tooltip = Res.string.note_details_action_download_local,
-                        size = 26.dp,
-                        iconSize = 15.dp,
-                        tint = colors.icon,
-                    )
-                }
-
-                if (!forExport && uiState.onSaveCopy != null) {
-                    NoteeIconButton(
-                        icon = ActionbarIconPack.Download,
-                        onClick = { uiState.onSaveCopy.invoke(file) },
-                        tooltip = Res.string.note_details_action_save_copy,
-                        size = 26.dp,
-                        iconSize = 15.dp,
-                        tint = colors.textMuted,
-                    )
+                        if (uiState.onSaveCopy != null) {
+                            NoteeIconButton(
+                                icon = ActionbarIconPack.Download,
+                                onClick = { uiState.onSaveCopy.invoke(file) },
+                                tooltip = Res.string.note_details_action_save_copy,
+                                size = 28.dp,
+                                iconSize = 15.dp,
+                                tint = colors.textMuted,
+                            )
+                        }
+                    }
                 }
             }
 
