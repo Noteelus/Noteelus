@@ -10,6 +10,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.note.mediaStorageMode
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
 import com.melanoxy.noteelus.data.services.evictedLocalFiles
+import noteelus.composeapp.generated.resources.snackbar_attachment_open_failed
 import noteelus.composeapp.generated.resources.snackbar_media_download_failed
 import noteelus.composeapp.generated.resources.snackbar_media_downloaded_local
 import com.melanoxy.noteelus.notee.noteeShownCaretIfInBlock
@@ -593,9 +594,15 @@ class CompositionViewModel(
             driveSync?.openVideoStream(storedName, sealedContainerUuid)
         },
         onStreamFallback = { file ->
-            driveSync?.let { sync ->
-                pendingTempOpenName = file.name
-                sync.fetchTempAttachments(setOf(file.name))
+            // On Web (RAM-only Wasm heap), never fall back to full in-memory download for very large
+            // media (> 64 MiB), which would overflow Wasm linear memory.
+            if (platformIsWeb() && (file.sizeBytes ?: 0L) > 64L * 1024L * 1024L) {
+                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_attachment_open_failed))
+            } else {
+                driveSync?.let { sync ->
+                    pendingTempOpenName = file.name
+                    sync.fetchTempAttachments(setOf(file.name))
+                }
             }
         },
         onSealedFileDamaged = { containerUuid, storedName ->

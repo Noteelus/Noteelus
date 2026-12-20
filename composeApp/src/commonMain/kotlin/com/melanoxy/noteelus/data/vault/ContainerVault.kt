@@ -2937,29 +2937,61 @@ class ContainerVault(
 
     // A picture or sealed video poster, opened in memory only once the whole file is checked, for Coil:
     // never a file in clear. null while its container is locked, or when it is damaged
-    suspend fun openPicture(path: String): ByteArray? {
-        val files = files ?: return null
-        val cipher = cipher ?: return null
+    suspend fun openPicture(path: String): ByteArray? = openPictureWithReason(path).first
+
+    internal suspend fun openPictureWithReason(path: String): Pair<ByteArray?, String> {
+        val files = files ?: return null to "no_files"
+        val cipher = cipher ?: return null to "no_cipher"
         files.sealedPosterShownAt(path)?.let { (containerUuid, storedName) ->
-            val key = keyOf(containerUuid) ?: return null
-            val uuid = uuidPartOf(storedName) ?: return null
+            val key = keyOf(containerUuid) ?: return null to "poster_container_locked"
+            val uuid = uuidPartOf(storedName) ?: return null to "poster_bad_uuid"
             val posterFile = files.sealedPosterOf(containerUuid, uuid)
-            if (!files.exists(posterFile)) return null
-            return withContext(Dispatchers.Default) {
-                runCatching {
+            if (!files.exists(posterFile)) return null to "poster_missing"
+            val result = withContext(Dispatchers.Default) {
+                try {
                     val bytes = files.readBytes(posterFile)
-                    (cipher.open(key, PieceKind.FilePoster, uuid, bytes) as? PieceOpening.Opened)?.bytes
-                }.getOrNull()
-            }?.takeIf { keyOf(containerUuid) != null }
+                    when (val opened = cipher.open(key, PieceKind.FilePoster, uuid, bytes)) {
+                        is PieceOpening.Opened -> opened.bytes to "ok"
+                        PieceOpening.Damaged -> null to "poster_damaged(size=${bytes.size})"
+                        PieceOpening.NewerFormat -> null to "poster_newer_format"
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (t: Throwable) {
+                    null to "poster_exception:${t::class.simpleName}:${t.message}"
+                }
+            }
+            return if (result.first != null && keyOf(containerUuid) != null) result else (null to if (result.first != null) "locked_during_open" else result.second)
         }
-        val (containerUuid, storedName) = files.sealedFileShownAt(path) ?: return null
-        val key = keyOf(containerUuid) ?: return null
-        val sealedFile = files.sealedFile(containerUuid, storedName) ?: return null
-        return withContext(Dispatchers.Default) {
-            runCatching {
-                files.read(sealedFile) { source -> cipher.openFileInMemory(key, checkNotNull(uuidPartOf(storedName)), source) }
-            }.getOrNull()?.let { (it as? PieceOpening.Opened)?.bytes }
-        }?.takeIf { keyOf(containerUuid) != null }
+        val (containerUuid, storedName) = files.sealedFileShownAt(path) ?: return null to "bad_shown_path"
+        val key = keyOf(containerUuid) ?: return null to "container_locked"
+        val sealedFile = files.sealedFile(containerUuid, storedName) ?: return null to "bad_sealed_path"
+        if (!files.exists(sealedFile)) return null to "missing_sealed_file"
+        val result = withContext(Dispatchers.Default) {
+            try {
+                when (val opened = files.read(sealedFile) { source -> cipher.openFileInMemory(key, checkNotNull(uuidPartOf(storedName)), source) }) {
+                    is PieceOpening.Opened -> opened.bytes to "ok"
+                    PieceOpening.Damaged -> {
+                        val sz = files.size(sealedFile) ?: -1L
+                        val head = runCatching {
+                            val buf = ByteArray(8)
+                            val n = files.read(sealedFile) { s -> s.read(buf, 0, buf.size) }
+                            if (n > 0) buf.copyOf(n).joinToString("") { b ->
+                                val v = b.toInt() and 0xFF
+                                "0123456789abcdef"[v ushr 4].toString() + "0123456789abcdef"[v and 0xF]
+                            } else "empty"
+                        }.getOrDefault("err")
+                        null to "damaged(size=$sz,head=$head)"
+                    }
+                    PieceOpening.NewerFormat -> null to "newer_format"
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                null to "exception:${t::class.simpleName}:${t.message}"
+            }
+        }
+        return if (result.first != null && keyOf(containerUuid) != null) result else (null to if (result.first != null) "locked_during_open" else result.second)
     }
 
     internal suspend fun openSealedBytesFromPath(

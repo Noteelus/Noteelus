@@ -31,8 +31,9 @@ private object SealedPictureKeyer : Keyer<SealedPicture> {
 private class SealedPictureFetcher(private val vault: ContainerVault, private val picture: SealedPicture) : Fetcher {
     // Locked or damaged, the picture fails to load as a missing file would
     override suspend fun fetch(): FetchResult {
-        val bytes = vault.openPicture(picture.path) ?: throw IllegalStateException("the picture does not open")
-        return SourceFetchResult(ImageSource(Buffer().write(bytes), platformFileSystem), null, DataSource.MEMORY)
+        val (bytes, reason) = vault.openPictureWithReason(picture.path)
+        val opened = bytes ?: throw IllegalStateException("the picture does not open ($reason)")
+        return SourceFetchResult(ImageSource(Buffer().write(opened), platformFileSystem), null, DataSource.MEMORY)
     }
 
     class Factory(private val vault: ContainerVault) : Fetcher.Factory<SealedPicture> {

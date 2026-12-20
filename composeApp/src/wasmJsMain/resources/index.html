@@ -90,8 +90,9 @@
         };
         if ('serviceWorker' in navigator) {
             window.__noteelusStreamSwReady = navigator.serviceWorker
-                .register('./stream-worker.js', { scope: './' })
+                .register('./stream-worker.js?v=2', { scope: './', updateViaCache: 'none' })
                 .then(function(reg) {
+                    try { reg.update().catch(function(){}); } catch (_) {}
                     return navigator.serviceWorker.ready.then(function() { return reg; });
                 })
                 .catch(function() { return null; });

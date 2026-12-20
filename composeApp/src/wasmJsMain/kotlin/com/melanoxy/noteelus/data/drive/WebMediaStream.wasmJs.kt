@@ -99,7 +99,7 @@ private fun jsEnsureStreamWorkerReady(onDone: (Boolean) -> Unit): Unit = js(
                 }, 2500);
             };
             var readyP = window.__noteelusStreamSwReady || navigator.serviceWorker
-                .register('./stream-worker.js', { scope: './' })
+                .register('./stream-worker.js?v=2', { scope: './', updateViaCache: 'none' })
                 .then(function(reg) {
                     return navigator.serviceWorker.ready.then(function() { return reg; });
                 });
@@ -176,7 +176,10 @@ private fun jsRegisterSealedStream(
                 clearTimeout(timer);
                 var d = ev && ev.data;
                 if (d && d.ok) onDone(true, Number(d.plainSize) || 0);
-                else onDone(false, 0);
+                else {
+                    try { console.warn('[Noteelus Stream] register-sealed rejected:', d && d.error); } catch (_) {}
+                    onDone(false, 0);
+                }
             };
             ctrl.postMessage({
                 type: 'register-sealed',
@@ -188,7 +191,8 @@ private fun jsRegisterSealedStream(
                 containerUuid: containerUuid,
                 binding: binding,
                 keyBytes: keyBytes
-            }, [ch.port2, keyBytes.buffer]);
+            }, [ch.port2]);
+            try { if (keyBytes && keyBytes.fill) keyBytes.fill(0); } catch (_) {}
         } catch (_) {
             try { if (keyBytes && keyBytes.fill) keyBytes.fill(0); } catch (__) {}
             onDone(false, 0);

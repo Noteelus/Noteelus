@@ -9,9 +9,9 @@ const CHUNK_BYTES = 65536;          // 64 KiB plaintext chunk (SealedFileStream.
 const TAG_BYTES = 16;               // AES-GCM 128-bit auth tag
 const SEALED_CHUNK_BYTES = CHUNK_BYTES + TAG_BYTES; // 65552 bytes
 const FILE_HEADER_BYTES = 28;       // "NEF1"(4) + version(1) + salt(16) + prefix(7)
-const DEFAULT_RANGE_WINDOW = 2 * 1024 * 1024; // 2 MiB progressive response window
-const MAX_RANGE_WINDOW = 4 * 1024 * 1024;     // 4 MiB hard cap per single HTTP 206 response
-const MAX_CACHED_CHUNKS_PER_STREAM = 32;      // <= 2 MiB bounded LRU cache per open sealed stream
+const SMALL_RANGE_THRESHOLD = 1024 * 1024; // <= 1 MiB served in one buffered 206 (Safari probes / moov)
+const PULL_WINDOW = 512 * 1024;            // 512 KiB (8 sealed chunks) per ReadableStream pull
+const MAX_CACHED_CHUNKS_PER_STREAM = 48;   // <= 3 MiB bounded LRU cache per open sealed stream
 
 /** @type {Map<string, any>} */
 const streams = new Map();
@@ -69,7 +69,7 @@ async function requestFreshToken(entry) {
     }
 }
 
-async function fetchDriveRangeBytes(entry, start, end) {
+async function fetchDriveRangeBytes(entry, start, end, signal) {
     const doFetch = async (token) => {
         const url = `${DRIVE_FILES_URL}/${encodeURIComponent(entry.fileId)}?alt=media`;
         return fetch(url, {
@@ -79,6 +79,7 @@ async function fetchDriveRangeBytes(entry, start, end) {
                 Range: `bytes=${start}-${end}`,
             },
             cache: 'no-store',
+            signal,
         });
     };
 
@@ -140,10 +141,9 @@ function cacheChunk(entry, chunkIndex, plainBytes) {
     entry.chunkCache.set(chunkIndex, plainBytes);
     while (entry.chunkCache.size > MAX_CACHED_CHUNKS_PER_STREAM) {
         const oldestKey = entry.chunkCache.keys().next().value;
-        const oldestVal = entry.chunkCache.get(oldestKey);
-        if (oldestVal) {
-            try { oldestVal.fill(0); } catch (_) {}
-        }
+        // Do not zero the evicted array in-place here because another concurrent Range request
+        // may still hold a reference to it in localChunks; wipeStreamEntry() zeroes all remaining
+        // buffers when the stream is closed, locked, or revoked.
         entry.chunkCache.delete(oldestKey);
     }
 }
@@ -155,15 +155,20 @@ function sealedChunkLength(entry, chunkIndex) {
     return SEALED_CHUNK_BYTES;
 }
 
-async function readSealedPlainRange(entry, start, end) {
+async function readSealedPlainRange(entry, start, end, signal) {
     const firstChunk = Math.floor(start / CHUNK_BYTES);
     const lastChunk = Math.floor(end / CHUNK_BYTES);
 
-    // Find contiguous span of uncached chunks so one single Drive Range HTTP call fetches them all
+    // Keep decrypted chunks for this call in a local map so LRU eviction can never drop a needed chunk.
+    /** @type {Map<number, Uint8Array>} */
+    const localChunks = new Map();
     let missFirst = -1;
     let missLast = -1;
     for (let idx = firstChunk; idx <= lastChunk; idx++) {
-        if (!entry.chunkCache.has(idx)) {
+        const cached = entry.chunkCache.get(idx);
+        if (cached) {
+            localChunks.set(idx, cached);
+        } else {
             if (missFirst === -1) missFirst = idx;
             missLast = idx;
         }
@@ -172,16 +177,17 @@ async function readSealedPlainRange(entry, start, end) {
     if (missFirst !== -1) {
         const driveStart = FILE_HEADER_BYTES + missFirst * SEALED_CHUNK_BYTES;
         const driveEnd = FILE_HEADER_BYTES + missLast * SEALED_CHUNK_BYTES + sealedChunkLength(entry, missLast) - 1;
-        const sealedSpan = await fetchDriveRangeBytes(entry, driveStart, driveEnd);
+        const sealedSpan = await fetchDriveRangeBytes(entry, driveStart, driveEnd, signal);
         for (let idx = missFirst; idx <= missLast; idx++) {
-            if (entry.chunkCache.has(idx)) continue;
+            if (localChunks.has(idx)) continue;
             const relStart = (idx - missFirst) * SEALED_CHUNK_BYTES;
             const len = sealedChunkLength(entry, idx);
             if (relStart + len > sealedSpan.length) {
-                throw new Error('sealed_chunk_truncated');
+                throw new Error(`sealed_chunk_truncated(idx=${idx},need=${relStart + len},got=${sealedSpan.length})`);
             }
             const chunkSlice = sealedSpan.subarray(relStart, relStart + len);
             const plain = await decryptSealedChunk(entry, idx, chunkSlice);
+            localChunks.set(idx, plain);
             cacheChunk(entry, idx, plain);
         }
     }
@@ -190,8 +196,8 @@ async function readSealedPlainRange(entry, start, end) {
     const out = new Uint8Array(outLen);
     let written = 0;
     for (let idx = firstChunk; idx <= lastChunk; idx++) {
-        const plain = entry.chunkCache.get(idx);
-        if (!plain) throw new Error('sealed_chunk_missing');
+        const plain = localChunks.get(idx);
+        if (!plain) throw new Error(`sealed_chunk_missing(idx=${idx})`);
         const chunkStartPos = idx * CHUNK_BYTES;
         const sliceFrom = Math.max(0, start - chunkStartPos);
         const sliceTo = Math.min(plain.length, end - chunkStartPos + 1);
@@ -286,7 +292,9 @@ async function registerSealedStream(msg, clientId) {
         streams.set(msg.id, entry);
         return { ok: true, plainSize };
     } catch (err) {
-        return { ok: false, error: (err && err.message) ? String(err.message) : 'register_sealed_failed' };
+        const msgStr = (err && err.message) ? String(err.message) : 'register_sealed_failed';
+        try { console.error('[Noteelus Stream SW] register-sealed failed:', msgStr); } catch (_) {}
+        return { ok: false, error: msgStr };
     } finally {
         try { keyBytes.fill(0); } catch (_) {}
     }
@@ -370,6 +378,7 @@ self.addEventListener('message', (event) => {
     }
 });
 
+// Honors exact requested [start, end] so Safari AVFoundation never rejects a shortened 206 Content-Length.
 function parseRangeHeader(rangeHeader, totalSize) {
     if (!rangeHeader || typeof rangeHeader !== 'string') return null;
     const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
@@ -388,7 +397,7 @@ function parseRangeHeader(rangeHeader, totalSize) {
         start = parseInt(startStr, 10);
         if (!Number.isFinite(start) || start < 0) return null;
         if (endStr === '') {
-            end = Math.min(totalSize - 1, start + DEFAULT_RANGE_WINDOW - 1);
+            end = totalSize - 1;
         } else {
             const parsedEnd = parseInt(endStr, 10);
             if (!Number.isFinite(parsedEnd) || parsedEnd < start) return null;
@@ -398,10 +407,52 @@ function parseRangeHeader(rangeHeader, totalSize) {
     if (start >= totalSize) {
         return { unsatisfiable: true };
     }
-    if (end - start + 1 > MAX_RANGE_WINDOW) {
-        end = start + MAX_RANGE_WINDOW - 1;
-    }
     return { start, end, unsatisfiable: false };
+}
+
+function createProgressiveBody(streamId, entry, start, end) {
+    let cursor = start;
+    let aborted = false;
+    let activeAbort = null;
+    return new ReadableStream({
+        async pull(controller) {
+            if (aborted || cursor > end || !streams.has(streamId)) {
+                try { controller.close(); } catch (_) {}
+                return;
+            }
+            const windowEnd = Math.min(end, cursor + PULL_WINDOW - 1);
+            const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            activeAbort = ac;
+            try {
+                const bytes = entry.kind === 'sealed'
+                    ? await readSealedPlainRange(entry, cursor, windowEnd, ac ? ac.signal : undefined)
+                    : await fetchDriveRangeBytes(entry, cursor, windowEnd, ac ? ac.signal : undefined);
+                activeAbort = null;
+                if (aborted) return;
+                if (bytes.length === 0) {
+                    controller.close();
+                    return;
+                }
+                cursor += bytes.length;
+                controller.enqueue(bytes);
+                if (cursor > end) {
+                    controller.close();
+                }
+            } catch (err) {
+                activeAbort = null;
+                if (aborted) return;
+                try { console.error('[Noteelus Stream SW] pull error:', streamId, err && err.message ? err.message : err); } catch (_) {}
+                controller.error(err);
+            }
+        },
+        cancel() {
+            aborted = true;
+            if (activeAbort) {
+                try { activeAbort.abort(); } catch (_) {}
+                activeAbort = null;
+            }
+        },
+    });
 }
 
 async function handleStreamFetch(request, streamId) {
@@ -441,54 +492,45 @@ async function handleStreamFetch(request, streamId) {
                 headers: { ...baseHeaders, 'Content-Range': `bytes */${totalSize}` },
             });
         }
-        try {
-            const bytes = entry.kind === 'sealed'
-                ? await readSealedPlainRange(entry, parsed.start, parsed.end)
-                : await fetchDriveRangeBytes(entry, parsed.start, parsed.end);
-            const actualEnd = parsed.start + bytes.length - 1;
-            return new Response(bytes, {
-                status: 206,
-                headers: {
-                    ...baseHeaders,
-                    'Content-Range': `bytes ${parsed.start}-${actualEnd}/${totalSize}`,
-                    'Content-Length': String(bytes.length),
-                },
-            });
-        } catch (err) {
-            return new Response(`Stream error: ${err && err.message ? err.message : 'failed'}`, {
-                status: 502,
-                headers: { 'Cache-Control': 'no-store' },
-            });
+        const requestedLen = parsed.end - parsed.start + 1;
+        if (requestedLen <= SMALL_RANGE_THRESHOLD) {
+            try {
+                const bytes = entry.kind === 'sealed'
+                    ? await readSealedPlainRange(entry, parsed.start, parsed.end)
+                    : await fetchDriveRangeBytes(entry, parsed.start, parsed.end);
+                const actualEnd = parsed.start + bytes.length - 1;
+                return new Response(bytes, {
+                    status: 206,
+                    headers: {
+                        ...baseHeaders,
+                        'Content-Range': `bytes ${parsed.start}-${actualEnd}/${totalSize}`,
+                        'Content-Length': String(bytes.length),
+                    },
+                });
+            } catch (err) {
+                const msgStr = err && err.message ? err.message : 'failed';
+                try { console.error('[Noteelus Stream SW] 502 range error:', streamId, rangeHeader, msgStr); } catch (_) {}
+                return new Response(`Stream error: ${msgStr}`, {
+                    status: 502,
+                    headers: { 'Cache-Control': 'no-store' },
+                });
+            }
         }
+        // Large Range (e.g. Safari AVFoundation `bytes=0-<size-1>` or Chrome `bytes=0-`):
+        // Stream progressively in 512 KiB pulls with exact Content-Range & Content-Length.
+        const body = createProgressiveBody(streamId, entry, parsed.start, parsed.end);
+        return new Response(body, {
+            status: 206,
+            headers: {
+                ...baseHeaders,
+                'Content-Range': `bytes ${parsed.start}-${parsed.end}/${totalSize}`,
+                'Content-Length': String(requestedLen),
+            },
+        });
     }
 
-    // Non-Range GET: stream lazily in 2 MiB windows via ReadableStream so huge files never buffer whole.
-    let cursor = 0;
-    const body = new ReadableStream({
-        async pull(controller) {
-            try {
-                if (cursor >= totalSize || !streams.has(streamId)) {
-                    controller.close();
-                    return;
-                }
-                const end = Math.min(totalSize - 1, cursor + DEFAULT_RANGE_WINDOW - 1);
-                const bytes = entry.kind === 'sealed'
-                    ? await readSealedPlainRange(entry, cursor, end)
-                    : await fetchDriveRangeBytes(entry, cursor, end);
-                if (bytes.length === 0) {
-                    controller.close();
-                    return;
-                }
-                cursor += bytes.length;
-                controller.enqueue(bytes);
-                if (cursor >= totalSize) {
-                    controller.close();
-                }
-            } catch (err) {
-                controller.error(err);
-            }
-        },
-    });
+    // Non-Range GET: stream lazily in 512 KiB windows via ReadableStream so huge files never buffer whole.
+    const body = createProgressiveBody(streamId, entry, 0, Math.max(0, totalSize - 1));
     return new Response(body, {
         status: 200,
         headers: {

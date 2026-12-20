@@ -1348,7 +1348,12 @@ internal class DriveAttachments(
         if (sealedContainerUuid != null) {
             val currentVault = vault ?: return
             val files = currentVault.sealedFiles ?: return
-            val pending = names.filterNot { name -> currentVault.shownPathOf(sealedContainerUuid, name) != null }.toSet()
+            val pending = names.filterNot { name ->
+                val shown = currentVault.shownPathOf(sealedContainerUuid, name) ?: return@filterNot false
+                val fileUuid = uuidPartOf(name) ?: return@filterNot true
+                val sealedPath = files.sealedFileOf(sealedContainerUuid, fileUuid)
+                currentVault.canOpenSealedFile(sealedContainerUuid, fileUuid, sealedPath)
+            }.toSet()
             if (pending.isEmpty()) {
                 val hadTransfer = names.any { it in tempTransfersFlow.value }
                 if (hadTransfer) {
@@ -1358,67 +1363,123 @@ internal class DriveAttachments(
                 return
             }
             tempTransfersFlow.update { current -> current + pending.associateWith { AttachmentTransfer.Coming } }
-            val resolvedSealed = mutableMapOf<String, Pair<String, DriveFile>>()
-            val resolvedPlainFallback = mutableMapOf<String, DriveFile>()
-            try {
-                val cachedSealed = findCachedSealedOnDrive(pending, preferredContainerUuid = sealedContainerUuid)
-                resolvedSealed += cachedSealed
-                val stillMissing = pending.filter { it !in cachedSealed }
-                if (stillMissing.isNotEmpty()) {
-                    resolvedSealed += findSealedOnDriveTargeted(stillMissing.toSet(), preferredContainerUuid = sealedContainerUuid)
-                }
-                for (name in pending) {
-                    if (name !in resolvedSealed) {
-                        findPlainAttachmentCachedOrTargeted(name)?.let { resolvedPlainFallback[name] = it }
-                    }
-                }
+            val copyOrder = compareByDescending<DriveFile> { it.createdTime }.thenByDescending { it.id }
+            val folderId = sealedDao?.sealedSyncRow(SEALED_CONTAINER, sealedContainerUuid)?.fileId
+            val allCachedSealed = try {
+                dao.remoteFilesByKinds(listOf(DRIVE_KIND_SEALED_FILE))
+                    .filter { !it.trashed }
+                    .map { it.toDriveFile() }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
                 tempTransfersFlow.update { current -> current + pending.associateWith { AttachmentTransfer.Failed } }
                 return
             }
+
             for (name in pending) {
                 val fileUuid = uuidPartOf(name)
-                val sealedTarget = resolvedSealed[name]
-                if (sealedTarget != null && fileUuid != null) {
-                    val (containerUuid, driveFile) = sealedTarget
-                    if (downloadSealed(files, containerUuid, fileUuid, driveFile)) {
-                        tempSealedLock.withLock { tempSealedFiles += (containerUuid to fileUuid) }
-                        tempTransfersFlow.update { it - name }
-                        localMediaVersionFlow.update { it + 1 }
-                    } else {
-                        AppDiagnostics.recordError(
-                            tag = "drive",
-                            event = "fetch_temp_sealed_failed",
-                            details = "ext=${AppDiagnostics.safeExtensionOf(name)} size=${driveFile.size}",
-                        )
-                        tempTransfersFlow.update { it + (name to AttachmentTransfer.Failed) }
-                    }
-                } else {
-                    val plainFallback = resolvedPlainFallback[name]
-                    if (plainFallback != null && fileUuid != null) {
-                        val ok = try {
-                            currentVault.sealPlainStreamToSealedFile(sealedContainerUuid, fileUuid, plainFallback.size) { onChannel ->
-                                drive.downloadTo(plainFallback.id, onChannel)
-                            }
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (_: Exception) {
+                if (fileUuid == null) {
+                    tempTransfersFlow.update { it + (name to AttachmentTransfer.NotOnDrive) }
+                    continue
+                }
+                val triedIds = mutableSetOf<String>()
+                var sawAnySealed = false
+                var openedCleanly = false
+                val staged = files.mergedFileOf(sealedContainerUuid, fileUuid)
+
+                suspend fun trySealedCopy(candidate: DriveFile): Boolean {
+                    if (!triedIds.add(candidate.id)) return false
+                    sawAnySealed = true
+                    return try {
+                        if (downloadSealedTo(files, staged, candidate) &&
+                            currentVault.canOpenSealedFile(sealedContainerUuid, fileUuid, staged)
+                        ) {
+                            files.putMergedInPlace(sealedContainerUuid, staged)
+                            currentVault.clearDamagedFile(sealedContainerUuid, name)
+                            true
+                        } else {
                             false
                         }
-                        if (ok) {
-                            if (forceOnlineOnlyMedia) {
-                                tempSealedLock.withLock { tempSealedFiles += (sealedContainerUuid to fileUuid) }
-                            }
-                            tempTransfersFlow.update { it - name }
-                            localMediaVersionFlow.update { it + 1 }
-                        } else {
-                            tempTransfersFlow.update { it + (name to AttachmentTransfer.Failed) }
-                        }
-                    } else {
-                        tempTransfersFlow.update { it + (name to AttachmentTransfer.NotOnDrive) }
+                    } finally {
+                        runCatching { files.delete(staged) }
                     }
+                }
+
+                try {
+                    if (folderId != null) {
+                        val cachedCopies = allCachedSealed
+                            .filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] == fileUuid }
+                            .sortedWith(copyOrder)
+                        for (candidate in cachedCopies) {
+                            if (trySealedCopy(candidate)) {
+                                openedCleanly = true
+                                break
+                            }
+                        }
+                        if (!openedCleanly) {
+                            val liveCopies = runCatching { drive.listSealedFileCopies(folderId, fileUuid) }
+                                .getOrDefault(emptyList())
+                                .sortedWith(copyOrder)
+                            if (liveCopies.isNotEmpty()) {
+                                upsertRemoteCached(liveCopies.map { it.toRemoteEntity(accountKey) })
+                            }
+                            for (candidate in liveCopies) {
+                                if (trySealedCopy(candidate)) {
+                                    openedCleanly = true
+                                    break
+                                }
+                            }
+                        }
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Fall through to plain fallback / failure handling below
+                }
+
+                if (openedCleanly) {
+                    tempSealedLock.withLock { tempSealedFiles += (sealedContainerUuid to fileUuid) }
+                    tempTransfersFlow.update { it - name }
+                    localMediaVersionFlow.update { it + 1 }
+                    continue
+                }
+
+                // If no valid sealed copy in this container opened (missing, wrong key, or damaged),
+                // check whether an unencrypted Drive copy exists and seal it on the fly.
+                val plainFallback = runCatching { findPlainAttachmentCachedOrTargeted(name) }.getOrNull()
+                if (plainFallback != null) {
+                    val ok = try {
+                        val target = files.sealedFileOf(sealedContainerUuid, fileUuid)
+                        if (files.exists(target) && !currentVault.canOpenSealedFile(sealedContainerUuid, fileUuid, target)) {
+                            files.delete(target)
+                        }
+                        currentVault.sealPlainStreamToSealedFile(sealedContainerUuid, fileUuid, plainFallback.size) { onChannel ->
+                            drive.downloadTo(plainFallback.id, onChannel)
+                        }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        false
+                    }
+                    if (ok) {
+                        if (forceOnlineOnlyMedia) {
+                            tempSealedLock.withLock { tempSealedFiles += (sealedContainerUuid to fileUuid) }
+                        }
+                        tempTransfersFlow.update { it - name }
+                        localMediaVersionFlow.update { it + 1 }
+                        continue
+                    }
+                }
+
+                if (sawAnySealed) {
+                    AppDiagnostics.recordError(
+                        tag = "drive",
+                        event = "fetch_temp_sealed_failed",
+                        details = "ext=${AppDiagnostics.safeExtensionOf(name)} copies=${triedIds.size}",
+                    )
+                    tempTransfersFlow.update { it + (name to AttachmentTransfer.Failed) }
+                } else {
+                    tempTransfersFlow.update { it + (name to AttachmentTransfer.NotOnDrive) }
                 }
             }
             return
