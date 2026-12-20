@@ -51,6 +51,8 @@ import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.NoteeManagerImpl
 import com.melanoxy.noteelus.data.services.NoteFiles
+import com.melanoxy.noteelus.data.services.addRamPictures
+import com.melanoxy.noteelus.utils.platformIsWeb
 import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.data.services.WhiteboardStorageService
@@ -177,7 +179,10 @@ val repositoryModule = module {
             // what Coil keeps of it decoded goes at the lock
             var imageLoader: ImageLoader? = null
             SingletonImageLoader.setSafe { context ->
-                ImageLoader.Builder(context).components { addSealedPictures(vault) }.build().also { imageLoader = it }
+                ImageLoader.Builder(context).components {
+                    addSealedPictures(vault)
+                    if (platformIsWeb()) addRamPictures()
+                }.build().also { imageLoader = it }
             }
             vault.onLock { imageLoader?.memoryCache?.clear() }
             // Tried again while the app stays locked: listen immediately without waiting for cleanUpFiles()

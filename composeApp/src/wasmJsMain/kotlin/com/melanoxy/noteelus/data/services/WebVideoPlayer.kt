@@ -1,43 +1,36 @@
 package com.melanoxy.noteelus.data.services
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asComposeImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import kotlinx.coroutines.delay
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okio.Path.Companion.toPath
-import org.jetbrains.skia.Bitmap
-import org.jetbrains.skia.ColorAlphaType
-import org.jetbrains.skia.ColorType
-import org.jetbrains.skia.ImageInfo
+import org.jetbrains.skia.Image
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.js.JsAny
 import kotlin.js.js
-import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 private val WEB_VIDEO_EXTENSIONS = setOf("mp4", "m4v", "webm", "mov", "ogv")
-private const val MAX_INLINE_VIDEO_FRAME_WIDTH = 960
+private const val MAX_POSTER_WIDTH = 480
 
 @OptIn(ExperimentalWasmJsInterop::class)
 private fun jsCreateVideoElement(
     blobUrl: String,
     onReady: (JsAny, Int, Int, Double) -> Unit,
     onError: (String) -> Unit,
+    onEnded: () -> Unit,
 ): Unit = js(
     """
     (function() {
@@ -46,16 +39,38 @@ private fun jsCreateVideoElement(
             v.preload = 'auto';
             v.playsInline = true;
             v.muted = false;
+            v.controls = false;
+            v.disablePictureInPicture = true;
+            v.style.position = 'fixed';
+            v.style.display = 'none';
+            v.style.pointerEvents = 'none';
+            v.style.objectFit = 'contain';
+            v.style.background = '#000';
+            v.style.zIndex = '5';
+            v.style.margin = '0';
+            v.style.padding = '0';
+            v.style.border = '0';
+            v.onended = function() {
+                try { onEnded(); } catch (_) {}
+            };
             var settled = false;
-            v.onloadeddata = function() {
+            var finish = function() {
                 if (settled) return;
                 settled = true;
+                v.onloadeddata = null;
+                v.onloadedmetadata = null;
+                v.onerror = null;
                 var dur = (isFinite(v.duration) && v.duration > 0) ? v.duration * 1000 : 0;
                 onReady(v, v.videoWidth || 0, v.videoHeight || 0, dur);
             };
+            v.onloadeddata = finish;
+            v.onloadedmetadata = finish;
             v.onerror = function() {
                 if (settled) return;
                 settled = true;
+                v.onloadeddata = null;
+                v.onloadedmetadata = null;
+                v.onerror = null;
                 onError('video_load_failed');
             };
             v.src = blobUrl;
@@ -68,49 +83,94 @@ private fun jsCreateVideoElement(
 )
 
 @OptIn(ExperimentalWasmJsInterop::class)
-private fun jsGrabVideoFrameRgba(
-    video: JsAny,
-    maxWidth: Int,
-    onFrame: (JsAny?, Int, Int) -> Unit,
+private fun jsAttachAndPositionVideo(
+    v: JsAny,
+    left: Double,
+    top: Double,
+    width: Double,
+    height: Double,
+    clipTop: Double,
+    clipRight: Double,
+    clipBottom: Double,
+    clipLeft: Double,
+    visible: Boolean,
 ): Unit = js(
     """
     (function() {
         try {
-            var vw = video.videoWidth || 0;
-            var vh = video.videoHeight || 0;
-            if (vw <= 0 || vh <= 0 || video.readyState < 2) {
-                onFrame(null, 0, 0);
+            if (!v.parentNode && document.body) {
+                document.body.appendChild(v);
+            }
+            if (!visible || width <= 1 || height <= 1) {
+                v.style.display = 'none';
+                return;
+            }
+            var target = document.getElementById('ComposeTarget');
+            var originX = 0;
+            var originY = 0;
+            if (target) {
+                var r = target.getBoundingClientRect();
+                originX = r.left || 0;
+                originY = r.top || 0;
+            }
+            v.style.display = 'block';
+            v.style.left = (originX + left) + 'px';
+            v.style.top = (originY + top) + 'px';
+            v.style.width = width + 'px';
+            v.style.height = height + 'px';
+            v.style.clipPath = 'inset(' + clipTop + 'px ' + clipRight + 'px ' + clipBottom + 'px ' + clipLeft + 'px)';
+        } catch (_) {}
+    })()
+    """
+)
+
+@OptIn(ExperimentalWasmJsInterop::class)
+private fun jsHideVideo(v: JsAny): Unit = js(
+    "(function() { try { v.style.display = 'none'; } catch (_) {} })()"
+)
+
+@OptIn(ExperimentalWasmJsInterop::class)
+private fun jsCaptureVideoFrameJpeg(
+    v: JsAny,
+    maxWidth: Int,
+    onDone: (JsAny?) -> Unit,
+): Unit = js(
+    """
+    (function() {
+        try {
+            var vw = v.videoWidth || 0;
+            var vh = v.videoHeight || 0;
+            if (vw <= 0 || vh <= 0 || v.readyState < 2) {
+                onDone(null);
                 return;
             }
             var scale = (maxWidth > 0 && vw > maxWidth) ? (maxWidth / vw) : 1;
             var tw = Math.max(1, Math.round(vw * scale));
             var th = Math.max(1, Math.round(vh * scale));
-            var canvas = video.__noteelusCanvas;
-            if (!canvas) {
-                canvas = document.createElement('canvas');
-                video.__noteelusCanvas = canvas;
-            }
-            if (canvas.width !== tw || canvas.height !== th) {
-                canvas.width = tw;
-                canvas.height = th;
-            }
-            var ctx = canvas.getContext('2d', { willReadFrequently: true });
-            ctx.drawImage(video, 0, 0, tw, th);
-            var imgData = ctx.getImageData(0, 0, tw, th);
-            onFrame(new Uint8Array(imgData.data.buffer), tw, th);
-        } catch (e) {
-            onFrame(null, 0, 0);
+            var canvas = document.createElement('canvas');
+            canvas.width = tw;
+            canvas.height = th;
+            var ctx = canvas.getContext('2d');
+            ctx.drawImage(v, 0, 0, tw, th);
+            canvas.toBlob(function(blob) {
+                if (!blob) { onDone(null); return; }
+                blob.arrayBuffer().then(function(buf) {
+                    onDone(new Uint8Array(buf));
+                }).catch(function() { onDone(null); });
+            }, 'image/jpeg', 0.85);
+        } catch (_) {
+            onDone(null);
         }
     })()
     """
 )
 
 @OptIn(ExperimentalWasmJsInterop::class)
-private fun jsSeekAndGrabPoster(
+private fun jsSeekAndGrabPosterJpeg(
     blobUrl: String,
     atSeconds: Double,
     maxWidth: Int,
-    onDone: (JsAny?, Int, Int, Int, Int, Double) -> Unit,
+    onDone: (JsAny?, Int, Int, Double) -> Unit,
 ): Unit = js(
     """
     (function() {
@@ -119,34 +179,49 @@ private fun jsSeekAndGrabPoster(
             v.muted = true;
             v.playsInline = true;
             v.preload = 'auto';
-            var settled = false;
-            function finish(rgba, tw, th, vw, vh, durMs) {
-                if (settled) return;
-                settled = true;
-                try { v.pause(); v.removeAttribute('src'); v.load(); } catch (_) {}
-                onDone(rgba, tw, th, vw, vh, durMs);
-            }
-            v.onerror = function() { finish(null, 0, 0, 0, 0, 0); };
-            v.onloadeddata = function() {
-                var vw = v.videoWidth || 0;
-                var vh = v.videoHeight || 0;
-                var durMs = (isFinite(v.duration) && v.duration > 0) ? v.duration * 1000 : 0;
-                function capture() {
-                    try {
-                        var scale = (maxWidth > 0 && vw > maxWidth) ? (maxWidth / vw) : 1;
-                        var tw = Math.max(1, Math.round(vw * scale));
-                        var th = Math.max(1, Math.round(vh * scale));
-                        var c = document.createElement('canvas');
-                        c.width = tw;
-                        c.height = th;
-                        var ctx = c.getContext('2d');
-                        ctx.drawImage(v, 0, 0, tw, th);
-                        var d = ctx.getImageData(0, 0, tw, th);
-                        finish(new Uint8Array(d.data.buffer), tw, th, vw, vh, durMs);
-                    } catch (_) {
-                        finish(null, 0, 0, vw, vh, durMs);
-                    }
+            var done = false;
+            var cleanup = function() {
+                try {
+                    v.onloadeddata = null;
+                    v.onseeked = null;
+                    v.onerror = null;
+                    v.pause();
+                    v.removeAttribute('src');
+                    v.load();
+                } catch (_) {}
+            };
+            var finish = function(bytes, vw, vh, dur) {
+                if (done) return;
+                done = true;
+                cleanup();
+                onDone(bytes, vw, vh, dur);
+            };
+            var capture = function() {
+                try {
+                    var vw = v.videoWidth || 0;
+                    var vh = v.videoHeight || 0;
+                    var dur = (isFinite(v.duration) && v.duration > 0) ? v.duration * 1000 : 0;
+                    if (vw <= 0 || vh <= 0) { finish(null, 0, 0, dur); return; }
+                    var scale = (maxWidth > 0 && vw > maxWidth) ? (maxWidth / vw) : 1;
+                    var tw = Math.max(1, Math.round(vw * scale));
+                    var th = Math.max(1, Math.round(vh * scale));
+                    var canvas = document.createElement('canvas');
+                    canvas.width = tw;
+                    canvas.height = th;
+                    var ctx = canvas.getContext('2d');
+                    ctx.drawImage(v, 0, 0, tw, th);
+                    canvas.toBlob(function(blob) {
+                        if (!blob) { finish(null, vw, vh, dur); return; }
+                        blob.arrayBuffer().then(function(buf) {
+                            finish(new Uint8Array(buf), vw, vh, dur);
+                        }).catch(function() { finish(null, vw, vh, dur); });
+                    }, 'image/jpeg', 0.85);
+                } catch (_) {
+                    finish(null, 0, 0, 0);
                 }
+            };
+            v.onerror = function() { finish(null, 0, 0, 0); };
+            v.onloadeddata = function() {
                 if (atSeconds > 0.05 && isFinite(v.duration) && atSeconds < v.duration) {
                     v.onseeked = capture;
                     v.currentTime = atSeconds;
@@ -156,15 +231,34 @@ private fun jsSeekAndGrabPoster(
             };
             v.src = blobUrl;
             v.load();
-        } catch (e) {
-            onDone(null, 0, 0, 0, 0, 0);
+        } catch (_) {
+            onDone(null, 0, 0, 0);
         }
     })()
     """
 )
 
 @OptIn(ExperimentalWasmJsInterop::class)
-private fun jsVideoPlay(v: JsAny): Unit = js("(function() { try { if (v.ended) v.currentTime = 0; v.play().catch(function(){}); } catch (e) {} })()")
+private fun jsVideoPlay(
+    v: JsAny,
+    onRejected: () -> Unit,
+): Unit = js(
+    """
+    (function() {
+        try {
+            if (v.ended) v.currentTime = 0;
+            var p = v.play();
+            if (p && typeof p.catch === 'function') {
+                p.catch(function() {
+                    try { onRejected(); } catch (_) {}
+                });
+            }
+        } catch (e) {
+            try { onRejected(); } catch (_) {}
+        }
+    })()
+    """
+)
 
 @OptIn(ExperimentalWasmJsInterop::class)
 private fun jsVideoPause(v: JsAny): Unit = js("(function() { try { v.pause(); } catch (e) {} })()")
@@ -192,17 +286,32 @@ private fun jsVideoIsPlaying(v: JsAny): Boolean = js("(!!v && !v.paused && !v.en
 
 @OptIn(ExperimentalWasmJsInterop::class)
 private fun jsVideoRelease(v: JsAny): Unit = js(
-    "(function() { try { v.pause(); v.removeAttribute('src'); v.load(); v.__noteelusCanvas = null; } catch (e) {} })()"
+    """
+    (function() {
+        try {
+            v.onended = null;
+            v.onloadeddata = null;
+            v.onloadedmetadata = null;
+            v.onerror = null;
+            v.pause();
+            v.style.display = 'none';
+            if (v.parentNode) v.parentNode.removeChild(v);
+            v.removeAttribute('src');
+            v.load();
+        } catch (e) {}
+    })()
+    """
 )
 
-internal fun rgbaBytesToImageBitmap(rgba: ByteArray, width: Int, height: Int): ImageBitmap? {
-    if (width <= 0 || height <= 0 || rgba.size < width * height * 4) return null
+private fun encodedImageToImageBitmap(bytes: ByteArray): ImageBitmap? {
+    if (bytes.isEmpty()) return null
     return runCatching {
-        val info = ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.UNPREMUL)
-        Bitmap().apply {
-            allocPixels(info)
-            installPixels(info, rgba, width * 4)
-        }.asComposeImageBitmap()
+        val img = Image.makeFromEncoded(bytes)
+        try {
+            img.toComposeImageBitmap()
+        } finally {
+            img.close()
+        }
     }.getOrNull()
 }
 
@@ -216,16 +325,26 @@ class WebVideoPlayer : VideoPlayer {
         val bytes = webInMemoryFileSystem.readBytesOrNull(path.toPath()) ?: return null
         val blobUrl = jsCreateBlobUrl(bytes.toJsUint8Array(), mimeTypeForFileName(path))
         return try {
+            val cappedWidth = if (maxWidth > 0) minOf(maxWidth, MAX_POSTER_WIDTH) else MAX_POSTER_WIDTH
             suspendCancellableCoroutine { cont ->
-                jsSeekAndGrabPoster(blobUrl, atMillis.toDouble() / 1000.0, maxWidth) { rgba, tw, th, vw, vh, durMs ->
-                    val bitmap = if (rgba != null && tw > 0 && th > 0) {
-                        rgbaBytesToImageBitmap(rgba.toKotlinByteArray(), tw, th)
-                    } else null
-                    if (cont.isActive) {
+                jsSeekAndGrabPosterJpeg(
+                    blobUrl = blobUrl,
+                    atSeconds = atMillis.coerceAtLeast(0L).toDouble() / 1000.0,
+                    maxWidth = cappedWidth,
+                ) { jpegJs, vw, vh, durMs ->
+                    if (!cont.isActive) return@jsSeekAndGrabPosterJpeg
+                    val bitmap = jpegJs?.let { encodedImageToImageBitmap(it.toKotlinByteArray()) }
+                    if (bitmap != null) {
                         cont.resume(
-                            if (vw > 0 && vh > 0) VideoPoster(bitmap, vw, vh, durMs.roundToLong())
-                            else null
+                            VideoPoster(
+                                picture = bitmap,
+                                width = vw.takeIf { it > 0 } ?: bitmap.width,
+                                height = vh.takeIf { it > 0 } ?: bitmap.height,
+                                durationMillis = durMs.roundToLong().coerceAtLeast(0L),
+                            )
                         )
+                    } else {
+                        cont.resume(null)
                     }
                 }
             }
@@ -239,23 +358,29 @@ class WebVideoPlayer : VideoPlayer {
         val bytes = webInMemoryFileSystem.readBytesOrNull(path.toPath())
             ?: throw IllegalStateException("Video file not in memory: $path")
         val blobUrl = jsCreateBlobUrl(bytes.toJsUint8Array(), mimeTypeForFileName(path))
+        var endedCallback: (() -> Unit)? = null
         val result = try {
             suspendCancellableCoroutine<QuadVideoMeta> { cont ->
                 jsCreateVideoElement(
                     blobUrl = blobUrl,
                     onReady = { element, w, h, durMs ->
-                        if (cont.isActive) cont.resume(QuadVideoMeta(element, w, h, durMs.roundToLong()))
+                        if (cont.isActive) {
+                            cont.resume(QuadVideoMeta(element, w, h, durMs.roundToLong().coerceAtLeast(0L)))
+                        }
                     },
                     onError = { err ->
                         if (cont.isActive) cont.resumeWithException(IllegalStateException(err))
                     },
+                    onEnded = { endedCallback?.invoke() },
                 )
             }
         } catch (t: Throwable) {
             jsRevokeBlobUrl(blobUrl)
             throw t
         }
-        return WebHtmlVideo(result.element, blobUrl, result.width, result.height, result.durationMillis)
+        return WebHtmlVideo(result.element, blobUrl, result.width, result.height, result.durationMillis).also { vid ->
+            endedCallback = { vid.markEnded() }
+        }
     }
 
     @OptIn(ExperimentalWasmJsInterop::class)
@@ -276,20 +401,12 @@ private class WebHtmlVideo(
     private val initialDurationMillis: Long,
 ) : Video {
     private var released = false
-    private var currentFrame by mutableStateOf<ImageBitmap?>(null)
-    private var seekTick by mutableStateOf(0)
+    private var playRequested = false
+    private var hasEnded = false
 
-    init {
-        captureFrameSync()
-    }
-
-    private fun captureFrameSync() {
-        if (released) return
-        jsGrabVideoFrameRgba(video, MAX_INLINE_VIDEO_FRAME_WIDTH) { rgba, tw, th ->
-            if (rgba != null && tw > 0 && th > 0) {
-                rgbaBytesToImageBitmap(rgba.toKotlinByteArray(), tw, th)?.let { currentFrame = it }
-            }
-        }
+    fun markEnded() {
+        playRequested = false
+        hasEnded = true
     }
 
     override val durationMillis: Long
@@ -298,21 +415,30 @@ private class WebHtmlVideo(
     override val positionMillis: Long
         get() = if (released) 0L else jsVideoCurrentTimeMs(video).roundToLong().coerceAtLeast(0L)
 
+    // HTMLVideoElement.play() resolves asynchronously: reporting playRequested immediately
+    // prevents AttachmentActions.follow() from mistaking tick 0 for a natural playback end.
     override val isPlaying: Boolean
-        get() = !released && jsVideoIsPlaying(video)
+        get() = !released && !hasEnded && (playRequested || jsVideoIsPlaying(video))
 
     override fun play() {
-        if (!released) jsVideoPlay(video)
+        if (released) return
+        hasEnded = false
+        playRequested = true
+        jsVideoPlay(video) {
+            playRequested = false
+        }
     }
 
     override fun pause() {
-        if (!released) jsVideoPause(video)
+        if (released) return
+        playRequested = false
+        jsVideoPause(video)
     }
 
     override fun seekTo(positionMillis: Long) {
         if (!released) {
+            hasEnded = false
             jsVideoSeek(video, positionMillis.toDouble() / 1000.0)
-            seekTick++
         }
     }
 
@@ -329,42 +455,63 @@ private class WebHtmlVideo(
     }
 
     override suspend fun captureCurrentFrame(): ImageBitmap? {
-        captureFrameSync()
-        return currentFrame
+        if (released) return null
+        return suspendCancellableCoroutine { cont ->
+            jsCaptureVideoFrameJpeg(video, MAX_POSTER_WIDTH) { jpegJs ->
+                if (!cont.isActive) return@jsCaptureVideoFrameJpeg
+                val bmp = jpegJs?.let { encodedImageToImageBitmap(it.toKotlinByteArray()) }
+                cont.resume(bmp)
+            }
+        }
     }
 
+    // Hardware-accelerated GPU video rendering via a positioned HTML5 <video> element clipped
+    // to the Compose Box's visible bounds (zero CPU frame copies, zero Wasm heap churn, native audio).
     @Composable
     override fun Picture(modifier: Modifier) {
-        LaunchedEffect(this, seekTick) {
-            captureFrameSync()
-            while (!released) {
-                withFrameNanos {
-                    if (jsVideoIsPlaying(video)) {
-                        captureFrameSync()
+        val density = LocalDensity.current.density.coerceAtLeast(1f)
+        DisposableEffect(this) {
+            onDispose {
+                if (!released) jsHideVideo(video)
+            }
+        }
+        Box(
+            modifier = modifier
+                .background(Color.Black)
+                .onGloballyPositioned { coords ->
+                    if (released || !coords.isAttached) {
+                        if (!released) jsHideVideo(video)
+                        return@onGloballyPositioned
                     }
+                    val pos = coords.positionInWindow()
+                    val vis = coords.boundsInWindow()
+                    val fullW = coords.size.width.toFloat()
+                    val fullH = coords.size.height.toFloat()
+                    val isVisible = vis.width > 1f && vis.height > 1f && fullW > 1f && fullH > 1f
+                    val clipTop = ((vis.top - pos.y) / density).coerceAtLeast(0f).toDouble()
+                    val clipLeft = ((vis.left - pos.x) / density).coerceAtLeast(0f).toDouble()
+                    val clipBottom = ((pos.y + fullH - vis.bottom) / density).coerceAtLeast(0f).toDouble()
+                    val clipRight = ((pos.x + fullW - vis.right) / density).coerceAtLeast(0f).toDouble()
+                    jsAttachAndPositionVideo(
+                        v = video,
+                        left = (pos.x / density).toDouble(),
+                        top = (pos.y / density).toDouble(),
+                        width = (fullW / density).toDouble(),
+                        height = (fullH / density).toDouble(),
+                        clipTop = clipTop,
+                        clipRight = clipRight,
+                        clipBottom = clipBottom,
+                        clipLeft = clipLeft,
+                        visible = isVisible,
+                    )
                 }
-                if (!jsVideoIsPlaying(video)) {
-                    delay(80)
-                }
-            }
-        }
-        Box(modifier = modifier.background(Color.Black)) {
-            val frame = currentFrame
-            if (frame != null) {
-                Image(
-                    bitmap = frame,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-        }
+        )
     }
 
     override fun release() {
         if (released) return
         released = true
-        currentFrame = null
+        playRequested = false
         jsVideoRelease(video)
         jsRevokeBlobUrl(blobUrl)
     }

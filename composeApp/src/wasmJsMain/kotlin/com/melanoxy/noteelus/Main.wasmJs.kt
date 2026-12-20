@@ -12,11 +12,15 @@ import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.DesktopLayout
 import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.di.initKoin
 import com.melanoxy.noteelus.ui.web.WebAuthGate
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.koin.mp.KoinPlatform
 import kotlin.js.ExperimentalWasmJsInterop
@@ -45,6 +49,13 @@ private fun jsInstallUnloadHooks(
                 }
             } catch (_) {}
         });
+        document.addEventListener('visibilitychange', function() {
+            try {
+                if (document.visibilityState === 'hidden') {
+                    onBeforeUnloadFlush();
+                }
+            } catch (_) {}
+        });
         window.addEventListener('pagehide', function() {
             try { onPageHideLock(); } catch (_) {}
         });
@@ -63,13 +74,37 @@ fun main() {
     )
     val driveAuth = koin.get<DriveAuth>()
     val driveSync = koin.get<DriveSync>()
+    val noteRepository = koin.get<NoteRepository>()
     val vault = koin.getOrNull<ContainerVault>()
     val appScope = koin.get<CoroutineScope>()
 
+    var hasUnsyncedChanges = false
+    appScope.launch {
+        var lastTextVersion = -1L
+        noteRepository.noteEditorSession.editorStateFlow
+            .map { it.noteId to it.textVersion }
+            .distinctUntilChanged()
+            .collect { (_, version) ->
+                if (lastTextVersion != -1L && version != lastTextVersion) {
+                    hasUnsyncedChanges = true
+                }
+                lastTextVersion = version
+            }
+    }
+    appScope.launch {
+        driveSync.state.collectLatest { state ->
+            hasUnsyncedChanges = when (state) {
+                is DriveSyncState.Syncing -> true
+                is DriveSyncState.Synced -> runCatching { driveSync.hasPendingWork() }.getOrDefault(false)
+                is DriveSyncState.Offline, is DriveSyncState.Error -> runCatching { driveSync.hasPendingWork() }.getOrDefault(false)
+                else -> false
+            }
+        }
+    }
+
     jsInstallUnloadHooks(
         hasPendingChanges = {
-            val s = driveSync.state.value
-            s is DriveSyncState.Syncing
+            hasUnsyncedChanges || driveSync.state.value is DriveSyncState.Syncing
         },
         onBeforeUnloadFlush = {
             appScope.launch { runCatching { driveSync.flush() } }

@@ -11,27 +11,85 @@ import kotlin.math.roundToLong
 
 private val WEB_AUDIO_EXTENSIONS = setOf("mp3", "wav", "m4a", "aac", "ogg", "opus", "flac", "webm")
 
+// Primes a reusable HTMLAudioElement on the user's first pointer/key interaction so that even
+// when an OnlineOnly audio file takes several seconds to download from Google Drive, calling
+// audio.play() immediately after download succeeds on the first click across Chrome/Safari/Firefox.
+@OptIn(ExperimentalWasmJsInterop::class)
+private fun jsInstallAudioUnlockHook(): Unit = js(
+    """
+    (function() {
+        try {
+            if (typeof window === 'undefined' || window.__noteelusAudioUnlockInstalled) return;
+            window.__noteelusAudioUnlockInstalled = true;
+            var unlock = function() {
+                try {
+                    if (!window.__noteelusAudioEl) {
+                        var el = new Audio();
+                        el.preload = 'auto';
+                        window.__noteelusAudioEl = el;
+                    }
+                    var a = window.__noteelusAudioEl;
+                    if (!a.__unlocked && (!a.src || a.paused)) {
+                        // Tiny valid 1-sample silent WAV so play() unlocks the element under user gesture
+                        a.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+                        var p = a.play();
+                        if (p && typeof p.then === 'function') {
+                            p.then(function() {
+                                a.pause();
+                                a.currentTime = 0;
+                                a.__unlocked = true;
+                            }).catch(function() {});
+                        } else {
+                            a.pause();
+                            a.__unlocked = true;
+                        }
+                    }
+                } catch (_) {}
+            };
+            window.addEventListener('pointerdown', unlock, { passive: true, capture: true });
+            window.addEventListener('keydown', unlock, { passive: true, capture: true });
+        } catch (_) {}
+    })()
+    """
+)
+
 @OptIn(ExperimentalWasmJsInterop::class)
 private fun jsCreateAudioElement(
     blobUrl: String,
     onReady: (JsAny, Double) -> Unit,
     onError: (String) -> Unit,
+    onEnded: () -> Unit,
 ): Unit = js(
     """
     (function() {
         try {
-            var audio = new Audio();
-            audio.preload = 'metadata';
+            var audio = (typeof window !== 'undefined' && window.__noteelusAudioEl)
+                ? window.__noteelusAudioEl
+                : new Audio();
+            try { audio.pause(); } catch (_) {}
+            audio.preload = 'auto';
+            audio.loop = false;
+            audio.onended = function() {
+                try { onEnded(); } catch (_) {}
+            };
             var settled = false;
-            audio.onloadedmetadata = function() {
+            var finish = function() {
                 if (settled) return;
                 settled = true;
+                audio.onloadedmetadata = null;
+                audio.oncanplay = null;
+                audio.onerror = null;
                 var dur = (isFinite(audio.duration) && audio.duration > 0) ? audio.duration * 1000 : 0;
                 onReady(audio, dur);
             };
+            audio.onloadedmetadata = finish;
+            audio.oncanplay = finish;
             audio.onerror = function() {
                 if (settled) return;
                 settled = true;
+                audio.onloadedmetadata = null;
+                audio.oncanplay = null;
+                audio.onerror = null;
                 onError('audio_load_failed');
             };
             audio.src = blobUrl;
@@ -44,7 +102,26 @@ private fun jsCreateAudioElement(
 )
 
 @OptIn(ExperimentalWasmJsInterop::class)
-private fun jsAudioPlay(audio: JsAny): Unit = js("(function() { try { if (audio.ended) audio.currentTime = 0; audio.play().catch(function(){}); } catch (e) {} })()")
+private fun jsAudioPlay(
+    audio: JsAny,
+    onRejected: () -> Unit,
+): Unit = js(
+    """
+    (function() {
+        try {
+            if (audio.ended) audio.currentTime = 0;
+            var p = audio.play();
+            if (p && typeof p.catch === 'function') {
+                p.catch(function() {
+                    try { onRejected(); } catch (_) {}
+                });
+            }
+        } catch (e) {
+            try { onRejected(); } catch (_) {}
+        }
+    })()
+    """
+)
 
 @OptIn(ExperimentalWasmJsInterop::class)
 private fun jsAudioPause(audio: JsAny): Unit = js("(function() { try { audio.pause(); } catch (e) {} })()")
@@ -72,7 +149,19 @@ private fun jsAudioIsPlaying(audio: JsAny): Boolean = js("(!!audio && !audio.pau
 
 @OptIn(ExperimentalWasmJsInterop::class)
 private fun jsAudioRelease(audio: JsAny): Unit = js(
-    "(function() { try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch (e) {} })()"
+    """
+    (function() {
+        try {
+            audio.onended = null;
+            audio.onloadedmetadata = null;
+            audio.oncanplay = null;
+            audio.onerror = null;
+            audio.pause();
+            audio.removeAttribute('src');
+            audio.load();
+        } catch (e) {}
+    })()
+    """
 )
 
 @OptIn(ExperimentalWasmJsInterop::class)
@@ -136,6 +225,10 @@ private fun jsGetFloat32(arr: JsAny, index: Int): Float = js("arr[index]")
 
 class WebSoundPlayer : SoundPlayer {
 
+    init {
+        jsInstallAudioUnlockHook()
+    }
+
     override fun playsItself(name: String): Boolean =
         name.substringAfterLast('.', "").lowercase() in WEB_AUDIO_EXTENSIONS
 
@@ -144,6 +237,7 @@ class WebSoundPlayer : SoundPlayer {
         val bytes = webInMemoryFileSystem.readBytesOrNull(path.toPath())
             ?: throw IllegalStateException("Audio file not in memory: $path")
         val blobUrl = jsCreateBlobUrl(bytes.toJsUint8Array(), mimeTypeForFileName(path))
+        var endedCallback: (() -> Unit)? = null
         val (element, initialDurationMs) = try {
             suspendCancellableCoroutine<Pair<JsAny, Long>> { cont ->
                 jsCreateAudioElement(
@@ -154,13 +248,16 @@ class WebSoundPlayer : SoundPlayer {
                     onError = { err ->
                         if (cont.isActive) cont.resumeWithException(IllegalStateException(err))
                     },
+                    onEnded = { endedCallback?.invoke() },
                 )
             }
         } catch (t: Throwable) {
             jsRevokeBlobUrl(blobUrl)
             throw t
         }
-        return WebHtmlSound(element, blobUrl, initialDurationMs)
+        return WebHtmlSound(element, blobUrl, initialDurationMs).also { sound ->
+            endedCallback = { sound.markEnded() }
+        }
     }
 
     @OptIn(ExperimentalWasmJsInterop::class)
@@ -185,6 +282,13 @@ private class WebHtmlSound(
     private val initialDurationMillis: Long,
 ) : Sound {
     private var released = false
+    private var playRequested = false
+    private var hasEnded = false
+
+    fun markEnded() {
+        playRequested = false
+        hasEnded = true
+    }
 
     override val durationMillis: Long
         get() = if (released) initialDurationMillis else jsAudioDurationMs(audio).roundToLong().takeIf { it > 0L } ?: initialDurationMillis
@@ -192,19 +296,31 @@ private class WebHtmlSound(
     override val positionMillis: Long
         get() = if (released) 0L else jsAudioCurrentTimeMs(audio).roundToLong().coerceAtLeast(0L)
 
+    // HTMLAudioElement.play() resolves asynchronously: reporting playRequested immediately
+    // prevents AttachmentActions.follow() from mistaking tick 0 for a natural playback end.
     override val isPlaying: Boolean
-        get() = !released && jsAudioIsPlaying(audio)
+        get() = !released && !hasEnded && (playRequested || jsAudioIsPlaying(audio))
 
     override fun play() {
-        if (!released) jsAudioPlay(audio)
+        if (released) return
+        hasEnded = false
+        playRequested = true
+        jsAudioPlay(audio) {
+            playRequested = false
+        }
     }
 
     override fun pause() {
-        if (!released) jsAudioPause(audio)
+        if (released) return
+        playRequested = false
+        jsAudioPause(audio)
     }
 
     override fun seekTo(positionMillis: Long) {
-        if (!released) jsAudioSeek(audio, positionMillis.toDouble() / 1000.0)
+        if (!released) {
+            hasEnded = false
+            jsAudioSeek(audio, positionMillis.toDouble() / 1000.0)
+        }
     }
 
     override fun setVolume(volume: Float) {
@@ -222,6 +338,7 @@ private class WebHtmlSound(
     override fun release() {
         if (released) return
         released = true
+        playRequested = false
         jsAudioRelease(audio)
         jsRevokeBlobUrl(blobUrl)
     }
