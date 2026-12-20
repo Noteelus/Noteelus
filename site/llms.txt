@@ -38,3 +38,8 @@ Noteelus combines plain-text writing with live math tables and charts, offline 2
 - [Phone and Google Drive sync](https://noteelus.github.io/guide/phone-and-sync/)
 - [Semantic search](https://noteelus.github.io/guide/semantic-search/)
 - [AI assistants & MCP](https://noteelus.github.io/guide/ai-assistants-mcp/)
+
+## Support
+
+- [GitHub Issues](https://github.com/Noteelus/noteelus.github.io/issues): Bug reports and feature requests.
+- [Support Google Group](https://groups.google.com/g/noteelus-support): Email support at `noteelus-support@googlegroups.com`.

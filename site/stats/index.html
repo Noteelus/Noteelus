@@ -14,7 +14,7 @@
 (function(){var r=document.documentElement;try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)r.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)r.setAttribute("data-theme","dark");}})();
 </script>
 <link rel="stylesheet" href="/assets/site.css?v=26">
-<link rel="stylesheet" href="/assets/stats.css?v=3">
+<link rel="stylesheet" href="/assets/stats.css?v=4">
 </head>
 <body>
 
@@ -132,6 +132,7 @@
               <button type="button" class="st-tab" role="tab" data-detail="search" aria-selected="true">Search</button>
               <button type="button" class="st-tab" role="tab" data-detail="seo" aria-selected="false">SEO</button>
               <button type="button" class="st-tab" role="tab" data-detail="community" aria-selected="false">Community</button>
+              <button type="button" class="st-tab" role="tab" data-detail="issues" aria-selected="false">Issues</button>
               <button type="button" class="st-tab" role="tab" data-detail="github" aria-selected="false" hidden>GitHub</button>
             </div>
           </div>
@@ -172,8 +173,8 @@
   </div>
 </main>
 
-<script src="/assets/site.js?v=18" defer></script>
+<script src="/assets/site.js?v=19" defer></script>
 <script src="/community/firebase-config.js?v=3" defer></script>
-<script type="module" src="/assets/stats.js?v=4"></script>
+<script type="module" src="/assets/stats.js?v=5"></script>
 </body>
 </html>

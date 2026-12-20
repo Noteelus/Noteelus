@@ -314,7 +314,8 @@
         ],
         byOs: [
           { os: "mac", v: 360 }, { os: "win", v: 290 }, { os: "android", v: 210 }, { os: "linux", v: 60 }
-        ]
+        ],
+        outbound30d: { kofi: 11, support: 6, github: 48, rss: 4 }
       },
       gsc: {
         endDate: history[history.length - 3].d,
@@ -364,6 +365,20 @@
         uniqueAuthors: 2,
         byCategory: { question: 1, idea: 1, bug: 1 },
         byStatus: { open: 1, answered: 1, planned: 0, done: 1, closed: 0 }
+      },
+      issues: {
+        open: 0,
+        closed: 5,
+        total: 5,
+        crashes: 4,
+        comments: 5,
+        prsOpen: 0,
+        prsClosed: 0,
+        recent: [
+          { repo: "site", num: 5, state: "closed", title: "Release Linux version", comments: 1, date: "2026-12-18", url: "https://github.com/Noteelus/noteelus.github.io/issues/5", crash: false },
+          { repo: "site", num: 4, state: "closed", title: "Crash (1.0.247): IllegalArgumentException", comments: 1, date: "2026-12-18", url: "https://github.com/Noteelus/noteelus.github.io/issues/4", crash: true },
+          { repo: "site", num: 3, state: "closed", title: "Crash (1.0.247): IllegalArgumentException", comments: 1, date: "2026-12-18", url: "https://github.com/Noteelus/noteelus.github.io/issues/3", crash: true }
+        ]
       },
       seo: {
         health: {
@@ -443,8 +458,14 @@
 
     var com = data.community || {};
     var gh = data.github || {};
+    var iss = data.issues || {};
     var cSub = el("div", "st-fig-sub");
-    cSub.textContent = fmtInt(com.replies || 0) + " replies · " + fmtInt(gh.totalStars || 0) + " stars";
+    if ((iss.open || 0) > 0) {
+      cSub.appendChild(el("span", "st-accent-num", fmtInt(iss.open) + " open"));
+      cSub.appendChild(document.createTextNode(" issues · " + fmtInt(com.replies || 0) + " replies · " + fmtInt(gh.totalStars || 0) + " stars"));
+    } else {
+      cSub.textContent = fmtInt(iss.total || 0) + " issues · " + fmtInt(com.replies || 0) + " replies · " + fmtInt(gh.totalStars || 0) + " stars";
+    }
     els.figures.appendChild(makeFigure("Community threads", fmtInt(com.threads || 0), cSub));
   }
 
@@ -991,6 +1012,68 @@
       return;
     }
 
+    if (tab === "issues") {
+      var iss = data.issues || {};
+      var recent = iss.recent || [];
+      var out30 = (data.site && data.site.outbound30d) || { kofi: 0, support: 0, github: 0, rss: 0 };
+
+      var sum = el("div", "st-inline-summary");
+      sum.style.marginTop = "0";
+      sum.style.paddingTop = "0";
+      sum.style.borderTop = "0";
+      sum.textContent =
+        fmtInt(iss.open || 0) + " open · " +
+        fmtInt(iss.closed || 0) + " closed · " +
+        fmtInt(iss.crashes || 0) + " crashes · " +
+        fmtInt((iss.prsOpen || 0) + (iss.prsClosed || 0)) + " PRs";
+      els.detailBody.appendChild(sum);
+
+      els.detailBody.appendChild(el("div", "st-detail-subhead", "Recent GitHub issues"));
+      if (recent.length) {
+        var list = el("div", "st-issue-list");
+        recent.slice(0, 8).forEach(function (it) {
+          var a = el("a", "st-issue-row");
+          a.href = it.url || "https://github.com/Noteelus/noteelus.github.io/issues";
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          var main = el("span", "st-issue-main");
+          main.appendChild(el("span", "st-issue-num", (it.repo === "app" ? "app#" : "#") + it.num));
+          main.appendChild(el("span", "st-issue-title", it.title || "Issue"));
+          a.appendChild(main);
+          var meta = el("span", "st-issue-meta");
+          meta.appendChild(el("span", it.state === "open" ? "st-issue-open" : "", it.state || ""));
+          meta.appendChild(el("span", "", (it.date || "").slice(5)));
+          a.appendChild(meta);
+          list.appendChild(a);
+        });
+        els.detailBody.appendChild(list);
+      } else {
+        els.detailBody.appendChild(el("p", "st-detail-note", "No issues reported yet."));
+      }
+
+      els.detailBody.appendChild(el("div", "st-detail-subhead", "Support & outbound · 30d"));
+      var channels = [
+        { label: "Google Group (noteelus-support)", url: "https://groups.google.com/g/noteelus-support", clicks: out30.support || 0 },
+        { label: "Ko-fi", url: "https://ko-fi.com/noteelus", clicks: out30.kofi || 0 },
+        { label: "GitHub (issues & repo)", url: "https://github.com/Noteelus/noteelus.github.io/issues", clicks: out30.github || 0 },
+        { label: "Atom RSS feed", url: "/feed.xml", clicks: out30.rss || 0 }
+      ];
+      var chList = el("div", "st-issue-list");
+      channels.forEach(function (ch) {
+        var row = el("a", "st-issue-row");
+        row.href = ch.url;
+        if (ch.url.indexOf("http") === 0) {
+          row.target = "_blank";
+          row.rel = "noopener noreferrer";
+        }
+        row.appendChild(el("span", "st-issue-title", ch.label + " ↗"));
+        row.appendChild(el("span", "st-issue-meta", fmtInt(ch.clicks) + " clicks"));
+        chList.appendChild(row);
+      });
+      els.detailBody.appendChild(chList);
+      return;
+    }
+
     if (tab === "github" && hasGhTraffic) {
       var tr = data.github.traffic14d;
       els.detailBody.appendChild(el("div", "st-detail-subhead", "Referrers · 14d"));
@@ -1096,17 +1179,22 @@
     renderReleases(data);
 
     clearNode(els.foot);
-    var src = data.sources || {};
-    var footLeft = el("span", "", "Daily sync 06:15 UTC");
-    els.foot.appendChild(footLeft);
-    var missing = [];
-    if (src.traffic && !src.traffic.ok) missing.push("GH traffic off (set GH_TRAFFIC_TOKEN)");
-    if (src.gsc && !src.gsc.ok) missing.push("Search Console off");
-    if (missing.length) {
-      els.foot.appendChild(el("span", "", missing.join(" · ")));
-    } else {
-      els.foot.appendChild(el("span", "", "All sources active"));
-    }
+    var links = el("div", "st-foot-links");
+    [
+      ["Search Console", "https://search.google.com/search-console?resource_id=https%3A%2F%2Fnoteelus.github.io%2F"],
+      ["Firebase", "https://console.firebase.google.com/project/noteelus-community/firestore"],
+      ["Google Group", "https://groups.google.com/g/noteelus-support"],
+      ["Issues", "https://github.com/Noteelus/noteelus.github.io/issues"],
+      ["Ko-fi", "https://ko-fi.com/noteelus"]
+    ].forEach(function (pair) {
+      var a = el("a", "", pair[0]);
+      a.href = pair[1];
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      links.appendChild(a);
+    });
+    els.foot.appendChild(links);
+    els.foot.appendChild(el("span", "", "Daily sync 06:15 UTC"));
   }
 
   async function loadDashboard() {

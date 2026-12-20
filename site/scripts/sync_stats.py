@@ -574,6 +574,87 @@ def fetch_gsc(sa_info: dict[str, Any] | None, site_url: str, today: dt.date) -> 
     return data, {"ok": True, "note": f"{days28['clicks']} clicks / {days28['impressions']} impr (28d)"}
 
 
+def fetch_issues_and_prs(
+    site_repo: str,
+    app_repo: str,
+    gh_token: str | None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    headers = gh_headers(gh_token)
+    open_cnt = 0
+    closed_cnt = 0
+    crashes = 0
+    comments = 0
+    prs_open = 0
+    prs_closed = 0
+    recent: list[dict[str, Any]] = []
+    any_ok = False
+
+    for label, full_name in (("site", site_repo), ("app", app_repo)):
+        url = f"https://api.github.com/repos/{full_name}/issues?state=all&per_page=100&sort=updated&direction=desc"
+        status, batch = http_json(url, headers=headers)
+        if status >= 400 or not isinstance(batch, list):
+            continue
+        any_ok = True
+        for item in batch:
+            if not isinstance(item, dict):
+                continue
+            state = str(item.get("state") or "").lower()
+            if "pull_request" in item:
+                if state == "open":
+                    prs_open += 1
+                else:
+                    prs_closed += 1
+                continue
+            title = str(item.get("title") or "").strip()
+            is_crash = "crash" in title.lower()
+            c_num = int(item.get("comments") or 0)
+            if state == "open":
+                open_cnt += 1
+            else:
+                closed_cnt += 1
+            if is_crash:
+                crashes += 1
+            comments += c_num
+            recent.append(
+                {
+                    "repo": label,
+                    "num": int(item.get("number") or 0),
+                    "state": state,
+                    "title": title[:90],
+                    "comments": c_num,
+                    "date": str(item.get("created_at") or "")[:10],
+                    "url": str(item.get("html_url") or ""),
+                    "crash": is_crash,
+                }
+            )
+
+    if not any_ok:
+        return {
+            "open": 0,
+            "closed": 0,
+            "total": 0,
+            "crashes": 0,
+            "comments": 0,
+            "prsOpen": 0,
+            "prsClosed": 0,
+            "recent": [],
+        }, {"ok": False, "note": "GitHub issues API unavailable"}
+
+    recent.sort(key=lambda r: (r["date"], r["num"]), reverse=True)
+    data = {
+        "open": open_cnt,
+        "closed": closed_cnt,
+        "total": open_cnt + closed_cnt,
+        "crashes": crashes,
+        "comments": comments,
+        "prsOpen": prs_open,
+        "prsClosed": prs_closed,
+        "recent": recent[:12],
+    }
+    note = f"{open_cnt} open, {closed_cnt} closed ({crashes} crashes)"
+    return data, {"ok": True, "note": note}
+
+
 def fetch_community(project_id: str, fs_token: str) -> tuple[dict[str, Any], dict[str, Any]]:
     base = f"{fs_base_url(project_id)}/threads"
     mask = "&".join(
@@ -686,6 +767,8 @@ def fetch_site_daily(
     lang_v: dict[str, int] = {}
     os_v: dict[str, int] = {}
     dl_plat = {"mac": 0, "macIntel": 0, "win": 0, "linux": 0, "android": 0}
+    out30 = {"kofi": 0, "support": 0, "github": 0, "rss": 0}
+    out7 = {"kofi": 0, "support": 0, "github": 0, "rss": 0}
     daily_map: dict[str, dict[str, int]] = {}
 
     for day_id, doc in raw_docs:
@@ -707,6 +790,10 @@ def fetch_site_daily(
         if day_id >= cutoff_7:
             v7 += day_vis
             dl7 += day_dl
+            out7["kofi"] += int(doc.get("out_kofi") or 0)
+            out7["support"] += int(doc.get("out_support") or 0)
+            out7["github"] += int(doc.get("out_github") or 0)
+            out7["rss"] += int(doc.get("out_rss") or 0)
         if day_id >= cutoff_30:
             v30 += day_vis
             dl30 += day_dl
@@ -715,6 +802,10 @@ def fetch_site_daily(
             dl_plat["win"] += int(doc.get("dl_win") or 0)
             dl_plat["linux"] += int(doc.get("dl_linux") or 0)
             dl_plat["android"] += int(doc.get("dl_android") or 0)
+            out30["kofi"] += int(doc.get("out_kofi") or 0)
+            out30["support"] += int(doc.get("out_support") or 0)
+            out30["github"] += int(doc.get("out_github") or 0)
+            out30["rss"] += int(doc.get("out_rss") or 0)
             for k, val in doc.items():
                 n = int(val) if isinstance(val, (int, float)) else 0
                 if n <= 0:
@@ -790,6 +881,8 @@ def fetch_site_daily(
         "byLang": by_lang,
         "byOs": by_os,
         "dlByPlatform30d": dl_plat,
+        "outbound30d": out30,
+        "outbound7d": out7,
         "prunedDocs": pruned,
     }
     note = f"{v30} visits, {dl30} site dl (30d)"
@@ -980,8 +1073,9 @@ def main() -> int:
         "note": f"{repos_data['totalStars']} stars, {repos_data['totalForks']} forks",
     }
 
-    # 3. GitHub Traffic (optional)
+    # 3. GitHub Traffic (optional) & Issues/PRs
     traffic_data, sources["traffic"] = fetch_traffic(site_repo, traffic_token)
+    issues_data, sources["issues"] = fetch_issues_and_prs(site_repo, app_repo, gh_token)
 
     # 4. Firestore token + prior dashboard + Community stats
     fs_token: str | None = None
@@ -1084,6 +1178,7 @@ def main() -> int:
         "site": site_data,
         "gsc": gsc_data,
         "seo": seo_payload,
+        "issues": issues_data,
         "github": github_payload,
         "community": community_data,
         "meta": {"docBytes": 0, "historyDays": len(history)},
@@ -1105,6 +1200,7 @@ def main() -> int:
                     "adminStats_recentReleases_sample": downloads["recentReleases"][:5],
                     "adminStats_history_today": history[-1] if history else None,
                     "adminStats_github": github_payload,
+                    "adminStats_issues": issues_data,
                     "adminStats_seo_health": seo_health,
                 },
                 indent=2,

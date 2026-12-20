@@ -827,6 +827,26 @@
           "dl_land_" + curAttr.land
         ]);
       };
+
+      // 3. Outbound support & reach clicks (1 per channel per session, 1 field)
+      document.addEventListener("click", function (ev) {
+        var target = ev.target;
+        var a = target && target.closest ? target.closest("a[href]") : null;
+        if (!a) return;
+        var href = (a.getAttribute("href") || "").toLowerCase();
+        var ch = "";
+        if (href.indexOf("ko-fi.com") !== -1) ch = "kofi";
+        else if (href.indexOf("googlegroups.com") !== -1) ch = "support";
+        else if (href.indexOf("/feed.xml") !== -1) ch = "rss";
+        else if (href.indexOf("github.com/noteelus") !== -1 && href.indexOf("/releases/download/") === -1) ch = "github";
+        if (!ch) return;
+        var outFlag = "noteelus_out_v1_" + ch;
+        try {
+          if (sessionStorage.getItem(outFlag)) return;
+          sessionStorage.setItem(outFlag, "1");
+        } catch (_) {}
+        sendIncrements(["out_" + ch]);
+      });
     })();
   });
 })();
