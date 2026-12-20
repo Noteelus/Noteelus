@@ -1950,8 +1950,12 @@ private val TrashIconRestore: ImageVector by lazy {
 @Composable
 private fun LockedContainerTrashRow(container: ContainerEntity, onUnlock: () -> Unit) {
     val lockTint = container.color.takeIf { it != ContainerColor.Grey }?.let { containerSwatchOf(it) } ?: Notee.colors.link
-    val bgColor = lockTint.copy(alpha = if (Notee.colors.isDark) 0.11f else 0.085f).compositeOver(Notee.colors.cardBg)
-    val borderColor = lockTint.copy(alpha = if (Notee.colors.isDark) 0.28f else 0.24f)
+    val bgColor = if (Notee.colors.isDark) {
+        Notee.colors.windowBg.copy(alpha = 0.78f).compositeOver(Notee.colors.cardBg)
+    } else {
+        Color(0xFFE7EAEE)
+    }
+    val borderColor = if (Notee.colors.isDark) Notee.colors.cardBorder else Color(0xFFD5DAE2)
     val shape = RoundedCornerShape(9.dp)
     Row(
         modifier = Modifier
@@ -2013,9 +2017,14 @@ private fun TrashedNoteGroup(
     val groupTint = first.containerColor?.takeIf { it != ContainerColor.Grey }?.let { containerSwatchOf(it) }
         ?: first.spaceAccentColor?.let { accentColorOf(it) }
         ?: Notee.colors.accent
-    val cardBgTint = groupTint.copy(alpha = if (Notee.colors.isDark) 0.10f else 0.085f).compositeOver(Notee.colors.cardBg)
-    val cardBorderTint = groupTint.copy(alpha = if (Notee.colors.isDark) 0.28f else 0.24f)
-    val dividerTint = groupTint.copy(alpha = if (Notee.colors.isDark) 0.18f else 0.16f)
+    val cardBg = if (Notee.colors.isDark) {
+        Notee.colors.windowBg.copy(alpha = 0.78f).compositeOver(Notee.colors.cardBg)
+    } else {
+        Color(0xFFE7EAEE)
+    }
+    val cardBorder = if (Notee.colors.isDark) Notee.colors.cardBorder else Color(0xFFD5DAE2)
+    val dividerColor = if (Notee.colors.isDark) Notee.colors.divider else Color(0xFFD9DDE4)
+    val badgeBg = if (Notee.colors.isDark) Notee.colors.insetBg else Color(0xFFE5E8ED)
     val shape = RoundedCornerShape(9.dp)
 
     Column(
@@ -2064,7 +2073,7 @@ private fun TrashedNoteGroup(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
-                        .background(groupTint.copy(alpha = 0.14f))
+                        .background(badgeBg)
                         .padding(horizontal = 6.dp, vertical = 1.dp),
                 ) {
                     Text(
@@ -2072,7 +2081,7 @@ private fun TrashedNoteGroup(
                         style = NoteeStyle().copy(
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = groupTint,
+                            color = Notee.colors.textMuted,
                         ),
                     )
                 }
@@ -2082,14 +2091,14 @@ private fun TrashedNoteGroup(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(shape)
-                .background(cardBgTint)
-                .border(0.75.dp, cardBorderTint, shape),
+                .background(cardBg)
+                .border(0.75.dp, cardBorder, shape),
         ) {
             notes.forEachIndexed { idx, note ->
                 if (idx > 0) {
                     HorizontalDivider(
                         thickness = 0.5.dp,
-                        color = dividerTint,
+                        color = dividerColor,
                         modifier = Modifier.padding(start = 10.dp),
                     )
                 }
