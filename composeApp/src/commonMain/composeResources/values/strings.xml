@@ -2000,7 +2000,18 @@
     <string name="agenda_note_picker_empty">No available notes in this Space.</string>
     <string name="agenda_encrypted_note_placeholder">Encrypted note</string>
     <string name="agenda_week_days_overview">7-day overview</string>
-    <string name="agenda_day_summary_counts">%1$d events · %2$d tasks · %3$d magnets</string>
+    <plurals name="agenda_day_summary_events">
+        <item quantity="one">%1$d event</item>
+        <item quantity="other">%1$d events</item>
+    </plurals>
+    <plurals name="agenda_day_summary_tasks">
+        <item quantity="one">%1$d task</item>
+        <item quantity="other">%1$d tasks</item>
+    </plurals>
+    <plurals name="agenda_day_summary_magnets">
+        <item quantity="one">%1$d magnet</item>
+        <item quantity="other">%1$d magnets</item>
+    </plurals>
     <string name="agenda_tasks_count_short">%1$d tasks</string>
     <string name="agenda_notes_count_short">%1$d notes</string>
     <string name="agenda_default_magnet_sport">Sport</string>

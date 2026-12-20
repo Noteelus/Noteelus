@@ -2056,7 +2056,24 @@
     <string name="agenda_note_picker_empty">В этом Space нет доступных заметок.</string>
     <string name="agenda_encrypted_note_placeholder">Зашифрованная заметка</string>
     <string name="agenda_week_days_overview">Обзор 7 дней</string>
-    <string name="agenda_day_summary_counts">%1$d соб. · %2$d зад. · %3$d магн.</string>
+    <plurals name="agenda_day_summary_events">
+        <item quantity="one">%1$d соб.</item>
+        <item quantity="few">%1$d соб.</item>
+        <item quantity="many">%1$d соб.</item>
+        <item quantity="other">%1$d соб.</item>
+    </plurals>
+    <plurals name="agenda_day_summary_tasks">
+        <item quantity="one">%1$d зад.</item>
+        <item quantity="few">%1$d зад.</item>
+        <item quantity="many">%1$d зад.</item>
+        <item quantity="other">%1$d зад.</item>
+    </plurals>
+    <plurals name="agenda_day_summary_magnets">
+        <item quantity="one">%1$d магн.</item>
+        <item quantity="few">%1$d магн.</item>
+        <item quantity="many">%1$d магн.</item>
+        <item quantity="other">%1$d магн.</item>
+    </plurals>
     <string name="agenda_tasks_count_short">%1$d задач</string>
     <string name="agenda_notes_count_short">%1$d заметок</string>
     <string name="agenda_default_magnet_sport">Спорт</string>

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -2231,7 +2232,12 @@ fun AgendaBoardTaskChip(
                         }
                     }
                 }
-                if (effectiveHeaderDueInfo != null && !showHoverActions) {
+                val showHeaderDueDate = if (comfortable) {
+                    task.dueDateIso != null && effectiveHeaderDueInfo != null
+                } else {
+                    effectiveHeaderDueInfo != null && !showHoverActions
+                }
+                if (showHeaderDueDate && effectiveHeaderDueInfo != null) {
                     val (label, isToday) = effectiveHeaderDueInfo
                     val isSubtaskOnlySchedule = task.dueDateIso == null && scheduledSubtasks.isNotEmpty()
                     val countSuffix = if (isSubtaskOnlySchedule && scheduledSubtasks.size > 1) {
@@ -2255,23 +2261,35 @@ fun AgendaBoardTaskChip(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(if (comfortable) 3.dp else 2.dp),
                     ) {
-                        NoteeIconButton(
-                            icon = ActionbarIconPack.Pencil,
-                            onClick = onEdit,
-                            tooltip = Res.string.agenda_board_dialog_edit_title,
-                            size = chipActionSize,
-                            iconSize = if (comfortable) 14.5.dp else 11.5.dp,
-                            tint = Notee.colors.textMuted,
-                            modifier = Modifier.testTag("agenda_board_edit_${task.uuid}"),
-                        )
-                        NoteeIconButton(
-                            icon = AgendaIconUrgent,
-                            onClick = onTogglePriority,
-                            tooltip = Res.string.agenda_board_a11y_toggle_urgent,
-                            size = chipActionSize,
-                            iconSize = chipIconSize,
-                            tint = if (task.priority && !done) Notee.colors.accent else Notee.colors.textHint,
-                        )
+                        if (!comfortable) {
+                            NoteeIconButton(
+                                icon = ActionbarIconPack.Pencil,
+                                onClick = onEdit,
+                                tooltip = Res.string.agenda_board_dialog_edit_title,
+                                size = chipActionSize,
+                                iconSize = 11.5.dp,
+                                tint = Notee.colors.textMuted,
+                                modifier = Modifier.testTag("agenda_board_edit_${task.uuid}"),
+                            )
+                            NoteeIconButton(
+                                icon = AgendaIconUrgent,
+                                onClick = onTogglePriority,
+                                tooltip = Res.string.agenda_board_a11y_toggle_urgent,
+                                size = chipActionSize,
+                                iconSize = chipIconSize,
+                                tint = if (task.priority && !done) Notee.colors.accent else Notee.colors.textHint,
+                            )
+                        } else if (task.priority && !done) {
+                            Icon(
+                                imageVector = AgendaIconUrgent,
+                                contentDescription = null,
+                                tint = Notee.colors.accent,
+                                modifier = Modifier
+                                    .size(chipIconSize)
+                                    .semantics(mergeDescendants = true) {}
+                                    .testTag("agenda_board_urgent_badge_${task.uuid}"),
+                            )
+                        }
                         Box {
                             NoteeIconButton(
                                 icon = ActionbarIconPack.Dots,
@@ -2280,6 +2298,7 @@ fun AgendaBoardTaskChip(
                                 size = chipActionSize,
                                 iconSize = chipIconSize,
                                 tint = Notee.colors.textMuted,
+                                modifier = Modifier.testTag("agenda_board_options_${task.uuid}"),
                             )
                             if (menuOpen) {
                                 NoteeMenu(
@@ -3533,44 +3552,78 @@ fun AgendaBoardCompactPanel(
             )
         }
 
-        // Segmented pile selector
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(if (comfortable) 11.dp else 9.dp))
-                .background(Notee.colors.insetBg)
-                .padding(if (comfortable) 4.dp else 3.dp),
-        ) {
-            SegmentedTabPill(
-                label = "${stringResource(Res.string.agenda_board_col_todo)} · ${snapshot.boardTodoTasks.size}",
-                selected = activeStatus == AgendaBoardStatus.TODO,
-                onClick = { activeStatus = AgendaBoardStatus.TODO },
-                modifier = Modifier.weight(1f),
-                comfortable = comfortable,
-            )
-            SegmentedTabPill(
-                label = "${stringResource(Res.string.agenda_board_col_waiting_short)} · ${snapshot.boardWaitingTasks.size}",
-                selected = activeStatus == AgendaBoardStatus.WAITING,
-                onClick = { activeStatus = AgendaBoardStatus.WAITING },
-                modifier = Modifier.weight(1f),
-                comfortable = comfortable,
-            )
-            SegmentedTabPill(
-                label = "${stringResource(Res.string.agenda_board_col_done)} · ${snapshot.boardDoneTasks.size}",
-                selected = activeStatus == AgendaBoardStatus.DONE,
-                onClick = { activeStatus = AgendaBoardStatus.DONE },
-                modifier = Modifier.weight(1f),
-                comfortable = comfortable,
-            )
+        // Pile selector: underline tabs on mobile (comfortable), segmented pill on compact desktop
+        if (comfortable) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CompactUnderlineTab(
+                        label = stringResource(Res.string.agenda_board_col_todo),
+                        count = snapshot.boardTodoTasks.size,
+                        selected = activeStatus == AgendaBoardStatus.TODO,
+                        onClick = { activeStatus = AgendaBoardStatus.TODO },
+                    )
+                    CompactUnderlineTab(
+                        label = stringResource(Res.string.agenda_board_col_waiting_short),
+                        count = snapshot.boardWaitingTasks.size,
+                        selected = activeStatus == AgendaBoardStatus.WAITING,
+                        onClick = { activeStatus = AgendaBoardStatus.WAITING },
+                    )
+                    CompactUnderlineTab(
+                        label = stringResource(Res.string.agenda_board_col_done),
+                        count = snapshot.boardDoneTasks.size,
+                        selected = activeStatus == AgendaBoardStatus.DONE,
+                        onClick = { activeStatus = AgendaBoardStatus.DONE },
+                    )
+                }
+                HorizontalDivider(thickness = 1.dp, color = Notee.colors.divider)
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(Notee.colors.insetBg)
+                    .padding(3.dp),
+            ) {
+                SegmentedTabPill(
+                    label = "${stringResource(Res.string.agenda_board_col_todo)} · ${snapshot.boardTodoTasks.size}",
+                    selected = activeStatus == AgendaBoardStatus.TODO,
+                    onClick = { activeStatus = AgendaBoardStatus.TODO },
+                    modifier = Modifier.weight(1f),
+                    comfortable = false,
+                )
+                SegmentedTabPill(
+                    label = "${stringResource(Res.string.agenda_board_col_waiting_short)} · ${snapshot.boardWaitingTasks.size}",
+                    selected = activeStatus == AgendaBoardStatus.WAITING,
+                    onClick = { activeStatus = AgendaBoardStatus.WAITING },
+                    modifier = Modifier.weight(1f),
+                    comfortable = false,
+                )
+                SegmentedTabPill(
+                    label = "${stringResource(Res.string.agenda_board_col_done)} · ${snapshot.boardDoneTasks.size}",
+                    selected = activeStatus == AgendaBoardStatus.DONE,
+                    onClick = { activeStatus = AgendaBoardStatus.DONE },
+                    modifier = Modifier.weight(1f),
+                    comfortable = false,
+                )
+            }
         }
 
         // Active pile content
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(if (comfortable) 13.dp else 10.dp))
-                .background(activeBg)
-                .padding(if (comfortable) 12.dp else 10.dp),
+            modifier = if (comfortable) {
+                Modifier.fillMaxWidth()
+            } else {
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(activeBg)
+                    .padding(10.dp)
+            },
             verticalArrangement = Arrangement.spacedBy(if (comfortable) 10.dp else 6.dp),
         ) {
             if (activeStatus == AgendaBoardStatus.DONE && activeItems.isNotEmpty()) {
@@ -3583,10 +3636,26 @@ fun AgendaBoardCompactPanel(
                 }
             }
             if (activeItems.isEmpty()) {
-                Text(
-                    text = stringResource(Res.string.agenda_board_empty_col),
-                    style = NoteeStyle().copy(fontSize = if (comfortable) 13.5.sp else 12.sp, color = Notee.colors.textHint),
-                )
+                if (comfortable) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .border(0.75.dp, Notee.colors.cardBorder, RoundedCornerShape(12.dp))
+                            .padding(horizontal = 14.dp, vertical = 18.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.agenda_board_empty_col),
+                            style = NoteeStyle().copy(fontSize = 13.5.sp, color = Notee.colors.textHint),
+                        )
+                    }
+                } else {
+                    Text(
+                        text = stringResource(Res.string.agenda_board_empty_col),
+                        style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
+                    )
+                }
             } else {
                 activeItems.forEach { tv ->
                     key(tv.task.uuid) {
@@ -3655,65 +3724,163 @@ fun AgendaBoardCompactPanel(
         }
 
         // Pinned notes section below
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(if (comfortable) 13.dp else 10.dp))
-                .background(Notee.colors.insetBg)
-                .padding(if (comfortable) 13.dp else 10.dp),
-            verticalArrangement = Arrangement.spacedBy(if (comfortable) 8.dp else 6.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = stringResource(Res.string.agenda_pinned_notes_label),
-                    style = NoteeStyle().copy(
-                        fontSize = if (comfortable) 13.5.sp else 11.5.sp,
-                        fontWeight = if (comfortable) FontWeight.SemiBold else FontWeight.Medium,
-                        color = Notee.colors.textMuted,
-                    ),
-                )
-                Text(
-                    text = stringResource(Res.string.agenda_pin_note_button),
-                    style = NoteeStyle().copy(
-                        fontSize = if (comfortable) 13.5.sp else 11.5.sp,
-                        fontWeight = if (comfortable) FontWeight.SemiBold else FontWeight.Medium,
-                        color = Notee.colors.accent,
-                    ),
+        if (comfortable && snapshot.pinnedNotes.isEmpty()) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                HorizontalDivider(thickness = 0.5.dp, color = Notee.colors.divider)
+                Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .pointerHoverIcon(PointerIcon.Hand)
-                        .clickable { callbacks.onOpenPinNotePicker() }
-                        .padding(
-                            horizontal = if (comfortable) 6.dp else 0.dp,
-                            vertical = if (comfortable) 3.dp else 0.dp,
-                        ),
-                )
-            }
-            if (snapshot.pinnedNotes.isEmpty()) {
-                Text(
-                    text = stringResource(Res.string.agenda_pinned_notes_empty),
-                    style = NoteeStyle().copy(fontSize = if (comfortable) 13.5.sp else 12.sp, color = Notee.colors.textHint),
-                )
-            } else {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(if (comfortable) 8.dp else 6.dp),
-                    verticalArrangement = Arrangement.spacedBy(if (comfortable) 8.dp else 6.dp),
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    snapshot.pinnedNotes.forEach { pv ->
-                        AgendaPinnedNoteChip(
-                            view = pv,
-                            spaceDotColor = null,
-                            onOpen = { pv.noteId?.let(callbacks.onOpenNote) },
-                            onUnpin = { callbacks.onUnpinNote(pv.pinned.uuid) },
-                            comfortable = comfortable,
-                        )
+                    Text(
+                        text = stringResource(Res.string.agenda_pinned_notes_label),
+                        style = NoteeStyle().copy(
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Notee.colors.textMuted,
+                        ),
+                    )
+                    Text(
+                        text = stringResource(Res.string.agenda_pin_note_button),
+                        style = NoteeStyle().copy(
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Notee.colors.accent,
+                        ),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .clickable { callbacks.onOpenPinNotePicker() }
+                            .padding(horizontal = 6.dp, vertical = 3.dp),
+                    )
+                }
+                HorizontalDivider(thickness = 0.5.dp, color = Notee.colors.divider)
+            }
+        } else {
+            Column(
+                modifier = if (comfortable) {
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(Notee.colors.cardBg)
+                        .border(0.75.dp, Notee.colors.cardBorder, RoundedCornerShape(13.dp))
+                        .padding(13.dp)
+                } else {
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Notee.colors.insetBg)
+                        .padding(10.dp)
+                },
+                verticalArrangement = Arrangement.spacedBy(if (comfortable) 8.dp else 6.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.agenda_pinned_notes_label),
+                        style = NoteeStyle().copy(
+                            fontSize = if (comfortable) 13.5.sp else 11.5.sp,
+                            fontWeight = if (comfortable) FontWeight.SemiBold else FontWeight.Medium,
+                            color = Notee.colors.textMuted,
+                        ),
+                    )
+                    Text(
+                        text = stringResource(Res.string.agenda_pin_note_button),
+                        style = NoteeStyle().copy(
+                            fontSize = if (comfortable) 13.5.sp else 11.5.sp,
+                            fontWeight = if (comfortable) FontWeight.SemiBold else FontWeight.Medium,
+                            color = Notee.colors.accent,
+                        ),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .clickable { callbacks.onOpenPinNotePicker() }
+                            .padding(
+                                horizontal = if (comfortable) 6.dp else 0.dp,
+                                vertical = if (comfortable) 3.dp else 0.dp,
+                            ),
+                    )
+                }
+                if (snapshot.pinnedNotes.isEmpty()) {
+                    Text(
+                        text = stringResource(Res.string.agenda_pinned_notes_empty),
+                        style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
+                    )
+                } else {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(if (comfortable) 8.dp else 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (comfortable) 8.dp else 6.dp),
+                    ) {
+                        snapshot.pinnedNotes.forEach { pv ->
+                            AgendaPinnedNoteChip(
+                                view = pv,
+                                spaceDotColor = null,
+                                onOpen = { pv.noteId?.let(callbacks.onOpenNote) },
+                                onUnpin = { callbacks.onUnpinNote(pv.pinned.uuid) },
+                                comfortable = comfortable,
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CompactUnderlineTab(
+    label: String,
+    count: Int,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .width(IntrinsicSize.Max)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier.padding(vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                maxLines = 1,
+                softWrap = false,
+                style = NoteeStyle().copy(
+                    fontSize = 13.5.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (selected) Notee.colors.text else Notee.colors.textMuted,
+                ),
+            )
+            Text(
+                text = count.toString(),
+                maxLines = 1,
+                softWrap = false,
+                style = NoteeStyle().copy(
+                    fontSize = 12.5.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = when {
+                        selected -> Notee.colors.accent
+                        count > 0 -> Notee.colors.textMuted
+                        else -> Notee.colors.textHint
+                    },
+                ),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(2.dp)
+                .clip(RoundedCornerShape(1.dp))
+                .background(if (selected) Notee.colors.accent else Color.Transparent),
+        )
     }
 }

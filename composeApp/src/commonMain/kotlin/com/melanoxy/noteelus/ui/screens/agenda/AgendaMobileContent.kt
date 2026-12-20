@@ -48,8 +48,11 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.agenda.AgendaDate
@@ -61,7 +64,9 @@ import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Settings
+import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.accentColorOf
 import noteelus.composeapp.generated.resources.Res
@@ -70,7 +75,9 @@ import noteelus.composeapp.generated.resources.agenda_a11y_prev_week
 import noteelus.composeapp.generated.resources.agenda_add_note_short
 import noteelus.composeapp.generated.resources.agenda_day_notes_empty
 import noteelus.composeapp.generated.resources.agenda_day_notes_title
-import noteelus.composeapp.generated.resources.agenda_day_summary_counts
+import noteelus.composeapp.generated.resources.agenda_day_summary_events
+import noteelus.composeapp.generated.resources.agenda_day_summary_magnets
+import noteelus.composeapp.generated.resources.agenda_day_summary_tasks
 import noteelus.composeapp.generated.resources.agenda_day_tasks_title
 import noteelus.composeapp.generated.resources.agenda_day_zone_subtask_singular
 import noteelus.composeapp.generated.resources.agenda_day_zone_subtasks_plural
@@ -89,6 +96,7 @@ import noteelus.composeapp.generated.resources.agenda_mobile_week
 import noteelus.composeapp.generated.resources.agenda_new_event_short
 import noteelus.composeapp.generated.resources.agenda_week_days_overview
 import noteelus.composeapp.generated.resources.agenda_week_short
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -793,12 +801,12 @@ fun AgendaMobileContent(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(13.dp))
                         .background(Notee.colors.cardBg)
-                        .border(1.dp, Notee.colors.cardBorder, RoundedCornerShape(13.dp))
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                        .border(1.dp, Notee.colors.cardBorder, RoundedCornerShape(13.dp)),
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
@@ -812,46 +820,95 @@ fun AgendaMobileContent(
                         )
                     }
                     HorizontalDivider(color = Notee.colors.divider)
-                    weekDays.forEach { day ->
+                    val magnetSummaryColor = if (Notee.colors.isDark) ForestGreenColor else Color(0xFF4B9E51)
+                    weekDays.forEachIndexed { idx, day ->
                         val iso = day.toIso()
                         val isToday = day == today
                         val evCount = snapshot.eventsByDay[iso].orEmpty().size
                         val taskCount = snapshot.dayTasksByDay[iso].orEmpty().count { !it.task.done } +
                             snapshot.daySubtasksByDay[iso].orEmpty().count { !it.subtaskView.subtask.done }
                         val magCount = snapshot.magnetInstancesByDay[iso].orEmpty().size
+                        val eventsLabel = if (evCount > 0) {
+                            pluralStringResource(Res.plurals.agenda_day_summary_events, evCount, evCount)
+                        } else {
+                            null
+                        }
+                        val tasksLabel = if (taskCount > 0) {
+                            pluralStringResource(Res.plurals.agenda_day_summary_tasks, taskCount, taskCount)
+                        } else {
+                            null
+                        }
+                        val magnetsLabel = if (magCount > 0) {
+                            pluralStringResource(Res.plurals.agenda_day_summary_magnets, magCount, magCount)
+                        } else {
+                            null
+                        }
+                        val summaryText = buildAnnotatedString {
+                            val parts = buildList {
+                                if (eventsLabel != null) {
+                                    add(eventsLabel to SpanStyle(color = Notee.colors.textMuted))
+                                }
+                                if (tasksLabel != null) {
+                                    add(
+                                        tasksLabel to SpanStyle(
+                                            color = Notee.colors.accent,
+                                            fontWeight = FontWeight.Medium,
+                                        ),
+                                    )
+                                }
+                                if (magnetsLabel != null) {
+                                    add(magnetsLabel to SpanStyle(color = magnetSummaryColor))
+                                }
+                            }
+                            if (parts.isEmpty()) {
+                                withStyle(SpanStyle(color = Notee.colors.textHint)) {
+                                    append("—")
+                                }
+                            } else {
+                                parts.forEachIndexed { partIdx, (label, style) ->
+                                    if (partIdx > 0) {
+                                        withStyle(SpanStyle(color = Notee.colors.textHint)) {
+                                            append(" · ")
+                                        }
+                                    }
+                                    withStyle(style) {
+                                        append(label)
+                                    }
+                                }
+                            }
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
                                 .background(
-                                    if (isToday) Notee.colors.accent.copy(alpha = if (Notee.colors.isDark) 0.14f else 0.09f)
-                                    else Notee.colors.insetBg
-                                )
-                                .then(
-                                    if (isToday) {
-                                        Modifier.border(0.75.dp, Notee.colors.accent.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-                                    } else Modifier
+                                    if (isToday) Notee.colors.accent.copy(alpha = if (Notee.colors.isDark) 0.11f else 0.08f)
+                                    else Color.Transparent
                                 )
                                 .clickable {
                                     callbacks.onSelectDay(iso)
                                     onMobileModeChange(AgendaMobileMode.Day)
                                 }
-                                .padding(horizontal = 13.dp, vertical = 12.dp),
+                                .padding(horizontal = 14.dp, vertical = 11.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
                                 text = "${weekdayShortLabel(day.dayOfWeek)} ${day.day}",
                                 style = NoteeStyle().copy(
-                                    fontSize = 14.5.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = if (isToday) Notee.colors.accent else Notee.colors.text,
                                 ),
                             )
                             Text(
-                                text = stringResource(Res.string.agenda_day_summary_counts, evCount, taskCount, magCount),
-                                style = NoteeStyle().copy(fontSize = 13.sp, color = Notee.colors.textMuted),
+                                text = summaryText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = NoteeStyle().copy(fontSize = 13.sp),
                             )
+                        }
+                        if (idx < weekDays.lastIndex) {
+                            HorizontalDivider(thickness = 0.5.dp, color = Notee.colors.divider)
                         }
                     }
                 }

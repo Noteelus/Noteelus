@@ -1995,7 +1995,18 @@
     <string name="agenda_note_picker_empty">Aucune note disponible dans cet Space.</string>
     <string name="agenda_encrypted_note_placeholder">Note chiffrée</string>
     <string name="agenda_week_days_overview">Aperçu des 7 jours</string>
-    <string name="agenda_day_summary_counts">%1$d RDV · %2$d tâche(s) · %3$d magnet(s)</string>
+    <plurals name="agenda_day_summary_events">
+        <item quantity="one">%1$d RDV</item>
+        <item quantity="other">%1$d RDV</item>
+    </plurals>
+    <plurals name="agenda_day_summary_tasks">
+        <item quantity="one">%1$d tâche</item>
+        <item quantity="other">%1$d tâches</item>
+    </plurals>
+    <plurals name="agenda_day_summary_magnets">
+        <item quantity="one">%1$d magnet</item>
+        <item quantity="other">%1$d magnets</item>
+    </plurals>
     <string name="agenda_tasks_count_short">%1$d tâche(s)</string>
     <string name="agenda_notes_count_short">%1$d note(s)</string>
     <string name="agenda_default_magnet_sport">Sport</string>

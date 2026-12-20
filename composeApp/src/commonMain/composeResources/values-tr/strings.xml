@@ -2000,7 +2000,18 @@
     <string name="agenda_note_picker_empty">Bu Space içinde uygun not yok.</string>
     <string name="agenda_encrypted_note_placeholder">Şifreli not</string>
     <string name="agenda_week_days_overview">7 günlük özet</string>
-    <string name="agenda_day_summary_counts">%1$d etk. · %2$d gör. · %3$d mık.</string>
+    <plurals name="agenda_day_summary_events">
+        <item quantity="one">%1$d etk.</item>
+        <item quantity="other">%1$d etk.</item>
+    </plurals>
+    <plurals name="agenda_day_summary_tasks">
+        <item quantity="one">%1$d gör.</item>
+        <item quantity="other">%1$d gör.</item>
+    </plurals>
+    <plurals name="agenda_day_summary_magnets">
+        <item quantity="one">%1$d mık.</item>
+        <item quantity="other">%1$d mık.</item>
+    </plurals>
     <string name="agenda_tasks_count_short">%1$d görev</string>
     <string name="agenda_notes_count_short">%1$d not</string>
     <string name="agenda_default_magnet_sport">Spor</string>

@@ -1972,7 +1972,15 @@
     <string name="agenda_note_picker_empty">此 Space 中暂无可用笔记。</string>
     <string name="agenda_encrypted_note_placeholder">加密笔记</string>
     <string name="agenda_week_days_overview">7 天概览</string>
-    <string name="agenda_day_summary_counts">%1$d 事件 · %2$d 任务 · %3$d 磁贴</string>
+    <plurals name="agenda_day_summary_events">
+        <item quantity="other">%1$d 事件</item>
+    </plurals>
+    <plurals name="agenda_day_summary_tasks">
+        <item quantity="other">%1$d 任务</item>
+    </plurals>
+    <plurals name="agenda_day_summary_magnets">
+        <item quantity="other">%1$d 磁贴</item>
+    </plurals>
     <string name="agenda_tasks_count_short">%1$d 任务</string>
     <string name="agenda_notes_count_short">%1$d 笔记</string>
     <string name="agenda_default_magnet_sport">运动</string>
