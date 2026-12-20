@@ -10,6 +10,22 @@ const val LAN_PROTOCOL_VERSION = 1
 const val LAN_MAX_FRAME_BYTES = 16 * 1024 * 1024
 const val LAN_ATTACHMENT_CHUNK_BYTES = 256 * 1024
 const val LAN_MAX_ATTACHMENT_BYTES = 150 * 1024 * 1024
+const val LAN_MAX_DIRECT_TOTAL_BYTES = 500L * 1024 * 1024
+const val LAN_MAX_DIRECT_FILE_COUNT = 50
+
+@Serializable
+enum class LanDirectKind {
+    FILE,
+    NOTE,
+}
+
+@Serializable
+data class LanDirectFileMeta(
+    val fileId: String,
+    val displayName: String,
+    val storedName: String? = null,
+    val sizeBytes: Long,
+)
 
 @Serializable
 data class LanRoomAnnouncement(
@@ -308,6 +324,59 @@ sealed interface LanMessage {
         val requestId: String,
         val modelVersion: String? = null,
         val vectorB64: String? = null,
+    ) : LanMessage
+
+    @Serializable
+    @SerialName("direct_offer")
+    data class DirectOffer(
+        val transferId: String,
+        val senderDeviceId: String,
+        val senderDeviceName: String,
+        val kind: LanDirectKind,
+        val noteTitle: String? = null,
+        val files: List<LanDirectFileMeta> = emptyList(),
+        val totalBytes: Long = 0L,
+    ) : LanMessage
+
+    @Serializable
+    @SerialName("direct_response")
+    data class DirectResponse(
+        val transferId: String,
+        val accepted: Boolean,
+        val reason: String? = null,
+    ) : LanMessage
+
+    @Serializable
+    @SerialName("direct_note_payload")
+    data class DirectNotePayload(
+        val transferId: String,
+        val title: String,
+        val content: String,
+    ) : LanMessage
+
+    @Serializable
+    @SerialName("direct_file_chunk")
+    data class DirectFileChunk(
+        val transferId: String,
+        val fileId: String,
+        val chunkIndex: Int,
+        val totalChunks: Int,
+        val dataBase64: String,
+    ) : LanMessage
+
+    @Serializable
+    @SerialName("direct_complete")
+    data class DirectComplete(
+        val transferId: String,
+        val ok: Boolean,
+        val error: String? = null,
+    ) : LanMessage
+
+    @Serializable
+    @SerialName("direct_cancel")
+    data class DirectCancel(
+        val transferId: String,
+        val reason: String? = null,
     ) : LanMessage
 }
 

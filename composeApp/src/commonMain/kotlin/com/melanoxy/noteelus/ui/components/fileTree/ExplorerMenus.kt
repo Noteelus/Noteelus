@@ -47,7 +47,9 @@ import noteelus.composeapp.generated.resources.keychain_container_type_notes
 import noteelus.composeapp.generated.resources.keychain_import_csv
 import noteelus.composeapp.generated.resources.keychain_new_entry
 import noteelus.composeapp.generated.resources.keychain_security_audit
+import com.melanoxy.noteelus.data.lan.LanPeer
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity
+import com.melanoxy.noteelus.ui.components.space.lanSendToPeerSubMenu
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
@@ -314,6 +316,7 @@ fun explorerMenuEntries(
     linkBrowserOverrides: Map<String, String> = emptyMap(),
     spaceUuid: String? = null,
     hasPreviousVersion: Boolean = false,
+    lanPeers: List<LanPeer> = emptyList(),
 ): List<NoteeMenuEntry> {
     fun on(action: ActionBarAction): () -> Unit = {
         onAction(ActionBarAction.ExplorerHighlightChanged(element))
@@ -489,7 +492,19 @@ fun explorerMenuEntries(
     ) else emptyList()
     val crossSpace = crossSpaceMenuEntries(element, spaces, activeSpaceId, defaultAccent = defaultAccent, allowCopy = true, onAction = onAction)
     val shareDrive = explorerShareSubMenu(element, isDriveConnected = isDriveConnected, sharedOutMap = sharedOutMap, onAction = onAction)
-    return own + NoteeMenuEntry.Divider + clipboard + crossSpace + shareDrive + select + encrypt + NoteeMenuEntry.Divider + delete
+    val lanSend = if (
+        element is NoteElement &&
+        element.container?.isKeychain != true &&
+        lanPeers.isNotEmpty()
+    ) {
+        val sub = lanSendToPeerSubMenu(lanPeers) { peer ->
+            onAction(ActionBarAction.SendNoteToLanPeer(element.id, peer))
+        }
+        if (sub != null) {
+            (if (shareDrive.isEmpty()) listOf(NoteeMenuEntry.Divider) else emptyList()) + sub
+        } else emptyList()
+    } else emptyList()
+    return own + NoteeMenuEntry.Divider + clipboard + crossSpace + shareDrive + lanSend + select + encrypt + NoteeMenuEntry.Divider + delete
 }
 
 // An encrypted container's menu (§7). Open: as a container's, without Copier (a copy would need a

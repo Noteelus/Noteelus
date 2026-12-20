@@ -1,0 +1,396 @@
+package com.melanoxy.noteelus.data.lan
+
+import com.melanoxy.noteelus.data.local.database.NoteeDatabase
+import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
+import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
+import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.data.local.domain.entities.note.HEAD_ONLY
+import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.data.lock.AppLock
+import com.melanoxy.noteelus.data.lock.InMemoryLockStore
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepositoryImp
+import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
+import com.melanoxy.noteelus.data.services.NoteFiles
+import com.melanoxy.noteelus.ui.theme.AppearanceState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+class LanDirectTransferTest {
+
+    private class DirectNode(
+        val db: NoteeDatabase,
+        val storage: InMemoryFileStorageManager,
+        val repo: NoteRepositoryImp,
+        val prefs: UserPreferencesRepositoryImp,
+        val diskWriter: InMemoryLanDirectDiskWriter,
+        val noteFiles: NoteFiles,
+        val transport: FakeLanTransport,
+        val lanSpace: LanSpaceService,
+        val direct: LanDirectTransferService,
+        val events: MutableList<LanDirectTransferEvent>,
+        val scope: CoroutineScope,
+        val appLock: AppLock,
+    ) : AutoCloseable {
+        override fun close() {
+            runBlocking { lanSpace.stopAndAwait() }
+            scope.cancel()
+            db.close()
+        }
+    }
+
+    private val toClose = mutableListOf<AutoCloseable>()
+
+    @AfterTest
+    fun tearDown() {
+        toClose.forEach { it.close() }
+        toClose.clear()
+    }
+
+    private fun createNode(
+        network: InMemoryLanNetwork,
+        deviceId: String,
+        name: String,
+        port: Int,
+        password: String? = null,
+    ): DirectNode {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val db = inMemoryNoteeDatabase()
+        val storage = InMemoryFileStorageManager()
+        val repo = NoteRepositoryImp(
+            folderDao = db.folderDao(),
+            noteDao = db.noteDao(),
+            explorerOrderDao = db.explorerOrderDao(),
+            trashDao = db.trashDao(),
+            containerDao = db.containerDao(),
+            applicationScope = scope,
+            autosaveDebounceMillis = 60_000,
+            appearanceState = AppearanceState(),
+            spaceDao = db.spaceDao(),
+        )
+        runBlocking {
+            repo.ensureDefaultSpace("Personal")
+            repo.createFolder(FolderEntity(name = "Notes"))
+        }
+        val deviceSettings = InMemoryDeviceSettings()
+        val prefs = UserPreferencesRepositoryImp(db.userPreferencesDao(), deviceSettings)
+        val diskWriter = InMemoryLanDirectDiskWriter()
+        val noteFiles = NoteFiles(storage = storage, database = db)
+        val lockStore = InMemoryLockStore()
+        val appLock = AppLock(lockStore, null, scope, iterations = 1_000)
+        val transport = FakeLanTransport(network, deviceId, name, port)
+        val lanSpace = LanSpaceService(
+            transport = transport,
+            database = db,
+            noteRepository = repo,
+            scope = scope,
+            storage = storage,
+            noteFiles = noteFiles,
+            roomKeyStore = InMemoryLockStore(),
+            passwordIterations = 1_000,
+        )
+        val direct = LanDirectTransferService(
+            transport = transport,
+            database = db,
+            noteRepository = repo,
+            userPreferencesRepository = prefs,
+            diskWriter = diskWriter,
+            scope = scope,
+            noteFiles = noteFiles,
+            storage = storage,
+            appLock = appLock,
+        )
+        lanSpace.directIncomingHandler = direct
+        val events = mutableListOf<LanDirectTransferEvent>()
+        scope.launch {
+            direct.eventsFlow.collect { synchronized(events) { events += it } }
+        }
+        lanSpace.start()
+        return DirectNode(db, storage, repo, prefs, diskWriter, noteFiles, transport, lanSpace, direct, events, scope, appLock)
+            .also { toClose += it }
+    }
+
+    private suspend fun waitUntil(timeoutMs: Long = 5_000L, predicate: suspend () -> Boolean) {
+        withTimeout(timeoutMs) {
+            while (!predicate()) delay(15L)
+        }
+    }
+
+    private fun DirectNode.peerOf(): LanPeer = LanPeer(
+        deviceId = transport.localDeviceId,
+        deviceName = transport.localDeviceName,
+        host = transport.localDeviceId,
+        port = transport.tcpPort,
+    )
+
+    @Test
+    fun fileSendAcceptToDiskSanitizesTraversalAndDeduplicatesCollisions() = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "alice", "Alice Mac", 7101)
+        val bob = createNode(network, "bob", "Bob PC", 7102)
+        val payload = ByteArray(400_000) { (it * 31 % 251).toByte() } // spans 2 chunks
+
+        alice.direct.sendFiles(
+            peer = bob.peerOf(),
+            files = listOf(
+                LanDirectOutgoingFile(
+                    displayName = "../../evil/report.pdf",
+                    sizeBytes = payload.size.toLong(),
+                    readBytes = { payload },
+                )
+            ),
+        )
+
+        waitUntil { bob.direct.pendingOffersFlow.value.size == 1 }
+        val offer1 = bob.direct.pendingOffersFlow.value.first()
+        assertEquals("report.pdf", offer1.files.single().displayName)
+        bob.direct.acceptOffer(offer1.transferId, LanDirectAcceptTarget.Disk)
+
+        waitUntil {
+            synchronized(bob.events) { bob.events.any { it is LanDirectTransferEvent.ReceivedToDisk } } &&
+                synchronized(alice.events) { alice.events.any { it is LanDirectTransferEvent.Sent } }
+        }
+        assertContentEquals(payload, bob.diskWriter.savedFiles["report.pdf"])
+
+        // Send a second file with the same name -> saved as "report (2).pdf"
+        val payload2 = "second version".encodeToByteArray()
+        alice.direct.sendFiles(
+            peer = bob.peerOf(),
+            files = listOf(
+                LanDirectOutgoingFile(
+                    displayName = "report.pdf",
+                    sizeBytes = payload2.size.toLong(),
+                    readBytes = { payload2 },
+                )
+            ),
+        )
+        waitUntil { bob.direct.pendingOffersFlow.value.size == 1 }
+        bob.direct.acceptOffer(bob.direct.pendingOffersFlow.value.first().transferId, LanDirectAcceptTarget.Disk)
+        waitUntil { bob.diskWriter.savedFiles.containsKey("report (2).pdf") }
+        assertContentEquals(payload2, bob.diskWriter.savedFiles["report (2).pdf"])
+    }
+
+    @Test
+    fun multiFileSendAcceptToNewNoteCreatesNoteWithEmbedsAndBytes() = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "alice", "Alice Mac", 7111)
+        val bob = createNode(network, "bob", "Bob PC", 7112)
+        val bytesA = "photo-a".encodeToByteArray()
+        val bytesB = "doc-b".encodeToByteArray()
+
+        alice.direct.sendFiles(
+            peer = bob.peerOf(),
+            files = listOf(
+                LanDirectOutgoingFile("beach.jpg", sizeBytes = bytesA.size.toLong(), readBytes = { bytesA }),
+                LanDirectOutgoingFile("agenda.txt", sizeBytes = bytesB.size.toLong(), readBytes = { bytesB }),
+            ),
+        )
+
+        waitUntil { bob.direct.pendingOffersFlow.value.size == 1 }
+        bob.direct.acceptOffer(bob.direct.pendingOffersFlow.value.first().transferId, LanDirectAcceptTarget.NewNote)
+
+        waitUntil {
+            synchronized(bob.events) { bob.events.any { it is LanDirectTransferEvent.ReceivedToNote } }
+        }
+        val received = synchronized(bob.events) {
+            bob.events.filterIsInstance<LanDirectTransferEvent.ReceivedToNote>().first()
+        }
+        assertTrue(received.isNewNote)
+        assertEquals(2, received.fileCount)
+        val note = bob.db.noteDao().getNoteById(received.noteId).first()
+        assertNotNull(note)
+        assertTrue("![beach](" in note.content)
+        assertTrue("![agenda](" in note.content)
+        assertEquals(2, bob.storage.storedFileSizes().size)
+    }
+
+    @Test
+    fun fileSendAcceptToCurrentNoteAppendsOrFallsBackToNewNote() = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "alice", "Alice Mac", 7121)
+        val bob = createNode(network, "bob", "Bob PC", 7122)
+        val place = bob.repo.defaultNotePlaceInActiveSpace(createFolderIfEmpty = true)!!
+        val existingId = bob.repo.createNote(place = place, title = "Trip", content = "Day 1", uuid = "trip-note-uuid")
+        bob.repo.noteEditorSession.openNote(existingId, withItsCaret = false)
+        waitUntil { bob.repo.noteEditorSession.openNoteId == existingId }
+
+        val bytes = "ticket-bytes".encodeToByteArray()
+        alice.direct.sendFiles(
+            peer = bob.peerOf(),
+            files = listOf(LanDirectOutgoingFile("ticket.pdf", sizeBytes = bytes.size.toLong(), readBytes = { bytes })),
+        )
+        waitUntil { bob.direct.pendingOffersFlow.value.size == 1 }
+        bob.direct.acceptOffer(bob.direct.pendingOffersFlow.value.first().transferId, LanDirectAcceptTarget.CurrentNote)
+
+        waitUntil {
+            synchronized(bob.events) { bob.events.any { it is LanDirectTransferEvent.ReceivedToNote } }
+        }
+        val received = synchronized(bob.events) {
+            bob.events.filterIsInstance<LanDirectTransferEvent.ReceivedToNote>().first()
+        }
+        assertFalse(received.isNewNote)
+        assertEquals(existingId, received.noteId)
+        val updated = bob.db.noteDao().getNoteById(existingId).first()!!
+        assertTrue(updated.content.contains("Day 1"))
+        assertTrue(updated.content.contains("![ticket]("))
+    }
+
+    @Test
+    fun noteSendWithAttachmentImportsNoteAndRemapsStoredName() = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "alice", "Alice Mac", 7131)
+        val bob = createNode(network, "bob", "Bob PC", 7132)
+        val place = alice.repo.defaultNotePlaceInActiveSpace(createFolderIfEmpty = true)!!
+        val attBytes = "image-payload-123".encodeToByteArray()
+        val stored = alice.storage.saveFile("photo.png", attBytes)
+        val storedName = stored.substringAfterLast('/')
+        val noteId = alice.repo.createNote(
+            place = place,
+            title = "Shared Recipe",
+            content = "Ingredients:\n![Cake]($storedName)",
+            uuid = "recipe-uuid-1",
+        )
+
+        alice.direct.sendNote(bob.peerOf(), noteId)
+        waitUntil { bob.direct.pendingOffersFlow.value.size == 1 }
+        val offer = bob.direct.pendingOffersFlow.value.first()
+        assertEquals(LanDirectKind.NOTE, offer.kind)
+        assertEquals("Shared Recipe", offer.noteTitle)
+        assertEquals(1, offer.files.size)
+        bob.direct.acceptOffer(offer.transferId, LanDirectAcceptTarget.ImportNote)
+
+        waitUntil {
+            synchronized(bob.events) { bob.events.any { it is LanDirectTransferEvent.ReceivedToNote } } &&
+                synchronized(alice.events) { alice.events.any { it is LanDirectTransferEvent.Sent } }
+        }
+        val received = synchronized(bob.events) {
+            bob.events.filterIsInstance<LanDirectTransferEvent.ReceivedToNote>().first()
+        }
+        val imported = bob.db.noteDao().getNoteById(received.noteId).first()!!
+        assertEquals("Shared Recipe", imported.title)
+        assertTrue("Ingredients:" in imported.content)
+        val bobFiles = bob.storage.storedFileSizes()
+        assertEquals(1, bobFiles.size)
+        val bobStoredName = bobFiles.keys.first()
+        assertTrue("![Cake]($bobStoredName)" in imported.content)
+        assertContentEquals(attBytes, bob.storage.readFile("${bob.storage.getStoragePath()}/$bobStoredName"))
+    }
+
+    @Test
+    fun declineSendsZeroFileChunks() = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "alice", "Alice Mac", 7141)
+        val bob = createNode(network, "bob", "Bob PC", 7142)
+        network.clearRecordedFrames()
+
+        val bytes = "secret-ish".encodeToByteArray()
+        alice.direct.sendFiles(
+            peer = bob.peerOf(),
+            files = listOf(LanDirectOutgoingFile("notes.txt", sizeBytes = bytes.size.toLong(), readBytes = { bytes })),
+        )
+        waitUntil { bob.direct.pendingOffersFlow.value.size == 1 }
+        bob.direct.declineOffer(bob.direct.pendingOffersFlow.value.first().transferId)
+
+        waitUntil {
+            synchronized(alice.events) { alice.events.any { it is LanDirectTransferEvent.SendDeclined } }
+        }
+        val sentChunks = network.recordedFramesSnapshot().mapNotNull(::decodeLanMessage).filterIsInstance<LanMessage.DirectFileChunk>()
+        assertTrue(sentChunks.isEmpty(), "No chunks should be sent when recipient declines")
+        assertTrue(bob.diskWriter.savedFiles.isEmpty())
+    }
+
+    @Test
+    fun autoAcceptSavesDirectlyAndPreferenceInvariantsHold() = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "alice", "Alice Mac", 7151)
+        val bob = createNode(network, "bob", "Bob PC", 7152)
+
+        // Default values: ask=true, destination=ASK
+        assertTrue(bob.prefs.lanReceiveAskConfirmationFlow.value)
+        assertEquals(LanReceiveDestination.ASK, bob.prefs.lanReceiveDestinationFlow.value)
+
+        // Turning off ask while ASK is selected switches destination to DISK
+        bob.prefs.setLanReceiveAskConfirmation(false)
+        assertFalse(bob.prefs.lanReceiveAskConfirmationFlow.value)
+        assertEquals(LanReceiveDestination.DISK, bob.prefs.lanReceiveDestinationFlow.value)
+
+        // Picking ASK while ask is false turns ask back on
+        bob.prefs.setLanReceiveDestination(LanReceiveDestination.ASK)
+        assertTrue(bob.prefs.lanReceiveAskConfirmationFlow.value)
+
+        // Auto-accept to Disk
+        bob.prefs.setLanReceiveAskConfirmation(false)
+        val bytes = "auto-saved".encodeToByteArray()
+        alice.direct.sendFiles(
+            peer = bob.peerOf(),
+            files = listOf(LanDirectOutgoingFile("auto.txt", sizeBytes = bytes.size.toLong(), readBytes = { bytes })),
+        )
+        waitUntil {
+            synchronized(bob.events) { bob.events.any { it is LanDirectTransferEvent.ReceivedToDisk } }
+        }
+        assertTrue(bob.direct.pendingOffersFlow.value.isEmpty())
+        assertContentEquals(bytes, bob.diskWriter.savedFiles["auto.txt"])
+    }
+
+    @Test
+    fun lockedAppDeclinesIncomingAndKeychainNoteBlockedOnSend() = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "alice", "Alice Mac", 7161)
+        val bob = createNode(network, "bob", "Bob PC", 7162)
+
+        // Keychain note blocked
+        val keychainContainerId = alice.db.containerDao().insert(
+            ContainerEntity(name = "Passwords", isEncrypted = true, isKeychain = true, uuid = "kc-uuid-1")
+        )
+        val kcNoteId = alice.db.noteDao().insertLast(
+            NoteEntity(
+                folderId = null,
+                containerId = keychainContainerId,
+                title = "",
+                content = "",
+                uuid = "kc-note-1",
+                sealedHead = byteArrayOf(1),
+                sealedBody = HEAD_ONLY,
+                creationInstant = Instant.fromEpochMilliseconds(0),
+                updatedInstant = Instant.fromEpochMilliseconds(0),
+            )
+        )
+        alice.direct.sendNote(bob.peerOf(), kcNoteId)
+        waitUntil {
+            synchronized(alice.events) {
+                alice.events.any { it is LanDirectTransferEvent.SendFailed && it.reason == "keychain_blocked" }
+            }
+        }
+
+        // Locked recipient declines with reason="locked"
+        assertTrue(bob.appLock.setPassword("123456", lockNow = true))
+        assertTrue(bob.appLock.state.value.isLocked)
+        alice.direct.sendFiles(
+            peer = bob.peerOf(),
+            files = listOf(LanDirectOutgoingFile("file.txt", sizeBytes = 4L, readBytes = { "data".encodeToByteArray() })),
+        )
+        waitUntil {
+            synchronized(alice.events) {
+                alice.events.any { it is LanDirectTransferEvent.SendDeclined && it.reason == "locked" }
+            }
+        }
+        assertTrue(bob.direct.pendingOffersFlow.value.isEmpty())
+    }
+}

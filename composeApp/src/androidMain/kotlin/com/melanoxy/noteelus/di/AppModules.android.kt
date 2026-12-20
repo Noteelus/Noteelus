@@ -141,4 +141,7 @@ actual fun platformModule(
     single<LanTransport> {
         AndroidLanTransport(context = androidContext(), settings = get(), scope = get())
     }
+    single<com.melanoxy.noteelus.data.lan.LanDirectDiskWriter> {
+        com.melanoxy.noteelus.data.lan.AndroidLanDirectDiskWriter(context = androidContext())
+    }
 }

@@ -31,6 +31,9 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.lan.LanRemoteCursor
+import com.melanoxy.noteelus.data.lan.LanDirectOutgoingFile
+import com.melanoxy.noteelus.data.lan.LanDirectTransferService
+import com.melanoxy.noteelus.data.lan.LanPeer
 import com.melanoxy.noteelus.data.lan.LanSpaceService
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
@@ -297,6 +300,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private val noteEditorSession = noteRepository.noteEditorSession
     private val sharedDriveService = getKoin().getOrNull<com.melanoxy.noteelus.data.drive.SharedDriveService>()
     private val lanSpaceService = getKoin().getOrNull<LanSpaceService>()
+    private val lanDirectTransferService = getKoin().getOrNull<LanDirectTransferService>()
     private val whiteboardStorageService = getKoin().getOrNull<WhiteboardStorageService>()
     private val whiteboardPickerMutableStateFlow = MutableStateFlow<WhiteboardEmbedPickerRequest?>(null)
     private val pendingWhiteboardFocusMutableStateFlow = MutableStateFlow<Pair<Long, String>?>(null)
@@ -2246,10 +2250,58 @@ class EditorViewModel : ViewModel(), KoinComponent {
         val text = open.textFieldValue.text
         val takesFiles = open.noteId != null && !isNoteeOfANewerVersion(text)
         var close: () -> Unit = {}
-        val library = GalleryLibrary(onGoToNote = { note ->
-            close()
-            viewModelScope.launch { if (!isLocked()) noteRepository.openNoteAcrossSpaces(note.id) }
-        })
+        val directService = lanDirectTransferService
+        val vault = getKoin().getOrNull<ContainerVault>()
+        val library = GalleryLibrary(
+            onGoToNote = { note ->
+                close()
+                viewModelScope.launch { if (!isLocked()) noteRepository.openNoteAcrossSpaces(note.id) }
+            },
+            lanPeers = lanSpaceService?.discoveredPeersFlow ?: MutableStateFlow(emptyList()),
+            onSendFilesToLanPeer = directService?.let { service ->
+                { files, peer ->
+                    val outgoing = files.map { file ->
+                        val ext = file.extension.ifBlank { file.storedName.substringAfterLast('.', "bin") }
+                        val rawBase = file.name?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
+                            ?: file.caption?.takeIf { it.isNotBlank() }
+                            ?: file.storedName.substringBeforeLast('.')
+                        val displayName = if (rawBase.endsWith(".$ext", ignoreCase = true)) rawBase else "$rawBase.$ext"
+                        LanDirectOutgoingFile(
+                            displayName = displayName,
+                            storedName = file.storedName,
+                            sizeBytes = file.size ?: 0L,
+                            readBytes = {
+                                if (file.isSealed) {
+                                    vault?.openPicture(file.path)
+                                } else if (fileStorageManager.fileExists(file.path)) {
+                                    fileStorageManager.readFile(file.path)
+                                } else null
+                            },
+                        )
+                    }
+                    service.sendFiles(peer, outgoing)
+                }
+            },
+            onSendDiskFileToLanPeer = directService?.let { service ->
+                { peer ->
+                    viewModelScope.launch {
+                        val picked = com.melanoxy.noteelus.ui.components.fileKit.core.FileKit.pickFile(
+                            type = com.melanoxy.noteelus.ui.components.fileKit.core.PickerType.File(emptyList()),
+                            mode = com.melanoxy.noteelus.ui.components.fileKit.core.PickerMode.Multiple(),
+                        ) ?: return@launch
+                        if (picked.isEmpty()) return@launch
+                        val outgoing = picked.map { pf ->
+                            LanDirectOutgoingFile(
+                                displayName = pf.name,
+                                sizeBytes = pf.getSize() ?: 0L,
+                                readBytes = { runCatching { pf.readBytes() }.getOrNull() },
+                            )
+                        }
+                        service.sendFiles(peer, outgoing)
+                    }
+                }
+            },
+        )
         val state = NoteFilesGalleryState(
             load = {
                 if (takesFiles) library.openNote = GalleryLibrary.OpenNote(gallery.containerOf(open.noteId, open.place)?.uuid)

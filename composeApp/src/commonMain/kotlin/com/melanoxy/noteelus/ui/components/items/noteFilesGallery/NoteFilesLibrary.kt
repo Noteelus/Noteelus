@@ -109,6 +109,7 @@ import noteelus.composeapp.generated.resources.gallery_library_add
 import noteelus.composeapp.generated.resources.gallery_library_chosen
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import com.melanoxy.noteelus.data.lan.LanPeer
 import com.melanoxy.noteelus.data.semantic.SemanticSearchBridge
 import noteelus.composeapp.generated.resources.gallery_library_clear
 import noteelus.composeapp.generated.resources.gallery_similar_files_action
@@ -132,6 +133,10 @@ class GalleryLibrary(
     // A click on a note of a file chosen
     val onGoToNote: (GalleryNote) -> Unit,
     openNote: OpenNote? = null,
+    // Discovered LAN peers for direct one-shot sending from the Fichiers library
+    val lanPeers: StateFlow<List<LanPeer>> = MutableStateFlow(emptyList()),
+    val onSendFilesToLanPeer: ((List<GalleryFile>, LanPeer) -> Unit)? = null,
+    val onSendDiskFileToLanPeer: ((LanPeer) -> Unit)? = null,
 ) {
     // The note open in the editor, when one is and it takes files: without it no « Ajouter à la note
     // ouverte » is drawn. Known once the files are read (its side of the border is read with them)

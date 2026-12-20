@@ -26,6 +26,10 @@ import com.melanoxy.noteelus.data.drive.SharePublicOutcome
 import com.melanoxy.noteelus.data.drive.SharedDriveService
 import com.melanoxy.noteelus.data.drive.SharedWithMeTree
 import com.melanoxy.noteelus.data.drive.attachmentNamesOf
+import com.melanoxy.noteelus.data.lan.LanDirectOutgoingFile
+import com.melanoxy.noteelus.data.lan.LanDirectTransferEvent
+import com.melanoxy.noteelus.data.lan.LanDirectTransferService
+import com.melanoxy.noteelus.data.lan.LanIncomingDirectOffer
 import com.melanoxy.noteelus.data.lan.LanInvitePrompt
 import com.melanoxy.noteelus.data.lan.LanJoinResult
 import com.melanoxy.noteelus.data.lan.LanPeer
@@ -272,6 +276,17 @@ import noteelus.composeapp.generated.resources.share_connect_downloading_attachm
 import noteelus.composeapp.generated.resources.share_connect_invalid
 import noteelus.composeapp.generated.resources.share_connect_not_found_or_private
 import noteelus.composeapp.generated.resources.share_connect_success
+import noteelus.composeapp.generated.resources.lan_send_declined
+import noteelus.composeapp.generated.resources.lan_send_failed
+import noteelus.composeapp.generated.resources.lan_send_note_keychain_blocked
+import noteelus.composeapp.generated.resources.lan_send_note_locked_blocked
+import noteelus.composeapp.generated.resources.lan_send_peer_locked
+import noteelus.composeapp.generated.resources.lan_send_success
+import noteelus.composeapp.generated.resources.lan_send_too_large
+import noteelus.composeapp.generated.resources.lan_send_waiting
+import noteelus.composeapp.generated.resources.lan_receive_failed
+import noteelus.composeapp.generated.resources.lan_receive_saved_disk
+import noteelus.composeapp.generated.resources.lan_receive_saved_note
 import noteelus.composeapp.generated.resources.share_contrib_copy_action
 import noteelus.composeapp.generated.resources.share_contrib_dialog_hint
 import noteelus.composeapp.generated.resources.share_contrib_dialog_title
@@ -407,6 +422,7 @@ import com.melanoxy.noteelus.data.services.zipEntriesOfTreeWithMedia
 import com.melanoxy.noteelus.notee.noteeLinkedUuidsOf
 import com.melanoxy.noteelus.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.ui.components.space.CreateLanSpaceDialog
+import com.melanoxy.noteelus.ui.components.space.LanDirectReceiveDialog
 import com.melanoxy.noteelus.ui.components.space.LanSpacePasswordPromptDialog
 import com.melanoxy.noteelus.ui.components.space.ManageLanSpacePasswordDialog
 import com.melanoxy.noteelus.ui.components.space.SpaceNameAndColorFields
@@ -712,6 +728,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     private val driveSync: com.melanoxy.noteelus.data.drive.DriveSync? = getKoin().getOrNull()
     private val sharedDriveService: SharedDriveService? = getKoin().getOrNull()
     private val lanSpaceService: LanSpaceService? = getKoin().getOrNull()
+    private val lanDirectTransferService: LanDirectTransferService? = getKoin().getOrNull()
     private val fileStorageManager: FileStorageManager? = getKoin().getOrNull()
     private val documentFileRepository: DocumentFileRepository? = getKoin().getOrNull()
     private val vault: ContainerVault? = getKoin().getOrNull()
@@ -730,6 +747,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         ?: MutableStateFlow(emptyMap())
 
     private val promptedInviteRoomUuids = mutableSetOf<String>()
+    private val promptedDirectTransferIds = mutableSetOf<String>()
 
     private val isAnyDriveConnectedStateFlow: StateFlow<Boolean> = (sharedDriveService?.isAnyDriveConnectedFlow
         ?: kotlinx.coroutines.flow.flowOf(false))
@@ -824,6 +842,18 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 val next = invites.firstOrNull { it.roomUuid !in promptedInviteRoomUuids } ?: return@collect
                 promptedInviteRoomUuids += next.roomUuid
                 showLanInviteDialog(next)
+            }
+        }
+        viewModelScope.launch {
+            lanDirectTransferService?.pendingOffersFlow?.collect { offers ->
+                val next = offers.firstOrNull { it.transferId !in promptedDirectTransferIds } ?: return@collect
+                promptedDirectTransferIds += next.transferId
+                showLanDirectReceiveDialog(next)
+            }
+        }
+        viewModelScope.launch {
+            lanDirectTransferService?.eventsFlow?.collect { event ->
+                handleLanDirectTransferEvent(event)
             }
         }
         val activeVault = vault
@@ -2034,6 +2064,8 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             is ActionBarAction.LeaveLanSpace -> leaveLanSpace(actionBarAction.spaceId)
             is ActionBarAction.ManageLanSpacePassword -> manageLanSpacePasswordDialog(actionBarAction.spaceId)
             is ActionBarAction.UnlockLanSpace -> unlockLanSpaceDialog(actionBarAction.spaceId)
+            is ActionBarAction.SendNoteToLanPeer -> sendNoteToLanPeer(actionBarAction.noteId, actionBarAction.peer)
+            is ActionBarAction.SendDiskFilesToLanPeer -> sendDiskFilesToLanPeer(actionBarAction.peer)
         }
 
     }
@@ -3863,6 +3895,102 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                     },
                 )
             )
+        }
+    }
+
+    private fun sendNoteToLanPeer(noteId: Long, peer: LanPeer) {
+        val service = lanDirectTransferService ?: return
+        service.sendNote(peer, noteId)
+    }
+
+    private fun sendDiskFilesToLanPeer(peer: LanPeer) {
+        val service = lanDirectTransferService ?: return
+        if (fileDialogJob?.isActive == true) return
+        fileDialogJob = viewModelScope.launch {
+            val picked = com.melanoxy.noteelus.ui.components.fileKit.core.FileKit.pickFile(
+                type = com.melanoxy.noteelus.ui.components.fileKit.core.PickerType.File(emptyList()),
+                mode = com.melanoxy.noteelus.ui.components.fileKit.core.PickerMode.Multiple(),
+            ) ?: return@launch
+            if (picked.isEmpty()) return@launch
+            val outgoing = picked.map { file ->
+                LanDirectOutgoingFile(
+                    displayName = file.name,
+                    sizeBytes = file.getSize() ?: 0L,
+                    readBytes = { runCatching { file.readBytes() }.getOrNull() },
+                )
+            }
+            service.sendFiles(peer, outgoing)
+        }
+    }
+
+    private fun showLanDirectReceiveDialog(offer: LanIncomingDirectOffer) {
+        val service = lanDirectTransferService ?: return
+        viewModelScope.launch {
+            val (canAdd, currentTitle) = service.canAddToCurrentNote()
+            val defaultDest = userPreferencesRepository.lanReceiveDestinationFlow.value
+            val diskLabel = service.diskFolderLabel()
+            noteeManager.triggerNoteeDialogBox(
+                NoteeDialogBoxStateItem(
+                    wholeContent = { steps ->
+                        LanDirectReceiveDialog(
+                            offer = offer,
+                            defaultDestination = defaultDest,
+                            diskFolderLabel = diskLabel,
+                            canAddToCurrentNote = canAdd,
+                            currentNoteTitle = currentTitle,
+                            onDecline = {
+                                service.declineOffer(offer.transferId)
+                                steps.show(null)
+                            },
+                            onAccept = { target ->
+                                service.acceptOffer(offer.transferId, target)
+                                steps.show(null)
+                            },
+                        )
+                    },
+                )
+            )
+        }
+    }
+
+    private suspend fun handleLanDirectTransferEvent(event: LanDirectTransferEvent) {
+        when (event) {
+            is LanDirectTransferEvent.WaitingForPeer -> {
+                noteeManager.triggerNoteeSnackBar(NativeText.StringText(getString(Res.string.lan_send_waiting, event.peerName, event.label)))
+            }
+            is LanDirectTransferEvent.Sent -> {
+                noteeManager.triggerNoteeSuccessSnackBar(NativeText.StringText(getString(Res.string.lan_send_success, event.label, event.peerName)))
+            }
+            is LanDirectTransferEvent.SendDeclined -> {
+                val msg = if (event.reason == "locked") {
+                    getString(Res.string.lan_send_peer_locked, event.peerName)
+                } else {
+                    getString(Res.string.lan_send_declined, event.peerName)
+                }
+                noteeManager.triggerNoteeSnackBar(NativeText.StringText(msg))
+            }
+            is LanDirectTransferEvent.SendFailed -> {
+                val msg = when (event.reason) {
+                    "too_large" -> getString(Res.string.lan_send_too_large)
+                    "keychain_blocked" -> getString(Res.string.lan_send_note_keychain_blocked)
+                    "vault_locked" -> getString(Res.string.lan_send_note_locked_blocked)
+                    else -> getString(Res.string.lan_send_failed, event.peerName)
+                }
+                noteeManager.triggerNoteeSnackBar(NativeText.StringText(msg))
+            }
+            is LanDirectTransferEvent.ReceivedToDisk -> {
+                noteeManager.triggerNoteeSuccessSnackBar(
+                    NativeText.StringText(getString(Res.string.lan_receive_saved_disk, event.savedNames.size, event.senderName, event.locationLabel))
+                )
+            }
+            is LanDirectTransferEvent.ReceivedToNote -> {
+                noteeManager.triggerNoteeSuccessSnackBar(
+                    NativeText.StringText(getString(Res.string.lan_receive_saved_note, event.senderName, event.noteTitle))
+                )
+            }
+            is LanDirectTransferEvent.ReceiveFailed -> {
+                noteeManager.triggerNoteeSnackBar(NativeText.StringText(getString(Res.string.lan_receive_failed, event.senderName)))
+            }
         }
     }
 

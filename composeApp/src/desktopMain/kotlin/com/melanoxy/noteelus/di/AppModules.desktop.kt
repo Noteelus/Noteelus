@@ -229,6 +229,9 @@ actual fun platformModule() = module {
             noteFiles = get(),
         )
     }
+    single<com.melanoxy.noteelus.data.lan.LanDirectDiskWriter> {
+        com.melanoxy.noteelus.data.lan.DesktopLanDirectDiskWriter()
+    }
 }
 
 // The system property that takes Drive out of this process: "off" for the self-test and the tests

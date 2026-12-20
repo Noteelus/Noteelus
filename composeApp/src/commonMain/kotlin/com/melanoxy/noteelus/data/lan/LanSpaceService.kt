@@ -68,6 +68,15 @@ private const val AUTH_HANDSHAKE_TIMEOUT_MS = 10_000L
 private const val AUTH_REJECT_DELAY_MS = 250L
 
 /**
+ * Receives incoming one-shot direct LAN file/note transfers routed from [LanSpaceService].
+ */
+interface LanDirectIncomingHandler {
+    suspend fun onOffer(offer: LanMessage.DirectOffer, conn: LanConnection): Any?
+    suspend fun onFrame(session: Any, message: LanMessage): Boolean
+    suspend fun onClosed(session: Any)
+}
+
+/**
  * Synchronous real-time LAN Working Space engine.
  *
  * Strictly isolated from Google Drive sync via `LAN_SPACE_ACCOUNT_SENTINEL`: items inside a
@@ -95,6 +104,8 @@ class LanSpaceService(
     private val driveDao = database.driveDao()
 
     val discoveredPeersFlow: StateFlow<List<LanPeer>> = transport.discoveredPeers
+
+    var directIncomingHandler: LanDirectIncomingHandler? = null
 
     private val roomStatusByUuidState = MutableStateFlow<Map<String, LanRoomStatus>>(emptyMap())
     val roomStatusByUuidFlow: StateFlow<Map<String, LanRoomStatus>> = roomStatusByUuidState.asStateFlow()
@@ -1156,15 +1167,37 @@ class LanSpaceService(
     private suspend fun handleIncomingConnection(conn: LanConnection) {
         var session: PeerSession? = null
         var pendingAuth: PendingIncomingAuth? = null
+        var directSession: Any? = null
         var closed = false
         try {
             conn.incoming.collect { frame ->
                 if (closed) return@collect
+                val currentDirect = directSession
+                if (currentDirect != null) {
+                    val handler = directIncomingHandler
+                    val msg = decodeLanMessage(frame)
+                    if (handler == null || msg == null || !handler.onFrame(currentDirect, msg)) {
+                        closed = true
+                        conn.close()
+                    }
+                    return@collect
+                }
                 val currentSession = session
                 val currentPending = pendingAuth
                 when {
                     currentSession == null && currentPending == null -> {
                         when (val firstMsg = decodeLanMessage(frame)) {
+                            is LanMessage.DirectOffer -> {
+                                val handler = directIncomingHandler
+                                val createdDirect = handler?.onOffer(firstMsg, conn)
+                                if (createdDirect == null) {
+                                    closed = true
+                                    conn.close()
+                                } else {
+                                    directSession = createdDirect
+                                }
+                            }
+
                             is LanMessage.Invite -> {
                                 closed = true
                                 val existingSpace = spaceDao.spaceByUuid(firstMsg.roomUuid)
@@ -1416,6 +1449,7 @@ class LanSpaceService(
             // Connection closed or failed.
         } finally {
             pendingAuth?.timeoutJob?.cancel()
+            directSession?.let { directIncomingHandler?.onClosed(it) }
             session?.let { unregisterSession(it) }
             conn.close()
         }
@@ -1869,6 +1903,13 @@ class LanSpaceService(
             is LanMessage.AuthResponse -> Unit
 
             is LanMessage.AuthResult -> Unit
+
+            is LanMessage.DirectOffer,
+            is LanMessage.DirectResponse,
+            is LanMessage.DirectNotePayload,
+            is LanMessage.DirectFileChunk,
+            is LanMessage.DirectComplete,
+            is LanMessage.DirectCancel -> Unit
 
             is LanMessage.RoomSecurityUpdate -> {
                 if (session.cipher != null && !msg.requiresPassword && msg.roomUuid == session.roomUuid) {

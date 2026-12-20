@@ -40,7 +40,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.changedToDown
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import com.melanoxy.noteelus.ui.components.items.drive.shareButtonMenuEntries
+import com.melanoxy.noteelus.ui.components.space.lanSendToPeerSubMenu
+import noteelus.composeapp.generated.resources.lan_send_disk_file_menu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.icons.KeychainIcons
@@ -431,6 +436,58 @@ fun DesktopActionBar(
                                             currentNoteOutShare = currentOutShare,
                                             onAction = actionBarUiState.onActionClick,
                                         ),
+                                    )
+                                }
+                            }
+                        } else if (actionItem.imageVector == FilesEntrySign) {
+                            var filesMenuOpen by remember { mutableStateOf(false) }
+                            val lanPeers by actionBarUiState.lanPeersStateFlow.collectAsState()
+                            val selectedBg = if (actionItem.isSelected) {
+                                Modifier.background(Notee.colors.accent.copy(alpha = 0.14f), RoundedCornerShape(7.dp))
+                            } else {
+                                Modifier
+                            }
+                            Box(
+                                modifier = if (lanPeers.isEmpty()) Modifier else Modifier.pointerInput(lanPeers.isNotEmpty()) {
+                                    awaitPointerEventScope {
+                                        while (true) {
+                                            val event = awaitPointerEvent()
+                                            if (event.buttons.isSecondaryPressed && event.changes.any { it.changedToDown() }) {
+                                                event.changes.forEach { it.consume() }
+                                                filesMenuOpen = true
+                                            }
+                                        }
+                                    }
+                                },
+                            ) {
+                                NoteeIconButtonBox(
+                                    onClick = { actionItem.onClick?.invoke() },
+                                    modifier = selectedBg,
+                                    size = ActionBarButtonSize,
+                                    label = actionItem.labelResourceId?.let { stringResource(it) },
+                                    tooltip = actionItem.labelResourceId,
+                                    shortcut = actionItem.shortcut?.keysName(),
+                                    isSelected = actionItem.isSelected,
+                                ) {
+                                    Icon(
+                                        imageVector = actionItem.imageVector,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(ActionBarIconSize),
+                                        tint = if (actionItem.isSelected) Notee.colors.accent else (actionItem.iconTint ?: railIconTint),
+                                    )
+                                }
+                                if (filesMenuOpen && lanPeers.isNotEmpty()) {
+                                    val sendDiskEntry = lanSendToPeerSubMenu(
+                                        lanPeers = lanPeers,
+                                        labelRes = Res.string.lan_send_disk_file_menu,
+                                        onSelectPeer = { peer ->
+                                            actionBarUiState.onActionClick(ActionBarAction.SendDiskFilesToLanPeer(peer))
+                                        },
+                                    )
+                                    NoteeMenu(
+                                        expanded = true,
+                                        onDismissRequest = { filesMenuOpen = false },
+                                        entries = listOfNotNull(sendDiskEntry),
                                     )
                                 }
                             }

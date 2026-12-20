@@ -65,6 +65,10 @@ import noteelus.composeapp.generated.resources.settings_section_capture
 import noteelus.composeapp.generated.resources.settings_section_editor
 import noteelus.composeapp.generated.resources.settings_section_general
 import noteelus.composeapp.generated.resources.settings_section_google
+import noteelus.composeapp.generated.resources.settings_section_lan
+import noteelus.composeapp.generated.resources.settings_lan_ask_confirm
+import noteelus.composeapp.generated.resources.settings_lan_default_dest
+import noteelus.composeapp.generated.resources.settings_lan_disk_folder_choose
 import noteelus.composeapp.generated.resources.settings_section_lock
 import noteelus.composeapp.generated.resources.settings_section_mcp
 import noteelus.composeapp.generated.resources.settings_section_notes_and_data
@@ -406,6 +410,10 @@ fun rememberSettingsSearchEntries(
 ): List<SettingsSearchEntry> {
     val secGeneral = stringResource(Res.string.settings_section_general)
     val secGoogle = stringResource(Res.string.settings_section_google)
+    val secLan = stringResource(Res.string.settings_section_lan)
+    val tLanAsk = stringResource(Res.string.settings_lan_ask_confirm)
+    val tLanDest = stringResource(Res.string.settings_lan_default_dest)
+    val tLanFolder = stringResource(Res.string.settings_lan_disk_folder_choose)
     val secLock = stringResource(Res.string.settings_section_lock)
     val secKeychain = stringResource(Res.string.keychain_settings_section_title)
     val secCapture = stringResource(Res.string.settings_section_capture)
@@ -505,6 +513,7 @@ fun rememberSettingsSearchEntries(
         hasAppUpdater,
         secGeneral,
         secGoogle,
+        secLan,
         secLock,
         secKeychain,
         secCapture,
@@ -534,6 +543,12 @@ fun rememberSettingsSearchEntries(
             // GOOGLE DRIVE & CALENDAR
             add(SettingsSearchEntry("google_drive", SettingsSection.GOOGLE, secGoogle, "", secGoogle, "cloud sync account sign in oauth multi account secondary backup conflict connexion compte google drive synchronisation nuage conflits"))
             add(SettingsSearchEntry("google_calendar", SettingsSection.GOOGLE, tAgenda, "", secGoogle, "agenda calendar events week magnets synchronisation calendrier google événements semaine"))
+
+            // LOCAL NETWORK (LAN)
+            add(SettingsSearchEntry("lan_main", SettingsSection.LAN, secLan, "", secLan, "lan wifi local reseau peer send receive airdrop file fichier disque note"))
+            add(SettingsSearchEntry("lan_ask_confirm", SettingsSection.LAN, tLanAsk, "", secLan, "lan wifi auto accept confirm demander accepter transfert"))
+            add(SettingsSearchEntry("lan_default_dest", SettingsSection.LAN, tLanDest, "", secLan, "lan wifi destination save disk note downloads dossier disque"))
+            add(SettingsSearchEntry("lan_disk_folder", SettingsSection.LAN, tLanFolder, "", secLan, "lan wifi folder directory downloads dossier disque", isAvailable = isDesktop))
 
             // LOCK
             add(SettingsSearchEntry("lock_password", SettingsSection.LOCK, tLockPassword, "", secLock, "pin code touchid biometric windows hello faceid verrouillage mot de passe biométrie", isAvailable = showLockSection))

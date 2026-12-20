@@ -90,7 +90,25 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.melanoxy.noteelus.data.keychain.SecureClipboardController
+import com.melanoxy.noteelus.data.lan.LanDirectDiskWriter
+import com.melanoxy.noteelus.data.lan.LanReceiveDestination
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.LanWifi
 import com.melanoxy.noteelus.ui.screens.keychain.KeychainSettingsSection
+import noteelus.composeapp.generated.resources.settings_lan_ask_confirm
+import noteelus.composeapp.generated.resources.settings_lan_ask_confirm_desc
+import noteelus.composeapp.generated.resources.settings_lan_default_dest
+import noteelus.composeapp.generated.resources.settings_lan_default_dest_desc
+import noteelus.composeapp.generated.resources.settings_lan_dest_ask
+import noteelus.composeapp.generated.resources.settings_lan_dest_current_note
+import noteelus.composeapp.generated.resources.settings_lan_dest_disk
+import noteelus.composeapp.generated.resources.settings_lan_dest_new_note
+import noteelus.composeapp.generated.resources.settings_lan_disk_folder
+import noteelus.composeapp.generated.resources.settings_lan_disk_folder_android_hint
+import noteelus.composeapp.generated.resources.settings_lan_disk_folder_choose
+import noteelus.composeapp.generated.resources.settings_lan_disk_folder_default
+import noteelus.composeapp.generated.resources.settings_lan_disk_folder_reset
+import noteelus.composeapp.generated.resources.settings_section_lan
+import noteelus.composeapp.generated.resources.settings_subtitle_lan
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
@@ -349,6 +367,7 @@ private val SettingsStatusRed = Color(0xFFD94A4A)
 enum class SettingsSection {
     GENERAL,
     GOOGLE,
+    LAN,
     LOCK,
     KEYCHAIN,
     CAPTURE,
@@ -380,6 +399,7 @@ fun SettingsScreen(
     phoneInstaller: PhoneInstaller? = currentKoinScope().getOrNull(),
     appUpdater: AppUpdater? = currentKoinScope().getOrNull(),
     clipboardController: SecureClipboardController? = currentKoinScope().getOrNull(),
+    lanDiskWriter: LanDirectDiskWriter? = currentKoinScope().getOrNull(),
     background: Color = Notee.colors.windowBg, // transparent in the Mac's left panel, which has its own
     inSidePanel: Boolean = false,
     initialExpandedSections: Set<SettingsSection> = emptySet(),
@@ -397,6 +417,9 @@ fun SettingsScreen(
     val paneLineSpacing by userPreferencesRepository.paneLineSpacingFlow.collectAsState()
     val defaultNoteMediaStorage by userPreferencesRepository.defaultNoteMediaStorageFlow.collectAsState()
     val askExternalImportDestination by userPreferencesRepository.askExternalImportDestinationFlow.collectAsState()
+    val lanReceiveAskConfirmation by userPreferencesRepository.lanReceiveAskConfirmationFlow.collectAsState()
+    val lanReceiveDestination by userPreferencesRepository.lanReceiveDestinationFlow.collectAsState()
+    val lanReceiveDiskFolder by userPreferencesRepository.lanReceiveDiskFolderFlow.collectAsState()
     val trashedNotes by noteRepository.getTrashFlow().collectAsState(emptyList())
     val spaces by remember(noteRepository) { noteRepository.spacesFlow }.collectAsState(emptyList())
     val showSpaceInTrash = spaces.size >= 2
@@ -687,7 +710,7 @@ fun SettingsScreen(
                     is DriveAccount.SignedIn -> acc.email
                     else -> stringResource(Res.string.settings_subtitle_google)
                 }
-                if (hasLaterVisibleSection(SettingsSection.GENERAL to true, SettingsSection.GOOGLE to true)) {
+                if (hasLaterVisibleSection(SettingsSection.GENERAL to true, SettingsSection.GOOGLE to true, SettingsSection.LAN to true)) {
                 SettingsGroupCard(
                     label = stringResource(Res.string.settings_group_general),
                     inSidePanel = inSidePanel,
@@ -701,7 +724,7 @@ fun SettingsScreen(
                         expanded = SettingsSection.GENERAL in expandedSections,
                         onToggle = { toggleSection(SettingsSection.GENERAL) },
                         highlighted = highlightedSection == SettingsSection.GENERAL,
-                        showDivider = isSectionVisible(SettingsSection.GOOGLE),
+                        showDivider = hasLaterVisibleSection(SettingsSection.GOOGLE to true, SettingsSection.LAN to true),
                         modifier = Modifier.sectionAnchor(SettingsSection.GENERAL),
                     ) {
                         SettingsCard(
@@ -813,7 +836,7 @@ fun SettingsScreen(
                         expanded = SettingsSection.GOOGLE in expandedSections,
                         onToggle = { toggleSection(SettingsSection.GOOGLE) },
                         badgeDotColor = googleBadgeColor,
-                        showDivider = false,
+                        showDivider = isSectionVisible(SettingsSection.LAN),
                         highlighted = highlightedSection == SettingsSection.GOOGLE,
                         modifier = Modifier
                             .sectionAnchor(SettingsSection.GOOGLE)
@@ -879,6 +902,104 @@ fun SettingsScreen(
                             },
                             calendarSettings = calendarSettings,
                         ), *agendaReminderSettingsRows(showGoogleRemindersToggle = calendarSettings != null))
+                    }
+                    }
+
+                    // RÉSEAU LOCAL (LAN)
+                    if (isSectionVisible(SettingsSection.LAN)) {
+                    CollapsibleSettingsSection(
+                        title = stringResource(Res.string.settings_section_lan),
+                        subtitle = stringResource(Res.string.settings_subtitle_lan),
+                        icon = ActionbarIconPack.LanWifi,
+                        expanded = SettingsSection.LAN in expandedSections,
+                        onToggle = { toggleSection(SettingsSection.LAN) },
+                        showDivider = false,
+                        highlighted = highlightedSection == SettingsSection.LAN,
+                        modifier = Modifier.sectionAnchor(SettingsSection.LAN),
+                    ) {
+                        val destChoices = if (lanReceiveAskConfirmation) {
+                            listOf(
+                                LanReceiveDestination.ASK,
+                                LanReceiveDestination.DISK,
+                                LanReceiveDestination.CURRENT_NOTE,
+                                LanReceiveDestination.NEW_NOTE,
+                            )
+                        } else {
+                            listOf(
+                                LanReceiveDestination.DISK,
+                                LanReceiveDestination.CURRENT_NOTE,
+                                LanReceiveDestination.NEW_NOTE,
+                            )
+                        }
+                        val destLabels = destChoices.map { dest ->
+                            when (dest) {
+                                LanReceiveDestination.ASK -> stringResource(Res.string.settings_lan_dest_ask)
+                                LanReceiveDestination.DISK -> stringResource(Res.string.settings_lan_dest_disk)
+                                LanReceiveDestination.CURRENT_NOTE -> stringResource(Res.string.settings_lan_dest_current_note)
+                                LanReceiveDestination.NEW_NOTE -> stringResource(Res.string.settings_lan_dest_new_note)
+                            }
+                        }
+                        val selectedDestIndex = destChoices.indexOf(lanReceiveDestination).coerceAtLeast(0)
+                        val showDiskRow = lanReceiveDestination == LanReceiveDestination.DISK || lanReceiveDestination == LanReceiveDestination.ASK
+                        SettingsCard(
+                            {
+                                SettingsSwitchRow(
+                                    label = stringResource(Res.string.settings_lan_ask_confirm),
+                                    description = stringResource(Res.string.settings_lan_ask_confirm_desc),
+                                    checked = lanReceiveAskConfirmation,
+                                    onCheckedChange = { checked ->
+                                        coroutineScope.launch { userPreferencesRepository.setLanReceiveAskConfirmation(checked) }
+                                    },
+                                )
+                            },
+                            {
+                                SettingsDropdownRow(
+                                    label = stringResource(Res.string.settings_lan_default_dest),
+                                    description = stringResource(Res.string.settings_lan_default_dest_desc),
+                                    options = destLabels,
+                                    selectedIndex = selectedDestIndex,
+                                    onSelect = { index ->
+                                        coroutineScope.launch { userPreferencesRepository.setLanReceiveDestination(destChoices[index]) }
+                                    },
+                                )
+                            },
+                            if (showDiskRow && lanDiskWriter?.canChooseFolder == true) {
+                                {
+                                    val customFolder = lanReceiveDiskFolder
+                                    val label = if (!customFolder.isNullOrBlank()) {
+                                        stringResource(Res.string.settings_lan_disk_folder, customFolder)
+                                    } else {
+                                        stringResource(Res.string.settings_lan_disk_folder_default, lanDiskWriter.defaultFolderLabel())
+                                    }
+                                    SettingsRow(
+                                        label = label,
+                                        labelColor = Notee.colors.textMuted,
+                                        trailing = {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                if (!customFolder.isNullOrBlank()) {
+                                                    SettingsAction(stringResource(Res.string.settings_lan_disk_folder_reset)) {
+                                                        coroutineScope.launch { userPreferencesRepository.setLanReceiveDiskFolder(null) }
+                                                    }
+                                                }
+                                                SettingsAction(stringResource(Res.string.settings_lan_disk_folder_choose)) {
+                                                    coroutineScope.launch {
+                                                        val picked = filePicker.pickFolder() ?: return@launch
+                                                        userPreferencesRepository.setLanReceiveDiskFolder(picked)
+                                                    }
+                                                }
+                                            }
+                                        },
+                                    )
+                                }
+                            } else if (showDiskRow) {
+                                {
+                                    SettingsRow(
+                                        label = stringResource(Res.string.settings_lan_disk_folder_android_hint),
+                                        labelColor = Notee.colors.textMuted,
+                                    )
+                                }
+                            } else null,
+                        )
                     }
                     }
                 }
@@ -2004,6 +2125,7 @@ internal fun SettingsSearchQuickMatchesCard(
 private fun iconForSettingsSection(section: SettingsSection) = when (section) {
     SettingsSection.GENERAL -> SettingsSectionIcons.General
     SettingsSection.GOOGLE -> SettingsSectionIcons.GoogleSync
+    SettingsSection.LAN -> ActionbarIconPack.LanWifi
     SettingsSection.LOCK -> SettingsSectionIcons.Lock
     SettingsSection.KEYCHAIN -> SettingsSectionIcons.Keychain
     SettingsSection.CAPTURE -> SettingsSectionIcons.Capture

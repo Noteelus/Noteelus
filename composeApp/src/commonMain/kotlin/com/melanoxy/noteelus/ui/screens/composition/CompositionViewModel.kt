@@ -2,6 +2,9 @@ package com.melanoxy.noteelus.ui.screens.composition
 
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.lan.LanRemoteCursor
+import com.melanoxy.noteelus.data.lan.LanDirectOutgoingFile
+import com.melanoxy.noteelus.data.lan.LanDirectTransferService
+import com.melanoxy.noteelus.data.lan.LanPeer
 import com.melanoxy.noteelus.data.lan.LanSpaceService
 import com.melanoxy.noteelus.data.local.domain.entities.note.mediaStorageMode
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
@@ -501,6 +504,11 @@ class CompositionViewModel(
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     private val lanSpaceService = getKoin().getOrNull<LanSpaceService>()
+    private val lanDirectTransferService = getKoin().getOrNull<LanDirectTransferService>()
+    private val lanPeersForMenus = (lanSpaceService?.discoveredPeersFlow ?: MutableStateFlow(emptyList()))
+        .distinctUntilChangedBy { peers -> peers.map { Triple(it.deviceId, it.deviceName, it.host to it.port) } }
+    @kotlin.concurrent.Volatile
+    private var latestLanPeers: List<LanPeer> = emptyList()
     private val lanTransfers = lanSpaceService?.attachmentTransfersFlow ?: kotlinx.coroutines.flow.MutableStateFlow(emptyMap())
     private val lanLocalMediaVersion = lanSpaceService?.localMediaVersionFlow ?: kotlinx.coroutines.flow.MutableStateFlow(0L)
     @kotlin.concurrent.Volatile
@@ -711,6 +719,16 @@ class CompositionViewModel(
                         item.uiState.kind == NoteeAttachmentKind.OnlineOnly
                 }?.let {
                     calls.of1(item.key, "save copy") { file -> saveAttachmentCopy(file, openNoteId) }
+                },
+                lanPeers = latestLanPeers,
+                onSendToLanPeer = lanDirectTransferService?.takeIf {
+                    item.uiState.kind == NoteeAttachmentKind.Gallery ||
+                        item.uiState.kind == NoteeAttachmentKind.Video ||
+                        item.uiState.kind == NoteeAttachmentKind.Audio ||
+                        item.uiState.kind == NoteeAttachmentKind.Pdf ||
+                        item.uiState.kind == NoteeAttachmentKind.File
+                }?.let {
+                    calls.of2(item.key, "send lan") { file, peer -> sendAttachmentToLanPeer(file, openNoteId, peer) }
                 },
                 onPlayStream = if (isLanNote) null else driveSync?.takeIf { item.uiState.kind == NoteeAttachmentKind.OnlineOnly }?.let {
                     calls.of1(item.key, "play stream") { file ->
@@ -1115,6 +1133,7 @@ class CompositionViewModel(
             .combine(driveLocalMediaVersion) { state, _ -> state }
             .combine(lanTransfers.map { it.keys }.distinctUntilChanged()) { state, _ -> state }
             .combine(lanLocalMediaVersion) { state, _ -> state }
+            .combine(lanPeersForMenus) { state, peers -> latestLanPeers = peers; state }
             .combine(openNoteMediaStorageFlow) { state, _ -> state }
             .combine(isDriveConnectedFlow) { state, _ -> state }
             .combine(driveRemoteAttachments) { state, _ -> state }
@@ -4356,6 +4375,24 @@ class CompositionViewModel(
                 savingCopyNames.remove(file.name)
             }
         }
+    }
+
+    private fun sendAttachmentToLanPeer(file: NoteeAttachedFile, noteId: Long?, peer: LanPeer) {
+        val service = lanDirectTransferService ?: return
+        val ext = file.name.substringAfterLast('.', "").ifBlank { "bin" }
+        val base = sanitizedCopyBaseName(file, ext)
+        val displayName = "$base.$ext"
+        service.sendFiles(
+            peer = peer,
+            files = listOf(
+                LanDirectOutgoingFile(
+                    displayName = displayName,
+                    storedName = file.name,
+                    sizeBytes = file.sizeBytes ?: 0L,
+                    readBytes = { readAttachmentBytesForCopy(file, noteId) },
+                )
+            ),
+        )
     }
 
     private suspend fun readAttachmentBytesForCopy(file: NoteeAttachedFile, noteId: Long?): ByteArray? {

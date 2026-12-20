@@ -331,6 +331,26 @@ val repositoryModule = module {
                 ?: com.melanoxy.noteelus.data.lock.InMemoryLockStore(),
         )
     }
+    single {
+        val koinScope = this
+        val lanSpace = get<com.melanoxy.noteelus.data.lan.LanSpaceService>()
+        com.melanoxy.noteelus.data.lan.LanDirectTransferService(
+            transport = getOrNull() ?: com.melanoxy.noteelus.data.lan.UnavailableLanTransport,
+            database = get(),
+            noteRepository = get(),
+            userPreferencesRepository = get(),
+            diskWriter = getOrNull() ?: com.melanoxy.noteelus.data.lan.UnavailableLanDirectDiskWriter(),
+            scope = get(),
+            noteFiles = getOrNull(),
+            storage = getOrNull(),
+            vault = koinScope.getOrNullIfOpen(),
+            appLock = koinScope.getOrNullIfOpen(),
+            sharedDriveService = koinScope.getOrNullIfOpen(),
+            fileSaver = koinScope.getOrNullIfOpen(),
+        ).also { service ->
+            lanSpace.directIncomingHandler = service
+        }
+    }
     single<DocumentFileRepository> { DocumentFileRepositoryImp(get()) }
     // The platform's module gives the store of the settings kept out of the database
     single<UserPreferencesRepository> { UserPreferencesRepositoryImp(get(), getOrNull() ?: InMemoryDeviceSettings()) }

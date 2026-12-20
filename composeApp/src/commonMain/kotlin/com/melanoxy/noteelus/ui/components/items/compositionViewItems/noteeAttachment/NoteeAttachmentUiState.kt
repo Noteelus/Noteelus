@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAtta
 
 import androidx.compose.ui.graphics.ImageBitmap
 import com.melanoxy.noteelus.data.drive.AttachmentTransfer
+import com.melanoxy.noteelus.data.lan.LanPeer
 import com.melanoxy.noteelus.data.services.AudioWaveform
 import com.melanoxy.noteelus.data.services.PdfDocumentInfo
 import com.melanoxy.noteelus.data.services.PdfPageImage
@@ -113,6 +114,9 @@ data class NoteeAttachmentUiState(
     val viewsPdfItself: Boolean = false,
     // True when the open note belongs to a LAN Space (Drive-free network transfers)
     val isLanSpace: Boolean = false,
+    // Discovered LAN peers for one-shot direct file sending from attachment context menus
+    val lanPeers: List<LanPeer> = emptyList(),
+    val onSendToLanPeer: ((NoteeAttachedFile, LanPeer) -> Unit)? = null,
 )
 
 internal val NoteeAttachmentUiState.isOnlineVideo: Boolean

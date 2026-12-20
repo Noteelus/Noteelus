@@ -90,4 +90,5 @@ actual fun platformModule() = module {
         )
     }
     single<LanTransport> { UnavailableLanTransport }
+    single<com.melanoxy.noteelus.data.lan.LanDirectDiskWriter> { com.melanoxy.noteelus.data.lan.IosLanDirectDiskWriter() }
 }

@@ -2324,6 +2324,7 @@ fun BonsaiContent(
                         val vault = currentKoinScope().getOrNull<ContainerVault>()
                         val versionHistory = currentKoinScope().getOrNull<NoteVersionHistoryStore>()
                         val historyVersion by (versionHistory?.versionFlow ?: remember { kotlinx.coroutines.flow.MutableStateFlow(0L) }).collectAsState()
+                        val lanPeers by actionBarUiState.lanPeersStateFlow.collectAsState()
                         val noteEl = node.content as? NoteElement
                         val isSealed = noteEl?.container?.isEncrypted == true
                         val hasPreviousVersion by produceState(
@@ -2364,6 +2365,7 @@ fun BonsaiContent(
                             linkBrowserOverrides = linkBrowserOverrides,
                             spaceUuid = activeSpaceUuid,
                             hasPreviousVersion = hasPreviousVersion,
+                            lanPeers = lanPeers,
                         )
                     },
                     at = shown.offset,

@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.repository.userPreferencesRepository
 
+import com.melanoxy.noteelus.data.lan.LanReceiveDestination
 import com.melanoxy.noteelus.data.local.dao.UserPreferencesDao
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.TEXT_SCALE_RANGE
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
@@ -30,6 +31,9 @@ private const val ACTIVE_SPACE_ID_KEY = "activeSpaceId"
 private const val PANE_LINE_SPACING_KEY = "paneLineSpacing"
 private const val DEFAULT_NOTE_MEDIA_STORAGE_KEY = "default_note_media_storage"
 private const val ASK_EXTERNAL_IMPORT_DESTINATION_KEY = "askExternalImportDestination"
+private const val LAN_RECEIVE_ASK_CONFIRM_KEY = "lan.direct.ask_confirm"
+private const val LAN_RECEIVE_DESTINATION_KEY = "lan.direct.destination"
+private const val LAN_RECEIVE_DISK_FOLDER_KEY = "lan.direct.disk_folder"
 
 class UserPreferencesRepositoryImp(
     private val userPreferencesDao: UserPreferencesDao,
@@ -104,6 +108,59 @@ class UserPreferencesRepositoryImp(
     override suspend fun setAskExternalImportDestination(ask: Boolean) {
         askExternalImportDestination.value = ask
         withContext(Dispatchers.Default) { deviceSettings.setBoolean(ASK_EXTERNAL_IMPORT_DESTINATION_KEY, ask) }
+    }
+
+    private val lanReceiveAskConfirmation = MutableStateFlow(
+        deviceSettings.boolean(LAN_RECEIVE_ASK_CONFIRM_KEY) ?: true
+    )
+    override val lanReceiveAskConfirmationFlow: StateFlow<Boolean> = lanReceiveAskConfirmation.asStateFlow()
+
+    private val lanReceiveDestination = MutableStateFlow(
+        LanReceiveDestination.fromKey(deviceSettings.string(LAN_RECEIVE_DESTINATION_KEY))
+    )
+    override val lanReceiveDestinationFlow: StateFlow<LanReceiveDestination> = lanReceiveDestination.asStateFlow()
+
+    private val lanReceiveDiskFolder = MutableStateFlow(
+        deviceSettings.string(LAN_RECEIVE_DISK_FOLDER_KEY)?.takeIf { it.isNotBlank() }
+    )
+    override val lanReceiveDiskFolderFlow: StateFlow<String?> = lanReceiveDiskFolder.asStateFlow()
+
+    override suspend fun setLanReceiveAskConfirmation(ask: Boolean) {
+        lanReceiveAskConfirmation.value = ask
+        val adjustedDestination = if (!ask && lanReceiveDestination.value == LanReceiveDestination.ASK) {
+            LanReceiveDestination.DISK.also { lanReceiveDestination.value = it }
+        } else null
+        withContext(Dispatchers.Default) {
+            deviceSettings.batch {
+                setBoolean(LAN_RECEIVE_ASK_CONFIRM_KEY, ask)
+                if (adjustedDestination != null) {
+                    setString(LAN_RECEIVE_DESTINATION_KEY, adjustedDestination.key)
+                }
+            }
+        }
+    }
+
+    override suspend fun setLanReceiveDestination(destination: LanReceiveDestination) {
+        lanReceiveDestination.value = destination
+        val forceAsk = if (destination == LanReceiveDestination.ASK && !lanReceiveAskConfirmation.value) {
+            true.also { lanReceiveAskConfirmation.value = true }
+        } else null
+        withContext(Dispatchers.Default) {
+            deviceSettings.batch {
+                setString(LAN_RECEIVE_DESTINATION_KEY, destination.key)
+                if (forceAsk != null) {
+                    setBoolean(LAN_RECEIVE_ASK_CONFIRM_KEY, forceAsk)
+                }
+            }
+        }
+    }
+
+    override suspend fun setLanReceiveDiskFolder(folder: String?) {
+        val normalized = folder?.trim()?.takeIf { it.isNotEmpty() }
+        lanReceiveDiskFolder.value = normalized
+        withContext(Dispatchers.Default) {
+            deviceSettings.setString(LAN_RECEIVE_DISK_FOLDER_KEY, normalized.orEmpty())
+        }
     }
 
     override suspend fun setSortMode(sortMode: SortMode) {

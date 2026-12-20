@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.repository.userPreferencesRepository
 
+import com.melanoxy.noteelus.data.lan.LanReceiveDestination
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.data.local.domain.model.SortMode
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
@@ -69,7 +70,20 @@ interface UserPreferencesRepository {
     val askExternalImportDestinationFlow: StateFlow<Boolean>
         get() = askExternalImportDestinationFallback
     suspend fun setAskExternalImportDestination(ask: Boolean) = Unit
+    // Direct LAN transfer receive preferences (kept in DeviceSettings; no DB schema change).
+    val lanReceiveAskConfirmationFlow: StateFlow<Boolean>
+        get() = lanReceiveAskConfirmationFallback
+    suspend fun setLanReceiveAskConfirmation(ask: Boolean) = Unit
+    val lanReceiveDestinationFlow: StateFlow<LanReceiveDestination>
+        get() = lanReceiveDestinationFallback
+    suspend fun setLanReceiveDestination(destination: LanReceiveDestination) = Unit
+    val lanReceiveDiskFolderFlow: StateFlow<String?>
+        get() = lanReceiveDiskFolderFallback
+    suspend fun setLanReceiveDiskFolder(folder: String?) = Unit
 }
 
 private val defaultMediaStorageFallback = MutableStateFlow(NoteMediaStorage.ONLINE_ONLY_LARGE)
 private val askExternalImportDestinationFallback = MutableStateFlow(false)
+private val lanReceiveAskConfirmationFallback = MutableStateFlow(true)
+private val lanReceiveDestinationFallback = MutableStateFlow(LanReceiveDestination.ASK)
+private val lanReceiveDiskFolderFallback = MutableStateFlow<String?>(null)
