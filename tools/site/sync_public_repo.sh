@@ -68,7 +68,7 @@ RSYNC_EXTRA=()
 if [ ! -f "$SITE_SRC/anywhere/index.html" ]; then
     RSYNC_EXTRA+=(--exclude 'anywhere')
 fi
-rsync -av --delete --exclude '.git' --exclude '.DS_Store' "${RSYNC_EXTRA[@]}" "$SITE_SRC"/ "$WORK/public"/
+rsync -av --delete --exclude '.git' --exclude '.DS_Store' ${RSYNC_EXTRA[@]+"${RSYNC_EXTRA[@]}"} "$SITE_SRC"/ "$WORK/public"/
 
 cd "$WORK/public"
 git status --short
