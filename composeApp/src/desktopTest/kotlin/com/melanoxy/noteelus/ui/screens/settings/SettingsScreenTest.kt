@@ -332,14 +332,14 @@ class SettingsScreenTest {
 
             // Scroll down to trash section
             scene.scrollIntoView { node ->
-                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == restoreText } == true
+                node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == restoreText } == true
             }
             showTheAnimationsToTheEnd(scene)
 
             // Restore top note in trash
             val noteToRestore = app.noteRepository.getTrashFlow().first().first()
             scene.clickOn { node ->
-                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == restoreText } == true
+                node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == restoreText } == true
             }
             app.waitUntil("${noteToRestore.title} is restored") {
                 app.noteRepository.getTrashFlow().first().none { it.title == noteToRestore.title }
@@ -350,7 +350,7 @@ class SettingsScreenTest {
             // Delete next top note for good: click delete forever, then confirm
             val noteToDeleteForever = app.noteRepository.getTrashFlow().first().first()
             scene.clickOn { node ->
-                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == deleteForeverText } == true
+                node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == deleteForeverText } == true
             }
             app.settle()
             // Click confirm in the confirmation dialog

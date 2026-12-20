@@ -29,7 +29,8 @@ interface TrashDao {
     @Query(
         "SELECT $NOTE_TABLE_NAME.id AS noteId, $NOTE_TABLE_NAME.title AS title, $FOLDER_TABLE_NAME.name AS folderName, " +
             "$CONTAINER_TABLE_NAME.name AS containerName, $NOTE_TABLE_NAME.deletedAt AS deletedAt, " +
-            "$SPACE_TABLE_NAME.id AS spaceId, $SPACE_TABLE_NAME.name AS spaceName " +
+            "$SPACE_TABLE_NAME.id AS spaceId, $SPACE_TABLE_NAME.name AS spaceName, " +
+            "$CONTAINER_TABLE_NAME.color AS containerColor, $SPACE_TABLE_NAME.accentColor AS spaceAccentColor " +
             "FROM $NOTE_TABLE_NAME LEFT JOIN $FOLDER_TABLE_NAME ON $FOLDER_TABLE_NAME.id = $NOTE_TABLE_NAME.folderId " +
             "LEFT JOIN $CONTAINER_TABLE_NAME ON $CONTAINER_TABLE_NAME.id = COALESCE($FOLDER_TABLE_NAME.containerId, $NOTE_TABLE_NAME.containerId) " +
             "LEFT JOIN $SPACE_TABLE_NAME ON $SPACE_TABLE_NAME.id = COALESCE($CONTAINER_TABLE_NAME.spaceId, $FOLDER_TABLE_NAME.spaceId) " +

@@ -2,6 +2,11 @@ package com.melanoxy.noteelus.ui.screens.settings
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -113,6 +118,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntit
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Folder
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
 import com.melanoxy.noteelus.ui.theme.containerSwatchOf
 import noteelus.composeapp.generated.resources.trash_locked_detail
@@ -143,6 +149,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.TEXT_SCA
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.AppLanguage
+import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.EDITOR_LINE_SPACING_RANGE
 import com.melanoxy.noteelus.data.local.domain.model.EditorFont
@@ -166,6 +173,7 @@ import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
 import com.melanoxy.noteelus.ui.components.fileTree.explorerDateLabel
 import com.melanoxy.noteelus.ui.components.items.LeftRightSelector
 import com.melanoxy.noteelus.ui.components.items.LeftRightSide
+import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
@@ -345,6 +353,8 @@ import noteelus.composeapp.generated.resources.settings_trash_confirm_empty_titl
 import noteelus.composeapp.generated.resources.settings_trash_delete_forever
 import noteelus.composeapp.generated.resources.settings_trash_empty
 import noteelus.composeapp.generated.resources.settings_trash_empty_message
+import noteelus.composeapp.generated.resources.settings_trash_filter_empty
+import noteelus.composeapp.generated.resources.settings_trash_filter_placeholder
 import noteelus.composeapp.generated.resources.settings_trash_restore
 import noteelus.composeapp.generated.resources.settings_trash_title
 import noteelus.composeapp.generated.resources.settings_scroll_sync
@@ -1442,17 +1452,25 @@ fun SettingsScreen(
                                     )
                                 } else {
                                     val trashItemCount = trashedNotes.size + lockedContainers.size
+                                    var trashFilter by remember { mutableStateOf("") }
+                                    LaunchedEffect(trashExpanded, trashedNotes.isEmpty()) {
+                                        if (!trashExpanded || trashedNotes.isEmpty()) trashFilter = ""
+                                    }
                                     Column(Modifier.fillMaxWidth()) {
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .pointerHoverIcon(PointerIcon.Hand)
-                                                .clickable { trashExpanded = !trashExpanded }
-                                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                         ) {
                                             Row(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .pointerHoverIcon(PointerIcon.Hand)
+                                                    .clickable { trashExpanded = !trashExpanded }
+                                                    .padding(vertical = 2.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             ) {
@@ -1464,39 +1482,130 @@ fun SettingsScreen(
                                                 )
                                                 Text(
                                                     text = stringResource(Res.string.settings_trash_title),
-                                                    style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.Normal, color = Notee.colors.text),
+                                                    style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
                                                 )
+                                                if (trashItemCount > 0) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .clip(RoundedCornerShape(999.dp))
+                                                            .background(Notee.colors.insetBg)
+                                                            .padding(horizontal = 6.dp, vertical = 1.dp),
+                                                    ) {
+                                                        Text(
+                                                            text = trashItemCount.toString(),
+                                                            style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.textMuted),
+                                                        )
+                                                    }
+                                                }
                                             }
-                                            if (trashItemCount > 0) {
-                                                Text(
-                                                    text = trashItemCount.toString(),
-                                                    style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textMuted),
-                                                )
+                                            if (trashExpanded && (trashedNotes.isNotEmpty() || hasDeletedEmptyParents)) {
+                                                SettingsAction(stringResource(Res.string.settings_trash_empty), color = MaterialTheme.colorScheme.error) {
+                                                    showEmptyTrashConfirmDialog = true
+                                                }
                                             }
                                         }
                                         if (trashExpanded) {
+                                            HorizontalDivider(thickness = 0.5.dp, color = Notee.colors.divider)
+                                            val normalizedQuery = trashFilter.trim().lowercase()
+                                            val filteredNotes = if (normalizedQuery.isEmpty()) {
+                                                trashedNotes
+                                            } else {
+                                                trashedNotes.filter { note ->
+                                                    note.title.lowercase().contains(normalizedQuery) ||
+                                                        note.cameFrom.lowercase().contains(normalizedQuery) ||
+                                                        note.spaceName.orEmpty().lowercase().contains(normalizedQuery)
+                                                }
+                                            }
+                                            val groupedNotes = remember(filteredNotes, showSpaceInTrash) {
+                                                val map = LinkedHashMap<Pair<String?, String>, MutableList<TrashedNote>>()
+                                                for (note in filteredNotes) {
+                                                    val spaceKey = if (showSpaceInTrash) note.spaceName?.takeIf { it.isNotBlank() } else null
+                                                    val key = spaceKey to note.cameFrom
+                                                    map.getOrPut(key) { mutableListOf() }.add(note)
+                                                }
+                                                map.entries.toList()
+                                            }
                                             Column(
-                                                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
-                                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp),
+                                                verticalArrangement = Arrangement.spacedBy(10.dp),
                                             ) {
+                                                if (trashedNotes.size >= 4 || trashFilter.isNotEmpty()) {
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .clip(RoundedCornerShape(8.dp))
+                                                            .background(Notee.colors.insetBg)
+                                                            .border(0.75.dp, Notee.colors.cardBorder, RoundedCornerShape(8.dp))
+                                                            .padding(horizontal = 9.dp, vertical = 6.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = NoteeIconPack.Search,
+                                                            contentDescription = null,
+                                                            tint = Notee.colors.textHint,
+                                                            modifier = Modifier.size(13.5.dp),
+                                                        )
+                                                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                                                            if (trashFilter.isEmpty()) {
+                                                                Text(
+                                                                    text = stringResource(Res.string.settings_trash_filter_placeholder),
+                                                                    maxLines = 1,
+                                                                    overflow = TextOverflow.Ellipsis,
+                                                                    style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
+                                                                )
+                                                            }
+                                                            BasicTextField(
+                                                                value = trashFilter,
+                                                                onValueChange = { trashFilter = it },
+                                                                singleLine = true,
+                                                                textStyle = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
+                                                                cursorBrush = SolidColor(Notee.colors.accent),
+                                                                modifier = Modifier.fillMaxWidth(),
+                                                            )
+                                                        }
+                                                        if (trashFilter.isNotEmpty()) {
+                                                            NoteeIconButton(
+                                                                icon = NoteeIconPack.X,
+                                                                onClick = { trashFilter = "" },
+                                                                tooltip = Res.string.settings_search_clear_a11y,
+                                                                size = 18.dp,
+                                                                iconSize = 12.dp,
+                                                                tint = Notee.colors.textMuted,
+                                                            )
+                                                        }
+                                                    }
+                                                }
                                                 // A locked container's line tells nothing of what it holds:
                                                 // its password shows it here. « Vider la corbeille » leaves it
                                                 lockedContainers.forEach { container ->
                                                     LockedContainerTrashRow(container) { containerDialogs?.unlock(container) }
                                                 }
-                                                trashedNotes.forEach { note ->
-                                                    TrashedNoteRow(
-                                                        note = note,
-                                                        showSpaceName = showSpaceInTrash,
-                                                        onRestore = { coroutineScope.launch { noteRepository.restoreNote(note.noteId) } },
-                                                        onDeleteForever = { noteToDeleteForever = note },
-                                                    )
-                                                }
-                                                if (trashedNotes.isNotEmpty() || hasDeletedEmptyParents) {
-                                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                                        SettingsAction(stringResource(Res.string.settings_trash_empty), color = MaterialTheme.colorScheme.error) {
-                                                            showEmptyTrashConfirmDialog = true
-                                                        }
+                                                if (trashedNotes.isNotEmpty() && filteredNotes.isEmpty()) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .clip(RoundedCornerShape(9.dp))
+                                                            .border(0.75.dp, Notee.colors.cardBorder, RoundedCornerShape(9.dp))
+                                                            .padding(horizontal = 12.dp, vertical = 14.dp),
+                                                        contentAlignment = Alignment.Center,
+                                                    ) {
+                                                        Text(
+                                                            text = stringResource(Res.string.settings_trash_filter_empty),
+                                                            style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
+                                                        )
+                                                    }
+                                                } else {
+                                                    groupedNotes.forEach { (originKey, groupItems) ->
+                                                        TrashedNoteGroup(
+                                                            spaceLabel = originKey.first,
+                                                            originLabel = originKey.second,
+                                                            notes = groupItems,
+                                                            onRestore = { note -> coroutineScope.launch { noteRepository.restoreNote(note.noteId) } },
+                                                            onDeleteForever = { note -> noteToDeleteForever = note },
+                                                        )
                                                     }
                                                 }
                                             }
@@ -1873,26 +1982,185 @@ private fun PercentText(value: Float) {
     )
 }
 
+private val TrashIconRestore: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "TrashRestore",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(
+            fill = null,
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 2f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round,
+        ) {
+            moveTo(9f, 14f)
+            lineTo(4f, 9f)
+            lineTo(9f, 4f)
+            moveTo(4f, 9f)
+            horizontalLineTo(14.5f)
+            arcTo(5.5f, 5.5f, 0f, false, true, 14.5f, 20f)
+            horizontalLineTo(11f)
+        }
+    }.build()
+}
+
 // « Coffre · verrouillé », the closed padlock in its colour, and Déverrouiller: nothing of its notes
 @Composable
 private fun LockedContainerTrashRow(container: ContainerEntity, onUnlock: () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().background(Notee.colors.insetBg, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 6.dp)
+    val lockTint = container.color.takeIf { it != ContainerColor.Grey }?.let { containerSwatchOf(it) } ?: Notee.colors.link
+    val bgColor = lockTint.copy(alpha = if (Notee.colors.isDark) 0.11f else 0.085f).compositeOver(Notee.colors.cardBg)
+    val borderColor = lockTint.copy(alpha = if (Notee.colors.isDark) 0.28f else 0.24f)
+    val shape = RoundedCornerShape(9.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(bgColor)
+            .border(0.75.dp, borderColor, shape)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(ActionbarIconPack.Lock, contentDescription = null, tint = containerSwatchOf(container.color), modifier = Modifier.size(15.dp))
+        Icon(
+            imageVector = ActionbarIconPack.Lock,
+            contentDescription = null,
+            tint = lockTint,
+            modifier = Modifier.size(15.dp),
+        )
+        Column(modifier = Modifier.weight(1f)) {
             Text(
-                stringResource(Res.string.trash_locked_line, container.name), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 6.dp),
-                style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
+                text = stringResource(Res.string.trash_locked_line, container.name),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
+            )
+            Text(
+                text = stringResource(Res.string.trash_locked_detail),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = NoteeStyle().copy(fontSize = 10.5.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
             )
         }
-        Text(
-            stringResource(Res.string.trash_locked_detail),
-            style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
-        )
-        Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.End) {
-            SettingsAction(stringResource(Res.string.unlock_button), onClick = onUnlock)
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(6.dp))
+                .background(lockTint.copy(alpha = 0.14f))
+                .pointerHoverIcon(PointerIcon.Hand)
+                .clickable(role = Role.Button, onClick = onUnlock)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+        ) {
+            Text(
+                text = stringResource(Res.string.unlock_button),
+                maxLines = 1,
+                softWrap = false,
+                style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = lockTint),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TrashedNoteGroup(
+    spaceLabel: String?,
+    originLabel: String,
+    notes: List<TrashedNote>,
+    onRestore: (TrashedNote) -> Unit,
+    onDeleteForever: (TrashedNote) -> Unit,
+) {
+    val first = notes.first()
+    val groupTint = first.containerColor?.takeIf { it != ContainerColor.Grey }?.let { containerSwatchOf(it) }
+        ?: first.spaceAccentColor?.let { accentColorOf(it) }
+        ?: Notee.colors.accent
+    val cardBgTint = groupTint.copy(alpha = if (Notee.colors.isDark) 0.10f else 0.085f).compositeOver(Notee.colors.cardBg)
+    val cardBorderTint = groupTint.copy(alpha = if (Notee.colors.isDark) 0.28f else 0.24f)
+    val dividerTint = groupTint.copy(alpha = if (Notee.colors.isDark) 0.18f else 0.16f)
+    val shape = RoundedCornerShape(9.dp)
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (originLabel.isNotBlank() || spaceLabel != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Icon(
+                        imageVector = ActionbarIconPack.Folder,
+                        contentDescription = null,
+                        tint = groupTint,
+                        modifier = Modifier.size(12.5.dp),
+                    )
+                    Text(
+                        text = originLabel.ifBlank { spaceLabel.orEmpty() },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                        style = NoteeStyle().copy(
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Notee.colors.textMuted,
+                        ),
+                    )
+                    if (originLabel.isNotBlank() && spaceLabel != null) {
+                        Text(
+                            text = "· $spaceLabel",
+                            maxLines = 1,
+                            softWrap = false,
+                            style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textHint),
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(groupTint.copy(alpha = 0.14f))
+                        .padding(horizontal = 6.dp, vertical = 1.dp),
+                ) {
+                    Text(
+                        text = notes.size.toString(),
+                        style = NoteeStyle().copy(
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = groupTint,
+                        ),
+                    )
+                }
+            }
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(cardBgTint)
+                .border(0.75.dp, cardBorderTint, shape),
+        ) {
+            notes.forEachIndexed { idx, note ->
+                if (idx > 0) {
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = dividerTint,
+                        modifier = Modifier.padding(start = 10.dp),
+                    )
+                }
+                TrashedNoteRow(
+                    note = note,
+                    onRestore = { onRestore(note) },
+                    onDeleteForever = { onDeleteForever(note) },
+                )
+            }
         }
     }
 }
@@ -1900,30 +2168,51 @@ private fun LockedContainerTrashRow(container: ContainerEntity, onUnlock: () -> 
 @Composable
 private fun TrashedNoteRow(
     note: TrashedNote,
-    showSpaceName: Boolean = false,
     onRestore: () -> Unit,
     onDeleteForever: () -> Unit,
 ) {
     val dateStr = formatDriveDateTime(note.deletedAt)
-    val origin = if (showSpaceName && !note.spaceName.isNullOrBlank()) {
-        listOfNotNull(note.spaceName, note.cameFrom.takeIf { it.isNotBlank() }).joinToString(" · ")
-    } else {
-        note.cameFrom
-    }
-    Column(
-        Modifier.fillMaxWidth().background(Notee.colors.insetBg, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 6.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(note.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text))
-        // A long « conteneur / dossier » is cut, never the date after it, on a phone's width too
-        val detailStyle = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted)
-        Row {
-            Text(origin, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = detailStyle)
-            Text(" · $dateStr", maxLines = 1, softWrap = false, style = detailStyle)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = note.title,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
+            )
+            Text(
+                text = dateStr,
+                maxLines = 1,
+                softWrap = false,
+                style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
+            )
         }
-        Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.End) {
-            SettingsAction(stringResource(Res.string.settings_trash_restore), onClick = onRestore)
-            SettingsAction(stringResource(Res.string.settings_trash_delete_forever), color = MaterialTheme.colorScheme.error, onClick = onDeleteForever)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            NoteeIconButton(
+                icon = TrashIconRestore,
+                onClick = onRestore,
+                tooltip = Res.string.settings_trash_restore,
+                size = 28.dp,
+                iconSize = 15.dp,
+                tint = Notee.colors.link,
+            )
+            NoteeIconButton(
+                icon = ActionbarIconPack.Trash,
+                onClick = onDeleteForever,
+                tooltip = Res.string.settings_trash_delete_forever,
+                size = 28.dp,
+                iconSize = 15.dp,
+                tint = MaterialTheme.colorScheme.error.copy(alpha = 0.78f),
+            )
         }
     }
 }
