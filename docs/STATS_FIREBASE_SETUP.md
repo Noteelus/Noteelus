@@ -9,6 +9,7 @@ Ce guide explique comment activer la collecte quotidienne automatique des statis
   - `publicStats/summary` (< 1 Ko) : affiché discrètement dans `/community/` (1 lecture mise en cache 30 min en `sessionStorage`).
   - `adminStats/dashboard` (~30–80 Ko) : lisible uniquement par l'admin sur `https://noteelus.github.io/stats/` (`noindex`, non référencé dans le menu public).
 - Les historiques de plus de 400 jours sont archivés automatiquement par année dans `adminStats/archive_YYYY`.
+- **Auto-entretien permanent :** si aucun commit n'a eu lieu sur `main` depuis 45 jours, le workflow pousse un commit vide `[skip ci]` (sans redéployer GitHub Pages) pour éviter que GitHub ne mette le cron en pause après 60 jours. La clé Service Account Firebase n'expire pas.
 
 ---
 

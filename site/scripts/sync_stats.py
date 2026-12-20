@@ -226,7 +226,7 @@ def fetch_releases(site_repo: str, gh_token: str | None) -> dict[str, Any]:
     headers = gh_headers(gh_token)
     all_releases: list[dict[str, Any]] = []
     page = 1
-    while page <= 20:
+    while page <= 100:
         url = f"https://api.github.com/repos/{site_repo}/releases?per_page=100&page={page}"
         status, batch = http_json(url, headers=headers)
         if status >= 400 or not isinstance(batch, list):
@@ -540,7 +540,7 @@ def fetch_community(project_id: str, fs_token: str) -> tuple[dict[str, Any], dic
     by_status = {"open": 0, "answered": 0, "planned": 0, "done": 0, "closed": 0}
 
     page_token = ""
-    for _ in range(20):
+    for _ in range(50):
         url = f"{base}?pageSize=300&{mask}"
         if page_token:
             url += f"&pageToken={urllib.parse.quote(page_token, safe='')}"
