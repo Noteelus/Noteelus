@@ -310,7 +310,7 @@ fun ExplorerBonsaiStyle(
                     Icon(
                         painter = worldPainter,
                         contentDescription = sharedBadgeDesc,
-                        tint = accent,
+                        tint = colors.textMuted,
                         modifier = Modifier.padding(start = 4.dp, end = 2.dp).size(12.dp),
                     )
                 }
