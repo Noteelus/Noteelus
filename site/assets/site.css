@@ -305,16 +305,17 @@ picture { display: block; }
   align-items: stretch;
   flex-shrink: 0;
 }
-.dl-split-main {
+.btn.small.dl-split-main {
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
-  padding-right: 12px;
+  border-right: 0;
+  padding-right: 11px;
 }
-.dl-split-toggle {
+.btn.small.dl-split-toggle {
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
   padding: 0 8px;
-  border-left: 1px solid rgba(128, 128, 128, .28);
+  border-left: 1px solid color-mix(in srgb, var(--bg) 20%, transparent);
 }
 .dl-split-caret {
   width: 12px;
