@@ -215,5 +215,15 @@ service cloud.firestore {
 
       allow delete: if isAdmin();
     }
+
+    match /publicStats/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /adminStats/{docId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
   }
 }

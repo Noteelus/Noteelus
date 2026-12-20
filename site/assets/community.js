@@ -48,6 +48,14 @@
     userAvatar: document.getElementById("com-user-avatar"),
     userName: document.getElementById("com-user-name"),
     teamBadge: document.getElementById("com-team-badge"),
+    statsLink: document.getElementById("com-stats-link"),
+    publicStats: document.getElementById("com-public-stats"),
+    statDownloads: document.getElementById("com-stat-downloads"),
+    statVersion: document.getElementById("com-stat-version"),
+    statReleases: document.getElementById("com-stat-releases"),
+    statDiscussions: document.getElementById("com-stat-discussions"),
+    statShippedWrap: document.getElementById("com-stat-shipped-wrap"),
+    statShipped: document.getElementById("com-stat-shipped"),
     demoBanner: document.getElementById("com-demo-banner"),
     demoClose: document.getElementById("com-demo-close"),
     setupCard: document.getElementById("com-setup-card"),
@@ -358,9 +366,11 @@
       els.userName.textContent = u.displayName || "Google User";
       renderAvatar(els.userAvatar, u.displayName, u.photoURL);
       els.teamBadge.hidden = !isUserAdmin(u.uid);
+      if (els.statsLink) els.statsLink.hidden = !isUserAdmin(u.uid);
     } else {
       els.signedOut.hidden = false;
       els.signedIn.hidden = true;
+      if (els.statsLink) els.statsLink.hidden = true;
     }
     if (state.activeThreadId && state.activeThread) {
       updateReplyComposerVisibility();
@@ -1659,12 +1669,80 @@
 
     document.addEventListener("noteelus:langchange", function () {
       updateToolbarControls();
+      if (cachedPublicStats) renderPublicStats(cachedPublicStats);
       if (state.activeThreadId && state.activeThread) {
         renderDetailView();
       } else if (!state.activeThreadId && state.hasLoaded) {
         renderThreadList();
       }
     });
+  }
+
+  var PUB_STATS_CACHE_KEY = "noteelus_pub_stats_v1";
+  var PUB_STATS_TTL_MS = 30 * 60 * 1000;
+  var cachedPublicStats = null;
+
+  function formatStatNum(val) {
+    var n = Number(val);
+    if (!isFinite(n)) return "—";
+    try {
+      return new Intl.NumberFormat(currentLang()).format(n);
+    } catch (_) {
+      return String(n);
+    }
+  }
+
+  function renderPublicStats(data) {
+    if (!els.publicStats || !data || typeof data.downloadsTotal !== "number") return;
+    cachedPublicStats = data;
+    if (els.statDownloads) els.statDownloads.textContent = formatStatNum(data.downloadsTotal);
+    if (els.statVersion) els.statVersion.textContent = data.latestVersion || "—";
+    if (els.statReleases) els.statReleases.textContent = formatStatNum(data.releasesCount || 0);
+    if (els.statDiscussions) els.statDiscussions.textContent = formatStatNum(data.threadsTotal || 0);
+    var shipped = Number(data.ideasShipped || 0);
+    if (els.statShippedWrap && els.statShipped) {
+      if (shipped > 0) {
+        els.statShipped.textContent = formatStatNum(shipped);
+        els.statShippedWrap.hidden = false;
+      } else {
+        els.statShippedWrap.hidden = true;
+      }
+    }
+    els.publicStats.hidden = false;
+  }
+
+  function loadPublicStats() {
+    if (!els.publicStats) return;
+    if (useDemoMode) {
+      renderPublicStats({
+        downloadsTotal: 844,
+        latestVersion: "v1.0.254",
+        releasesCount: 146,
+        threadsTotal: 12,
+        ideasShipped: 3
+      });
+      return;
+    }
+    try {
+      var raw = sessionStorage.getItem(PUB_STATS_CACHE_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && parsed.ts && Date.now() - parsed.ts < PUB_STATS_TTL_MS && parsed.data) {
+          renderPublicStats(parsed.data);
+          return;
+        }
+      }
+    } catch (_) {}
+    if (!fb || !fb.db || !fb.fsMod) return;
+    fb.fsMod.getDoc(fb.fsMod.doc(fb.db, "publicStats", "summary")).then(function (snap) {
+      if (!snap.exists()) return;
+      var data = snap.data();
+      if (!data) return;
+      try {
+        sessionStorage.setItem(PUB_STATS_CACHE_KEY, JSON.stringify({ ts: Date.now(), data: data }));
+      } catch (_) {}
+      renderPublicStats(data);
+    }).catch(function () {});
   }
 
   async function boot() {
@@ -1688,6 +1766,7 @@
       state.authResolved = true;
       updateAuthBar();
       initDemoData();
+      loadPublicStats();
       if (state.activeThreadId) {
         state.threads = demoData.threads.slice();
         state.hasLoaded = true;
@@ -1709,6 +1788,7 @@
 
     try {
       await initFirebase();
+      loadPublicStats();
       if (state.activeThreadId) {
         await openThread(state.activeThreadId, false);
       } else {

@@ -1,0 +1,882 @@
+#!/usr/bin/env python3
+"""Frugal daily stats collector for Noteelus.
+
+Collects:
+  1. GitHub Releases download counts (Noteelus/noteelus.github.io)
+  2. GitHub repo stats (Noteelus/noteelus.github.io + Noteelus/Noteelus)
+  3. GitHub Traffic 14-day views, clones, referrers, paths (optional via GH_TRAFFIC_TOKEN)
+  4. Google Search Console 90d daily + 28d top queries/pages/countries/devices (optional via Service Account)
+  5. Community forum aggregates from Firestore `threads` collection
+
+Writes ONLY 2 Firestore documents per run (plus annual archive docs only when history > 400 days):
+  - publicStats/summary   (< 1 KB, public read)
+  - adminStats/dashboard  (~30-80 KB, admin-only read)
+
+Uses Python stdlib only for HTTP/JSON; lazy-imports `google-auth` only when Firestore/GSC credentials are provided.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import math
+import os
+import re
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from typing import Any
+
+USER_AGENT = "Noteelus-Stats-Sync/1.0 (+https://noteelus.github.io/)"
+FIRESTORE_SCOPE = "https://www.googleapis.com/auth/datastore"
+GSC_SCOPE = "https://www.googleapis.com/auth/webmasters.readonly"
+MAX_HISTORY_DAYS = 400
+RECENT_RELEASES_LIMIT = 25
+
+
+# ---------------------------------------------------------------------------
+# HTTP helpers
+# ---------------------------------------------------------------------------
+
+
+def http_json(
+    url: str,
+    method: str = "GET",
+    headers: dict[str, str] | None = None,
+    payload: Any = None,
+    timeout: int = 30,
+) -> tuple[int, Any]:
+    hdrs = {"User-Agent": USER_AGENT, "Accept": "application/json"}
+    if headers:
+        hdrs.update(headers)
+    data = None
+    if payload is not None:
+        data = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+        hdrs.setdefault("Content-Type", "application/json")
+    req = urllib.request.Request(url, data=data, headers=hdrs, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8")
+            return resp.status, json.loads(raw) if raw else None
+    except urllib.error.HTTPError as e:
+        raw = ""
+        try:
+            raw = e.read().decode("utf-8", errors="replace")
+        except Exception:
+            pass
+        try:
+            body = json.loads(raw) if raw else {"error": e.reason}
+        except Exception:
+            body = {"error": raw[:400] or str(e.reason)}
+        return e.code, body
+
+
+# ---------------------------------------------------------------------------
+# Firestore REST value encoding / decoding
+# ---------------------------------------------------------------------------
+
+
+def to_fs_value(v: Any) -> dict[str, Any]:
+    # Check bool before int because bool is a subclass of int in Python.
+    if isinstance(v, bool):
+        return {"booleanValue": v}
+    if v is None:
+        return {"nullValue": None}
+    if isinstance(v, int):
+        return {"integerValue": str(v)}
+    if isinstance(v, float):
+        if math.isnan(v) or math.isinf(v):
+            return {"doubleValue": 0.0}
+        return {"doubleValue": v}
+    if isinstance(v, str):
+        return {"stringValue": v}
+    if isinstance(v, (list, tuple)):
+        return {"arrayValue": {"values": [to_fs_value(x) for x in v]}}
+    if isinstance(v, dict):
+        return {"mapValue": {"fields": {str(k): to_fs_value(val) for k, val in v.items()}}}
+    return {"stringValue": str(v)}
+
+
+def to_fs_fields(doc: dict[str, Any]) -> dict[str, Any]:
+    return {str(k): to_fs_value(v) for k, v in doc.items()}
+
+
+def from_fs_value(obj: dict[str, Any]) -> Any:
+    if not isinstance(obj, dict):
+        return None
+    if "stringValue" in obj:
+        return obj["stringValue"]
+    if "integerValue" in obj:
+        return int(obj["integerValue"])
+    if "doubleValue" in obj:
+        return float(obj["doubleValue"])
+    if "booleanValue" in obj:
+        return bool(obj["booleanValue"])
+    if "nullValue" in obj:
+        return None
+    if "timestampValue" in obj:
+        return obj["timestampValue"]
+    if "arrayValue" in obj:
+        vals = obj["arrayValue"].get("values") or []
+        return [from_fs_value(x) for x in vals]
+    if "mapValue" in obj:
+        fields = obj["mapValue"].get("fields") or {}
+        return {k: from_fs_value(v) for k, v in fields.items()}
+    return None
+
+
+def from_fs_doc(resp: dict[str, Any] | None) -> dict[str, Any]:
+    if not resp or not isinstance(resp, dict):
+        return {}
+    fields = resp.get("fields") or {}
+    return {k: from_fs_value(v) for k, v in fields.items()}
+
+
+# ---------------------------------------------------------------------------
+# Google Service Account auth (lazy import so --dry-run needs zero packages)
+# ---------------------------------------------------------------------------
+
+
+def load_service_account_info() -> dict[str, Any] | None:
+    raw = os.environ.get("FIREBASE_SERVICE_ACCOUNT", "").strip()
+    if raw:
+        return json.loads(raw)
+    path = os.environ.get("FIREBASE_SERVICE_ACCOUNT_FILE", "").strip()
+    if path and os.path.isfile(path):
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    return None
+
+
+def get_oauth_token(sa_info: dict[str, Any], scopes: list[str]) -> str:
+    from google.auth.transport.requests import Request  # type: ignore[import-not-found]
+    from google.oauth2 import service_account  # type: ignore[import-not-found]
+
+    creds = service_account.Credentials.from_service_account_info(sa_info, scopes=scopes)
+    creds.refresh(Request())
+    if not creds.token:
+        raise RuntimeError("Failed to obtain OAuth2 access token.")
+    return creds.token
+
+
+# ---------------------------------------------------------------------------
+# Firestore REST read / write
+# ---------------------------------------------------------------------------
+
+
+def fs_base_url(project_id: str) -> str:
+    return f"https://firestore.googleapis.com/v1/projects/{project_id}/databases/(default)/documents"
+
+
+def fs_get_doc(project_id: str, token: str, doc_path: str) -> dict[str, Any] | None:
+    url = f"{fs_base_url(project_id)}/{doc_path}"
+    status, body = http_json(url, headers={"Authorization": f"Bearer {token}"})
+    if status == 404:
+        return None
+    if status >= 400:
+        raise RuntimeError(f"Firestore GET {doc_path} failed ({status}): {body}")
+    return from_fs_doc(body)
+
+
+def fs_set_doc(project_id: str, token: str, doc_path: str, data: dict[str, Any]) -> None:
+    url = f"{fs_base_url(project_id)}/{doc_path}"
+    payload = {"fields": to_fs_fields(data)}
+    status, body = http_json(
+        url,
+        method="PATCH",
+        headers={"Authorization": f"Bearer {token}"},
+        payload=payload,
+    )
+    if status >= 400:
+        raise RuntimeError(f"Firestore PATCH {doc_path} failed ({status}): {body}")
+
+
+# ---------------------------------------------------------------------------
+# Data collectors
+# ---------------------------------------------------------------------------
+
+
+def classify_asset(name: str) -> str:
+    if re.search(r"android.*\.apk$", name, re.I):
+        return "android"
+    if re.search(r"windows.*\.exe$", name, re.I):
+        return "windows"
+    if re.search(r"mac.*(intel|x86_64|x64).*\.pkg$", name, re.I):
+        return "macIntel"
+    if re.search(r"mac.*(apple-silicon|arm64).*\.pkg$", name, re.I) or (
+        re.search(r"mac.*\.pkg$", name, re.I)
+        and not re.search(r"(intel|x86_64|x64)", name, re.I)
+    ):
+        return "macArm"
+    if re.search(r"linux.*\.AppImage$", name, re.I):
+        return "linux"
+    return "other"
+
+
+def gh_headers(token: str | None) -> dict[str, str]:
+    h = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+    if token:
+        h["Authorization"] = f"Bearer {token}"
+    return h
+
+
+def fetch_releases(site_repo: str, gh_token: str | None) -> dict[str, Any]:
+    headers = gh_headers(gh_token)
+    all_releases: list[dict[str, Any]] = []
+    page = 1
+    while page <= 20:
+        url = f"https://api.github.com/repos/{site_repo}/releases?per_page=100&page={page}"
+        status, batch = http_json(url, headers=headers)
+        if status >= 400 or not isinstance(batch, list):
+            raise RuntimeError(f"GitHub releases API failed ({status}): {batch}")
+        if not batch:
+            break
+        all_releases.extend(batch)
+        if len(batch) < 100:
+            break
+        page += 1
+
+    platforms = {
+        "android": 0,
+        "windows": 0,
+        "macArm": 0,
+        "macIntel": 0,
+        "linux": 0,
+        "other": 0,
+    }
+    total = 0
+    latest_version = ""
+    latest_date = ""
+    recent: list[dict[str, Any]] = []
+
+    for rel in all_releases:
+        if rel.get("draft"):
+            continue
+        tag = str(rel.get("tag_name") or "")
+        pub = str(rel.get("published_at") or rel.get("created_at") or "")[:10]
+        if not latest_version and not rel.get("prerelease"):
+            latest_version = tag
+            latest_date = pub
+
+        rel_p = {"a": 0, "w": 0, "ms": 0, "mi": 0, "l": 0}
+        rel_total = 0
+        for asset in rel.get("assets") or []:
+            cnt = int(asset.get("download_count") or 0)
+            cat = classify_asset(str(asset.get("name") or ""))
+            platforms[cat] += cnt
+            rel_total += cnt
+            if cat == "android":
+                rel_p["a"] += cnt
+            elif cat == "windows":
+                rel_p["w"] += cnt
+            elif cat == "macArm":
+                rel_p["ms"] += cnt
+            elif cat == "macIntel":
+                rel_p["mi"] += cnt
+            elif cat == "linux":
+                rel_p["l"] += cnt
+        total += rel_total
+        if len(recent) < RECENT_RELEASES_LIMIT:
+            recent.append({"tag": tag, "date": pub, "total": rel_total, "p": rel_p})
+
+    published_count = sum(1 for r in all_releases if not r.get("draft"))
+    return {
+        "total": total,
+        "releasesCount": published_count,
+        "latestVersion": latest_version,
+        "latestDate": latest_date,
+        "platforms": platforms,
+        "recentReleases": recent,
+    }
+
+
+def fetch_repos(site_repo: str, app_repo: str, gh_token: str | None) -> dict[str, Any]:
+    headers = gh_headers(gh_token)
+    repos_out: dict[str, Any] = {}
+    total_stars = 0
+    total_forks = 0
+    for key, full_name in (("site", site_repo), ("app", app_repo)):
+        url = f"https://api.github.com/repos/{full_name}"
+        status, body = http_json(url, headers=headers)
+        if status >= 400 or not isinstance(body, dict):
+            repos_out[key] = {"name": full_name, "error": f"HTTP {status}"}
+            continue
+        stars = int(body.get("stargazers_count") or 0)
+        forks = int(body.get("forks_count") or 0)
+        issues = int(body.get("open_issues_count") or 0)
+        watchers = int(body.get("subscribers_count") or 0)
+        total_stars += stars
+        total_forks += forks
+        repos_out[key] = {
+            "name": full_name,
+            "stars": stars,
+            "forks": forks,
+            "openIssues": issues,
+            "watchers": watchers,
+        }
+    return {
+        "repos": repos_out,
+        "totalStars": total_stars,
+        "totalForks": total_forks,
+    }
+
+
+def fetch_traffic(site_repo: str, traffic_token: str | None) -> tuple[dict[str, Any] | None, dict[str, Any]]:
+    if not traffic_token:
+        return None, {
+            "ok": False,
+            "note": "Set GH_TRAFFIC_TOKEN secret for 14-day GitHub views & referrers",
+        }
+    headers = gh_headers(traffic_token)
+    base = f"https://api.github.com/repos/{site_repo}/traffic"
+
+    st_v, views = http_json(f"{base}/views", headers=headers)
+    if st_v == 403:
+        return None, {
+            "ok": False,
+            "note": "GH_TRAFFIC_TOKEN lacks Administration: Read-only permission",
+        }
+    if st_v >= 400 or not isinstance(views, dict):
+        return None, {"ok": False, "note": f"Traffic views API failed (HTTP {st_v})"}
+
+    st_c, clones = http_json(f"{base}/clones", headers=headers)
+    st_r, refs = http_json(f"{base}/popular/referrers", headers=headers)
+    st_p, paths = http_json(f"{base}/popular/paths", headers=headers)
+
+    daily_views = [
+        {"d": str(row.get("timestamp") or "")[:10], "v": int(row.get("count") or 0), "u": int(row.get("uniques") or 0)}
+        for row in (views.get("views") or [])
+    ]
+    top_refs = [
+        {"r": str(row.get("referrer") or ""), "v": int(row.get("count") or 0), "u": int(row.get("uniques") or 0)}
+        for row in (refs if st_r < 400 and isinstance(refs, list) else [])[:10]
+    ]
+    top_paths = [
+        {
+            "path": str(row.get("path") or ""),
+            "title": str(row.get("title") or "")[:80],
+            "v": int(row.get("count") or 0),
+            "u": int(row.get("uniques") or 0),
+        }
+        for row in (paths if st_p < 400 and isinstance(paths, list) else [])[:10]
+    ]
+    data = {
+        "views14d": int(views.get("count") or 0),
+        "uniques14d": int(views.get("uniques") or 0),
+        "clones14d": int(clones.get("count") or 0) if st_c < 400 and isinstance(clones, dict) else 0,
+        "cloneUniques14d": int(clones.get("uniques") or 0) if st_c < 400 and isinstance(clones, dict) else 0,
+        "dailyViews": daily_views,
+        "referrers": top_refs,
+        "paths": top_paths,
+    }
+    return data, {"ok": True, "note": f"{data['views14d']} views / 14d"}
+
+
+def _gsc_query(site_url: str, token: str, body: dict[str, Any]) -> tuple[int, Any]:
+    encoded = urllib.parse.quote(site_url, safe="")
+    url = f"https://www.googleapis.com/webmasters/v3/sites/{encoded}/searchAnalytics/query"
+    return http_json(url, method="POST", headers={"Authorization": f"Bearer {token}"}, payload=body)
+
+
+def _sum_gsc_rows(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    clicks = sum(int(r.get("c") or 0) for r in rows)
+    impr = sum(int(r.get("i") or 0) for r in rows)
+    ctr = round((clicks / impr) * 100, 2) if impr > 0 else 0.0
+    if impr > 0:
+        pos = round(sum(float(r.get("p") or 0.0) * int(r.get("i") or 0) for r in rows) / impr, 1)
+    else:
+        pos = 0.0
+    return {"clicks": clicks, "impressions": impr, "ctr": ctr, "position": pos}
+
+
+def fetch_gsc(sa_info: dict[str, Any] | None, site_url: str, today: dt.date) -> tuple[dict[str, Any] | None, dict[str, Any]]:
+    if not sa_info:
+        return None, {"ok": False, "note": "No Service Account configured"}
+    try:
+        token = get_oauth_token(sa_info, [GSC_SCOPE])
+    except Exception as e:
+        return None, {"ok": False, "note": f"GSC OAuth error: {str(e)[:120]}"}
+
+    end_date = today - dt.timedelta(days=2)  # GSC data lags ~2 days
+    start90 = end_date - dt.timedelta(days=89)
+    start28 = end_date - dt.timedelta(days=27)
+    start7 = end_date - dt.timedelta(days=6)
+
+    candidates = [site_url]
+    alt = "sc-domain:noteelus.github.io"
+    if site_url != alt:
+        candidates.append(alt)
+
+    resolved_url = ""
+    daily_resp = None
+    last_err = ""
+    for cand in candidates:
+        st, resp = _gsc_query(
+            cand,
+            token,
+            {
+                "startDate": start90.isoformat(),
+                "endDate": end_date.isoformat(),
+                "dimensions": ["date"],
+                "rowLimit": 100,
+            },
+        )
+        if st < 400 and isinstance(resp, dict):
+            resolved_url = cand
+            daily_resp = resp
+            break
+        if st in (403, 404):
+            last_err = f"HTTP {st} for {cand}"
+            continue
+        return None, {"ok": False, "note": f"GSC API error ({st}): {str(resp)[:120]}"}
+
+    if not resolved_url or daily_resp is None:
+        return None, {
+            "ok": False,
+            "note": f"Add Service Account email to Google Search Console ({last_err})",
+        }
+
+    daily: list[dict[str, Any]] = []
+    for row in daily_resp.get("rows") or []:
+        keys = row.get("keys") or []
+        if not keys:
+            continue
+        daily.append(
+            {
+                "d": str(keys[0]),
+                "c": int(round(float(row.get("clicks") or 0))),
+                "i": int(round(float(row.get("impressions") or 0))),
+                "p": round(float(row.get("position") or 0.0), 1),
+            }
+        )
+    daily.sort(key=lambda r: r["d"])
+
+    s28 = start28.isoformat()
+    s7 = start7.isoformat()
+    days28 = _sum_gsc_rows([r for r in daily if r["d"] >= s28])
+    days7 = _sum_gsc_rows([r for r in daily if r["d"] >= s7])
+
+    def fetch_dim(dim: str, limit: int) -> list[dict[str, Any]]:
+        st, resp = _gsc_query(
+            resolved_url,
+            token,
+            {
+                "startDate": s28,
+                "endDate": end_date.isoformat(),
+                "dimensions": [dim],
+                "rowLimit": limit,
+            },
+        )
+        if st >= 400 or not isinstance(resp, dict):
+            return []
+        return resp.get("rows") or []
+
+    def strip_origin(u: str) -> str:
+        return re.sub(r"^https?://noteelus\.github\.io", "", u) or "/"
+
+    top_queries = [
+        {
+            "q": str((r.get("keys") or [""])[0])[:100],
+            "c": int(round(float(r.get("clicks") or 0))),
+            "i": int(round(float(r.get("impressions") or 0))),
+            "ctr": round(float(r.get("ctr") or 0.0) * 100, 1),
+            "p": round(float(r.get("position") or 0.0), 1),
+        }
+        for r in fetch_dim("query", 15)
+    ]
+    top_pages = [
+        {
+            "url": strip_origin(str((r.get("keys") or ["/"])[0]))[:120],
+            "c": int(round(float(r.get("clicks") or 0))),
+            "i": int(round(float(r.get("impressions") or 0))),
+            "ctr": round(float(r.get("ctr") or 0.0) * 100, 1),
+            "p": round(float(r.get("position") or 0.0), 1),
+        }
+        for r in fetch_dim("page", 10)
+    ]
+    top_countries = [
+        {
+            "code": str((r.get("keys") or [""])[0]).upper(),
+            "c": int(round(float(r.get("clicks") or 0))),
+            "i": int(round(float(r.get("impressions") or 0))),
+        }
+        for r in fetch_dim("country", 10)
+    ]
+    devices = [
+        {
+            "dev": str((r.get("keys") or [""])[0]).lower(),
+            "c": int(round(float(r.get("clicks") or 0))),
+            "i": int(round(float(r.get("impressions") or 0))),
+        }
+        for r in fetch_dim("device", 5)
+    ]
+
+    data = {
+        "siteUrl": resolved_url,
+        "endDate": end_date.isoformat(),
+        "days28": days28,
+        "days7": days7,
+        "daily": daily,
+        "topQueries": top_queries,
+        "topPages": top_pages,
+        "topCountries": top_countries,
+        "devices": devices,
+    }
+    return data, {"ok": True, "note": f"{days28['clicks']} clicks / {days28['impressions']} impr (28d)"}
+
+
+def fetch_community(project_id: str, fs_token: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    base = f"{fs_base_url(project_id)}/threads"
+    mask = "&".join(
+        f"mask.fieldPaths={fp}" for fp in ("category", "status", "replyCount", "voteCount", "authorUid")
+    )
+    threads = 0
+    replies = 0
+    votes = 0
+    authors: set[str] = set()
+    by_cat = {"question": 0, "idea": 0, "bug": 0}
+    by_status = {"open": 0, "answered": 0, "planned": 0, "done": 0, "closed": 0}
+
+    page_token = ""
+    for _ in range(20):
+        url = f"{base}?pageSize=300&{mask}"
+        if page_token:
+            url += f"&pageToken={urllib.parse.quote(page_token, safe='')}"
+        status, body = http_json(url, headers={"Authorization": f"Bearer {fs_token}"})
+        if status == 404:
+            break
+        if status >= 400 or not isinstance(body, dict):
+            return {
+                "threads": 0,
+                "replies": 0,
+                "votes": 0,
+                "uniqueAuthors": 0,
+                "byCategory": by_cat,
+                "byStatus": by_status,
+            }, {"ok": False, "note": f"Community read failed (HTTP {status})"}
+
+        for raw_doc in body.get("documents") or []:
+            doc = from_fs_doc(raw_doc)
+            threads += 1
+            replies += int(doc.get("replyCount") or 0)
+            votes += int(doc.get("voteCount") or 0)
+            uid = str(doc.get("authorUid") or "")
+            if uid:
+                authors.add(uid)
+            cat = str(doc.get("category") or "")
+            if cat in by_cat:
+                by_cat[cat] += 1
+            st = str(doc.get("status") or "")
+            if st in by_status:
+                by_status[st] += 1
+
+        page_token = str(body.get("nextPageToken") or "")
+        if not page_token:
+            break
+
+    data = {
+        "threads": threads,
+        "replies": replies,
+        "votes": votes,
+        "uniqueAuthors": len(authors),
+        "byCategory": by_cat,
+        "byStatus": by_status,
+    }
+    return data, {"ok": True, "note": f"{threads} threads, {replies} replies"}
+
+
+# ---------------------------------------------------------------------------
+# History compaction & deltas
+# ---------------------------------------------------------------------------
+
+
+def merge_history(
+    prior_history: list[dict[str, Any]],
+    today_str: str,
+    downloads: dict[str, Any],
+    total_stars: int,
+    threads_count: int,
+    gsc: dict[str, Any] | None,
+    traffic: dict[str, Any] | None,
+) -> tuple[list[dict[str, Any]], dict[str, list[dict[str, Any]]], dict[str, int]]:
+    by_date: dict[str, dict[str, Any]] = {}
+    for item in prior_history:
+        if isinstance(item, dict) and item.get("d"):
+            by_date[str(item["d"])] = dict(item)
+
+    p = downloads["platforms"]
+    gsc_latest_c = 0
+    gsc_latest_i = 0
+    if gsc and gsc.get("daily"):
+        last = gsc["daily"][-1]
+        gsc_latest_c = int(last.get("c") or 0)
+        gsc_latest_i = int(last.get("i") or 0)
+
+    gh_latest_v = 0
+    if traffic and traffic.get("dailyViews"):
+        # Pick the most recent day with views (often yesterday UTC)
+        gh_latest_v = int(traffic["dailyViews"][-1].get("v") or 0)
+
+    entry = {
+        "d": today_str,
+        "dl": int(downloads["total"]),
+        "dDl": 0,
+        "p": {
+            "a": int(p["android"]),
+            "w": int(p["windows"]),
+            "ms": int(p["macArm"]),
+            "mi": int(p["macIntel"]),
+            "l": int(p["linux"]),
+        },
+        "st": int(total_stars),
+        "th": int(threads_count),
+        "gscC": gsc_latest_c,
+        "gscI": gsc_latest_i,
+        "ghV": gh_latest_v,
+    }
+    by_date[today_str] = entry
+
+    # Backfill daily GSC clicks/impressions onto matching historical dates when present.
+    if gsc and gsc.get("daily"):
+        for g_row in gsc["daily"]:
+            gd = str(g_row.get("d") or "")
+            if gd in by_date:
+                by_date[gd]["gscC"] = int(g_row.get("c") or 0)
+                by_date[gd]["gscI"] = int(g_row.get("i") or 0)
+
+    if traffic and traffic.get("dailyViews"):
+        for t_row in traffic["dailyViews"]:
+            td = str(t_row.get("d") or "")
+            if td in by_date:
+                by_date[td]["ghV"] = int(t_row.get("v") or 0)
+
+    sorted_rows = [by_date[k] for k in sorted(by_date.keys())]
+
+    # Recompute dDl accurately from previous entry.
+    for idx, row in enumerate(sorted_rows):
+        if idx == 0:
+            row["dDl"] = 0
+        else:
+            prev_dl = int(sorted_rows[idx - 1].get("dl") or 0)
+            row["dDl"] = max(0, int(row.get("dl") or 0) - prev_dl)
+
+    # Compute d1, d7, d30 deltas relative to today.
+    cur_total = int(downloads["total"])
+    today_dt = dt.date.fromisoformat(today_str)
+
+    def delta_since(days: int) -> int:
+        cutoff = (today_dt - dt.timedelta(days=days)).isoformat()
+        ref_row = None
+        for r in sorted_rows:
+            if r["d"] <= cutoff:
+                ref_row = r
+            else:
+                break
+        if ref_row is None:
+            # If history is shorter than window, use earliest snapshot (0 if only 1 day).
+            if len(sorted_rows) >= 2 and days > 1:
+                return max(0, cur_total - int(sorted_rows[0].get("dl") or 0))
+            return 0
+        return max(0, cur_total - int(ref_row.get("dl") or 0))
+
+    deltas = {"d1": delta_since(1), "d7": delta_since(7), "d30": delta_since(30)}
+
+    # Keep only last MAX_HISTORY_DAYS in main dashboard doc; archive older rows by year.
+    archive_by_year: dict[str, list[dict[str, Any]]] = {}
+    if len(sorted_rows) > MAX_HISTORY_DAYS:
+        overflow = sorted_rows[:-MAX_HISTORY_DAYS]
+        sorted_rows = sorted_rows[-MAX_HISTORY_DAYS:]
+        for row in overflow:
+            yr = str(row["d"])[:4]
+            archive_by_year.setdefault(yr, []).append(row)
+
+    return sorted_rows, archive_by_year, deltas
+
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Sync Noteelus stats to Firestore.")
+    parser.add_argument("--dry-run", action="store_true", help="Fetch GitHub stats and print JSON without writing to Firestore.")
+    args = parser.parse_args()
+
+    project_id = os.environ.get("FIREBASE_PROJECT_ID", "noteelus-community").strip() or "noteelus-community"
+    site_repo = os.environ.get("SITE_REPO", "Noteelus/noteelus.github.io").strip() or "Noteelus/noteelus.github.io"
+    app_repo = os.environ.get("APP_REPO", "Noteelus/Noteelus").strip() or "Noteelus/Noteelus"
+    gh_token = os.environ.get("GITHUB_TOKEN", "").strip() or None
+    traffic_token = os.environ.get("GH_TRAFFIC_TOKEN", "").strip() or None
+    gsc_site_url = os.environ.get("GSC_SITE_URL", "https://noteelus.github.io/").strip() or "https://noteelus.github.io/"
+
+    now_utc = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+    today_dt = now_utc.date()
+    today_str = today_dt.isoformat()
+    updated_at = now_utc.isoformat().replace("+00:00", "Z")
+
+    sa_info = None if args.dry_run else load_service_account_info()
+    if not args.dry_run and sa_info is None:
+        print("FIREBASE_SERVICE_ACCOUNT is not configured yet; skipping Firestore sync.")
+        print("See docs/STATS_FIREBASE_SETUP.md to enable daily sync.")
+        return 0
+
+    sources: dict[str, dict[str, Any]] = {}
+
+    # 1. GitHub Releases
+    try:
+        downloads = fetch_releases(site_repo, gh_token)
+        sources["releases"] = {
+            "ok": True,
+            "note": f"{downloads['total']} downloads across {downloads['releasesCount']} releases",
+        }
+    except Exception as e:
+        print(f"ERROR fetching releases: {e}", file=sys.stderr)
+        return 1
+
+    # 2. GitHub Repos
+    repos_data = fetch_repos(site_repo, app_repo, gh_token)
+    sources["repos"] = {
+        "ok": True,
+        "note": f"{repos_data['totalStars']} stars, {repos_data['totalForks']} forks",
+    }
+
+    # 3. GitHub Traffic (optional)
+    traffic_data, sources["traffic"] = fetch_traffic(site_repo, traffic_token)
+
+    # 4. Firestore token + prior dashboard + Community stats
+    fs_token: str | None = None
+    prior_history: list[dict[str, Any]] = []
+    community_data: dict[str, Any] = {
+        "threads": 0,
+        "replies": 0,
+        "votes": 0,
+        "uniqueAuthors": 0,
+        "byCategory": {"question": 0, "idea": 0, "bug": 0},
+        "byStatus": {"open": 0, "answered": 0, "planned": 0, "done": 0, "closed": 0},
+    }
+
+    if sa_info is not None:
+        fs_token = get_oauth_token(sa_info, [FIRESTORE_SCOPE])
+        try:
+            existing = fs_get_doc(project_id, fs_token, "adminStats/dashboard")
+            if existing and isinstance(existing.get("history"), list):
+                prior_history = existing["history"]
+        except Exception as e:
+            print(f"WARN reading existing adminStats/dashboard: {e}", file=sys.stderr)
+
+        community_data, sources["community"] = fetch_community(project_id, fs_token)
+    else:
+        sources["community"] = {"ok": False, "note": "Skipped in --dry-run (no Firestore credentials)"}
+
+    # 5. Google Search Console (optional)
+    if args.dry_run:
+        gsc_data = None
+        sources["gsc"] = {"ok": False, "note": "Skipped in --dry-run (no Service Account)"}
+    else:
+        gsc_data, sources["gsc"] = fetch_gsc(sa_info, gsc_site_url, today_dt)
+
+    # 6. Merge history & compute deltas
+    history, archive_by_year, deltas = merge_history(
+        prior_history=prior_history,
+        today_str=today_str,
+        downloads=downloads,
+        total_stars=repos_data["totalStars"],
+        threads_count=community_data["threads"],
+        gsc=gsc_data,
+        traffic=traffic_data,
+    )
+    downloads["deltas"] = deltas
+
+    github_payload: dict[str, Any] = {
+        "repos": repos_data["repos"],
+        "totalStars": repos_data["totalStars"],
+        "totalForks": repos_data["totalForks"],
+        "traffic14d": traffic_data,
+    }
+
+    public_doc = {
+        "updatedAt": updated_at,
+        "downloadsTotal": downloads["total"],
+        "latestVersion": downloads["latestVersion"],
+        "releasesCount": downloads["releasesCount"],
+        "platforms": {
+            "android": downloads["platforms"]["android"],
+            "windows": downloads["platforms"]["windows"],
+            "macArm": downloads["platforms"]["macArm"],
+            "macIntel": downloads["platforms"]["macIntel"],
+            "linux": downloads["platforms"]["linux"],
+        },
+        "githubStars": repos_data["totalStars"],
+        "threadsTotal": community_data["threads"],
+        "repliesTotal": community_data["replies"],
+        "ideasShipped": community_data["byStatus"]["done"],
+        "questionsAnswered": community_data["byStatus"]["answered"],
+    }
+
+    admin_doc: dict[str, Any] = {
+        "updatedAt": updated_at,
+        "sources": sources,
+        "downloads": downloads,
+        "history": history,
+        "gsc": gsc_data,
+        "github": github_payload,
+        "community": community_data,
+        "meta": {"docBytes": 0, "historyDays": len(history)},
+    }
+    raw_size = len(json.dumps(admin_doc, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+    admin_doc["meta"]["docBytes"] = raw_size
+
+    pub_size = len(json.dumps(public_doc, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+
+    if args.dry_run:
+        print(
+            json.dumps(
+                {
+                    "publicStats_summary": public_doc,
+                    "publicStats_bytes": pub_size,
+                    "adminStats_bytes": raw_size,
+                    "adminStats_sources": sources,
+                    "adminStats_downloads_platforms": downloads["platforms"],
+                    "adminStats_recentReleases_sample": downloads["recentReleases"][:5],
+                    "adminStats_history_today": history[-1] if history else None,
+                    "adminStats_github": github_payload,
+                },
+                indent=2,
+                ensure_ascii=False,
+            )
+        )
+        return 0
+
+    assert fs_token is not None
+    # Archive overflow rows (>400 days) into annual docs before writing compact dashboard doc.
+    for yr, rows in archive_by_year.items():
+        arch_path = f"adminStats/archive_{yr}"
+        existing_arch = fs_get_doc(project_id, fs_token, arch_path) or {}
+        merged: dict[str, dict[str, Any]] = {}
+        for item in existing_arch.get("rows") or []:
+            if isinstance(item, dict) and item.get("d"):
+                merged[str(item["d"])] = item
+        for item in rows:
+            merged[str(item["d"])] = item
+        arch_rows = [merged[k] for k in sorted(merged.keys())]
+        fs_set_doc(project_id, fs_token, arch_path, {"year": yr, "updatedAt": updated_at, "rows": arch_rows})
+
+    fs_set_doc(project_id, fs_token, "publicStats/summary", public_doc)
+    fs_set_doc(project_id, fs_token, "adminStats/dashboard", admin_doc)
+
+    print(
+        f"Synced stats to Firestore ({project_id}): "
+        f"downloads={downloads['total']}, releases={downloads['releasesCount']}, "
+        f"publicStats={pub_size}B, adminStats={raw_size}B, historyDays={len(history)}"
+    )
+    for k, v in sources.items():
+        status_label = "OK" if v.get("ok") else "SKIP"
+        print(f"  [{status_label}] {k}: {v.get('note')}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

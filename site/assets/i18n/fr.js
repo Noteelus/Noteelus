@@ -211,7 +211,13 @@
     "com.setup.body": "Le forum web est en cours de connexion. En attendant, vous pouvez passer par GitHub Issues ou par e-mail.",
     "com.setup.issues": "Ouvrir GitHub Issues",
     "com.setup.email": "Écrire au support",
-    "com.demo.banner": "Mode aperçu local : Firebase n'est pas encore configuré. Les changements restent en mémoire uniquement (voir docs/COMMUNITY_FIREBASE_SETUP.md)."
+    "com.demo.banner": "Mode aperçu local : Firebase n'est pas encore configuré. Les changements restent en mémoire uniquement (voir docs/COMMUNITY_FIREBASE_SETUP.md).",
+    "com.stats.admin": "Stats",
+    "com.stats.downloads": "Téléchargements",
+    "com.stats.latest": "Dernière",
+    "com.stats.releases": "Versions",
+    "com.stats.discussions": "Discussions",
+    "com.stats.shipped": "Idées livrées"
   };
   if (window.NoteelusI18n && window.NoteelusI18n.onDictLoaded) {
     window.NoteelusI18n.onDictLoaded("fr", d["fr"]);

@@ -211,7 +211,13 @@
     "com.setup.body": "Веб-форум скоро будет подключён. Пока вы можете написать в GitHub Issues или на почту.",
     "com.setup.issues": "Открыть GitHub Issues",
     "com.setup.email": "Написать в поддержку",
-    "com.demo.banner": "Локальный предпросмотр: Firebase ещё не настроен. Изменения хранятся только в памяти (см. docs/COMMUNITY_FIREBASE_SETUP.md)."
+    "com.demo.banner": "Локальный предпросмотр: Firebase ещё не настроен. Изменения хранятся только в памяти (см. docs/COMMUNITY_FIREBASE_SETUP.md).",
+    "com.stats.admin": "Статистика",
+    "com.stats.downloads": "Загрузки",
+    "com.stats.latest": "Последняя",
+    "com.stats.releases": "Релизы",
+    "com.stats.discussions": "Темы",
+    "com.stats.shipped": "Реализовано идей"
   };
   if (window.NoteelusI18n && window.NoteelusI18n.onDictLoaded) {
     window.NoteelusI18n.onDictLoaded("ru", d["ru"]);

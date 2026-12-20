@@ -211,7 +211,13 @@
     "com.setup.body": "网页论坛正在连接后台。在此期间，你可以通过 GitHub Issues 或邮件联系我们。",
     "com.setup.issues": "打开 GitHub Issues",
     "com.setup.email": "发送支持邮件",
-    "com.demo.banner": "本地预览模式：尚未配置 Firebase，所有更改仅保存在内存中（详见 docs/COMMUNITY_FIREBASE_SETUP.md）。"
+    "com.demo.banner": "本地预览模式：尚未配置 Firebase，所有更改仅保存在内存中（详见 docs/COMMUNITY_FIREBASE_SETUP.md）。",
+    "com.stats.admin": "统计",
+    "com.stats.downloads": "下载次数",
+    "com.stats.latest": "最新版本",
+    "com.stats.releases": "发布版本",
+    "com.stats.discussions": "讨论",
+    "com.stats.shipped": "已采纳建议"
   };
   if (window.NoteelusI18n && window.NoteelusI18n.onDictLoaded) {
     window.NoteelusI18n.onDictLoaded("zh-CN", d["zh-CN"]);

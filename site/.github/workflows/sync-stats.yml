@@ -1,0 +1,30 @@
+name: Sync Noteelus stats to Firestore
+
+on:
+  schedule:
+    - cron: "15 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Google Auth helper
+        run: python3 -m pip install -q google-auth
+      - name: Sync GitHub, Search Console, and Community stats
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_PROJECT_ID: noteelus-community
+          GH_TRAFFIC_TOKEN: ${{ secrets.GH_TRAFFIC_TOKEN }}
+          GSC_SITE_URL: ${{ vars.GSC_SITE_URL || 'https://noteelus.github.io/' }}
+        run: python3 scripts/sync_stats.py

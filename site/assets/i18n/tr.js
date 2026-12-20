@@ -211,7 +211,13 @@
     "com.setup.body": "Web forumu bağlanıyor. Bu sırada GitHub Issues veya e-posta üzerinden bize ulaşabilirsiniz.",
     "com.setup.issues": "GitHub Issues'u Aç",
     "com.setup.email": "Destek e-postası gönder",
-    "com.demo.banner": "Yerel önizleme modu: Firebase henüz yapılandırılmadı. Değişiklikler yalnızca bellekte tutulur (bkz. docs/COMMUNITY_FIREBASE_SETUP.md)."
+    "com.demo.banner": "Yerel önizleme modu: Firebase henüz yapılandırılmadı. Değişiklikler yalnızca bellekte tutulur (bkz. docs/COMMUNITY_FIREBASE_SETUP.md).",
+    "com.stats.admin": "İstatistik",
+    "com.stats.downloads": "İndirme",
+    "com.stats.latest": "Son sürüm",
+    "com.stats.releases": "Sürümler",
+    "com.stats.discussions": "Konular",
+    "com.stats.shipped": "Eklenen fikir"
   };
   if (window.NoteelusI18n && window.NoteelusI18n.onDictLoaded) {
     window.NoteelusI18n.onDictLoaded("tr", d["tr"]);
