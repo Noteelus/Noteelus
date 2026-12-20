@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -286,12 +288,15 @@ fun AppUpdateDialog(updater: AppUpdater, onDismiss: () -> Unit) {
                         )
                     }
 
-                    Row(
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
                             text = stringResource(Res.string.update_dialog_release_notes),
+                            maxLines = 1,
+                            softWrap = false,
                             style = NoteeStyle().copy(
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Medium,
@@ -307,6 +312,8 @@ fun AppUpdateDialog(updater: AppUpdater, onDismiss: () -> Unit) {
                         if (activeUpdate.canInstallInApp) {
                             Text(
                                 text = stringResource(Res.string.update_dialog_download_website),
+                                maxLines = 1,
+                                softWrap = false,
                                 style = NoteeStyle().copy(
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Medium,

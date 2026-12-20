@@ -10,6 +10,8 @@ import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -360,6 +362,7 @@ internal fun NoteExportDialogCard(
             HorizontalDivider(thickness = 1.dp, color = Notee.colors.divider)
             ExportDialogFooter(
                 state = state,
+                isWide = isWide,
                 customInputInvalid = customInputInvalid,
                 onResetOptions = {
                     customInputInvalid = false
@@ -1361,9 +1364,11 @@ private fun ExportSettingsPanel(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ExportDialogFooter(
     state: NoteExportDialogState,
+    isWide: Boolean,
     customInputInvalid: Boolean,
     onResetOptions: () -> Unit,
     onDismiss: () -> Unit,
@@ -1378,16 +1383,9 @@ private fun ExportDialogFooter(
         !(state.raster == null && state.isRendering) &&
         !(state.raster == null && state.previewFailed)
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Notee.colors.headerBg)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
+    val summaryContent: @Composable (Modifier) -> Unit = { mod ->
         Row(
-            modifier = Modifier.weight(1f),
+            modifier = mod,
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -1397,6 +1395,7 @@ private fun ExportDialogFooter(
                     style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textMuted),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
             }
             if (canReset) {
@@ -1406,34 +1405,20 @@ private fun ExportDialogFooter(
                 )
             }
         }
+    }
 
-        OutlinedButton(
-            onClick = onDismiss,
-            enabled = !state.isExporting,
-            modifier = Modifier
-                .heightIn(min = ButtonDefaults.MinHeight)
-                .pointerHoverIcon(if (!state.isExporting) PointerIcon.Hand else PointerIcon.Default),
-            shape = RoundedCornerShape(ButtonCornerRadius),
-            border = BorderStroke(1.dp, Notee.colors.border),
-            colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = Notee.colors.dialogBg,
-                contentColor = Notee.colors.text,
-            ),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+    val buttonsContent: @Composable (Modifier) -> Unit = { mod ->
+        FlowRow(
+            modifier = mod,
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(
-                text = stringResource(Res.string.dialog_box_dismiss_button),
-                style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
-            )
-        }
-
-        if (onEmail != null) {
             OutlinedButton(
-                onClick = onEmail,
-                enabled = canConfirm,
+                onClick = onDismiss,
+                enabled = !state.isExporting,
                 modifier = Modifier
                     .heightIn(min = ButtonDefaults.MinHeight)
-                    .pointerHoverIcon(if (canConfirm) PointerIcon.Hand else PointerIcon.Default),
+                    .pointerHoverIcon(if (!state.isExporting) PointerIcon.Hand else PointerIcon.Default),
                 shape = RoundedCornerShape(ButtonCornerRadius),
                 border = BorderStroke(1.dp, Notee.colors.border),
                 colors = ButtonDefaults.outlinedButtonColors(
@@ -1442,54 +1427,112 @@ private fun ExportDialogFooter(
                 ),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             ) {
-                Icon(
-                    imageVector = ActionbarIconPack.Mail,
-                    contentDescription = null,
-                    tint = if (canConfirm) Notee.colors.text else Notee.colors.textMuted,
-                    modifier = Modifier.size(15.dp),
-                )
-                Spacer(Modifier.width(6.dp))
                 Text(
-                    text = stringResource(Res.string.export_dialog_send_email),
+                    text = stringResource(Res.string.dialog_box_dismiss_button),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
+                )
+            }
+
+            if (onEmail != null) {
+                OutlinedButton(
+                    onClick = onEmail,
+                    enabled = canConfirm,
+                    modifier = Modifier
+                        .heightIn(min = ButtonDefaults.MinHeight)
+                        .pointerHoverIcon(if (canConfirm) PointerIcon.Hand else PointerIcon.Default),
+                    shape = RoundedCornerShape(ButtonCornerRadius),
+                    border = BorderStroke(1.dp, Notee.colors.border),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = Notee.colors.dialogBg,
+                        contentColor = Notee.colors.text,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                ) {
+                    Icon(
+                        imageVector = ActionbarIconPack.Mail,
+                        contentDescription = null,
+                        tint = if (canConfirm) Notee.colors.text else Notee.colors.textMuted,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(Res.string.export_dialog_send_email),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        style = NoteeStyle().copy(
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (canConfirm) Notee.colors.text else Notee.colors.textMuted,
+                        ),
+                    )
+                }
+            }
+
+            val disabledBg = if (Notee.colors.isDark) Notee.colors.border else Notee.colors.text.copy(alpha = 0.09f)
+            val disabledFg = if (Notee.colors.isDark) Notee.colors.textMuted.copy(alpha = 0.78f) else Notee.colors.textMuted
+            val confirmLabel = when {
+                state.isExporting -> stringResource(Res.string.export_dialog_exporting)
+                state.options.format == NoteExportFormat.Pdf -> stringResource(Res.string.export_dialog_export_pdf)
+                else -> stringResource(Res.string.export_dialog_export_jpg)
+            }
+            Button(
+                onClick = onConfirm,
+                enabled = canConfirm,
+                modifier = Modifier
+                    .heightIn(min = ButtonDefaults.MinHeight)
+                    .pointerHoverIcon(if (canConfirm) PointerIcon.Hand else PointerIcon.Default),
+                shape = RoundedCornerShape(ButtonCornerRadius),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Notee.colors.accent,
+                    contentColor = Notee.colors.onAccent,
+                    disabledContainerColor = disabledBg,
+                    disabledContentColor = disabledFg,
+                ),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+            ) {
+                Text(
+                    text = confirmLabel,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                     style = NoteeStyle().copy(
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
-                        color = if (canConfirm) Notee.colors.text else Notee.colors.textMuted,
+                        color = if (canConfirm) Notee.colors.onAccent else disabledFg,
                     ),
                 )
             }
         }
+    }
 
-        val disabledBg = if (Notee.colors.isDark) Notee.colors.border else Notee.colors.text.copy(alpha = 0.09f)
-        val disabledFg = if (Notee.colors.isDark) Notee.colors.textMuted.copy(alpha = 0.78f) else Notee.colors.textMuted
-        val confirmLabel = when {
-            state.isExporting -> stringResource(Res.string.export_dialog_exporting)
-            state.options.format == NoteExportFormat.Pdf -> stringResource(Res.string.export_dialog_export_pdf)
-            else -> stringResource(Res.string.export_dialog_export_jpg)
-        }
-        Button(
-            onClick = onConfirm,
-            enabled = canConfirm,
+    if (isWide) {
+        Row(
             modifier = Modifier
-                .heightIn(min = ButtonDefaults.MinHeight)
-                .pointerHoverIcon(if (canConfirm) PointerIcon.Hand else PointerIcon.Default),
-            shape = RoundedCornerShape(ButtonCornerRadius),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Notee.colors.accent,
-                contentColor = Notee.colors.onAccent,
-                disabledContainerColor = disabledBg,
-                disabledContentColor = disabledFg,
-            ),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                .fillMaxWidth()
+                .background(Notee.colors.headerBg)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                text = confirmLabel,
-                style = NoteeStyle().copy(
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = if (canConfirm) Notee.colors.onAccent else disabledFg,
-                ),
-            )
+            summaryContent(Modifier.weight(1f))
+            buttonsContent(Modifier)
+        }
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Notee.colors.headerBg)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (summary.isNotEmpty() || canReset) {
+                summaryContent(Modifier.fillMaxWidth())
+            }
+            buttonsContent(Modifier.fillMaxWidth())
         }
     }
 }

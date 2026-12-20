@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -344,13 +346,14 @@ internal fun EmailNoteDialogCard(
         HorizontalDivider(thickness = 1.dp, color = Notee.colors.divider)
 
         // Footer
-        Row(
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Notee.colors.headerBg)
                 .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             OutlinedButton(
                 onClick = onDismiss,
@@ -368,6 +371,9 @@ internal fun EmailNoteDialogCard(
             ) {
                 Text(
                     text = stringResource(Res.string.dialog_box_dismiss_button),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                     style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
                 )
             }
@@ -402,6 +408,9 @@ internal fun EmailNoteDialogCard(
                     text = stringResource(
                         if (state.isPreparing) Res.string.email_dialog_preparing else Res.string.email_dialog_confirm
                     ),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                     style = NoteeStyle().copy(
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,

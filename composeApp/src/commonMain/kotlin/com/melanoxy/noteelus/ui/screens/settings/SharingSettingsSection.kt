@@ -563,13 +563,17 @@ fun SharingSettingsPanel(
 
         // Footer quick actions
         HorizontalDivider(thickness = 0.5.dp, color = Notee.colors.divider)
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = "+ ${stringResource(Res.string.share_connect_link)}",
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
                 style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.accent),
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
@@ -594,6 +598,9 @@ fun SharingSettingsPanel(
                 )
                 Text(
                     text = stringResource(Res.string.settings_sharing_refresh_all),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                     style = NoteeStyle().copy(
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium,
@@ -684,6 +691,7 @@ private fun SharingGroupCard(
                 text = title,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(end = 6.dp),
                 style = NoteeStyle().copy(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,

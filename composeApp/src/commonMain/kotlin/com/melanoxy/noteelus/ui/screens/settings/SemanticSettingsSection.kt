@@ -399,6 +399,9 @@ private fun SemanticPackRow(
                                     mbText(packState.downloadedBytes),
                                     mbText(packState.totalBytes),
                                 ),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f).padding(end = 8.dp),
                                 style = EditorStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
                             )
                             SemanticActionPill(
@@ -417,6 +420,9 @@ private fun SemanticPackRow(
                     ) {
                         Text(
                             text = stringResource(Res.string.semantic_pack_installed_size, mbText(packState.sizeBytes)),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
                             style = EditorStyle().copy(fontSize = 11.sp, color = SemanticGreen),
                         )
                         SemanticActionPill(
@@ -473,6 +479,8 @@ private fun SemanticActionPill(
             text = label,
             style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = fg),
             maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

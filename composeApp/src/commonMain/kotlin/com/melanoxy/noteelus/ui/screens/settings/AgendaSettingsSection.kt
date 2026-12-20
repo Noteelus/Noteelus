@@ -387,6 +387,9 @@ fun AccountCalendarSubSection(
                 ) {
                     Text(
                         text = stringResource(Res.string.agenda_google_calendar_title),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
                         style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textMuted),
                     )
                     SettingsAction(stringResource(Res.string.agenda_settings_reconnect)) {
@@ -402,6 +405,9 @@ fun AccountCalendarSubSection(
                 ) {
                     Text(
                         text = stringResource(Res.string.agenda_google_calendar_title),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
                         style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textMuted),
                     )
                     SettingsAction(stringResource(Res.string.agenda_settings_connect)) {

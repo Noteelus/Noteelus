@@ -251,6 +251,8 @@ fun CollapsibleSettingsSection(
                             color = Notee.colors.textMuted,
                         ),
                         maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -458,6 +460,8 @@ fun SettingsSegmented(
                     text = option,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                     style = NoteeStyle().copy(
                         fontSize = 12.sp,
                         fontWeight = if (isLit) FontWeight.Medium else FontWeight.Normal,
@@ -591,6 +595,9 @@ fun SettingsAccentDots(swatches: List<Pair<Color, String>>, selectedIndex: Int, 
 fun SettingsAction(text: String, color: Color = Notee.colors.accent, onClick: () -> Unit) {
     Text(
         text = text,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
         style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = color),
         modifier = Modifier.clip(RoundedCornerShape(6.dp))
             .pointerHoverIcon(PointerIcon.Hand)
