@@ -179,12 +179,25 @@ private fun sanitizeMarkdownBrackets(raw: String): String =
     raw.replace('[', '(').replace(']', ')').replace('\r', ' ').replace('\n', ' ').trim()
 
 fun noteeBoardAttachmentNamesOf(content: String): Set<String> {
-    if ("```board" !in content.lowercase()) return emptySet()
+    if ("```" !in content || "board" !in content.lowercase()) return emptySet()
     val names = mutableSetOf<String>()
     for (block in parseNoteeBlocksUnprobed(content)) {
         collectBoardAttachments(block, names)
     }
     return names
+}
+
+/**
+ * Returns every attachment referenced by `board` / `board-canvas` fences in [content] along with
+ * its human-readable label (the board title for the `.noteeboard` file, and each image's caption).
+ */
+fun noteeBoardAttachmentsWithLegendsOf(content: String, includeBoardFiles: Boolean = true): List<Pair<String, String>> {
+    if ("```" !in content || "board" !in content.lowercase()) return emptyList()
+    val out = mutableListOf<Pair<String, String>>()
+    for (block in parseNoteeBlocksUnprobed(content)) {
+        collectBoardAttachmentsWithLegends(block, includeBoardFiles, out)
+    }
+    return out
 }
 
 private fun collectBoardAttachments(block: NoteeBlock, out: MutableSet<String>) {
@@ -195,6 +208,24 @@ private fun collectBoardAttachments(block: NoteeBlock, out: MutableSet<String>) 
             spec.imageEmbeds.forEach { (stored, _) -> out += stored }
         }
         is NoteeBlock.Container -> block.blocks.forEach { collectBoardAttachments(it, out) }
+        else -> {}
+    }
+}
+
+private fun collectBoardAttachmentsWithLegends(
+    block: NoteeBlock,
+    includeBoardFiles: Boolean,
+    out: MutableList<Pair<String, String>>,
+) {
+    when (block) {
+        is NoteeBlock.Code -> if (noteeBoardKindOf(block.language) != null) {
+            val spec = parseNoteeBoardFence(block)
+            if (includeBoardFiles) {
+                spec.storedFileName?.let { out += it to spec.title }
+            }
+            spec.imageEmbeds.forEach { (stored, alt) -> out += stored to alt }
+        }
+        is NoteeBlock.Container -> block.blocks.forEach { collectBoardAttachmentsWithLegends(it, includeBoardFiles, out) }
         else -> {}
     }
 }

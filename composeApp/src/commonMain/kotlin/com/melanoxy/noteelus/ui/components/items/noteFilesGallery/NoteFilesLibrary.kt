@@ -839,6 +839,7 @@ internal fun opensLarge(file: GalleryFile, media: GalleryMediaActions? = null): 
 // Whether a file can be opened directly from the gallery/library (large viewer or system FileOpener)
 internal fun canOpenFromGallery(file: GalleryFile, media: GalleryMediaActions? = null): Boolean {
     if (!file.isLocal || file.isCorrupted || file.isMissing) return false
+    if (file.extension.equals("noteeboard", ignoreCase = true)) return false
     return opensLarge(file, media) || (file.kind == GalleryKind.Other && media != null)
 }
 

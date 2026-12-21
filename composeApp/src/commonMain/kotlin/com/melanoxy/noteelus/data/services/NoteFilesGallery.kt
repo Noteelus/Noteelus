@@ -16,6 +16,7 @@ import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.isAStoredName
 import com.melanoxy.noteelus.data.vault.uuidPartOf
 import com.melanoxy.noteelus.data.vault.uuidsIn
+import com.melanoxy.noteelus.notee.noteeBoardAttachmentsWithLegendsOf
 import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
 import com.melanoxy.noteelus.notee.readNoteeEmbeds
 import com.melanoxy.noteelus.ui.screens.composition.FileType
@@ -137,7 +138,7 @@ data class GalleryFile(
     val hasAlertBadge: Boolean get() = isBroken || isUnused || hasDriveDuplicates
     val canDeleteRemnant: Boolean get() = isOrphan && (isLocal || driveFileIds.isNotEmpty() || residualPlainDriveFileIds.isNotEmpty())
     val canCleanDriveDuplicates: Boolean get() = hasDriveDuplicates
-    val canInsertIntoNote: Boolean get() = isLocal && !isCorrupted && !isMissing
+    val canInsertIntoNote: Boolean get() = isLocal && !isCorrupted && !isMissing && !extension.equals("noteeboard", ignoreCase = true)
 }
 
 // What the gallery lists for a note: the plain side, or one open encrypted container
@@ -331,7 +332,7 @@ class NoteFilesGallery internal constructor(
             emptyMap()
         }
 
-        val liveUses = usesIn(texts) { dest ->
+        val liveUses = usesIn(texts, includeBoardFiles = includeDiagnostics) { dest ->
             val lower = dest.lowercase()
             if (!includeDiagnostics) {
                 byLowerName[lower]
@@ -369,7 +370,8 @@ class NoteFilesGallery internal constructor(
 
         // ---- LIBRARY DIAGNOSTIC MODE (plain side: used, online-only, corrupted, missing, remnants, Drive duplicates) ----
         val trashed = dao.trashedPlainNotes()
-        val trashUses = usesIn(trashed.map { it.content }) { dest ->
+        val trashedTexts = trashed.map { it.content }
+        val trashUses = usesIn(trashedTexts, includeBoardFiles = true) { dest ->
             val lower = dest.lowercase()
             if (isAStoredName(lower)) {
                 byLowerName[lower] ?: remoteByLower[lower]?.firstOrNull()?.storedName ?: lower
@@ -377,8 +379,37 @@ class NoteFilesGallery internal constructor(
                 null
             }
         }
-        val liveByLower = liveUses.entries.associateBy({ it.key.lowercase() }, { it.value })
-        val trashByLower = trashUses.entries.associateBy({ it.key.lowercase() }, { it.value })
+        val liveByLower = liveUses.entries.associateBy({ it.key.lowercase() }, { it.value }).toMutableMap()
+        val trashByLower = trashUses.entries.associateBy({ it.key.lowercase() }, { it.value }).toMutableMap()
+
+        // Consistency fallback: any local or remote stored file mentioned anywhere in a live or trashed
+        // note's text (even in custom blocks or raw references) is counted so it can never be falsely
+        // flagged as a 0-note remnant while the delete guard protects it.
+        val candidateLowers = (sizes.keys.map { it.lowercase() } + remoteByLower.keys).toSet()
+        for (lower in candidateLowers) {
+            if (lower in liveByLower) continue
+            val fallbackLive = Use()
+            texts.forEachIndexed { idx, txt ->
+                if (txt.contains(lower, ignoreCase = true)) {
+                    fallbackLive.notes += idx
+                    fallbackLive.occurrences += 1
+                }
+            }
+            if (fallbackLive.notes.isNotEmpty()) {
+                liveByLower[lower] = fallbackLive
+            } else if (lower !in trashByLower) {
+                val fallbackTrash = Use()
+                trashedTexts.forEachIndexed { idx, txt ->
+                    if (txt.contains(lower, ignoreCase = true)) {
+                        fallbackTrash.notes += idx
+                        fallbackTrash.occurrences += 1
+                    }
+                }
+                if (fallbackTrash.notes.isNotEmpty()) {
+                    trashByLower[lower] = fallbackTrash
+                }
+            }
+        }
 
         val referencedLowers = liveByLower.keys + trashByLower.keys
         val unreferencedLocal = sizes.keys.filter { it.lowercase() !in referencedLowers }
@@ -450,6 +481,14 @@ class NoteFilesGallery internal constructor(
             val allLegends = buildList {
                 liveUse?.legends?.let(::addAll)
                 trashUse?.legends?.forEach { if (it !in this) add(it) }
+                if (isEmpty() && stored.endsWith(".noteeboard", ignoreCase = true)) {
+                    liveUse?.notes?.mapNotNull { named.getOrNull(it)?.title?.takeIf { t -> t.isNotBlank() } }
+                        ?.forEach { if (it !in this) add(it) }
+                    if (isEmpty()) {
+                        trashUse?.notes?.mapNotNull { trashed.getOrNull(it)?.title?.takeIf { t -> t.isNotBlank() } }
+                            ?.forEach { if (it !in this) add(it) }
+                    }
+                }
             }
             GalleryFile(
                 storedName = stored,
@@ -498,7 +537,7 @@ class NoteFilesGallery internal constructor(
             listOfNotNull(openText).map { notes.firstOrNull { it.first == noteId }?.let { note -> GalleryNote(note.first, note.second) } }
 
         val liveNames = mutableMapOf<String, String>()
-        val liveUses = usesIn(texts) { dest ->
+        val liveUses = usesIn(texts, includeBoardFiles = includeDiagnostics) { dest ->
             val lower = dest.lowercase()
             if (!includeDiagnostics) {
                 uuidPartOf(dest)?.takeIf { it in here && isAStoredName(lower) }?.also { uuid ->
@@ -509,7 +548,7 @@ class NoteFilesGallery internal constructor(
                     liveNames.getOrPut(uuid) { uuid + dest.substring(uuid.length) }
                 }
             }
-        }
+        }.toMutableMap()
 
         if (!includeDiagnostics) {
             val files = liveUses.mapNotNull { (uuid, use) ->
@@ -537,13 +576,14 @@ class NoteFilesGallery internal constructor(
 
         // ---- LIBRARY DIAGNOSTIC MODE (open encrypted container) ----
         val trashedNotes = vault.trashedNotesOf(container) ?: return null
+        val trashedTexts = trashedNotes.map { it.third }
         val trashNames = mutableMapOf<String, String>()
-        val trashUses = usesIn(trashedNotes.map { it.third }) { dest ->
+        val trashUses = usesIn(trashedTexts, includeBoardFiles = true) { dest ->
             val lower = dest.lowercase()
             uuidPartOf(dest)?.takeIf { isAStoredName(lower) }?.also { uuid ->
                 trashNames.getOrPut(uuid) { uuid + dest.substring(uuid.length) }
             }
-        }
+        }.toMutableMap()
 
         val containerFolderIds = remoteSnapshot?.containerFolderIds?.get(container.uuid).orEmpty()
         val remoteByUuid = if (remoteSnapshot != null && containerFolderIds.isNotEmpty()) {
@@ -572,6 +612,33 @@ class NoteFilesGallery internal constructor(
         allUuids += liveUses.keys
         allUuids += here.keys
         allUuids += remoteByUuid.keys
+
+        // Consistency fallback: any sealed file UUID mentioned in an open container's live/trashed
+        // note text is counted so it can never appear as a false 0-note remnant.
+        for (uuid in allUuids) {
+            if (uuid in liveUses) continue
+            val fallbackLive = Use()
+            texts.forEachIndexed { idx, txt ->
+                if (txt.contains(uuid, ignoreCase = true)) {
+                    fallbackLive.notes += idx
+                    fallbackLive.occurrences += 1
+                }
+            }
+            if (fallbackLive.notes.isNotEmpty()) {
+                liveUses[uuid] = fallbackLive
+            } else if (uuid !in trashUses) {
+                val fallbackTrash = Use()
+                trashedTexts.forEachIndexed { idx, txt ->
+                    if (txt.contains(uuid, ignoreCase = true)) {
+                        fallbackTrash.notes += idx
+                        fallbackTrash.occurrences += 1
+                    }
+                }
+                if (fallbackTrash.notes.isNotEmpty()) {
+                    trashUses[uuid] = fallbackTrash
+                }
+            }
+        }
 
         val files = allUuids.map { uuid ->
             val liveUse = liveUses[uuid]
@@ -605,6 +672,14 @@ class NoteFilesGallery internal constructor(
             val allLegends = buildList {
                 liveUse?.legends?.let(::addAll)
                 trashUse?.legends?.forEach { if (it !in this) add(it) }
+                if (isEmpty() && stored.endsWith(".noteeboard", ignoreCase = true)) {
+                    liveUse?.notes?.mapNotNull { named.getOrNull(it)?.title?.takeIf { t -> t.isNotBlank() } }
+                        ?.forEach { if (it !in this) add(it) }
+                    if (isEmpty()) {
+                        trashUse?.notes?.mapNotNull { trashedNotes.getOrNull(it)?.second?.takeIf { t -> t.isNotBlank() } }
+                            ?.forEach { if (it !in this) add(it) }
+                    }
+                }
             }
             GalleryFile(
                 storedName = stored,
@@ -654,13 +729,28 @@ private class Use {
     val legends = LinkedHashSet<String>()
 }
 
-private fun usesIn(texts: List<String>, fileOf: (String) -> String?): Map<String, Use> {
+private fun usesIn(
+    texts: List<String>,
+    includeBoardFiles: Boolean = false,
+    fileOf: (String) -> String?,
+): Map<String, Use> {
     val uses = LinkedHashMap<String, Use>()
     texts.forEachIndexed { index, text ->
-        if ("![" !in text) return@forEachIndexed
-        for (line in text.lineSequence()) {
-            if ("![" !in line) continue
-            readNoteeEmbeds(line.removeSuffix("\r"))?.forEach { embed ->
+        val hasEmbed = "![" in text
+        val hasBoard = "```" in text && "board" in text.lowercase()
+        if (!hasEmbed && !hasBoard) return@forEachIndexed
+        if (hasEmbed) {
+            for (line in text.lineSequence()) {
+                if ("![" !in line) continue
+                readNoteeEmbeds(line.removeSuffix("\r"))?.forEach { embed ->
+                    val file = fileOf(embed.dest) ?: return@forEach
+                    val use = uses.getOrPut(file) { Use() }
+                    use.notes += index
+                    use.occurrences += 1
+                    if (embed.alt.isNotBlank()) use.legends += embed.alt
+                }
+            }
+            noteeMapEmbedsIn(text).forEach { embed ->
                 val file = fileOf(embed.dest) ?: return@forEach
                 val use = uses.getOrPut(file) { Use() }
                 use.notes += index
@@ -668,12 +758,14 @@ private fun usesIn(texts: List<String>, fileOf: (String) -> String?): Map<String
                 if (embed.alt.isNotBlank()) use.legends += embed.alt
             }
         }
-        noteeMapEmbedsIn(text).forEach { embed ->
-            val file = fileOf(embed.dest) ?: return@forEach
-            val use = uses.getOrPut(file) { Use() }
-            use.notes += index
-            use.occurrences += 1
-            if (embed.alt.isNotBlank()) use.legends += embed.alt
+        if (hasBoard) {
+            noteeBoardAttachmentsWithLegendsOf(text, includeBoardFiles = includeBoardFiles).forEach { (stored, legend) ->
+                val file = fileOf(stored) ?: return@forEach
+                val use = uses.getOrPut(file) { Use() }
+                use.notes += index
+                use.occurrences += 1
+                if (legend.isNotBlank()) use.legends += legend
+            }
         }
     }
     return uses

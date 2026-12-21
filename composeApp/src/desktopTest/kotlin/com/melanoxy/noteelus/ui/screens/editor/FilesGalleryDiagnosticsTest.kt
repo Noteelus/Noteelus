@@ -297,4 +297,66 @@ class FilesGalleryDiagnosticsTest {
         // Residual plain Drive copy belonging to the sealed file must NOT appear duplicated on the plain side
         assertEquals(1, lib.files.count { uuidPartOf(it.storedName) == sealedUuid })
     }
+
+    @Test
+    fun tracksWhiteboardNoteeboardAndBoardImagesAsUsedAndAllowsDeletingTrueOrphanBoards() = runBlocking {
+        val usedBoard = stored("schema.noteeboard", """{"version":1,"id":"schema","elements":[]}""")
+        val standaloneBoard = stored("canvas.noteeboard", """{"version":1,"id":"canvas","elements":[]}""")
+        val boardImage = stored("croquis.png", "board-image-bytes")
+        val orphanBoard = stored("abandoned.noteeboard", """{"version":1,"id":"orphan","elements":[]}""")
+
+        val boardContent = """
+            ```board Mon schéma {file=$usedBoard}
+            - ![Croquis]($boardImage)
+            ```
+        """.trimIndent()
+        val standaloneContent = """
+            ```board-canvas {file=$standaloneBoard}
+            ```
+        """.trimIndent()
+        app.folder("Projets", "Tableau" to boardContent, "Canvas Solo" to standaloneContent)
+
+        val lib = app.noteFiles.gallery.library(null, null, "")
+        val byName = lib.files.associateBy { it.storedName }
+
+        val usedBoardEntry = assertNotNull(byName[usedBoard])
+        assertEquals(1, usedBoardEntry.noteCount)
+        assertEquals(listOf("Tableau"), usedBoardEntry.notes.map { it.title })
+        assertTrue("Mon schéma" in usedBoardEntry.legends)
+        assertFalse(usedBoardEntry.isUnused)
+        assertFalse(usedBoardEntry.canDeleteRemnant)
+        assertFalse(usedBoardEntry.canInsertIntoNote)
+
+        val standaloneEntry = assertNotNull(byName[standaloneBoard])
+        assertEquals(1, standaloneEntry.noteCount)
+        assertEquals(listOf("Canvas Solo"), standaloneEntry.notes.map { it.title })
+        assertTrue("Canvas Solo" in standaloneEntry.legends)
+        assertFalse(standaloneEntry.isUnused)
+        assertFalse(standaloneEntry.canDeleteRemnant)
+
+        val boardImgEntry = assertNotNull(byName[boardImage])
+        assertEquals(1, boardImgEntry.noteCount)
+        assertEquals(listOf("Tableau"), boardImgEntry.notes.map { it.title })
+        assertTrue("Croquis" in boardImgEntry.legends)
+        assertFalse(boardImgEntry.isUnused)
+        assertTrue(boardImgEntry.canInsertIntoNote)
+
+        val orphanBoardEntry = assertNotNull(byName[orphanBoard])
+        assertEquals(0, orphanBoardEntry.noteCount)
+        assertTrue(orphanBoardEntry.isUnused)
+        assertTrue(orphanBoardEntry.canDeleteRemnant)
+
+        // Picker keeps raw .noteeboard files out while allowing images used inside whiteboards
+        val picker = assertNotNull(app.noteFiles.gallery.filesFor(null, null, ""))
+        assertEquals(listOf(boardImage), picker.files.map { it.storedName })
+
+        // True orphan .noteeboard deletes cleanly; used .noteeboard stays protected
+        assertTrue(app.noteFiles.deleteLocalPlainRemnant(orphanBoard))
+        assertFalse(app.noteFiles.deleteLocalPlainRemnant(usedBoard))
+        assertFalse(app.noteFiles.deleteLocalPlainRemnant(standaloneBoard))
+        val after = app.noteFiles.gallery.library(null, null, "")
+        assertFalse(after.files.any { it.storedName == orphanBoard })
+        assertTrue(after.files.any { it.storedName == usedBoard })
+        assertTrue(after.files.any { it.storedName == standaloneBoard })
+    }
 }

@@ -57,6 +57,7 @@ import com.melanoxy.noteelus.data.services.AppDiagnostics
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.data.services.NoteeManager
+import com.melanoxy.noteelus.data.services.markFilesGone
 import com.melanoxy.noteelus.notee.NoteeEditorHint
 import com.melanoxy.noteelus.notee.NoteeEditorHintKind
 import com.melanoxy.noteelus.notee.format.StoredAttachment
@@ -2379,13 +2380,10 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     for (file in targets) {
                         if (!file.canDeleteRemnant) continue
                         val remoteIds = (file.driveFileIds + file.residualPlainDriveFileIds).distinct()
-                        val trashedRemote = if (driveConnected && remoteIds.isNotEmpty()) {
-                            driveSync.trashRemoteFiles(file.driveAccountKey, remoteIds)
-                        } else {
-                            0
-                        }
-                        val needOfflineMark = !driveConnected && remoteIds.isNotEmpty()
-                        val localDeleted = if (file.isSealed) {
+                        val markGoneOffline = !driveConnected && (remoteIds.isNotEmpty() || file.isLocal)
+                        // Always verify & remove locally first so Drive copies are NEVER trashed
+                        // if a live/trashed note, open editor, conflict, or encrypted border holds the file.
+                        val verifiedAndCleanedLocal = if (file.isSealed) {
                             val cUuid = file.containerUuid
                             val fUuid = uuidPartOf(file.storedName)
                             if (cUuid != null && fUuid != null && vault != null) {
@@ -2393,17 +2391,35 @@ class EditorViewModel : ViewModel(), KoinComponent {
                                     containerUuid = cUuid,
                                     fileUuid = fUuid,
                                     openNoteText = openTextNow,
-                                    markGoneForDrive = needOfflineMark || file.isLocal,
+                                    markGoneForDrive = markGoneOffline,
                                 )
                             } else false
                         } else {
                             filesService?.deleteLocalPlainRemnant(
                                 storedName = file.storedName,
                                 openNoteText = openTextNow,
-                                markGoneForDrive = needOfflineMark || file.isLocal,
+                                markGoneForDrive = markGoneOffline,
                             ) == true
                         }
-                        if (localDeleted || trashedRemote > 0) deletedCount++
+                        if (!verifiedAndCleanedLocal) continue
+                        val trashedRemote = if (driveConnected && remoteIds.isNotEmpty()) {
+                            driveSync.trashRemoteFiles(file.driveAccountKey, remoteIds)
+                        } else {
+                            0
+                        }
+                        if (driveConnected && remoteIds.isNotEmpty() && trashedRemote == 0) {
+                            // Best-effort offline fallback if Drive trash failed mid-request
+                            if (file.isSealed) {
+                                val cUuid = file.containerUuid
+                                val fUuid = uuidPartOf(file.storedName)
+                                if (cUuid != null && fUuid != null) {
+                                    runCatching { vault?.sealedFiles?.markGone(cUuid, listOf(fUuid)) }
+                                }
+                            } else {
+                                runCatching { fileStorageManager.markFilesGone(listOf(file.storedName)) }
+                            }
+                        }
+                        if (file.isLocal || trashedRemote > 0 || !driveConnected) deletedCount++
                     }
                 }
                 if (deletedCount > 0) {
