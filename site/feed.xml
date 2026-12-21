@@ -5,8 +5,15 @@
   <id>https://noteelus.github.io/release-notes/</id>
   <link rel="alternate" href="https://noteelus.github.io/release-notes/"/>
   <link rel="self" type="application/atom+xml" href="https://noteelus.github.io/feed.xml"/>
-  <updated>2026-12-20T00:00:00Z</updated>
+  <updated>2026-12-21T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.258</id>
+    <title>Noteelus v1.0.258</title>
+    <updated>2026-12-21T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.258"/>
+    <summary type="text">- Launched Noteelus Anywhere (/anywhere/), the Compose Multiplatform WebAssembly app with Google Drive sync, encrypted vault support, Pretty View startup, direct Skia image decoding, RAM-only Range streaming for encrypted audio/video (with Safari support), and 1-click autoplay unlock. - Added file diagnostics and cleanup in the Files (Fichiers) gallery: note usage counts, detection of corrupted files, local remnants, and Google Drive duplicates, plus cleanup actions. - Added zero-config Send by email sharing across Explorer menus (notes, folders, containers) and attachments, consolidated attac</summary>
+  </entry>
   <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.255</id>
     <title>Noteelus v1.0.255</title>
@@ -174,12 +181,5 @@
     <updated>2026-12-15T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.223"/>
     <summary type="text">- Added multi-day date range creation and editing (From → To) in Agenda events with an inline cross-month calendar picker, automatic all-day switching when spanning multiple days, full Google Calendar and offline sync preservation, per-day span indicators (1/N), and full-range hover cards. - Updated the Agenda day task zone header to show Subtask / Subtasks (Sous-tâche / Sous-tâches) when a day only contains scheduled subtasks, and made hover info cards dismiss immediately on click.</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.222</id>
-    <title>Noteelus v1.0.222</title>
-    <updated>2026-12-15T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.222"/>
-    <summary type="text">- Updated Agenda navigation so clicking linked events, linked tasks, or scheduled dates jumps directly to and highlights the target item in the calendar, while explicit pencil controls open the task/subtask/event editors. - Added non-interactive hover info cards across compact and truncated Agenda items (events, day tasks, scheduled subtasks, day notes, magnets, and board tasks) so full details stay readable on hover without overlapping inner badge tooltips. - Configured default Google Calendar day-before and same-day notification + email alerts for newly created events and scheduled tasks/sub</summary>
   </entry>
 </feed>

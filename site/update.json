@@ -1,39 +1,39 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.255",
-  "publishedAt": "2026-12-20",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.255",
-  "summary": "- Added direct peer-to-peer **LAN file and note sending** with receive settings (save to disk, add to the open note, or create a new note), sequential incoming offer queueing, and hardened transfer handling. - Grouped **Trash** notes in Settings by origin with colored cards, a filter field, and icon actions. - Decluttered the mobile **Weekly Agenda** view with compact pluralized day summaries while keeping all event details and actions accessible. - Redesigned **Webclip** cards as a compact mini-browser address bar. - Cleaned up the **Audio Player** by removing the duplicate duration label and moving the Google Drive keep-local action into the metadata pill. - Updated the website with cookie-free daily visit/download counters, public community metrics (`/community/`), and an updated `/stats/` dashboard.",
+  "version": "1.0.258",
+  "publishedAt": "2026-12-21",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.258",
+  "summary": "- Launched **Noteelus Anywhere** (`/anywhere/`), the Compose Multiplatform WebAssembly app with Google Drive sync, encrypted vault support, Pretty View startup, direct Skia image decoding, RAM-only Range streaming for encrypted audio/video (with Safari support), and 1-click autoplay unlock. - Added file diagnostics and cleanup in the **Files (`Fichiers`)** gallery: note usage counts, detection of corrupted files, local remnants, and Google Drive duplicates, plus cleanup actions. - Added zero-config **Send by email** sharing across Explorer menus (notes, folders, containers) and attachments, consolidated attachment share menus, and added a **Shares (`Partages`)** section in Settings to inspect and manage shared items and LAN peers. - Completed a UI simplification and DRYness pass across Agenda, Desktop Capture/Clipboard, Vault/Lock dialogs, Media Viewer/Editor, and Settings (~1,500 fewer lines of code) with pixel-verified visual parity, fixed mid-word text wrapping across all 7 locales, and refined Explorer shared badges and Trash group cards.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.255-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.255/Noteelus-1.0.255-mac-apple-silicon.pkg",
-      "size": 151735013,
-      "sha256": "1970955f3ab9a593e43d5bad3d8acae199289393fe7ecc69662832d4655e102d"
+      "name": "Noteelus-1.0.258-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.258/Noteelus-1.0.258-mac-apple-silicon.pkg",
+      "size": 152282020,
+      "sha256": "63afe25632123b2aa9a4eac1df86fffb5e02f8a617b187f80e7c956f3967e499"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.255-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.255/Noteelus-1.0.255-mac-intel.pkg",
-      "size": 165021767,
-      "sha256": "4a0a55b44636d2eec11b29aca0f2b330efca74679a5160903799b2cbf75062b0"
+      "name": "Noteelus-1.0.258-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.258/Noteelus-1.0.258-mac-intel.pkg",
+      "size": 165567191,
+      "sha256": "cccaf4e60057dd7fe1f74d35237e80636afeb24c3b9ab2458bd9093f31500ae2"
     },
     "windows": {
-      "name": "Noteelus-1.0.255-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.255/Noteelus-1.0.255-windows.exe",
-      "size": 114809581,
-      "sha256": "1c41fdb82862765ce05d1ab9e9d69f0b8467f2f0519d9033612a725700b3d931"
+      "name": "Noteelus-1.0.258-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.258/Noteelus-1.0.258-windows.exe",
+      "size": 115364950,
+      "sha256": "190eee35ba3cc9d4b4970a420c09de973119da1248569c12118ff2dd6c11aa8d"
     },
     "linux-x64": {
-      "name": "Noteelus-1.0.255-linux-x86_64.AppImage",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.255/Noteelus-1.0.255-linux-x86_64.AppImage",
-      "size": 135141880,
-      "sha256": "94172c816a0f67fee9125513ce404a876acec80e9b3b065b8f8055a642061969"
+      "name": "Noteelus-1.0.258-linux-x86_64.AppImage",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.258/Noteelus-1.0.258-linux-x86_64.AppImage",
+      "size": 135686648,
+      "sha256": "517aa7b68639ffdbcf802a95171b6e9d244c6855bc5aa9c82a0d8a2b138fe237"
     },
     "android": {
-      "name": "Noteelus-1.0.255-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.255/Noteelus-1.0.255-android.apk",
-      "size": 17085950,
-      "sha256": "1f2c07d50b4b2d4eca70fe5819dba5339cfe517459a9230bc261bce9f8419ca7"
+      "name": "Noteelus-1.0.258-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.258/Noteelus-1.0.258-android.apk",
+      "size": 17234766,
+      "sha256": "27c465cde45a485670aca5174938081ed0518cf01fda7ca185ba0af4d1586778"
     }
   }
 }

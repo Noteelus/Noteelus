@@ -2,6 +2,12 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.258] - 2026-12-21
+- Launched **Noteelus Anywhere** (`/anywhere/`), the Compose Multiplatform WebAssembly app with Google Drive sync, encrypted vault support, Pretty View startup, direct Skia image decoding, RAM-only Range streaming for encrypted audio/video (with Safari support), and 1-click autoplay unlock.
+- Added file diagnostics and cleanup in the **Files (`Fichiers`)** gallery: note usage counts, detection of corrupted files, local remnants, and Google Drive duplicates, plus cleanup actions.
+- Added zero-config **Send by email** sharing across Explorer menus (notes, folders, containers) and attachments, consolidated attachment share menus, and added a **Shares (`Partages`)** section in Settings to inspect and manage shared items and LAN peers.
+- Completed a UI simplification and DRYness pass across Agenda, Desktop Capture/Clipboard, Vault/Lock dialogs, Media Viewer/Editor, and Settings (~1,500 fewer lines of code) with pixel-verified visual parity, fixed mid-word text wrapping across all 7 locales, and refined Explorer shared badges and Trash group cards.
+
 ## [1.0.255] - 2026-12-20
 - Added direct peer-to-peer **LAN file and note sending** with receive settings (save to disk, add to the open note, or create a new note), sequential incoming offer queueing, and hardened transfer handling.
 - Grouped **Trash** notes in Settings by origin with colored cards, a filter field, and icon actions.
