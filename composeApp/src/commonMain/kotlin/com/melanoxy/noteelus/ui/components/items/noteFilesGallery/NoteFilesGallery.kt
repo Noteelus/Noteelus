@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -1353,6 +1355,7 @@ private val MOSAIC_MIN_TILE = 88.dp
 // A file of the mosaic: the picture alone at rest where a pointer can come over it. Under the
 // pointer, under the keys and once chosen its words come over its bottom, with its facts; where no
 // pointer is, its words are there at rest. Chosen, it draws back inside a frame of the accent
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MosaicTile(
     file: GalleryFile,
@@ -1419,9 +1422,11 @@ private fun MosaicTile(
                 .pointerHoverIcon(PointerIcon.Hand),
         ) {
             val isPdfThumb = !isDiagnosticCard && file.extension.equals("pdf", ignoreCase = true) && state.pdfPreview != null
+            val semanticMod = state.semanticOnlyModalityOf(file)
+            val hasTopStartBadges = (showsItsLock && (file.isSealed || file.isOnlineOnly || file.hasAlertBadge)) || semanticMod != null
             Box(Modifier.fillMaxSize().padding(inset).clip(RoundedCornerShape(if (inset > 0.dp) 2.dp else 0.dp))) {
                 when {
-                    isDiagnosticCard -> FileCard(file, isNarrow = isNarrow, isLit = isHovered && !isChosen)
+                    isDiagnosticCard -> FileCard(file, isNarrow = isNarrow, isLit = isHovered && !isChosen, hasTopBadges = hasTopStartBadges)
                     file.kind == GalleryKind.Picture || file.kind == GalleryKind.Gif -> PictureThumbnail(file)
                     file.kind == GalleryKind.Video -> VideoThumbnail(file, state, showsPlay = !saysItsWords || height >= 120.dp)
                     file.kind == GalleryKind.Other -> if (isPdfThumb) {
@@ -1433,11 +1438,12 @@ private fun MosaicTile(
                             showsWords = saysItsWords,
                             withFacts = isPointedAt && width - inset * 2 >= 150.dp,
                             isOnANarrowFile = width - inset * 2 < 116.dp,
+                            hasTopBadges = hasTopStartBadges,
                         )
                     } else {
-                        FileCard(file, isNarrow = isNarrow, isLit = isHovered && !isChosen)
+                        FileCard(file, isNarrow = isNarrow, isLit = isHovered && !isChosen, hasTopBadges = hasTopStartBadges)
                     }
-                    else -> FileCard(file, isNarrow = isNarrow, isLit = isHovered && !isChosen)
+                    else -> FileCard(file, isNarrow = isNarrow, isLit = isHovered && !isChosen, hasTopBadges = hasTopStartBadges)
                 }
                 if (saysItsWords && !isACard) MosaicWords(file, withFacts = isPointedAt && width - inset * 2 >= 150.dp, isOnANarrowFile = width - inset * 2 < 116.dp)
             }
@@ -1450,95 +1456,104 @@ private fun MosaicTile(
             }
             val checkBadgeShown = isChosen || isHovered || (hasAPointer && menuOpen)
             CheckBadge(isChosen = isChosen, isShown = checkBadgeShown, Modifier.align(Alignment.TopEnd).padding(6.dp))
-            // Top-start stacked badges: padlock (sealed), alert badges (ONLY on corrupted/missing/unused/duplicates),
-            // subtle cloud (online-only), and semantic modality badge. Healthy used tiles stay completely clean.
+            // Top-start horizontal badge row: padlock (sealed), subtle cloud (online-only),
+            // alert badges (ONLY on corrupted/missing/unused/duplicates), and semantic modality badge.
+            // Uses FlowRow so multiple badges stay on one clean top strip instead of overlapping card icons.
             val hasMediaCornerBadge = !isDiagnosticCard && (file.kind == GalleryKind.Gif || file.kind == GalleryKind.Video || isPdfThumb)
-            var topStartOffset = if (hasMediaCornerBadge) 22.dp else 0.dp
-            if (showsItsLock && file.isSealed) {
-                Badge(
-                    text = null,
-                    modifier = Modifier.align(Alignment.TopStart).padding(top = topStartOffset),
-                    icon = ActionbarIconPack.Lock,
-                )
-                topStartOffset += 22.dp
-            }
-            if (showsItsLock && file.isOnlineOnly) {
-                Badge(
-                    text = null,
-                    modifier = Modifier.align(Alignment.TopStart).padding(top = topStartOffset),
-                    icon = CloudOnlyIcon,
-                )
-                topStartOffset += 22.dp
-            }
-            if (showsItsLock && file.hasAlertBadge) {
-                val alertBg: Color
-                val alertIcon: ImageVector
-                val alertLabel: String?
-                when {
-                    file.isCorrupted -> {
-                        alertBg = Notee.colors.error.copy(alpha = 0.9f)
-                        alertIcon = AlertTriangleIcon
-                        alertLabel = stringResource(Res.string.gallery_badge_corrupted)
-                    }
-                    file.isMissing -> {
-                        alertBg = Notee.colors.error.copy(alpha = 0.9f)
-                        alertIcon = AlertTriangleIcon
-                        alertLabel = stringResource(Res.string.gallery_badge_missing)
-                    }
-                    file.isUnused && file.trashNoteCount > 0 -> {
-                        alertBg = AmberGoldColor.copy(alpha = 0.9f)
-                        alertIcon = UnusedIcon
-                        alertLabel = stringResource(Res.string.gallery_badge_trash_only)
-                    }
-                    file.isUnused -> {
-                        alertBg = AmberGoldColor.copy(alpha = 0.9f)
-                        alertIcon = UnusedIcon
-                        alertLabel = stringResource(Res.string.gallery_badge_unused)
-                    }
-                    else -> {
-                        alertBg = AmberGoldColor.copy(alpha = 0.9f)
-                        alertIcon = DuplicatesIcon
-                        alertLabel = stringResource(Res.string.gallery_badge_drive_copies, file.totalDriveCopies)
-                    }
-                }
-                Badge(
-                    text = if (width >= 112.dp) alertLabel else null,
-                    modifier = Modifier.align(Alignment.TopStart).padding(top = topStartOffset),
-                    icon = alertIcon,
-                    background = alertBg,
-                )
-                topStartOffset += 22.dp
-                // If BOTH broken/unused AND has Drive duplicates, show the duplicate pill underneath when tall enough
-                if ((file.isBroken || file.isUnused) && file.hasDriveDuplicates && height >= 100.dp) {
-                    Badge(
-                        text = if (width >= 112.dp) stringResource(Res.string.gallery_badge_drive_copies, file.totalDriveCopies) else null,
-                        modifier = Modifier.align(Alignment.TopStart).padding(top = topStartOffset),
-                        icon = DuplicatesIcon,
-                        background = AmberGoldColor.copy(alpha = 0.9f),
-                    )
-                    topStartOffset += 22.dp
-                }
-            }
-            state.semanticOnlyModalityOf(file)?.let { mod ->
-                val semRes = when (mod) {
-                    SemanticModality.IMAGE, SemanticModality.VIDEO -> Res.string.semantic_badge_visual
-                    SemanticModality.AUDIO -> Res.string.semantic_badge_audio
-                    SemanticModality.TEXT -> Res.string.semantic_badge_text
-                }
-                val topPad = 6.dp + topStartOffset
-                Box(
+            if (hasTopStartBadges) {
+                FlowRow(
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(start = 6.dp, top = topPad)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(Notee.colors.accent.copy(alpha = 0.88f))
-                        .padding(horizontal = 5.dp, vertical = 2.dp),
+                        .padding(start = 6.dp, top = if (hasMediaCornerBadge) 28.dp else 6.dp, end = 30.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Text(
-                        text = stringResource(semRes),
-                        style = NoteeStyle().copy(fontSize = 9.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.onAccent),
-                        maxLines = 1,
-                    )
+                    if (showsItsLock && file.isSealed) {
+                        Badge(
+                            text = null,
+                            modifier = Modifier,
+                            icon = ActionbarIconPack.Lock,
+                            outerPadding = 0.dp,
+                        )
+                    }
+                    if (showsItsLock && file.isOnlineOnly) {
+                        Badge(
+                            text = null,
+                            modifier = Modifier,
+                            icon = CloudOnlyIcon,
+                            outerPadding = 0.dp,
+                        )
+                    }
+                    if (showsItsLock && file.hasAlertBadge) {
+                        val alertBg: Color
+                        val alertIcon: ImageVector
+                        val alertLabel: String?
+                        when {
+                            file.isCorrupted -> {
+                                alertBg = Notee.colors.error.copy(alpha = 0.9f)
+                                alertIcon = AlertTriangleIcon
+                                alertLabel = stringResource(Res.string.gallery_badge_corrupted)
+                            }
+                            file.isMissing -> {
+                                alertBg = Notee.colors.error.copy(alpha = 0.9f)
+                                alertIcon = AlertTriangleIcon
+                                alertLabel = stringResource(Res.string.gallery_badge_missing)
+                            }
+                            file.isUnused && file.trashNoteCount > 0 -> {
+                                alertBg = AmberGoldColor.copy(alpha = 0.9f)
+                                alertIcon = UnusedIcon
+                                alertLabel = stringResource(Res.string.gallery_badge_trash_only)
+                            }
+                            file.isUnused -> {
+                                alertBg = AmberGoldColor.copy(alpha = 0.9f)
+                                alertIcon = UnusedIcon
+                                alertLabel = stringResource(Res.string.gallery_badge_unused)
+                            }
+                            else -> {
+                                alertBg = AmberGoldColor.copy(alpha = 0.9f)
+                                alertIcon = DuplicatesIcon
+                                alertLabel = stringResource(Res.string.gallery_badge_drive_copies, file.totalDriveCopies)
+                            }
+                        }
+                        Badge(
+                            text = if (width >= 112.dp) alertLabel else null,
+                            modifier = Modifier,
+                            icon = alertIcon,
+                            background = alertBg,
+                            outerPadding = 0.dp,
+                        )
+                        // If BOTH broken/unused AND has Drive duplicates, show the duplicate pill too when tall enough
+                        if ((file.isBroken || file.isUnused) && file.hasDriveDuplicates && height >= 100.dp) {
+                            Badge(
+                                text = if (width >= 112.dp) stringResource(Res.string.gallery_badge_drive_copies, file.totalDriveCopies) else null,
+                                modifier = Modifier,
+                                icon = DuplicatesIcon,
+                                background = AmberGoldColor.copy(alpha = 0.9f),
+                                outerPadding = 0.dp,
+                            )
+                        }
+                    }
+                    semanticMod?.let { mod ->
+                        val semRes = when (mod) {
+                            SemanticModality.IMAGE, SemanticModality.VIDEO -> Res.string.semantic_badge_visual
+                            SemanticModality.AUDIO -> Res.string.semantic_badge_audio
+                            SemanticModality.TEXT -> Res.string.semantic_badge_text
+                        }
+                        Box(
+                            modifier = Modifier
+                                .height(18.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(Notee.colors.accent.copy(alpha = 0.88f))
+                                .padding(horizontal = 5.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = stringResource(semRes),
+                                style = NoteeStyle().copy(fontSize = 9.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.onAccent),
+                                maxLines = 1,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -1620,10 +1635,23 @@ private fun MosaicWords(file: GalleryFile, withFacts: Boolean, isOnANarrowFile: 
 
 // A sound or any other file in the mosaic: a card of the inset's grey, its mark, what it is called, its facts
 @Composable
-private fun FileCard(file: GalleryFile, isNarrow: Boolean, isLit: Boolean) {
+private fun FileCard(
+    file: GalleryFile,
+    isNarrow: Boolean,
+    isLit: Boolean,
+    hasTopBadges: Boolean = false,
+) {
     val base = Notee.colors.insetBg.compositeOver(Notee.colors.dialogBg)
     Column(
-        modifier = Modifier.fillMaxSize().background(if (isLit) Notee.colors.menuLit.compositeOver(base) else base).padding(horizontal = 8.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(if (isLit) Notee.colors.menuLit.compositeOver(base) else base)
+            .padding(
+                start = 8.dp,
+                end = 8.dp,
+                top = if (hasTopBadges) (if (isNarrow) 18.dp else 24.dp) else 0.dp,
+                bottom = if (hasTopBadges) 4.dp else 0.dp,
+            ),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -1723,6 +1751,7 @@ private fun PdfThumbnail(
     showsWords: Boolean,
     withFacts: Boolean,
     isOnANarrowFile: Boolean,
+    hasTopBadges: Boolean = false,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val widthPx = constraints.maxWidth
@@ -1745,7 +1774,7 @@ private fun PdfThumbnail(
                 }
             }
         } else {
-            FileCard(file, isNarrow = isNarrow, isLit = isLit)
+            FileCard(file, isNarrow = isNarrow, isLit = isLit, hasTopBadges = hasTopBadges)
         }
     }
 }
@@ -1800,11 +1829,17 @@ private fun Badge(
     modifier: Modifier,
     icon: ImageVector? = null,
     background: Color = Color.Black.copy(alpha = 0.55f),
+    outerPadding: Dp = 6.dp,
 ) {
     if (text == null && icon == null) return
     Row(
-        modifier = modifier.padding(6.dp).height(18.dp).clip(RoundedCornerShape(CornerShapeMinSize)).background(background)
-            .padding(start = if (icon != null) 3.dp else 5.dp, end = if (text != null) 5.dp else 3.dp).widthIn(min = if (text == null) 14.dp else 0.dp),
+        modifier = modifier
+            .then(if (outerPadding > 0.dp) Modifier.padding(outerPadding) else Modifier)
+            .height(18.dp)
+            .clip(RoundedCornerShape(CornerShapeMinSize))
+            .background(background)
+            .padding(start = if (icon != null) 3.dp else 5.dp, end = if (text != null) 5.dp else 3.dp)
+            .widthIn(min = if (text == null) 14.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) Icon(imageVector = icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
