@@ -2646,6 +2646,10 @@
     <string name="web_auth_subtitle">Connectez votre Google Drive pour consulter, modifier et créer vos notes, dossiers et conteneurs depuis n’importe quel navigateur.</string>
     <string name="web_auth_ram_notice">Session en mémoire uniquement : vos notes, clés de chiffrement et jeton ne sont jamais enregistrés sur cet ordinateur et disparaissent à la fermeture de l’onglet.</string>
     <string name="web_auth_sign_in_button">Se connecter avec Google Drive</string>
+    <string name="web_auth_continue_as">Continuer en tant que %1$s</string>
+    <string name="web_auth_use_another_account">Utiliser un autre compte</string>
+    <string name="web_auth_remember_device">Se souvenir de cet appareil</string>
+    <string name="web_auth_remember_notice">Vos notes et clés de chiffrement restent en mémoire uniquement. Seuls votre adresse Google et un jeton temporaire (~1 h) sont conservés dans ce navigateur jusqu’à la déconnexion.</string>
     <string name="web_auth_signing_in">Connexion en cours…</string>
     <string name="web_auth_not_configured">La connexion Google OAuth Web n’est pas configurée dans cette version.</string>
     <string name="web_auth_error_generic">Impossible de se connecter à Google Drive. Veuillez réessayer.</string>

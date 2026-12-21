@@ -2651,6 +2651,10 @@
     <string name="web_auth_subtitle">Connect your Google Drive to view, edit, and create notes, folders, and containers from any browser.</string>
     <string name="web_auth_ram_notice">Memory-only session: your notes, encryption keys, and token are never saved on this computer and vanish when you close this tab.</string>
     <string name="web_auth_sign_in_button">Sign in with Google Drive</string>
+    <string name="web_auth_continue_as">Continue as %1$s</string>
+    <string name="web_auth_use_another_account">Use another account</string>
+    <string name="web_auth_remember_device">Remember this device</string>
+    <string name="web_auth_remember_notice">Your notes and encryption keys still stay in memory only. Only your Google address and a temporary access token (~1 h) are kept in this browser until you sign out.</string>
     <string name="web_auth_signing_in">Signing in…</string>
     <string name="web_auth_not_configured">Google Web OAuth is not configured in this build.</string>
     <string name="web_auth_error_generic">Could not sign in with Google Drive. Please try again.</string>

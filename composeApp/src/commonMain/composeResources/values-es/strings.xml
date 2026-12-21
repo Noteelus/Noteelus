@@ -2651,6 +2651,10 @@
     <string name="web_auth_subtitle">Conecta tu Google Drive para consultar, editar y crear notas, carpetas y contenedores desde cualquier navegador.</string>
     <string name="web_auth_ram_notice">Sesión solo en memoria: tus notas, claves de cifrado y token nunca se guardan en este equipo y desaparecen al cerrar la pestaña.</string>
     <string name="web_auth_sign_in_button">Iniciar sesión con Google Drive</string>
+    <string name="web_auth_continue_as">Continuar como %1$s</string>
+    <string name="web_auth_use_another_account">Usar otra cuenta</string>
+    <string name="web_auth_remember_device">Recordar este dispositivo</string>
+    <string name="web_auth_remember_notice">Tus notas y claves de cifrado siguen quedando solo en memoria. Solo se guardan en este navegador tu dirección de Google y un token temporal (~1 h) hasta que cierres sesión.</string>
     <string name="web_auth_signing_in">Iniciando sesión…</string>
     <string name="web_auth_not_configured">Google OAuth Web no está configurado en esta compilación.</string>
     <string name="web_auth_error_generic">No se pudo iniciar sesión con Google Drive. Inténtalo de nuevo.</string>

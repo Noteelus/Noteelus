@@ -2651,6 +2651,10 @@
     <string name="web_auth_subtitle">Herhangi bir tarayıcıdan notları, klasörleri ve kapsayıcıları görüntülemek, düzenlemek ve oluşturmak için Google Drive hesabınızı bağlayın.</string>
     <string name="web_auth_ram_notice">Yalnızca bellek içi oturum: notlarınız, şifreleme anahtarlarınız ve belirteciniz bu bilgisayara asla kaydedilmez ve sekme kapatıldığında silinir.</string>
     <string name="web_auth_sign_in_button">Google Drive ile giriş yap</string>
+    <string name="web_auth_continue_as">%1$s olarak devam et</string>
+    <string name="web_auth_use_another_account">Başka bir hesap kullan</string>
+    <string name="web_auth_remember_device">Bu cihazı hatırla</string>
+    <string name="web_auth_remember_notice">Notlarınız ve şifreleme anahtarlarınız yine yalnızca bellekte kalır. Oturumu kapatana kadar bu tarayıcıda yalnızca Google adresiniz ve geçici erişim belirteci (~1 sa) saklanır.</string>
     <string name="web_auth_signing_in">Giriş yapılıyor…</string>
     <string name="web_auth_not_configured">Bu derlemede Google Web OAuth yapılandırılmamış.</string>
     <string name="web_auth_error_generic">Google Drive ile giriş yapılamadı. Lütfen tekrar deneyin.</string>

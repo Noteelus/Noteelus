@@ -2715,6 +2715,10 @@
     <string name="web_auth_subtitle">Подключите Google Диск, чтобы просматривать, редактировать и создавать заметки, папки и контейнеры из любого браузера.</string>
     <string name="web_auth_ram_notice">Сессия только в памяти: заметки, ключи шифрования и токен не сохраняются на этом компьютере и удаляются при закрытии вкладки.</string>
     <string name="web_auth_sign_in_button">Войти через Google Диск</string>
+    <string name="web_auth_continue_as">Продолжить как %1$s</string>
+    <string name="web_auth_use_another_account">Использовать другой аккаунт</string>
+    <string name="web_auth_remember_device">Запомнить это устройство</string>
+    <string name="web_auth_remember_notice">Ваши заметки и ключи шифрования по-прежнему хранятся только в памяти. В браузере сохраняются лишь адрес Google и временный токен (~1 ч) до выхода из аккаунта.</string>
     <string name="web_auth_signing_in">Вход…</string>
     <string name="web_auth_not_configured">Веб-авторизация Google OAuth не настроена в этой сборке.</string>
     <string name="web_auth_error_generic">Не удалось войти в Google Диск. Повторите попытку.</string>

@@ -2619,6 +2619,10 @@
     <string name="web_auth_subtitle">连接您的 Google Drive，即可在任意浏览器中查看、编辑并创建笔记、文件夹和容器。</string>
     <string name="web_auth_ram_notice">纯内存会话：您的笔记、加密密钥与令牌不会保存到此电脑，关闭标签页后将立即清除。</string>
     <string name="web_auth_sign_in_button">使用 Google Drive 登录</string>
+    <string name="web_auth_continue_as">以 %1$s 身份继续</string>
+    <string name="web_auth_use_another_account">使用其他账号</string>
+    <string name="web_auth_remember_device">记住此设备</string>
+    <string name="web_auth_remember_notice">您的笔记和加密密钥仍仅保存在内存中。仅在退出登录前于此浏览器保留您的 Google 邮箱地址和临时访问令牌（约 1 小时）。</string>
     <string name="web_auth_signing_in">正在登录…</string>
     <string name="web_auth_not_configured">此构建版本未配置 Google Web OAuth。</string>
     <string name="web_auth_error_generic">无法登录 Google Drive，请重试。</string>

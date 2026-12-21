@@ -128,6 +128,131 @@ internal fun jsRevokeGoogleAccessToken(token: String): Unit = js(
     """
 )
 
+@OptIn(ExperimentalWasmJsInterop::class)
+private fun jsReadRememberDevice(): Boolean = js(
+    "(function() { try { return typeof localStorage !== 'undefined' && localStorage.getItem('noteelus_anywhere_remember_v1') === '1'; } catch (_) { return false; } })()"
+)
+
+@OptIn(ExperimentalWasmJsInterop::class)
+private fun jsWriteRememberDevice(remember: Boolean): Unit = js(
+    """
+    (function() {
+        try {
+            if (typeof localStorage === 'undefined') return;
+            if (remember) {
+                localStorage.setItem('noteelus_anywhere_remember_v1', '1');
+            } else {
+                localStorage.removeItem('noteelus_anywhere_remember_v1');
+                localStorage.removeItem('noteelus_anywhere_hint_v1');
+                localStorage.removeItem('noteelus_anywhere_token_v1');
+            }
+        } catch (_) {}
+    })()
+    """
+)
+
+@OptIn(ExperimentalWasmJsInterop::class)
+private fun jsReadRememberedHint(): String = js(
+    "(function() { try { return (typeof localStorage !== 'undefined' && localStorage.getItem('noteelus_anywhere_hint_v1')) || ''; } catch (_) { return ''; } })()"
+)
+
+@OptIn(ExperimentalWasmJsInterop::class)
+private fun jsWriteRememberedHint(email: String): Unit = js(
+    """
+    (function() {
+        try {
+            if (typeof localStorage === 'undefined') return;
+            if (email && email.length > 0) {
+                localStorage.setItem('noteelus_anywhere_hint_v1', email);
+            } else {
+                localStorage.removeItem('noteelus_anywhere_hint_v1');
+            }
+        } catch (_) {}
+    })()
+    """
+)
+
+@OptIn(ExperimentalWasmJsInterop::class)
+private fun jsReadStoredGrantEmail(useLocal: Boolean): String = js(
+    """
+    (function() {
+        try {
+            var store = useLocal ? localStorage : sessionStorage;
+            var key = useLocal ? 'noteelus_anywhere_token_v1' : 'noteelus_anywhere_session_v1';
+            var raw = store && store.getItem(key);
+            if (!raw) return '';
+            var parsed = JSON.parse(raw);
+            return (parsed && typeof parsed.email === 'string') ? parsed.email : '';
+        } catch (_) { return ''; }
+    })()
+    """
+)
+
+@OptIn(ExperimentalWasmJsInterop::class)
+private fun jsReadStoredGrantToken(useLocal: Boolean): String = js(
+    """
+    (function() {
+        try {
+            var store = useLocal ? localStorage : sessionStorage;
+            var key = useLocal ? 'noteelus_anywhere_token_v1' : 'noteelus_anywhere_session_v1';
+            var raw = store && store.getItem(key);
+            if (!raw) return '';
+            var parsed = JSON.parse(raw);
+            return (parsed && typeof parsed.token === 'string') ? parsed.token : '';
+        } catch (_) { return ''; }
+    })()
+    """
+)
+
+@OptIn(ExperimentalWasmJsInterop::class)
+private fun jsReadStoredGrantExpMillis(useLocal: Boolean): Double = js(
+    """
+    (function() {
+        try {
+            var store = useLocal ? localStorage : sessionStorage;
+            var key = useLocal ? 'noteelus_anywhere_token_v1' : 'noteelus_anywhere_session_v1';
+            var raw = store && store.getItem(key);
+            if (!raw) return 0;
+            var parsed = JSON.parse(raw);
+            var exp = parsed ? Number(parsed.exp) : 0;
+            return isFinite(exp) ? exp : 0;
+        } catch (_) { return 0; }
+    })()
+    """
+)
+
+@OptIn(ExperimentalWasmJsInterop::class)
+private fun jsWriteStoredGrant(useLocal: Boolean, email: String, token: String, expMillis: Double): Unit = js(
+    """
+    (function() {
+        try {
+            var store = useLocal ? localStorage : sessionStorage;
+            var key = useLocal ? 'noteelus_anywhere_token_v1' : 'noteelus_anywhere_session_v1';
+            if (!store) return;
+            store.setItem(key, JSON.stringify({ email: email, token: token, exp: expMillis }));
+        } catch (_) {}
+    })()
+    """
+)
+
+@OptIn(ExperimentalWasmJsInterop::class)
+private fun jsClearStoredGrants(clearRemember: Boolean): Unit = js(
+    """
+    (function() {
+        try { if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem('noteelus_anywhere_session_v1'); } catch (_) {}
+        try {
+            if (typeof localStorage !== 'undefined') {
+                localStorage.removeItem('noteelus_anywhere_token_v1');
+                if (clearRemember) {
+                    localStorage.removeItem('noteelus_anywhere_hint_v1');
+                    localStorage.removeItem('noteelus_anywhere_remember_v1');
+                }
+            }
+        } catch (_) {}
+    })()
+    """
+)
+
 internal data class WebTokenResponse(
     val accessToken: String,
     val expiresInSeconds: Int,
@@ -169,10 +294,17 @@ internal suspend fun requestWebOAuthToken(
 }
 
 private const val TOKEN_REFRESH_MARGIN_MS = 90_000L
+private const val CACHED_RESTORE_GRACE_MS = 30_000L
 
 /**
- * RAM-only Google Identity Services [DriveAuth] for Noteelus Web.
- * Never persists tokens to localStorage/IndexedDB; closing the tab or signing out wipes all state.
+ * Google Identity Services [DriveAuth] for Noteelus Anywhere.
+ *
+ * - Always mirrors the active short-lived access token (~1h) in `sessionStorage` so page refreshes
+ *   keep the session alive while still vanishing automatically when the tab closes.
+ * - When the user explicitly enables "Remember this device" (off by default for shared PCs), also
+ *   remembers the Google email hint and temporary token in `localStorage` for 0-click reopens within
+ *   ~1h and 1-click reconnects (skipping the account chooser) thereafter.
+ * - Notes and vault encryption keys are never persisted to browser storage.
  */
 class WebDriveAuth(
     private val http: HttpClient,
@@ -189,14 +321,21 @@ class WebDriveAuth(
     private val mutex = Mutex()
     private val lateTokenScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var primaryGrant: InMemoryGrant? = null
+    private var restoredFromCache: Boolean = false
+    private var restoredAtMillis: Long = 0L
     private val secondaryGrants = linkedMapOf<String, InMemoryGrant>()
     private val secondaryViews = linkedMapOf<String, SecondaryWebDriveAuth>()
 
-    private val initialAccount: DriveAccount =
-        if (clientIdProvider().isBlank()) DriveAccount.NotSetUp else DriveAccount.SignedOut
+    private val rememberDeviceMutable = MutableStateFlow(jsReadRememberDevice())
+    val rememberDevice: StateFlow<Boolean> = rememberDeviceMutable.asStateFlow()
 
-    private val accountMutable = MutableStateFlow(initialAccount)
-    override val account: StateFlow<DriveAccount> = accountMutable.asStateFlow()
+    private val rememberedEmailMutable = MutableStateFlow(
+        if (rememberDeviceMutable.value) jsReadRememberedHint().trim().takeIf { it.isNotEmpty() } else null
+    )
+    val rememberedEmail: StateFlow<String?> = rememberedEmailMutable.asStateFlow()
+
+    private val accountMutable: MutableStateFlow<DriveAccount>
+    override val account: StateFlow<DriveAccount>
 
     private val secondaryAccountsMutable = MutableStateFlow<List<SecondaryDriveAccount>>(emptyList())
     override val secondaryAccounts: StateFlow<List<SecondaryDriveAccount>> = secondaryAccountsMutable.asStateFlow()
@@ -204,14 +343,109 @@ class WebDriveAuth(
     private val lastErrorMutable = MutableStateFlow<String?>(null)
     val lastError: StateFlow<String?> = lastErrorMutable.asStateFlow()
 
+    init {
+        val now = nowMillis()
+        val initial = if (clientIdProvider().isBlank()) {
+            DriveAccount.NotSetUp
+        } else {
+            val cached = readFreshGrantFrom(useLocal = false, now = now)
+                ?: if (rememberDeviceMutable.value) {
+                    readFreshGrantFrom(useLocal = true, now = now)?.also { grant ->
+                        // Mirror remembered token into tab sessionStorage for consistent reloads
+                        jsWriteStoredGrant(
+                            useLocal = false,
+                            email = grant.email,
+                            token = grant.accessToken,
+                            expMillis = grant.expiresAtMillis.toDouble(),
+                        )
+                    }
+                } else {
+                    null
+                }
+            if (cached != null) {
+                primaryGrant = cached
+                restoredFromCache = true
+                restoredAtMillis = now
+                if (rememberDeviceMutable.value && rememberedEmailMutable.value == null) {
+                    rememberedEmailMutable.value = cached.email
+                }
+                DriveAccount.SignedIn(cached.email)
+            } else {
+                // Prune any expired cached token while keeping remember/hint intact
+                jsClearStoredGrants(clearRemember = false)
+                DriveAccount.SignedOut
+            }
+        }
+        accountMutable = MutableStateFlow(initial)
+        account = accountMutable.asStateFlow()
+    }
+
     private fun nowMillis(): Long = Clock.System.now().toEpochMilliseconds()
+
+    private fun readFreshGrantFrom(useLocal: Boolean, now: Long): InMemoryGrant? {
+        val email = jsReadStoredGrantEmail(useLocal).trim()
+        val token = jsReadStoredGrantToken(useLocal).trim()
+        val exp = jsReadStoredGrantExpMillis(useLocal).toLong()
+        if (email.isEmpty() || token.isEmpty()) return null
+        if (now + TOKEN_REFRESH_MARGIN_MS >= exp) return null
+        return InMemoryGrant(email = email, accessToken = token, expiresAtMillis = exp)
+    }
+
+    private fun persistGrant(grant: InMemoryGrant) {
+        jsWriteStoredGrant(
+            useLocal = false,
+            email = grant.email,
+            token = grant.accessToken,
+            expMillis = grant.expiresAtMillis.toDouble(),
+        )
+        if (rememberDeviceMutable.value) {
+            jsWriteRememberDevice(true)
+            jsWriteRememberedHint(grant.email)
+            jsWriteStoredGrant(
+                useLocal = true,
+                email = grant.email,
+                token = grant.accessToken,
+                expMillis = grant.expiresAtMillis.toDouble(),
+            )
+            rememberedEmailMutable.value = grant.email
+        }
+    }
+
+    fun setRememberDevice(remember: Boolean) {
+        rememberDeviceMutable.value = remember
+        jsWriteRememberDevice(remember)
+        if (!remember) {
+            rememberedEmailMutable.value = null
+            return
+        }
+        val active = primaryGrant
+        if (active != null) {
+            persistGrant(active)
+        }
+    }
 
     override suspend fun accessToken(forceRefresh: Boolean): String? {
         val clientId = clientIdProvider()
         if (clientId.isBlank()) return null
         val current = mutex.withLock { primaryGrant } ?: return null
-        val freshEnough = !forceRefresh && nowMillis() + TOKEN_REFRESH_MARGIN_MS < current.expiresAtMillis
+        val now = nowMillis()
+        val freshEnough = !forceRefresh && now + TOKEN_REFRESH_MARGIN_MS < current.expiresAtMillis
         if (freshEnough) return current.accessToken
+
+        // Another open tab may have already refreshed a newer token for this same remembered account.
+        if (!forceRefresh && rememberDeviceMutable.value) {
+            val shared = readFreshGrantFrom(useLocal = true, now = now)
+            if (shared != null &&
+                shared.email.equals(current.email, ignoreCase = true) &&
+                shared.accessToken != current.accessToken
+            ) {
+                mutex.withLock { primaryGrant = shared }
+                restoredFromCache = false
+                persistGrant(shared)
+                accountMutable.value = DriveAccount.SignedIn(shared.email)
+                return shared.accessToken
+            }
+        }
 
         // Attempt silent GIS refresh without interrupting the user
         val refreshed = requestWebOAuthToken(
@@ -226,10 +460,24 @@ class WebDriveAuth(
                 expiresAtMillis = nowMillis() + refreshed.expiresInSeconds * 1000L,
             )
             mutex.withLock { primaryGrant = updated }
+            restoredFromCache = false
+            persistGrant(updated)
             accountMutable.value = DriveAccount.SignedIn(updated.email)
             return updated.accessToken
         }
-        // Token expired and silent refresh failed -> prompt user cleanly via MustReconnect
+
+        // Drop the stale/revoked cached token so the next reload does not pick it up again.
+        jsClearStoredGrants(clearRemember = false)
+        // If a token restored from browser storage fails immediately on startup before the user
+        // has loaded anything into RAM, return cleanly to the sign-in gate (with 1-click hint).
+        if (restoredFromCache && nowMillis() - restoredAtMillis < CACHED_RESTORE_GRACE_MS) {
+            mutex.withLock { primaryGrant = null }
+            restoredFromCache = false
+            accountMutable.value = DriveAccount.SignedOut
+            return null
+        }
+
+        // Token expired mid-session -> keep RAM workspace intact and prompt cleanly via MustReconnect
         accountMutable.value = DriveAccount.MustReconnect(current.email)
         return null
     }
@@ -256,23 +504,32 @@ class WebDriveAuth(
             expiresAtMillis = nowMillis() + expiresInSeconds * 1000L,
         )
         mutex.withLock { primaryGrant = grant }
+        restoredFromCache = false
+        persistGrant(grant)
         lastErrorMutable.value = null
         accountMutable.value = DriveAccount.SignedIn(email)
         return true
     }
 
-    override suspend fun signIn() {
+    override suspend fun signIn() = signIn(forceAccountPicker = false)
+
+    suspend fun signIn(forceAccountPicker: Boolean) {
         val clientId = clientIdProvider()
         if (clientId.isBlank()) {
             accountMutable.value = DriveAccount.NotSetUp
             return
         }
         lastErrorMutable.value = null
-        val hint = (accountMutable.value as? DriveAccount.MustReconnect)?.email.orEmpty()
+        val hint = if (forceAccountPicker) {
+            ""
+        } else {
+            (accountMutable.value as? DriveAccount.MustReconnect)?.email?.takeIf { it.isNotBlank() }
+                ?: rememberedEmailMutable.value.orEmpty()
+        }
         val resp = requestWebOAuthToken(
             clientId = clientId,
             scope = DRIVE_FILE_SCOPE,
-            prompt = if (hint.isBlank()) "select_account" else "",
+            prompt = if (forceAccountPicker || hint.isBlank()) "select_account" else "",
             loginHint = hint,
             onLateToken = { lateToken, lateExpiresIn ->
                 lateTokenScope.launch {
@@ -334,6 +591,10 @@ class WebDriveAuth(
                 publishSecondariesLocked()
             }
         }
+        restoredFromCache = false
+        jsClearStoredGrants(clearRemember = true)
+        rememberDeviceMutable.value = false
+        rememberedEmailMutable.value = null
         tokensToRevoke.forEach { jsRevokeGoogleAccessToken(it) }
         runCatching { onSignOutCleanup() }
         accountMutable.value = if (clientIdProvider().isBlank()) DriveAccount.NotSetUp else DriveAccount.SignedOut

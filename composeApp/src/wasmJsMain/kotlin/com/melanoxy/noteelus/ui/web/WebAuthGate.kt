@@ -15,16 +15,24 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -50,13 +58,17 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.noteelus_app_icon
+import noteelus.composeapp.generated.resources.web_auth_continue_as
 import noteelus.composeapp.generated.resources.web_auth_error_generic
 import noteelus.composeapp.generated.resources.web_auth_not_configured
 import noteelus.composeapp.generated.resources.web_auth_ram_notice
+import noteelus.composeapp.generated.resources.web_auth_remember_device
+import noteelus.composeapp.generated.resources.web_auth_remember_notice
 import noteelus.composeapp.generated.resources.web_auth_sign_in_button
 import noteelus.composeapp.generated.resources.web_auth_signing_in
 import noteelus.composeapp.generated.resources.web_auth_subtitle
 import noteelus.composeapp.generated.resources.web_auth_title
+import noteelus.composeapp.generated.resources.web_auth_use_another_account
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -94,6 +106,31 @@ fun WebAuthGate(
     val lastError by remember(webAuth) {
         webAuth?.lastError ?: kotlinx.coroutines.flow.MutableStateFlow(null)
     }.collectAsState()
+    val rememberDevice by remember(webAuth) {
+        webAuth?.rememberDevice ?: kotlinx.coroutines.flow.MutableStateFlow(false)
+    }.collectAsState()
+    val rememberedEmail by remember(webAuth) {
+        webAuth?.rememberedEmail ?: kotlinx.coroutines.flow.MutableStateFlow(null)
+    }.collectAsState()
+
+    val triggerSignIn: (Boolean) -> Unit = { forcePicker ->
+        if (!signingIn && account !is DriveAccount.NotSetUp) {
+            signingIn = true
+            // Launch UNDISPATCHED so GIS requestAccessToken() runs synchronously
+            // inside the browser pointerup/click user gesture (preventing popup blocks).
+            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                try {
+                    if (webAuth != null) {
+                        webAuth.signIn(forceAccountPicker = forcePicker)
+                    } else {
+                        driveAuth.signIn()
+                    }
+                } finally {
+                    signingIn = false
+                }
+            }
+        }
+    }
 
     NoteeTheme(themeMode = if (isDark) ThemeMode.Dark else ThemeMode.Light) {
         Box(
@@ -152,25 +189,14 @@ fun WebAuthGate(
                     Spacer(modifier = Modifier.height(24.dp))
 
                     val isConfigured = account !is DriveAccount.NotSetUp
+                    val savedEmail = rememberedEmail
                     Button(
-                        onClick = {
-                            if (!signingIn && isConfigured) {
-                                signingIn = true
-                                // Launch UNDISPATCHED so GIS requestAccessToken() runs synchronously
-                                // inside the browser pointerup/click user gesture (preventing popup blocks).
-                                scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                    try {
-                                        driveAuth.signIn()
-                                    } finally {
-                                        signingIn = false
-                                    }
-                                }
-                            }
-                        },
+                        onClick = { triggerSignIn(false) },
                         enabled = isConfigured && gisReady && !signingIn,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp),
+                            .height(48.dp)
+                            .pointerHoverIcon(PointerIcon.Hand),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Notee.colors.accent,
@@ -193,8 +219,62 @@ fun WebAuthGate(
                             }
                         } else {
                             Text(
-                                text = stringResource(Res.string.web_auth_sign_in_button),
+                                text = if (savedEmail != null) {
+                                    stringResource(Res.string.web_auth_continue_as, savedEmail)
+                                } else {
+                                    stringResource(Res.string.web_auth_sign_in_button)
+                                },
                                 fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+
+                    if (savedEmail != null) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        TextButton(
+                            onClick = { triggerSignIn(true) },
+                            enabled = isConfigured && gisReady && !signingIn,
+                            modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.web_auth_use_another_account),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Notee.colors.textMuted,
+                            )
+                        }
+                    }
+
+                    if (webAuth != null && isConfigured) {
+                        Spacer(modifier = Modifier.height(if (savedEmail != null) 4.dp else 12.dp))
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .toggleable(
+                                    value = rememberDevice,
+                                    enabled = !signingIn,
+                                    role = Role.Checkbox,
+                                    onValueChange = { webAuth.setRememberDevice(it) },
+                                )
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Checkbox(
+                                checked = rememberDevice,
+                                onCheckedChange = null,
+                                colors = CheckboxDefaults.colors(
+                                    checkedColor = Notee.colors.accent,
+                                    checkmarkColor = Notee.colors.onAccent,
+                                    uncheckedColor = Notee.colors.textMuted,
+                                ),
+                            )
+                            Text(
+                                text = stringResource(Res.string.web_auth_remember_device),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Notee.colors.text,
                             )
                         }
                     }
@@ -217,7 +297,7 @@ fun WebAuthGate(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
                     Box(
                         modifier = Modifier
@@ -234,7 +314,10 @@ fun WebAuthGate(
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                     ) {
                         Text(
-                            text = stringResource(Res.string.web_auth_ram_notice),
+                            text = stringResource(
+                                if (rememberDevice) Res.string.web_auth_remember_notice
+                                else Res.string.web_auth_ram_notice
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = Notee.colors.textMuted,
                             textAlign = TextAlign.Center,
