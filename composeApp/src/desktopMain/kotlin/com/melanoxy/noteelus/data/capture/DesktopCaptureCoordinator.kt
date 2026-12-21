@@ -1249,6 +1249,36 @@ class DesktopCaptureCoordinator(
         }
     }
 
+    private fun editClipboardImage(entry: ClipboardEntry) {
+        if (entry.kind != ClipboardItemKind.IMAGE) return
+        val imageFile = clipboardStore.imageFileOf(entry) ?: return
+        scope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                val bytes = runCatching { imageFile.takeIf { it.isFile }?.readBytes() }.getOrNull()
+                    ?: return@withContext null
+                val dims = runCatching {
+                    org.jetbrains.skia.Image.makeFromEncoded(bytes).use { it.width to it.height }
+                }.getOrNull()
+                val w = (dims?.first ?: entry.imageWidth).coerceAtLeast(1)
+                val h = (dims?.second ?: entry.imageHeight).coerceAtLeast(1)
+                val base = imageFile.nameWithoutExtension.ifBlank { "clipboard-${entry.createdAtMs}" }
+                CapturedArtifact.Image(
+                    pngBytes = bytes,
+                    width = w,
+                    height = h,
+                    fileName = "$base.png",
+                )
+            } ?: return@launch
+            _uiState.update {
+                it.copy(
+                    expandedClipboardEntry = null,
+                    hudArtifact = null,
+                    editingArtifact = loaded,
+                )
+            }
+        }
+    }
+
     private suspend fun saveClipboardImageToFile(
         entry: ClipboardEntry,
         parentWindow: java.awt.Window?,
@@ -1632,6 +1662,7 @@ class DesktopCaptureCoordinator(
             },
             onSendToNoteelus = ::sendClipboardEntryToNoteelus,
             onSaveImageToFile = ::saveClipboardImageToFile,
+            onEditImage = ::editClipboardImage,
             onTogglePin = { entry -> clipboardStore.togglePin(entry.id) },
             onConfigureWindow = { platform.configureOverlayWindow("Aperçu presse-papiers étendu", isScreenOverlay = false) },
             onDismiss = {

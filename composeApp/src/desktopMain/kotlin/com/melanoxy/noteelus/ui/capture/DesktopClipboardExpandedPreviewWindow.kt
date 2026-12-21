@@ -61,6 +61,7 @@ import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ExternalLink
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pin
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.PinFilled
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
@@ -132,6 +133,7 @@ internal fun DesktopClipboardExpandedPreviewWindow(
     onCopyEntry: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
     onSendToNoteelus: (ClipboardEntry) -> Unit,
     onSaveImageToFile: suspend (ClipboardEntry, java.awt.Window?) -> Boolean,
+    onEditImage: (ClipboardEntry) -> Unit = {},
     onTogglePin: (ClipboardEntry) -> Unit,
     onConfigureWindow: () -> Unit = {},
     onDismiss: () -> Unit,
@@ -218,6 +220,7 @@ internal fun DesktopClipboardExpandedPreviewWindow(
                 onCopyEntry = onCopyEntry,
                 onSendToNoteelus = onSendToNoteelus,
                 onSaveImageToFile = { scope.launch { onSaveImageToFile(entry, hostWindow) } },
+                onEditImage = { onEditImage(entry) },
                 onTogglePin = onTogglePin,
                 onDismiss = onDismiss,
                 headerDragWrapper = { content ->
@@ -245,6 +248,7 @@ internal fun DesktopClipboardExpandedPreviewContent(
     onCopyEntry: (ClipboardEntry, plainTextOnly: Boolean) -> Unit = { _, _ -> },
     onSendToNoteelus: (ClipboardEntry) -> Unit = {},
     onSaveImageToFile: () -> Unit = {},
+    onEditImage: () -> Unit = {},
     onTogglePin: (ClipboardEntry) -> Unit = {},
     onDismiss: () -> Unit = {},
     headerDragWrapper: @Composable RowScope.(content: @Composable () -> Unit) -> Unit = { content ->
@@ -334,7 +338,13 @@ internal fun DesktopClipboardExpandedPreviewContent(
                     CaptureIconButton(
                         icon = ActionbarIconPack.Download,
                         tint = Notee.colors.textMuted,
+                        tooltip = "Enregistrer le fichier",
                         onClick = onSaveImageToFile,
+                    )
+                    ExpandedActionPill(
+                        label = "Éditer",
+                        icon = ActionbarIconPack.Pencil,
+                        onClick = onEditImage,
                     )
                 }
                 ExpandedActionPill(
