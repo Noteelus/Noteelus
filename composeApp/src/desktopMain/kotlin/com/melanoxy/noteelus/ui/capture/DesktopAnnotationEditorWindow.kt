@@ -11,10 +11,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,12 +25,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -38,6 +43,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
@@ -68,6 +74,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -91,6 +98,8 @@ import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.components.items.mediaEditor.MediaEditorDialog
 import com.melanoxy.noteelus.ui.components.items.mediaEditor.MediaEditorSource
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
@@ -152,6 +161,7 @@ internal fun DesktopAnnotationEditorWindow(
     videoPlayer: VideoPlayer?,
     storage: FileStorageManager,
     vaultState: StateFlow<VaultState>?,
+    onSaveImageToFile: suspend (artifact: CapturedArtifact.Image, parentWindow: java.awt.Window?) -> Boolean = { _, _ -> false },
     onApplyImage: (ByteArray, width: Int, height: Int) -> Unit,
     onApplyVideo: (newPath: String) -> Unit,
     onConfigureWindow: (String) -> Unit = {},
@@ -231,7 +241,67 @@ internal fun DesktopAnnotationEditorWindow(
     var showCropRotate by remember { mutableStateOf(false) }
     var cropInputBytes by remember(imageArtifact) { mutableStateOf<ByteArray?>(null) }
     var isApplying by remember(imageArtifact) { mutableStateOf(false) }
+    var isSavingToFile by remember(imageArtifact) { mutableStateOf(false) }
+    var justSavedToFile by remember(imageArtifact) { mutableStateOf(false) }
+    var hostWindow by remember(imageArtifact) { mutableStateOf<java.awt.Window?>(null) }
     val editorScope = rememberCoroutineScope()
+
+    LaunchedEffect(justSavedToFile) {
+        if (justSavedToFile) {
+            delay(1_800L)
+            justSavedToFile = false
+        }
+    }
+
+    fun saveCurrentImageToFile() {
+        if (isApplying || isSavingToFile) return
+        isSavingToFile = true
+        val snapshotPng = currentPng
+        val snapshotAnns = annotations.toList()
+        val parentWin = hostWindow
+        editorScope.launch {
+            try {
+                val rendered = withContext(Dispatchers.Default) {
+                    val baked = ScreenshotAnnotationRenderer.renderToPng(snapshotPng, snapshotAnns)
+                    val dims = runCatching { SkiaImage.makeFromEncoded(baked).use { it.width to it.height } }.getOrNull()
+                    CapturedArtifact.Image(
+                        pngBytes = baked,
+                        width = dims?.first ?: imageArtifact.width,
+                        height = dims?.second ?: imageArtifact.height,
+                        fileName = imageArtifact.fileName,
+                        extension = imageArtifact.extension,
+                        isScrollCapture = imageArtifact.isScrollCapture,
+                    )
+                }
+                val saved = onSaveImageToFile(rendered, parentWin)
+                if (saved) {
+                    justSavedToFile = true
+                }
+                runCatching {
+                    parentWin?.toFront()
+                    parentWin?.requestFocus()
+                }
+            } finally {
+                isSavingToFile = false
+            }
+        }
+    }
+
+    fun applyCurrentImage() {
+        if (isApplying || isSavingToFile) return
+        isApplying = true
+        val snapshotPng = currentPng
+        val snapshotAnns = annotations.toList()
+        editorScope.launch {
+            val result = withContext(Dispatchers.Default) {
+                val baked = ScreenshotAnnotationRenderer.renderToPng(snapshotPng, snapshotAnns)
+                val dims = runCatching { SkiaImage.makeFromEncoded(baked).use { it.width to it.height } }.getOrNull()
+                Triple(baked, dims?.first ?: imageArtifact.width, dims?.second ?: imageArtifact.height)
+            }
+            isApplying = false
+            onApplyImage(result.first, result.second, result.third)
+        }
+    }
 
     val baseBitmap = remember(currentPng) {
         runCatching { SkiaImage.makeFromEncoded(currentPng).use { it.toComposeImageBitmap() } }.getOrNull()
@@ -338,6 +408,10 @@ internal fun DesktopAnnotationEditorWindow(
                 ev.key == Key.V && (ev.isMetaPressed || ev.isCtrlPressed) && pendingTextPos == null -> {
                     pasteClipboardImageAsOverlay()
                 }
+                ev.key == Key.S && (ev.isMetaPressed || ev.isCtrlPressed) && pendingTextPos == null -> {
+                    saveCurrentImageToFile()
+                    true
+                }
                 ev.key == Key.Z && (ev.isMetaPressed || ev.isCtrlPressed) && pendingTextPos == null -> {
                     if (ev.isShiftPressed) {
                         if (redoStack.isNotEmpty()) annotations.add(redoStack.removeAt(redoStack.lastIndex))
@@ -353,6 +427,7 @@ internal fun DesktopAnnotationEditorWindow(
             }
         },
     ) {
+        SideEffect { hostWindow = window }
         LaunchedEffect(window, hiddenForSubCapture) {
             if (!hiddenForSubCapture) {
                 onConfigureWindow("Annoter la capture")
@@ -427,10 +502,9 @@ internal fun DesktopAnnotationEditorWindow(
                         .captureWindowShadow(14.dp, Notee.colors.isDark)
                         .clip(shape)
                         .background(Notee.colors.cardBg)
-                        .border(1.dp, Notee.colors.borderSoft, shape)
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                        .border(1.dp, Notee.colors.borderSoft, shape),
                 ) {
+                    WindowDraggableArea(modifier = Modifier.fillMaxWidth().height(12.dp))
                     AnnotationEditorToolbar(
                         activeTool = activeTool,
                         onSelectTool = { tool ->
@@ -459,7 +533,7 @@ internal fun DesktopAnnotationEditorWindow(
                             if (annotations.isEmpty()) {
                                 cropInputBytes = currentPng
                                 showCropRotate = true
-                            } else if (!isApplying) {
+                            } else if (!isApplying && !isSavingToFile) {
                                 isApplying = true
                                 val snapshotPng = currentPng
                                 val snapshotAnns = annotations.toList()
@@ -473,13 +547,25 @@ internal fun DesktopAnnotationEditorWindow(
                                 }
                             }
                         },
+                        dragArea = {
+                            WindowDraggableArea(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(30.dp),
+                            ) {
+                                AnnotationDragHandlePill()
+                            }
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp),
                     )
+                    WindowDraggableArea(modifier = Modifier.fillMaxWidth().height(10.dp))
 
                     // Canvas workspace (supports drawing, step badges, AND multi-screenshot montage!)
                     BoxWithConstraints(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
+                            .padding(horizontal = 12.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(Notee.colors.insetBg)
                             .border(1.dp, Notee.colors.borderSoft, RoundedCornerShape(10.dp)),
@@ -857,7 +943,9 @@ internal fun DesktopAnnotationEditorWindow(
                             pendingTextPos = null
                         }
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 12.dp, end = 12.dp, top = 10.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -895,39 +983,28 @@ internal fun DesktopAnnotationEditorWindow(
                         }
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        val footerHint = when {
-                            selectedItemId != null -> "Glisser pour déplacer · Coins pour redimensionner · Suppr pour retirer"
-                            activeTool == AnnotationTool.STEP_BADGE -> "Cliquez pour placer un numéro (1, 2, 3…)"
-                            else -> "${annotations.size} élément(s) · ⌘V pour coller une image"
-                        }
-                        Text(
-                            text = footerHint,
-                            style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textFaded),
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SmallActionChip("Fermer", isActive = false, onClick = onDismiss)
-                            SmallActionChip(if (isApplying) "Rendu…" else "Appliquer", isActive = true) {
-                                if (isApplying) return@SmallActionChip
-                                isApplying = true
-                                val snapshotPng = currentPng
-                                val snapshotAnns = annotations.toList()
-                                editorScope.launch {
-                                    val result = withContext(Dispatchers.Default) {
-                                        val baked = ScreenshotAnnotationRenderer.renderToPng(snapshotPng, snapshotAnns)
-                                        val dims = runCatching { SkiaImage.makeFromEncoded(baked).use { it.width to it.height } }.getOrNull()
-                                        Triple(baked, dims?.first ?: imageArtifact.width, dims?.second ?: imageArtifact.height)
-                                    }
-                                    isApplying = false
-                                    onApplyImage(result.first, result.second, result.third)
-                                }
-                            }
-                        }
+                    WindowDraggableArea(modifier = Modifier.fillMaxWidth().height(10.dp))
+                    val footerHint = when {
+                        selectedItemId != null -> "Glisser pour déplacer · Coins pour redimensionner · Suppr pour retirer"
+                        activeTool == AnnotationTool.STEP_BADGE -> "Cliquez pour placer un numéro (1, 2, 3…)"
+                        else -> "${annotations.size} élément(s) · ⌘V pour coller une image"
                     }
+                    AnnotationEditorFooter(
+                        hint = footerHint,
+                        isApplying = isApplying,
+                        isSavingToFile = isSavingToFile,
+                        justSavedToFile = justSavedToFile,
+                        onSaveToFile = ::saveCurrentImageToFile,
+                        onDismiss = onDismiss,
+                        onApply = ::applyCurrentImage,
+                        dragWrapper = { content ->
+                            WindowDraggableArea(modifier = Modifier.weight(1f)) {
+                                content()
+                            }
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
+                    WindowDraggableArea(modifier = Modifier.fillMaxWidth().height(12.dp))
                 }
             }
         }
@@ -948,11 +1025,15 @@ internal fun AnnotationEditorToolbar(
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onCrop: () -> Unit,
+    dragArea: @Composable RowScope.() -> Unit = {
+        Box(modifier = Modifier.weight(1f).height(30.dp)) {
+            AnnotationDragHandlePill()
+        }
+    },
     modifier: Modifier = Modifier,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Left: selection + drawing tools + step badges + add screenshot
@@ -1009,6 +1090,9 @@ internal fun AnnotationEditorToolbar(
                 onClick = onAddScreenshot,
             )
         }
+
+        // Center: draggable handle area for moving the undecorated editor window
+        dragArea()
 
         // Right: stroke thickness + color swatches + undo/redo/crop icons
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1092,6 +1176,91 @@ internal fun AnnotationEditorToolbar(
                 isActive = false,
                 onClick = onCrop,
             )
+        }
+    }
+}
+
+@Composable
+internal fun AnnotationDragHandlePill(modifier: Modifier = Modifier) {
+    BoxWithConstraints(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (maxWidth >= 52.dp) {
+            Box(
+                modifier = Modifier
+                    .width(36.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Notee.colors.border),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun AnnotationEditorFooter(
+    hint: String,
+    isApplying: Boolean,
+    isSavingToFile: Boolean,
+    justSavedToFile: Boolean,
+    onSaveToFile: () -> Unit,
+    onDismiss: () -> Unit,
+    onApply: () -> Unit,
+    dragWrapper: @Composable RowScope.(@Composable () -> Unit) -> Unit = { content ->
+        Box(modifier = Modifier.weight(1f)) { content() }
+    },
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        dragWrapper {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 26.dp)
+                    .padding(end = 10.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text(
+                    text = hint,
+                    style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textFaded),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            NoteeTooltip(
+                labelResourceId = null,
+                label = "Enregistrer sur l'ordinateur (⌘S)",
+            ) {
+                CapturePillButton(
+                    label = when {
+                        isSavingToFile -> "Enregistrement…"
+                        justSavedToFile -> "Enregistré"
+                        else -> "Enregistrer…"
+                    },
+                    icon = ActionbarIconPack.Download,
+                    iconSize = 13.dp,
+                    spacing = 5.dp,
+                    cornerRadius = 6.dp,
+                    enabled = !isApplying && !isSavingToFile,
+                    backgroundColor = if (justSavedToFile) Notee.colors.accent.copy(alpha = 0.14f) else Notee.colors.insetBg,
+                    hoverBackgroundColor = if (justSavedToFile) Notee.colors.accent.copy(alpha = 0.20f) else Notee.colors.menuLit,
+                    borderColor = if (justSavedToFile) Notee.colors.accent.copy(alpha = 0.55f) else Notee.colors.border,
+                    contentColor = if (justSavedToFile) Notee.colors.accent else Notee.colors.text,
+                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp),
+                    onClick = onSaveToFile,
+                )
+            }
+            SmallActionChip("Fermer", isActive = false, onClick = onDismiss)
+            SmallActionChip(if (isApplying) "Rendu…" else "Appliquer", isActive = true, onClick = onApply)
         }
     }
 }

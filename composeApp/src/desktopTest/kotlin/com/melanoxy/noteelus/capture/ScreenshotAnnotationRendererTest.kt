@@ -22,6 +22,7 @@ import com.melanoxy.noteelus.data.capture.ScreenshotAnnotationRenderer
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.ui.capture.AnnotationEditorFooter
 import com.melanoxy.noteelus.ui.capture.AnnotationEditorToolbar
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
@@ -191,7 +192,7 @@ class ScreenshotAnnotationRendererTest {
 
     @Test
     fun rendersLightAndDarkAnnotationToolbarPreview() {
-        val scene = ImageComposeScene(width = 1760, height = 340, density = Density(2f)) {
+        val scene = ImageComposeScene(width = 1760, height = 520, density = Density(2f)) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -205,13 +206,14 @@ class ScreenshotAnnotationRendererTest {
                     accent = AccentColor.Coral,
                 ) {
                     val shape = RoundedCornerShape(12.dp)
-                    Box(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(shape)
                             .background(Notee.colors.cardBg)
                             .border(1.dp, Notee.colors.borderSoft, shape)
                             .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         AnnotationEditorToolbar(
                             activeTool = AnnotationTool.ARROW,
@@ -227,6 +229,15 @@ class ScreenshotAnnotationRendererTest {
                             onRedo = {},
                             onCrop = {},
                         )
+                        AnnotationEditorFooter(
+                            hint = "2 élément(s) · ⌘V pour coller une image",
+                            isApplying = false,
+                            isSavingToFile = false,
+                            justSavedToFile = false,
+                            onSaveToFile = {},
+                            onDismiss = {},
+                            onApply = {},
+                        )
                     }
                 }
                 NoteeTheme(
@@ -235,13 +246,14 @@ class ScreenshotAnnotationRendererTest {
                     accent = AccentColor.Coral,
                 ) {
                     val shape = RoundedCornerShape(12.dp)
-                    Box(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(shape)
                             .background(Notee.colors.cardBg)
                             .border(1.dp, Notee.colors.borderSoft, shape)
                             .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         AnnotationEditorToolbar(
                             activeTool = AnnotationTool.STEP_BADGE,
@@ -256,6 +268,15 @@ class ScreenshotAnnotationRendererTest {
                             onUndo = {},
                             onRedo = {},
                             onCrop = {},
+                        )
+                        AnnotationEditorFooter(
+                            hint = "0 élément(s) · ⌘V pour coller une image",
+                            isApplying = false,
+                            isSavingToFile = false,
+                            justSavedToFile = true,
+                            onSaveToFile = {},
+                            onDismiss = {},
+                            onApply = {},
                         )
                     }
                 }

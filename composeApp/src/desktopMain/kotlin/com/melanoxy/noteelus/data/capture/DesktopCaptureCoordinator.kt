@@ -1182,11 +1182,12 @@ class DesktopCaptureCoordinator(
     private suspend fun saveArtifactToFile(
         artifact: CapturedArtifact,
         parentWindow: java.awt.Window?,
+        ownerWindowTitle: String = "Aperçu capture",
     ): Boolean {
         val baseName = artifact.fileName.substringBeforeLast('.').ifBlank { "capture" }
         val platformSettings = parentWindow?.let { FileKitPlatformSettings(it) }
         val saved = try {
-            platform.setOverlayModalChildActive("Aperçu capture", true)
+            platform.setOverlayModalChildActive(ownerWindowTitle, true)
             when (artifact) {
                 is CapturedArtifact.Image -> FileKit.saveFile(
                     bytes = artifact.pngBytes,
@@ -1215,7 +1216,7 @@ class DesktopCaptureCoordinator(
                 }
             }
         } finally {
-            platform.setOverlayModalChildActive("Aperçu capture", false)
+            platform.setOverlayModalChildActive(ownerWindowTitle, false)
         }
         if (saved != null) {
             showToast(-1L, "", "Fichier enregistré : ${saved.file.name}")
@@ -1785,6 +1786,13 @@ class DesktopCaptureCoordinator(
             videoPlayer = videoPlayer,
             storage = storage,
             vaultState = vault?.state,
+            onSaveImageToFile = { renderedArtifact, parentWindow ->
+                saveArtifactToFile(
+                    artifact = renderedArtifact,
+                    parentWindow = parentWindow,
+                    ownerWindowTitle = "Annoter la capture",
+                )
+            },
             onApplyImage = { newPng, w, h ->
                 val cur = state.editingArtifact as? CapturedArtifact.Image
                 val updated = CapturedArtifact.Image(
