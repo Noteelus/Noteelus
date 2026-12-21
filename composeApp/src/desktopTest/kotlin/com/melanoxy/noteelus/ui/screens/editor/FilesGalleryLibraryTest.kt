@@ -26,6 +26,7 @@ import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.a11y_gallery_back
 import noteelus.composeapp.generated.resources.a11y_gallery_close
+import noteelus.composeapp.generated.resources.a11y_gallery_file_menu
 import noteelus.composeapp.generated.resources.action_item_files
 import noteelus.composeapp.generated.resources.composition_large_close
 import noteelus.composeapp.generated.resources.dialog_box_confirm_add_new_files
@@ -394,17 +395,25 @@ class FilesGalleryLibraryTest {
             app.waitUntil("long-press opened the zip") { app.fileOpener.opened.size > beforeZipCount }
             assertTrue(screen.texts.none { it.first == "Voyage" }, "long-press on zip did not select it")
 
-            // 6. Hovering a picture reveals its 1-click open button, which opens large without selecting
+            // 6. Hovering a picture reveals its vertical three-dots menu below the selection circle (no extra expand button),
+            // and its « Agrandir » action opens large without selecting
             val photoBounds = checkNotNull(screen.boundsOf(tileNamed("Plage du sud")))
             screen.hoverAt(photoBounds.center.x, photoBounds.center.y)
-            app.waitUntil("hover open button appears") { screen.boundsOf(described("Agrandir")) != null }
-            screen.clickOn(described("Agrandir"))
-            app.waitUntil("hover button opened large view") { screen.isLargeShown() }
+            val menuLabel = getString(Res.string.a11y_gallery_file_menu)
+            app.waitUntil("hover menu button appears") { screen.boundsOf(described(menuLabel)) != null }
+            screen.showTheAnimationsToTheEnd()
+            assertNull(screen.boundsOf(described("Agrandir")), "redundant hover expand button should not appear")
+            val menuBounds = checkNotNull(screen.boundsOf(described(menuLabel)))
+            assertTrue(menuBounds.top >= photoBounds.top + 26f, "menu button should sit below selection circle: menu=$menuBounds tile=$photoBounds")
+            screen.clickOn(described(menuLabel))
+            app.waitUntil("open action appears in tile menu") { screen.boundsOf(hasText("Agrandir")) != null }
+            screen.clickOn(hasText("Agrandir"))
+            app.waitUntil("menu open action opened large view") { screen.isLargeShown() }
             screen.showTheAnimationsToTheEnd()
             assertTrue(screen.texts.any { "4 / 4" in it.first })
             screen.pressKey(Key.Escape)
             app.waitUntil("large view closed") { !screen.isLargeShown() }
-            assertTrue(screen.texts.none { it.first == "Voyage" }, "hover open button did not select the tile")
+            assertTrue(screen.texts.none { it.first == "Voyage" }, "opening via tile menu did not select the tile")
         }
     }
 

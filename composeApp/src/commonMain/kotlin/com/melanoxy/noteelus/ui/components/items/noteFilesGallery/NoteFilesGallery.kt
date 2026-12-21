@@ -63,6 +63,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -1366,7 +1367,7 @@ private fun MosaicTile(
     onTap: () -> Unit,
     // The library's: a press held on any media or document opens it large (or in its viewer)
     onLongPressOpen: (() -> Unit)? = null,
-    // Direct 1-click open/enlarge action on hover without selecting the tile
+    // Open/enlarge action exposed inside the tile's vertical three-dots menu (without selecting the tile)
     onOpenButton: (() -> Unit)? = null,
     showsItsLock: Boolean = false,
     lanPeers: List<LanPeer> = emptyList(),
@@ -1377,7 +1378,7 @@ private fun MosaicTile(
     val tileInteraction = remember { MutableInteractionSource() }
     val isHovered by hoverInteraction.collectIsHoveredAsState()
     var menuOpen by remember(file.storedName) { mutableStateOf(false) }
-    val hasContextMenu = onEmailFiles != null || (lanPeers.isNotEmpty() && onSendLanPeer != null)
+    val hasContextMenu = onOpenButton != null || onEmailFiles != null || (lanPeers.isNotEmpty() && onSendLanPeer != null)
     val spoken = spokenOf(file)
     val shape = RoundedCornerShape(CornerShapeMinSize)
     val inset by animateDpAsState(if (isChosen) 6.dp else 0.dp, tween(durationMillis = 140))
@@ -1387,8 +1388,8 @@ private fun MosaicTile(
     val isPointedAt = isHovered || isCurrent || isChosen
     // At rest a picture says the words written for it, or its name: never its bare kind
     val saysItsWords = isPointedAt || (saysWordsAtRest && (file.caption != null || file.name != null))
-    // Outer non-merged Box holds hover state across both the tile and its hover open button,
-    // keeping TileOpenButton semantically separate from the tile's checkbox/long-press target.
+    // Outer non-merged Box holds hover state across both the tile and its menu button,
+    // keeping the three-dots menu semantically separate from the tile's checkbox/long-press target.
     Box(
         modifier = Modifier
             .size(width, height)
@@ -1542,22 +1543,13 @@ private fun MosaicTile(
             }
         }
         val checkBadgeShown = isChosen || isHovered || (hasAPointer && menuOpen)
-        val menuEndPad by animateDpAsState(if (checkBadgeShown) 30.dp else 6.dp, tween(durationMillis = 120))
-        val menuTopPad by animateDpAsState(if (checkBadgeShown) 5.dp else 6.dp, tween(durationMillis = 120))
-        if (hasAPointer && isHovered && onOpenButton != null) {
-            TileOpenButton(
-                kind = file.kind,
-                isOnCard = isACard,
-                onClick = onOpenButton,
-                modifier = Modifier.align(Alignment.TopEnd).padding(top = 5.dp, end = if (hasContextMenu) 54.dp else 30.dp),
-            )
-        }
+        val menuTopPad by animateDpAsState(if (checkBadgeShown) 30.dp else 6.dp, tween(durationMillis = 120))
         if (hasContextMenu && (!hasAPointer || isHovered || menuOpen)) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = menuTopPad, end = menuEndPad)
-                    .size(22.dp)
+                    .padding(top = menuTopPad, end = 6.dp)
+                    .size(width = 20.dp, height = 22.dp)
                     .clip(RoundedCornerShape(6.dp))
                     .background(if (isACard) Notee.colors.dialogBg.copy(alpha = 0.92f) else Color.Black.copy(alpha = 0.56f))
                     .border(1.dp, if (isACard) Notee.colors.border else Color.White.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
@@ -1569,7 +1561,7 @@ private fun MosaicTile(
                     imageVector = ActionbarIconPack.Dots,
                     contentDescription = stringResource(Res.string.a11y_gallery_file_menu),
                     tint = if (isACard) Notee.colors.icon else Color.White,
-                    modifier = Modifier.size(13.dp),
+                    modifier = Modifier.size(13.dp).rotate(90f),
                 )
             }
         }
@@ -1599,53 +1591,6 @@ private fun MosaicTile(
                 entries = entries,
             )
         }
-    }
-}
-
-@Composable
-private fun TileOpenButton(
-    kind: GalleryKind,
-    isOnCard: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val isHovered by interaction.collectIsHoveredAsState()
-    val colors = Notee.colors
-    val label = stringResource(openActionLabelOf(kind))
-    val bg = when {
-        isHovered -> colors.accent
-        isOnCard -> colors.dialogBg.copy(alpha = 0.92f)
-        else -> Color.Black.copy(alpha = 0.56f)
-    }
-    val borderColor = when {
-        isHovered -> colors.accent
-        isOnCard -> colors.border
-        else -> Color.White.copy(alpha = 0.45f)
-    }
-    val tint = when {
-        isHovered -> colors.onAccent
-        isOnCard -> colors.icon
-        else -> Color.White
-    }
-    Box(
-        modifier = modifier
-            .size(22.dp)
-            .clip(CircleShape)
-            .background(bg)
-            .border(1.dp, borderColor, CircleShape)
-            .hoverable(interaction)
-            .pointerHoverIcon(PointerIcon.Hand)
-            .semantics { contentDescription = label }
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = openActionIconOf(kind),
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(if (kind == GalleryKind.Sound) 14.dp else 13.dp),
-        )
     }
 }
 
