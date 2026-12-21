@@ -1447,7 +1447,8 @@ private fun MosaicTile(
                 file.isBroken -> Box(Modifier.fillMaxSize().border(1.5.dp, Notee.colors.error.copy(alpha = 0.65f), shape))
                 else -> Box(Modifier.fillMaxSize().border(1.dp, edge(), shape))
             }
-            CheckBadge(isChosen = isChosen, isShown = isChosen || isHovered, Modifier.align(Alignment.TopEnd).padding(6.dp))
+            val checkBadgeShown = isChosen || isHovered || (hasAPointer && menuOpen)
+            CheckBadge(isChosen = isChosen, isShown = checkBadgeShown, Modifier.align(Alignment.TopEnd).padding(6.dp))
             // Top-start stacked badges: padlock (sealed), alert badges (ONLY on corrupted/missing/unused/duplicates),
             // subtle cloud (online-only), and semantic modality badge. Healthy used tiles stay completely clean.
             val hasMediaCornerBadge = !isDiagnosticCard && (file.kind == GalleryKind.Gif || file.kind == GalleryKind.Video || isPdfThumb)
@@ -1540,6 +1541,9 @@ private fun MosaicTile(
                 }
             }
         }
+        val checkBadgeShown = isChosen || isHovered || (hasAPointer && menuOpen)
+        val menuEndPad by animateDpAsState(if (checkBadgeShown) 30.dp else 6.dp, tween(durationMillis = 120))
+        val menuTopPad by animateDpAsState(if (checkBadgeShown) 5.dp else 6.dp, tween(durationMillis = 120))
         if (hasAPointer && isHovered && onOpenButton != null) {
             TileOpenButton(
                 kind = file.kind,
@@ -1552,7 +1556,7 @@ private fun MosaicTile(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 5.dp, end = 30.dp)
+                    .padding(top = menuTopPad, end = menuEndPad)
                     .size(22.dp)
                     .clip(RoundedCornerShape(6.dp))
                     .background(if (isACard) Notee.colors.dialogBg.copy(alpha = 0.92f) else Color.Black.copy(alpha = 0.56f))
