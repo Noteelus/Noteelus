@@ -26,8 +26,8 @@ android {
         applicationId = "com.melanoxy.noteelus"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 263
-        versionName = "1.0.262"
+        versionCode = 264
+        versionName = "1.0.263"
     }
     signingConfigs {
         if (hasReleaseKeystore) {
