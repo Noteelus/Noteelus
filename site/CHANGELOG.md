@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.260] - 2026-12-21
+- Fixed the three-dots (`•••`) menu button on **Files (`Fichiers`)** gallery tiles sitting shifted inward on touch/mobile when unselected; it now aligns flush top-right and slides smoothly beside the selection badge when selected or hovered.
+- Improved **Noteelus Anywhere** (`/anywhere/`) sign-in persistence: page reloads stay signed in via tab-scoped `sessionStorage`, and an optional **Remember this device** toggle (off by default) keeps your temporary token across tabs and enables 1-click **Continue as…** reconnects without re-picking your Google account.
+
 ## [1.0.259] - 2026-12-21
 - Fixed the **Files (`Fichiers`)** gallery flagging active whiteboard `.noteeboard` files and board-embedded images as unused `0 note` remnants; whiteboards now link cleanly to their note, display the board or note title instead of `fichier.noteeboard`, and hide the external Open action on raw `.noteeboard` files.
 - Hardened remnant cleanup in **Files (`Fichiers`)** so local reference and safety checks always complete before trashing any remote Google Drive copy, preventing partial Drive deletions on protected files.

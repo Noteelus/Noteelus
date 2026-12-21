@@ -8,6 +8,13 @@
   <updated>2026-12-21T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.260</id>
+    <title>Noteelus v1.0.260</title>
+    <updated>2026-12-21T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.260"/>
+    <summary type="text">- Fixed the three-dots (•••) menu button on Files (Fichiers) gallery tiles sitting shifted inward on touch/mobile when unselected; it now aligns flush top-right and slides smoothly beside the selection badge when selected or hovered. - Improved Noteelus Anywhere (/anywhere/) sign-in persistence: page reloads stay signed in via tab-scoped sessionStorage, and an optional Remember this device toggle (off by default) keeps your temporary token across tabs and enables 1-click Continue as… reconnects without re-picking your Google account.</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.259</id>
     <title>Noteelus v1.0.259</title>
     <updated>2026-12-21T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-16T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.225"/>
     <summary type="text">- Fixed Google Tasks sync so deleting a duplicate remote task rebinds to the surviving copy (with canonical smallest-ID convergence across devices) and never soft-deletes local Agenda tasks that hold subtasks or Noteelus links. - Removed legacy and backward-compatibility sync workarounds from Google Tasks, Google Calendar task reminders, and Agenda Drive sync for a simpler, direct pipeline. - Added optional subtasks support to the Noteelus MCP add_agenda_task and update_agenda_task tools.</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.224</id>
-    <title>Noteelus v1.0.224</title>
-    <updated>2026-12-16T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.224"/>
-    <summary type="text">- Fixed Google Tasks and Google Calendar sync duplicating tasks and task-reminder alerts across devices by syncing Google Tasks mappings via Google Drive (agenda.json), automatically deduplicating and cleaning up duplicate remote Google Tasks and phantom top-level subtask imports, and using deterministic base32hex event IDs (with HTTP 409 fallback) for Google Calendar task reminders. - Stopped registering notifications retroactively on pre-existing Agenda tasks, subtasks, and synced Google Calendar events via Room schema v28 (MIGRATION_27_28): reminders are now enabled by default only when add</summary>
   </entry>
 </feed>
