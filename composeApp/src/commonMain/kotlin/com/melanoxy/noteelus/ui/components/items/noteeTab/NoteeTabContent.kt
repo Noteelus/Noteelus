@@ -226,12 +226,23 @@ fun NoteeTabContent(
 
         // Before the buttons at the top right
         if (withDriveWarning) {
-            DriveWarning(modifier = Modifier.padding(start = SmallPadding, end = SmallPadding, bottom = SmallPadding), buttonSize = DefaultBarSize)
+            DriveWarning(
+                modifier = if (isDesktop) {
+                    Modifier.align(Alignment.CenterVertically).padding(horizontal = SmallPadding)
+                } else {
+                    Modifier.padding(start = SmallPadding, end = SmallPadding, bottom = SmallPadding)
+                },
+                buttonSize = DefaultBarSize,
+            )
         }
 
         if (showAdditionalOptions) {
             AdditionalTabOptionContent(
-                modifier = Modifier.padding(bottom = SmallPadding),
+                modifier = if (isDesktop) {
+                    Modifier.align(Alignment.CenterVertically)
+                } else {
+                    Modifier.padding(bottom = SmallPadding)
+                },
                 onAdditionalTabAction = noteeTabUiState.onAdditionalTabAction,
                 isMinimal = isMinimal,
             )

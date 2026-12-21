@@ -149,6 +149,31 @@ class TabBarButtonsTest {
     fun theNewNoteButtonInTheDarkTheme() = checkTheNewNoteButton(ThemeMode.Dark, darkNoteeColors(DarkBackground.Graphite))
 
     @Test
+    fun theMaximizeIconIsVerticallyCenteredWithTheTabs() {
+        val maximizeLabel = runBlocking { getString(Res.string.a11y_icon_maximize_minimize) }
+        val scene = scene(ThemeMode.Dark)
+        try {
+            fun isTab(node: SemanticsNode) =
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Courses" } == true
+            fun isMaximize(node: SemanticsNode) =
+                node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(maximizeLabel) == true
+
+            waitFor("the tab and maximize icon are laid out") {
+                scene.renderFrame()
+                scene.boundsOf(::isTab)?.isEmpty == false && scene.boundsOf(::isMaximize)?.isEmpty == false
+            }
+            val tab = scene.boundsOf(::isTab)!!
+            val maximize = scene.boundsOf(::isMaximize)!!
+            assertTrue(
+                abs(maximize.center.y - tab.center.y) <= 1f,
+                "maximize center.y (${maximize.center.y}) should match tab center.y (${tab.center.y})",
+            )
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
     fun theMaximizeIconIsGreyAtRestAndBlackOnHoverAndWhileAnimating() {
         actions.clear()
         val maximizeLabel = runBlocking { getString(Res.string.a11y_icon_maximize_minimize) }
