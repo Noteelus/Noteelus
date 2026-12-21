@@ -114,6 +114,7 @@ class RecoverFilesDialogTest {
             override suspend fun probeRemoteDamagedSealedFiles(
                 containerUuid: String,
                 onProgress: (done: Int, total: Int) -> Unit,
+                onRemoteRepaired: (Int) -> Unit,
             ): Set<String> {
                 emitProgress = onProgress
                 probeStarted.complete(Unit)

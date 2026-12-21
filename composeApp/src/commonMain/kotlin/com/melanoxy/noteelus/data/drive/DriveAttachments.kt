@@ -1422,6 +1422,8 @@ internal class DriveAttachments(
                     }
                 }
 
+                var otherCopiesCount = 0
+                var trashedCopiesCount = 0
                 try {
                     if (folderId != null) {
                         val cachedCopies = allCachedSealed
@@ -1445,6 +1447,43 @@ internal class DriveAttachments(
                                     openedCleanly = true
                                     break
                                 }
+                            }
+                        }
+                    }
+                    // Cross-folder fallback: a valid copy sealed under this container's current key
+                    // may sit in another Drive folder (e.g. duplicated container folder).
+                    if (!openedCleanly) {
+                        val otherCopies = runCatching { drive.listSealedFileCopiesByUuid(fileUuid) }
+                            .getOrDefault(emptyList())
+                            .filter { !it.trashed && it.id !in triedIds }
+                            .sortedWith(copyOrder)
+                        otherCopiesCount = otherCopies.size
+                        if (otherCopies.isNotEmpty()) {
+                            upsertRemoteCached(otherCopies.map { it.toRemoteEntity(accountKey) })
+                        }
+                        for (candidate in otherCopies) {
+                            if (trySealedCopy(candidate)) {
+                                openedCleanly = true
+                                break
+                            }
+                        }
+                    }
+                    // Drive Trash fallback: if a valid copy in this container's folder was accidentally
+                    // trashed while an unreadable/old-key copy stayed live, restore and use it.
+                    if (!openedCleanly && folderId != null) {
+                        val trashedCopies = runCatching { drive.listTrashedSealedFiles(folderId) }
+                            .getOrDefault(emptyList())
+                            .filter { it.appProperties[DRIVE_STORED_NAME] == fileUuid && it.id !in triedIds }
+                            .sortedWith(copyOrder)
+                        trashedCopiesCount = trashedCopies.size
+                        for (candidate in trashedCopies) {
+                            if (trySealedCopy(candidate)) {
+                                runCatching {
+                                    val restored = drive.trash(candidate.id, trashed = false)
+                                    upsertRemoteCached(restored)
+                                }
+                                openedCleanly = true
+                                break
                             }
                         }
                     }
@@ -1491,7 +1530,7 @@ internal class DriveAttachments(
                 if (sawAnySealed) {
                     currentVault.reportDamagedFile(sealedContainerUuid, name)
                     platformLogMediaDiagnostic(
-                        "fetchTemp sealed failed: name=$name folderId=${folderId?.take(8)} copies=${triedIds.size} [${attemptDiagnostics.joinToString("; ")}]"
+                        "fetchTemp sealed failed: name=$name folderId=${folderId?.take(8)} copies=${triedIds.size} other=$otherCopiesCount trash=$trashedCopiesCount [${attemptDiagnostics.joinToString("; ")}]"
                     )
                     AppDiagnostics.recordError(
                         tag = "drive",
@@ -2321,19 +2360,25 @@ internal class DriveAttachments(
     suspend fun probeRemoteDamagedSealedFiles(
         containerUuid: String,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+        onRemoteRepaired: (Int) -> Unit = {},
     ): Set<String> {
         val vault = vault ?: return emptySet()
         val files = vault.sealedFiles ?: return emptySet()
-        val folderId = sealedDao?.sealedSyncRow(SEALED_CONTAINER, containerUuid)?.fileId ?: return emptySet()
+        val folderId = sealedDao?.sealedSyncRow(SEALED_CONTAINER, containerUuid, accountKey)?.fileId
+            ?: sealedDao?.allSealedSyncRowsOfKind(SEALED_CONTAINER)
+                ?.firstOrNull { it.uuid == containerUuid && it.fileId != null }
+                ?.fileId
+            ?: return emptySet()
         if (!vault.isOpen(containerUuid)) return emptySet()
         val localUuids = files.sealedFileUuids(containerUuid)
         val remoteFiles = runCatching { drive.listSealedFiles() }.getOrDefault(emptyList())
-            .filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] != null }
+            .filter { !it.trashed && folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] != null }
             .groupBy { it.appProperties.getValue(DRIVE_STORED_NAME) }
-        val toProbe = remoteFiles.entries.filter { (fileUuid, _) -> fileUuid !in localUuids }
+        val toProbe = remoteFiles.entries.toList()
         if (toProbe.isEmpty()) return emptySet()
         onProgress(0, toProbe.size)
         val damagedRemote = linkedSetOf<String>()
+        var repairedRemoteCount = 0
         toProbe.forEachIndexed { index, (fileUuid, copies) ->
             val storedName = "$fileUuid.nfile"
             val ordered = copies.sortedWith(compareByDescending<DriveFile> { it.createdTime }.thenByDescending { it.id })
@@ -2351,9 +2396,36 @@ internal class DriveAttachments(
                 runCatching { raw.close() }
             }
             if (!anyValid && ordered.any { it.size != null }) {
-                damagedRemote += storedName
+                // If this device holds a healthy local copy under the current key while Drive only
+                // has a stale/old-key copy, replace the broken Drive copy automatically.
+                val localPath = files.sealedFileOf(containerUuid, fileUuid)
+                val repairedFromLocal = if (fileUuid in localUuids && vault.canOpenSealedFile(containerUuid, fileUuid, localPath)) {
+                    val fresh = uploadSealed(files, containerUuid, fileUuid, folderId)
+                    if (fresh != null) {
+                        for (oldCopy in ordered) {
+                            if (oldCopy.id == fresh.id) continue
+                            runCatching {
+                                val trashed = drive.trash(oldCopy.id)
+                                upsertRemoteCached(trashed)
+                            }
+                        }
+                        vault.clearDamagedFile(containerUuid, storedName)
+                        repairedRemoteCount++
+                        true
+                    } else {
+                        false
+                    }
+                } else {
+                    false
+                }
+                if (!repairedFromLocal) {
+                    damagedRemote += storedName
+                }
             }
             onProgress(index + 1, toProbe.size)
+        }
+        if (repairedRemoteCount > 0) {
+            onRemoteRepaired(repairedRemoteCount)
         }
         return damagedRemote
     }

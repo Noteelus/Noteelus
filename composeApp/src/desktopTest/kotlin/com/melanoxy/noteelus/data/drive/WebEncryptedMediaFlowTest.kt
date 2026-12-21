@@ -245,4 +245,129 @@ class WebEncryptedMediaFlowTest {
         }
         assertTrue(webSealedFiles.sealedFileUuids(webBox.uuid).isEmpty(), "clearAll=true must wipe sealed temp files on lock")
     }
+
+    @Test
+    fun probeRemoteAutoRepairsBrokenDriveSealedCopyFromHealthyLocalAndFetchTempRecoversTrashedValidCopy() = runBlocking {
+        val pngBytes = samplePngBytes()
+        val imgStored = "25edbf74-4d6d-4234-a626-b12a130dcdac.jpg"
+        val imgUuid = checkNotNull(uuidPartOf(imgStored))
+
+        // Desktop creates an encrypted container with a healthy local sealed image and syncs it to Drive
+        val boxId = desktop.container("Coffre")
+        desktop.noteIn(boxId, "Divers", "![Photo]($imgStored)\n")
+        desktop.file(imgStored, pngBytes)
+        java.io.File(checkNotNull(desktop.dataFolder), imgStored).writeBytes(pngBytes)
+        desktop.encrypt(boxId)
+        val boxUuid = checkNotNull(desktop.database.sealedDao().container(boxId)).uuid
+        desktop.vaultHere().filesDone(boxUuid)
+        desktop.syncedWithFiles()
+
+        // Corrupt the Drive copy's ciphertext (keep valid NEF1 header & exact same byte length,
+        // simulating a Drive copy sealed under an old/wrong key while Desktop's local copy stays healthy).
+        val remoteCopy = drive.ofKind(DRIVE_KIND_SEALED_FILE).single { it.appProperties[DRIVE_STORED_NAME] == imgUuid }
+        val goodBytes = checkNotNull(remoteCopy.bytes).copyOf()
+        val wrongKeyBytes = goodBytes.copyOf()
+        wrongKeyBytes[wrongKeyBytes.lastIndex] = (wrongKeyBytes.last().toInt() xor 0xFF).toByte()
+        remoteCopy.bytes = wrongKeyBytes
+
+        val jvmSuite = checkNotNull(platformCipherSuite())
+        val webSuite = CipherSuite(
+            random = jvmSuite.random,
+            aesGcm = PortableAesGcm,
+            sha256 = jvmSuite.sha256,
+            normalizer = jvmSuite.normalizer,
+            suspendPbkdf2 = { pwd, salt, iters, len -> pbkdf2HmacSha256(jvmSuite.sha256, pwd, salt, iters, len) },
+        )
+        val webStorage = WebRamStorage()
+        val webSealedFiles = SealedFiles(webStorage.getStoragePath(), fileSystem = webFs)
+        val webVault = ContainerVault(
+            cipher = ContainerCipher(webSuite, iterations = 1_000, leastIterations = 1_000),
+            database = webDb,
+            scope = webScope,
+            files = webSealedFiles,
+        )
+        val webRepo = NoteRepositoryImp(
+            webDb.folderDao(), webDb.noteDao(), webDb.explorerOrderDao(), webDb.trashDao(), webDb.containerDao(), webScope,
+            autosaveDebounceMillis = 60_000, vault = webVault, spaceDao = webDb.spaceDao(),
+        )
+        val webAuth = FakeDriveAuth()
+        val webSync = DriveSyncService(
+            auth = webAuth,
+            drive = DriveClient(driveHttpClient(drive.engine()), webAuth),
+            dao = webDb.driveDao(),
+            session = webRepo.noteEditorSession,
+            scope = webScope,
+            storage = webStorage,
+            filesAfterNotes = false,
+            vault = webVault,
+            database = webDb,
+            settlesAtUnlock = false,
+            versionHistory = NoteVersionHistoryStore(webStorage),
+            forceOnlineOnlyMedia = true,
+        )
+
+        webSync.syncNow()
+        val webBox = webDb.driveDao().allContainers().single { it.name == "Coffre" }
+        assertEquals(com.melanoxy.noteelus.data.vault.VaultAnswer.Done, webVault.unlock(webBox.id, CONTAINER_PASSWORD.toCharArray()))
+        val webNote = webDb.driveDao().allNotes().single { it.deletedAt == null }
+        webRepo.noteEditorSession.openNote(webNote.id)
+        var openTries = 0
+        while (webRepo.noteEditorSession.editorStateFlow.value.noteId != webNote.id && openTries++ < 50) {
+            delay(20)
+        }
+        assertEquals(webNote.id, webRepo.noteEditorSession.editorStateFlow.value.noteId)
+        // Ensure no unencrypted fallback copy exists in Attachments/ on Drive
+        drive.ofKind(DRIVE_KIND_ATTACHMENT).forEach { it.explicitlyTrashed = true }
+
+        // 1. Web fetchTemp must reject the wrong-key Drive copy cleanly and mark it Failed
+        webSync.fetchTempAttachments(setOf(imgStored))
+        var tries = 0
+        while (webSync.tempTransfers.value[imgStored] != AttachmentTransfer.Failed && tries++ < 80) {
+            delay(25)
+        }
+        assertEquals(AttachmentTransfer.Failed, webSync.tempTransfers.value[imgStored])
+        assertNull(webVault.shownPathOf(webBox.uuid, imgStored))
+
+        // 2. Desktop runs probeRemoteDamagedSealedFiles: detects Drive copy is unreadable under
+        //    current key while Desktop's local .nfile is healthy, auto-uploads healthy copy & trashes stale copy.
+        var repairedRemote = 0
+        val remainingDamaged = desktop.sync.probeRemoteDamagedSealedFiles(
+            containerUuid = boxUuid,
+            onRemoteRepaired = { repairedRemote += it },
+        )
+        assertTrue(remainingDamaged.isEmpty(), "Expected Drive copy to be auto-repaired from healthy local copy")
+        assertEquals(1, repairedRemote)
+        assertTrue(remoteCopy.explicitlyTrashed, "Broken stale Drive copy should be moved to Drive Trash")
+        val repairedLive = drive.ofKind(DRIVE_KIND_SEALED_FILE).single { !it.explicitlyTrashed && it.appProperties[DRIVE_STORED_NAME] == imgUuid }
+        assertTrue(repairedLive.id != remoteCopy.id)
+
+        // 3. Web retries fetchTemp: downloads the repaired copy and decrypts exact PNG bytes
+        webSync.fetchTempAttachments(setOf(imgStored))
+        tries = 0
+        while (webVault.shownPathOf(webBox.uuid, imgStored) == null && tries++ < 80) {
+            delay(25)
+        }
+        val shown = assertNotNull(webVault.shownPathOf(webBox.uuid, imgStored))
+        assertContentEquals(pngBytes, assertNotNull(webVault.openPicture(shown)))
+
+        // 4. Also verify Drive Trash fallback in fetchTemp: if the valid copy is trashed and only a
+        //    wrong-key copy is live, fetchTemp finds & restores the valid trashed copy automatically.
+        webSync.clearTempAttachments(clearAll = true)
+        tries = 0
+        while (webSealedFiles.sealedFileUuids(webBox.uuid).isNotEmpty() && tries++ < 50) {
+            delay(20)
+        }
+        repairedLive.explicitlyTrashed = true
+        remoteCopy.explicitlyTrashed = false
+        drive.expireChangeTokens()
+        webSync.syncFilesNow()
+        webSync.fetchTempAttachments(setOf(imgStored))
+        tries = 0
+        while (webVault.shownPathOf(webBox.uuid, imgStored) == null && tries++ < 80) {
+            delay(25)
+        }
+        val restoredShown = assertNotNull(webVault.shownPathOf(webBox.uuid, imgStored))
+        assertContentEquals(pngBytes, assertNotNull(webVault.openPicture(restoredShown)))
+        assertFalse(repairedLive.explicitlyTrashed, "Valid copy found in Drive Trash should be restored")
+    }
 }

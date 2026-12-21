@@ -1113,10 +1113,11 @@ class DriveSyncService(
     override suspend fun probeRemoteDamagedSealedFiles(
         containerUuid: String,
         onProgress: (done: Int, total: Int) -> Unit,
+        onRemoteRepaired: (Int) -> Unit,
     ): Set<String> {
         val target = files ?: return emptySet()
         if (auth.account.value !is DriveAccount.SignedIn) return emptySet()
-        return withContext(context) { target.probeRemoteDamagedSealedFiles(containerUuid, onProgress) }
+        return withContext(context) { target.probeRemoteDamagedSealedFiles(containerUuid, onProgress, onRemoteRepaired) }
     }
 
     override suspend fun trashRemoteFiles(accountKey: String, fileIds: Collection<String>): Int {

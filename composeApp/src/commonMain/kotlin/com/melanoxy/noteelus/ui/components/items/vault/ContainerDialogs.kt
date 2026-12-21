@@ -333,13 +333,21 @@ class ContainerDialogs(
             val localScanned = vault.scanDamagedFiles(containerUuid) { done, total ->
                 onProgress(RecoveryProgress(RecoveryStage.ScanningLocal, done, total))
             }
+            var repairedRemote = 0
             val remoteScanned = if (sync != null) {
                 onProgress(RecoveryProgress(RecoveryStage.ScanningDrive))
-                sync.probeRemoteDamagedSealedFiles(containerUuid) { done, total ->
-                    onProgress(RecoveryProgress(RecoveryStage.ScanningDrive, done, total))
-                }
+                sync.probeRemoteDamagedSealedFiles(
+                    containerUuid = containerUuid,
+                    onProgress = { done, total ->
+                        onProgress(RecoveryProgress(RecoveryStage.ScanningDrive, done, total))
+                    },
+                    onRemoteRepaired = { count -> repairedRemote += count },
+                )
             } else {
                 emptySet()
+            }
+            if (repairedRemote > 0) {
+                say(Res.string.recover_files_done, repairedRemote)
             }
             val combined = knownDamaged + localScanned + remoteScanned
             val remoteKeys = if (sync != null) {

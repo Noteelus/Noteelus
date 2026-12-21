@@ -228,10 +228,12 @@ interface DriveSync {
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ): Int = 0
 
-    // Probes remote-only sealed files via chunk-0 Range reads to detect damaged ONLINE_ONLY_LARGE files without full download.
+    // Probes remote sealed files via Range reads to detect damaged copies (and auto-repairs stale
+    // Drive copies whenever this device holds a healthy local copy under the current key).
     suspend fun probeRemoteDamagedSealedFiles(
         containerUuid: String,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+        onRemoteRepaired: (Int) -> Unit = {},
     ): Set<String> = emptySet()
 
     // Moves specific Drive file IDs (e.g. unreferenced 0-note remnants) to Google Drive's Trash

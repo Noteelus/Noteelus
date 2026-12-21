@@ -21,7 +21,8 @@ function ensureSqlite3() {
 async function handleOpen(fileName) {
     const sqlite3 = await ensureSqlite3();
     // Always open :memory: for ephemeral browser sessions (zero disk residue on shared PCs).
-    const db = new sqlite3.oo1.DB(":memory:", "ct");
+    // Omit the 't' trace flag so Room Upsert/INSERT IGNORE constraint codes do not flood DevTools.
+    const db = new sqlite3.oo1.DB(":memory:", "c");
     const databaseId = nextDbId++;
     databases.set(databaseId, db);
     return { databaseId };

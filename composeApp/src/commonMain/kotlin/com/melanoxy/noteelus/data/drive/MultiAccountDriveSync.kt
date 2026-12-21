@@ -697,9 +697,10 @@ class MultiAccountDriveSync(
     override suspend fun probeRemoteDamagedSealedFiles(
         containerUuid: String,
         onProgress: (done: Int, total: Int) -> Unit,
+        onRemoteRepaired: (Int) -> Unit,
     ): Set<String> {
         val service = serviceForContainerUuid(containerUuid) ?: return emptySet()
-        return service.probeRemoteDamagedSealedFiles(containerUuid, onProgress)
+        return service.probeRemoteDamagedSealedFiles(containerUuid, onProgress, onRemoteRepaired)
     }
 
     override suspend fun trashRemoteFiles(accountKey: String, fileIds: Collection<String>): Int {
