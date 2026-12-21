@@ -8,6 +8,13 @@
   <updated>2026-12-21T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.262</id>
+    <title>Noteelus v1.0.262</title>
+    <updated>2026-12-21T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.262"/>
+    <summary type="text">- Added a freehand Pen (Dessiner) drawing tool to the desktop screenshot Annotation Editor, with smooth quadratic curve rendering, single-click dot placement, full stroke size and color support, Undo/Redo, and matching Skia PNG export. - Decluttered Files (Fichiers) gallery tiles: removed the redundant hover expand icon, rotated the tile menu icon into vertical three dots (⋮) stacked cleanly underneath the top-right selection circle, and arranged top-left status badges (🔒, ☁️, 0 note, duplicates) horizontally so they never overlap card icons.</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.261</id>
     <title>Noteelus v1.0.261</title>
     <updated>2026-12-21T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-16T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.227"/>
     <summary type="text">- Displayed the next undone subtask directly beneath the progress bar on collapsed Agenda task cards (Desktop and Mobile) with a one-click completion checkbox and clickable due date. - Scaled up Agenda mobile typography, spacing, and touch targets across both Week and Day views (header controls, Kanban tabs, 2-line task cards, pinned notes, 7-day overview with today highlight, hourly timeline, and magnet quick-tray) without changing Desktop density.</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.226</id>
-    <title>Noteelus v1.0.226</title>
-    <updated>2026-12-16T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.226"/>
-    <summary type="text">- Fixed Notes Map canvas clipping so panning the graph never draws nodes or edges over the left sidebar, action bar, or top bar. - Fixed Notes Map right-rail layout so the Filters panel stacks cleanly above the open note inspector without overlapping, and fixed the duplicate %% in the similarity threshold label.</summary>
   </entry>
 </feed>

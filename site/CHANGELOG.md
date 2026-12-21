@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.262] - 2026-12-21
+- Added a freehand **Pen (`Dessiner`)** drawing tool to the desktop screenshot **Annotation Editor**, with smooth quadratic curve rendering, single-click dot placement, full stroke size and color support, Undo/Redo, and matching Skia PNG export.
+- Decluttered **Files (`Fichiers`)** gallery tiles: removed the redundant hover expand icon, rotated the tile menu icon into vertical three dots (`⋮`) stacked cleanly underneath the top-right selection circle, and arranged top-left status badges (`🔒`, `☁️`, `0 note`, duplicates) horizontally so they never overlap card icons.
+
 ## [1.0.261] - 2026-12-21
 - Made the desktop screenshot **Annotation Editor** window freely movable by dragging its top toolbar grip, margins, or footer bar without interfering with tool buttons or canvas drawing.
 - Added a direct **Enregistrer…** (`⌘S` / `Ctrl+S`) action in the Annotation Editor footer to export the annotated screenshot straight to any folder on your computer while keeping the editor open.
