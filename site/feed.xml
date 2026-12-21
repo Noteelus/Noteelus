@@ -8,6 +8,13 @@
   <updated>2026-12-21T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.261</id>
+    <title>Noteelus v1.0.261</title>
+    <updated>2026-12-21T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.261"/>
+    <summary type="text">- Made the desktop screenshot Annotation Editor window freely movable by dragging its top toolbar grip, margins, or footer bar without interfering with tool buttons or canvas drawing. - Added a direct Enregistrer… (⌘S / Ctrl+S) action in the Annotation Editor footer to export the annotated screenshot straight to any folder on your computer while keeping the editor open. - Added an Éditer button to the desktop clipboard expanded image preview so images opened from the tray/clipboard hover preview can be annotated directly in the Annotation Editor.</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.260</id>
     <title>Noteelus v1.0.260</title>
     <updated>2026-12-21T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-16T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.226"/>
     <summary type="text">- Fixed Notes Map canvas clipping so panning the graph never draws nodes or edges over the left sidebar, action bar, or top bar. - Fixed Notes Map right-rail layout so the Filters panel stacks cleanly above the open note inspector without overlapping, and fixed the duplicate %% in the similarity threshold label.</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.225</id>
-    <title>Noteelus v1.0.225</title>
-    <updated>2026-12-16T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.225"/>
-    <summary type="text">- Fixed Google Tasks sync so deleting a duplicate remote task rebinds to the surviving copy (with canonical smallest-ID convergence across devices) and never soft-deletes local Agenda tasks that hold subtasks or Noteelus links. - Removed legacy and backward-compatibility sync workarounds from Google Tasks, Google Calendar task reminders, and Agenda Drive sync for a simpler, direct pipeline. - Added optional subtasks support to the Noteelus MCP add_agenda_task and update_agenda_task tools.</summary>
   </entry>
 </feed>

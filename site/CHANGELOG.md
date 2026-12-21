@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.261] - 2026-12-21
+- Made the desktop screenshot **Annotation Editor** window freely movable by dragging its top toolbar grip, margins, or footer bar without interfering with tool buttons or canvas drawing.
+- Added a direct **Enregistrer…** (`⌘S` / `Ctrl+S`) action in the Annotation Editor footer to export the annotated screenshot straight to any folder on your computer while keeping the editor open.
+- Added an **Éditer** button to the desktop clipboard expanded image preview so images opened from the tray/clipboard hover preview can be annotated directly in the Annotation Editor.
+
 ## [1.0.260] - 2026-12-21
 - Fixed the three-dots (`•••`) menu button on **Files (`Fichiers`)** gallery tiles sitting shifted inward on touch/mobile when unselected; it now aligns flush top-right and slides smoothly beside the selection badge when selected or hovered.
 - Improved **Noteelus Anywhere** (`/anywhere/`) sign-in persistence: page reloads stay signed in via tab-scoped `sessionStorage`, and an optional **Remember this device** toggle (off by default) keeps your temporary token across tabs and enables 1-click **Continue as…** reconnects without re-picking your Google account.
