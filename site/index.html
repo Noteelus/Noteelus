@@ -78,9 +78,10 @@
 }
 </script>
 <script>
-(function(){var r=document.documentElement,d=false;try{var s=localStorage.getItem("noteelus_theme");d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);}catch(_){d=!!(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);}if(d)r.setAttribute("data-theme","dark");var sm=(Math.min(window.innerWidth||screen.width||1024,860)-32)*Math.min(window.devicePixelRatio||1,2)<=800;window.__nlHeroSmall=sm;var hp="/assets/clips/split-live"+(d?"-dark":"")+(sm?"-720":"")+".webp?v=12";window.__nlHeroPoster=hp;var l=document.createElement("link");l.rel="preload";l.as="image";l.fetchPriority="high";l.href=hp;document.head.appendChild(l);try{var nm=function(t){if(!t)return"";var n=String(t).trim().replace(/_/g,"-").toLowerCase();return n==="zh"||n==="zh-cn"||n.indexOf("zh-hans")===0?"zh-CN":n==="pt"||n==="pt-br"||n.indexOf("pt-br-")===0?"pt-BR":n==="ru"||n.indexOf("ru-")===0?"ru":n==="es"||n.indexOf("es-")===0?"es":n==="fr"||n.indexOf("fr-")===0?"fr":n==="tr"||n.indexOf("tr-")===0?"tr":n==="en"||n.indexOf("en-")===0?"en":"";};var lg=nm(new URLSearchParams(location.search).get("lang"))||nm(localStorage.getItem("noteelus_lang"));if(!lg){var ls=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||"en"];for(var i=0;i<ls.length&&!lg;i++)lg=nm(ls[i]);}if(lg&&lg!=="en"){r.setAttribute("data-initial-lang","en");r.lang=lg;var sc=document.createElement("script");sc.src="/assets/i18n/"+lg+".js?v=24";sc.async=true;sc.setAttribute("data-i18n-bundle",lg);document.head.appendChild(sc);}}catch(_){}})();
+(function(){var r=document.documentElement,d=false;try{var s=localStorage.getItem("noteelus_theme");d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);}catch(_){d=!!(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);}if(d)r.setAttribute("data-theme","dark");var sm=(Math.min(window.innerWidth||screen.width||1024,860)-32)*Math.min(window.devicePixelRatio||1,2)<=800;window.__nlHeroSmall=sm;var hp="/assets/clips/split-live"+(d?"-dark":"")+(sm?"-720":"")+".webp?v=12";window.__nlHeroPoster=hp;var l=document.createElement("link");l.rel="preload";l.as="image";l.fetchPriority="high";l.href=hp;document.head.appendChild(l);try{var nm=function(t){if(!t)return"";var n=String(t).trim().replace(/_/g,"-").toLowerCase();return n==="zh"||n==="zh-cn"||n.indexOf("zh-hans")===0?"zh-CN":n==="pt"||n==="pt-br"||n.indexOf("pt-br-")===0?"pt-BR":n==="ru"||n.indexOf("ru-")===0?"ru":n==="es"||n.indexOf("es-")===0?"es":n==="fr"||n.indexOf("fr-")===0?"fr":n==="tr"||n.indexOf("tr-")===0?"tr":n==="en"||n.indexOf("en-")===0?"en":"";};var lg=nm(new URLSearchParams(location.search).get("lang"))||nm(localStorage.getItem("noteelus_lang"));if(!lg){var ls=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||"en"];for(var i=0;i<ls.length&&!lg;i++)lg=nm(ls[i]);}if(lg&&lg!=="en"){r.setAttribute("data-initial-lang","en");r.lang=lg;var sc=document.createElement("script");sc.src="/assets/i18n/"+lg+".js?v=27";sc.async=true;sc.setAttribute("data-i18n-bundle",lg);document.head.appendChild(sc);}}catch(_){}})();
 </script>
-<link rel="stylesheet" href="/assets/site.css?v=31">
+<link rel="preload" as="font" type="font/woff2" href="/assets/fonts/caveat-700-latin.woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css?v=32">
 </head>
 <body>
 
@@ -155,7 +156,7 @@
       <picture><source type="image/webp" srcset="/assets/icon-112.webp?v=4 1x, /assets/icon-256.webp?v=4 2x"><img class="emblem" src="/assets/icon-112.png?v=4" srcset="/assets/icon-112.png?v=4 1x, /assets/icon-256.png?v=4 2x" width="56" height="56" decoding="async" alt="Noteelus app icon"></picture>
       <h1 data-i18n-html="hero.title">Plain text, quietly <em>coming alive</em>.</h1>
       <p class="lede" data-i18n="hero.sub">A quiet, private space for your notes, weekly agenda, budgets, travel maps, and photos. Stored on your own devices. No account. No server.</p>
-      <p class="platforms-line" data-i18n="hero.platforms">macOS · Windows · Linux · Android · iPhone coming soon</p>
+      <p class="platforms-line" data-i18n="hero.platforms">macOS · Windows · Linux · Android · Web</p>
 
       <div class="frame hero-shot">
         <video id="hero-video" data-eager-video data-small width="1440" height="874" style="aspect-ratio:1440/874" data-webm-light="/assets/clips/split-live.webm?v=12" data-webm-dark="/assets/clips/split-live-dark.webm?v=12" data-src-light="/assets/clips/split-live.mp4?v=12" data-src-dark="/assets/clips/split-live-dark.mp4?v=12" data-poster-light="/assets/clips/split-live.webp?v=12" data-poster-dark="/assets/clips/split-live-dark.webp?v=12" muted loop playsinline preload="none" aria-label="Noteelus in Full Screen Pretty View showing a Lisbon Weekend note with photos, checklist, live stay counter, scrolling itinerary and budget tables, switching to Pretty View with the collapsed rail, then briefly revealing the Explorer sidebar and Split View."></video>
@@ -292,7 +293,7 @@
         <figure class="duo-card phone">
           <picture class="theme-light"><source type="image/avif" srcset="/assets/comp-mobile-420.avif?v=7 420w, /assets/comp-mobile.avif?v=7 840w" sizes="226px"><img src="/assets/comp-mobile.jpg?v=6" width="840" height="1454" loading="lazy" decoding="async" alt="Noteelus on a smartphone displaying a Lisbon trip note in Light mode."></picture>
           <picture class="theme-dark"><source type="image/avif" srcset="/assets/comp-mobile-dark-420.avif?v=7 420w, /assets/comp-mobile-dark.avif?v=7 840w" sizes="226px"><img src="/assets/comp-mobile-dark.jpg?v=6" width="840" height="1454" loading="lazy" decoding="async" alt="Noteelus on a smartphone displaying a Lisbon trip note in Dark Ink mode."></picture>
-          <figcaption><b data-i18n="dev.m.title">Made for desktop and phone</b><span data-i18n="dev.m.desc">Comfortable side-by-side editing on Mac and Windows, pocket reading on Android. iPhone coming soon.</span></figcaption>
+          <figcaption><b data-i18n="dev.m.title">Made for desktop and phone</b><span data-i18n="dev.m.desc">Comfortable side-by-side editing on Mac and Windows, pocket reading on Android, and instant access on the Web.</span></figcaption>
         </figure>
       </div>
 
@@ -353,7 +354,7 @@
   <div>© 2026 Noteelus</div>
 </footer>
 
-<script src="/assets/i18n.js?v=26" defer></script>
+<script src="/assets/i18n.js?v=27" defer></script>
 <script src="/assets/site.js?v=20" defer></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 /* 7-language i18n runtime (English built-in; non-English dictionaries loaded on demand from /assets/i18n/<lang>.js). */
 (function () {
-  var BUNDLE_VER = "26";
+  var BUNDLE_VER = "27";
   var langMeta = {
     en: { full: "English", short: "EN" },
     "zh-CN": { full: "简体中文", short: "中文" },
@@ -44,7 +44,7 @@
       "nav.dl.app.sub": "macOS, Windows, Linux, Android",
       "nav.dl.web": "Open in browser",
       "nav.dl.web.sub": "Lightweight 'Anywhere' version (Drive)",
-      "hero.platforms": "macOS · Windows · Linux · Android · iPhone coming soon",
+      "hero.platforms": "macOS · Windows · Linux · Android · Web",
       "dl.web.arch": "Browser access via Google Drive (no install)",
       "dl.web.open": "Open",
       "hero.title": "Plain text, quietly <em>coming alive</em>.",
@@ -109,7 +109,7 @@
       "dev.t.title": "Light & Dark Ink",
       "dev.t.desc": "Warm white paper for daytime, deep Ink for quiet evening focus.",
       "dev.m.title": "Made for desktop and phone",
-      "dev.m.desc": "Comfortable side-by-side editing on Mac and Windows, pocket reading on Android. iPhone coming soon.",
+      "dev.m.desc": "Comfortable side-by-side editing on Mac and Windows, pocket reading on Android, and instant access on the Web.",
       "qa.1.q": "Is Noteelus free?",
       "qa.1.a": "Yes. Noteelus is completely free, with no subscription, no ads, and no account required.",
       "qa.2.q": "Does it work offline?",
