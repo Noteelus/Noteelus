@@ -112,6 +112,8 @@ data class BonsaiStyle<T>(
     val nodeHoverIconTint: (Node<T>) -> Color? = { null },
     val nodeHoverNameColor: (Node<T>) -> Color? = { null },
     val nodeHoverUsesFadeGradient: Boolean = false,
+    val nodeHoverIconOffsetX: Dp = 0.dp,
+    val nodeHoverNameOffsetX: Dp = 0.dp,
     val nodeIconBadgeColor: (Node<T>) -> Color? = { null },
     val nodeIconSizeFor: (Node<T>) -> Dp = { nodeIconSize },
     val nodeNameStyleFor: ((Node<T>) -> TextStyle)? = null,

@@ -142,12 +142,29 @@ class ExplorerHoverAnimationTest {
                     c.blue - c.red > 0.15f
                 }
 
-                val alphaIconX = (barRightX + 20) until (alpha.left.toInt() - 2)
+                val alphaIconX = (barRightX + 20) until (alpha.left.toInt() + 2)
                 val alphaIconY = (alpha.top.toInt() - 2)..(alpha.bottom.toInt() + 2)
-                val betaIconX = (barRightX + 20) until (beta.left.toInt() - 2)
+                val betaIconX = (barRightX + 20) until (beta.left.toInt() + 2)
                 val betaIconY = (beta.top.toInt() - 2)..(beta.bottom.toInt() + 2)
-                val rootIconX = (rootNote.left.toInt() - 24) until (rootNote.left.toInt() - 2)
+                val rootIconX = (rootNote.left.toInt() - 24) until (rootNote.left.toInt() + 2)
                 val rootIconY = (rootNote.top.toInt() - 2)..(rootNote.bottom.toInt() + 2)
+
+                fun iconCentroidX(xRange: IntRange, yRange: IntRange, bg: Color): Float {
+                    var weightSum = 0f
+                    var xWeightSum = 0f
+                    for (y in yRange) {
+                        for (x in xRange) {
+                            val d = colorDistance(screen.colorAt(x, y), bg)
+                            if (d > 0.25f) {
+                                weightSum += d
+                                xWeightSum += x * d
+                            }
+                        }
+                    }
+                    return if (weightSum > 0f) xWeightSum / weightSum else 0f
+                }
+
+                val alphaIconSampleX = (alpha.left.toInt() - 22) until (alpha.left.toInt() - 1)
 
                 // Rest state baseline (no hover)
                 screen.hoverAt(5f, 5f)
@@ -155,7 +172,8 @@ class ExplorerHoverAnimationTest {
                 val restPanelBg = screen.colorAt(300, alpha.center.y.toInt())
                 val restAlphaIndentBg = screen.colorAt(barRightX + 8, alpha.center.y.toInt())
                 val restAlphaRightBg = screen.colorAt(308, alpha.center.y.toInt())
-                val restAlphaIconBlue = maxBlueMinusRed(screen, alphaIconX, alphaIconY)
+                val restAlphaIconX = iconCentroidX(alphaIconSampleX, alphaIconY, restPanelBg)
+                val restAlphaIconBlue = maxBlueMinusRed(screen, alphaIconSampleX, alphaIconY)
                 val restGammaBarBlue = maxBlueMinusRed(screen, (barRightX + 2) until (barRightX + 12), gamma.top.toInt()..gamma.bottom.toInt())
                 val restGammaBg = screen.colorAt(240, gamma.center.y.toInt())
                 assertTrue(restAlphaIconBlue < 0.08f, "AlphaNote icon should be neutral at rest, got $restAlphaIconBlue")
@@ -165,10 +183,15 @@ class ExplorerHoverAnimationTest {
                 screen.renderFrame()
                 screen.advance(260L)
 
-                val hoveredAlphaIconBlue = maxBlueMinusRed(screen, alphaIconX, alphaIconY)
+                val hoveredAlphaIconBlue = maxBlueMinusRed(screen, alphaIconSampleX, alphaIconY)
+                val hoveredAlphaIconX = iconCentroidX(alphaIconSampleX, alphaIconY, screen.colorAt(alpha.right.toInt() + 14, alpha.top.toInt() - 2))
                 assertTrue(
                     hoveredAlphaIconBlue > restAlphaIconBlue + 0.15f,
                     "Hovered AlphaNote icon should tint toward container Blue (rest=$restAlphaIconBlue, hovered=$hoveredAlphaIconBlue)",
+                )
+                assertTrue(
+                    hoveredAlphaIconX - restAlphaIconX >= 2.5f,
+                    "Hovered AlphaNote icon should slide right by at least 2.5px (rest=$restAlphaIconX, hovered=$hoveredAlphaIconX)",
                 )
 
                 // Pill should be visibly stronger near the left/title than at the far right edge (fade gradient),
@@ -211,12 +234,17 @@ class ExplorerHoverAnimationTest {
                 )
 
                 // After full exit + enter settle, AlphaNote returns cleanly to rest and BetaNote is tinted
-                screen.advance(320L)
-                val afterAlphaIconBlue = maxBlueMinusRed(screen, alphaIconX, alphaIconY)
+                screen.advance(360L)
+                val afterAlphaIconBlue = maxBlueMinusRed(screen, alphaIconSampleX, alphaIconY)
+                val afterAlphaIconX = iconCentroidX(alphaIconSampleX, alphaIconY, restPanelBg)
                 val afterAlphaPillMidBg = averageBg(screen, (alpha.right.toInt() + 12)..(alpha.right.toInt() + 36), alpha.top.toInt() - 2)
                 assertTrue(
                     abs(afterAlphaIconBlue - restAlphaIconBlue) < 0.02f,
                     "AlphaNote icon should return cleanly to rest (rest=$restAlphaIconBlue, after=$afterAlphaIconBlue)",
+                )
+                assertTrue(
+                    abs(afterAlphaIconX - restAlphaIconX) < 0.5f,
+                    "AlphaNote icon should slide cleanly back to rest (rest=$restAlphaIconX, after=$afterAlphaIconX)",
                 )
                 assertTrue(
                     colorDistance(afterAlphaPillMidBg, restAlphaRightBg) < 0.02f,

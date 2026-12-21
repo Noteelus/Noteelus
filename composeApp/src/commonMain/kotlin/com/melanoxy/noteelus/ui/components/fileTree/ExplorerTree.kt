@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.noteIcon
+import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
 import com.melanoxy.noteelus.ui.components.fileTree.node.Branch
 import com.melanoxy.noteelus.ui.components.fileTree.node.BranchNode
@@ -202,12 +203,18 @@ fun ExplorerBonsaiStyle(
             nodeSelectedBackgroundColor = colors.menuLit,
             nodeSelectedAccentBarColor = accent,
             nodeSelectedAccentBarColorFor = { node -> selectionColorOf(node) },
-            nodeHoverBackgroundColor = colors.menuLit,
+            nodeHoverBackgroundColor = colors.menuLit.copy(alpha = if (isDark) 0.11f else 0.085f),
             nodeHoverUsesFadeGradient = true,
+            nodeHoverIconOffsetX = 4.dp,
+            nodeHoverNameOffsetX = 2.5.dp,
             nodeHoverIconTint = { node ->
-                when (node.content) {
+                when (val content = node.content) {
                     is ContainerElement -> null
-                    else -> selectionColorOf(node)
+                    else -> {
+                        val container = content.container
+                        if (container == null || container.color == ContainerColor.Grey) accent
+                        else containerSwatchOf(container.color)
+                    }
                 }
             },
             nodeHoverNameColor = { node ->

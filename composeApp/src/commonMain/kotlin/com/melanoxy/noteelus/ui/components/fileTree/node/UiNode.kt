@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
@@ -59,6 +60,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
@@ -70,13 +72,14 @@ import com.melanoxy.noteelus.ui.components.items.TooltipCard
 import com.melanoxy.noteelus.ui.components.items.TooltipPlacement
 import com.melanoxy.noteelus.ui.components.utils.clickable
 import com.melanoxy.noteelus.ui.theme.Notee
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 private const val TruncatedNameTooltipDelayMillis = 350L
-private const val HoverBgEnterMillis = 80
-private const val HoverBgExitMillis = 160
-private const val HoverContentEnterMillis = 150
-private const val HoverContentExitMillis = 220
+private const val HoverBgEnterMillis = 90
+private const val HoverBgExitMillis = 220
+private const val HoverContentEnterMillis = 170
+private const val HoverContentExitMillis = 260
 private val LocalReportNameTruncated = compositionLocalOf<((Boolean) -> Unit)?> { null }
 private val ZeroHoverProgress: State<Float> = mutableStateOf(0f)
 private val LocalNodeHoverProgress = compositionLocalOf { ZeroHoverProgress }
@@ -394,15 +397,23 @@ internal fun <T> BonsaiScope<T>.DefaultNodeIcon(node: Node<T>) {
         val iconSize = style.nodeIconSizeFor(node)
         val baseTint = style.nodeIconTint(node) ?: style.nodeDefaultIconTint(node) ?: Notee.colors.textMuted
         val hoverTint = style.nodeHoverIconTint(node)
+        val hoverProgressState = LocalNodeHoverProgress.current
         val tint = if (hoverTint != null && hoverTint != baseTint) {
-            val progress = LocalNodeHoverProgress.current.value
+            val progress = hoverProgressState.value
             if (progress > 0.001f) lerp(baseTint, hoverTint, progress) else baseTint
         } else {
             baseTint
         }
+        val iconSlideMod = if (style.nodeHoverIconOffsetX != 0.dp) {
+            Modifier.offset {
+                val progress = hoverProgressState.value
+                if (progress <= 0.001f) IntOffset.Zero
+                else IntOffset((style.nodeHoverIconOffsetX.toPx() * progress).roundToInt(), 0)
+            }
+        } else Modifier
         if (badgeColor != null) {
             Box(
-                modifier = Modifier
+                modifier = iconSlideMod
                     .size(20.dp)
                     .clip(RoundedCornerShape(6.dp))
                     .background(badgeColor),
@@ -418,7 +429,7 @@ internal fun <T> BonsaiScope<T>.DefaultNodeIcon(node: Node<T>) {
         } else {
             Icon(
                 painter = icon,
-                modifier = Modifier.size(iconSize),
+                modifier = iconSlideMod.size(iconSize),
                 contentDescription = style.nodeIconDescription(node),
                 tint = tint,
             )
@@ -431,12 +442,20 @@ internal fun <T> BonsaiScope<T>.DefaultNodeName(node: Node<T>) {
     // A long name is cut by an ellipsis at the explorer's edge, at a phone's width too
     val baseNameColor = style.nodeNameColor(node) ?: Notee.colors.text
     val hoverNameColor = style.nodeHoverNameColor(node)
+    val hoverProgressState = LocalNodeHoverProgress.current
     val nameColor = if (hoverNameColor != null && hoverNameColor != baseNameColor) {
-        val progress = LocalNodeHoverProgress.current.value
+        val progress = hoverProgressState.value
         if (progress > 0.001f) lerp(baseNameColor, hoverNameColor, progress) else baseNameColor
     } else {
         baseNameColor
     }
+    val nameSlideMod = if (style.nodeHoverNameOffsetX != 0.dp) {
+        Modifier.offset {
+            val progress = hoverProgressState.value
+            if (progress <= 0.001f) IntOffset.Zero
+            else IntOffset((style.nodeHoverNameOffsetX.toPx() * progress).roundToInt(), 0)
+        }
+    } else Modifier
     val reportTruncated = LocalReportNameTruncated.current
     BasicText(
         text = node.name,
@@ -450,6 +469,6 @@ internal fun <T> BonsaiScope<T>.DefaultNodeName(node: Node<T>) {
                     (result.lineCount > 0 && result.isLineEllipsized(result.lineCount - 1))
             )
         },
-        modifier = Modifier.padding(start = style.nodeNameStartPadding)
+        modifier = nameSlideMod.padding(start = style.nodeNameStartPadding)
     )
 }
