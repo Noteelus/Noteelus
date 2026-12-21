@@ -203,10 +203,10 @@ fun ExplorerBonsaiStyle(
             nodeSelectedBackgroundColor = colors.menuLit,
             nodeSelectedAccentBarColor = accent,
             nodeSelectedAccentBarColorFor = { node -> selectionColorOf(node) },
-            nodeHoverBackgroundColor = colors.menuLit.copy(alpha = if (isDark) 0.11f else 0.085f),
+            nodeHoverBackgroundColor = colors.menuLit,
             nodeHoverUsesFadeGradient = true,
-            nodeHoverIconOffsetX = 4.dp,
-            nodeHoverNameOffsetX = 2.5.dp,
+            nodeHoverIconOffsetX = 2.dp,
+            nodeHoverNameOffsetX = 0.dp,
             nodeHoverIconTint = { node ->
                 when (val content = node.content) {
                     is ContainerElement -> null

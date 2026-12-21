@@ -190,8 +190,8 @@ class ExplorerHoverAnimationTest {
                     "Hovered AlphaNote icon should tint toward container Blue (rest=$restAlphaIconBlue, hovered=$hoveredAlphaIconBlue)",
                 )
                 assertTrue(
-                    hoveredAlphaIconX - restAlphaIconX >= 2.5f,
-                    "Hovered AlphaNote icon should slide right by at least 2.5px (rest=$restAlphaIconX, hovered=$hoveredAlphaIconX)",
+                    hoveredAlphaIconX - restAlphaIconX >= 1.2f,
+                    "Hovered AlphaNote icon should slide right by at least 1.2px (rest=$restAlphaIconX, hovered=$hoveredAlphaIconX)",
                 )
 
                 // Pill should be visibly stronger near the left/title than at the far right edge (fade gradient),
@@ -219,18 +219,18 @@ class ExplorerHoverAnimationTest {
                 // 2. Move pointer from AlphaNote to BetaNote: mid-transition wake should keep partial tint on AlphaNote
                 screen.hoverAt(beta.center.x, beta.center.y)
                 screen.renderFrame()
-                screen.advance(64L)
+                screen.advance(48L)
 
                 val wakeAlphaIconBlue = maxBlueMinusRed(screen, alphaIconX, alphaIconY)
                 val risingBetaIconBlue = maxBlueMinusRed(screen, betaIconX, betaIconY)
                 assertTrue(
                     wakeAlphaIconBlue > restAlphaIconBlue + 0.05f && wakeAlphaIconBlue < hoveredAlphaIconBlue,
-                    "AlphaNote icon should retain a fading trailing wake ~64ms after pointer exit " +
+                    "AlphaNote icon should retain a fading trailing wake ~48ms after pointer exit " +
                         "(rest=$restAlphaIconBlue, wake=$wakeAlphaIconBlue, hovered=$hoveredAlphaIconBlue)",
                 )
                 assertTrue(
                     risingBetaIconBlue > 0.05f,
-                    "BetaNote icon should already be ramping toward container Blue ~64ms after pointer enter (got $risingBetaIconBlue)",
+                    "BetaNote icon should already be ramping toward container Blue ~48ms after pointer enter (got $risingBetaIconBlue)",
                 )
 
                 // After full exit + enter settle, AlphaNote returns cleanly to rest and BetaNote is tinted

@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.ui.components.fileTree.node
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -76,10 +76,8 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 private const val TruncatedNameTooltipDelayMillis = 350L
-private const val HoverBgEnterMillis = 90
-private const val HoverBgExitMillis = 220
-private const val HoverContentEnterMillis = 170
-private const val HoverContentExitMillis = 260
+private const val HoverContentEnterMillis = 130
+private const val HoverContentExitMillis = 150
 private val LocalReportNameTruncated = compositionLocalOf<((Boolean) -> Unit)?> { null }
 private val ZeroHoverProgress: State<Float> = mutableStateOf(0f)
 private val LocalNodeHoverProgress = compositionLocalOf { ZeroHoverProgress }
@@ -186,19 +184,11 @@ private fun <T> BonsaiScope<T>.NodeRow(node: Node<T>) {
     val isHighlighted = style.nodeIsHighlighted(node)
     val isEditing = style.isNodeEditing(node)
     val showHover = isHovered && !isEditing
-    val hoverBgProgressState = animateFloatAsState(
-        targetValue = if (showHover && !isHighlighted) 1f else 0f,
-        animationSpec = tween(
-            durationMillis = if (showHover && !isHighlighted) HoverBgEnterMillis else HoverBgExitMillis,
-            easing = FastOutSlowInEasing,
-        ),
-        label = "nodeHoverBg",
-    )
     val hoverContentProgressState = animateFloatAsState(
         targetValue = if (showHover) 1f else 0f,
         animationSpec = tween(
             durationMillis = if (showHover) HoverContentEnterMillis else HoverContentExitMillis,
-            easing = FastOutSlowInEasing,
+            easing = LinearOutSlowInEasing,
         ),
         label = "nodeHoverContent",
     )
@@ -208,11 +198,8 @@ private fun <T> BonsaiScope<T>.NodeRow(node: Node<T>) {
             Modifier
                 .clip(style.nodeShape)
                 .then(
-                    if (baseHoverColor != Color.Transparent) {
+                    if (showHover && baseHoverColor != Color.Transparent) {
                         Modifier.drawBehind {
-                            val progress = hoverBgProgressState.value
-                            if (progress <= 0.001f) return@drawBehind
-                            val hoverColor = baseHoverColor.copy(alpha = baseHoverColor.alpha * progress)
                             if (style.nodeHoverUsesFadeGradient) {
                                 val insetStart = (startIndent - 6.dp).coerceAtLeast(0.dp).toPx()
                                 val pillWidth = (size.width - insetStart).coerceAtLeast(0f)
@@ -224,8 +211,8 @@ private fun <T> BonsaiScope<T>.NodeRow(node: Node<T>) {
                                 val endX = if (isRtl) 0f else size.width
                                 drawRoundRect(
                                     brush = Brush.horizontalGradient(
-                                        0.0f to hoverColor,
-                                        0.48f to hoverColor,
+                                        0.0f to baseHoverColor,
+                                        0.48f to baseHoverColor,
                                         1.0f to Color.Transparent,
                                         startX = startX,
                                         endX = endX,
@@ -235,7 +222,7 @@ private fun <T> BonsaiScope<T>.NodeRow(node: Node<T>) {
                                     cornerRadius = CornerRadius(corner, corner),
                                 )
                             } else {
-                                drawRect(hoverColor)
+                                drawRect(baseHoverColor)
                             }
                         }
                     } else {
