@@ -8,6 +8,13 @@
   <updated>2026-12-21T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.259</id>
+    <title>Noteelus v1.0.259</title>
+    <updated>2026-12-21T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.259"/>
+    <summary type="text">- Fixed the Files (Fichiers) gallery flagging active whiteboard .noteeboard files and board-embedded images as unused 0 note remnants; whiteboards now link cleanly to their note, display the board or note title instead of fichier.noteeboard, and hide the external Open action on raw .noteeboard files. - Hardened remnant cleanup in Files (Fichiers) so local reference and safety checks always complete before trashing any remote Google Drive copy, preventing partial Drive deletions on protected files.</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.258</id>
     <title>Noteelus v1.0.258</title>
     <updated>2026-12-21T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-16T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.224"/>
     <summary type="text">- Fixed Google Tasks and Google Calendar sync duplicating tasks and task-reminder alerts across devices by syncing Google Tasks mappings via Google Drive (agenda.json), automatically deduplicating and cleaning up duplicate remote Google Tasks and phantom top-level subtask imports, and using deterministic base32hex event IDs (with HTTP 409 fallback) for Google Calendar task reminders. - Stopped registering notifications retroactively on pre-existing Agenda tasks, subtasks, and synced Google Calendar events via Room schema v28 (MIGRATION_27_28): reminders are now enabled by default only when add</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.223</id>
-    <title>Noteelus v1.0.223</title>
-    <updated>2026-12-15T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.223"/>
-    <summary type="text">- Added multi-day date range creation and editing (From → To) in Agenda events with an inline cross-month calendar picker, automatic all-day switching when spanning multiple days, full Google Calendar and offline sync preservation, per-day span indicators (1/N), and full-range hover cards. - Updated the Agenda day task zone header to show Subtask / Subtasks (Sous-tâche / Sous-tâches) when a day only contains scheduled subtasks, and made hover info cards dismiss immediately on click.</summary>
   </entry>
 </feed>

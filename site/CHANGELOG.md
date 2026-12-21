@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.259] - 2026-12-21
+- Fixed the **Files (`Fichiers`)** gallery flagging active whiteboard `.noteeboard` files and board-embedded images as unused `0 note` remnants; whiteboards now link cleanly to their note, display the board or note title instead of `fichier.noteeboard`, and hide the external Open action on raw `.noteeboard` files.
+- Hardened remnant cleanup in **Files (`Fichiers`)** so local reference and safety checks always complete before trashing any remote Google Drive copy, preventing partial Drive deletions on protected files.
+
 ## [1.0.258] - 2026-12-21
 - Launched **Noteelus Anywhere** (`/anywhere/`), the Compose Multiplatform WebAssembly app with Google Drive sync, encrypted vault support, Pretty View startup, direct Skia image decoding, RAM-only Range streaming for encrypted audio/video (with Safari support), and 1-click autoplay unlock.
 - Added file diagnostics and cleanup in the **Files (`Fichiers`)** gallery: note usage counts, detection of corrupted files, local remnants, and Google Drive duplicates, plus cleanup actions.
