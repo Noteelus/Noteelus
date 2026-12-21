@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.266] - 2026-12-21
+- Enforced automatic zero-knowledge key fingerprint (`keyFp`) verification and self-healing for encrypted Google Drive attachments and video posters: unlocked devices verify sealed files before uploading, automatically replace stale or mismatched Drive copies from healthy local copies, stamp legacy Drive files in place once without re-uploading, and refuse local eviction unless Drive holds a verified current-key copy, replacing the manual file recovery flow.
+- Refined desktop Explorer row hover interactions with an instant gradient hover pill, subtle 2dp icon nudge, and trailing icon tint transition.
+- Vertically centered the right-side desktop tab bar buttons.
+
 ## [1.0.262] - 2026-12-21
 - Added a freehand **Pen (`Dessiner`)** drawing tool to the desktop screenshot **Annotation Editor**, with smooth quadratic curve rendering, single-click dot placement, full stroke size and color support, Undo/Redo, and matching Skia PNG export.
 - Decluttered **Files (`Fichiers`)** gallery tiles: removed the redundant hover expand icon, rotated the tile menu icon into vertical three dots (`⋮`) stacked cleanly underneath the top-right selection circle, and arranged top-left status badges (`🔒`, `☁️`, `0 note`, duplicates) horizontally so they never overlap card icons.

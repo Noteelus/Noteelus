@@ -1,39 +1,39 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.262",
+  "version": "1.0.266",
   "publishedAt": "2026-12-21",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.262",
-  "summary": "- Added a freehand **Pen (`Dessiner`)** drawing tool to the desktop screenshot **Annotation Editor**, with smooth quadratic curve rendering, single-click dot placement, full stroke size and color support, Undo/Redo, and matching Skia PNG export. - Decluttered **Files (`Fichiers`)** gallery tiles: removed the redundant hover expand icon, rotated the tile menu icon into vertical three dots (`\u22ee`) stacked cleanly underneath the top-right selection circle, and arranged top-left status badges (`\ud83d\udd12`, `\u2601\ufe0f`, `0 note`, duplicates) horizontally so they never overlap card icons.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.266",
+  "summary": "- Enforced automatic zero-knowledge key fingerprint (`keyFp`) verification and self-healing for encrypted Google Drive attachments and video posters: unlocked devices verify sealed files before uploading, automatically replace stale or mismatched Drive copies from healthy local copies, stamp legacy Drive files in place once without re-uploading, and refuse local eviction unless Drive holds a verified current-key copy, replacing the manual file recovery flow. - Refined desktop Explorer row hover interactions with an instant gradient hover pill, subtle 2dp icon nudge, and trailing icon tint transition. - Vertically centered the right-side desktop tab bar buttons.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.262-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.262/Noteelus-1.0.262-mac-apple-silicon.pkg",
-      "size": 152332636,
-      "sha256": "08904011eaef1a09f3e65ccd1f44b33695cfb743620ab63ba44b11d383038636"
+      "name": "Noteelus-1.0.266-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.266/Noteelus-1.0.266-mac-apple-silicon.pkg",
+      "size": 152255364,
+      "sha256": "85e329c42451258ee0f04279245a7bb762f5ddb38635df241ff3b90a131e61fa"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.262-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.262/Noteelus-1.0.262-mac-intel.pkg",
-      "size": 165618963,
-      "sha256": "33a5d0985cc8a5fa002cdd3f7ed4d988f89d27897dfced50f7e56f1d1245632e"
+      "name": "Noteelus-1.0.266-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.266/Noteelus-1.0.266-mac-intel.pkg",
+      "size": 165535494,
+      "sha256": "201f70adb489b3720f420fc3c9cadaf68da2fc263c1e8ce406d67e3a0d4fb396"
     },
     "windows": {
-      "name": "Noteelus-1.0.262-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.262/Noteelus-1.0.262-windows.exe",
-      "size": 115408520,
-      "sha256": "3b72791720be570563713e199c28c2dbc4331b695a9c837b87445a86fe74adc1"
+      "name": "Noteelus-1.0.266-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.266/Noteelus-1.0.266-windows.exe",
+      "size": 115336964,
+      "sha256": "3807f1c594c754627d8acf23e0b390daa1d54426e639e6e0fdbb9102ca9db0f6"
     },
     "linux-x64": {
-      "name": "Noteelus-1.0.262-linux-x86_64.AppImage",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.262/Noteelus-1.0.262-linux-x86_64.AppImage",
-      "size": 135731704,
-      "sha256": "19deda68126c9ff5756edf22fef8a2976010f6f1bb03eccc358b70f44c090e46"
+      "name": "Noteelus-1.0.266-linux-x86_64.AppImage",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.266/Noteelus-1.0.266-linux-x86_64.AppImage",
+      "size": 135674360,
+      "sha256": "0fb9ac75b6ae6bfd5bc89c49e390b97583ec3f12b3131ab3cba7e616c7946482"
     },
     "android": {
-      "name": "Noteelus-1.0.262-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.262/Noteelus-1.0.262-android.apk",
-      "size": 17235946,
-      "sha256": "709dd1f38dec1a1a0f7a2f82fa14399324a90697f7cb1ba611ba4a01417a80a2"
+      "name": "Noteelus-1.0.266-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.266/Noteelus-1.0.266-android.apk",
+      "size": 17230742,
+      "sha256": "0260b29388d1f82fa863893c7fca0ea972a2fcceeeb8142d10a1f91f700945aa"
     }
   }
 }
