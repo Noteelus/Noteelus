@@ -291,20 +291,21 @@ class DriveSyncService(
             return UnlockFilesWork.None
         }
         val sf = vault?.sealedFiles
-        if (sf != null && (
-                sf.resealedUuidsOf(containerUuid).isNotEmpty() ||
-                    sf.dirtyPosterUuidsOf(containerUuid).isNotEmpty() ||
+        if ((sf != null && (
+                sf.dirtyPosterUuidsOf(containerUuid).isNotEmpty() ||
                     sf.filesAreLeft(containerUuid) ||
                     sf.pendingMigrationUuidsOf(containerUuid).isNotEmpty() ||
                     sf.mergeMarkOf(containerUuid) != null
-                )
+                )) ||
+            files.hasStaleRemoteSealedCopies(containerUuid, includeUntaggedLegacy = false)
         ) {
             return UnlockFilesWork.Urgent
         }
         if ((sf?.goneNotToldOf(containerUuid)?.isNotEmpty() == true) ||
             (vault?.damagedFiles?.value?.get(containerUuid)?.isNotEmpty() == true) ||
             (vault?.hasNonLocalMediaNotes(containerUuid) == true) ||
-            (files?.hasLockedDeferredDownloads(containerUuid) == true)
+            files.hasLockedDeferredDownloads(containerUuid) ||
+            files.hasStaleRemoteSealedCopies(containerUuid, includeUntaggedLegacy = true)
         ) {
             return UnlockFilesWork.Background
         }
@@ -1086,11 +1087,6 @@ class DriveSyncService(
         return withContext(context) { target.openVideoStream(storedName, sealedContainerUuid) }
     }
 
-    override suspend fun fetchCandidateKeyFiles(containerUuid: String): List<String> {
-        if (auth.account.value !is DriveAccount.SignedIn) return emptyList()
-        return withContext(context) { drive.listCandidateKeyFiles(containerUuid) }
-    }
-
     override suspend fun downloadSealedContainerFiles(
         containerUuid: String,
         storedNames: Set<String>,
@@ -1098,26 +1094,6 @@ class DriveSyncService(
         val target = files ?: return false
         if (auth.account.value !is DriveAccount.SignedIn) return false
         return withContext(context) { target.downloadSealedContainerFiles(containerUuid, storedNames) }
-    }
-
-    override suspend fun downloadSealedFilesForRecovery(
-        containerUuid: String,
-        storedNames: Set<String>,
-        onProgress: (done: Int, total: Int) -> Unit,
-    ): Int {
-        val target = files ?: return 0
-        if (auth.account.value !is DriveAccount.SignedIn) return 0
-        return withContext(context) { target.downloadUnreadableForRecovery(containerUuid, storedNames, onProgress) }
-    }
-
-    override suspend fun probeRemoteDamagedSealedFiles(
-        containerUuid: String,
-        onProgress: (done: Int, total: Int) -> Unit,
-        onRemoteRepaired: (Int) -> Unit,
-    ): Set<String> {
-        val target = files ?: return emptySet()
-        if (auth.account.value !is DriveAccount.SignedIn) return emptySet()
-        return withContext(context) { target.probeRemoteDamagedSealedFiles(containerUuid, onProgress, onRemoteRepaired) }
     }
 
     override suspend fun trashRemoteFiles(accountKey: String, fileIds: Collection<String>): Int {

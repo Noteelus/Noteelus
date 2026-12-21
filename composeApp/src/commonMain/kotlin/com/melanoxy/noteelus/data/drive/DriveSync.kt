@@ -212,29 +212,11 @@ interface DriveSync {
         sealedContainerUuid: String? = null,
     ): com.melanoxy.noteelus.data.cipher.RandomAccessByteSource? = null
 
-    // Fetches current and historical/trashed .nkey JSONs from Drive for recovering files sealed under an old key.
-    suspend fun fetchCandidateKeyFiles(containerUuid: String): List<String> = emptyList()
-
     // Downloads online-only or missing sealed files for a container so it can be unsealed or crossed safely.
     suspend fun downloadSealedContainerFiles(
         containerUuid: String,
         storedNames: Set<String> = emptySet(),
     ): Boolean = false
-
-    // Downloads online-only damaged sealed files into local sealed/ storage so they can be inspected and re-sealed.
-    suspend fun downloadSealedFilesForRecovery(
-        containerUuid: String,
-        storedNames: Set<String>,
-        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
-    ): Int = 0
-
-    // Probes remote sealed files via Range reads to detect damaged copies (and auto-repairs stale
-    // Drive copies whenever this device holds a healthy local copy under the current key).
-    suspend fun probeRemoteDamagedSealedFiles(
-        containerUuid: String,
-        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
-        onRemoteRepaired: (Int) -> Unit = {},
-    ): Set<String> = emptySet()
 
     // Moves specific Drive file IDs (e.g. unreferenced 0-note remnants) to Google Drive's Trash
     // and updates the local remote metadata cache. Returns how many files were trashed.

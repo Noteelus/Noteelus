@@ -152,13 +152,6 @@ sealed interface Encryption {
     class Refused(val answer: VaultAnswer) : Encryption
 }
 
-data class FileRecoveryResult(
-    val recovered: Int,
-    val remainingDamaged: Int,
-    val wrongCredentials: Boolean,
-    val noCandidateKeys: Boolean,
-)
-
 // The key of an encryption made before anything is sealed, so that the dialog shows its recovery key
 // and « Annuler » there encrypts nothing (lot K3). Its owner either hands it to encrypt, which then
 // owns it, or discards it
@@ -325,11 +318,101 @@ class ContainerVault(
         }
     }
 
+    suspend fun keyFingerprintOf(containerUuid: String): String? {
+        val cipher = cipher
+        val openKey = mutex.withLock { keys[containerUuid]?.takeIf { containerUuid !in closing } }
+        if (openKey != null && cipher != null) {
+            val fp = runCatching { cipher.keyFingerprint(openKey) }.getOrNull()
+            if (fp != null) {
+                files?.let { runCatching { it.writeKeyFingerprint(containerUuid, fp) } }
+                return fp
+            }
+        }
+        return files?.readKeyFingerprint(containerUuid)
+    }
+
+    private fun persistKeyFingerprint(containerUuid: String, key: ContainerKey) {
+        val cipher = cipher ?: return
+        val files = files ?: return
+        runCatching {
+            val fp = cipher.keyFingerprint(key)
+            files.writeKeyFingerprint(containerUuid, fp)
+        }
+    }
+
     suspend fun canOpenSealedFile(containerUuid: String, fileUuid: String, path: okio.Path): Boolean {
         val cipher = cipher ?: return false
         val files = files ?: return false
         val key = mutex.withLock { keys[containerUuid]?.takeIf { containerUuid !in closing } } ?: return false
         return canOpenSealedWithKey(cipher, files, path, key, fileUuid)
+    }
+
+    suspend fun canOpenSealedPoster(containerUuid: String, posterUuid: String, path: okio.Path): Boolean {
+        val files = files ?: return false
+        val bytes = withContext(Dispatchers.Default) { runCatching { files.readBytes(path) }.getOrNull() } ?: return false
+        return canOpenSealedPosterBytes(containerUuid, posterUuid, bytes)
+    }
+
+    suspend fun canOpenSealedPosterBytes(containerUuid: String, posterUuid: String, bytes: ByteArray): Boolean {
+        val cipher = cipher ?: return false
+        val key = mutex.withLock { keys[containerUuid]?.takeIf { containerUuid !in closing } } ?: return false
+        return withContext(Dispatchers.Default) {
+            when (val opened = runCatching { cipher.open(key, PieceKind.FilePoster, posterUuid, bytes) }.getOrNull()) {
+                is PieceOpening.Opened -> {
+                    opened.bytes.fill(0)
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    // Verifies a random-access sealed source (e.g. Drive Range stream) under the container's open
+    // key without mutating damagedFilesFlow. Returns true if valid, false if cryptographically
+    // damaged/wrong-key, or null if locked, newer format, or transient I/O failed. Always closes source.
+    internal suspend fun probeSealedSource(
+        containerUuid: String,
+        fileUuid: String,
+        source: com.melanoxy.noteelus.data.cipher.RandomAccessByteSource,
+    ): Boolean? {
+        val cipher = cipher ?: run {
+            runCatching { source.close() }
+            return null
+        }
+        val key = mutex.withLock { keys[containerUuid]?.takeIf { containerUuid !in closing } } ?: run {
+            runCatching { source.close() }
+            return null
+        }
+        return withContext(Dispatchers.Default) {
+            try {
+                when (val opening = cipher.openFileReader(key, fileUuid, source)) {
+                    is FileReaderOpening.Opened -> {
+                        runCatching { opening.reader.close() }
+                        true
+                    }
+                    FileReaderOpening.Damaged -> {
+                        runCatching { source.close() }
+                        false
+                    }
+                    FileReaderOpening.NewerFormat -> {
+                        runCatching { source.close() }
+                        null
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                runCatching { source.close() }
+                throw cancelled
+            } catch (e: DriveException.Offline) {
+                runCatching { source.close() }
+                throw e
+            } catch (e: DriveException.Unauthorized) {
+                runCatching { source.close() }
+                throw e
+            } catch (_: Throwable) {
+                runCatching { source.close() }
+                null
+            }
+        }
     }
 
     private suspend fun canOpenSealedWithKey(
@@ -1233,7 +1316,7 @@ class ContainerVault(
             // a save sealed under this device's key after the commit would never open again
             val written = try {
                 val write: suspend () -> VaultAnswer = {
-                    mergeRows(container, here, firstKey, first, ownKeyFile, swapsTheOpenKey = held != null)
+                    mergeRows(container, here, firstKey, first, swapsTheOpenKey = held != null)
                 }
                 val session = session
                 if (session == null) write() else session.afterSavingTheOpenNote { write() }
@@ -1276,7 +1359,6 @@ class ContainerVault(
         here: ContainerKey,
         firstKey: ContainerKey,
         first: FirstKeyFile,
-        ownKeyFile: String,
         swapsTheOpenKey: Boolean,
     ): VaultAnswer {
         val cipher = checkNotNull(cipher)
@@ -1287,8 +1369,7 @@ class ContainerVault(
         try {
             val files = files
             val fileUuids = files?.sealedFileUuids(uuid).orEmpty()
-            // 1. Archive this device's old key file & write the merge mark before anything else
-            files?.saveArchivedKeyFile(uuid, ownKeyFile, sha256Hex(ownKeyFile))
+            // 1. Write the merge mark before anything else
             files?.writeMergeMark(uuid, first.text)
             mergeStep("marked")
             // 2. Each file sealed again under the first's key, opened chunk by chunk and sealed as it
@@ -1356,6 +1437,7 @@ class ContainerVault(
                 return VaultAnswer.RowsDamaged
             }
             // The commit is made: the rows are under the first's key, whatever fails from here
+            persistKeyFingerprint(uuid, firstKey)
             if (hasSystemUnlock(uuid)) {
                 if (!saveBiometricKey(uuid, firstKey)) disableSystemUnlock(uuid)
             }
@@ -1384,11 +1466,6 @@ class ContainerVault(
     private suspend fun finishMerge(files: SealedFiles, containerUuid: String) {
         val resealedFiles = files.mergedFiles(containerUuid)
         val resealedPosters = files.mergedPosters(containerUuid)
-        files.markResealed(
-            containerUuid,
-            resealedFiles.map { it.name.removeSuffix(".nfile") } +
-                resealedPosters.map { it.name.removeSuffix(".nposter") },
-        )
         for (staged in resealedFiles) {
             files.putMergedInPlace(containerUuid, staged)
             mergeStep("in place")
@@ -1438,217 +1515,6 @@ class ContainerVault(
             sink.putInPlace()
         }
         opening
-    }
-
-    fun archivedKeyFilesOf(containerUuid: String): List<String> =
-        files?.archivedKeyFiles(containerUuid).orEmpty()
-
-    suspend fun scanDamagedFiles(
-        containerUuid: String,
-        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
-    ): Set<String> {
-        val cipher = cipher ?: return emptySet()
-        val files = files ?: return emptySet()
-        val key = mutex.withLock { keys[containerUuid]?.takeIf { containerUuid !in closing } } ?: return emptySet()
-        val damaged = withContext(Dispatchers.Default) {
-            val found = mutableSetOf<String>()
-            val fileUuids = files.sealedFileUuids(containerUuid)
-            if (fileUuids.isNotEmpty()) onProgress(0, fileUuids.size)
-            fileUuids.forEachIndexed { index, fileUuid ->
-                val sealedFile = files.sealedFileOf(containerUuid, fileUuid)
-                val source = runCatching { files.openRandomAccess(sealedFile) }.getOrNull()
-                if (source != null) {
-                    val opening = runCatching { cipher.openFileReader(key, fileUuid, source) }.getOrNull()
-                    when (opening) {
-                        is FileReaderOpening.Opened -> runCatching { opening.reader.close() }
-                        FileReaderOpening.Damaged -> found += fileUuid
-                        FileReaderOpening.NewerFormat -> Unit
-                        null -> runCatching { source.close() }
-                    }
-                }
-                onProgress(index + 1, fileUuids.size)
-            }
-            found
-        }
-        damagedFilesFlow.update { current ->
-            val knownForContainer = current[containerUuid].orEmpty()
-            val stillValidKnown = knownForContainer.filter { name ->
-                val u = uuidPartOf(name) ?: name
-                u in damaged
-            }.toSet()
-            val merged = stillValidKnown + damaged
-            if (merged.isEmpty()) current - containerUuid else current + (containerUuid to merged)
-        }
-        return damaged
-    }
-
-    suspend fun recoverDamagedFiles(
-        containerId: Long,
-        passwords: List<CharArray>,
-        recoveryKeys: List<RecoveryKey>,
-        extraKeyFiles: List<String>,
-        tryOtherOpenContainers: Boolean = true,
-        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
-    ): FileRecoveryResult = withContext(NonCancellable) {
-        turns.withLock {
-            val cipher = cipher ?: return@withLock FileRecoveryResult(0, 0, wrongCredentials = false, noCandidateKeys = true)
-            val files = files ?: return@withLock FileRecoveryResult(0, 0, wrongCredentials = false, noCandidateKeys = true)
-            val container = dao.container(containerId)?.takeIf { it.isEncrypted }
-                ?: return@withLock FileRecoveryResult(0, 0, wrongCredentials = false, noCandidateKeys = true)
-            val uuid = container.uuid
-            val currentKey = mutex.withLock { keys[uuid]?.takeIf { uuid !in closing } }
-                ?: return@withLock FileRecoveryResult(0, 0, wrongCredentials = false, noCandidateKeys = true)
-            val ownKeyFile = dao.key(uuid)?.keyFile
-
-            val ownedKeys = mutableListOf<ContainerKey>()
-            val borrowedKeys = mutableListOf<ContainerKey>()
-            try {
-                if (tryOtherOpenContainers) {
-                    mutex.withLock {
-                        keys.forEach { (otherUuid, otherKey) ->
-                            if (otherUuid != uuid && otherUuid !in closing) borrowedKeys += otherKey
-                        }
-                    }
-                }
-                val otherContainerKeyFiles = dao.encryptedContainers()
-                    .filter { it.uuid != uuid }
-                    .mapNotNull { dao.key(it.uuid)?.keyFile }
-                val rawCandidates = (files.archivedKeyFiles(uuid) + extraKeyFiles + otherContainerKeyFiles)
-                    .map { it.trim() }
-                    .filter { it.isNotBlank() }
-                    .distinct()
-                    .filter { candidate ->
-                        ownKeyFile == null || cipher.wrapTheSameKey(ownKeyFile, candidate) != true
-                    }
-
-                var hadKeyFile = false
-                var anyWrong = false
-                withContext(Dispatchers.Default) {
-                    for (candidateText in rawCandidates) {
-                        val factUuid = (cipher.keyFileFacts(candidateText) as? KeyFileFacts.Whole)?.containerUuid ?: continue
-                        hadKeyFile = true
-                        var openedForCandidate = false
-                        for (pw in passwords) {
-                            if (pw.isEmpty()) continue
-                            when (val opening = cipher.openKeyFileSuspend(candidateText, factUuid, pw)) {
-                                is KeyFileOpening.Opened -> {
-                                    ownedKeys += opening.key
-                                    openedForCandidate = true
-                                    break
-                                }
-                                KeyFileOpening.Wrong -> anyWrong = true
-                                KeyFileOpening.Damaged, KeyFileOpening.NewerFormat -> Unit
-                            }
-                        }
-                        if (!openedForCandidate) {
-                            for (rk in recoveryKeys) {
-                                when (val opening = cipher.openKeyFile(candidateText, factUuid, rk)) {
-                                    is KeyFileOpening.Opened -> {
-                                        ownedKeys += opening.key
-                                        openedForCandidate = true
-                                        break
-                                    }
-                                    KeyFileOpening.Wrong -> anyWrong = true
-                                    KeyFileOpening.Damaged, KeyFileOpening.NewerFormat -> Unit
-                                }
-                            }
-                        }
-                    }
-                }
-
-                val candidateKeys = ownedKeys + borrowedKeys
-                var recovered = 0
-                val remaining = mutableSetOf<String>()
-                val matchedOldKeys = mutableListOf<ContainerKey>()
-
-                val fileUuids = files.sealedFileUuids(uuid)
-                if (fileUuids.isNotEmpty()) onProgress(0, fileUuids.size)
-                fileUuids.forEachIndexed { index, fileUuid ->
-                    val sealedPath = files.sealedFileOf(uuid, fileUuid)
-                    val isReadableNow = withContext(Dispatchers.Default) {
-                        val src = runCatching { files.openRandomAccess(sealedPath) }.getOrNull() ?: return@withContext false
-                        val res = runCatching { cipher.openFileReader(currentKey, fileUuid, src) }.getOrNull()
-                        if (res is FileReaderOpening.Opened) {
-                            runCatching { res.reader.close() }
-                            true
-                        } else {
-                            if (res == null) runCatching { src.close() }
-                            false
-                        }
-                    }
-                    if (isReadableNow) {
-                        clearDamagedFile(uuid, fileUuid)
-                        onProgress(index + 1, fileUuids.size)
-                        return@forEachIndexed
-                    }
-
-                    var recoveredFile = false
-                    for (oldKey in candidateKeys) {
-                        val canOpen = canOpenSealedWithKey(cipher, files, sealedPath, oldKey, fileUuid)
-                        if (!canOpen) continue
-                        val staged = files.mergedFileOf(uuid, fileUuid)
-                        val opening = runCatching {
-                            resealStreaming(cipher, files, sealedPath, staged, oldKey, currentKey, fileUuid)
-                        }.getOrNull()
-                        if (opening is FileOpening.Opened) {
-                            files.putMergedInPlace(uuid, staged)
-                            files.markResealed(uuid, listOf(fileUuid))
-                            clearDamagedFile(uuid, fileUuid)
-                            if (oldKey !in matchedOldKeys) matchedOldKeys += oldKey
-                            recovered++
-                            recoveredFile = true
-                            break
-                        }
-                    }
-                    if (!recoveredFile) remaining += fileUuid
-                    onProgress(index + 1, fileUuids.size)
-                }
-
-                val keysForPosters = (matchedOldKeys + candidateKeys).distinct()
-                val recoveredPosters = mutableSetOf<String>()
-                if (keysForPosters.isNotEmpty()) {
-                    withContext(Dispatchers.Default) {
-                        for (posterUuid in files.sealedPosterUuids(uuid)) {
-                            val posterPath = files.sealedPosterOf(uuid, posterUuid)
-                            val sealedBytes = runCatching { files.readBytes(posterPath) }.getOrNull() ?: continue
-                            if (cipher.open(currentKey, PieceKind.FilePoster, posterUuid, sealedBytes) is PieceOpening.Opened) continue
-                            for (oldKey in keysForPosters) {
-                                val opened = (cipher.open(oldKey, PieceKind.FilePoster, posterUuid, sealedBytes) as? PieceOpening.Opened)?.bytes
-                                    ?: continue
-                                val resealed = cipher.seal(currentKey, PieceKind.FilePoster, posterUuid, opened)
-                                opened.fill(0)
-                                val written = runCatching {
-                                    files.writeWhole(posterPath) { sink -> sink.write(resealed, 0, resealed.size) }
-                                    true
-                                }.getOrDefault(false)
-                                if (written) recoveredPosters += posterUuid
-                                break
-                            }
-                        }
-                    }
-                }
-                if (recoveredPosters.isNotEmpty()) {
-                    files.markResealed(uuid, recoveredPosters)
-                }
-
-                damagedFilesFlow.update { current ->
-                    if (remaining.isEmpty()) current - uuid else current + (uuid to remaining)
-                }
-                if (recovered > 0 || recoveredPosters.isNotEmpty()) changed()
-
-                FileRecoveryResult(
-                    recovered = recovered,
-                    remainingDamaged = remaining.size,
-                    wrongCredentials = recovered == 0 && anyWrong && candidateKeys.isEmpty(),
-                    noCandidateKeys = candidateKeys.isEmpty() && !hadKeyFile,
-                )
-            } finally {
-                ownedKeys.forEach { it.wipe() }
-                if (files.mergeMarkOf(uuid) == null) {
-                    runCatching { files.forgetMerge(uuid) }
-                }
-            }
-        }
     }
 
     // The key files to try, the newer first: this device's, and the one Drive brought that has not
@@ -1835,6 +1701,7 @@ class ContainerVault(
                 openedAt[container.uuid] = now()
             }
         }
+        mutex.withLock { keys[container.uuid] }?.let { persistKeyFingerprint(container.uuid, it) }
         stateFlow.update { it.copy(open = it.open + container.uuid) }
         leftAtLock.remove(container.uuid)?.let { left -> session?.reopenAfterUnlock(left) }
         startFilesJob(container)
@@ -2149,6 +2016,7 @@ class ContainerVault(
             VaultAnswer.Done
         }
         if (answer == VaultAnswer.Done) {
+            persistKeyFingerprint(container.uuid, key)
             mutex.withLock {
                 keys[container.uuid] = key
                 // Plain until now: whatever the clipboard holds may come from it
@@ -3676,6 +3544,7 @@ class ContainerVault(
                     made.recoveryKey.wipe()
                     throw failure
                 }
+                persistKeyFingerprint(prepared.uuid, made.key)
                 mutex.withLock {
                     keys[prepared.uuid] = made.key
                     openedAt[prepared.uuid] = nowMillis

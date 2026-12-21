@@ -214,25 +214,26 @@ class SealedFiles(
         fileSystem.delete(mergeMark(containerUuid), mustExist = false)
     }
 
-    // Encrypted .nkey JSONs archived before merges/rotations so damaged files from an old key can
-    // still be decrypted and recovered later with their password or recovery key
-    private fun archivedKeysFolder(containerUuid: String): Path = sealedFolder(containerUuid) / ARCHIVED_KEYS_FOLDER
+    // Zero-knowledge 16-hex-char fingerprint of the container's current key, persisted beside its
+    // sealed files so Drive sync can verify/stamp keyFp even while the container is locked.
+    private fun keyFingerprintMark(containerUuid: String): Path = sealedFolder(containerUuid) / KEY_FINGERPRINT_MARK
 
-    fun saveArchivedKeyFile(containerUuid: String, keyFileText: String, sha256: String) = markLock.withLock {
-        val target = archivedKeysFolder(containerUuid) / "$sha256.nkey"
-        if (fileSystem.exists(target)) return
-        writeWhole(target) { sink ->
-            val bytes = keyFileText.encodeToByteArray()
-            sink.write(bytes, 0, bytes.size)
-        }
+    fun readKeyFingerprint(containerUuid: String): String? = markLock.withLock {
+        val mark = keyFingerprintMark(containerUuid)
+        if (!fileSystem.exists(mark)) return null
+        return runCatching { fileSystem.read(mark) { readUtf8() }.trim() }.getOrNull()?.takeIf { it.isNotEmpty() }
     }
 
-    fun archivedKeyFiles(containerUuid: String): List<String> = markLock.withLock {
-        val folder = archivedKeysFolder(containerUuid)
-        if (!fileSystem.exists(folder)) return emptyList()
-        return fileSystem.list(folder)
-            .filter { it.name.endsWith(".nkey") }
-            .mapNotNull { path -> runCatching { readBytes(path).decodeToString() }.getOrNull()?.takeIf { it.isNotBlank() } }
+    fun writeKeyFingerprint(containerUuid: String, fingerprint: String) = markLock.withLock {
+        val clean = fingerprint.trim()
+        if (clean.isEmpty()) return
+        val mark = keyFingerprintMark(containerUuid)
+        val existing = if (fileSystem.exists(mark)) runCatching { fileSystem.read(mark) { readUtf8() }.trim() }.getOrNull() else null
+        if (existing == clean) return
+        writeWhole(mark) { sink ->
+            val bytes = clean.encodeToByteArray()
+            sink.write(bytes, 0, bytes.size)
+        }
     }
 
     fun size(path: Path): Long? = fileSystem.metadataOrNull(path)?.size
@@ -347,37 +348,6 @@ class SealedFiles(
         if (uuids.isEmpty()) return
         markLock.withLock {
             writeGone(containerUuid, gone(containerUuid) - uuids.toSet())
-        }
-    }
-
-    // ---- THE FILES RE-SEALED UNDER A NEW KEY (merge or recovery) ----
-    // DriveAttachments uploads these locally re-encrypted .nfile copies and trashes older Drive copies
-    private fun filesResealedMark(containerUuid: String): Path = sealedFolder(containerUuid) / FILES_RESEALED_MARK
-
-    fun resealedUuidsOf(containerUuid: String): Set<String> = markLock.withLock {
-        val mark = filesResealedMark(containerUuid)
-        if (!fileSystem.exists(mark)) return emptySet()
-        return fileSystem.read(mark) { readUtf8() }.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
-    }
-
-    private fun writeResealed(containerUuid: String, uuids: Set<String>) = markLock.withLock {
-        if (uuids.isEmpty()) fileSystem.delete(filesResealedMark(containerUuid), mustExist = false)
-        else writeWhole(filesResealedMark(containerUuid)) { sink ->
-            uuids.joinToString("\n").encodeToByteArray().let { sink.write(it, 0, it.size) }
-        }
-    }
-
-    fun markResealed(containerUuid: String, uuids: Collection<String>) {
-        if (uuids.isEmpty()) return
-        markLock.withLock {
-            writeResealed(containerUuid, resealedUuidsOf(containerUuid) + uuids)
-        }
-    }
-
-    fun forgetResealed(containerUuid: String, uuids: Collection<String>) {
-        if (uuids.isEmpty()) return
-        markLock.withLock {
-            writeResealed(containerUuid, resealedUuidsOf(containerUuid) - uuids.toSet())
         }
     }
 
@@ -714,8 +684,7 @@ internal fun uuidPartOf(storedName: String): String? {
 
 private const val MERGE_MARK = "merge.key"
 private const val MERGE_FOLDER = "merge"
-private const val ARCHIVED_KEYS_FOLDER = "archived-keys"
-private const val FILES_RESEALED_MARK = "files.resealed"
+private const val KEY_FINGERPRINT_MARK = "key.fp"
 private const val FILES_ONLINE_ONLY_MARK = "files.online"
 private const val FILES_MIGRATE_MARK = "files.migrate"
 private const val FILES_POSTERS_SYNC_MARK = "posters.sync"

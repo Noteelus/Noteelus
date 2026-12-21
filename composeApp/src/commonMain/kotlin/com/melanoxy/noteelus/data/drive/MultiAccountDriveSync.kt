@@ -672,35 +672,12 @@ class MultiAccountDriveSync(
         return null
     }
 
-    override suspend fun fetchCandidateKeyFiles(containerUuid: String): List<String> {
-        val service = serviceForContainerUuid(containerUuid) ?: return emptyList()
-        return service.fetchCandidateKeyFiles(containerUuid)
-    }
-
     override suspend fun downloadSealedContainerFiles(
         containerUuid: String,
         storedNames: Set<String>,
     ): Boolean {
         val service = strictServiceForContainerUuid(containerUuid) ?: return false
         return service.downloadSealedContainerFiles(containerUuid, storedNames)
-    }
-
-    override suspend fun downloadSealedFilesForRecovery(
-        containerUuid: String,
-        storedNames: Set<String>,
-        onProgress: (done: Int, total: Int) -> Unit,
-    ): Int {
-        val service = serviceForContainerUuid(containerUuid) ?: return 0
-        return service.downloadSealedFilesForRecovery(containerUuid, storedNames, onProgress)
-    }
-
-    override suspend fun probeRemoteDamagedSealedFiles(
-        containerUuid: String,
-        onProgress: (done: Int, total: Int) -> Unit,
-        onRemoteRepaired: (Int) -> Unit,
-    ): Set<String> {
-        val service = serviceForContainerUuid(containerUuid) ?: return emptySet()
-        return service.probeRemoteDamagedSealedFiles(containerUuid, onProgress, onRemoteRepaired)
     }
 
     override suspend fun trashRemoteFiles(accountKey: String, fileIds: Collection<String>): Int {

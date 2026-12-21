@@ -610,13 +610,13 @@ class NoteMediaStorageSyncTest {
                 b.vaultHere().sealedPosterMillisOf(onB.uuid, stored),
                 "Device B must recover the exact posterMillis from the encrypted JPEG after syncing while locked",
             )
-            // Verify Drive appProperties never leaks posterMillis in plaintext
+            // Verify Drive appProperties never leaks posterMillis in plaintext (only kind, stored uuid, and zero-knowledge keyFp)
             val latestDrivePoster = drive.files.values.single {
                 it.appProperties[DRIVE_KIND] == DRIVE_KIND_SEALED_POSTER &&
                     it.appProperties[DRIVE_STORED_NAME] == fileUuid &&
                     !drive.isTrashed(it)
             }
-            assertEquals(setOf(DRIVE_KIND, DRIVE_STORED_NAME), latestDrivePoster.appProperties.keys)
+            assertEquals(setOf(DRIVE_KIND, DRIVE_STORED_NAME, DRIVE_SEALED_KEY_FP), latestDrivePoster.appProperties.keys)
         } finally {
             a.close()
             b.close()
@@ -695,20 +695,40 @@ class NoteMediaStorageSyncTest {
             assertFalse(a.sync.evictAttachmentLocally(video, lanNoteId))
             assertNotNull(a.fileOrNull(video), "LAN space attachment must not be evicted")
 
-            // 2. Sealed file pending reseal: evictAttachmentLocally must refuse so un-uploaded re-encryption is never lost.
-            val defaultSpace = a.repository.ensureDefaultSpace("Personnel").id
+            // 2. Sealed file whose Drive copy has a stale keyFp: evictAttachmentLocally must refuse
+            //    while offline, and once online must auto-replace the stale Drive copy before evicting.
+            val defaultSpace = a.repository.createSpace(
+                name = "Personnel",
+                accentColor = null,
+                driveAccountEmail = null,
+            )
             a.repository.selectSpace(defaultSpace, reopenLastNote = false)
             val box = a.container("Coffre")
             val sealedNoteId = a.noteIn(box, "Secret", "Texte")
             a.encrypt(box)
             val containerUuid = checkNotNull(a.database.sealedDao().container(box)).uuid
+            val currentFp = checkNotNull(a.vaultHere().keyFingerprintOf(containerUuid))
             val stored = checkNotNull(a.vaultHere().sealNewFile(sealedNoteId, "secret.mp4", videoBytes))
             val fileUuid = stored.substringBefore('.')
             a.type(sealedNoteId, "![Secret]($stored)\n")
             a.syncedWithFiles()
-            checkNotNull(a.sealedFiles).markResealed(containerUuid, listOf(fileUuid))
+
+            val staleRemote = drive.ofKind(DRIVE_KIND_SEALED_FILE).single {
+                !drive.isTrashed(it) && it.appProperties[DRIVE_STORED_NAME] == fileUuid
+            }
+            staleRemote.appProperties[DRIVE_SEALED_KEY_FP] = "00000000deadbeef"
+            drive.offline = true
             assertFalse(a.sync.evictAttachmentLocally(stored, sealedNoteId))
             assertTrue(checkNotNull(a.sealedFiles).exists(checkNotNull(a.sealedFiles).sealedFileOf(containerUuid, fileUuid)))
+
+            drive.offline = false
+            assertTrue(a.sync.evictAttachmentLocally(stored, sealedNoteId))
+            assertFalse(checkNotNull(a.sealedFiles).exists(checkNotNull(a.sealedFiles).sealedFileOf(containerUuid, fileUuid)))
+            assertTrue(drive.isTrashed(staleRemote), "Stale wrong-key Drive copy must be trashed before eviction")
+            val freshRemote = drive.ofKind(DRIVE_KIND_SEALED_FILE).single {
+                !drive.isTrashed(it) && it.appProperties[DRIVE_STORED_NAME] == fileUuid
+            }
+            assertEquals(currentFp, freshRemote.appProperties[DRIVE_SEALED_KEY_FP])
         } finally {
             a.close()
         }

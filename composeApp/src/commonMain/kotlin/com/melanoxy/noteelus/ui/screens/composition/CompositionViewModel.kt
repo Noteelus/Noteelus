@@ -605,10 +605,6 @@ class CompositionViewModel(
                 }
             }
         },
-        onSealedFileDamaged = { containerUuid, storedName ->
-            getKoin().getOrNull<com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs>()
-                ?.recoverFilesByUuid(containerUuid, storedName)
-        },
         currentSealedContainerUuid = {
             noteEditorSession.editorStateFlow.value.noteId?.let { vault?.containerOfNote(it)?.uuid }
         },

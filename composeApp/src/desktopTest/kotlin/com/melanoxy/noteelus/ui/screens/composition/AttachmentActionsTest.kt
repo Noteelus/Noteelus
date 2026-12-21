@@ -25,6 +25,9 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.snackbar_attachment_open_failed
+import org.jetbrains.compose.resources.StringResource
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -39,7 +42,7 @@ class AttachmentActionsTest {
     }
 
     @Test
-    fun damagedSealedVideoTriggersRecoveryWithoutOutsideFallbackOrNoise() = runBlocking {
+    fun damagedSealedVideoShowsErrorWithoutOutsideFallbackOrNoise() = runBlocking {
         val storage = InMemoryFileStorageManager()
         AppDiagnostics.install(storage) { false }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
@@ -58,7 +61,7 @@ class AttachmentActionsTest {
                 val shownPath = fixture.files.shownPath(containerUuid, storedName)
 
                 val openerCalls = AtomicInteger(0)
-                val damagedCallback = AtomicReference<Pair<String, String>?>(null)
+                val saidResource = AtomicReference<StringResource?>(null)
 
                 val actions = AttachmentActions(
                     scope = scope,
@@ -82,9 +85,8 @@ class AttachmentActionsTest {
                             }
                         }
                     },
-                    say = {},
+                    say = { saidResource.set(it) },
                     vault = { fixture.vault },
-                    onSealedFileDamaged = { cUuid, name -> damagedCallback.set(cUuid to name) },
                 )
 
                 actions.playOrPause(
@@ -97,10 +99,10 @@ class AttachmentActionsTest {
                 )
 
                 withTimeout(5_000) {
-                    while (damagedCallback.get() == null) delay(10)
+                    while (saidResource.get() == null) delay(10)
                 }
 
-                assertEquals(containerUuid to storedName, damagedCallback.get())
+                assertEquals(Res.string.snackbar_attachment_open_failed, saidResource.get())
                 assertEquals(0, openerCalls.get())
                 assertNull(actions.playback.value)
 
@@ -126,7 +128,7 @@ class AttachmentActionsTest {
             storage.files[path] = byteArrayOf(1, 2, 3)
 
             val openerCalls = AtomicInteger(0)
-            val damagedCallback = AtomicReference<Pair<String, String>?>(null)
+            val saidResource = AtomicReference<StringResource?>(null)
 
             val actions = AttachmentActions(
                 scope = scope,
@@ -148,8 +150,7 @@ class AttachmentActionsTest {
                         }
                     }
                 },
-                say = {},
-                onSealedFileDamaged = { cUuid, name -> damagedCallback.set(cUuid to name) },
+                say = { saidResource.set(it) },
             )
 
             actions.playOrPause(
@@ -166,7 +167,7 @@ class AttachmentActionsTest {
             }
 
             assertEquals(1, openerCalls.get())
-            assertNull(damagedCallback.get())
+            assertNull(saidResource.get())
 
             val log = storage.crashLog.joinToString("")
             assertTrue(log.contains("load_failed_fallback_outside"), "Expected load_failed_fallback_outside in:\n$log")

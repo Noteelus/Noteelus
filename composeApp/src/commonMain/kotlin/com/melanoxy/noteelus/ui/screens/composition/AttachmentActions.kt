@@ -73,7 +73,6 @@ internal class AttachmentActions(
     private val onSealedPosterSaved: ((containerUuid: String, storedName: String, replace: Boolean) -> Unit)? = null,
     private val openStream: (suspend (storedName: String, sealedContainerUuid: String?) -> RandomAccessByteSource?)? = null,
     private val onStreamFallback: ((NoteeAttachedFile) -> Unit)? = null,
-    private val onSealedFileDamaged: ((containerUuid: String, storedName: String) -> Unit)? = null,
     private val currentSealedContainerUuid: suspend () -> String? = { null },
     private val onActiveMediaChanged: (String?) -> Unit = {},
     private val pdfRenderer: () -> PdfDocumentRenderer = { UnsupportedPdfDocumentRenderer },
@@ -805,8 +804,8 @@ internal class AttachmentActions(
                     val set = v.damagedFiles.value[sealedContainerUuid].orEmpty()
                     file.name in set || (uuidPartOf(file.name)?.let { it in set } == true)
                 } == true
-                if (damaged && onSealedFileDamaged != null) {
-                    onSealedFileDamaged.invoke(sealedContainerUuid, file.name)
+                if (damaged) {
+                    say(Res.string.snackbar_attachment_open_failed)
                 } else {
                     onStreamFallback?.invoke(file)
                 }
@@ -906,11 +905,7 @@ internal class AttachmentActions(
                     if (mine == request) {
                         onActiveMediaChanged(null)
                         playbackFlow.value = null
-                        if (onSealedFileDamaged != null) {
-                            onSealedFileDamaged.invoke(damaged.first, damaged.second)
-                        } else {
-                            say(Res.string.snackbar_attachment_open_failed)
-                        }
+                        say(Res.string.snackbar_attachment_open_failed)
                     }
                     return@launch
                 }
@@ -1060,11 +1055,6 @@ internal class AttachmentActions(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            val damaged = damagedSealedFileOf(path)
-            if (damaged != null && onSealedFileDamaged != null) {
-                onSealedFileDamaged.invoke(damaged.first, damaged.second)
-                return
-            }
             val currentVault = vault()
             val isSealed = currentVault?.isSealedPath(path) == true
             AppDiagnostics.recordError(

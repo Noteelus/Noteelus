@@ -1746,7 +1746,6 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                     EncryptionAction.ResumeEncryption -> dialogs.resumeEncryption(container)
                     EncryptionAction.EnableSystemUnlock -> dialogs.enableSystemUnlock(container)
                     EncryptionAction.DisableSystemUnlock -> dialogs.disableSystemUnlock(container)
-                    EncryptionAction.RecoverFiles -> dialogs.recoverFiles(container)
                 }
             }
             is ActionBarAction.CreateKeychainEntryIn -> {

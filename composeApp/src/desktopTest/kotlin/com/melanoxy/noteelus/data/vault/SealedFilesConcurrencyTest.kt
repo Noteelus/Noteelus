@@ -67,7 +67,7 @@ class SealedFilesConcurrencyTest {
                         files.markPosterDirty(containerUuid, uuid)
                         files.rememberPosterMillis(containerUuid, uuid, (worker * 1000L) + offset)
                         files.markGone(containerUuid, listOf(uuid))
-                        files.markResealed(containerUuid, listOf(uuid))
+                        files.writeKeyFingerprint(containerUuid, "0123456789abcdef")
                         files.markOnlineOnly(containerUuid, listOf(uuid))
                     }
                 }
@@ -77,7 +77,7 @@ class SealedFilesConcurrencyTest {
             val expectedSet = uuids.toSet()
             assertEquals(expectedSet, files.dirtyPosterUuidsOf(containerUuid))
             assertEquals(expectedSet, files.goneUuidsOf(containerUuid))
-            assertEquals(expectedSet, files.resealedUuidsOf(containerUuid))
+            assertEquals("0123456789abcdef", files.readKeyFingerprint(containerUuid))
             assertEquals(expectedSet, files.onlineOnlyUuidsOf(containerUuid))
 
             val millisMap = files.posterMillisMapOf(containerUuid)

@@ -143,12 +143,33 @@ class ContainerCipher internal constructor(
 
     fun wrapTheSameKey(one: String, other: String): Boolean? = keyFiles.wrapTheSameKey(one, other)
 
+    // Zero-knowledge 64-bit fingerprint of the underlying ContainerKey (16 lowercase hex chars).
+    // Invariant across password or recovery-key rotations; changes only when the container key changes.
+    fun keyFingerprint(key: ContainerKey): String {
+        val info = wrapAssociatedData(key.containerUuid, KEY_ID_LABEL)
+        val digest = key.withBytes { derivedKey(suite, it, NO_SALT, info) }
+        return try {
+            buildString(16) {
+                for (i in 0 until 8) {
+                    val b = digest[i].toInt() and 0xFF
+                    append(HEX_DIGITS[b ushr 4])
+                    append(HEX_DIGITS[b and 0x0F])
+                }
+            }
+        } finally {
+            digest.fill(0)
+        }
+    }
+
     private fun fileBinding(key: ContainerKey, fileUuid: String) =
         pieceAssociatedData(key.containerUuid, FILE_LABEL, canonicalUuid(fileUuid))
 
     override fun toString() = "ContainerCipher"
 
     companion object {
+        private const val KEY_ID_LABEL = "key-id"
+        private const val HEX_DIGITS = "0123456789abcdef"
+
         // This system's cipher, or why there is none. Asked before anything else, so that a system
         // without it never reaches a primitive it does not have
         fun onThisSystem(): CipherAvailability =

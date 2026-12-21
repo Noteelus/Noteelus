@@ -141,4 +141,4 @@ sealed class ActionBarAction {
     ) : ActionBarAction()
 }
 
-enum class EncryptionAction { Encrypt, Lock, Unlock, ChangePassword, RemoveEncryption, ResumeEncryption, EnableSystemUnlock, DisableSystemUnlock, RecoverFiles }
+enum class EncryptionAction { Encrypt, Lock, Unlock, ChangePassword, RemoveEncryption, ResumeEncryption, EnableSystemUnlock, DisableSystemUnlock }

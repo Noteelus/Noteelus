@@ -311,21 +311,44 @@ class MergeEncryptionsTest {
     }
 
     @Test
-    fun mergeArchivesOldKeyResealsPostersAndReuploadsResealedFiles() = runBlocking<Unit> {
+    fun mergeUpdatesKeyFingerprintResealsPostersAndReplacesStaleDriveCopies() = runBlocking<Unit> {
         encryptedTwice()
         val box = b.containerNamed("Coffre")
-        val oldKeyFile = checkNotNull(b.database.sealedDao().key(box.uuid)).keyFile
+        val fpA = checkNotNull(a.vaultHere().keyFingerprintOf(box.uuid))
+        val fpB = checkNotNull(b.vaultHere().keyFingerprintOf(box.uuid))
+        assertTrue(fpA != fpB, "Two independent encryptions must have distinct key fingerprints")
         val fileUuid = fileOfB.substringBefore('.')
         val posterBytes = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0x11, 0x22, 0xFF.toByte(), 0xD9.toByte())
         assertNotNull(b.vaultHere().saveSealedPoster(box.uuid, fileOfB, posterBytes))
 
+        // Simulate a stale old-key copy already present on Drive under B's old keyFp
+        val containerFolderId = drive.ofKind(DRIVE_KIND_SEALED_CONTAINER).single { it.appProperties[DRIVE_UUID] == box.uuid }.id
+        val staleFile = FakeDrive.File(
+            id = "stale-old-key-file",
+            name = "$fileUuid$SEALED_FILE_EXTENSION",
+            isFolder = false,
+            parents = mutableListOf(containerFolderId),
+            bytes = b.sealedFiles!!.readBytes(b.sealedFiles!!.sealedFileOf(box.uuid, fileUuid)),
+            modifiedTime = kotlin.time.Instant.fromEpochMilliseconds(1_000L),
+            createdTime = kotlin.time.Instant.fromEpochMilliseconds(1_000L),
+            appProperties = mutableMapOf(
+                DRIVE_KIND to DRIVE_KIND_SEALED_FILE,
+                DRIVE_STORED_NAME to fileUuid,
+                DRIVE_SEALED_KEY_FP to fpB,
+            ),
+        )
+        drive.files[staleFile.id] = staleFile
+
         assertEquals(MergeAnswer.Done, merge(passwordOfB, passwordOfA))
-        assertTrue(oldKeyFile in b.vaultHere().archivedKeyFilesOf(box.uuid))
-        assertTrue(fileUuid in b.sealedFiles!!.resealedUuidsOf(box.uuid))
+        assertEquals(fpA, b.vaultHere().keyFingerprintOf(box.uuid))
         assertTrue(posterBytes.contentEquals(b.vaultHere().openPicture(b.sealedFiles!!.shownPosterPath(box.uuid, fileOfB))))
 
         b.syncedWithFiles()
-        assertTrue(b.sealedFiles!!.resealedUuidsOf(box.uuid).isEmpty())
+        assertTrue(drive.isTrashed(staleFile), "Stale old-key Drive copy must be trashed automatically")
+        val liveFile = drive.ofKind(DRIVE_KIND_SEALED_FILE).single { !drive.isTrashed(it) && it.appProperties[DRIVE_STORED_NAME] == fileUuid }
+        assertEquals(fpA, liveFile.appProperties[DRIVE_SEALED_KEY_FP])
+        val livePoster = drive.ofKind(DRIVE_KIND_SEALED_POSTER).single { !drive.isTrashed(it) && it.appProperties[DRIVE_STORED_NAME] == fileUuid }
+        assertEquals(fpA, livePoster.appProperties[DRIVE_SEALED_KEY_FP])
     }
 
     private class KilledHere : RuntimeException()

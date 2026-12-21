@@ -275,21 +275,24 @@ class DriveVideoStreamingTest {
             }
             assertTrue(b.vaultHere().damagedFiles.value[containerUuid].isNullOrEmpty())
 
-            // Re-sealed upload on A: write freshly re-sealed file locally, mark resealed, sync -> old copies are trashed
+            // Stale keyFp copies on Drive are automatically replaced and trashed on normal sync
+            val currentFp = checkNotNull(a.vaultHere().keyFingerprintOf(containerUuid))
+            existingValidCopy.appProperties[DRIVE_SEALED_KEY_FP] = "deadbeef00000000"
+            drive.files.getValue("broken-dup").appProperties[DRIVE_SEALED_KEY_FP] = "deadbeef00000000"
             val localSealedPath = a.sealedFiles!!.sealedFileOf(containerUuid, fileUuid)
             a.sealedFiles!!.writeWhole(localSealedPath) { sink -> sink.write(validSealedBytes, 0, validSealedBytes.size) }
-            a.sealedFiles!!.markResealed(containerUuid, setOf(fileUuid))
+            drive.expireChangeTokens()
             a.syncedWithFiles()
 
-            assertTrue(a.sealedFiles!!.resealedUuidsOf(containerUuid).isEmpty())
-            assertTrue(drive.isTrashed(existingValidCopy), "Previous valid copy must be trashed after resealed upload")
-            assertTrue(drive.isTrashed(drive.files.getValue("broken-dup")), "Previous broken duplicate must be trashed after resealed upload")
+            assertTrue(drive.isTrashed(existingValidCopy), "Stale copy must be trashed after automatic replacement")
+            assertTrue(drive.isTrashed(drive.files.getValue("broken-dup")), "Stale broken duplicate must be trashed after automatic replacement")
             val activeCopies = drive.files.values.filter {
                 !drive.isTrashed(it) &&
                     it.appProperties[DRIVE_KIND] == DRIVE_KIND_SEALED_FILE &&
                     it.appProperties[DRIVE_STORED_NAME] == fileUuid
             }
             assertEquals(1, activeCopies.size)
+            assertEquals(currentFp, activeCopies.single().appProperties[DRIVE_SEALED_KEY_FP])
         } finally {
             a.close()
             b.close()
@@ -297,7 +300,7 @@ class DriveVideoStreamingTest {
     }
 
     @Test
-    fun syncRepairsLocalDamagedFileTrashesOldResealedPosterAndProbesRemoteDamagedOnlineOnly() = runBlocking<Unit> {
+    fun syncRepairsLocalDamagedFileReplacesStalePosterAndRefusesCorruptUploads() = runBlocking<Unit> {
         val drive = FakeDrive()
         val a = SyncDevice(drive)
         val b = SyncDevice(drive)
@@ -306,6 +309,7 @@ class DriveVideoStreamingTest {
             val noteId = a.noteIn(box, "RepairAndProbe", "Base")
             a.encrypt(box)
             val containerUuid = checkNotNull(a.database.sealedDao().container(box)).uuid
+            val currentFp = checkNotNull(a.vaultHere().keyFingerprintOf(containerUuid))
             val payload = ByteArray(140_000) { i -> ((i * 29 + 3) and 0xFF).toByte() }
             val stored = checkNotNull(a.vaultHere().sealNewFile(noteId, "video.mp4", payload))
             val fileUuid = stored.substringBefore('.')
@@ -337,36 +341,38 @@ class DriveVideoStreamingTest {
             assertTrue(b.vaultHere().damagedFiles.value[containerUuid].isNullOrEmpty())
             assertContentEquals(payload, b.vaultHere().openPicture(b.sealedFiles!!.shownPath(containerUuid, stored)))
 
-            // 2. A replaces poster and marks resealed -> older Drive poster copy is trashed
+            // 2. Old Drive poster with mismatched keyFp is automatically replaced and trashed on normal sync
             val oldDrivePoster = drive.files.values.single {
                 !drive.isTrashed(it) &&
                     it.appProperties[DRIVE_KIND] == DRIVE_KIND_SEALED_POSTER &&
                     it.appProperties[DRIVE_STORED_NAME] == fileUuid
             }
+            oldDrivePoster.appProperties[DRIVE_SEALED_KEY_FP] = "deadbeef00000000"
             assertNotNull(a.vaultHere().saveSealedPoster(containerUuid, stored, posterV2))
-            a.sealedFiles!!.markResealed(containerUuid, setOf(fileUuid))
+            drive.expireChangeTokens()
             a.syncedWithFiles()
-            assertTrue(drive.isTrashed(oldDrivePoster), "Old .nposter on Drive must be trashed after resealed upload")
-
-            // 3. ONLINE_ONLY_LARGE remote-only file with bad Drive bytes is detected by probeRemoteDamagedSealedFiles
-            val remoteNote = a.newSealedNote(box, "RemoteOnly", "Base")
-            val remoteStored = checkNotNull(a.vaultHere().sealNewFile(remoteNote, "remote.mp4", payload))
-            val remoteUuid = remoteStored.substringBefore('.')
-            a.type(remoteNote, "![R]($remoteStored)\n")
-            a.sync.applyNoteMediaStorage(remoteNote, NoteMediaStorage.ONLINE_ONLY_LARGE)
-            a.syncedWithFiles()
-            b.syncedWithFiles()
-
-            // Replace the remote Drive file's bytes with unreadable bytes
-            val remoteDriveFile = drive.files.values.single {
+            assertTrue(drive.isTrashed(oldDrivePoster), "Stale .nposter on Drive must be trashed automatically")
+            val freshPoster = drive.files.values.single {
                 !drive.isTrashed(it) &&
-                    it.appProperties[DRIVE_KIND] == DRIVE_KIND_SEALED_FILE &&
-                    it.appProperties[DRIVE_STORED_NAME] == remoteUuid
+                    it.appProperties[DRIVE_KIND] == DRIVE_KIND_SEALED_POSTER &&
+                    it.appProperties[DRIVE_STORED_NAME] == fileUuid
             }
-            remoteDriveFile.bytes = badBytes
-            assertFalse(b.sealedFiles!!.exists(b.sealedFiles!!.sealedFileOf(containerUuid, remoteUuid)))
-            val probed = b.sync.probeRemoteDamagedSealedFiles(containerUuid)
-            assertTrue("$remoteUuid.nfile" in probed, "Expected remote-only broken file in probed=$probed")
+            assertEquals(currentFp, freshPoster.appProperties[DRIVE_SEALED_KEY_FP])
+
+            // 3. Pre-upload integrity guard: an unreadable local .nfile must never be uploaded to Drive
+            val corruptUuid = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
+            a.sealedFiles!!.writeWhole(a.sealedFiles!!.sealedFileOf(containerUuid, corruptUuid)) { sink ->
+                sink.write(badBytes, 0, badBytes.size)
+            }
+            a.syncedWithFiles()
+            assertTrue(
+                drive.files.values.none {
+                    !drive.isTrashed(it) &&
+                        it.appProperties[DRIVE_KIND] == DRIVE_KIND_SEALED_FILE &&
+                        it.appProperties[DRIVE_STORED_NAME] == corruptUuid
+                },
+                "Pre-upload integrity guard must refuse uploading unreadable local .nfile bytes",
+            )
         } finally {
             a.close()
             b.close()

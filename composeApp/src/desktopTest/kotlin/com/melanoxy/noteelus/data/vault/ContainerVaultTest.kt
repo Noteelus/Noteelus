@@ -576,84 +576,46 @@ class ContainerVaultTest {
     }
 
     @Test
-    fun scanAndRecoverDamagedFilesUsesArchivedKeyExternalKeyAndOpenContainer() = runBlocking<Unit> {
+    fun keyFingerprintStaysStableAcrossPasswordChangeAndChangesWithNewKey() = runBlocking<Unit> {
         val boxId = app.container("Coffre")
-        app.encrypt(boxId)
+        val noteId = app.note(NotePlace.Container(boxId), "N", "T")
+        assertIs<Encryption.Encrypted>(app.vault.encrypt(boxId, "mot de passe".toCharArray()))
         val boxUuid = checkNotNull(app.database.sealedDao().container(boxId)).uuid
 
+        val fpInitial = assertNotNull(app.vault.keyFingerprintOf(boxUuid))
+        assertEquals(16, fpInitial.length)
+        assertTrue(fpInitial.all { it in '0'..'9' || it in 'a'..'f' }, "keyFp must be 16 lowercase hex chars: $fpInitial")
+        assertEquals(fpInitial, app.files.readKeyFingerprint(boxUuid))
+
+        // Fingerprint remains readable from key.fp while the container is locked
+        assertTrue(app.vault.lock(boxId))
+        assertEquals(fpInitial, app.vault.keyFingerprintOf(boxUuid))
+
+        // Rotating password keeps the exact same underlying ContainerKey -> same keyFp
+        assertEquals(VaultAnswer.Done, app.vault.unlock(boxId, "mot de passe".toCharArray()))
+        assertEquals(VaultAnswer.Done, app.vault.changePassword(boxId, "mot de passe".toCharArray(), "nouveau-passe".toCharArray()))
+        assertEquals(fpInitial, app.vault.keyFingerprintOf(boxUuid))
+
+        // A second encrypted container with a distinct key produces a distinct keyFp
         val otherId = app.container("AutreCoffre")
         val otherNoteId = app.note(NotePlace.Container(otherId), "Autre", "Texte")
         assertIs<Encryption.Encrypted>(app.vault.encrypt(otherId, "pass-other".toCharArray()))
         val otherUuid = checkNotNull(app.database.sealedDao().container(otherId)).uuid
-        val otherPayload = ByteArray(100_000) { ((it * 31 + 1) and 0xFF).toByte() }
-        val otherStored = checkNotNull(app.vault.sealNewFile(otherNoteId, "fromOther.mp4", otherPayload))
-        val otherFileUuid = otherStored.substringBefore('.')
-        val sealedFromOther = okio.FileSystem.SYSTEM.read(app.files.sealedFileOf(otherUuid, otherFileUuid)) { readByteArray() }
-        app.files.writeWhole(app.files.sealedFileOf(boxUuid, otherFileUuid)) { sink -> sink.write(sealedFromOther, 0, sealedFromOther.size) }
+        val otherFp = assertNotNull(app.vault.keyFingerprintOf(otherUuid))
+        assertTrue(fpInitial != otherFp, "Distinct container keys must yield distinct fingerprints")
 
-        val oldPassPayload = ByteArray(150_000) { ((it * 19 + 7) and 0xFF).toByte() }
-        val oldPosterPayload = byteArrayOf(1, 2, 3, 4, 5, 6, 7)
-        val recPayload = ByteArray(130_000) { ((it * 23 + 3) and 0xFF).toByte() }
-        lateinit var oldStored: String
-        lateinit var recStored: String
-        lateinit var recKeyJson: String
-        lateinit var recRecovery: RecoveryKey
+        // Poster integrity checks accept valid sealed posters and reject foreign-key/corrupt posters
+        val stored = checkNotNull(app.vault.sealNewFile(noteId, "clip.mp4", ByteArray(4096) { 1 }))
+        val fileUuid = stored.substringBefore('.')
+        val posterBytes = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 1, 2, 3, 0xFF.toByte(), 0xD9.toByte())
+        assertNotNull(app.vault.saveSealedPoster(boxUuid, stored, posterBytes))
+        val posterPath = app.files.sealedPosterOf(boxUuid, fileUuid)
+        assertTrue(app.vault.canOpenSealedPoster(boxUuid, fileUuid, posterPath))
+        assertFalse(app.vault.canOpenSealedPosterBytes(boxUuid, fileUuid, ByteArray(64) { 0x42 }))
 
-        VaultFixture().use { archiveDonor ->
-            val dId = archiveDonor.container("DonorA")
-            val dNote = archiveDonor.note(NotePlace.Container(dId), "N", "T")
-            assertIs<Encryption.Encrypted>(archiveDonor.vault.encrypt(dId, "old-pass-1".toCharArray()))
-            val dUuid = checkNotNull(archiveDonor.database.sealedDao().container(dId)).uuid
-            val oldKeyJson = checkNotNull(archiveDonor.database.sealedDao().key(dUuid)).keyFile
-            oldStored = checkNotNull(archiveDonor.vault.sealNewFile(dNote, "archived.mp4", oldPassPayload))
-            assertNotNull(archiveDonor.vault.saveSealedPoster(dUuid, oldStored, oldPosterPayload))
-            val oldUuid = oldStored.substringBefore('.')
-            app.files.saveArchivedKeyFile(boxUuid, oldKeyJson, "old-key-hash")
-            val oldSealedBytes = okio.FileSystem.SYSTEM.read(archiveDonor.files.sealedFileOf(dUuid, oldUuid)) { readByteArray() }
-            app.files.writeWhole(app.files.sealedFileOf(boxUuid, oldUuid)) { sink -> sink.write(oldSealedBytes, 0, oldSealedBytes.size) }
-            val oldPosterBytes = okio.FileSystem.SYSTEM.read(archiveDonor.files.sealedPosterOf(dUuid, oldUuid)) { readByteArray() }
-            app.files.writeWhole(app.files.sealedPosterOf(boxUuid, oldUuid)) { sink -> sink.write(oldPosterBytes, 0, oldPosterBytes.size) }
-        }
-
-        VaultFixture().use { recoveryDonor ->
-            val rId = recoveryDonor.container("DonorB")
-            val rNote = recoveryDonor.note(NotePlace.Container(rId), "N", "T")
-            val enc = assertIs<Encryption.Encrypted>(recoveryDonor.vault.encrypt(rId, "old-pass-2".toCharArray()))
-            recRecovery = enc.recoveryKey
-            val rUuid = checkNotNull(recoveryDonor.database.sealedDao().container(rId)).uuid
-            recKeyJson = checkNotNull(recoveryDonor.database.sealedDao().key(rUuid)).keyFile
-            recStored = checkNotNull(recoveryDonor.vault.sealNewFile(rNote, "recovered.mp4", recPayload))
-            val recUuid = recStored.substringBefore('.')
-            val recSealedBytes = okio.FileSystem.SYSTEM.read(recoveryDonor.files.sealedFileOf(rUuid, recUuid)) { readByteArray() }
-            app.files.writeWhole(app.files.sealedFileOf(boxUuid, recUuid)) { sink -> sink.write(recSealedBytes, 0, recSealedBytes.size) }
-        }
-
-        val damaged = app.vault.scanDamagedFiles(boxUuid)
-        val expectedUuids = setOf(oldStored.substringBefore('.'), recStored.substringBefore('.'), otherFileUuid)
-        assertEquals(expectedUuids, damaged.map { it.substringBefore('.') }.toSet())
-        assertEquals(damaged, app.vault.damagedFiles.value[boxUuid])
-
-        val result = app.vault.recoverDamagedFiles(
-            containerId = boxId,
-            passwords = listOf("old-pass-1".toCharArray()),
-            recoveryKeys = listOf(recRecovery),
-            extraKeyFiles = listOf(recKeyJson),
-            tryOtherOpenContainers = true,
-        )
-        assertEquals(3, result.recovered)
-        assertEquals(0, result.remainingDamaged)
-        assertFalse(result.wrongCredentials)
-        assertFalse(result.noCandidateKeys)
-        assertTrue(app.vault.damagedFiles.value[boxUuid].isNullOrEmpty())
-
-        assertContentEquals(oldPassPayload, app.vault.openPicture(app.files.shownPath(boxUuid, oldStored)))
-        assertContentEquals(oldPosterPayload, app.vault.openPicture(app.files.shownPosterPath(boxUuid, oldStored)))
-        assertContentEquals(recPayload, app.vault.openPicture(app.files.shownPath(boxUuid, recStored)))
-        assertContentEquals(otherPayload, app.vault.openPicture(app.files.shownPath(boxUuid, otherStored)))
-        assertTrue(expectedUuids.all { it in app.files.resealedUuidsOf(boxUuid) })
-
-        // Borrowing another open container's live key must never wipe it
-        assertTrue(app.vault.isOpen(otherUuid))
-        assertContentEquals(otherPayload, app.vault.openPicture(app.files.shownPath(otherUuid, otherStored)))
+        val otherStored = checkNotNull(app.vault.sealNewFile(otherNoteId, "other.mp4", ByteArray(4096) { 2 }))
+        assertNotNull(app.vault.saveSealedPoster(otherUuid, otherStored, posterBytes))
+        val foreignPosterBytes = app.files.readBytes(app.files.sealedPosterOf(otherUuid, otherStored.substringBefore('.')))
+        assertFalse(app.vault.canOpenSealedPosterBytes(boxUuid, fileUuid, foreignPosterBytes))
     }
 }
