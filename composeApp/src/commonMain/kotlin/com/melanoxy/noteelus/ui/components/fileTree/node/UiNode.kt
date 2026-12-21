@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.ui.components.fileTree.node
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -8,6 +9,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -28,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,7 +46,9 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
@@ -54,6 +59,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
 import androidx.compose.ui.window.Popup
@@ -67,7 +73,13 @@ import com.melanoxy.noteelus.ui.theme.Notee
 import kotlinx.coroutines.delay
 
 private const val TruncatedNameTooltipDelayMillis = 350L
+private const val HoverBgEnterMillis = 80
+private const val HoverBgExitMillis = 160
+private const val HoverContentEnterMillis = 150
+private const val HoverContentExitMillis = 220
 private val LocalReportNameTruncated = compositionLocalOf<((Boolean) -> Unit)?> { null }
+private val ZeroHoverProgress: State<Float> = mutableStateOf(0f)
+private val LocalNodeHoverProgress = compositionLocalOf { ZeroHoverProgress }
 
 @Composable
 internal fun <T> BonsaiScope<T>.Node(
@@ -148,7 +160,7 @@ private fun <T> BonsaiScope<T>.NodeContent(
 private fun <T> BonsaiScope<T>.NodeRow(node: Node<T>) {
     // Read when the click comes: the handler is new at each composition, the input is not restarted
     val onContextMenu by rememberUpdatedState(onContextMenu)
-    val hoverInteraction = remember { MutableInteractionSource() }
+    val hoverInteraction = remember(node.key) { MutableInteractionSource() }
     val isHovered by hoverInteraction.collectIsHoveredAsState()
 
     var isNameTruncated by remember(node.key) { mutableStateOf(false) }
@@ -165,16 +177,68 @@ private fun <T> BonsaiScope<T>.NodeRow(node: Node<T>) {
         }
     }
 
+    val startIndent = style.nodeStartPadding?.invoke(node) ?: (node.depth * style.toggleIconSize)
     val selectedBg = style.nodeSelectedBackgroundColor
     val accentBar = style.nodeSelectedAccentBarColorFor(node)
     val isHighlighted = style.nodeIsHighlighted(node)
+    val isEditing = style.isNodeEditing(node)
+    val showHover = isHovered && !isEditing
+    val hoverBgProgressState = animateFloatAsState(
+        targetValue = if (showHover && !isHighlighted) 1f else 0f,
+        animationSpec = tween(
+            durationMillis = if (showHover && !isHighlighted) HoverBgEnterMillis else HoverBgExitMillis,
+            easing = FastOutSlowInEasing,
+        ),
+        label = "nodeHoverBg",
+    )
+    val hoverContentProgressState = animateFloatAsState(
+        targetValue = if (showHover) 1f else 0f,
+        animationSpec = tween(
+            durationMillis = if (showHover) HoverContentEnterMillis else HoverContentExitMillis,
+            easing = FastOutSlowInEasing,
+        ),
+        label = "nodeHoverContent",
+    )
     val selectionMod = when {
         !isHighlighted -> {
-            if (isHovered && style.nodeHoverBackgroundColor != Color.Transparent) {
-                Modifier.background(style.nodeHoverBackgroundColor, style.nodeShape).clip(style.nodeShape)
-            } else {
-                Modifier.clip(style.nodeShape)
-            }
+            val baseHoverColor = style.nodeHoverBackgroundColor
+            Modifier
+                .clip(style.nodeShape)
+                .then(
+                    if (baseHoverColor != Color.Transparent) {
+                        Modifier.drawBehind {
+                            val progress = hoverBgProgressState.value
+                            if (progress <= 0.001f) return@drawBehind
+                            val hoverColor = baseHoverColor.copy(alpha = baseHoverColor.alpha * progress)
+                            if (style.nodeHoverUsesFadeGradient) {
+                                val insetStart = (startIndent - 6.dp).coerceAtLeast(0.dp).toPx()
+                                val pillWidth = (size.width - insetStart).coerceAtLeast(0f)
+                                if (pillWidth <= 0f) return@drawBehind
+                                val corner = 6.dp.toPx()
+                                val isRtl = layoutDirection == LayoutDirection.Rtl
+                                val pillLeft = if (isRtl) 0f else insetStart
+                                val startX = if (isRtl) pillWidth else pillLeft
+                                val endX = if (isRtl) 0f else size.width
+                                drawRoundRect(
+                                    brush = Brush.horizontalGradient(
+                                        0.0f to hoverColor,
+                                        0.48f to hoverColor,
+                                        1.0f to Color.Transparent,
+                                        startX = startX,
+                                        endX = endX,
+                                    ),
+                                    topLeft = Offset(pillLeft, 0f),
+                                    size = Size(pillWidth, size.height),
+                                    cornerRadius = CornerRadius(corner, corner),
+                                )
+                            } else {
+                                drawRect(hoverColor)
+                            }
+                        }
+                    } else {
+                        Modifier
+                    }
+                )
         }
         style.nodeSelectedAsRing(node) -> {
             Modifier.border(1.dp, accentBar ?: selectedBg, style.nodeShape).clip(style.nodeShape)
@@ -199,9 +263,7 @@ private fun <T> BonsaiScope<T>.NodeRow(node: Node<T>) {
         }
     }
 
-    val startIndent = style.nodeStartPadding?.invoke(node) ?: (node.depth * style.toggleIconSize)
     val showsToggle = node is BranchNode || style.nodeShowsToggleSlot(node)
-    val isEditing = style.isNodeEditing(node)
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -244,18 +306,20 @@ private fun <T> BonsaiScope<T>.NodeRow(node: Node<T>) {
                     }
                 },
         ) {
-            with(node) {
-                iconComponent(node)
-                Box(if (style.fillRowWidth) Modifier.weight(1f) else Modifier) {
-                    val customName = style.nodeNameContent
-                    if (isEditing && customName != null) {
-                        customName(node)
-                    } else {
-                        CompositionLocalProvider(LocalReportNameTruncated provides reportTruncated) {
-                            nameComponent(node)
-                        }
-                        if (tooltipShown.currentState || tooltipShown.targetState) {
-                            TruncatedNameTooltip(tooltipShown, node.name)
+            CompositionLocalProvider(LocalNodeHoverProgress provides hoverContentProgressState) {
+                with(node) {
+                    iconComponent(node)
+                    Box(if (style.fillRowWidth) Modifier.weight(1f) else Modifier) {
+                        val customName = style.nodeNameContent
+                        if (isEditing && customName != null) {
+                            customName(node)
+                        } else {
+                            CompositionLocalProvider(LocalReportNameTruncated provides reportTruncated) {
+                                nameComponent(node)
+                            }
+                            if (tooltipShown.currentState || tooltipShown.targetState) {
+                                TruncatedNameTooltip(tooltipShown, node.name)
+                            }
                         }
                     }
                 }
@@ -299,16 +363,18 @@ private fun Modifier.onSecondaryPress(key: Any, onPress: (Offset) -> Unit): Modi
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun <T> BonsaiScope<T>.clickableNode(
-    node: Node<T>
+    node: Node<T>,
 ): Modifier =
     if (onClick == null && onLongClick == null && onDoubleClick == null) {
         Modifier // no click action, return a noop modifier
     } else if (onLongClick == null && onDoubleClick == null) {
-        Modifier.clickable { onClick?.invoke(node) }
+        Modifier.clickable(showRipple = !style.nodeHoverUsesFadeGradient) { onClick?.invoke(node) }
     } else {
         // A double-click handler, even an empty one, makes every click wait out the double-click
         // timeout (300 ms) before it counts. Without one, a click counts at once
         Modifier.combinedClickable(
+            interactionSource = remember(node.key) { MutableInteractionSource() },
+            indication = if (style.nodeHoverUsesFadeGradient) null else LocalIndication.current,
             onClick = { onClick?.invoke(node) },
             onDoubleClick = onDoubleClick?.let { handler -> { handler(node) } },
             onLongClick = onLongClick?.let { handler -> { handler(node) } }
@@ -326,7 +392,14 @@ internal fun <T> BonsaiScope<T>.DefaultNodeIcon(node: Node<T>) {
     if (icon != null) {
         val badgeColor = style.nodeIconBadgeColor(node)
         val iconSize = style.nodeIconSizeFor(node)
-        val tint = style.nodeIconTint(node) ?: style.nodeDefaultIconTint(node) ?: Notee.colors.textMuted
+        val baseTint = style.nodeIconTint(node) ?: style.nodeDefaultIconTint(node) ?: Notee.colors.textMuted
+        val hoverTint = style.nodeHoverIconTint(node)
+        val tint = if (hoverTint != null && hoverTint != baseTint) {
+            val progress = LocalNodeHoverProgress.current.value
+            if (progress > 0.001f) lerp(baseTint, hoverTint, progress) else baseTint
+        } else {
+            baseTint
+        }
         if (badgeColor != null) {
             Box(
                 modifier = Modifier
@@ -356,7 +429,14 @@ internal fun <T> BonsaiScope<T>.DefaultNodeIcon(node: Node<T>) {
 @Composable
 internal fun <T> BonsaiScope<T>.DefaultNodeName(node: Node<T>) {
     // A long name is cut by an ellipsis at the explorer's edge, at a phone's width too
-    val nameColor = style.nodeNameColor(node) ?: Notee.colors.text
+    val baseNameColor = style.nodeNameColor(node) ?: Notee.colors.text
+    val hoverNameColor = style.nodeHoverNameColor(node)
+    val nameColor = if (hoverNameColor != null && hoverNameColor != baseNameColor) {
+        val progress = LocalNodeHoverProgress.current.value
+        if (progress > 0.001f) lerp(baseNameColor, hoverNameColor, progress) else baseNameColor
+    } else {
+        baseNameColor
+    }
     val reportTruncated = LocalReportNameTruncated.current
     BasicText(
         text = node.name,

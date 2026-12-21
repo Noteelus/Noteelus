@@ -144,7 +144,6 @@ fun ExplorerBonsaiStyle(
     val accent = colors.accent
     val isDark = colors.isDark
     val toggleFilter = remember(colors.textMuted) { ColorFilter.tint(colors.textMuted) }
-    val rowHoverBg = remember(colors.menuLit) { colors.menuLit.copy(alpha = colors.menuLit.alpha * 0.75f) }
 
     val latestDraftState by rememberUpdatedState(editingDraftState)
     val latestCommit by rememberUpdatedState(onCommitInlineRename)
@@ -203,7 +202,20 @@ fun ExplorerBonsaiStyle(
             nodeSelectedBackgroundColor = colors.menuLit,
             nodeSelectedAccentBarColor = accent,
             nodeSelectedAccentBarColorFor = { node -> selectionColorOf(node) },
-            nodeHoverBackgroundColor = rowHoverBg,
+            nodeHoverBackgroundColor = colors.menuLit,
+            nodeHoverUsesFadeGradient = true,
+            nodeHoverIconTint = { node ->
+                when (node.content) {
+                    is ContainerElement -> null
+                    else -> selectionColorOf(node)
+                }
+            },
+            nodeHoverNameColor = { node ->
+                when (val content = node.content) {
+                    is ContainerElement -> if (content.isLocked) colors.text.copy(alpha = 0.85f) else colors.text
+                    else -> colors.text
+                }
+            },
             nodeIconSize = 15.dp,
             nodeIconSizeFor = { node ->
                 when (node.content) {
