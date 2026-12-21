@@ -12,6 +12,7 @@ import org.jetbrains.skia.Paint
 import org.jetbrains.skia.PaintMode
 import org.jetbrains.skia.PaintStrokeCap
 import org.jetbrains.skia.PaintStrokeJoin
+import org.jetbrains.skia.PathBuilder
 import org.jetbrains.skia.RRect
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.SamplingMode
@@ -108,6 +109,7 @@ object ScreenshotAnnotationRenderer {
                     }
                     is ScreenshotAnnotation.Highlight -> drawHighlight(canvas, w, h, offsetX, offsetY, ann)
                     is ScreenshotAnnotation.Rectangle -> drawRectangle(canvas, w, h, minDim, offsetX, offsetY, ann)
+                    is ScreenshotAnnotation.Freehand -> drawFreehand(canvas, w, h, minDim, offsetX, offsetY, ann)
                     is ScreenshotAnnotation.Arrow -> drawArrow(canvas, w, h, minDim, offsetX, offsetY, ann)
                     is ScreenshotAnnotation.TextLabel -> drawTextLabel(canvas, w, h, outW, outH, minDim, offsetX, offsetY, ann)
                     is ScreenshotAnnotation.ImageOverlay,
@@ -225,6 +227,60 @@ object ScreenshotAnnotationRenderer {
             isAntiAlias = true
         }.use { paint ->
             canvas.drawRRect(RRect.makeXYWH(r.left, r.top, r.width, r.height, 8f), paint)
+        }
+    }
+
+    private fun drawFreehand(
+        canvas: Canvas,
+        w: Int,
+        h: Int,
+        minDim: Float,
+        offsetX: Float,
+        offsetY: Float,
+        ann: ScreenshotAnnotation.Freehand,
+    ) {
+        val pts = ann.points
+        if (pts.isEmpty()) return
+        val stroke = (minDim * ann.strokeRatio).coerceIn(2f, 34f)
+        if (pts.size == 1) {
+            Paint().apply {
+                mode = PaintMode.FILL
+                color = ann.colorArgb
+                isAntiAlias = true
+            }.use { dotPaint ->
+                canvas.drawCircle(pts[0].x * w + offsetX, pts[0].y * h + offsetY, stroke * 0.5f, dotPaint)
+            }
+            return
+        }
+        PathBuilder().use { builder ->
+            val x0 = pts[0].x * w + offsetX
+            val y0 = pts[0].y * h + offsetY
+            builder.moveTo(x0, y0)
+            if (pts.size == 2) {
+                builder.lineTo(pts[1].x * w + offsetX, pts[1].y * h + offsetY)
+            } else {
+                for (i in 1 until pts.lastIndex) {
+                    val cx = pts[i].x * w + offsetX
+                    val cy = pts[i].y * h + offsetY
+                    val nx = pts[i + 1].x * w + offsetX
+                    val ny = pts[i + 1].y * h + offsetY
+                    builder.quadTo(cx, cy, (cx + nx) * 0.5f, (cy + ny) * 0.5f)
+                }
+                val last = pts.last()
+                builder.lineTo(last.x * w + offsetX, last.y * h + offsetY)
+            }
+            builder.detach().use { path ->
+                Paint().apply {
+                    mode = PaintMode.STROKE
+                    color = ann.colorArgb
+                    strokeWidth = stroke
+                    strokeCap = PaintStrokeCap.ROUND
+                    strokeJoin = PaintStrokeJoin.ROUND
+                    isAntiAlias = true
+                }.use { linePaint ->
+                    canvas.drawPath(path, linePaint)
+                }
+            }
         }
     }
 

@@ -315,6 +315,27 @@ internal object CapturePopoverIcons {
         }
     }
 
+    val AnnotatePen: ImageVector by lazy {
+        strokeIcon("AnnotatePen") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.9f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(16.8f, 4.2f)
+                curveTo(17.7f, 3.3f, 19.1f, 3.3f, 20f, 4.2f)
+                curveTo(20.9f, 5.1f, 20.9f, 6.5f, 20f, 7.4f)
+                lineTo(8.2f, 19.2f)
+                lineTo(4f, 20.4f)
+                lineTo(5.2f, 16.2f)
+                close()
+                moveTo(14.5f, 6.5f)
+                lineTo(17.7f, 9.7f)
+            }
+        }
+    }
+
     val AnnotateArrow: ImageVector by lazy {
         strokeIcon("AnnotateArrow") {
             path(

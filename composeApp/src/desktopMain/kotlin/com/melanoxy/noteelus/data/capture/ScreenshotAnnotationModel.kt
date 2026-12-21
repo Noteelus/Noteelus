@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.data.capture
 
 enum class AnnotationTool {
     SELECT,
+    FREEHAND,
     ARROW,
     RECTANGLE,
     HIGHLIGHT,
@@ -58,6 +59,7 @@ enum class AnnotationStrokeSize(
 
     fun strokeRatioFor(tool: AnnotationTool): Float = when (tool) {
         AnnotationTool.SELECT -> rectangleRatio
+        AnnotationTool.FREEHAND -> arrowRatio
         AnnotationTool.ARROW -> arrowRatio
         AnnotationTool.RECTANGLE -> rectangleRatio
         AnnotationTool.HIGHLIGHT -> rectangleRatio
@@ -67,9 +69,20 @@ enum class AnnotationStrokeSize(
     }
 }
 
+data class FreehandPoint(
+    val x: Float,
+    val y: Float,
+)
+
 sealed class ScreenshotAnnotation {
     abstract val colorArgb: Int
     abstract val strokeRatio: Float
+
+    data class Freehand(
+        val points: List<FreehandPoint>,
+        override val colorArgb: Int = 0xFFE53935.toInt(),
+        override val strokeRatio: Float = 0.006f,
+    ) : ScreenshotAnnotation()
 
     data class Arrow(
         val startX: Float,

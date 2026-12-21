@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.capture.AnnotationStrokeSize
 import com.melanoxy.noteelus.data.capture.AnnotationTool
+import com.melanoxy.noteelus.data.capture.FreehandPoint
 import com.melanoxy.noteelus.data.capture.ScreenshotAnnotation
 import com.melanoxy.noteelus.data.capture.ScreenshotAnnotationRenderer
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
@@ -191,6 +192,44 @@ class ScreenshotAnnotationRendererTest {
     }
 
     @Test
+    fun rendersFreehandStrokesAndSinglePointDotsToPng() {
+        val basePng = makeSolidPng(200, 200, 0xFF101010.toInt())
+        val annotations = listOf(
+            ScreenshotAnnotation.Freehand(
+                points = listOf(
+                    FreehandPoint(0.15f, 0.50f),
+                    FreehandPoint(0.35f, 0.50f),
+                    FreehandPoint(0.65f, 0.50f),
+                    FreehandPoint(0.85f, 0.50f),
+                ),
+                colorArgb = 0xFFFF0000.toInt(),
+                strokeRatio = 0.04f,
+            ),
+            ScreenshotAnnotation.Freehand(
+                points = listOf(FreehandPoint(0.50f, 0.25f)),
+                colorArgb = 0xFF00FF00.toInt(),
+                strokeRatio = 0.06f,
+            ),
+        )
+
+        val outPng = ScreenshotAnnotationRenderer.renderToPng(basePng, annotations)
+        Image.makeFromEncoded(outPng).use { decoded ->
+            org.jetbrains.skia.Bitmap.makeFromImage(decoded).use { bmp ->
+                val strokePx = bmp.getColor(100, 100)
+                assertTrue(
+                    ((strokePx ushr 16) and 0xFF) > 200 && (strokePx and 0xFF) < 40,
+                    "Expected red freehand stroke at center, got #${strokePx.toUInt().toString(16)}",
+                )
+                val dotPx = bmp.getColor(100, 50)
+                assertTrue(
+                    ((dotPx ushr 8) and 0xFF) > 200 && ((dotPx ushr 16) and 0xFF) < 40,
+                    "Expected green freehand dot at (100, 50), got #${dotPx.toUInt().toString(16)}",
+                )
+            }
+        }
+    }
+
+    @Test
     fun rendersLightAndDarkAnnotationToolbarPreview() {
         val scene = ImageComposeScene(width = 1760, height = 520, density = Density(2f)) {
             Column(
@@ -216,7 +255,7 @@ class ScreenshotAnnotationRendererTest {
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         AnnotationEditorToolbar(
-                            activeTool = AnnotationTool.ARROW,
+                            activeTool = AnnotationTool.FREEHAND,
                             onSelectTool = {},
                             activeStrokeSize = AnnotationStrokeSize.MEDIUM,
                             onSelectStrokeSize = {},

@@ -55,8 +55,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -85,6 +87,7 @@ import androidx.compose.ui.window.rememberWindowState
 import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.data.capture.AnnotationStrokeSize
 import com.melanoxy.noteelus.data.capture.AnnotationTool
+import com.melanoxy.noteelus.data.capture.FreehandPoint
 import com.melanoxy.noteelus.data.capture.ScreenshotAnnotation
 import com.melanoxy.noteelus.data.capture.ScreenshotAnnotationRenderer
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
@@ -720,6 +723,16 @@ internal fun DesktopAnnotationEditorWindow(
                                         detectTapGestures { offset ->
                                             val norm = latestScreenToNorm(offset.x, offset.y)
                                             when (latestActiveTool) {
+                                                AnnotationTool.FREEHAND -> {
+                                                    annotations.add(
+                                                        ScreenshotAnnotation.Freehand(
+                                                            points = listOf(FreehandPoint(norm.x, norm.y)),
+                                                            colorArgb = latestColorArgb,
+                                                            strokeRatio = latestStrokeSize.strokeRatioFor(AnnotationTool.FREEHAND),
+                                                        )
+                                                    )
+                                                    redoStack.clear()
+                                                }
                                                 AnnotationTool.TEXT -> {
                                                     pendingTextPos = norm
                                                     pendingTextValue = ""
@@ -1043,6 +1056,12 @@ internal fun AnnotationEditorToolbar(
                 tooltip = "Sélectionner / Déplacer",
                 isActive = activeTool == AnnotationTool.SELECT,
                 onClick = { onSelectTool(AnnotationTool.SELECT) },
+            )
+            AnnotationToolIconButton(
+                icon = CapturePopoverIcons.AnnotatePen,
+                tooltip = "Dessiner (main levée)",
+                isActive = activeTool == AnnotationTool.FREEHAND,
+                onClick = { onSelectTool(AnnotationTool.FREEHAND) },
             )
             AnnotationToolIconButton(
                 icon = CapturePopoverIcons.AnnotateArrow,
@@ -1500,6 +1519,11 @@ private fun makeAnnotation(
 ): ScreenshotAnnotation {
     val ratio = strokeSize.strokeRatioFor(tool)
     return when (tool) {
+        AnnotationTool.FREEHAND -> ScreenshotAnnotation.Freehand(
+            points = listOf(FreehandPoint(sx, sy)),
+            colorArgb = colorArgb,
+            strokeRatio = ratio,
+        )
         AnnotationTool.ARROW -> ScreenshotAnnotation.Arrow(sx, sy, ex, ey, colorArgb, strokeRatio = ratio)
         AnnotationTool.RECTANGLE -> ScreenshotAnnotation.Rectangle(sx, sy, ex, ey, colorArgb, strokeRatio = ratio)
         AnnotationTool.HIGHLIGHT -> ScreenshotAnnotation.Highlight(sx, sy, ex, ey, colorArgb, strokeRatio = ratio)
@@ -1511,6 +1535,16 @@ private fun makeAnnotation(
 }
 
 private fun updateAnnotationEnd(ann: ScreenshotAnnotation, ex: Float, ey: Float): ScreenshotAnnotation = when (ann) {
+    is ScreenshotAnnotation.Freehand -> {
+        val last = ann.points.lastOrNull()
+        val dx = if (last != null) ex - last.x else 1f
+        val dy = if (last != null) ey - last.y else 1f
+        if (dx * dx + dy * dy < 0.0015f * 0.0015f) {
+            ann
+        } else {
+            ann.copy(points = ann.points + FreehandPoint(ex, ey))
+        }
+    }
     is ScreenshotAnnotation.Arrow -> ann.copy(endX = ex, endY = ey)
     is ScreenshotAnnotation.Rectangle -> ann.copy(right = ex, bottom = ey)
     is ScreenshotAnnotation.Highlight -> ann.copy(right = ex, bottom = ey)
@@ -1567,6 +1601,40 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPreviewAnnotati
             val b = sy(max(ann.top, ann.bottom))
             drawRect(Color(0x88333842), Offset(l, t), Size(r - l, b - t))
             drawRect(Color.White.copy(alpha = 0.55f), Offset(l, t), Size(r - l, b - t), style = Stroke(1.5f))
+        }
+        is ScreenshotAnnotation.Freehand -> {
+            val pts = ann.points
+            if (pts.isNotEmpty()) {
+                val strokeW = (scaledMinDim * ann.strokeRatio).coerceIn(2f, 34f)
+                if (pts.size == 1) {
+                    drawCircle(
+                        color = Color(ann.colorArgb),
+                        radius = strokeW * 0.5f,
+                        center = Offset(sx(pts[0].x), sy(pts[0].y)),
+                    )
+                } else {
+                    val path = Path().apply {
+                        moveTo(sx(pts[0].x), sy(pts[0].y))
+                        if (pts.size == 2) {
+                            lineTo(sx(pts[1].x), sy(pts[1].y))
+                        } else {
+                            for (i in 1 until pts.lastIndex) {
+                                val cx = sx(pts[i].x)
+                                val cy = sy(pts[i].y)
+                                val nx = sx(pts[i + 1].x)
+                                val ny = sy(pts[i + 1].y)
+                                quadraticTo(cx, cy, (cx + nx) * 0.5f, (cy + ny) * 0.5f)
+                            }
+                            lineTo(sx(pts.last().x), sy(pts.last().y))
+                        }
+                    }
+                    drawPath(
+                        path = path,
+                        color = Color(ann.colorArgb),
+                        style = Stroke(width = strokeW, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                    )
+                }
+            }
         }
         is ScreenshotAnnotation.Arrow -> {
             val x0 = sx(ann.startX)
