@@ -114,7 +114,7 @@ class FilesGalleryLibraryTest {
     // The files of the mosaic, each by what a screen reader says of it (the tags are checkboxes too)
     private fun isATile(node: SemanticsNode) = node.config.getOrNull(SemanticsProperties.ToggleableState) != null &&
         node.config.getOrNull(SemanticsProperties.ContentDescription)?.any {
-            "utilisé dans" in it || "non utilisé" in it || "dans Fichiers" in it
+            "utilisé dans" in it || "non utilisé" in it || "dans Médias" in it
         } == true
 
     private fun TestScene.tiles(): List<String> {
@@ -174,7 +174,7 @@ class FilesGalleryLibraryTest {
             assertTrue(screen.tiles().isEmpty())
 
             // The left bar's own button: last, at the bar's foot, under every action on the note
-            val entry = checkNotNull(screen.boundsOf(described("Fichiers"))) { "the bar's « Fichiers »" }
+            val entry = checkNotNull(screen.boundsOf(described("Médias"))) { "the bar's « Médias »" }
             val share = checkNotNull(screen.boundsOf(described("Partager")))
             assertTrue(entry.top > share.bottom + 100, "at the foot of the bar, apart from the actions: $entry under $share")
             assertTrue(entry.bottom > 640 - 120, "at the foot of the window")
@@ -230,8 +230,8 @@ class FilesGalleryLibraryTest {
             }
         }.use { screen ->
             screen.renderFrame()
-            val icon = checkNotNull(screen.boundsOf(described("Fichiers"))) { "the icon says « Fichiers »" }
-            assertEquals(1, screen.allBoundsOf(described("Fichiers")).size, "no cell of the grid for it")
+            val icon = checkNotNull(screen.boundsOf(described("Médias"))) { "the icon says « Médias »" }
+            assertEquals(1, screen.allBoundsOf(described("Médias")).size, "no cell of the grid for it")
             assertNotNull(screen.boundsOf(described("Partager")))
             screen.clickAt(icon.center.x, icon.center.y)
             assertEquals(listOf<ActionBarAction>(ActionBarAction.OpenFilesLibrary), sent.toList())
@@ -624,7 +624,7 @@ class FilesGalleryLibraryTest {
                 screen.showTheAnimationsToTheEnd()
 
                 val tileDesc = screen.tiles().single()
-                assertTrue("dans Fichiers" in tileDesc, tileDesc)
+                assertTrue("dans Médias" in tileDesc, tileDesc)
                 assertNull(screen.boundsOf(tag("Non utilisés")), "standalone file must not be flagged as unused")
                 assertTrue(screen.texts.none { "non utilisé" in it.first }, screen.texts.map { it.first }.toString())
 

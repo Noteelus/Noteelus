@@ -98,13 +98,13 @@
     <string name="a11y_gallery_kind_sound">ses</string>
     <string name="a11y_gallery_kind_file">dosya</string>
     <string name="a11y_gallery_clear_search">Aramayı temizle</string>
-    <string name="a11y_gallery_close">Dosyaları kapat</string>
+    <string name="a11y_gallery_close">Medya’yı kapat</string>
     <plurals name="a11y_gallery_tag">
         <item quantity="one">%1$s, uygulama tarafından verilen bir etiket, %2$d dosya</item>
         <item quantity="other">%1$s, uygulama tarafından verilen bir etiket, %2$d dosya</item>
     </plurals>
     <string name="a11y_gallery_note">%1$s notuna git</string>
-    <string name="gallery_library_title">Dosyalar</string>
+    <string name="gallery_library_title">Medya</string>
     <plurals name="gallery_library_subtitle">
         <item quantity="one">Notlarınızda %1$d dosya</item>
         <item quantity="other">Notlarınızda %1$d dosya</item>
@@ -216,9 +216,9 @@
     <string name="a11y_media_editor_timeline">Video kesme zaman çizelgesi</string>
     <string name="gallery_no_match_tags">Bu etiketlerin tümüne sahip dosya yok</string>
     <string name="gallery_clear_tags">Etiketleri kaldır</string>
-    <string name="action_item_files">Dosyalar</string>
-    <string name="action_item_files_short">Dosyalar</string>
-    <string name="settings_shortcut_files">Dosyalar</string>
+    <string name="action_item_files">Medya</string>
+    <string name="action_item_files_short">Medya</string>
+    <string name="settings_shortcut_files">Medya</string>
     <string name="dialog_box_confirm_delete">Sil</string>
     <string name="dialog_box_title_delete_folder">Bu klasör silinsin mi?</string>
     <string name="dialog_box_text_delete_folder">“%1$s” ve içindeki tüm notlar silinecek.</string>
@@ -2668,12 +2668,12 @@
     <string name="a11y_gallery_file_actions">Dosya içe aktar veya gönder</string>
     <string name="gallery_library_import_files">Diskten dosya içe aktar…</string>
     <string name="lan_send_disk_file_no_peers">Diskten dosya gönder (yakında cihaz yok)</string>
-    <string name="gallery_standalone_label">Dosyalar’da</string>
-    <string name="gallery_library_status_standalone">Bir nota eklenmeden Dosyalar’da saklanıyor.</string>
-    <string name="a11y_gallery_file_standalone">%1$s, %2$s, Dosyalar’da saklanıyor</string>
+    <string name="gallery_standalone_label">Medya’da</string>
+    <string name="gallery_library_status_standalone">Bir nota eklenmeden Medya’da saklanıyor.</string>
+    <string name="a11y_gallery_file_standalone">%1$s, %2$s, Medya’da saklanıyor</string>
     <plurals name="gallery_library_delete_standalone"><item quantity="one">Dosyayı sil</item><item quantity="other">%1$d dosyayı sil</item></plurals>
     <plurals name="gallery_confirm_delete_standalone_title"><item quantity="one">Bu dosya silinsin mi?</item><item quantity="other">%1$d dosya silinsin mi?</item></plurals>
-    <string name="gallery_confirm_delete_standalone_message">Bu dosya yalnızca Dosyalar’da saklanıyor ve kalıcı olarak silinecek.</string>
-    <plurals name="snackbar_gallery_files_imported"><item quantity="one">1 dosya Dosyalar’a içe aktarıldı</item><item quantity="other">%1$d dosya Dosyalar’a içe aktarıldı</item></plurals>
+    <string name="gallery_confirm_delete_standalone_message">Bu dosya yalnızca Medya’da saklanıyor ve kalıcı olarak silinecek.</string>
+    <plurals name="snackbar_gallery_files_imported"><item quantity="one">1 dosya Medya’ya içe aktarıldı</item><item quantity="other">%1$d dosya Medya’ya içe aktarıldı</item></plurals>
     <plurals name="snackbar_gallery_standalone_deleted"><item quantity="one">1 dosya silindi</item><item quantity="other">%1$d dosya silindi</item></plurals>
 </resources>

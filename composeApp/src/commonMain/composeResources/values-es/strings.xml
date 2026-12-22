@@ -98,13 +98,13 @@
     <string name="a11y_gallery_kind_sound">sonido</string>
     <string name="a11y_gallery_kind_file">archivo</string>
     <string name="a11y_gallery_clear_search">Borrar búsqueda</string>
-    <string name="a11y_gallery_close">Cerrar Archivos</string>
+    <string name="a11y_gallery_close">Cerrar Multimedia</string>
     <plurals name="a11y_gallery_tag">
         <item quantity="one">%1$s, etiqueta dada por la aplicación, %2$d archivo</item>
         <item quantity="other">%1$s, etiqueta dada por la aplicación, %2$d archivos</item>
     </plurals>
     <string name="a11y_gallery_note">Ir a la nota %1$s</string>
-    <string name="gallery_library_title">Archivos</string>
+    <string name="gallery_library_title">Multimedia</string>
     <plurals name="gallery_library_subtitle">
         <item quantity="one">%1$d archivo en tus notas</item>
         <item quantity="other">%1$d archivos en tus notas</item>
@@ -216,9 +216,9 @@
     <string name="a11y_media_editor_timeline">Línea de tiempo de corte de vídeo</string>
     <string name="gallery_no_match_tags">Ningún archivo tiene estas etiquetas juntas</string>
     <string name="gallery_clear_tags">Quitar etiquetas</string>
-    <string name="action_item_files">Archivos</string>
-    <string name="action_item_files_short">Archivos</string>
-    <string name="settings_shortcut_files">Archivos</string>
+    <string name="action_item_files">Multimedia</string>
+    <string name="action_item_files_short">Multimedia</string>
+    <string name="settings_shortcut_files">Multimedia</string>
     <string name="dialog_box_confirm_delete">Eliminar</string>
     <string name="dialog_box_title_delete_folder">¿Eliminar esta carpeta?</string>
     <string name="dialog_box_text_delete_folder">Se eliminará «%1$s» junto con todas sus notas.</string>
@@ -2668,12 +2668,12 @@
     <string name="a11y_gallery_file_actions">Importar o enviar un archivo</string>
     <string name="gallery_library_import_files">Importar archivo del disco…</string>
     <string name="lan_send_disk_file_no_peers">Enviar archivo del disco (ningún dispositivo cercano)</string>
-    <string name="gallery_standalone_label">En Archivos</string>
-    <string name="gallery_library_status_standalone">Guardado en Archivos sin estar adjunto a una nota.</string>
-    <string name="a11y_gallery_file_standalone">%1$s, %2$s, en Archivos</string>
+    <string name="gallery_standalone_label">En Multimedia</string>
+    <string name="gallery_library_status_standalone">Guardado en Multimedia sin estar adjunto a una nota.</string>
+    <string name="a11y_gallery_file_standalone">%1$s, %2$s, en Multimedia</string>
     <plurals name="gallery_library_delete_standalone"><item quantity="one">Eliminar archivo</item><item quantity="other">Eliminar %1$d archivos</item></plurals>
     <plurals name="gallery_confirm_delete_standalone_title"><item quantity="one">¿Eliminar este archivo?</item><item quantity="other">¿Eliminar %1$d archivos?</item></plurals>
-    <string name="gallery_confirm_delete_standalone_message">Este archivo solo está guardado en Archivos y se eliminará de forma permanente.</string>
-    <plurals name="snackbar_gallery_files_imported"><item quantity="one">1 archivo importado a Archivos</item><item quantity="other">%1$d archivos importados a Archivos</item></plurals>
+    <string name="gallery_confirm_delete_standalone_message">Este archivo solo está guardado en Multimedia y se eliminará de forma permanente.</string>
+    <plurals name="snackbar_gallery_files_imported"><item quantity="one">1 archivo importado a Multimedia</item><item quantity="other">%1$d archivos importados a Multimedia</item></plurals>
     <plurals name="snackbar_gallery_standalone_deleted"><item quantity="one">1 archivo eliminado</item><item quantity="other">%1$d archivos eliminados</item></plurals>
 </resources>

@@ -241,7 +241,7 @@ class FilesGalleryLibraryPicturesTest {
                         screen.clockMillis += 5_000
                         app.settle()
                     }
-                    screen.hover(described("Fichiers"))
+                    screen.hover(described("Médias"))
                     repeat(12) { screen.clockMillis += 150; screen.renderFrame(); Thread.sleep(60) }
                     screen.save(name)
                 }

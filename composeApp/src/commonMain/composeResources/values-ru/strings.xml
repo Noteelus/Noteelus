@@ -106,7 +106,7 @@
     <string name="a11y_gallery_kind_sound">аудио</string>
     <string name="a11y_gallery_kind_file">файл</string>
     <string name="a11y_gallery_clear_search">Очистить поиск</string>
-    <string name="a11y_gallery_close">Закрыть «Файлы»</string>
+    <string name="a11y_gallery_close">Закрыть «Медиа»</string>
     <plurals name="a11y_gallery_tag">
         <item quantity="one">%1$s, тег приложения, %2$d файл</item>
         <item quantity="few">%1$s, тег приложения, %2$d файла</item>
@@ -114,7 +114,7 @@
         <item quantity="other">%1$s, тег приложения, %2$d файлов</item>
     </plurals>
     <string name="a11y_gallery_note">Перейти к заметке %1$s</string>
-    <string name="gallery_library_title">Файлы</string>
+    <string name="gallery_library_title">Медиа</string>
     <plurals name="gallery_library_subtitle">
         <item quantity="one">%1$d файл в ваших заметках</item>
         <item quantity="few">%1$d файла в ваших заметках</item>
@@ -236,9 +236,9 @@
     <string name="a11y_media_editor_timeline">Шкала обрезки видео</string>
     <string name="gallery_no_match_tags">Нет файлов со всеми этими тегами</string>
     <string name="gallery_clear_tags">Сбросить теги</string>
-    <string name="action_item_files">Файлы</string>
-    <string name="action_item_files_short">Файлы</string>
-    <string name="settings_shortcut_files">Файлы</string>
+    <string name="action_item_files">Медиа</string>
+    <string name="action_item_files_short">Медиа</string>
+    <string name="settings_shortcut_files">Медиа</string>
     <string name="dialog_box_confirm_delete">Удалить</string>
     <string name="dialog_box_title_delete_folder">Удалить эту папку?</string>
     <string name="dialog_box_text_delete_folder">Папка «%1$s» и все её заметки будут удалены.</string>
@@ -2732,12 +2732,12 @@
     <string name="a11y_gallery_file_actions">Импортировать или отправить файл</string>
     <string name="gallery_library_import_files">Импортировать файл с диска…</string>
     <string name="lan_send_disk_file_no_peers">Отправить файл с диска (нет устройств рядом)</string>
-    <string name="gallery_standalone_label">В Файлах</string>
-    <string name="gallery_library_status_standalone">Хранится в Файлах без привязки к заметке.</string>
-    <string name="a11y_gallery_file_standalone">%1$s, %2$s, в Файлах</string>
+    <string name="gallery_standalone_label">В Медиа</string>
+    <string name="gallery_library_status_standalone">Хранится в Медиа без привязки к заметке.</string>
+    <string name="a11y_gallery_file_standalone">%1$s, %2$s, в Медиа</string>
     <plurals name="gallery_library_delete_standalone"><item quantity="one">Удалить файл</item><item quantity="few">Удалить %1$d файла</item><item quantity="many">Удалить %1$d файлов</item><item quantity="other">Удалить %1$d файлов</item></plurals>
     <plurals name="gallery_confirm_delete_standalone_title"><item quantity="one">Удалить этот файл?</item><item quantity="few">Удалить %1$d файла?</item><item quantity="many">Удалить %1$d файлов?</item><item quantity="other">Удалить %1$d файлов?</item></plurals>
-    <string name="gallery_confirm_delete_standalone_message">Этот файл хранится только в Файлах и будет удалён безвозвратно.</string>
-    <plurals name="snackbar_gallery_files_imported"><item quantity="one">1 файл импортирован в Файлы</item><item quantity="few">%1$d файла импортированы в Файлы</item><item quantity="many">%1$d файлов импортировано в Файлы</item><item quantity="other">%1$d файлов импортировано в Файлы</item></plurals>
+    <string name="gallery_confirm_delete_standalone_message">Этот файл хранится только в Медиа и будет удалён безвозвратно.</string>
+    <plurals name="snackbar_gallery_files_imported"><item quantity="one">1 файл импортирован в Медиа</item><item quantity="few">%1$d файла импортированы в Медиа</item><item quantity="many">%1$d файлов импортировано в Медиа</item><item quantity="other">%1$d файлов импортировано в Медиа</item></plurals>
     <plurals name="snackbar_gallery_standalone_deleted"><item quantity="one">1 файл удалён</item><item quantity="few">%1$d файла удалены</item><item quantity="many">%1$d файлов удалено</item><item quantity="other">%1$d файлов удалено</item></plurals>
 </resources>

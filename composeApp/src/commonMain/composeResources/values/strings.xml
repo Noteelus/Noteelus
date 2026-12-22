@@ -109,10 +109,10 @@
     <string name="a11y_gallery_kind_sound">sound</string>
     <string name="a11y_gallery_kind_file">file</string>
     <string name="a11y_gallery_clear_search">Clear the search</string>
-    <string name="a11y_gallery_close">Close Files</string>
+    <string name="a11y_gallery_close">Close Media</string>
     <plurals name="a11y_gallery_tag"><item quantity="one">%1$s, a tag given by the app, %2$d file</item><item quantity="other">%1$s, a tag given by the app, %2$d files</item></plurals>
     <string name="a11y_gallery_note">Go to the note %1$s</string>
-    <string name="gallery_library_title">Files</string>
+    <string name="gallery_library_title">Media</string>
     <plurals name="gallery_library_subtitle"><item quantity="one">%1$d file in your notes</item><item quantity="other">%1$d files in your notes</item></plurals>
     <string name="gallery_library_empty_text">Every picture, video, sound or document you attach to a note shows up here: to see it again, find the notes that use it, or put it into another note without copying it.</string>
     <string name="gallery_library_hint_pointer">Click a file to see the notes that use it. Hold the click on a file or use its open button to view it large.</string>
@@ -209,9 +209,9 @@
     <string name="a11y_media_editor_timeline">Video cut timeline</string>
     <string name="gallery_no_match_tags">No file has these tags together</string>
     <string name="gallery_clear_tags">Remove the tags</string>
-    <string name="action_item_files">Files</string>
-    <string name="action_item_files_short">Files</string>
-    <string name="settings_shortcut_files">Files</string>
+    <string name="action_item_files">Media</string>
+    <string name="action_item_files_short">Media</string>
+    <string name="settings_shortcut_files">Media</string>
     <string name="dialog_box_confirm_delete">Delete</string>
     <string name="dialog_box_title_delete_folder">Delete this folder?</string>
     <string name="dialog_box_text_delete_folder">“%1$s” and all its notes will be deleted.</string>
@@ -2668,12 +2668,12 @@
     <string name="a11y_gallery_file_actions">Import or send a file</string>
     <string name="gallery_library_import_files">Import file from disk…</string>
     <string name="lan_send_disk_file_no_peers">Send file from disk (no nearby device)</string>
-    <string name="gallery_standalone_label">In Files</string>
-    <string name="gallery_library_status_standalone">Stored in Files without being attached to a note.</string>
-    <string name="a11y_gallery_file_standalone">%1$s, %2$s, stored in Files</string>
+    <string name="gallery_standalone_label">In Media</string>
+    <string name="gallery_library_status_standalone">Stored in Media without being attached to a note.</string>
+    <string name="a11y_gallery_file_standalone">%1$s, %2$s, stored in Media</string>
     <plurals name="gallery_library_delete_standalone"><item quantity="one">Delete file</item><item quantity="other">Delete %1$d files</item></plurals>
     <plurals name="gallery_confirm_delete_standalone_title"><item quantity="one">Delete this file?</item><item quantity="other">Delete %1$d files?</item></plurals>
-    <string name="gallery_confirm_delete_standalone_message">This file is stored only in Files and will be permanently removed.</string>
-    <plurals name="snackbar_gallery_files_imported"><item quantity="one">1 file imported to Files</item><item quantity="other">%1$d files imported to Files</item></plurals>
+    <string name="gallery_confirm_delete_standalone_message">This file is stored only in Media and will be permanently removed.</string>
+    <plurals name="snackbar_gallery_files_imported"><item quantity="one">1 file imported to Media</item><item quantity="other">%1$d files imported to Media</item></plurals>
     <plurals name="snackbar_gallery_standalone_deleted"><item quantity="one">1 file deleted</item><item quantity="other">%1$d files deleted</item></plurals>
 </resources>
